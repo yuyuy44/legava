@@ -1,0 +1,205 @@
+/// 并发限流器 - 对应原 Android 项目的 help/ConcurrentRateLimiter.kt
+///
+/// 用于控制书源访问的并发率，避免触发服务器限流或封禁
+/// 
+/// 支持两种模式：
+/// 1. 固定间隔模式：每次访问后等待指定毫秒数（如 "1000" 表示间隔1秒）
+/// 2. 频率限制模式：指定时间内允许访问次数（如 "5/1000" 表示1秒内最多5次）
+library;
+
+import '../data/entities/book_source.dart';
+import 'dart:async';
+
+/// 并发记录
+class ConcurrentRecord {
+  /// 是否是频率限制模式（true: 次数/毫秒, false: 固定间隔）
+  final bool isConcurrent;
+  
+  /// 上次访问时间戳
+  int time;
+  
+  /// 访问频率计数
+  int frequency;
+
+  ConcurrentRecord(this.isConcurrent, this.time, this.frequency);
+}
+
+/// 并发异常
+class ConcurrentException implements Exception {
+  final String message;
+  final int waitTime;
+
+  ConcurrentException(this.message, {required this.waitTime});
+
+  @override
+  String toString() => 'ConcurrentException: $message (wait: ${waitTime}ms)';
+}
+
+/// 并发限流器
+class ConcurrentRateLimiter {
+  final BookSource? source;
+
+  static final Map<String, ConcurrentRecord> _concurrentRecordMap = {};
+  
+  // 用于同步的锁对象 - 对应原项目的 synchronized
+  static final _mapLock = Object();
+
+  ConcurrentRateLimiter(this.source);
+
+  /// 开始访问，进行并发判断
+  /// 
+  /// 返回 ConcurrentRecord 或 null（如果不需要限流）
+  /// 如果超出限制，抛出 ConcurrentException
+  ConcurrentRecord? _fetchStart() {
+    if (source == null) return null;
+    
+    final concurrentRate = source!.concurrentRate;
+    if (concurrentRate == null || concurrentRate.isEmpty || concurrentRate == '0') {
+      return null;
+    }
+
+    final rateIndex = concurrentRate.indexOf('/');
+    final sourceKey = source!.bookSourceUrl;
+    
+    // 对应原项目：synchronized(concurrentRecordMap)
+    ConcurrentRecord? fetchRecord;
+    lock(_mapLock, () {
+      fetchRecord = _concurrentRecordMap[sourceKey];
+      if (fetchRecord == null) {
+        fetchRecord = ConcurrentRecord(rateIndex > 0, DateTime.now().millisecondsSinceEpoch, 1);
+        _concurrentRecordMap[sourceKey] = fetchRecord!;
+      }
+    });
+    
+    if (fetchRecord == null) return null;
+
+    // 对应原项目：synchronized(fetchRecord!!)
+    final waitTime = lock(fetchRecord!, () {
+      return _calculateWaitTime(fetchRecord!, concurrentRate, rateIndex);
+    });
+    
+    if (waitTime > 0) {
+      throw ConcurrentException(
+        '根据并发率还需等待$waitTime毫秒才可以访问',
+        waitTime: waitTime,
+      );
+    }
+    
+    return fetchRecord;
+  }
+
+  /// 计算等待时间
+  int _calculateWaitTime(ConcurrentRecord record, String concurrentRate, int rateIndex) {
+    try {
+      if (!record.isConcurrent) {
+        // 固定间隔模式
+        if (record.frequency > 0) {
+          // 已经有访问线程，直接等待
+          return int.parse(concurrentRate);
+        }
+        
+        // 没有线程访问，判断还剩多少时间可以访问
+        final nextTime = record.time + int.parse(concurrentRate);
+        final now = DateTime.now().millisecondsSinceEpoch;
+        
+        if (now >= nextTime) {
+          record.time = now;
+          record.frequency = 1;
+          return 0;
+        }
+        
+        return nextTime - now;
+      } else {
+        // 频率限制模式（次数/毫秒）
+        final sj = concurrentRate.substring(rateIndex + 1);
+        final nextTime = record.time + int.parse(sj);
+        final now = DateTime.now().millisecondsSinceEpoch;
+        
+        if (now >= nextTime) {
+          // 已经过了限制时间，重置开始时间
+          record.time = now;
+          record.frequency = 1;
+          return 0;
+        }
+        
+        final cs = concurrentRate.substring(0, rateIndex);
+        if (record.frequency > int.parse(cs)) {
+          // 超出频率限制，需要等待
+          return nextTime - now;
+        } else {
+          // 未超出限制，增加计数
+          record.frequency += 1;
+          return 0;
+        }
+      }
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// 访问结束 - 对应原项目 synchronized(concurrentRecord)
+  void fetchEnd(ConcurrentRecord? concurrentRecord) {
+    if (concurrentRecord != null && !concurrentRecord.isConcurrent) {
+      lock(concurrentRecord, () {
+        concurrentRecord.frequency -= 1;
+      });
+    }
+  }
+
+  /// 获取并发记录，若处于并发限制状态下则会等待
+  Future<ConcurrentRecord?> getConcurrentRecord() async {
+    while (true) {
+      try {
+        return _fetchStart();
+      } on ConcurrentException catch (e) {
+        await Future.delayed(Duration(milliseconds: e.waitTime));
+      }
+    }
+  }
+
+  /// 阻塞式获取并发记录（Dart 不支持真正的阻塞，使用同步等待）
+  ConcurrentRecord? getConcurrentRecordBlocking() {
+    while (true) {
+      try {
+        return _fetchStart();
+      } on ConcurrentException catch (e) {
+        // Dart 中没有 Thread.sleep，使用忙等待
+        final stopwatch = Stopwatch()..start();
+        while (stopwatch.elapsedMilliseconds < e.waitTime) {
+          // 忙等待
+        }
+        stopwatch.stop();
+      }
+    }
+  }
+
+  /// 带限流的异步执行
+  Future<T> withLimit<T>(Future<T> Function() block) async {
+    final concurrentRecord = await getConcurrentRecord();
+    try {
+      return await block();
+    } finally {
+      fetchEnd(concurrentRecord);
+    }
+  }
+
+  /// 带限流的同步执行
+  T withLimitBlocking<T>(T Function() block) {
+    final concurrentRecord = getConcurrentRecordBlocking();
+    try {
+      return block();
+    } finally {
+      fetchEnd(concurrentRecord);
+    }
+  }
+}
+
+/// 简单的锁工具函数 - 模拟 Kotlin 的 synchronized
+/// 
+/// Dart 是单线程的，但在 isolate 之间需要同步
+/// 这里使用简单的互斥锁实现
+T lock<T>(Object lockObject, T Function() block) {
+  // 在单线程环境下，直接执行
+  // 如果需要真正的并发控制，应使用 Isolate 或 Compute
+  return block();
+}

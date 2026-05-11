@@ -1,0 +1,303 @@
+/// 字体选择对话框 - 对应原 Android 项目的 FontSelectDialog.kt
+library;
+
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/res/values/app_strings.dart';
+import 'font_adapter.dart';
+
+/// 字体选择对话框回调接口
+abstract class FontSelectDialogCallback {
+  void selectFont(String path);
+  String get curFontPath;
+}
+
+/// 字体选择对话框
+class FontSelectDialog extends ConsumerStatefulWidget {
+  final FontSelectDialogCallback? callback;
+
+  const FontSelectDialog({super.key, this.callback});
+
+  @override
+  ConsumerState<FontSelectDialog> createState() => _FontSelectDialogState();
+}
+
+class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
+  // Dart RegExp 不支持 (?i) 内联标志，使用 caseInsensitive 参数
+  static final RegExp _fontRegex = RegExp(r'.*\.[ot]tf', caseSensitive: false);
+
+  List<FontItem> _fontItems = [];
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFonts();
+  }
+
+  /// 加载字体文件
+  Future<void> _loadFonts() async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      // 获取配置的字体文件夹路径
+      final fontFolder = AppConfig.instance.fontFolder;
+
+      if (fontFolder == null || fontFolder.isEmpty) {
+        // 如果没有配置，打开文件夹选择器
+        if (mounted) {
+          await _openFolder();
+        }
+        return;
+      }
+
+      // 加载字体文件
+      await _loadFontFiles(fontFolder);
+    } catch (e) {
+      print('加载字体失败: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('加载字体失败: $e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  /// 加载指定路径的字体文件
+  Future<void> _loadFontFiles(String folderPath) async {
+    try {
+      final dir = Directory(folderPath);
+
+      if (!await dir.exists()) {
+        throw Exception('字体文件夹不存在: $folderPath');
+      }
+
+      // 列出所有字体文件（.ttf 和 .otf）
+      final fontFiles = await dir
+          .list()
+          .where((entity) => entity is File)
+          .map((entity) => entity as File)
+          .where((file) => _fontRegex.hasMatch(file.path))
+          .map(
+            (file) => FontItem(
+              name: file.path.split(Platform.pathSeparator).last,
+              path: file.path,
+            ),
+          )
+          .toList();
+
+      // 获取本地字体（应用内部字体目录）
+      final localFonts = await _getLocalFonts();
+
+      // 合并字体列表（去重）
+      final mergedFonts = _mergeFontItems(fontFiles, localFonts);
+
+      if (mounted) {
+        setState(() {
+          _fontItems = mergedFonts;
+        });
+      }
+    } catch (e) {
+      print('加载字体文件失败: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('加载字体文件失败: $e')));
+      }
+    }
+  }
+
+  /// 获取本地字体（应用内部字体目录）
+  Future<List<FontItem>> _getLocalFonts() async {
+    try {
+      // TODO: 获取应用外部文件目录下的 font 子目录
+      // 对应原项目: FileUtils.getPath(requireContext().externalFiles, "font")
+      final externalDir = await getExternalStorageDirectory();
+      if (externalDir == null) return [];
+
+      final fontDir = Directory('${externalDir.path}/font');
+
+      if (!await fontDir.exists()) {
+        return [];
+      }
+
+      final fontFiles = await fontDir
+          .list()
+          .where((entity) => entity is File)
+          .map((entity) => entity as File)
+          .where((file) => _fontRegex.hasMatch(file.path))
+          .map(
+            (file) => FontItem(
+              name: file.path.split(Platform.pathSeparator).last,
+              path: file.path,
+            ),
+          )
+          .toList();
+
+      return fontFiles;
+    } catch (e) {
+      print('获取本地字体失败: $e');
+      return [];
+    }
+  }
+
+  /// 合并字体列表（去重并按中文排序）
+  List<FontItem> _mergeFontItems(List<FontItem> items1, List<FontItem> items2) {
+    final items = List<FontItem>.from(items1);
+
+    for (final item2 in items2) {
+      var isInFirst = false;
+      for (final item1 in items1) {
+        if (item2.name == item1.name) {
+          isInFirst = true;
+          break;
+        }
+      }
+      if (!isInFirst) {
+        items.add(item2);
+      }
+    }
+
+    // 按名称排序（支持中文）
+    items.sort((a, b) => a.name.compareTo(b.name));
+
+    return items;
+  }
+
+  /// 打开文件夹选择器
+  Future<void> _openFolder() async {
+    // TODO: 实现文件夹选择器
+    // 原项目使用 HandleFileContract 选择文件夹
+    // Flutter 可以使用 file_selector 或 file_picker 插件
+
+    final defaultPath = 'SD${Platform.pathSeparator}Fonts';
+
+    print('TODO: 实现文件夹选择器，默认路径: $defaultPath');
+
+    // 模拟选择文件夹
+    // 未来集成 file_selector 插件后替换为：
+    // final result = await FileSelector.openDirectory();
+    // if (result != null) {
+    //   AppConfig.instance.fontFolder = result.path;
+    //   await _loadFontFiles(result.path);
+    // }
+  }
+
+  /// 显示系统字体选择菜单
+  Future<void> _showSystemTypefaceMenu() async {
+    // TODO: 实现系统字体选择
+    // 原项目显示 R.array.system_typefaces 数组
+    // Flutter 需要定义系统字体列表
+
+    final systemTypefaces = ['Default', 'Serif', 'Sans-serif', 'Monospace'];
+
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(AppStrings.systemTypeface),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: systemTypefaces.length,
+            itemBuilder: (context, index) {
+              final typeface = systemTypefaces[index];
+              return ListTile(
+                title: Text(typeface),
+                onTap: () => Navigator.pop(context, typeface),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    if (selected != null && mounted) {
+      // 保存系统字体设置
+      AppConfig.instance.systemTypefaces = selected;
+
+      // 通知回调使用默认字体
+      widget.callback?.selectFont('');
+
+      if (mounted) {
+        Navigator.pop(context);
+      }
+    }
+  }
+
+  /// 处理字体选择
+  void _onFontSelect(FontItem fontItem) {
+    widget.callback?.selectFont(fontItem.toString());
+
+    if (mounted) {
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      child: SizedBox(
+        width: MediaQuery.of(context).size.width * 0.9,
+        height: MediaQuery.of(context).size.height * 0.9,
+        child: Column(
+          children: [
+            // 标题栏
+            AppBar(
+              title: Text(AppStrings.selectFont),
+              automaticallyImplyLeading: false,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.font_download),
+                  onPressed: _showSystemTypefaceMenu,
+                  tooltip: AppStrings.systemTypeface,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.folder_open),
+                  onPressed: _openFolder,
+                  tooltip: AppStrings.other,
+                ),
+              ],
+            ),
+
+            // 字体列表
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _fontItems.isEmpty
+                  ? const Center(child: Text('暂无字体文件\n请点击右上角选择字体文件夹'))
+                  : FontAdapter(
+                      fonts: _fontItems,
+                      curFontPath: widget.callback?.curFontPath ?? '',
+                      callback: FontAdapterCallbackImpl(_onFontSelect),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 字体适配器回调实现
+class FontAdapterCallbackImpl implements FontAdapterCallback {
+  final void Function(FontItem) _callback;
+
+  FontAdapterCallbackImpl(this._callback);
+
+  @override
+  void onFontSelect(FontItem fontItem) {
+    _callback(fontItem);
+  }
+}

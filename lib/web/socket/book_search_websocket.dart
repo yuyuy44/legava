@@ -1,0 +1,141 @@
+/// 书籍搜索 WebSocket - 对应原项目 app/web/socket/BookSearchWebSocket.kt
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import '../../data/entities/search_book.dart'; // SearchBook
+import '../../helpers/config/app_config.dart'; // AppConfig
+import '../../models/web_book/search_model.dart'; // SearchModel, SearchModelNotifier
+import '../../models/web_book/search_scope.dart'; // SearchScope
+
+class BookSearchWebSocket {
+  final WebSocket webSocket;
+  Timer? _heartbeatTimer;
+
+  /// SearchModel 实例（对应原项目 Line 28）
+  late final SearchModelNotifier _searchModel;
+
+  /// 搜索完成标识（对应原项目 Line 30）
+  static const String _searchFinish = 'Search finish';
+
+  BookSearchWebSocket(this.webSocket) {
+    // 初始化 SearchModel（对应原项目 Line 28）
+    _searchModel = SearchModelNotifier();
+
+    // 设置搜索成功回调（对应原项目 Line 89-91）
+    _searchModel.onSearchSuccess = _onSearchSuccess;
+
+    _init();
+  }
+
+  void _init() {
+    // ignore: avoid_print
+    print('书籍搜索 WebSocket 连接建立');
+
+    _heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
+      if (webSocket.readyState == WebSocket.open) {
+        webSocket.add('ping');
+      } else {
+        timer.cancel();
+      }
+    });
+
+    webSocket.listen(
+      (message) async {
+        try {
+          if (message == 'ping' || message == 'pong') return;
+
+          if (!_isJson(message)) {
+            webSocket.add('数据必须为Json格式');
+            webSocket.close(1000, 'Search finish');
+            return;
+          }
+
+          final data = jsonDecode(message) as Map<String, dynamic>;
+          final key = data['key'] as String?;
+
+          if (key == null || key.isEmpty) {
+            webSocket.add('关键词不能为空');
+            webSocket.close(1000, _searchFinish);
+            return;
+          }
+
+          // 调用 SearchModel.search（对应原项目 Line 69）
+          // 需要获取 SearchScope 和 BookSourcePart 列表
+          await _startSearch(key);
+        } catch (e) {
+          webSocket.add('搜索错误: $e');
+          webSocket.close(1000, 'Search finish');
+        }
+      },
+      onDone: () {
+        _cleanup();
+        // ignore: avoid_print
+        print('书籍搜索连接关闭');
+      },
+      onError: (error) {
+        _cleanup();
+        // ignore: avoid_print
+        print('书籍搜索错误: $error');
+      },
+    );
+  }
+
+  void _cleanup() {
+    _heartbeatTimer?.cancel();
+    // 关闭 SearchModel（对应原项目 Line 49）
+    _searchModel.close();
+  }
+
+  bool _isJson(String str) {
+    try {
+      final decoded = jsonDecode(str);
+      return decoded is Map || decoded is List;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // ==================== 搜索功能实现 ====================
+
+  /// 开始搜索（对应原项目 Line 69）
+  Future<void> _startSearch(String key) async {
+    try {
+      // 获取 SearchScope（对应原项目 Line 83）
+      final searchScope = SearchScope(AppConfig.instance.searchScope);
+
+      // 获取书源列表（对应原项目 SearchScope.getBookSourceParts()）
+      final sources = await searchScope.getBookSourceParts();
+
+      if (sources.isEmpty) {
+        webSocket.add('启用书源为空');
+        webSocket.close(1000, _searchFinish);
+        return;
+      }
+
+      // 调用 SearchModel.search（对应原项目 Line 69）
+      await _searchModel.search(key, sources);
+
+      // 注意：搜索结果会通过 onSearchSuccess 回调发送
+      // 搜索完成后会自动关闭连接（在 onSearchFinish 中）
+    } catch (e) {
+      webSocket.add('搜索错误: $e');
+      webSocket.close(1000, _searchFinish);
+    }
+  }
+
+  /// 搜索成功回调（对应原项目 Line 89-91）
+  void _onSearchSuccess(List<SearchBook> searchBooks) {
+    try {
+      // 发送 JSON 格式的搜索结果（对应原项目 Line 90）
+      final jsonData = jsonEncode(
+        searchBooks.map((book) => book.toJson()).toList(),
+      );
+      webSocket.add(jsonData);
+    } catch (e) {
+      webSocket.add('序列化错误: $e');
+    }
+  }
+}

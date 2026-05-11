@@ -1,0 +1,1254 @@
+import 'package:flutter/widgets.dart'; // WidgetsBinding
+import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legado_flutter/data/entities/book_chapter.dart';
+import 'package:legado_flutter/helpers/book/book_content.dart'; // BookContent
+import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/utils/system_utils.dart'; // SystemUtils
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
+import 'package:legado_flutter/constants/event_bus.dart'; // EventBus, postEvent
+import 'package:legado_flutter/constants/app_pattern.dart'; // AppPattern
+import 'package:legado_flutter/utils/font_loader_service.dart'; // FontLoaderService
+import 'package:legado_flutter/models/image_provider.dart'; // ImageProviderManager
+import '../entities/text_chapter.dart';
+import '../entities/text_page.dart';
+import '../entities/text_line.dart';
+import '../entities/column/base_column.dart'; // BaseColumn
+import '../entities/column/image_column.dart'; // ImageColumn
+import '../entities/column/text_column.dart'; // TextColumn
+import '../entities/column/review_column.dart'; // ReviewColumn
+import 'zh_layout.dart';
+import 'text_chapter_layout.dart'; // 导入 FontMetrics
+import 'text_measure.dart'; // TextMeasure
+
+/// 章节提供者 - 对应原 Android 项目的 ChapterProvider.kt
+///
+/// 负责解析内容生成章节和页面
+class ChapterProvider {
+  // 用于图片字的替换
+  static const String srcReplaceChar = "▩";
+
+  // 用于评论按钮的替换
+  static const String reviewChar = "▨";
+
+  static const String indentChar = " ";
+
+  // 视图尺寸
+  static int viewWidth = 0;
+  static int viewHeight = 0;
+
+  // 边距
+  static int paddingLeft = 0;
+  static int paddingTop = 0;
+  static int paddingRight = 0;
+  static int paddingBottom = 0;
+
+  // 可见区域
+  static int visibleWidth = 0;
+  static int visibleHeight = 0;
+  static int visibleRight = 0;
+  static int visibleBottom = 0;
+
+  // 间距
+  static double lineSpacingExtra = 0.0;
+  static int paragraphSpacing = 0;
+  static int titleTopSpacing = 0;
+  static int titleBottomSpacing = 0;
+
+  // 缩进字符宽度
+  static double indentCharWidth = 0.0;
+
+  // 文本高度
+  static double titlePaintTextHeight = 0.0;
+  static double contentPaintTextHeight = 0.0;
+
+  // FontMetrics
+  static FontMetrics? titlePaintFontMetrics;
+  static FontMetrics? contentPaintFontMetrics;
+
+  // TextMeasure - 用于测量字符宽度
+  static TextMeasure? textMeasure;
+
+  // Paint
+  static TextPainter? titlePaint;
+  static TextPainter? contentPaint;
+  static TextPainter? reviewPaint;
+
+  // 是否双页
+  static bool doublePage = false;
+
+  /// 更新样式（对应原项目 Line 853-882）
+  static void upStyle() {
+    // 异步加载自定义字体（对应原项目 getTypeface(ReadBookConfig.textFont)）
+    final fontPath = ReadBookConfig.shareConfig?.textFont ?? '';
+    if (fontPath.isNotEmpty) {
+      // 启动异步加载，不等待完成
+      FontLoaderService()
+          .loadFont(fontPath)
+          .then((fontFamily) {
+            if (fontFamily != null) {
+              print('[ChapterProvider] 字体加载成功: $fontFamily');
+              // 字体加载完成后，需要重新创建 TextPainter 以应用新字体
+              _createTextPainters();
+            }
+          })
+          .catchError((e) {
+            print('[ChapterProvider] 字体加载失败: $e');
+          });
+    }
+
+    // 创建 TextPainter
+    _createTextPainters();
+
+    // 间距 - 从配置读取
+    lineSpacingExtra =
+        ReadBookConfig().lineSpacing /
+        10.0; // 使用 lineSpacing 替代 lineSpacingExtra
+    paragraphSpacing = ReadBookConfig().paragraphSpacing.toInt();
+
+    // 标题间距 - 从 Config 加载（对应原项目 Line 865-866）
+    final config = ReadBookConfig.shareConfig;
+    titleTopSpacing = _dpToPx(config?.titleTopSpacing ?? 0);
+    titleBottomSpacing = _dpToPx(config?.titleBottomSpacing ?? 0);
+
+    final bodyIndent = ReadBookConfig().paragraphIndent;
+    indentCharWidth = bodyIndent.isNotEmpty
+        ? _measureIndentWidth(bodyIndent)
+        : 0.0;
+
+    // 计算文本高度
+    _calculateTextHeight();
+
+    upLayout();
+  }
+
+  /// 创建 TextPainter（对应原项目 getPaints）
+  static void _createTextPainters() {
+    // 标题 TextPainter
+    titlePaint = TextPainter(
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.left,
+    );
+
+    // 正文 TextPainter
+    contentPaint = TextPainter(
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.left,
+    );
+
+    // 评论按钮 TextPainter
+    reviewPaint = TextPainter(
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.center,
+    );
+  }
+
+  /// 计算文本高度
+  static void _calculateTextHeight() {
+    // 初始化 TextMeasure（对应原项目 measureTextSplit）
+    if (contentPaint != null) {
+      textMeasure = TextMeasure(
+        TextStyle(fontSize: ReadBookConfig().textSize.toDouble()),
+      );
+    }
+
+    // 测量标题高度
+    if (titlePaint != null) {
+      titlePaint!.text = TextSpan(
+        text: '测',
+        style: TextStyle(
+          fontSize: ReadBookConfig().textSize.toDouble(), // 从配置读取
+          fontWeight: FontWeight.bold,
+        ),
+      );
+      titlePaint!.layout();
+      titlePaintTextHeight = titlePaint!.height;
+      titlePaintFontMetrics = FontMetrics(
+        top: -titlePaint!.height * 0.8,
+        bottom: titlePaint!.height * 0.2,
+      );
+    }
+
+    // 测量正文高度
+    if (contentPaint != null) {
+      contentPaint!.text = TextSpan(
+        text: '测',
+        style: TextStyle(
+          fontSize: ReadBookConfig().textSize.toDouble(), // 从配置读取
+        ),
+      );
+      contentPaint!.layout();
+      contentPaintTextHeight = contentPaint!.height;
+      contentPaintFontMetrics = FontMetrics(
+        top: -contentPaint!.height * 0.8,
+        bottom: contentPaint!.height * 0.2,
+      );
+    }
+  }
+
+  /// 测量缩进宽度
+  static double _measureIndentWidth(String bodyIndent) {
+    final painter = TextPainter(
+      text: TextSpan(text: bodyIndent),
+      textDirection: TextDirection.ltr,
+    );
+    painter.layout();
+    return painter.width;
+  }
+
+  /// dp 转 px（对应原项目 dpToPx）
+  static int _dpToPx(int dp) {
+    // 使用 WidgetsBinding 获取 devicePixelRatio
+    final devicePixelRatio =
+        WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
+    return (dp * devicePixelRatio).round();
+  }
+
+  /// 更新布局尺寸（对应原项目 Line 990-1035）
+  static void upLayout() {
+    // 判断是否双页（对应原项目 Line 991-1003）
+    final doublePageMode = AppConfig.instance.doublePageHorizontal;
+    switch (doublePageMode) {
+      case "0":
+        doublePage = false;
+        break;
+      case "1":
+        doublePage = true;
+        break;
+      case "2":
+        doublePage = (viewWidth > viewHeight);
+        break;
+      case "3":
+        // 横屏或平板时自动双页
+        final isPad = SystemUtils.isTablet(
+          viewWidth.toDouble(),
+          viewHeight.toDouble(),
+        );
+        doublePage = (viewWidth > viewHeight || isPad);
+        break;
+      default:
+        doublePage = false;
+    }
+
+    if (viewWidth <= 0 || viewHeight <= 0) {
+      return;
+    }
+
+    paddingLeft = _dpToPx(ReadBookConfig().paddingLeft.toInt());
+    paddingTop = _dpToPx(ReadBookConfig().paddingTop.toInt());
+    paddingRight = _dpToPx(ReadBookConfig().paddingRight.toInt());
+    paddingBottom = _dpToPx(ReadBookConfig().paddingBottom.toInt());
+
+    visibleWidth = doublePage
+        ? viewWidth ~/ 2 - paddingLeft - paddingRight
+        : viewWidth - paddingLeft - paddingRight;
+
+    // 留1dp画最后一行下划线
+    visibleHeight = viewHeight - paddingTop - paddingBottom;
+    visibleRight = viewWidth - paddingRight;
+    visibleBottom = paddingTop + visibleHeight;
+
+    if (paddingLeft >= visibleRight || paddingTop >= visibleBottom) {
+      AppLog().put("边距设置过大，请重新设置");
+      setFallbackLayout();
+    }
+  }
+
+  /// 设置备用布局（对应原项目 Line 1037-1051）
+  static void setFallbackLayout() {
+    paddingLeft = _dpToPx(20);
+    paddingTop = _dpToPx(5);
+    paddingRight = _dpToPx(20);
+    paddingBottom = _dpToPx(5);
+
+    visibleWidth = doublePage
+        ? viewWidth ~/ 2 - paddingLeft - paddingRight
+        : viewWidth - paddingLeft - paddingRight;
+
+    visibleHeight = viewHeight - paddingTop - paddingBottom;
+    visibleRight = viewWidth - paddingRight;
+    visibleBottom = paddingTop + visibleHeight;
+  }
+
+  /// 更新视图尺寸（对应原项目 Line 961-978）
+  static void upViewSize(int width, int height) {
+    if (width <= 0 || height <= 0) {
+      return;
+    }
+
+    if (width != viewWidth || height != viewHeight) {
+      notifyViewSizeChange(width, height);
+    }
+  }
+
+  /// 通知视图尺寸变化（对应原项目 Line 980-985）
+  static void notifyViewSizeChange(int width, int height) {
+    viewWidth = width;
+    viewHeight = height;
+    upLayout();
+    postEvent(EventBus.upConfig, [5]);
+  }
+
+  /// 获取拆分完的章节数据（对应原项目 Line 163-316）
+  ///
+  /// 功能：
+  /// - 处理标题排版（支持 titleMode 配置）
+  /// - 处理正文排版（支持段评功能）
+  /// - 设置页面信息和布局
+  static Future<TextChapter> getTextChapter({
+    required Book book,
+    required BookChapter bookChapter,
+    required String displayTitle,
+    required BookContent bookContent, // 添加 bookContent 参数（对应原项目 Line 167）
+    required int chapterSize,
+  }) async {
+    final contents =
+        bookContent.contents; // 从 bookContent 获取文本列表（对应原项目 Line 170）
+    final textPages = <TextPage>[];
+    final stringBuilder = StringBuffer();
+
+    var absStartX = paddingLeft;
+    var durY = 0.0;
+
+    textPages.add(TextPage());
+
+    // 标题处理（对应原项目 Line 176）
+    // titleMode: 0=显示, 1=隐藏, 2=仅卷名显示
+    final titleMode = ReadBookConfig.shareConfig?.titleMode ?? 0;
+    if (titleMode != 2 || bookChapter.isVolume) {
+      final titles = displayTitle
+          .split('\n')
+          .where((t) => t.trim().isNotEmpty)
+          .toList();
+
+      for (final title in titles) {
+        final result = await _setTypeText(
+          book: book,
+          x: absStartX,
+          y: durY,
+          text: AppConfig.instance.enableReview ? '$title$reviewChar' : title,
+          textPages: textPages,
+          stringBuilder: stringBuilder,
+          isTitle: true,
+          emptyContent: contents.isEmpty,
+          isVolumeTitle: bookChapter.isVolume,
+        );
+
+        absStartX = result.$1;
+        durY = result.$2;
+      }
+
+      if (textPages.last.lines.isNotEmpty) {
+        textPages.last.lines.last.isParagraphEnd = true;
+      }
+      stringBuilder.write('\n');
+      durY += titleBottomSpacing;
+    }
+
+    // 正文处理（对应原项目 Line 199-285）
+    for (final content in contents) {
+      final imageStyle = book.getImageStyle();
+
+      // 如果图片样式为文字嵌入类型（对应原项目 Line 200-228）
+      if (imageStyle == Book.imgStyleText) {
+        // 将图片替换为特殊字符，收集图片 URL 列表
+        var processedText = content.replaceAll(srcReplaceChar, '▣');
+        final srcList = <String>[];
+        final sb = StringBuffer();
+
+        final matcher = AppPattern.imgPattern.allMatches(processedText);
+        var lastEnd = 0;
+
+        for (final match in matcher) {
+          // 添加匹配前的文本
+          sb.write(processedText.substring(lastEnd, match.start));
+
+          // 提取图片 URL
+          final src = match.group(1);
+          if (src != null && src.isNotEmpty) {
+            srcList.add(src);
+            // 替换为特殊字符
+            sb.write(srcReplaceChar);
+          }
+
+          lastEnd = match.end;
+        }
+
+        // 添加剩余文本
+        sb.write(processedText.substring(lastEnd));
+        processedText = sb.toString();
+
+        // 调用 _setTypeText，传入 srcList
+        final result = await _setTypeText(
+          book: book,
+          x: absStartX,
+          y: durY,
+          text: AppConfig.instance.enableReview
+              ? '$processedText$reviewChar'
+              : processedText,
+          textPages: textPages,
+          stringBuilder: stringBuilder,
+          isTitle: false,
+          srcList: srcList.isEmpty ? null : srcList,
+        );
+
+        absStartX = result.$1;
+        durY = result.$2;
+      } else {
+        // 其他图片样式：分别处理文本和图片（对应原项目 Line 229-282）
+        final matcher = AppPattern.imgPattern.allMatches(content);
+        var start = 0;
+
+        for (final match in matcher) {
+          // 处理图片前的文本
+          final textBefore = content.substring(start, match.start);
+          if (textBefore.isNotEmpty) {
+            final result = await _setTypeText(
+              book: book,
+              x: absStartX,
+              y: durY,
+              text: textBefore,
+              textPages: textPages,
+              stringBuilder: stringBuilder,
+              isTitle: false,
+            );
+
+            absStartX = result.$1;
+            durY = result.$2;
+          }
+
+          // 处理图片（对应原项目 Line 250-262）
+          final src = match.group(1);
+          if (src != null && src.isNotEmpty) {
+            final result = await _setTypeImage(
+              book: book,
+              src: src,
+              x: absStartX,
+              y: durY,
+              textPages: textPages,
+              textHeight: contentPaintTextHeight,
+              stringBuilder: stringBuilder,
+              imageStyle: imageStyle,
+            );
+
+            absStartX = result.$1;
+            durY = result.$2;
+          }
+
+          start = match.end;
+        }
+
+        // 处理图片后的文本（对应原项目 Line 265-281）
+        if (start < content.length) {
+          final textAfter = content.substring(start);
+          if (textAfter.isNotEmpty) {
+            final result = await _setTypeText(
+              book: book,
+              x: absStartX,
+              y: durY,
+              text: AppConfig.instance.enableReview
+                  ? '$textAfter$reviewChar'
+                  : textAfter,
+              textPages: textPages,
+              stringBuilder: stringBuilder,
+              isTitle: false,
+            );
+
+            absStartX = result.$1;
+            durY = result.$2;
+          }
+        }
+      }
+
+      if (textPages.last.lines.isNotEmpty) {
+        textPages.last.lines.last.isParagraphEnd = true;
+      }
+      stringBuilder.write('\n');
+    }
+
+    // 设置最后一页高度
+    final textPage = textPages.last;
+    final endPadding = _dpToPx(20).toDouble();
+    final durYPadding = durY + endPadding;
+
+    if (textPage.height < durYPadding) {
+      textPage.height = durYPadding;
+    } else {
+      textPage.height += endPadding;
+    }
+
+    textPage.text = stringBuilder.toString();
+
+    // 设置页面信息
+    for (var index = 0; index < textPages.length; index++) {
+      final item = textPages[index];
+      item.index = index;
+      item.chapterIndex = bookChapter.index;
+      item.chapterSize = chapterSize;
+      item.title = displayTitle;
+      item.doublePage = doublePage;
+      item.paddingTop = paddingTop.toDouble();
+      item.upLinesPosition();
+    }
+
+    return TextChapter(
+      chapter: bookChapter,
+      position: bookChapter.index,
+      title: displayTitle,
+      chaptersSize: chapterSize,
+      sameTitleRemoved:
+          bookContent.sameTitleRemoved, // 从 bookContent 获取（对应原项目 Line 311）
+      isVip: bookChapter.isVip,
+      isPay: bookChapter.isPay,
+      effectiveReplaceRules:
+          bookContent.effectiveReplaceRules ??
+          [], // 从 bookContent 获取（对应原项目 Line 314）
+      textPages: textPages,
+    );
+  }
+
+  /// 排版文字（对应原项目 Line 468-612）
+  ///
+  /// 实现完整的文本断行、对齐、缩进等逻辑
+  static Future<(int, double)> _setTypeText({
+    required Book book,
+    required int x,
+    required double y,
+    required String text,
+    required List<TextPage> textPages,
+    required StringBuffer stringBuilder,
+    required bool isTitle,
+    bool emptyContent = false,
+    bool isVolumeTitle = false,
+    List<String>? srcList, // 图片 URL 列表（对应原项目 Line 481）
+  }) async {
+    var absStartX = x;
+
+    // 使用 ZhLayout 进行中文排版
+    final useZhLayout = ReadBookConfig().useZhLayout;
+    final layout = useZhLayout
+        ? ZhLayout.layout(
+            text,
+            _splitWords(text),
+            _measureWidths(text),
+            visibleWidth.toDouble(),
+            ReadBookConfig().paragraphIndent.length,
+          )
+        : _layoutWithTextPainter(text, visibleWidth.toDouble(), contentPaint!);
+
+    var durY = y;
+
+    // 标题垂直居中处理
+    if (emptyContent && textPages.length == 1) {
+      final textPage = textPages.last;
+      if (textPage.lines.isEmpty) {
+        final ty = (visibleHeight - layout.length * contentPaintTextHeight) / 2;
+        durY = ty > titleTopSpacing ? ty : titleTopSpacing.toDouble();
+      } else {
+        // 调整已有行的位置（对应原项目 Line 500-511）
+        var textLayoutHeight = layout.length * contentPaintTextHeight;
+        final firstLine = textPage.lines.first;
+
+        if (firstLine.lineTop < textLayoutHeight + titleTopSpacing) {
+          textLayoutHeight = firstLine.lineTop - titleTopSpacing;
+        }
+
+        // 遍历所有已有行，调整它们的位置
+        for (final line in textPage.lines) {
+          line.lineTop -= textLayoutHeight;
+          line.lineBase -= textLayoutHeight;
+          line.lineBottom -= textLayoutHeight;
+        }
+
+        durY = y - textLayoutHeight;
+      }
+    } else if (isTitle &&
+        textPages.length == 1 &&
+        textPages.last.lines.isEmpty) {
+      durY = y + titleTopSpacing;
+    }
+
+    // 逐行处理（对应原项目 Line 519-609）
+    for (var lineIndex = 0; lineIndex < layout.length; lineIndex++) {
+      final textLine = TextLine(isTitle: isTitle);
+      final breakResult = layout[lineIndex];
+
+      // 检查是否需要换页（对应原项目 Line 521-542）
+      if (durY + contentPaintTextHeight > visibleHeight) {
+        final textPage = textPages.last;
+
+        if (doublePage && absStartX < viewWidth ~/ 2) {
+          // 当前页面左列结束
+          textPage.leftLineSize = textPage.lines.length;
+          absStartX = viewWidth ~/ 2 + paddingLeft;
+        } else {
+          // 当前页面结束
+          if (textPage.leftLineSize == 0) {
+            textPage.leftLineSize = textPage.lines.length;
+          }
+
+          textPage.text = stringBuilder.toString();
+          textPages.add(TextPage());
+          stringBuilder.clear();
+          absStartX = paddingLeft;
+        }
+
+        if (textPage.height < durY) {
+          textPage.height = durY;
+        }
+
+        durY = 0.0;
+      }
+
+      // 获取行文本（对应原项目 Line 543-547）
+      final lineStart = lineIndex == 0 ? 0 : layout[lineIndex - 1].lineStart;
+      final lineEnd = breakResult.lineStart;
+      final lineText = text.substring(lineStart, lineEnd);
+
+      // 分割文本为单词列表并测量宽度
+      final words = _splitWords(lineText);
+      final widths = _measureWidths(lineText);
+      final desiredWidth = widths.fold(0.0, (sum, w) => sum + w);
+
+      // 根据行类型添加字符到行（对应原项目 Line 548-596）
+      if (lineIndex == 0 && layout.length > 1 && !isTitle) {
+        // 第一行 非标题（对应原项目 Line 549-556）
+        textLine.text = lineText;
+        _addCharsToLineFirst(
+          book: book,
+          absStartX: absStartX,
+          textLine: textLine,
+          words: words,
+          desiredWidth: desiredWidth,
+          widths: widths,
+          srcList: srcList,
+        );
+      } else if (lineIndex == layout.length - 1) {
+        // 最后一行（对应原项目 Line 558-574）
+        textLine.text = lineText;
+
+        // 标题x轴居中
+        final startX =
+            isTitle &&
+                (ReadBookConfig().isMiddleTitle ||
+                    emptyContent ||
+                    isVolumeTitle)
+            ? (visibleWidth - desiredWidth) / 2
+            : 0.0;
+
+        _addCharsToLineNatural(
+          book: book,
+          absStartX: absStartX,
+          textLine: textLine,
+          words: words,
+          startX: startX,
+          hasIndent: !isTitle && lineIndex == 0,
+          widths: widths,
+          srcList: srcList,
+        );
+      } else {
+        // 中间行（对应原项目 Line 576-595）
+        if (isTitle &&
+            (ReadBookConfig().isMiddleTitle || emptyContent || isVolumeTitle)) {
+          // 标题居中
+          final startX = (visibleWidth - desiredWidth) / 2;
+          _addCharsToLineNatural(
+            book: book,
+            absStartX: absStartX,
+            textLine: textLine,
+            words: words,
+            startX: startX,
+            hasIndent: false,
+            widths: widths,
+            srcList: srcList,
+          );
+        } else {
+          // 中间行两端对齐
+          textLine.text = lineText;
+          _addCharsToLineMiddle(
+            book: book,
+            absStartX: absStartX,
+            textLine: textLine,
+            words: words,
+            desiredWidth: desiredWidth,
+            startX: 0.0,
+            widths: widths,
+            srcList: srcList,
+          );
+        }
+      }
+
+      // 双页模式：判断是否为左列（对应原项目 Line 597-599）
+      if (doublePage) {
+        textLine.isLeftLine = absStartX < viewWidth ~/ 2;
+      }
+
+      // 计算行位置（对应原项目 Line 600）
+      _calcTextLinePosition(textPages, textLine, stringBuilder.length);
+
+      // 添加到字符串缓冲区（对应原项目 Line 601）
+      stringBuilder.write(lineText);
+
+      // 设置行的上下位置（对应原项目 Line 602）
+      textLine.upTopBottom(
+        durY,
+        contentPaintTextHeight,
+        contentPaintFontMetrics,
+      );
+
+      // 添加到页面（对应原项目 Line 603-604）
+      final textPage = textPages.last;
+      textPage.addLine(textLine);
+
+      durY += contentPaintTextHeight * lineSpacingExtra;
+
+      if (textPage.height < durY) {
+        textPage.height = durY;
+      }
+    }
+
+    durY += contentPaintTextHeight * paragraphSpacing / 10.0;
+
+    return (absStartX, durY);
+  }
+
+  /// 计算文本行位置（对应原项目 Line 614-634）
+  static void _calcTextLinePosition(
+    List<TextPage> textPages,
+    TextLine textLine,
+    int sbLength,
+  ) {
+    // 查找上一段的最后一行
+    TextLine? lastLine;
+
+    for (var i = textPages.length - 1; i >= 0; i--) {
+      final page = textPages[i];
+      for (var j = page.lines.length - 1; j >= 0; j--) {
+        final line = page.lines[j];
+        if (line.paragraphNum > 0) {
+          lastLine = line;
+          break;
+        }
+      }
+      if (lastLine != null) break;
+    }
+
+    final paragraphNum = lastLine == null
+        ? 1
+        : lastLine.isParagraphEnd
+        ? lastLine.paragraphNum + 1
+        : lastLine.paragraphNum;
+
+    textLine.paragraphNum = paragraphNum;
+
+    // 计算章节位置
+    final prevPageLastLine = textPages.length > 1
+        ? textPages[textPages.length - 2].lines.lastOrNull
+        : null;
+
+    textLine.chapterPosition =
+        (prevPageLastLine?.chapterPosition ?? 0) +
+        (prevPageLastLine?.charSize ?? 0) +
+        (prevPageLastLine?.isParagraphEnd == true ? 1 : 0) +
+        sbLength;
+
+    textLine.pagePosition = sbLength;
+  }
+
+  /// 分割文本为单词列表
+  static List<String> _splitWords(String text) {
+    return text.split('');
+  }
+
+  /// 测量每个字符的宽度（对应原项目 measureTextSplit）
+  static List<double> _measureWidths(String text) {
+    if (textMeasure == null) {
+      // 如果 TextMeasure 未初始化，返回默认值
+      return List.filled(text.length, contentPaintTextHeight);
+    }
+
+    // 使用 TextMeasure 测量文本
+    final result = textMeasure!.measureTextSplit(text);
+    return result.second; // 返回宽度列表
+  }
+
+  /// 排版图片（对应原项目 Line 345-463）
+  static Future<(int, double)> _setTypeImage({
+    required Book book,
+    required String src,
+    required int x,
+    required double y,
+    required List<TextPage> textPages,
+    required double textHeight,
+    required StringBuffer stringBuilder,
+    required String? imageStyle,
+  }) async {
+    var absStartX = x;
+    var durY = y;
+
+    // 获取图片尺寸（对应原项目 Line 357）
+    final size = await ImageProviderManager.getImageSize(book, src, null);
+
+    if (size.width > 0 && size.height > 0) {
+      // 检查是否需要换页（对应原项目 Line 359-368）
+      if (durY > visibleHeight) {
+        final textPage = textPages.last;
+        if (textPage.height < durY) {
+          textPage.height = durY;
+        }
+        textPage.text = stringBuilder.toString().isEmpty
+            ? '本页无文字内容'
+            : stringBuilder.toString();
+        stringBuilder.clear();
+        textPages.add(TextPage());
+        durY = 0.0;
+      }
+
+      var height = size.height;
+      var width = size.width;
+
+      // 根据图片样式处理（对应原项目 Line 371-443）
+      final style = imageStyle?.toUpperCase();
+      if (style == Book.imgStyleFull) {
+        // 全屏模式：宽度填满可见区域
+        width = visibleWidth.toDouble();
+        height = size.height * visibleWidth / size.width;
+      } else if (style == Book.imgStyleSingle) {
+        // 单页模式：宽度填满可见区域，高度不超过可见高度
+        width = visibleWidth.toDouble();
+        height = size.height * visibleWidth / size.width;
+        if (height > visibleHeight) {
+          width = width * visibleHeight / height;
+          height = visibleHeight.toDouble();
+        }
+
+        // 如果当前有内容，需要换页（对应原项目 Line 384-404）
+        if (durY > 0) {
+          final textPage = textPages.last;
+          if (doublePage && absStartX < viewWidth / 2) {
+            // 双页模式：左列结束
+            textPage.leftLineSize = textPage.lines.length;
+            absStartX = viewWidth ~/ 2 + paddingLeft;
+          } else {
+            // 当前页面结束
+            if (textPage.leftLineSize == 0) {
+              textPage.leftLineSize = textPage.lines.length;
+            }
+            textPage.text = stringBuilder.toString().isEmpty
+                ? '本页无文字内容'
+                : stringBuilder.toString();
+            stringBuilder.clear();
+            textPages.add(TextPage());
+          }
+          if (textPage.height < durY) {
+            textPage.height = durY;
+          }
+          durY = 0.0;
+        }
+
+        // 图片竖直方向居中（对应原项目 Line 406-410）
+        if (height < visibleHeight) {
+          final adjustHeight = (visibleHeight - height) / 2;
+          durY = adjustHeight;
+        }
+      } else {
+        // 默认模式：自适应大小
+        if (size.width > visibleWidth) {
+          height = size.height * visibleWidth / size.width;
+          width = visibleWidth.toDouble();
+        }
+        if (height > visibleHeight) {
+          width = width * visibleHeight / height;
+          height = visibleHeight.toDouble();
+        }
+
+        // 检查是否需要换页（对应原项目 Line 422-442）
+        if (durY + height > visibleHeight) {
+          final textPage = textPages.last;
+          if (doublePage && absStartX < viewWidth / 2) {
+            // 双页模式：左列结束
+            textPage.leftLineSize = textPage.lines.length;
+            absStartX = viewWidth ~/ 2 + paddingLeft;
+          } else {
+            // 当前页面结束
+            if (textPage.leftLineSize == 0) {
+              textPage.leftLineSize = textPage.lines.length;
+            }
+            textPage.text = stringBuilder.toString().isEmpty
+                ? '本页无文字内容'
+                : stringBuilder.toString();
+            stringBuilder.clear();
+            textPages.add(TextPage());
+          }
+          if (textPage.height < durY) {
+            textPage.height = durY;
+          }
+          durY = 0.0;
+        }
+      }
+
+      // 创建图片行（对应原项目 Line 445-460）
+      final textLine = TextLine(isImage: true);
+      textLine.lineTop = durY + paddingTop;
+      durY += height;
+      textLine.lineBottom = durY + paddingTop;
+
+      // 计算图片水平位置（对应原项目 Line 449-454）
+      final (start, end) = visibleWidth > width
+          ? ((visibleWidth - width) / 2, (visibleWidth - width) / 2 + width)
+          : (0.0, width);
+
+      textLine.addColumn(
+        ImageColumn(
+          start: x.toDouble() + start,
+          end: x.toDouble() + end,
+          imageUrl: src,
+        ),
+      );
+
+      _calcTextLinePosition(textPages, textLine, stringBuilder.length);
+      stringBuilder.write(' '); // 确保翻页时索引计算正确
+      textPages.last.addLine(textLine);
+    }
+
+    return (absStartX, durY + textHeight * paragraphSpacing / 10);
+  }
+
+  /// 自然排列（对应原项目 Line 742-765）
+  static void _addCharsToLineNatural({
+    required Book book,
+    required int absStartX,
+    required TextLine textLine,
+    required List<String> words,
+    required double startX,
+    required bool hasIndent,
+    required List<double> widths,
+    List<String>? srcList,
+  }) {
+    final indentLength = ReadBookConfig().paragraphIndent.length;
+    var x = startX;
+
+    for (var index = 0; index < words.length; index++) {
+      final char = words[index];
+      final cw = widths[index];
+      final x1 = x + cw;
+
+      _addCharToLine(
+        book: book,
+        absStartX: absStartX,
+        textLine: textLine,
+        char: char,
+        xStart: x,
+        xEnd: x1,
+        isLineEnd: index + 1 == words.length,
+        srcList: srcList,
+      );
+
+      x = x1;
+
+      if (hasIndent && index == indentLength - 1) {
+        textLine.indentWidth = x;
+      }
+    }
+
+    // 超出边界处理
+    _exceed(absStartX, textLine, words);
+  }
+
+  /// 有缩进，两端对齐（对应原项目 Line 639-678）
+  static void _addCharsToLineFirst({
+    required Book book,
+    required int absStartX,
+    required TextLine textLine,
+    required List<String> words,
+    required double desiredWidth,
+    required List<double> widths,
+    List<String>? srcList,
+  }) {
+    var x = 0.0;
+
+    if (!ReadBookConfig().textFullJustify) {
+      // 如果未启用全文本两端对齐，则使用自然排列
+      _addCharsToLineNatural(
+        book: book,
+        absStartX: absStartX,
+        textLine: textLine,
+        words: words,
+        startX: x,
+        hasIndent: true,
+        widths: widths,
+        srcList: srcList,
+      );
+      return;
+    }
+
+    final bodyIndent = ReadBookConfig().paragraphIndent;
+
+    // 添加缩进字符（对应原项目 Line 658-669）
+    for (var i = 0; i < bodyIndent.length; i++) {
+      final x1 = x + indentCharWidth;
+      textLine.addColumn(
+        TextColumn(
+          charData: indentChar,
+          start: absStartX.toDouble() + x,
+          end: absStartX.toDouble() + x1,
+        ),
+      );
+      x = x1;
+      textLine.indentWidth = x;
+    }
+
+    // 处理剩余文本（对应原项目 Line 670-677）
+    if (words.length > bodyIndent.length) {
+      final text1 = words.sublist(bodyIndent.length);
+      final textWidths1 = widths.sublist(bodyIndent.length);
+      _addCharsToLineMiddle(
+        book: book,
+        absStartX: absStartX,
+        textLine: textLine,
+        words: text1,
+        desiredWidth: desiredWidth,
+        startX: x,
+        widths: textWidths1,
+        srcList: srcList,
+      );
+    }
+  }
+
+  /// 无缩进，两端对齐（对应原项目 Line 683-737）
+  static void _addCharsToLineMiddle({
+    required Book book,
+    required int absStartX,
+    required TextLine textLine,
+    required List<String> words,
+    required double desiredWidth,
+    required double startX,
+    required List<double> widths,
+    List<String>? srcList,
+  }) {
+    if (!ReadBookConfig().textFullJustify) {
+      // 如果未启用全文本两端对齐，则使用自然排列
+      _addCharsToLineNatural(
+        book: book,
+        absStartX: absStartX,
+        textLine: textLine,
+        words: words,
+        startX: startX,
+        hasIndent: false,
+        widths: widths,
+        srcList: srcList,
+      );
+      return;
+    }
+
+    final residualWidth = visibleWidth.toDouble() - desiredWidth;
+    final spaceSize = words.where((w) => w == " ").length;
+
+    if (spaceSize > 1) {
+      // 有空格的情况：均匀分配剩余宽度到空格
+      final d = residualWidth / spaceSize;
+      var x = startX;
+
+      for (var index = 0; index < words.length; index++) {
+        final char = words[index];
+        final cw = widths[index];
+        final x1 = char == " "
+            ? (index != words.length - 1 ? (x + cw + d) : (x + cw))
+            : (x + cw);
+
+        _addCharToLine(
+          book: book,
+          absStartX: absStartX,
+          textLine: textLine,
+          char: char,
+          xStart: x,
+          xEnd: x1,
+          isLineEnd: index + 1 == words.length,
+          srcList: srcList,
+        );
+
+        x = x1;
+      }
+    } else {
+      // 无空格或只有一个空格：均匀分配到所有字符间隙
+      final gapCount = words.length - 1;
+      final d = residualWidth / gapCount;
+      var x = startX;
+
+      for (var index = 0; index < words.length; index++) {
+        final char = words[index];
+        final cw = widths[index];
+        final x1 = index != words.length - 1 ? (x + cw + d) : (x + cw);
+
+        _addCharToLine(
+          book: book,
+          absStartX: absStartX,
+          textLine: textLine,
+          char: char,
+          xStart: x,
+          xEnd: x1,
+          isLineEnd: index + 1 == words.length,
+          srcList: srcList,
+        );
+
+        x = x1;
+      }
+    }
+
+    // 超出边界处理
+    _exceed(absStartX, textLine, words);
+  }
+
+  /// 添加字符到行（对应原项目 Line 770-808）
+  ///
+  /// 如果 srcList 不为空且字符为 srcReplaceChar，则创建 ImageColumn
+  static void _addCharToLine({
+    required Book book,
+    required int absStartX,
+    required TextLine textLine,
+    required String char,
+    required double xStart,
+    required double xEnd,
+    required bool isLineEnd,
+    List<String>? srcList,
+  }) {
+    BaseColumn column;
+
+    if (srcList != null && srcList.isNotEmpty && char == srcReplaceChar) {
+      // 从列表中取出第一个 URL，创建 ImageColumn
+      final src = srcList.removeAt(0);
+
+      // 注意：Flutter 的图片缓存在渲染阶段进行（ImageColumn.imageUrl）
+      // 不需要在排版阶段调用 cacheImage（与原项目实现方式不同，但功能一致）
+
+      column = ImageColumn(
+        start: absStartX.toDouble() + xStart,
+        end: absStartX.toDouble() + xEnd,
+        imageUrl: src,
+      );
+    } else if (isLineEnd && char == reviewChar) {
+      // 创建评论按钮列（对应原项目 Line 791-796）
+      // 注意：原项目也是硬编码 count = 100，评论功能尚未完全实现
+      // 未来扩展：需要从 BookChapterReviewDao 获取实际评论数量
+      column = ReviewColumn(
+        start: absStartX.toDouble() + xStart,
+        end: absStartX.toDouble() + xEnd,
+        count: 100, // 硬编码占位符，原项目也是如此
+      );
+    } else {
+      // 普通文本字符
+      column = TextColumn(
+        start: absStartX.toDouble() + xStart,
+        end: absStartX.toDouble() + xEnd,
+        charData: char,
+      );
+    }
+
+    textLine.addColumn(column);
+  }
+
+  /// 使用 TextPainter 进行文本断行（对应原项目 StaticLayout）
+  ///
+  /// 当 useZhLayout 为 false 时，使用 Flutter 的 TextPainter 进行标准断行
+  static List<BreakResult> _layoutWithTextPainter(
+    String text,
+    double lineWidth,
+    TextPainter painter,
+  ) {
+    final results = <BreakResult>[];
+
+    // 创建 TextPainter 并设置文本
+    final textPainter = TextPainter(
+      text: TextSpan(text: text, style: painter.text?.style),
+      textDirection: TextDirection.ltr,
+      maxLines: null,
+    );
+
+    // 设置最大宽度
+    textPainter.layout(maxWidth: lineWidth);
+
+    // 获取行数
+    final lineCount = textPainter.computeLineMetrics().length;
+
+    if (lineCount == 0) {
+      return results;
+    }
+
+    // 逐行计算断行位置
+    var charIndex = 0;
+    for (var lineIndex = 0; lineIndex < lineCount; lineIndex++) {
+      final lineMetrics = textPainter.computeLineMetrics()[lineIndex];
+
+      // 计算这一行的字符范围
+      // Flutter 没有直接提供每行的字符范围，需要通过位置估算
+      final lineStart = charIndex;
+      final lineEnd = lineIndex == lineCount - 1
+          ? text.length
+          : _estimateLineEnd(text, lineStart, lineMetrics.width, painter);
+
+      // 创建 BreakResult
+      results.add(
+        BreakResult(
+          lineStart: lineEnd,
+          lineWidth: lineMetrics.width,
+          breakCharCount: lineEnd - lineStart,
+          offset: 0.0,
+        ),
+      );
+
+      charIndex = lineEnd;
+    }
+
+    return results;
+  }
+
+  /// 估算行结束的字符位置
+  static int _estimateLineEnd(
+    String text,
+    int lineStart,
+    double lineWidth,
+    TextPainter painter,
+  ) {
+    // 简化实现：逐个字符测量，直到超过行宽
+    var currentWidth = 0.0;
+    var charIndex = lineStart;
+
+    while (charIndex < text.length) {
+      final char = text[charIndex];
+      final charPainter = TextPainter(
+        text: TextSpan(text: char, style: painter.text?.style),
+        textDirection: TextDirection.ltr,
+      );
+      charPainter.layout();
+
+      currentWidth += charPainter.width;
+
+      if (currentWidth > lineWidth) {
+        return charIndex;
+      }
+
+      charIndex++;
+    }
+
+    return text.length;
+  }
+
+  /// 超出边界处理（对应原项目 Line 813-826）
+  static void _exceed(int absStartX, TextLine textLine, List<String> words) {
+    final visibleEnd = absStartX.toDouble() + visibleWidth.toDouble();
+    final endX = textLine.columns.lastOrNull?.end;
+
+    if (endX == null || endX <= visibleEnd) {
+      return;
+    }
+
+    final cc = (endX - visibleEnd) / words.length;
+
+    for (var i = 0; i <= words.length - 1; i++) {
+      final column = textLine.getColumnReverseAt(i);
+      final py = cc * (words.length - i);
+      column.start -= py;
+      column.end -= py;
+    }
+  }
+}

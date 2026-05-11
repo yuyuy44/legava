@@ -1,0 +1,107 @@
+/// 基础关联 Notifier - 对应原项目 BaseAssociationViewModel.kt (43行)
+///
+/// 功能：
+/// - 提供基础的 JSON 导入功能
+/// - 被所有 Import*Notifier 继承
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter_riverpod/legacy.dart';
+
+/// 基础关联 Notifier
+abstract class BaseAssociationViewModel<T> extends StateNotifier<T> {
+  BaseAssociationViewModel(super.state);
+
+  /// 导入 JSON 文件
+  ///
+  /// 对应原项目: BaseAssociationViewModel.importJson() L15-46
+  Future<void> importJson(Uri uri) async {
+    try {
+      // 读取文件内容
+      final file = File.fromUri(uri);
+      if (!await file.exists()) {
+        throw Exception('文件不存在: ${uri.path}');
+      }
+
+      final json = await file.readAsString();
+
+      // 解析 JSON
+      dynamic parsed;
+      try {
+        parsed = jsonDecode(json);
+      } catch (e) {
+        throw Exception('JSON 格式错误: $e');
+      }
+
+      // 判断是数组还是对象
+      Map<String, dynamic> map;
+
+      if (parsed is List) {
+        // 如果是数组，取第一个元素
+        if (parsed.isEmpty) {
+          throw Exception('JSON 数组为空');
+        }
+        final firstAdapter = parsed[0];
+        if (firstAdapter is Map<String, dynamic>) {
+          map = firstAdapter;
+        } else {
+          throw Exception('JSON 数组元素不是对象');
+        }
+      } else if (parsed is Map<String, dynamic>) {
+        map = parsed;
+      } else {
+        throw Exception('JSON 格式不支持');
+      }
+
+      // 根据 JSON 内容判断类型并分发
+      final type = _detectImportType(map);
+      if (type == null) {
+        throw Exception('格式不对');
+      }
+
+      // 调用子类实现的回调方法
+      await onImportSuccess(type, json);
+    } catch (e) {
+      await onImportError(e.toString());
+      rethrow;
+    }
+  }
+
+  /// 检测导入类型
+  ///
+  /// 对应原项目: BaseAssociationViewModel.importJson() L22-44
+  String? _detectImportType(Map<String, dynamic> map) {
+    if (map.containsKey('bookSourceUrl')) {
+      return 'bookSource';
+    } else if (map.containsKey('sourceUrl')) {
+      return 'rssSource';
+    } else if (map.containsKey('pattern')) {
+      return 'replaceRule';
+    } else if (map.containsKey('themeName')) {
+      return 'theme';
+    } else if (map.containsKey('showRule')) {
+      return 'dictRule';
+    } else if (map.containsKey('name') && map.containsKey('rule')) {
+      return 'txtRule';
+    } else if (map.containsKey('name') && map.containsKey('url')) {
+      return 'httpTts';
+    } else {
+      return null;
+    }
+  }
+
+  /// 导入成功回调（子类必须实现）
+  ///
+  /// [type] 导入类型（bookSource/rssSource/replaceRule/theme/dictRule/txtRule/httpTts）
+  /// [json] JSON 字符串
+  Future<void> onImportSuccess(String type, String json);
+
+  /// 导入失败回调（子类可选实现）
+  ///
+  /// [error] 错误信息
+  Future<void> onImportError(String error) async {
+    // 默认实现：打印错误
+    print('导入失败: $error');
+  }
+}

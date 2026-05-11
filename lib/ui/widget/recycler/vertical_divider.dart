@@ -1,0 +1,54 @@
+/// 垂直分割线 - 对应原项目的 VerticalDivider.kt (16行)
+///
+/// 功能：
+/// - RecyclerView 的垂直分割线装饰
+/// - 使用自定义 drawable
+library;
+
+import 'package:flutter/material.dart';
+
+/// 垂直分割线装饰（对齐原项目 Line 8-14）
+class VerticalDividerItemDecoration extends Decoration {
+  /// 分割线颜色
+  final Color color;
+
+  /// 分割线厚度
+  final double thickness;
+
+  /// 上下边距
+  final EdgeInsets insets;
+
+  const VerticalDividerItemDecoration({
+    this.color = const Color(0xFFE0E0E0),
+    this.thickness = 1.0,
+    this.insets = const EdgeInsets.symmetric(horizontal: 16.0),
+  });
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) {
+    return _VerticalDividerPainter(this);
+  }
+}
+
+class _VerticalDividerPainter extends BoxPainter {
+  final VerticalDividerItemDecoration decoration;
+
+  _VerticalDividerPainter(this.decoration);
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final paint = Paint()
+      ..color = decoration.color
+      ..strokeWidth = decoration.thickness;
+
+    final size = configuration.size;
+    if (size == null) return;
+
+    // 绘制垂直分割线（对齐原项目 Line 11-13）
+    final left = decoration.insets.left;
+    final right = size.width - decoration.insets.right;
+    final y = offset.dy + size.height;
+
+    canvas.drawLine(Offset(left, y), Offset(right, y), paint);
+  }
+}

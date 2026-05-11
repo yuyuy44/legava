@@ -1,0 +1,165 @@
+/// 分组管理对话框 - 对应原 Android 项目的 GroupManageDialog.kt
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'replace_rule_view_model.dart';
+
+/// 分组管理对话框
+class GroupManageDialog extends ConsumerStatefulWidget {
+  const GroupManageDialog({super.key});
+
+  @override
+  ConsumerState<GroupManageDialog> createState() => _GroupManageDialogState();
+}
+
+class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
+  List<String> _groups = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadGroups();
+  }
+
+  Future<void> _loadGroups() async {
+    final groups = await ref
+        .read(replaceRuleViewModelProvider.notifier)
+        .getGroups();
+    if (mounted) {
+      setState(() {
+        _groups = groups;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('分组管理'),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: ListView.builder(
+          shrinkWrap: true,
+          itemCount: _groups.length,
+          itemBuilder: (context, index) {
+            final group = _groups[index];
+            return ListTile(
+              title: Text(group),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.edit),
+                    onPressed: () => _editGroup(group),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete),
+                    onPressed: () => _deleteGroup(group),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('关闭'),
+        ),
+        ElevatedButton(onPressed: _addGroup, child: const Text('添加分组')),
+      ],
+    );
+  }
+
+  /// 添加分组
+  Future<void> _addGroup() async {
+    final controller = TextEditingController();
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('添加分组'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(hintText: '分组名称'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('取消'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(controller.text),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+
+    if (result != null && result.isNotEmpty) {
+      await ref.read(replaceRuleViewModelProvider.notifier).addGroup(result);
+      await _loadGroups();
+    }
+  }
+
+  /// 编辑分组
+  Future<void> _editGroup(String oldGroup) async {
+    final controller = TextEditingController(text: oldGroup);
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('编辑分组'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(hintText: '分组名称'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('取消'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(controller.text),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+
+    if (result != null && result.isNotEmpty && result != oldGroup) {
+      await ref
+          .read(replaceRuleViewModelProvider.notifier)
+          .upGroup(oldGroup, result);
+      await _loadGroups();
+    }
+  }
+
+  /// 删除分组
+  Future<void> _deleteGroup(String group) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('确认删除'),
+        content: Text('确定要删除分组 "$group" 吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await ref.read(replaceRuleViewModelProvider.notifier).delGroup(group);
+      await _loadGroups();
+    }
+  }
+}

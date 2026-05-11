@@ -1,0 +1,189 @@
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legado_flutter/data/entities/book_chapter.dart';
+import 'package:legado_flutter/data/entities/book_source.dart';
+import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legado_flutter/models/web_book/web_book.dart';
+import 'package:legado_flutter/models/audio_play.dart';
+
+/// 音频播放状态
+class AudioPlayActivityState {
+  final String title;
+  final String? coverUrl;
+  final bool isLoading;
+  final String? error;
+
+  const AudioPlayActivityState({
+    this.title = '',
+    this.coverUrl,
+    this.isLoading = false,
+    this.error,
+  });
+
+  AudioPlayActivityState copyWith({
+    String? title,
+    String? coverUrl,
+    bool? isLoading,
+    String? error,
+  }) {
+    return AudioPlayActivityState(
+      title: title ?? this.title,
+      coverUrl: coverUrl ?? this.coverUrl,
+      isLoading: isLoading ?? this.isLoading,
+      error: error,
+    );
+  }
+}
+
+/// 音频播放 Notifier（对应原项目 AudioPlayViewModel）
+class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
+  final _bookDao = appDb.bookDao;
+  final _bookChapterDao = appDb.bookChapterDao;
+
+  AudioPlayViewModel() : super(const AudioPlayActivityState());
+
+  /// 初始化数据（对应原项目 initData）
+  Future<void> initData(String bookUrl, {bool inBookshelf = true}) async {
+    state = state.copyWith(isLoading: true, error: null);
+
+    try {
+      final book = await _bookDao.getByUrl(bookUrl);
+      if (book == null) {
+        state = state.copyWith(isLoading: false, error: '书籍不存在');
+        return;
+      }
+
+      // 调用 AudioPlay.initBook（对应原项目 Line 32）
+      await AudioPlayNotifier.instance.initBook(book);
+
+      state = state.copyWith(
+        isLoading: false,
+        title: book.name,
+        coverUrl: book.coverUrl,
+      );
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: '初始化失败: $e');
+      AppLog().put('AudioPlay: 初始化失败', error: e);
+    }
+  }
+
+  /// 更新书源（对应原项目 upSource）
+  Future<void> upSource() async {
+    try {
+      final book = AudioPlayNotifier.instance.book;
+      if (book != null && book.origin.isNotEmpty) {
+        final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
+        AudioPlayNotifier.instance.setBookSource(bookSource);
+      }
+    } catch (e) {
+      AppLog().put('AudioPlay: 更新书源失败', error: e);
+    }
+  }
+
+  /// 换源（对应原项目 changeTo）
+  Future<void> changeTo(
+    BookSource source,
+    Book book,
+    List<BookChapter> toc,
+  ) async {
+    try {
+      // 调用 Book.migrateTo（对应原项目 Line 97）
+      final oldBook = AudioPlayNotifier.instance.book;
+      if (oldBook != null) {
+        book = oldBook.migrateTo(book, toc);
+      }
+
+      // 删除旧书籍
+      if (oldBook != null) {
+        await _bookDao.delete(oldBook);
+      }
+
+      // 插入新书籍
+      await _bookDao.insert(book);
+
+      // 更新 AudioPlay
+      AudioPlayNotifier.instance.setBook(book, toc);
+      AudioPlayNotifier.instance.setBookSource(source);
+
+      // 插入章节
+      await _bookChapterDao.insertAll(toc);
+    } catch (e) {
+      AppLog().put('AudioPlay: 换源失败', error: e);
+    }
+  }
+
+  /// 从书架移除（对应原项目 removeFromBookshelf）
+  Future<void> removeFromBookshelf() async {
+    try {
+      final book = AudioPlayNotifier.instance.book;
+      if (book != null) {
+        await _bookDao.delete(book);
+      }
+    } catch (e) {
+      AppLog().put('AudioPlay: 从书架移除失败', error: e);
+    }
+  }
+
+  /// 加载书籍信息（对应原项目 loadBookInfo）
+  Future<bool> loadBookInfo(Book book) async {
+    try {
+      final bookSource = AudioPlayNotifier.instance.bookSource;
+      if (bookSource == null) return true;
+
+      await WebBook.getBookInfoAwait(bookSource, book);
+      return true;
+    } catch (e) {
+      AppLog().put('AudioPlay: 加载书籍信息失败', error: e);
+      return false;
+    }
+  }
+
+  /// 加载章节列表（对应原项目 loadChapterList）
+  Future<bool> loadChapterList(Book book) async {
+    try {
+      final bookSource = AudioPlayNotifier.instance.bookSource;
+      if (bookSource == null) return true;
+
+      final oldBook = book.copyWith();
+      final cList = await WebBook.getChapterListAwait(bookSource, book);
+
+      if (cList.isEmpty) {
+        return false;
+      }
+
+      // 更新书籍
+      if (oldBook.bookUrl == book.bookUrl) {
+        await _bookDao.update(book);
+      } else {
+        // 调用 BookDao.replace（对应原项目 Line 74）
+        await _bookDao.replace(oldBook, book);
+      }
+
+      // 删除旧章节，插入新章节
+      await _bookChapterDao.deleteByBook(book.bookUrl);
+      await _bookChapterDao.insertAll(cList);
+
+      // 更新 AudioPlay 的章节数量（对应原项目 Line 78-79）
+      final audioNotifier = AudioPlayNotifier.instance;
+      final simulatedSize = book.getReadSimulating()
+          ? book.simulatedTotalChapterNum()
+          : cList.length;
+      audioNotifier.state = audioNotifier.state.copyWith(
+        chapterSize: cList.length,
+        simulatedChapterSize: simulatedSize,
+      );
+
+      return true;
+    } catch (e) {
+      AppLog().put('AudioPlay: 加载章节列表失败', error: e);
+      return false;
+    }
+  }
+}
+
+/// Provider
+final audioPlayViewModelProvider =
+    StateNotifierProvider<AudioPlayViewModel, AudioPlayActivityState>(
+      (ref) => AudioPlayViewModel(),
+    );

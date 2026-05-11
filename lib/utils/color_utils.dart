@@ -1,0 +1,173 @@
+import 'dart:math';
+import 'package:flutter/material.dart';
+
+/// 颜色工具类 - 对应原 Android 项目的 ColorUtils.kt
+class ColorUtils {
+  /// 随机颜色生成器
+  static final Random _random = Random();
+
+  /// 生成随机颜色
+  static Color randomColor() {
+    return Color.fromARGB(
+      255,
+      _random.nextInt(256),
+      _random.nextInt(256),
+      _random.nextInt(256),
+    );
+  }
+
+  /// 生成柔和的随机颜色（避免过于鲜艳）
+  static Color randomSoftColor() {
+    final hue = _random.nextDouble() * 360;
+    final saturation = 0.3 + _random.nextDouble() * 0.4; // 30-70%
+    final lightness = 0.5 + _random.nextDouble() * 0.3;  // 50-80%
+    
+    return HSLColor.fromAHSL(1.0, hue, saturation, lightness).toColor();
+  }
+
+  /// 根据字符串生成固定颜色（用于头像等）
+  static Color stringToColor(String str) {
+    if (str.isEmpty) return Colors.grey;
+    
+    int hash = 0;
+    for (int i = 0; i < str.length; i++) {
+      hash = str.codeUnitAt(i) + ((hash << 5) - hash);
+    }
+    
+    final hue = (hash % 360).toDouble();
+    return HSLColor.fromAHSL(1.0, hue, 0.5, 0.6).toColor();
+  }
+
+  /// 颜色变亮
+  static Color lighten(Color color, [double amount = 0.1]) {
+    final hsl = HSLColor.fromColor(color);
+    final lightness = (hsl.lightness + amount).clamp(0.0, 1.0);
+    return hsl.withLightness(lightness).toColor();
+  }
+
+  /// 颜色变暗
+  static Color darken(Color color, [double amount = 0.1]) {
+    final hsl = HSLColor.fromColor(color);
+    final lightness = (hsl.lightness - amount).clamp(0.0, 1.0);
+    return hsl.withLightness(lightness).toColor();
+  }
+
+  /// 调整透明度
+  static Color withAlpha(Color color, double alpha) {
+    final normalizedAlpha = alpha.clamp(0.0, 1.0);
+    return color.withValues(alpha: normalizedAlpha);
+  }
+
+  /// 计算两个颜色的渐变中间色
+  static Color lerpColors(Color a, Color b, double t) {
+    final tClamped = t.clamp(0.0, 1.0);
+    return Color.lerp(a, b, tClamped)!;
+  }
+
+  /// 判断颜色是否适合白色文字
+  static bool isDarkColor(Color color) {
+    // 计算亮度（使用新的 .r, .g, .b API）
+    final luminance = (0.299 * (color.r * 255.0).round() + 
+                      0.587 * (color.g * 255.0).round() + 
+                      0.114 * (color.b * 255.0).round()) / 255;
+    return luminance < 0.5;
+  }
+
+  /// 获取对比色（用于文字）
+  static Color getContrastColor(Color backgroundColor) {
+    return isDarkColor(backgroundColor) ? Colors.white : Colors.black;
+  }
+
+  /// 十六进制字符串转颜色
+  static Color? hexToColor(String hexString) {
+    try {
+      String hex = hexString.replaceAll('#', '');
+      
+      if (hex.length == 6) {
+        hex = 'FF$hex';
+      } else if (hex.length != 8) {
+        return null;
+      }
+      
+      return Color(int.parse(hex, radix: 16));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 颜色转十六进制字符串
+  static String colorToHex(Color color, {bool includeAlpha = false}) {
+    if (includeAlpha) {
+      // 使用 toARGB32() 替代 .value
+      return '#${color.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase()}';
+    } else {
+      // 只取 RGB 部分
+      final argb = color.toARGB32();
+      return '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+    }
+  }
+
+  /// RGB 转颜色
+  static Color rgb(int r, int g, int b) {
+    return Color.fromARGB(255, r.clamp(0, 255), g.clamp(0, 255), b.clamp(0, 255));
+  }
+
+  /// ARGB 转颜色
+  static Color argb(int a, int r, int g, int b) {
+    return Color.fromARGB(
+      a.clamp(0, 255),
+      r.clamp(0, 255),
+      g.clamp(0, 255),
+      b.clamp(0, 255),
+    );
+  }
+
+  /// 获取 Material Design 色调
+  static Color getMaterialShade(Color baseColor, int shade) {
+    // shade: 50, 100, 200, ..., 900
+    final factor = (shade / 500.0).clamp(0.1, 1.8);
+    
+    if (factor < 1.0) {
+      return lighten(baseColor, (1.0 - factor) * 0.5);
+    } else {
+      return darken(baseColor, (factor - 1.0) * 0.5);
+    }
+  }
+
+  /// 生成配色方案
+  static Map<String, Color> generatePalette(Color baseColor) {
+    return {
+      '50': getMaterialShade(baseColor, 50),
+      '100': getMaterialShade(baseColor, 100),
+      '200': getMaterialShade(baseColor, 200),
+      '300': getMaterialShade(baseColor, 300),
+      '400': getMaterialShade(baseColor, 400),
+      '500': baseColor,
+      '600': getMaterialShade(baseColor, 600),
+      '700': getMaterialShade(baseColor, 700),
+      '800': getMaterialShade(baseColor, 800),
+      '900': getMaterialShade(baseColor, 900),
+    };
+  }
+
+  /// 计算颜色距离（用于颜色相似度比较）
+  static double colorDistance(Color c1, Color c2) {
+    // 使用新的 .r, .g, .b API（返回 0.0-1.0，需要转换为 0-255）
+    final r1 = (c1.r * 255.0).round();
+    final g1 = (c1.g * 255.0).round();
+    final b1 = (c1.b * 255.0).round();
+    final r2 = (c2.r * 255.0).round();
+    final g2 = (c2.g * 255.0).round();
+    final b2 = (c2.b * 255.0).round();
+    
+    final dr = r1 - r2;
+    final dg = g1 - g2;
+    final db = b1 - b2;
+    return sqrt(dr * dr + dg * dg + db * db);
+  }
+
+  /// 判断两个颜色是否相似
+  static bool areColorsSimilar(Color c1, Color c2, [double threshold = 30.0]) {
+    return colorDistance(c1, c2) <= threshold;
+  }
+}

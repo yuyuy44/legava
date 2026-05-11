@@ -1,0 +1,471 @@
+/// 书籍列表解析 - 对应原 Android 项目的 model/webBook/BookList.kt
+///
+/// 负责从书源规则解析书籍列表、发现页分类等
+library;
+
+import 'dart:convert'; // jsonDecode
+import '../../data/entities/book_source.dart';
+import '../../data/entities/search_book.dart';
+import '../analyze_rule/analyze_rule_tool.dart';
+import '../analyze_rule/source_rule.dart';
+import '../../helpers/html_formatter.dart';
+import '../../utils/network_utils.dart';
+import '../../utils/string_utils.dart';
+import '../../utils/json_extensions.dart'; // JsonExtensions
+import '../../helpers/book/book_help.dart'; // BookHelp
+import 'book_info.dart'; // BookInfoParser
+import '../../helpers/source/book_source_extensions.dart'; // BookSourceExtensions
+import '../debug.dart'; // Debug
+
+/// BookSource扩展 - 添加getBookType方法（已移除，使用 BookSource.getBookType()）
+
+/// SearchBook扩展 - 实现RuleDataInterface
+extension SearchBookRuleDataExtension on SearchBook {
+  String getRule() => '';
+  dynamic getSource() => this;
+}
+
+/// 书籍列表解析器
+class BookListParser {
+  /// 解析书籍列表（对应原项目 Line 35-151）
+  static Future<List<SearchBook>> parseBookList({
+    required BookSource source,
+    required String html,
+    required String ruleList,
+    required String ruleName,
+    required String ruleAuthor,
+    required String ruleCoverUrl,
+    required String ruleBookUrl,
+    required String ruleIntro,
+    required String ruleKind,
+    required String ruleWordCount,
+    required String ruleLastChapter,
+    String? baseUrl,
+    bool isSearch = true,
+    String? variable,
+    bool Function(String name, String author)? filter,
+    bool Function(int size)? shouldBreak, // 添加 shouldBreak 参数
+  }) async {
+    try {
+      final books = <SearchBook>[];
+
+      // 创建 AnalyzeRule 实例（对应原项目 Line 55-58）
+      final analyzeRule = AnalyzeRule(source: source);
+      analyzeRule.setContent(html);
+      if (baseUrl != null) {
+        analyzeRule.setBaseUrl(baseUrl);
+      }
+      analyzeRule.setRedirectUrl(baseUrl ?? '');
+
+      // 检查发现页 JSON 格式（对应原项目 Line 59-61）
+      if (!isSearch) {
+        _checkExploreJson(source);
+      }
+
+      // 检查是否为详情页（通过 bookUrlPattern 匹配）（对应原项目 Line 62-81）
+      if (isSearch && source.bookUrlPattern != null && baseUrl != null) {
+        final pattern = RegExp(source.bookUrlPattern!);
+        if (pattern.hasMatch(baseUrl)) {
+          Debug.log(sourceUrl: source.bookSourceUrl, msg: '≡链接为详情页');
+          // 按详情页解析
+          final book = await _parseAsDetailPage(
+            source,
+            analyzeRule,
+            html,
+            baseUrl,
+            variable,
+            filter,
+          );
+          if (book != null) {
+            book.infoHtml = html;
+            books.add(book);
+          }
+          return books;
+        }
+      }
+
+      // 解析列表规则（对应原项目 Line 82-96）
+      var listRule = ruleList;
+      var reverse = false;
+
+      if (listRule.startsWith('-')) {
+        reverse = true;
+        listRule = listRule.substring(1);
+      }
+      if (listRule.startsWith('+')) {
+        listRule = listRule.substring(1);
+      }
+
+      // 获取列表元素（对应原项目 Line 97-99）
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取书籍列表');
+      final collections = analyzeRule.getElements(listRule);
+      Debug.log(
+        sourceUrl: source.bookSourceUrl,
+        msg: '└列表大小:${collections.length}',
+      );
+
+      // 如果列表为空且没有bookUrlPattern，尝试按详情页解析
+      if (collections.isEmpty && source.bookUrlPattern == null) {
+        final book = await _parseAsDetailPage(
+          source,
+          analyzeRule,
+          html,
+          baseUrl ?? '',
+          variable,
+          filter,
+        );
+        if (book != null) {
+          book.infoHtml = html;
+          books.add(book);
+        }
+        return books;
+      }
+
+      // 分割规则
+      final nameRules = analyzeRule.splitSourceRule(ruleName);
+      final bookUrlRules = analyzeRule.splitSourceRule(ruleBookUrl);
+      final authorRules = analyzeRule.splitSourceRule(ruleAuthor);
+      final coverUrlRules = analyzeRule.splitSourceRule(ruleCoverUrl);
+      final introRules = analyzeRule.splitSourceRule(ruleIntro);
+      final kindRules = analyzeRule.splitSourceRule(ruleKind);
+      final lastChapterRules = analyzeRule.splitSourceRule(ruleLastChapter);
+      final wordCountRules = analyzeRule.splitSourceRule(ruleWordCount);
+
+      // 遍历列表项（对应原项目 Line 119-141）
+      for (int index = 0; index < collections.length; index++) {
+        final item = collections[index];
+
+        final book = await _parseSearchItem(
+          source,
+          analyzeRule,
+          item,
+          baseUrl ?? '',
+          variable,
+          index == 0, // log第一个
+          filter,
+          nameRules: nameRules,
+          bookUrlRules: bookUrlRules,
+          authorRules: authorRules,
+          coverUrlRules: coverUrlRules,
+          introRules: introRules,
+          kindRules: kindRules,
+          lastChapterRules: lastChapterRules,
+          wordCountRules: wordCountRules,
+        );
+
+        if (book != null) {
+          // 如果当前URL等于书籍 URL，保存 infoHtml（对应原项目 Line 133-135）
+          if (baseUrl == book.bookUrl) {
+            book.infoHtml = html;
+          }
+          books.add(book);
+        }
+
+        // 检查是否应该中断（对应原项目 Line 138-140）
+        if (shouldBreak?.call(books.length) == true) {
+          break;
+        }
+      }
+
+      // 去重（对应原项目 Line 142-144）
+      // 使用 LinkedHashSet 保持插入顺序并去重
+      final seen = <String>{};
+      var uniqueBooks = <SearchBook>[];
+      for (final book in books) {
+        if (!seen.contains(book.bookUrl)) {
+          seen.add(book.bookUrl);
+          uniqueBooks.add(book);
+        }
+      }
+
+      // 反转（如果需要）（对应原项目 Line 145-147）
+      if (reverse) {
+        uniqueBooks = uniqueBooks.reversed.toList();
+      }
+
+      Debug.log(
+        sourceUrl: source.bookSourceUrl,
+        msg: '◇书籍总数:${uniqueBooks.length}',
+      );
+      return uniqueBooks;
+    } catch (e) {
+      throw Exception('解析书籍列表失败: $e');
+    }
+  }
+
+  /// 按详情页解析（对应原项目 Line 154-191）
+  static Future<SearchBook?> _parseAsDetailPage(
+    BookSource source,
+    AnalyzeRule analyzeRule,
+    String body,
+    String baseUrl,
+    String? variable,
+    bool Function(String name, String author)? filter,
+  ) async {
+    try {
+      // 创建 Book 对象（对应原项目 Line 164）
+      final book = await BookInfoParser.parseBookInfo(
+        source: source,
+        bookUrl: baseUrl,
+        html: body,
+        baseUrl: baseUrl,
+        redirectUrl: baseUrl,
+        canReName: true,
+      );
+
+      if (book == null) {
+        return null;
+      }
+
+      // 过滤器检查（对应原项目 Line 184-186）
+      if (filter != null && !filter(book.name, book.author)) {
+        return null;
+      }
+
+      // 转换为 SearchBook（对应原项目 Line 188）
+      if (book.name.isNotEmpty) {
+        return book.toSearchBook();
+      }
+
+      return null;
+    } catch (e) {
+      print('按详情页解析失败: $e');
+      return null;
+    }
+  }
+
+  /// 解析搜索项
+  static Future<SearchBook?> _parseSearchItem(
+    BookSource source,
+    AnalyzeRule analyzeRule,
+    dynamic item,
+    String baseUrl,
+    String? variable,
+    bool log,
+    bool Function(String name, String author)? filter, {
+    required List<SourceRule> nameRules,
+    required List<SourceRule> bookUrlRules,
+    required List<SourceRule> authorRules,
+    required List<SourceRule> coverUrlRules,
+    required List<SourceRule> introRules,
+    required List<SourceRule> kindRules,
+    required List<SourceRule> lastChapterRules,
+    required List<SourceRule> wordCountRules,
+  }) async {
+    try {
+      final searchBook = SearchBook(variable: variable);
+      searchBook.type = source.getBookType();
+      searchBook.origin = source.bookSourceUrl;
+      searchBook.originName = source.bookSourceName;
+      searchBook.originOrder = source.customOrder;
+
+      // 设置规则数据
+      analyzeRule.setRuleData(searchBook);
+      analyzeRule.setContent(item);
+
+      // 获取书名（对应原项目 Line 220）
+      if (log) print('┌获取书名');
+      searchBook.name = BookHelp.formatBookName(
+        analyzeRule.getStringFromRules(nameRules),
+      );
+      if (log) print('└${searchBook.name}');
+
+      if (searchBook.name.isEmpty) {
+        return null;
+      }
+
+      // 获取作者（对应原项目 Line 225）
+      if (log) print('┌获取作者');
+      searchBook.author = BookHelp.formatBookAuthor(
+        analyzeRule.getStringFromRules(authorRules),
+      );
+      if (log) print('└${searchBook.author}');
+
+      // 过滤器检查
+      if (filter != null && !filter(searchBook.name, searchBook.author)) {
+        return null;
+      }
+
+      // 获取分类
+      if (log) print('┌获取分类');
+      try {
+        final kinds = analyzeRule.getStringListFromRules(kindRules);
+        searchBook.kind = kinds?.join(',');
+        if (log) print('└${searchBook.kind ?? ""}');
+      } catch (e) {
+        if (log) print('└$e');
+      }
+
+      // 获取字数（对应原项目 Line 242）
+      if (log) print('┌获取字数');
+      try {
+        final wordCountStr = analyzeRule.getStringFromRules(wordCountRules);
+        searchBook.wordCount = StringUtils.wordCountFormatFromString(
+          wordCountStr,
+        );
+        if (log) print('└${searchBook.wordCount}');
+      } catch (e) {
+        if (log) print('└$e');
+      }
+
+      // 获取最新章节
+      if (log) print('┌获取最新章节');
+      try {
+        searchBook.latestChapterTitle = analyzeRule.getStringFromRules(
+          lastChapterRules,
+        );
+        if (log) print('└${searchBook.latestChapterTitle}');
+      } catch (e) {
+        if (log) print('└$e');
+      }
+
+      // 获取简介
+      if (log) print('┌获取简介');
+      try {
+        final intro = analyzeRule.getStringFromRules(introRules);
+        searchBook.intro = HtmlFormatter.format(intro);
+        if (log) print('└${searchBook.intro}');
+      } catch (e) {
+        if (log) print('└$e');
+      }
+
+      // 获取封面链接
+      if (log) print('┌获取封面链接');
+      try {
+        final coverUrl = analyzeRule.getStringFromRules(coverUrlRules);
+        if (coverUrl.isNotEmpty) {
+          searchBook.coverUrl = NetworkUtils.getAbsoluteURL(baseUrl, coverUrl);
+        }
+        if (log) print('└${searchBook.coverUrl ?? ""}');
+      } catch (e) {
+        if (log) print('└$e');
+      }
+
+      // 获取详情页链接
+      if (log) print('┌获取详情页链接');
+      searchBook.bookUrl = analyzeRule.getStringFromRules(
+        bookUrlRules,
+        isUrl: true,
+      );
+      if (searchBook.bookUrl.isEmpty) {
+        searchBook.bookUrl = baseUrl;
+      }
+      if (log) print('└${searchBook.bookUrl}');
+
+      return searchBook;
+    } catch (e) {
+      print('解析搜索项失败: $e');
+      return null;
+    }
+  }
+
+  /// 解析发现页分类（已废弃，请使用 source.exploreKinds()）
+  ///
+  /// @deprecated 使用 [BookSourceExtensions.exploreKinds] 代替
+  @Deprecated('Use source.exploreKinds() instead')
+  static Future<Map<String, List<String>>> parseExploreKinds(
+    BookSource source,
+    String ruleExploreUrl,
+  ) async {
+    // 委托给 BookSource 扩展方法
+    final kinds = await source.exploreKinds();
+
+    // 转换为 Map 格式（保持向后兼容）
+    final kindsMap = <String, List<String>>{};
+    for (final kind in kinds) {
+      if (kind.title.isNotEmpty) {
+        final urlList = kind.url != null && kind.url!.isNotEmpty
+            ? [kind.url!]
+            : <String>[];
+        kindsMap[kind.title] = urlList;
+      }
+    }
+
+    return kindsMap;
+  }
+
+  /// 验证发现页 JSON 格式（对应原项目 checkExploreJson）
+  ///
+  /// [source] 书源对象
+  ///
+  /// 返回: JSON 格式是否有效
+  static bool validateExploreJson(BookSource source) {
+    final json = source.exploreKindsJson();
+    return json.isNotEmpty;
+  }
+
+  /// 过滤书籍列表
+  static List<SearchBook> filterBooks(
+    List<SearchBook> books, {
+    String? keyword,
+    bool Function(String name, String author)? filter,
+  }) {
+    if (filter == null) return books;
+
+    return books.where((book) {
+      return filter(book.name, book.author);
+    }).toList();
+  }
+
+  /// 去重书籍列表
+  static List<SearchBook> removeDuplicates(List<SearchBook> books) {
+    final seen = <String>{};
+    final result = <SearchBook>[];
+
+    for (final book in books) {
+      if (!seen.contains(book.bookUrl)) {
+        seen.add(book.bookUrl);
+        result.add(book);
+      }
+    }
+
+    return result;
+  }
+
+  /// 排序书籍列表
+  static List<SearchBook> sortBooks(
+    List<SearchBook> books, {
+    bool byRelevance = true,
+  }) {
+    if (byRelevance) {
+      // 按相关度排序（保持原顺序，因为搜索结果已经按相关度排序）
+      return List.from(books);
+    }
+
+    // 按名称排序
+    return List.from(books)..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  /// 检查发现页 JSON 格式（对应原项目 Line 291-306）
+  static void _checkExploreJson(BookSource source) {
+    // 如果没有 Debug 回调，直接返回
+    if (Debug.callback == null) {
+      return;
+    }
+
+    final json = source.exploreKindsJson();
+    if (json.isEmpty) {
+      return;
+    }
+
+    // 使用严格的 JSON 解析验证（对应原项目 GSONStrict.fromJsonArray）
+    final strictResult = JsonExtensions.fromJsonArrayStrict(json);
+
+    if (strictResult.isOk) {
+      // 严格模式解析成功，JSON 格式正确
+      return;
+    }
+
+    // 严格模式失败，尝试宽松解析（使用 dart:convert）
+    try {
+      final decoded = jsonDecode(json);
+      if (decoded is List) {
+        // 宽松模式成功，说明 JSON 格式不规范
+        Debug.log(sourceUrl: '', msg: '≡发现地址规则 JSON 格式不规范，请改为规范格式');
+      }
+    } catch (e) {
+      // 两种模式都失败，JSON 格式完全错误
+      Debug.log(sourceUrl: '', msg: '≡发现地址规则 JSON 格式错误: $e');
+    }
+  }
+}

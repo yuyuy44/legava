@@ -1,0 +1,187 @@
+/// 在线导入 ViewModel - 对应原项目 OnLineImportViewModel.kt (111行)
+///
+/// 功能：
+/// - 从 URL 获取文本内容
+/// - 从 URL 获取字节内容
+/// - 导入阅读配置（ZIP 文件）
+/// - 判断类型并导入（根据 Content-Type）
+library;
+
+import 'dart:typed_data';
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import '../../helpers/config/read_book_config.dart';
+import 'base_association_view_model.dart';
+
+/// 在线导入状态
+class OnLineImportState {
+  /// 错误信息
+  final String? error;
+
+  /// 是否正在加载
+  final bool isLoading;
+
+  const OnLineImportState({this.error, this.isLoading = false});
+
+  OnLineImportState copyWith({String? error, bool? isLoading}) {
+    return OnLineImportState(
+      error: error ?? this.error,
+      isLoading: isLoading ?? this.isLoading,
+    );
+  }
+}
+
+/// 在线导入 ViewModel
+class OnLineImportViewModel
+    extends BaseAssociationViewModel<OnLineImportState> {
+  OnLineImportViewModel() : super(const OnLineImportState());
+
+  /// 导入成功回调（实现父类抽象方法）
+  ///
+  /// 对应原项目: BaseAssociationViewModel.successLive
+  @override
+  Future<void> onImportSuccess(String type, String json) async {
+    // 在线导入不需要处理此回调，由其他模块处理
+    print('在线导入成功: $type');
+  }
+
+  /// 从 URL 获取文本内容
+  ///
+  /// 对应原项目: OnLineImportViewModel.getText() L19-36
+  Future<String?> getText(String url) async {
+    state = state.copyWith(isLoading: true);
+
+    try {
+      // 处理 #requestWithoutUA 后缀
+      String actualUrl = url;
+      Map<String, String>? headers;
+
+      if (url.endsWith('#requestWithoutUA')) {
+        actualUrl = url.substringBeforeLast('#requestWithoutUA');
+        headers = {'User-Agent': 'null'};
+      }
+
+      // 使用 Dio 发送 HTTP 请求
+      final dio = Dio();
+      final response = await dio.get<String>(
+        actualUrl,
+        options: Options(headers: headers, responseType: ResponseType.plain),
+      );
+
+      state = state.copyWith(isLoading: false);
+      return response.data;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+      rethrow;
+    }
+  }
+
+  /// 从 URL 获取字节内容
+  ///
+  /// 对应原项目: OnLineImportViewModel.getBytes() L38-55
+  Future<Uint8List?> getBytes(String url) async {
+    state = state.copyWith(isLoading: true);
+
+    try {
+      // 处理 #requestWithoutUA 后缀
+      String actualUrl = url;
+      Map<String, String>? headers;
+
+      if (url.endsWith('#requestWithoutUA')) {
+        actualUrl = url.substringBeforeLast('#requestWithoutUA');
+        headers = {'User-Agent': 'null'};
+      }
+
+      // 使用 Dio 发送 HTTP 请求获取字节
+      final dio = Dio();
+      final response = await dio.get<List<int>>(
+        actualUrl,
+        options: Options(headers: headers, responseType: ResponseType.bytes),
+      );
+
+      state = state.copyWith(isLoading: false);
+      return Uint8List.fromList(response.data!);
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+      rethrow;
+    }
+  }
+
+  /// 导入阅读配置
+  ///
+  /// 对应原项目: OnLineImportViewModel.importReadConfig() L57-76
+  Future<void> importReadConfig(Uint8List bytes) async {
+    try {
+      // 使用 ReadBookConfig 导入配置
+      final config = await ReadBookConfig.import(bytes);
+
+      // 更新配置列表：如果名称相同则替换，否则添加
+      final existingIndex = ReadBookConfig.configList.indexWhere(
+        (c) => c.name == config.name,
+      );
+
+      if (existingIndex != -1) {
+        // 替换现有配置
+        ReadBookConfig.configList[existingIndex] = config;
+      } else {
+        // 添加新配置
+        ReadBookConfig.configList.add(config);
+      }
+
+      // 保存配置列表
+      await ReadBookConfig.saveConfigList();
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      rethrow;
+    }
+  }
+
+  /// 判断类型并导入
+  ///
+  /// 对应原项目: OnLineImportViewModel.determineType() L78-109
+  ///
+  /// 返回: 导入的类型名称（用于显示成功消息）
+  Future<String?> determineType(String url) async {
+    try {
+      // 使用 Dio 获取 Content-Type
+      final dio = Dio();
+      final response = await dio.head(url);
+
+      final contentType = response.headers.value('content-type')?.toLowerCase();
+
+      // 根据 Content-Type 判断处理方式
+      if (contentType == 'application/zip' ||
+          contentType == 'application/octet-stream') {
+        // ZIP 文件：导入阅读配置
+        final bytes = await getBytes(url);
+        if (bytes != null) {
+          await importReadConfig(bytes);
+          return '排版配置';
+        }
+      } else {
+        // 其他类型：作为 JSON 导入
+        await importJson(Uri.parse(url));
+        return 'JSON 数据';
+      }
+      return null;
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      rethrow;
+    }
+  }
+}
+
+/// 扩展方法：substringBeforeLast
+extension StringExtension on String {
+  String substringBeforeLast(String separator) {
+    final index = lastIndexOf(separator);
+    if (index == -1) return this;
+    return substring(0, index);
+  }
+}
+
+/// Provider
+final onLineImportProvider =
+    StateNotifierProvider<OnLineImportViewModel, OnLineImportState>(
+      (ref) => OnLineImportViewModel(),
+    );

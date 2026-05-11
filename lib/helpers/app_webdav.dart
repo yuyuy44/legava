@@ -1,0 +1,699 @@
+/// WebDav帮助类 - 对应原项目的 help/AppWebDav.kt
+///
+/// 功能：
+/// - WebDav同步配置
+/// - 书籍进度同步
+/// - 导出文件同步
+/// - 备份恢复
+///
+/// 注意：WebDav初始化会访问网络，不要放到主线程
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data'; // Uint8List
+
+import 'package:flutter/widgets.dart'; // VoidCallback
+
+import 'package:legado_flutter/data/app_database.dart';
+
+import '../data/entities/book.dart';
+import '../data/entities/book_progress.dart';
+import '../libs/webdav/webdav.dart';
+import '../utils/network_utils.dart';
+import '../utils/string_extensions.dart'; // normalizeFileName
+// replaceReservedChar
+import '../constants/app_log.dart'; // AppLog
+import '../helpers/config/app_config.dart'; // AppConfig
+import '../helpers/storage/backup.dart'; // Backup
+import '../helpers/storage/restore.dart'; // Restore
+import '../models/remote/remote_book_webdav.dart'; // RemoteBookWebDav
+
+/// WebDav帮助类
+class AppWebDav {
+  /// 单例实例
+  static final AppWebDav _instance = AppWebDav._internal();
+
+  factory AppWebDav() => _instance;
+
+  AppWebDav._internal();
+
+  /// 默认WebDav URL（坚果云）
+  static const String defaultWebDavUrl = 'https://dav.jianguoyun.com/dav/';
+
+  /// 授权信息（使用libs/webdav的Authorization）
+  Authorization? _authorization;
+
+  /// 默认书籍 WebDAV 管理器（对应原项目 Line 49）
+  RemoteBookWebDav? defaultBookWebDav;
+
+  /// 根WebDav URL
+  String? _rootWebDavUrl;
+
+  /// 书籍进度URL
+  String get _bookProgressUrl => '${_rootWebDavUrl}bookProgress/';
+
+  /// 导出文件URL
+  String get _exportsWebDavUrl => '${_rootWebDavUrl}books/';
+
+  /// 背景图片URL
+  String get _bgWebDavUrl => '${_rootWebDavUrl}background/';
+
+  /// 是否已初始化
+  bool get isOk => _authorization != null;
+
+  /// 初始化WebDav
+  ///
+  /// [url] WebDav服务器URL
+  /// [username] 用户名
+  /// [password] 密码
+  ///
+  /// 返回: 是否初始化成功
+  Future<bool> init({
+    String? url,
+    required String username,
+    required String password,
+  }) async {
+    try {
+      // 构建根URL
+      var rootUrl = (url?.trim().isNotEmpty == true)
+          ? url!.trim()
+          : defaultWebDavUrl;
+      if (!rootUrl.endsWith('/')) rootUrl = '$rootUrl/';
+
+      _rootWebDavUrl = rootUrl;
+
+      // 创建授权信息（使用libs/webdav的Authorization）
+      final auth = Authorization(username: username, password: password);
+
+      // 验证授权并创建目录
+      await _checkAuthorization(auth);
+
+      // 创建必要的目录
+      await WebDav(_rootWebDavUrl!, auth).makeAsDir();
+      await WebDav(_bookProgressUrl, auth).makeAsDir();
+      await WebDav(_exportsWebDavUrl, auth).makeAsDir();
+      await WebDav(_bgWebDavUrl, auth).makeAsDir();
+
+      _authorization = auth;
+      return true;
+    } catch (e) {
+      _authorization = null;
+      _rootWebDavUrl = null;
+      return false;
+    }
+  }
+
+  /// 检查授权是否有效
+  Future<void> _checkAuthorization(Authorization auth) async {
+    if (!await WebDav(_rootWebDavUrl!, auth).check()) {
+      throw Exception('WebDav授权验证失败');
+    }
+  }
+
+  /// 更新配置（对应原项目 Line 74-92）
+  ///
+  /// 从 AppConfig 读取 WebDAV 配置并初始化
+  Future<void> upConfig() async {
+    try {
+      _authorization = null;
+      defaultBookWebDav = null;
+
+      final account = AppConfig.instance.webDavAccount;
+      final password = AppConfig.instance.webDavPassword;
+
+      if (account != null &&
+          account.isNotEmpty &&
+          password != null &&
+          password.isNotEmpty) {
+        final auth = Authorization(username: account, password: password);
+        await _checkAuthorization(auth);
+
+        // 创建必要的目录
+        await WebDav(_rootWebDavUrl!, auth).makeAsDir();
+        await WebDav(_bookProgressUrl, auth).makeAsDir();
+        await WebDav(_exportsWebDavUrl, auth).makeAsDir();
+        await WebDav(_bgWebDavUrl, auth).makeAsDir();
+
+        // 初始化默认书籍 WebDAV 管理器
+        final rootBooksUrl = '${_rootWebDavUrl}books/';
+        defaultBookWebDav = RemoteBookWebDav(
+          rootBookUrl: rootBooksUrl,
+          authorization: WebDavAuthorization(
+            username: account,
+            password: password,
+          ),
+        );
+
+        _authorization = auth;
+      }
+    } catch (e) {
+      AppLog().put('AppWebDav.upConfig 失败', error: e);
+    }
+  }
+
+  /// 检查是否已配置WebDav
+  bool isConfigured() {
+    return isOk;
+  }
+
+  /// 同步书籍进度（静态方法，对应原项目 AppWebDav.uploadBookProgress）
+  ///
+  /// [book] 书籍对象
+  /// [toast] 是否显示提示
+  ///
+  /// 返回: 是否成功
+  static Future<bool> uploadBookProgress(Book book, {bool toast = false}) {
+    return _instance._uploadBookProgress(book, toast: toast);
+  }
+
+  /// 同步书籍进度（实例方法）
+  ///
+  /// 对应原项目: AppWebDav.uploadBookProgress(book: Book, toast: Boolean)
+  ///
+  /// [book] 书籍对象
+  /// [toast] 是否显示提示
+  ///
+  /// 返回: 是否成功
+  Future<bool> _uploadBookProgress(Book book, {bool toast = false}) async {
+    final auth = _authorization;
+    if (auth == null) return false;
+
+    // 检查AppConfig.syncBookProgress配置（对应原项目 L248）
+    if (!(AppConfig.instance.prefs.getBool('syncBookProgress') ?? true)) {
+      return false;
+    }
+
+    if (!await NetworkUtils.isAvailable()) return false;
+
+    try {
+      // 创建BookProgress对象
+      final bookProgress = BookProgress.fromBook(book);
+      final json = jsonEncode(bookProgress.toJson());
+
+      // 构建URL
+      final url = _getProgressUrl(book.name, book.author);
+
+      // 上传JSON数据
+      final jsonBytes = utf8.encode(json);
+      await WebDav(
+        url,
+        auth,
+      ).uploadFile(jsonBytes, contentType: 'application/json');
+
+      // 更新书籍同步时间
+      book.syncTime = DateTime.now().millisecondsSinceEpoch;
+
+      return true;
+    } catch (e) {
+      // 记录日志（对应原项目 AppLog.put）
+      AppLog().put('上传进度失败\n$e', error: e, toast: toast);
+      return false;
+    }
+  }
+
+  /// 获取书籍进度
+  ///
+  /// 对应原项目: AppWebDav.getBookProgress(book: Book)
+  ///
+  /// [book] 书籍对象
+  ///
+  /// 返回: 书籍进度，失败返回null
+  Future<BookProgress?> getBookProgress(Book book) async {
+    final auth = _authorization;
+    if (auth == null) return null;
+
+    try {
+      final url = _getProgressUrl(book.name, book.author);
+
+      // 下载JSON数据
+      final bytes = await WebDav(url, auth).download();
+      final json = utf8.decode(bytes);
+
+      // 解析JSON
+      try {
+        final progressMap = jsonDecode(json) as Map<String, dynamic>;
+        return BookProgress.fromJson(progressMap);
+      } catch (e) {
+        print('JSON解析失败: $e');
+      }
+    } catch (e) {
+      // 记录日志（对应原项目 AppLog.put）
+      AppLog().put('获取书籍进度失败\n$e', error: e);
+    }
+
+    return null;
+  }
+
+  /// 获取进度文件URL
+  String _getProgressUrl(String name, String author) {
+    return '$_bookProgressUrl${_getProgressFileName(name, author)}';
+  }
+
+  /// 获取进度文件名
+  String _getProgressFileName(String name, String author) {
+    // 替换保留字符并规范化文件名
+    final fileName = '${name}_$author'.normalizeFileName();
+    final safeName = Uri.encodeComponent(fileName);
+    return '$safeName.json';
+  }
+
+  /// 上传导出文件
+  ///
+  /// 对应原项目: AppWebDav.exportWebDav(byteArray: ByteArray, fileName: String)
+  ///
+  /// [bytes] 文件字节数组
+  /// [fileName] 文件名
+  Future<void> exportWebDavBytes(Uint8List bytes, String fileName) async {
+    final auth = _authorization;
+    if (auth == null) return;
+
+    if (!await NetworkUtils.isAvailable()) return;
+
+    try {
+      // 构建URL
+      final putUrl = '$_exportsWebDavUrl$fileName';
+
+      // 上传文件
+      await WebDav(putUrl, auth).uploadFile(bytes, contentType: 'text/plain');
+    } catch (e) {
+      // 记录日志（对应原项目 AppLog.put）
+      AppLog().put('WebDav导出失败\n$e', error: e);
+    }
+  }
+
+  /// 上传导出文件（从文件路径）
+  ///
+  /// [filePath] 本地文件路径
+  /// [fileName] 文件名
+  Future<void> uploadExportFile(String filePath, String fileName) async {
+    final auth = _authorization;
+    if (auth == null) return;
+
+    if (!await NetworkUtils.isAvailable()) return;
+
+    try {
+      final file = File(filePath);
+      if (!await file.exists()) {
+        print('文件不存在: $filePath');
+        return;
+      }
+
+      // 读取文件内容
+      final bytes = await file.readAsBytes();
+
+      // 构建URL
+      final putUrl = '$_exportsWebDavUrl$fileName';
+
+      // 上传文件
+      await WebDav(putUrl, auth).uploadFile(bytes, contentType: 'text/plain');
+    } catch (e) {
+      // 记录日志（对应原项目 AppLog.put）
+      AppLog().put('WebDav导出失败\n$e', error: e);
+    }
+  }
+
+  /// 下载导出文件
+  ///
+  /// [fileName] 文件名
+  /// [savePath] 保存路径
+  Future<void> downloadExportFile(String fileName, String savePath) async {
+    final auth = _authorization;
+    if (auth == null) return;
+
+    if (!await NetworkUtils.isAvailable()) return;
+
+    try {
+      // 构建URL
+      final url = '$_exportsWebDavUrl$fileName';
+
+      // 下载文件
+      final bytes = await WebDav(url, auth).download();
+
+      // 保存到本地
+      final file = File(savePath);
+      await file.writeAsBytes(bytes);
+    } catch (e) {
+      // 记录日志
+      AppLog().put('下载导出文件失败\n$e', error: e);
+    }
+  }
+
+  /// 检查备份文件是否存在（对应原项目的 hasBackUp）
+  ///
+  /// [backUpName] 备份文件名
+  ///
+  /// 返回: 是否存在
+  static Future<bool> hasBackUp(String backUpName) async {
+    final auth = _instance._authorization;
+    if (auth == null || _instance._rootWebDavUrl == null) return false;
+
+    try {
+      final url = '${_instance._rootWebDavUrl}$backUpName';
+      return await WebDav(url, auth).exists();
+    } catch (e) {
+      print('检查备份文件失败: $e');
+      return false;
+    }
+  }
+
+  /// 获取最新的备份文件（对应原项目的 lastBackUp）
+  ///
+  /// 返回: 最新的备份文件信息，如果不存在则返回 null
+  static Future<Map<String, dynamic>?> lastBackUp() async {
+    final auth = _instance._authorization;
+    if (auth == null || _instance._rootWebDavUrl == null) return null;
+
+    try {
+      // 列出所有文件并找到最新的 backup 开头的文件（对应原项目 L140-156）
+      WebDavFile? lastBackupFile;
+
+      final files = await WebDav(_instance._rootWebDavUrl!, auth).listFiles();
+
+      // 遍历文件列表（反转顺序以从最新开始）
+      for (final webDavFile in files.reversed) {
+        if (webDavFile.displayName.startsWith('backup')) {
+          if (lastBackupFile == null ||
+              webDavFile.lastModify > lastBackupFile.lastModify) {
+            lastBackupFile = webDavFile;
+          }
+        }
+      }
+
+      if (lastBackupFile != null) {
+        print('AppWebDav.lastBackUp - 找到最新备份: ${lastBackupFile.displayName}');
+        return {
+          'name': lastBackupFile.displayName,
+          'size': lastBackupFile.size,
+          'lastModify': lastBackupFile.lastModify,
+        };
+      }
+
+      print('AppWebDav.lastBackUp - 未找到备份文件');
+      return null;
+    } catch (e) {
+      AppLog().put('获取最新备份文件失败\n$e', error: e);
+      return null;
+    }
+  }
+
+  /// 备份数据到WebDav
+  ///
+  /// 对应原项目: AppWebDav.backUpWebDav(fileName: String)
+  ///
+  /// [fileName] 备份文件名
+  Future<void> backup({String? fileName}) async {
+    final auth = _authorization;
+    if (auth == null) return;
+
+    if (!await NetworkUtils.isAvailable()) return;
+
+    try {
+      // 生成备份文件名（对应原项目 L163-169）
+      final backupFileName =
+          fileName ?? 'backup_${DateTime.now().millisecondsSinceEpoch}.zip';
+      final putUrl = '$_rootWebDavUrl$backupFileName';
+
+      // 调用Backup.backup()创建ZIP备份文件
+      print('AppWebDav.backup - 开始创建备份...');
+      await Backup.backup();
+
+      // 读取ZIP文件内容
+      final zipFilePath = await Backup.zipFilePath;
+      final backupFile = File(zipFilePath);
+
+      if (await backupFile.exists()) {
+        final bytes = await backupFile.readAsBytes();
+
+        // 上传到WebDav
+        await WebDav(
+          putUrl,
+          auth,
+        ).uploadFile(bytes, contentType: 'application/zip');
+
+        print('AppWebDav.backup - 备份成功: $backupFileName');
+      } else {
+        AppLog().put('备份文件不存在: $zipFilePath');
+      }
+    } catch (e) {
+      // 记录日志
+      AppLog().put('备份失败\n$e', error: e);
+    }
+  }
+
+  /// 从WebDav恢复数据
+  ///
+  /// 对应原项目: AppWebDav.restoreWebDav(name: String)
+  ///
+  /// [name] 备份文件名
+  Future<void> restore(String name) async {
+    final auth = _authorization;
+    if (auth == null) return;
+
+    try {
+      // 从WebDav下载ZIP文件（对应原项目 L122-130）
+      final url = '$_rootWebDavUrl$name';
+      print('AppWebDav.restore - 开始下载备份: $name');
+
+      final bytes = await WebDav(url, auth).download();
+
+      // 保存到临时文件
+      final zipFilePath = await Backup.zipFilePath;
+      final tempFile = File(zipFilePath);
+      await tempFile.writeAsBytes(bytes);
+
+      // 调用Restore.restore()恢复数据
+      print('AppWebDav.restore - 开始恢复数据...');
+      await Restore.restore(backupFile: zipFilePath);
+
+      print('AppWebDav.restore - 恢复成功');
+    } catch (e) {
+      // 记录日志
+      AppLog().put('恢复失败\n$e', error: e);
+    }
+  }
+
+  /// 列出WebDav上的文件
+  ///
+  /// [path] 目录路径
+  /// 返回: 文件列表
+  Future<List<String>> listFiles(String path) async {
+    if (!isConfigured()) return [];
+
+    try {
+      final webDav = WebDav(path, _authorization!);
+      final files = await webDav.listFiles();
+      return files.map((file) => file.displayName).toList();
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /// 删除WebDav上的文件
+  ///
+  /// [path] 文件路径
+  Future<void> deleteFile(String path) async {
+    final auth = _authorization;
+    if (auth == null) return;
+
+    try {
+      // 构建完整URL
+      String url;
+      if (path.startsWith('http')) {
+        url = path;
+      } else {
+        url = '$_rootWebDavUrl$path';
+      }
+
+      // 删除文件
+      await WebDav(url, auth).delete();
+    } catch (e) {
+      // 记录日志
+      AppLog().put('删除文件失败\n$e', error: e);
+    }
+  }
+
+  /// 上传背景图片到 WebDAV（对应原项目的 upBgs）
+  ///
+  /// [files] 背景图片文件列表
+  static Future<void> upBgs(List<File> files) async {
+    final auth = _instance._authorization;
+    if (auth == null || _instance._rootWebDavUrl == null) return;
+
+    try {
+      // 获取所有已存在的背景图片（对应原项目 L188-200）
+      final bgWebDavUrl = '${_instance._rootWebDavUrl}background/';
+
+      // 列出云端所有背景图片
+      final existingFiles = await WebDav(bgWebDavUrl, auth).listFiles();
+      final existingFileNames = existingFiles.map((f) => f.displayName).toSet();
+
+      // 遍历文件列表，上传不存在的图片
+      for (final file in files) {
+        if (!await file.exists()) continue;
+
+        final fileName = file.path.split('/').last;
+
+        // 检查文件是否已存在
+        if (existingFileNames.contains(fileName)) {
+          print('AppWebDav.upBgs - 跳过已存在的图片: $fileName');
+          continue;
+        }
+
+        // 上传文件
+        final uploadUrl = '$bgWebDavUrl$fileName';
+        final bytes = await file.readAsBytes();
+        await WebDav(uploadUrl, auth).uploadFile(bytes, contentType: 'image/*');
+
+        print('AppWebDav.upBgs - 上传背景图片成功: $fileName');
+      }
+
+      print('AppWebDav.upBgs - 背景图片上传完成');
+    } catch (e) {
+      AppLog().put('上传背景图片失败\n$e', error: e);
+    }
+  }
+
+  /// 下载所有书籍进度（对应原项目 Line 306-336: downloadAllBookProgress）
+  ///
+  /// **静态方法**：用于 main.dart 中的异步初始化任务
+  static Future<void> downloadAllBookProgress() async {
+    final instance = _instance;
+    final authorization = instance._authorization;
+    if (authorization == null) {
+      return; // WebDAV 未配置
+    }
+
+    // 检查网络可用性（对应原项目 Line 308）
+    if (!await NetworkUtils.isAvailable()) {
+      return;
+    }
+
+    try {
+      // 获取云端所有进度文件（对应原项目 Line 309-313）
+      final webDav = WebDav(instance._bookProgressUrl, authorization);
+      final files = await webDav.listFiles();
+
+      final map = <String, dynamic>{};
+      for (final file in files) {
+        map[file.displayName] = file;
+      }
+
+      // 遍历本地所有书籍（对应原项目 Line 314）
+      final books = await appDb.bookDao.getAll();
+      for (final book in books) {
+        final progressFileName = instance._getProgressFileName(
+          book.name,
+          book.author,
+        );
+        final webDavFile = map[progressFileName];
+        if (webDavFile == null) continue;
+
+        // 检查同步时间（对应原项目 Line 318-321）
+        if (webDavFile.lastModify <= book.syncTime) {
+          continue; // 本地同步时间大于上传时间，不用同步
+        }
+
+        // 获取云端进度（对应原项目 Line 322）
+        final bookProgress = await instance._downloadBookProgress(book);
+        if (bookProgress == null) continue;
+
+        // 比较进度（对应原项目 Line 323-326）
+        if (bookProgress.durChapterIndex > book.durChapterIndex ||
+            (bookProgress.durChapterIndex == book.durChapterIndex &&
+                bookProgress.durChapterPos > book.durChapterPos)) {
+          // 更新本地进度（对应原项目 Line 327-332）
+          book.durChapterIndex = bookProgress.durChapterIndex;
+          book.durChapterPos = bookProgress.durChapterPos;
+          book.durChapterTitle = bookProgress.durChapterTitle;
+          book.durChapterTime = bookProgress.durChapterTime;
+          book.syncTime = DateTime.now().millisecondsSinceEpoch;
+          await appDb.bookDao.update(book);
+        }
+      }
+    } catch (e) {
+      AppLog().put('AppWebDav: 下载所有进度失败: $e');
+    }
+  }
+
+  /// 上传书籍进度带回调（对应原项目 uploadBookProgressWithCallback）
+  ///
+  /// **静态方法**：用于 book_controller.dart 中的 WebDAV 同步
+  static Future<void> uploadBookProgressWithCallback(
+    BookProgress bookProgress, {
+    VoidCallback? onSuccess,
+  }) async {
+    final instance = _instance;
+    final authorization = instance._authorization;
+    if (authorization == null) {
+      return; // WebDAV 未配置，直接返回
+    }
+
+    // 检查是否启用同步
+    if (!AppConfig.instance.syncBookProgress) {
+      return;
+    }
+
+    // 检查网络可用性
+    if (!await NetworkUtils.isAvailable()) {
+      return;
+    }
+
+    try {
+      // 序列化为 JSON
+      final json = jsonEncode(bookProgress.toJson());
+
+      // 构建 URL
+      final url = instance._getProgressUrl(
+        bookProgress.name,
+        bookProgress.author,
+      );
+
+      // 上传到 WebDAV
+      final webDav = WebDav(url, authorization);
+      await webDav.uploadFile(
+        utf8.encode(json),
+        contentType: 'application/json',
+      );
+
+      // 调用成功回调
+      onSuccess?.call();
+
+      AppLog().put('AppWebDav: 上传进度成功: ${bookProgress.name}');
+    } catch (e) {
+      AppLog().put('AppWebDav: 上传进度失败: $e');
+    }
+  }
+
+  /// 下载书籍进度（内部方法）
+  Future<BookProgress?> _downloadBookProgress(Book book) async {
+    final authorization = _authorization;
+    if (authorization == null) {
+      return null; // WebDAV 未配置
+    }
+
+    try {
+      // 构建 URL
+      final url = _getProgressUrl(book.name, book.author);
+
+      // 下载文件
+      final webDav = WebDav(url, authorization);
+      final bytes = await webDav.download();
+
+      if (bytes.isEmpty) {
+        return null;
+      }
+
+      // 解析 JSON
+      final jsonString = utf8.decode(bytes);
+      final json = jsonDecode(jsonString) as Map<String, dynamic>;
+      final bookProgress = BookProgress.fromJson(json);
+
+      return bookProgress;
+    } catch (e) {
+      AppLog().put('AppWebDav: 下载进度失败: $e');
+      return null;
+    }
+  }
+}

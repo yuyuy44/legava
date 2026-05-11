@@ -1,0 +1,243 @@
+/// 偏好设置键名常量
+///
+/// 对应原项目: io.legado.app.constant.PreferKey
+///
+/// 包含所有应用配置项的键名定义
+class PreferKey {
+  // ==================== 系统相关 ====================
+  static const String language = 'language';
+  static const String fontScale = 'fontScale';
+  static const String customWelcome = 'customWelcome';
+  static const String welcomeImage = 'welcomeImagePath';
+  static const String welcomeImageDark = 'welcomeImagePathDark';
+  static const String welcomeShowText = 'welcomeShowText';
+  static const String welcomeShowTextDark = 'welcomeShowTextDark';
+  static const String welcomeShowIcon = 'welcomeShowIcon';
+  static const String welcomeShowIconDark = 'welcomeShowIconDark';
+
+  // ==================== 主题相关 ====================
+  static const String themeMode = 'themeMode';
+  static const String isNightTheme = 'isNightTheme';
+  static const String cPrimary = 'colorPrimary';
+  static const String cAccent = 'colorAccent';
+  static const String cBackground = 'colorBackground';
+  static const String cBBackground = 'colorBottomBackground';
+  static const String bgImage = 'backgroundImage';
+  static const String bgImageBlurring = 'backgroundImageBlurring';
+  static const String cNPrimary = 'colorPrimaryNight';
+  static const String cNAccent = 'colorAccentNight';
+  static const String cNBackground = 'colorBackgroundNight';
+  static const String cNBBackground = 'colorBottomBackgroundNight';
+  static const String bgImageN = 'backgroundImageNight';
+  static const String bgImageNBlurring = 'backgroundImageNightBlurring';
+
+  // ==================== 网络相关 ====================
+  static const String userAgent = 'userAgent';
+  static const String cronet = 'Cronet';
+  static const String antiAlias = 'antiAlias';
+  static const String bitmapCacheSize = 'bitmapCacheSize';
+  static const String imageRetainNum = 'imageRetainNum';
+  static const String preDownloadNum = 'preDownloadNum';
+  static const String mangaPreDownloadNum = 'mangaPreDownloadNum';
+  static const String loadCoverOnlyWifi = 'loadCoverOnlyWifi';
+
+  // ==================== 书架相关 ====================
+  static const String showUnread = 'showUnread';
+  static const String bookGroupStyle = 'bookGroupStyle';
+  static const String useDefaultCover = 'useDefaultCover';
+  static const String defaultCover = 'defaultCover';
+  static const String defaultCoverDark = 'defaultCoverDark';
+  static const String coverShowName = 'coverShowName';
+  static const String coverShowAuthor = 'coverShowAuthor';
+  static const String coverShowNameN = 'coverShowNameN';
+  static const String coverShowAuthorN = 'coverShowAuthorN';
+  static const String bookshelfLayout = 'bookshelfLayout';
+  static const String bookshelfSort = 'bookshelfSort';
+  static const String showBookshelfFastScroller = 'showBookshelfFastScroller';
+  static const String autoRefresh = 'auto_refresh';
+  static const String defaultToRead = 'defaultToRead';
+  static const String showLastUpdateTime = 'showLastUpdateTime';
+  static const String showWaitUpCount = 'showWaitUpCount';
+  static const String showAddToShelfAlert = 'showAddToShelfAlert';
+  static const String openBookInfoByClickTitle = 'openBookInfoByClickTitle';
+  static const String defaultHomePage = 'defaultHomePage';
+
+  // ==================== 阅读器点击动作 ====================
+  static const String clickActionTL = 'clickActionTopLeft';
+  static const String clickActionTC = 'clickActionTopCenter';
+  static const String clickActionTR = 'clickActionTopRight';
+  static const String clickActionML = 'clickActionMiddleLeft';
+  static const String clickActionMC = 'clickActionMiddleCenter';
+  static const String clickActionMR = 'clickActionMiddleRight';
+  static const String clickActionBL = 'clickActionBottomLeft';
+  static const String clickActionBC = 'clickActionBottomCenter';
+  static const String clickActionBR = 'clickActionBottomRight';
+
+  // ==================== 阅读器显示 ====================
+  static const String hideStatusBar = 'hideStatusBar';
+  static const String hideNavigationBar = 'hideNavigationBar';
+  static const String transparentStatusBar = 'transparentStatusBar';
+  static const String immNavigationBar = 'immNavigationBar';
+  static const String barElevation = 'barElevation';
+  static const String paddingDisplayCutouts = 'paddingDisplayCutouts';
+  static const String readBodyToLh = 'readBodyToLh';
+  static const String useZhLayout = 'useZhLayout';
+  static const String textFullJustify = 'textFullJustify';
+  static const String textBottomJustify = 'textBottomJustify';
+  static const String showReadTitleAddition = 'showReadTitleAddition';
+  static const String readBarStyleFollowPage = 'readBarStyleFollowPage';
+  static const String disableClickScroll = 'disableClickScroll';
+  static const String pageTouchSlop = 'pageTouchSlop';
+  static const String noAnimScrollPage = 'noAnimScrollPage';
+  static const String progressBarBehavior = 'progressBarBehavior';
+  static const String optimizeRender = 'optimizeRender';
+
+  // ==================== 字体相关 ====================
+  static const String fontFolder = 'fontFolder';
+  static const String systemTypefaces = 'system_typefaces';
+
+  // ==================== TTS朗读 ====================
+  static const String readAloudByPage = 'readAloudByPage';
+  static const String ttsEngine = 'appTtsEngine';
+  static const String httpTtsId = 'httpTtsId';
+  static const String ttsFollowSys = 'ttsFollowSys';
+  static const String ttsSpeechRate = 'ttsSpeechRate';
+  static const String ttsTimer = 'ttsTimer';
+  static const String streamReadAloudAudio = 'streamReadAloudAudio';
+  static const String pauseReadAloudWhilePhoneCalls =
+      'pauseReadAloudWhilePhoneCalls';
+  static const String readAloudByMediaButton = 'readAloudByMediaButton';
+  static const String mediaButtonPerNext = 'mediaButtonPerNext';
+  static const String mediaButtonOnExit = 'mediaButtonOnExit';
+  static const String contentSelectSpeakMod = 'contentReadAloudMod';
+
+  // ==================== 按键控制 ====================
+  static const String prevKeys = 'prevKeyCodes';
+  static const String nextKeys = 'nextKeyCodes';
+  static const String volumeKeyPage = 'volumeKeyPage';
+  static const String volumeKeyPageOnPlay = 'volumeKeyPageOnPlay';
+  static const String mouseWheelPage = 'mouseWheelPage';
+  static const String keyPageOnLongPress = 'keyPageOnLongPress';
+
+  // ==================== 自动阅读 ====================
+  static const String autoReadSpeed = 'autoReadSpeed';
+  static const String keepLight = 'keep_light';
+
+  // ==================== 搜索相关 ====================
+  static const String precisionSearch = 'precisionSearch';
+  static const String showDiscovery = 'showDiscovery';
+  static const String showRss = 'showRss';
+  static const String enableReview = 'enableReview';
+  static const String searchScope = 'searchScope';
+  static const String searchGroup = 'searchGroup';
+
+  // ==================== 书籍导入导出 ====================
+  static const String bookExportFileName = 'bookExportFileName';
+  static const String bookImportFileName = 'bookImportFileName';
+  static const String episodeExportFileName = 'episodeExportFileName';
+  static const String exportCharset = 'exportCharset';
+  static const String exportUseReplace = 'exportUseReplace';
+  static const String exportNoChapterName = 'exportNoChapterName';
+  static const String exportType = 'exportType';
+  static const String exportPictureFile = 'exportPictureFile';
+  static const String enableCustomExport = 'enableCustomExport';
+  static const String importKeepName = 'importKeepName';
+  static const String importKeepGroup = 'importKeepGroup';
+  static const String importKeepEnable = 'importKeepEnable';
+  static const String localBookImportSort = 'localBookImportSort';
+  static const String defaultBookTreeUri = 'defaultBookTreeUri';
+
+  // ==================== 换源相关 ====================
+  static const String changeSourceCheckAuthor = 'changeSourceCheckAuthor';
+  static const String changeSourceLoadToc = 'changeSourceLoadToc';
+  static const String changeSourceLoadInfo = 'changeSourceLoadInfo';
+  static const String changeSourceLoadWordCount = 'changeSourceLoadWordCount';
+  static const String autoChangeSource = 'autoChangeSource';
+  static const String batchChangeSourceDelay = 'batchChangeSourceDelay';
+
+  // ==================== 中文转换 ====================
+  static const String chineseConverterType = 'chineseConverterType';
+
+  // ==================== 替换净化 ====================
+  static const String replaceEnableDefault = 'replaceEnableDefault';
+  static const String tocUiUseReplace = 'tocUiUseReplace';
+
+  // ==================== 备份恢复 ====================
+  static const String backupPath = 'backupUri';
+  static const String autoBackup = 'autoBackup';
+  static const String restoreIgnore = 'restoreIgnore';
+  static const String exportToWebDav = 'webDavCacheBackup';
+  static const String onlyLatestBackup = 'onlyLatestBackup';
+  static const String autoCheckNewBackup = 'autoCheckNewBackup';
+  static const String shrinkDatabase = 'shrinkDatabase';
+
+  // ==================== WebDAV同步 ====================
+  static const String webDavUrl = 'web_dav_url';
+  static const String webDavAccount = 'web_dav_account';
+  static const String webDavPassword = 'web_dav_password';
+  static const String webDavDir = 'webDavDir';
+  static const String webDavDeviceName = 'webDavDeviceName';
+  static const String syncBookProgress = 'syncBookProgress';
+  static const String syncBookProgressPlus = 'syncBookProgressPlus';
+
+  // ==================== Web服务 ====================
+  static const String remoteServerId = 'remoteServerId';
+  static const String webService = 'webService';
+  static const String webPort = 'webPort';
+  static const String webServiceWakeLock = 'webServiceWakeLock';
+
+  // ==================== 漫画阅读 ====================
+  static const String comicStyleSelect = 'comicStyleSelect';
+  static const String readStyleSelect = 'readStyleSelect';
+  static const String mangaAutoPageSpeed = 'mangaAutoPageSpeed';
+  static const String mangaFooterConfig = 'mangaFooterConfig';
+  static const String enableMangaHorizontalScroll =
+      'enableMangaHorizontalScroll';
+  static const String hideMangaTitle = 'hideMangaTitle';
+  static const String mangaColorFilter = 'mangaColorFilter';
+  static const String enableMangaEInk = 'enableMangaEInk';
+  static const String mangaEInkThreshold = 'mangaEInkThreshold';
+  static const String disableHorizontalPageSnap = 'disableHorizontalPageSnap';
+  static const String enableMangaGray = 'enableMangaGray';
+  static const String showMangaUi = 'showMangaUi';
+  static const String disableMangaScale = 'disableMangaScale';
+  static const String disableMangaPageAnim = 'disableMangaPageAnim';
+  static const String doublePageHorizontal = 'doubleHorizontalPage';
+  static const String previewImageByClick = 'previewImageByClick';
+
+  // ==================== 亮度调节 ====================
+  static const String brightness = 'brightness';
+  static const String nightBrightness = 'nightBrightness';
+  static const String showBrightnessView = 'showBrightnessView';
+  static const String brightnessVwPos = 'brightnessVwPos';
+
+  // ==================== 屏幕方向 ====================
+  static const String screenOrientation = 'screenOrientation';
+
+  // ==================== 日志和调试 ====================
+  static const String recordLog = 'recordLog';
+  static const String processText = 'process_text';
+  static const String cleanCache = 'cleanCache';
+  static const String clearWebViewData = 'clearWebViewData';
+  static const String recordHeapDump = 'recordHeapDump';
+
+  // ==================== 其他配置 ====================
+  static const String saveTabPosition = 'saveTabPosition';
+  static const String threadCount = 'threadCount';
+  static const String launcherIcon = 'launcherIcon';
+  static const String textSelectAble = 'selectText';
+  static const String shareLayout = 'shareLayout';
+  static const String autoClearExpired = 'autoClearExpired';
+  static const String readUrlOpenInBrowser = 'readUrlInBrowser';
+  static const String checkSource = 'checkSource';
+  static const String uploadRule = 'uploadRule';
+  static const String tocCountWords = 'tocCountWords';
+  static const String enableReadRecord = 'enableReadRecord';
+  static const String ignoreAudioFocus = 'ignoreAudioFocus';
+  static const String parallelExportBook = 'parallelExportBook';
+  static const String sourceEditMaxLine = 'sourceEditMaxLine';
+  static const String audioPlayWakeLock = 'audioPlayWakeLock';
+  static const String readAloudWakeLock = 'readAloudWakeLock';
+  static const String expandTextMenu = 'expandTextMenu';
+  static const String updateToVariant = 'updateToVariant';
+}

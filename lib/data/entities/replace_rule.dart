@@ -1,0 +1,182 @@
+import 'package:json_annotation/json_annotation.dart';
+
+part 'replace_rule.g.dart';
+
+/// 替换规则实体类 - 对应原 Android 项目的 ReplaceRule.kt
+@JsonSerializable()
+class ReplaceRule {
+  // ID（主键，自增）
+  @JsonKey(name: 'id', defaultValue: 0)
+  int id;
+
+  // 名称
+  @JsonKey(name: 'name', defaultValue: '')
+  String name;
+
+  // 分组
+  @JsonKey(name: 'group')
+  String? group;
+
+  // 替换内容（正则表达式或普通文本）
+  @JsonKey(name: 'pattern', defaultValue: '')
+  String pattern;
+
+  // 替换为
+  @JsonKey(name: 'replacement', defaultValue: '')
+  String replacement;
+
+  // 作用范围
+  @JsonKey(name: 'scope')
+  String? scope;
+
+  // 作用于标题
+  @JsonKey(name: 'scope_title', defaultValue: false)
+  bool scopeTitle;
+
+  // 作用于正文
+  @JsonKey(name: 'scope_content', defaultValue: true)
+  bool scopeContent;
+
+  // 排除范围
+  @JsonKey(name: 'exclude_scope')
+  String? excludeScope;
+
+  // 是否启用
+  @JsonKey(name: 'is_enabled', defaultValue: true)
+  bool isEnabled;
+
+  // 是否正则
+  @JsonKey(name: 'is_regex', defaultValue: true)
+  bool isRegex;
+
+  // 超时时间（毫秒）
+  @JsonKey(name: 'timeout_millisecond', defaultValue: 3000)
+  int timeoutMillisecond;
+
+  // 排序
+  @JsonKey(name: 'order', defaultValue: -2147483648)
+  int order;
+
+  ReplaceRule({
+    int? id,
+    this.name = '',
+    this.group,
+    this.pattern = '',
+    this.replacement = '',
+    this.scope,
+    this.scopeTitle = false,
+    this.scopeContent = true,
+    this.excludeScope,
+    this.isEnabled = true,
+    this.isRegex = true,
+    this.timeoutMillisecond = 3000,
+    this.order = -2147483648,
+  }) : id = id ?? DateTime.now().millisecondsSinceEpoch;
+
+  factory ReplaceRule.fromJson(Map<String, dynamic> json) =>
+      _$ReplaceRuleFromJson(json);
+
+  Map<String, dynamic> toJson() => _$ReplaceRuleToJson(this);
+
+  /// 获取显示名称（包含分组）
+  String getDisplayNameGroup() {
+    if (group == null || group!.isEmpty) {
+      return name;
+    }
+    return '$name ($group)';
+  }
+
+  /// 验证规则是否有效
+  bool isValid() {
+    if (pattern.isEmpty) {
+      return false;
+    }
+
+    // 如果是正则表达式，需要验证语法
+    if (isRegex) {
+      try {
+        RegExp(pattern);
+      } catch (e) {
+        return false;
+      }
+
+      // 检查是否有未转义的末尾 |
+      if (pattern.endsWith('|') && !pattern.endsWith('\\|')) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  /// 获取有效的超时时间
+  int getValidTimeoutMillisecond() {
+    if (timeoutMillisecond <= 0) {
+      return 3000;
+    }
+    return timeoutMillisecond;
+  }
+
+  // ==================== 懒加载字段和方法（对应原项目 ReplaceRule.kt）====================
+
+  /// 正则表达式对象（懒加载，对应原项目 regex）
+  RegExp? _regex;
+
+  /// 获取正则表达式对象（懒加载）
+  RegExp get regex {
+    if (_regex == null || _regex!.pattern != pattern) {
+      _regex = RegExp(pattern);
+    }
+    return _regex!;
+  }
+
+  /// 检查规则是否有效，无效则抛出异常（对应原项目 checkValid）
+  ///
+  /// 如果规则无效，抛出 [Exception]
+  void checkValid() {
+    if (!isValid()) {
+      throw Exception('替换规则无效');
+    }
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is ReplaceRule && other.id == id;
+  }
+
+  @override
+  int get hashCode => id.hashCode;
+
+  ReplaceRule copyWith({
+    int? id,
+    String? name,
+    String? group,
+    String? pattern,
+    String? replacement,
+    String? scope,
+    bool? scopeTitle,
+    bool? scopeContent,
+    String? excludeScope,
+    bool? isEnabled,
+    bool? isRegex,
+    int? timeoutMillisecond,
+    int? order,
+  }) {
+    return ReplaceRule(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      group: group ?? this.group,
+      pattern: pattern ?? this.pattern,
+      replacement: replacement ?? this.replacement,
+      scope: scope ?? this.scope,
+      scopeTitle: scopeTitle ?? this.scopeTitle,
+      scopeContent: scopeContent ?? this.scopeContent,
+      excludeScope: excludeScope ?? this.excludeScope,
+      isEnabled: isEnabled ?? this.isEnabled,
+      isRegex: isRegex ?? this.isRegex,
+      timeoutMillisecond: timeoutMillisecond ?? this.timeoutMillisecond,
+      order: order ?? this.order,
+    );
+  }
+}

@@ -1,0 +1,689 @@
+/// 恢复功能
+///
+/// 对应原项目: io.legado.app.help.storage.Restore
+///
+/// 负责从 ZIP 备份文件恢复书籍、书源、配置等数据
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'package:archive/archive_io.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
+import '../../data/entities/book.dart';
+import '../../data/entities/bookmark.dart';
+import '../../data/entities/book_group.dart';
+import '../../data/entities/book_source.dart';
+import '../../data/entities/rss_source.dart';
+import '../../data/entities/rss_star.dart';
+import '../../data/entities/replace_rule.dart';
+import '../../data/entities/search_keyword.dart';
+import '../../data/entities/rule_sub.dart';
+import '../../data/entities/txt_toc_rule.dart';
+import '../../data/entities/http_tts.dart';
+import '../../data/entities/dict_rule.dart';
+import '../../data/entities/keyboard_assist.dart';
+import '../../data/entities/read_record.dart';
+import '../../data/entities/server.dart';
+import '../../helpers/storage/backup_config.dart';
+import '../../helpers/storage/backup_aes.dart';
+import '../../helpers/storage/backup.dart';
+import '../../helpers/storage/import_old_data.dart';
+import '../../helpers/config/local_config.dart';
+import '../../helpers/config/read_book_config.dart';
+import '../../helpers/config/theme_config.dart';
+import '../../helpers/direct_link_upload.dart';
+import '../../models/book_cover.dart';
+import '../../utils/a_cache.dart'; // ACache
+import '../../constants/prefer_key.dart';
+import '../../helpers/config/app_config.dart';
+
+/// 恢复类
+class Restore {
+  /// 恢复锁（防止并发恢复）
+  static bool _isRestoring = false;
+
+  /// 执行恢复
+  ///
+  /// 对应原项目: fun restore()
+  ///
+  /// [backupFile] 备份文件路径
+  /// [incremental] 是否增量恢复（true=保留现有数据，false=完全替换）
+  /// [onProgress] 进度回调（0.0 - 1.0）
+  static Future<void> restore({
+    required String backupFile,
+    // 注意：如需显示进度对话框，请在调用方使用 BuildContext
+    bool incremental = true,
+    void Function(double progress)? onProgress,
+  }) async {
+    if (_isRestoring) {
+      throw StateError('恢复正在进行中，请勿重复操作');
+    }
+
+    _isRestoring = true;
+
+    try {
+      print('Restore - 开始从备份恢复: $backupFile');
+      print('  - 增量恢复: $incremental');
+
+      await _performRestore(backupFile, incremental, onProgress);
+
+      print('Restore - 恢复完成');
+    } catch (e) {
+      print('Restore - 恢复失败: $e');
+      rethrow;
+    } finally {
+      _isRestoring = false;
+    }
+  }
+
+  /// 执行恢复操作（对应原项目的 restore）
+  static Future<void> _performRestore(
+    String backupFile,
+    bool incremental,
+    void Function(double progress)? onProgress,
+  ) async {
+    final path = await Backup.backupPath;
+
+    // Step 1: 删除旧的备份目录
+    await _deleteDirectory(path);
+
+    // Step 2: 解压 ZIP 文件
+    try {
+      await _extractZip(backupFile, path);
+      print('Restore - 解压完成');
+    } catch (e) {
+      print('Restore - 解压失败: $e');
+      rethrow;
+    }
+    onProgress?.call(0.1);
+
+    // Step 3: 创建 AES 解密器
+    final aes = BackupAES();
+
+    // Step 4: 恢复书籍数据
+    await _restoreBooks(path, incremental);
+    onProgress?.call(0.2);
+
+    // Step 5: 恢复书签
+    await _restoreBookmarks(path);
+    onProgress?.call(0.25);
+
+    // Step 6: 恢复书籍分组
+    await _restoreBookGroups(path);
+    onProgress?.call(0.3);
+
+    // Step 7: 恢复书源
+    await _restoreBookSources(path, incremental);
+    onProgress?.call(0.4);
+
+    // Step 8: 恢复 RSS 源
+    await _restoreRssSources(path);
+    onProgress?.call(0.45);
+
+    // Step 9: 恢复 RSS 收藏
+    await _restoreRssStars(path);
+    onProgress?.call(0.5);
+
+    // Step 10: 恢复替换规则
+    await _restoreReplaceRules(path);
+    onProgress?.call(0.55);
+
+    // Step 11: 恢复搜索历史
+    await _restoreSearchKeywords(path);
+    onProgress?.call(0.6);
+
+    // Step 12: 恢复源订阅
+    await _restoreRuleSubs(path);
+    onProgress?.call(0.65);
+
+    // Step 13: 恢复 TXT 目录规则
+    await _restoreTxtTocRules(path);
+    onProgress?.call(0.7);
+
+    // Step 14: 恢复 HTTP TTS
+    await _restoreHttpTTS(path);
+    onProgress?.call(0.75);
+
+    // Step 15: 恢复词典规则
+    await _restoreDictRules(path);
+    onProgress?.call(0.8);
+
+    // Step 16: 恢复键盘辅助
+    await _restoreKeyboardAssists(path);
+    onProgress?.call(0.85);
+
+    // Step 17: 恢复阅读记录
+    await _restoreReadRecords(path);
+    onProgress?.call(0.9);
+
+    // Step 18: 恢复服务器配置（加密）
+    await _restoreServers(path, aes);
+    onProgress?.call(0.92);
+
+    // Step 19: 恢复直链上传规则
+    await _restoreDirectLinkUpload(path);
+    onProgress?.call(0.94);
+
+    // Step 20: 恢复主题配置
+    await _restoreThemeConfig(path);
+    onProgress?.call(0.96);
+
+    // Step 21: 恢复封面配置
+    await _restoreCoverConfig(path);
+    onProgress?.call(0.97);
+
+    // Step 22: 恢复阅读配置
+    if (!BackupConfig.ignoreReadConfig) {
+      await _restoreReadConfig(path);
+      onProgress?.call(0.98);
+    }
+
+    // Step 23: 恢复 SharedPreferences 配置
+    await _restoreSharedPreferences(path, aes);
+    onProgress?.call(0.99);
+
+    // Step 24: 更新最后备份时间
+    LocalConfig.lastBackup = DateTime.now().millisecondsSinceEpoch;
+
+    // Step 25: 清理临时目录
+    await _deleteDirectory(path);
+    onProgress?.call(1.0);
+
+    print('Restore._performRestore - 恢复完成');
+  }
+
+  /// 解压 ZIP 文件（对应原项目的 ZipUtils.unZipToPath）
+  static Future<void> _extractZip(String zipPath, String destDir) async {
+    final bytes = await File(zipPath).readAsBytes();
+    final archive = ZipDecoder().decodeBytes(bytes);
+
+    for (final file in archive) {
+      final filename = '$destDir/${file.name}';
+
+      if (file.isFile) {
+        final outFile = File(filename)..createSync(recursive: true);
+        outFile.writeAsBytesSync(file.content as List<int>);
+      } else {
+        Directory(filename).createSync(recursive: true);
+      }
+    }
+  }
+
+  /// 删除目录及其内容
+  static Future<void> _deleteDirectory(String path) async {
+    final dir = Directory(path);
+    if (await dir.exists()) {
+      await dir.delete(recursive: true);
+    }
+  }
+
+  /// 从 JSON 文件读取列表（对应原项目的 fileToListT）
+  static Future<List<T>?> _fileToList<T>(
+    String path,
+    String fileName,
+    T Function(Map<String, dynamic>) fromJson,
+  ) async {
+    try {
+      final file = File('$path/$fileName');
+      if (!await file.exists()) {
+        print('Restore._fileToList - $fileName 文件不存在');
+        return null;
+      }
+
+      print(
+        'Restore._fileToList - 阅读恢复备份 $fileName 文件大小 ${await file.length()}',
+      );
+
+      final json = await file.readAsString();
+      final list = jsonDecode(json) as List;
+      final result = list
+          .map((item) => fromJson(item as Map<String, dynamic>))
+          .toList();
+
+      print('Restore._fileToList - 阅读恢复备份 $fileName 列表大小 ${result.length}');
+      return result;
+    } catch (e) {
+      print('Restore._fileToList - $fileName 读取解析出错: $e');
+      return null;
+    }
+  }
+
+  /// 恢复书籍数据（对应原项目的 bookshelf.json 恢复逻辑）
+  static Future<void> _restoreBooks(String dir, bool incremental) async {
+    final books = await _fileToList(dir, 'bookshelf.json', Book.fromJson);
+    if (books == null || books.isEmpty) return;
+
+    final newBooks = <Book>[];
+    final ignoreLocalBook = BackupConfig.ignoreLocalBook;
+
+    for (final book in books) {
+      // 忽略本地书籍（如果配置了）
+      if (ignoreLocalBook && book.isLocal) {
+        continue;
+      }
+
+      // 检查是否已存在
+      final existing = await appDb.bookDao.getByUrl(book.bookUrl);
+      if (existing != null) {
+        // 更新现有书籍
+        await appDb.bookDao.update(book);
+      } else {
+        // 添加到新列表
+        newBooks.add(book);
+      }
+    }
+
+    // 批量插入新书籍
+    if (newBooks.isNotEmpty) {
+      await appDb.bookDao.insertAll(newBooks);
+    }
+  }
+
+  /// 恢复书签（对应原项目的 bookmark.json 恢复逻辑）
+  static Future<void> _restoreBookmarks(String dir) async {
+    final bookmarks = await _fileToList(
+      dir,
+      'bookmark.json',
+      Bookmark.fromJson,
+    );
+    if (bookmarks == null || bookmarks.isEmpty) return;
+
+    await appDb.bookmarkDao.insertAll(bookmarks);
+  }
+
+  /// 恢复书籍分组（对应原项目的 bookGroup.json 恢复逻辑）
+  static Future<void> _restoreBookGroups(String dir) async {
+    final groups = await _fileToList(dir, 'bookGroup.json', BookGroup.fromJson);
+    if (groups == null || groups.isEmpty) return;
+
+    await appDb.bookGroupDao.insertAll(groups);
+  }
+
+  /// 恢复书源（对应原项目的 bookSource.json 恢复逻辑）
+  static Future<void> _restoreBookSources(String dir, bool incremental) async {
+    final sources = await _fileToList(
+      dir,
+      'bookSource.json',
+      BookSource.fromJson,
+    );
+    if (sources == null || sources.isEmpty) {
+      // 尝试旧格式导入
+      final file = File('$dir/bookSource.json');
+      if (await file.exists()) {
+        final json = await file.readAsString();
+        final count = await ImportOldData.importOldSource(json);
+        print('Restore._restoreBookSources - 从旧格式导入书源: $count 个');
+      }
+      return;
+    }
+
+    await appDb.bookSourceDao.insertBatch(sources);
+  }
+
+  /// 恢复 RSS 源（对应原项目的 rssSources.json 恢复逻辑）
+  static Future<void> _restoreRssSources(String dir) async {
+    final sources = await _fileToList(
+      dir,
+      'rssSources.json',
+      RssSource.fromJson,
+    );
+    if (sources == null || sources.isEmpty) return;
+
+    await appDb.rssSourceDao.insertBatch(sources);
+  }
+
+  /// 恢复 RSS 收藏（对应原项目的 rssStar.json 恢复逻辑）
+  static Future<void> _restoreRssStars(String dir) async {
+    final stars = await _fileToList(dir, 'rssStar.json', RssStar.fromJson);
+    if (stars == null || stars.isEmpty) return;
+
+    await appDb.rssStarDao.insertBatch(stars);
+  }
+
+  /// 恢复替换规则（对应原项目的 replaceRule.json 恢复逻辑）
+  static Future<void> _restoreReplaceRules(String dir) async {
+    final rules = await _fileToList(
+      dir,
+      'replaceRule.json',
+      ReplaceRule.fromJson,
+    );
+    if (rules == null || rules.isEmpty) return;
+
+    await appDb.replaceRuleDao.insertAll(rules);
+  }
+
+  /// 恢复搜索历史（对应原项目的 searchHistory.json 恢复逻辑）
+  static Future<void> _restoreSearchKeywords(String dir) async {
+    final keywords = await _fileToList(
+      dir,
+      'searchHistory.json',
+      SearchKeyword.fromJson,
+    );
+    if (keywords == null || keywords.isEmpty) return;
+
+    await appDb.searchKeywordDao.insertAll(keywords);
+  }
+
+  /// 恢复源订阅（对应原项目的 sourceSub.json 恢复逻辑）
+  static Future<void> _restoreRuleSubs(String dir) async {
+    final subs = await _fileToList(dir, 'sourceSub.json', RuleSub.fromJson);
+    if (subs == null || subs.isEmpty) return;
+
+    await appDb.ruleSubDao.insertBatch(subs);
+  }
+
+  /// 恢复 TXT 目录规则（对应原项目的 txtTocRule.json 恢复逻辑）
+  static Future<void> _restoreTxtTocRules(String dir) async {
+    final rules = await _fileToList(
+      dir,
+      'txtTocRule.json',
+      TxtTocRule.fromJson,
+    );
+    if (rules == null || rules.isEmpty) return;
+
+    await appDb.txtTocRuleDao.insertBatch(rules);
+  }
+
+  /// 恢复 HTTP TTS（对应原项目的 httpTTS.json 恢复逻辑）
+  static Future<void> _restoreHttpTTS(String dir) async {
+    final ttsList = await _fileToList(dir, 'httpTTS.json', HttpTTS.fromJson);
+    if (ttsList == null || ttsList.isEmpty) return;
+
+    await appDb.httpTTSDao.insertAll(ttsList);
+  }
+
+  /// 恢复词典规则（对应原项目的 dictRule.json 恢复逻辑）
+  static Future<void> _restoreDictRules(String dir) async {
+    final rules = await _fileToList(dir, 'dictRule.json', DictRule.fromJson);
+    if (rules == null || rules.isEmpty) return;
+
+    await appDb.dictRuleDao.insertAll(rules);
+  }
+
+  /// 恢复键盘辅助（对应原项目的 keyboardAssists.json 恢复逻辑）
+  static Future<void> _restoreKeyboardAssists(String dir) async {
+    final assists = await _fileToList(
+      dir,
+      'keyboardAssists.json',
+      KeyboardAssist.fromJson,
+    );
+    if (assists == null || assists.isEmpty) return;
+
+    await appDb.keyboardAssistsDao.insertBatch(assists);
+  }
+
+  /// 恢复阅读记录（对应原项目的 readRecord.json 恢复逻辑）
+  static Future<void> _restoreReadRecords(String dir) async {
+    final records = await _fileToList(
+      dir,
+      'readRecord.json',
+      ReadRecord.fromJson,
+    );
+    if (records == null || records.isEmpty) return;
+
+    // 获取本机设备 ID
+    final deviceId = await _getDeviceId();
+
+    for (final record in records) {
+      // 判断是不是本机记录
+      if (record.deviceId != deviceId) {
+        // 非本机记录，直接插入
+        await appDb.readRecordDao.insert(record);
+      } else {
+        // 本机记录，比较时间
+        final existingTime = await appDb.readRecordDao.getReadTimeByDevice(
+          record.deviceId,
+          record.bookName,
+        );
+
+        if (existingTime == null || existingTime < record.readTime) {
+          await appDb.readRecordDao.insert(record);
+        }
+      }
+    }
+  }
+
+  /// 恢复服务器配置（对应原项目的 servers.json 恢复逻辑，加密）
+  static Future<void> _restoreServers(String dir, BackupAES aes) async {
+    try {
+      final file = File('$dir/servers.json');
+      if (!await file.exists()) return;
+
+      var json = await file.readAsString();
+
+      // 如果不是 JSON 数组，说明是加密的
+      if (!json.trim().startsWith('[')) {
+        json = aes.decryptBase64(json);
+      }
+
+      final servers = jsonDecode(json) as List;
+      final serverList = servers.map((s) => Server.fromJson(s)).toList();
+
+      await appDb.serverDao.insertBatch(serverList);
+    } catch (e) {
+      print('Restore._restoreServers - 恢复服务器配置出错: $e');
+    }
+  }
+
+  /// 恢复直链上传规则（对应原项目的 DirectLinkUpload.ruleFileName 恢复逻辑）
+  static Future<void> _restoreDirectLinkUpload(String dir) async {
+    try {
+      final file = File('$dir/${DirectLinkUpload.ruleFileName}');
+      if (!await file.exists()) return;
+
+      final json = await file.readAsString();
+
+      // 保存到 ACache（对应原项目 ACache.get(cacheDir = false).put）
+      final aCache = await ACache.get(
+        cacheName: DirectLinkUpload.ruleFileName,
+        inCacheDir: false, // filesDir
+      );
+      await aCache.put(DirectLinkUpload.ruleFileName, json);
+
+      print('Restore._restoreDirectLinkUpload - 恢复直链上传规则完成');
+    } catch (e) {
+      print('Restore._restoreDirectLinkUpload - 恢复直链上传出错: $e');
+    }
+  }
+
+  /// 恢复主题配置（对应原项目的 ThemeConfig.configFileName 恢复逻辑）
+  static Future<void> _restoreThemeConfig(String dir) async {
+    try {
+      final srcFile = File('$dir/${ThemeConfig.configFileName}');
+      if (!await srcFile.exists()) return;
+
+      // 获取目标文件路径
+      final appDocDir = await getApplicationDocumentsDirectory();
+      final destPath = path.join(
+        appDocDir.path,
+        'legado',
+        'config',
+        ThemeConfig.configFileName,
+      );
+      final destFile = File(destPath);
+
+      // 删除旧配置文件并复制新文件
+      if (await destFile.exists()) {
+        await destFile.delete();
+      }
+      await srcFile.copy(destPath);
+
+      // 更新配置（对应原项目 ThemeConfig.upConfig）
+      await ThemeConfig.upConfig();
+
+      print('Restore._restoreThemeConfig - 恢复主题配置完成');
+    } catch (e) {
+      print('Restore._restoreThemeConfig - 恢复主题出错: $e');
+    }
+  }
+
+  /// 恢复封面配置（对应原项目的 BookCover.configFileName 恢复逻辑）
+  static Future<void> _restoreCoverConfig(String dir) async {
+    try {
+      final file = File('$dir/${BookCover.configFileName}');
+      if (!await file.exists()) return;
+
+      final json = await file.readAsString();
+
+      // 保存封面规则到缓存（对应原项目 BookCover.saveCoverRule）
+      await BookCover.saveCoverRule(json);
+
+      print('Restore._restoreCoverConfig - 恢复封面规则完成');
+    } catch (e) {
+      print('Restore._restoreCoverConfig - 恢复封面规则出错: $e');
+    }
+  }
+
+  /// 恢复阅读配置（对应原项目的 ReadBookConfig 恢复逻辑）
+  static Future<void> _restoreReadConfig(String dir) async {
+    // 恢复主配置
+    try {
+      final srcFile = File('$dir/${ReadBookConfig.configFileName}');
+      if (await srcFile.exists()) {
+        // 获取目标文件路径
+        final destPath = await ReadBookConfig.configFilePath;
+        final destFile = File(destPath);
+
+        // 删除旧配置文件并复制新文件
+        if (await destFile.exists()) {
+          await destFile.delete();
+        }
+        await srcFile.copy(destPath);
+
+        // 初始化配置
+        await ReadBookConfig.initConfigs();
+
+        print('Restore._restoreReadConfig - 恢复阅读界面配置完成');
+      }
+    } catch (e) {
+      print('Restore._restoreReadConfig - 恢复阅读界面出错: $e');
+    }
+
+    // 恢复共享配置
+    try {
+      final srcFile = File('$dir/${ReadBookConfig.shareConfigFileName}');
+      if (await srcFile.exists()) {
+        // 获取目标文件路径
+        final destPath = await ReadBookConfig.shareConfigFilePath;
+        final destFile = File(destPath);
+
+        // 删除旧配置文件并复制新文件
+        if (await destFile.exists()) {
+          await destFile.delete();
+        }
+        await srcFile.copy(destPath);
+
+        // 初始化共享配置
+        await ReadBookConfig.initShareConfig();
+
+        print('Restore._restoreReadConfig - 恢复共享阅读配置完成');
+      }
+    } catch (e) {
+      print('Restore._restoreReadConfig - 恢复共享阅读配置出错: $e');
+    }
+  }
+
+  /// 恢复 SharedPreferences 配置（对应原项目的 config.xml 恢复逻辑）
+  static Future<void> _restoreSharedPreferences(
+    String dir,
+    BackupAES aes,
+  ) async {
+    try {
+      final file = File('$dir/config.xml');
+      if (!await file.exists()) return;
+
+      final xml = await file.readAsString();
+
+      // 解析 XML
+      // 使用简单的正则表达式提取 <item> 元素
+      final itemPattern = RegExp(
+        r'<item name="([^"]+)"\s+type="([^"]+)">(.*?)</item>',
+        multiLine: true,
+        dotAll: true,
+      );
+
+      final prefs = AppConfig.instance.prefs;
+
+      for (final match in itemPattern.allMatches(xml)) {
+        final key = match.group(1);
+        final type = match.group(2);
+        final value = match.group(3)?.trim();
+
+        if (key == null || type == null || value == null) continue;
+
+        // 检查是否应该忽略该键
+        if (!BackupConfig.keyIsNotIgnore(key)) continue;
+
+        if (key == PreferKey.webDavPassword) {
+          // 解密密码
+          try {
+            final decrypted = aes.decryptBase64(value);
+            await prefs.setString(key, decrypted);
+          } catch (e) {
+            // 解密失败，检查是否已有密码
+            final existingPassword = prefs.getString(key);
+            if (existingPassword == null || existingPassword.isEmpty) {
+              await prefs.setString(key, value);
+            }
+          }
+        } else {
+          switch (type) {
+            case 'int':
+              final intValue = int.tryParse(value);
+              if (intValue != null) {
+                await prefs.setInt(key, intValue);
+              }
+              break;
+            case 'boolean':
+              await prefs.setBool(key, value.toLowerCase() == 'true');
+              break;
+            case 'float':
+            case 'double':
+              final doubleValue = double.tryParse(value);
+              if (doubleValue != null) {
+                await prefs.setDouble(key, doubleValue);
+              }
+              break;
+            case 'long':
+              final longValue = int.tryParse(value);
+              if (longValue != null) {
+                await prefs.setInt(key, longValue);
+              }
+              break;
+            case 'string':
+              await prefs.setString(key, value);
+              break;
+          }
+        }
+      }
+
+      print('Restore._restoreSharedPreferences - 恢复配置完成');
+    } catch (e) {
+      print('Restore._restoreSharedPreferences - 恢复配置出错: $e');
+    }
+  }
+
+  /// 获取本机设备 ID（对应原项目的 androidId）
+  ///
+  /// 使用 SharedPreferences 存储一个随机生成的设备 ID
+  /// 如果不存在则生成一个新的
+  static Future<String> _getDeviceId() async {
+    try {
+      final prefs = LocalConfig.prefs;
+      var deviceId = prefs.getString('deviceId');
+
+      if (deviceId == null || deviceId.isEmpty) {
+        // 生成随机设备 ID
+        deviceId = 'flutter_${DateTime.now().millisecondsSinceEpoch}';
+        await prefs.setString('deviceId', deviceId);
+      }
+
+      return deviceId;
+    } catch (e) {
+      print('Restore._getDeviceId - 获取设备 ID 失败: $e');
+      return 'unknown';
+    }
+  }
+}

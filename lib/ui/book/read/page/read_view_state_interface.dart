@@ -1,0 +1,52 @@
+import 'package:flutter/material.dart';
+import 'entities/page_direction.dart';
+import 'page_view.dart' as legado_page;
+import 'provider/text_page_factory.dart';
+
+/// ReadView State 接口 - 供 PageDelegate 访问
+///
+/// 定义了 PageDelegate 需要访问的 ReadView State 方法和属性
+abstract class ReadViewStateInterface {
+  // 触摸相关属性
+  double get startX;
+  double get startY;
+  double get lastX;
+  double get lastY;
+  double get touchX;
+  double get touchY;
+
+  // 滑动阈值（对应原项目 Line 125）
+  int get slopSquare;
+
+  // 页面视图（对应原项目 Line 32-34）
+  legado_page.PageViewState? get prevPage;
+  legado_page.PageViewState? get curPage;
+  legado_page.PageViewState? get nextPage;
+
+  // 截图方法
+  Future<void> screenshotPage(PageDirection direction, dynamic delegate);
+
+  // 填充页面（对应原项目的 fillPage）
+  bool fillPage(PageDirection direction);
+
+  // 刷新方法（对应原项目的 invalidate）
+  void invalidate();
+
+  // 设置起始点（对应原项目 ReadView.kt Line 219-230）
+  void setStartPoint(double x, double y, {bool invalidate = true});
+
+  // 设置触摸点（对应原项目 ReadView.kt Line 233-244）
+  void setTouchPoint(double x, double y, {bool invalidate = true});
+
+  // 页面工厂（对应原项目 ReadView.pageFactory）
+  TextPageFactory get pageFactory;
+
+  // 可见高度（对应原项目 ChapterProvider.visibleHeight）
+  int get visibleHeight;
+
+  // 异步执行（对应原项目 readView.post）
+  void post(VoidCallback callback);
+
+  // 显示 Snackbar（对应原项目 PageDelegate.snackBar）
+  void showSnackBar(String message);
+}

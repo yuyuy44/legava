@@ -1,0 +1,247 @@
+/// 媒体按钮处理器 - 集成 audio_service 支持物理媒体按钮
+///
+/// 对应原项目 BaseReadAloudService.kt 和 AudioPlayService.kt 的 MediaSession 功能
+///
+/// 功能：
+/// 1. 监听耳机按键等物理媒体按钮
+/// 2. 处理播放/暂停、上一曲/下一曲事件
+/// 3. 显示系统通知栏控件
+/// 4. 与 MediaButtonReceiver 桥接
+library;
+
+import 'package:audio_service/audio_service.dart';
+import '../receivers/media_button_receiver.dart';
+// ReadAloudNotifier
+import '../services/tts_read_aloud_service.dart'; // TtsReadAloudService
+// ReadBookNotifier
+
+/// 音频服务处理器
+class LegadoAudioHandler extends BaseAudioHandler {
+  static const String TAG = 'LegadoAudioHandler';
+
+  /// ReadBookNotifier 引用（用于跳转功能）
+  static dynamic _readBookNotifier;
+
+  /// 设置 ReadBookNotifier 引用
+  ///
+  /// 在应用初始化后调用，用于实现 seek() 跳转功能
+  static void setReadBookNotifier(dynamic notifier) {
+    _readBookNotifier = notifier;
+    print('$TAG: ReadBookNotifier 引用已设置');
+  }
+
+  /// 初始化音频服务
+  static Future<LegadoAudioHandler> init() async {
+    return await AudioService.init(
+      builder: () => LegadoAudioHandler(),
+      config: AudioServiceConfig(
+        androidNotificationChannelId: 'io.legado.app.channel.audio',
+        androidNotificationChannelName: '阅读朗读',
+        androidNotificationOngoing: true,
+        androidShowNotificationBadge: true,
+        androidNotificationIcon: 'mipmap/ic_launcher',
+        // iOS 配置
+        androidStopForegroundOnPause: false,
+      ),
+    );
+  }
+
+  @override
+  Future<void> play() async {
+    print('$TAG: play() - 播放');
+
+    // 更新播放状态
+    updatePlaybackState(isPlaying: true);
+
+    // 调用 MediaButtonReceiver 处理播放逻辑
+    await MediaButtonReceiver.readAloud(isMediaKey: false);
+  }
+
+  @override
+  Future<void> pause() async {
+    print('$TAG: pause() - 暂停');
+
+    // 更新播放状态
+    updatePlaybackState(isPlaying: false);
+
+    // 通过 MediaButtonReceiver 处理暂停逻辑
+    await MediaButtonReceiver.handleMediaButton(MediaButtonType.playPause);
+  }
+
+  @override
+  Future<void> skipToNext() async {
+    print('$TAG: skipToNext() - 下一曲');
+
+    // 通过 MediaButtonReceiver 处理下一曲逻辑
+    await MediaButtonReceiver.handleMediaButton(MediaButtonType.next);
+  }
+
+  @override
+  Future<void> skipToPrevious() async {
+    print('$TAG: skipToPrevious() - 上一曲');
+
+    // 通过 MediaButtonReceiver 处理上一曲逻辑
+    await MediaButtonReceiver.handleMediaButton(MediaButtonType.previous);
+  }
+
+  @override
+  Future<void> stop() async {
+    print('$TAG: stop() - 停止');
+
+    // 更新播放状态
+    updatePlaybackState(isPlaying: false);
+
+    // 停止 TTS 朗读服务（对应原项目 stopSelf()）
+    final ttsService = TtsReadAloudService();
+    await ttsService.stop();
+
+    print('$TAG: TTS 朗读服务已停止');
+
+    await super.stop();
+  }
+
+  @override
+  Future<void> seek(Duration position) async {
+    print('$TAG: seek() - 跳转到 $position');
+
+    // 检查 ReadBookNotifier 是否已设置
+    if (_readBookNotifier == null) {
+      print('$TAG: seek() - ReadBookNotifier 未设置，无法跳转');
+      playbackState.add(playbackState.value.copyWith(updatePosition: position));
+      await super.seek(position);
+      return;
+    }
+
+    try {
+      // 估算每段语音时长（假设正常语速下每秒朗读 3.5 个字符，每页平均 500 字符）
+      const charsPerPage = 500;
+      const charsPerSecond = 3.5;
+
+      // 获取当前语速（默认为 1.0）
+      final currentSpeed = playbackState.value.speed;
+
+      // 计算目标页面索引
+      final seconds = position.inSeconds;
+      final estimatedPageIndex =
+          (seconds * charsPerSecond * currentSpeed / charsPerPage).round();
+
+      print(
+        '$TAG: seek() - 估算页面索引: $estimatedPageIndex (时长: ${seconds}s, 语速: $currentSpeed)',
+      );
+
+      // 调用 ReadBookNotifier.skipToPage()
+      // 使用 dynamic 类型，在运行时调用方法
+      _readBookNotifier.skipToPage(
+        estimatedPageIndex,
+        success: () {
+          print('$TAG: seek() - 跳转成功');
+        },
+      );
+
+      // 更新播放状态
+      playbackState.add(playbackState.value.copyWith(updatePosition: position));
+    } catch (e) {
+      print('$TAG: seek() - 跳转失败: $e');
+      playbackState.add(playbackState.value.copyWith(updatePosition: position));
+    }
+
+    await super.seek(position);
+  }
+
+  @override
+  Future<void> setSpeed(double speed) async {
+    print('$TAG: setSpeed() - 设置速度 $speed');
+
+    // 调整 TTS 语速（对应原项目 upSpeechRate()）
+    final ttsService = TtsReadAloudService();
+    await ttsService.setSpeechRate(speed);
+
+    print('$TAG: TTS 语速已调整为 $speed');
+
+    playbackState.add(playbackState.value.copyWith(speed: speed));
+
+    await super.setSpeed(speed);
+  }
+
+  /// 更新播放状态（对应原项目 upMediaSessionPlaybackState）
+  void updatePlaybackState({
+    bool isPlaying = false,
+    Duration position = Duration.zero,
+    Duration bufferedPosition = Duration.zero,
+    double speed = 1.0,
+  }) {
+    playbackState.add(
+      playbackState.value.copyWith(
+        controls: [
+          MediaControl.skipToPrevious,
+          if (isPlaying) MediaControl.pause else MediaControl.play,
+          MediaControl.skipToNext,
+          MediaControl.stop,
+        ],
+        systemActions: const {
+          MediaAction.seek,
+          MediaAction.seekForward,
+          MediaAction.seekBackward,
+        },
+        androidCompactActionIndices: const [0, 1, 2],
+        processingState: AudioProcessingState.ready,
+        playing: isPlaying,
+        updatePosition: position,
+        bufferedPosition: bufferedPosition,
+        speed: speed,
+        queueIndex: 0,
+      ),
+    );
+  }
+
+  /// 更新媒体项（显示在通知栏，对应原项目 upMediaMetadata）
+  @override
+  Future<void> updateMediaItem(MediaItem item) async {
+    mediaItem.add(item);
+  }
+
+  /// 便捷方法：更新朗读通知（对应原项目 upReadAloudNotification）
+  void updateReadAloudNotification({
+    required String bookName,
+    required String chapterTitle,
+    bool isPlaying = false,
+    Duration position = Duration.zero,
+  }) {
+    // 更新媒体项
+    updateMediaItem(
+      MediaItem(
+        id: 'read_aloud',
+        title: chapterTitle,
+        artist: bookName,
+        album: '朗读',
+        duration: null, // 朗读没有固定时长
+      ),
+    );
+
+    // 更新播放状态
+    updatePlaybackState(isPlaying: isPlaying, position: position);
+  }
+
+  /// 便捷方法：更新音频播放通知（对应原项目 upAudioPlayNotification）
+  void updateAudioPlayNotification({
+    required String bookName,
+    required String audioTitle,
+    bool isPlaying = false,
+    Duration position = Duration.zero,
+    Duration duration = Duration.zero,
+  }) {
+    // 更新媒体项
+    updateMediaItem(
+      MediaItem(
+        id: 'audio_play',
+        title: audioTitle,
+        artist: bookName,
+        album: '音频播放',
+        duration: duration.inMilliseconds > 0 ? duration : null,
+      ),
+    );
+
+    // 更新播放状态
+    updatePlaybackState(isPlaying: isPlaying, position: position);
+  }
+}

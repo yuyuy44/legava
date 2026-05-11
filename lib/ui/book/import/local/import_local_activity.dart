@@ -1,0 +1,456 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:path/path.dart' as path;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/data/entities/book.dart';
+import '../../../../models/local_book/epub_file.dart'; // EpubFile
+import '../../../main/bookshelf/bookshelf_view_model.dart'; // BookshelfViewModel
+import 'package:legado_flutter/constants/constants.dart';
+
+/// 本地书籍导入界面 - 使用系统原生文件选择器
+/// 适配 iOS、Android 和 Windows 平台
+class ImportBookScreen extends ConsumerStatefulWidget {
+  const ImportBookScreen({super.key});
+
+  @override
+  ConsumerState<ImportBookScreen> createState() => _ImportBookScreenState();
+}
+
+class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
+  bool _isImporting = false;
+  int _successCount = 0;
+  int _failCount = 0;
+
+  // 支持的书籍格式
+  final List<String> _supportedExtensions = [
+    'txt',
+    'epub',
+    'pdf',
+    'umd',
+    'mobi',
+    'azw3',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('导入本地书籍'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.help_outline),
+            onPressed: _showHelp,
+            tooltip: '帮助',
+          ),
+        ],
+      ),
+      body: _isImporting ? _buildImportingView() : _buildImportOptions(),
+    );
+  }
+
+  Widget _buildImportOptions() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 说明卡片
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        '支持的格式',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _supportedExtensions.map((ext) {
+                      return Chip(
+                        label: Text(ext.toUpperCase()),
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.primaryContainer,
+                        labelStyle: TextStyle(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onPrimaryContainer,
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 24),
+
+          // 选择单个文件
+          ElevatedButton.icon(
+            onPressed: _pickSingleFile,
+            icon: const Icon(Icons.description),
+            label: const Text('选择单个文件'),
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          // 选择多个文件
+          ElevatedButton.icon(
+            onPressed: _pickMultipleFiles,
+            icon: const Icon(Icons.library_books),
+            label: const Text('选择多个文件'),
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          // 选择文件夹（仅桌面端）
+          if (Platform.isWindows || Platform.isMacOS || Platform.isLinux)
+            ElevatedButton.icon(
+              onPressed: _pickDirectory,
+              icon: const Icon(Icons.folder),
+              label: const Text('选择文件夹'),
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+              ),
+            ),
+
+          const SizedBox(height: 32),
+
+          // 提示信息
+          Card(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.lightbulb_outline,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        '提示',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('• TXT 文件将自动识别章节'),
+                  const Text('• EPUB 文件保留原有结构'),
+                  const Text('• 大文件可能需要较长时间处理'),
+                  const Text('• 导入后可在书架中查看'),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildImportingView() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const CircularProgressIndicator(),
+          const SizedBox(height: 24),
+          const Text('正在导入书籍...'),
+          const SizedBox(height: 16),
+          if (_successCount > 0 || _failCount > 0)
+            Text(
+              '成功: $_successCount, 失败: $_failCount',
+              style: TextStyle(
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.7),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 选择单个文件
+  Future<void> _pickSingleFile() async {
+    try {
+      // 定义文件类型过滤器
+      final typeGroup = XTypeGroup(
+        label: 'Books',
+        extensions: _supportedExtensions,
+      );
+
+      final file = await openFile(acceptedTypeGroups: [typeGroup]);
+
+      if (file != null) {
+        await _importFile(file.path);
+
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('导入成功')));
+          Navigator.pop(context, true);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('选择文件失败: $e')));
+      }
+    }
+  }
+
+  /// 选择多个文件
+  Future<void> _pickMultipleFiles() async {
+    try {
+      // 定义文件类型过滤器
+      final typeGroup = XTypeGroup(
+        label: 'Books',
+        extensions: _supportedExtensions,
+      );
+
+      final files = await openFiles(acceptedTypeGroups: [typeGroup]);
+
+      if (files.isNotEmpty) {
+        setState(() {
+          _isImporting = true;
+          _successCount = 0;
+          _failCount = 0;
+        });
+
+        for (final file in files) {
+          try {
+            await _importFile(file.path);
+            _successCount++;
+          } catch (e) {
+            _failCount++;
+          }
+        }
+
+        if (mounted) {
+          setState(() => _isImporting = false);
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('导入完成: 成功 $_successCount 本, 失败 $_failCount 本'),
+              duration: const Duration(seconds: 3),
+            ),
+          );
+
+          if (_successCount > 0) {
+            Navigator.pop(context, true);
+          }
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isImporting = false);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('选择文件失败: $e')));
+      }
+    }
+  }
+
+  /// 选择文件夹（仅桌面端）
+  Future<void> _pickDirectory() async {
+    try {
+      final directoryPath = await getDirectoryPath();
+
+      if (directoryPath != null) {
+        setState(() {
+          _isImporting = true;
+          _successCount = 0;
+          _failCount = 0;
+        });
+
+        final dir = Directory(directoryPath);
+        final files = dir.listSync().whereType<File>().where((file) {
+          final ext = path.extension(file.path).toLowerCase().substring(1);
+          return _supportedExtensions.contains(ext);
+        }).toList();
+
+        for (final file in files) {
+          try {
+            await _importFile(file.path);
+            _successCount++;
+          } catch (e) {
+            _failCount++;
+          }
+        }
+
+        if (mounted) {
+          setState(() => _isImporting = false);
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('导入完成: 成功 $_successCount 本, 失败 $_failCount 本'),
+              duration: const Duration(seconds: 3),
+            ),
+          );
+
+          if (_successCount > 0) {
+            Navigator.pop(context, true);
+          }
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isImporting = false);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('选择文件夹失败: $e')));
+      }
+    }
+  }
+
+  /// 导入单个文件
+  Future<void> _importFile(String filePath) async {
+    final fileName = path.basenameWithoutExtension(filePath);
+    final extension = path.extension(filePath).toLowerCase();
+
+    // 尝试解析文件元数据获取作者
+    // 注意：EPUB/TXT 等格式的元数据解析需要专门的库支持
+    String author = '未知作者';
+    try {
+      if (extension == '.epub') {
+        // EPUB 文件使用 EpubFile 解析元数据（对应原项目 EpubFile.upBookInfo）
+        // 创建临时 Book 对象用于解析
+        final tempBook = Book(
+          bookUrl: filePath,
+          name: fileName,
+          author: author,
+          origin: 'local',
+          originName: fileName,
+        );
+
+        // 调用 EpubFile 解析元数据
+        await EpubFile.parseUpBookInfo(tempBook);
+
+        // 提取作者信息
+        if (tempBook.author.isNotEmpty && tempBook.author != '未知作者') {
+          author = tempBook.author;
+        }
+      } else if (extension == '.txt') {
+        // TXT 文件无法解析元数据，使用默认值
+      }
+      // 其他格式暂不支持元数据解析
+    } catch (e) {
+      AppLog().put('ImportLocal: 解析文件元数据失败', error: e);
+    }
+
+    // 创建 Book 对象
+    final book = Book(
+      bookUrl: filePath,
+      name: fileName,
+      author: author,
+      origin: 'local',
+      originName: fileName,
+      type: _getBookType(extension),
+      coverUrl: null,
+      intro: null,
+      totalChapterNum: 0,
+      durChapterIndex: 0,
+      durChapterPos: 0,
+      durChapterTime: DateTime.now().millisecondsSinceEpoch,
+      canUpdate: false,
+    );
+
+    // 保存到数据库
+    await ref.read(bookshelfProvider.notifier).addBook(book);
+  }
+
+  /// 根据扩展名获取书籍类型
+  int _getBookType(String extension) {
+    switch (extension.toLowerCase()) {
+      case '.txt':
+        return BookType.text;
+      case '.epub':
+        return BookType.text; // epub也是文本类型
+      case '.pdf':
+        return BookType.image; // pdf可能包含图片
+      case '.mobi':
+      case '.azw':
+      case '.azw3':
+        return BookType.text; // mobi是文本类型
+      case '.umd':
+        return BookType.text; // umd是文本类型
+      default:
+        return BookType.text;
+    }
+  }
+
+  /// 显示帮助信息
+  void _showHelp() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('导入帮助'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '如何选择文件：',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              if (Platform.isWindows) const Text('• Windows: 打开文件资源管理器选择文件'),
+              if (Platform.isMacOS) const Text('• macOS: 打开 Finder 选择文件'),
+              if (Platform.isLinux) const Text('• Linux: 打开文件管理器选择文件'),
+              if (Platform.isAndroid) const Text('• Android: 使用文件选择器浏览存储'),
+              if (Platform.isIOS) const Text('• iOS: 从"文件"应用选择'),
+              const SizedBox(height: 16),
+              const Text(
+                '支持的格式：',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              ..._supportedExtensions.map(
+                (ext) => Text('• ${ext.toUpperCase()}'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('知道了'),
+          ),
+        ],
+      ),
+    );
+  }
+}

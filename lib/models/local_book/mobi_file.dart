@@ -1,0 +1,456 @@
+/// MOBI 文件解析器 - 对应原 Android 项目的 MobiFile.kt
+///
+/// 负责：
+/// - MOBI/KF8/KF6 格式书籍解析
+/// - 章节列表提取
+/// - 内容提取
+/// - 封面提取
+///
+/// 使用 libs/mobi 模块进行解析（完全对齐原项目）
+library;
+
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:path_provider/path_provider.dart';
+import 'package:html/parser.dart' as html_parser;
+import '../../data/entities/book.dart';
+import '../../data/entities/book_chapter.dart';
+import 'base_local_book_parse.dart';
+import '../../utils/file_utils.dart';
+import '../../utils/md5_utils.dart';
+import '../../libs/mobi/pdb_file.dart';
+import '../../libs/mobi/mobi_reader.dart';
+import '../../libs/mobi/mobi_book.dart';
+import '../../libs/mobi/kf6_book.dart';
+import '../../libs/mobi/kf8_book.dart';
+import '../../libs/mobi/entities/toc.dart';
+import '../../libs/mobi/entities/kf8_pos.dart';
+
+/// MOBI 文件解析器
+class MobiFile implements BaseLocalBookParse {
+  /// 当前书籍
+  final Book book;
+
+  /// MOBI 书籍对象（懒加载）
+  MobiBook? _mobiBook;
+
+  /// PDB 文件对象
+  PDBFile? _pdbFile;
+
+  /// 获取或创建 MobiFile 实例（单例模式，对应原项目 Line 15-25）
+  static MobiFile? _instance;
+  static String? _instanceBookUrl;
+
+  static MobiFile _getInstance(Book book) {
+    if (_instance == null || _instanceBookUrl != book.bookUrl) {
+      _instance = MobiFile(book);
+      _instanceBookUrl = book.bookUrl;
+      return _instance!;
+    }
+    // 更新书籍引用
+    _instance!._updateBook(book);
+    return _instance!;
+  }
+
+  MobiFile(this.book);
+
+  /// 更新书籍引用（内部方法）
+  void _updateBook(Book book) {
+    // 重置缓存数据
+    _mobiBook = null;
+    _pdbFile?.close();
+    _pdbFile = null;
+  }
+
+  /// 读取 MOBI 文件（使用 libs/mobi 模块，对应原项目 MobiReader.readMobi）
+  MobiBook? _readMobi() {
+    try {
+      // 打开 PDB 文件
+      _pdbFile = PDBFile(book.bookUrl);
+
+      // 创建 MobiReader 并解析
+      final reader = MobiReader();
+      _mobiBook = reader.readMobi(_pdbFile!);
+
+      return _mobiBook;
+    } catch (e) {
+      print('读取 MOBI 文件失败: $e');
+      return null;
+    }
+  }
+
+  /// 获取 MOBI 书籍数据（懒加载）
+  MobiBook? get _mobiBookData {
+    if (_mobiBook != null) {
+      return _mobiBook;
+    }
+    _mobiBook = _readMobi();
+    return _mobiBook;
+  }
+
+  @override
+  Future<void> upBookInfo(Book book) async {
+    try {
+      final mobiData = _getInstance(book)._mobiBookData;
+
+      if (mobiData == null) {
+        // 重置单例
+        _instance = null;
+        _instanceBookUrl = null;
+        book.intro = '书籍导入异常'; // 对应原项目 Line 90
+        return;
+      }
+
+      // 更新封面
+      await _upBookCover(mobiData);
+
+      // 更新书籍信息（对应原项目 Line 93-97）
+      final metadata = mobiData.getMetadata();
+      book.name = metadata.title ?? '';
+      book.author = metadata.language ?? '未知作者';
+    } catch (e) {
+      print('更新 MOBI 书籍信息失败: $e');
+      book.intro = '书籍导入异常';
+    }
+  }
+
+  /// 更新封面（对应原项目 Line 71-85）
+  Future<void> _upBookCover(MobiBook mobiData, {bool fastCheck = false}) async {
+    try {
+      if (book.coverUrl == null || book.coverUrl!.isEmpty) {
+        book.coverUrl = await _getCoverPath(book);
+      }
+
+      final coverPath = book.coverUrl;
+      if (coverPath == null) return;
+
+      if (fastCheck && File(coverPath).existsSync()) {
+        return;
+      }
+
+      // 提取封面图片
+      final coverBytes = await _extractCover(mobiData);
+      if (coverBytes != null && coverBytes.isNotEmpty) {
+        await FileUtils.writeBytes(coverPath, coverBytes);
+      }
+    } catch (e) {
+      print('更新 MOBI 封面失败: $e');
+    }
+  }
+
+  /// 获取封面路径（对应原项目 LocalBook.getCoverPath Line 205-215）
+  Future<String> _getCoverPath(Book book) async {
+    // 1. 获取外部存储目录（对应原项目 appCtx.externalFiles）
+    final externalDir = await getExternalStorageDirectory();
+    if (externalDir == null) {
+      // 降级方案：使用应用文档目录
+      final docDir = await getApplicationDocumentsDirectory();
+      return FileUtils.getPath(
+        docDir.path,
+        'covers',
+        '${MD5Utils.md5Encode16(book.bookUrl)}.jpg',
+      );
+    }
+
+    // 2. 构建封面路径（对应原项目 FileUtils.getPath）
+    return FileUtils.getPath(
+      externalDir.path,
+      'covers',
+      '${MD5Utils.md5Encode16(book.bookUrl)}.jpg',
+    );
+  }
+
+  @override
+  Future<List<BookChapter>> getChapterList(Book book) async {
+    final mobiFile = _getInstance(book);
+    return mobiFile._getChapterList();
+  }
+
+  /// 获取章节列表（对应原项目 Line 90-178）
+  List<BookChapter> _getChapterList() {
+    final chapterList = <BookChapter>[];
+    final mobiData = _mobiBookData;
+
+    if (mobiData == null) {
+      return chapterList;
+    }
+
+    // 根据类型分别处理（对应原项目 when 语句）
+    if (mobiData is KF8Book) {
+      return _getChapterListKF8(mobiData, chapterList);
+    } else if (mobiData is KF6Book) {
+      return _getChapterListKF6(mobiData, chapterList);
+    }
+
+    return chapterList;
+  }
+
+  /// 获取 KF6 章节列表（对应原项目 getChapterListKF6）
+  List<BookChapter> _getChapterListKF6(
+    KF6Book kf6Book,
+    List<BookChapter> chapterList,
+  ) {
+    final toc = kf6Book.toc;
+
+    // 如果 sectionIdMap[0] 为 null，添加卷首章节
+    if (kf6Book.sectionIdMap[0] == null) {
+      final section = kf6Book.sections.firstOrNull;
+      if (section != null) {
+        final content = kf6Book.getSectionText(section);
+        // 使用 package:html 提取标题（对齐原项目 Jsoup.parse）
+        final document = html_parser.parse(content);
+        final titleElement = document.querySelector('title');
+        final title = titleElement?.text.trim() ?? '卷首';
+        final chapter = BookChapter();
+        chapter.bookUrl = book.bookUrl;
+        chapter.title = title;
+        chapter.url = '0:${section.href}';
+        chapterList.add(chapter);
+      }
+    }
+
+    // 递归添加章节
+    void append(TOC ref) {
+      final chapter = BookChapter();
+      chapter.bookUrl = book.bookUrl;
+      chapter.title = ref.label;
+      chapter.url = '${chapterList.length}:${ref.href}';
+      chapter.isVolume = ref.subitems != null && ref.subitems!.isNotEmpty;
+
+      final lastChapter = chapterList.lastOrNull;
+      if (lastChapter != null &&
+          lastChapter.isVolume &&
+          lastChapter.url.split(':').last == chapter.url.split(':').last) {
+        lastChapter.url = 'skip:${lastChapter.url}';
+      }
+
+      // 保存 nextUrl 变量
+      lastChapter?.putVariable('nextUrl', chapter.url);
+
+      chapterList.add(chapter);
+      ref.subitems?.forEach(append);
+    }
+
+    toc.forEach(append);
+
+    return chapterList;
+  }
+
+  /// 获取 KF8 章节列表（对应原项目 getChapterListKF8）
+  List<BookChapter> _getChapterListKF8(
+    KF8Book kf8Book,
+    List<BookChapter> chapterList,
+  ) {
+    final toc = kf8Book.toc;
+
+    // 如果 sectionIdMap[0] 为 null，添加卷首章节（对应原项目 Line 143-155）
+    if (kf8Book.sectionIdMap[0] == null) {
+      final section = kf8Book.sections
+          .where((s) => s.href.isNotEmpty)
+          .firstOrNull;
+      if (section != null) {
+        final content = kf8Book.getSectionText(section);
+        // 使用 package:html 提取标题（对齐原项目 Jsoup.parse）
+        final document = html_parser.parse(content);
+        final titleElement = document.querySelector('title');
+        final title = titleElement?.text.trim() ?? '卷首';
+        final chapter = BookChapter();
+        chapter.bookUrl = book.bookUrl;
+        chapter.title = title;
+        chapter.url = '0:${section.href}';
+        chapterList.add(chapter);
+      }
+    }
+
+    // 递归添加章节
+    void append(TOC ref) {
+      final chapter = BookChapter();
+      chapter.bookUrl = book.bookUrl;
+      chapter.title = ref.label;
+      chapter.url = '${chapterList.length}:${ref.href}';
+      chapter.isVolume = ref.subitems != null && ref.subitems!.isNotEmpty;
+
+      final lastChapter = chapterList.lastOrNull;
+      if (lastChapter != null &&
+          lastChapter.isVolume &&
+          lastChapter.url.split(':').last == chapter.url.split(':').last) {
+        lastChapter.url = 'skip:${lastChapter.url}';
+      }
+
+      // 保存 nextUrl 变量
+      lastChapter?.putVariable('nextUrl', chapter.url);
+
+      chapterList.add(chapter);
+      ref.subitems?.forEach(append);
+    }
+
+    toc.forEach(append);
+
+    return chapterList;
+  }
+
+  @override
+  Future<String?> getContent(Book book, BookChapter chapter) async {
+    final mobiFile = _getInstance(book);
+    return mobiFile._getContent(chapter);
+  }
+
+  /// 获取章节内容（对应原项目 Line 180-250）
+  String? _getContent(BookChapter chapter) {
+    final mobiData = _mobiBookData;
+
+    if (mobiData == null) {
+      return null;
+    }
+
+    // 根据类型分别处理（对应原项目 when 语句）
+    if (mobiData is KF8Book) {
+      return _getContentKF8(mobiData, chapter);
+    } else if (mobiData is KF6Book) {
+      return _getContentKF6(mobiData, chapter);
+    }
+
+    return null;
+  }
+
+  /// 获取 KF6 章节内容（对应原项目 getContentKF6）
+  String? _getContentKF6(KF6Book kf6Book, BookChapter chapter) {
+    if (chapter.isVolume && chapter.url.startsWith('skip:')) return '';
+
+    var section = kf6Book.getSectionByHref(chapter.url.split(':').last);
+    if (section == null) return null;
+
+    final nextSectionHref = chapter
+        .getVariable('nextUrl')
+        .split(':')
+        .lastOrNull;
+
+    final sb = StringBuffer();
+    sb.write(kf6Book.getSectionText(section));
+
+    while (true) {
+      final nextSection = section?.next;
+      if (nextSection == null) break;
+      section = nextSection;
+      if (section.href == nextSectionHref) break;
+      if (kf6Book.sectionIdMap[section.index] != null) break;
+      sb.write(kf6Book.getSectionText(section));
+    }
+
+    // 简化：不使甤 Jsoup，直接返回 HTML
+    return _format(sb.toString());
+  }
+
+  /// 获取 KF8 章节内容（对应原项目 getContentKF8）
+  String? _getContentKF8(KF8Book kf8Book, BookChapter chapter) {
+    if (chapter.isVolume && chapter.url.startsWith('skip:')) return '';
+
+    var section = kf8Book.getSectionByHref(chapter.url.split(':').last);
+    if (section == null) return null;
+
+    final nextSectionHref = chapter
+        .getVariable('nextUrl')
+        .split(':')
+        .lastOrNull;
+    KF8Pos? nextPos;
+
+    if (nextSectionHref != null) {
+      nextPos = kf8Book.parsePosURI(nextSectionHref);
+    }
+
+    final sb = StringBuffer();
+    sb.write(kf8Book.getTextByHref(chapter.url, nextSectionHref ?? ''));
+
+    while (true) {
+      // 检查是否到达下一个章节位置
+      if (nextPos != null &&
+          section!.frags.any((f) => f.index == nextPos!.fid)) {
+        break;
+      }
+
+      final nextSection = section!.next;
+      if (nextSection == null) break;
+
+      section = nextSection;
+
+      // 跳过非线性章节
+      if (!section.linear) continue;
+
+      if (section.href == nextSectionHref) break;
+      if (kf8Book.sectionIdMap[section.index] != null) break;
+
+      sb.write(kf8Book.getSectionText(section));
+    }
+
+    // 简化：不使用 Jsoup，直接返回 HTML
+    return _format(sb.toString());
+  }
+
+  /// 格式化 HTML（对应原项目 format）
+  String _format(String html) {
+    return html
+        .replaceAll(RegExp(r'<\?xml[^>]*\?>'), '') // 移除 XML 声明
+        .replaceAll(RegExp(r'<!DOCTYPE[^>]*>'), ''); // 移除 DOCTYPE 声明
+  }
+
+  @override
+  Future<Uint8List?> getImage(Book book, String href) async {
+    final mobiFile = _getInstance(book);
+    return mobiFile._getImage(href);
+  }
+
+  /// 获取图片（对应原项目 Line 258-272）
+  Future<Uint8List?> _getImage(String href) async {
+    final mobiData = _mobiBookData;
+
+    if (mobiData == null) {
+      return null;
+    }
+
+    // 根据类型分别处理（对应原项目 when 语句）
+    if (mobiData is KF8Book) {
+      return _getImageKF8(mobiData, href);
+    } else if (mobiData is KF6Book) {
+      return _getImageKF6(mobiData, href);
+    }
+
+    return null;
+  }
+
+  /// 获取 KF6 图片（对应原项目 getImageKF6）
+  Uint8List? _getImageKF6(KF6Book kf6Book, String href) {
+    return kf6Book.getResourceByHref(href);
+  }
+
+  /// 获取 KF8 图片（对应原项目 getImageKF8）
+  Uint8List? _getImageKF8(KF8Book kf8Book, String href) {
+    return kf8Book.getResourceByHref(href);
+  }
+
+  /// 提取封面图片
+  Future<Uint8List?> _extractCover(MobiBook mobiData) async {
+    try {
+      // 从 EXTH 头中获取封面偏移量
+      final metadata = mobiData.getMetadata();
+      final coverOffset = metadata.exth?['coverOffset'] as int?;
+
+      if (coverOffset == null || coverOffset < 0) {
+        return null;
+      }
+
+      // 从 PDB 文件中提取封面图片
+      final coverRecord = mobiData.pdbFile.getRecordData(coverOffset);
+      return Uint8List.fromList(coverRecord);
+    } catch (e) {
+      print('提取 MOBI 封面失败: $e');
+      return null;
+    }
+  }
+
+  /// 清除缓存
+  static void clear() {
+    _instance?._pdbFile?.close();
+    _instance = null;
+    _instanceBookUrl = null;
+  }
+}

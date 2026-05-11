@@ -1,0 +1,492 @@
+/// HTTP 请求辅助类 - 对应原 Android 项目的 HttpHelper.kt
+///
+/// 基于 Dio 实现，提供完整的 HTTP 功能：
+/// - 自动 Cookie 管理（dio_cookie_manager）
+/// - SSL 配置（允许不安全连接）
+/// - 请求拦截器（User-Agent、Keep-Alive等）
+/// - 代理支持
+/// - 超时控制
+/// - Talker HTTP 日志拦截（彩色日志、自动记录）
+library;
+
+import 'dart:async';
+import 'dart:convert'; // base64 编码
+import 'dart:io'; // HttpClient
+import 'package:dio/dio.dart';
+import 'package:dio/io.dart'; // IOHttpClientAdapter
+import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:talker_dio_logger/talker_dio_logger.dart'; // Talker Dio 日志拦截器
+import 'package:socks5_proxy/socks_client.dart'; // SOCKS5 代理客户端
+import '../crash_handler.dart'; // CrashHandler（获取 Talker 实例）
+import 'cookie_jar_wrapper.dart'; // Cookie 管理封装
+import 'str_response.dart';
+
+/// HTTP 请求辅助类（单例）
+class HttpHelper {
+  static final HttpHelper _instance = HttpHelper._internal();
+  factory HttpHelper() => _instance;
+  HttpHelper._internal() {
+    _initDio();
+  }
+
+  /// Dio 实例（默认，无代理）
+  late Dio _dio;
+
+  /// 代理 Dio 实例缓存
+  final Map<String, Dio> _proxyDioCache = {};
+
+  /// Cookie Jar 包装器
+  late CookieJarWrapper _cookieJar;
+
+  /// 默认超时时间（毫秒）
+  static const int defaultTimeout = 15000;
+
+  /// 读取超时时间（毫秒）
+  static const int readTimeout = 60000;
+
+  /// 默认 User-Agent
+  static const String defaultUserAgent =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+
+  /// 初始化 Dio
+  void _initDio() {
+    // 创建 Cookie Jar 包装器
+    _cookieJar = CookieJarWrapper();
+
+    // 创建 Dio 实例
+    _dio = Dio(
+      BaseOptions(
+        connectTimeout: Duration(milliseconds: defaultTimeout),
+        sendTimeout: Duration(milliseconds: defaultTimeout),
+        receiveTimeout: Duration(milliseconds: readTimeout),
+        followRedirects: true,
+        maxRedirects: 5,
+        headers: {
+          'User-Agent': defaultUserAgent,
+          'Keep-Alive': '300',
+          'Connection': 'Keep-Alive',
+          'Cache-Control': 'no-cache',
+        },
+      ),
+    );
+
+    // 添加 Cookie 管理拦截器
+    _dio.interceptors.add(CookieManager(_cookieJar.cookieJar));
+
+    // 添加 Talker HTTP 日志拦截器（跨平台彩色日志）
+    _dio.interceptors.add(
+      TalkerDioLogger(
+        talker: CrashHandler().talker,
+        settings: const TalkerDioLoggerSettings(
+          printRequestHeaders: true, // 打印请求头
+          printResponseHeaders: true, // 打印响应头
+          printResponseMessage: true, // 打印响应消息
+        ),
+      ),
+    );
+
+    // 添加请求拦截器
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          // 自动添加 User-Agent（如果未设置）
+          if (!options.headers.containsKey('User-Agent')) {
+            options.headers['User-Agent'] = defaultUserAgent;
+          }
+          return handler.next(options);
+        },
+        onError: (error, handler) {
+          // 记录错误日志
+          print('HTTP Error: ${error.message}');
+          return handler.next(error);
+        },
+      ),
+    );
+
+    // 配置 SSL（允许不安全连接，用于开发）
+    (_dio.httpClientAdapter as dynamic).onHttpClientCreate = (client) {
+      client.badCertificateCallback = (cert, host, port) => true;
+      return client;
+    };
+  }
+
+  /// 获取 Dio 实例
+  Dio get dio => _dio;
+
+  /// 获取 Cookie Jar
+  CookieJarWrapper get cookieJar => _cookieJar;
+
+  /// 发送 GET 请求
+  Future<StrResponse> get(
+    String url, {
+    Map<String, String>? headers,
+    Map<String, dynamic>? queryParameters,
+    int? timeout,
+    bool followRedirects = true,
+    String? proxy, // 代理地址
+  }) async {
+    try {
+      // 获取 Dio 实例（带代理或不带）
+      final dio = proxy != null ? getProxyDio(proxy) : _dio;
+
+      final response = await dio.get(
+        url,
+        queryParameters: queryParameters,
+        options: Options(
+          headers: headers,
+          followRedirects: followRedirects,
+          receiveTimeout: timeout != null
+              ? Duration(milliseconds: timeout)
+              : null,
+        ),
+      );
+
+      return StrResponse.fromDioResponse(response);
+    } catch (e) {
+      return _createErrorResponse(url, e.toString());
+    }
+  }
+
+  /// 发送 POST 请求
+  Future<StrResponse> post(
+    String url, {
+    Map<String, String>? headers,
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+    int? timeout,
+    bool followRedirects = true,
+    String? proxy, // 代理地址
+  }) async {
+    try {
+      // 获取 Dio 实例（带代理或不带）
+      final dio = proxy != null ? getProxyDio(proxy) : _dio;
+
+      final response = await dio.post(
+        url,
+        data: data,
+        queryParameters: queryParameters,
+        options: Options(
+          headers: headers,
+          followRedirects: followRedirects,
+          receiveTimeout: timeout != null
+              ? Duration(milliseconds: timeout)
+              : null,
+        ),
+      );
+
+      return StrResponse.fromDioResponse(response);
+    } catch (e) {
+      return _createErrorResponse(url, e.toString());
+    }
+  }
+
+  /// 发送 POST multipart/form-data 请求（文件上传）
+  Future<StrResponse> postMultipart(
+    String url, {
+    Map<String, String>? headers,
+    required FormData formData,
+    int? timeout,
+    bool followRedirects = true,
+    String? proxy,
+  }) async {
+    try {
+      // 获取 Dio 实例（带代理或不带）
+      final dio = proxy != null ? getProxyDio(proxy) : _dio;
+
+      final response = await dio.post(
+        url,
+        data: formData,
+        options: Options(
+          headers: headers,
+          followRedirects: followRedirects,
+          receiveTimeout: timeout != null
+              ? Duration(milliseconds: timeout)
+              : null,
+        ),
+      );
+
+      return StrResponse.fromDioResponse(response);
+    } catch (e) {
+      return _createErrorResponse(url, e.toString());
+    }
+  }
+
+  /// 发送 PUT 请求
+  Future<StrResponse> put(
+    String url, {
+    Map<String, String>? headers,
+    dynamic data,
+    int? timeout,
+  }) async {
+    try {
+      final response = await _dio.put(
+        url,
+        data: data,
+        options: Options(
+          headers: headers,
+          receiveTimeout: timeout != null
+              ? Duration(milliseconds: timeout)
+              : null,
+        ),
+      );
+
+      return StrResponse.fromDioResponse(response);
+    } catch (e) {
+      return _createErrorResponse(url, e.toString());
+    }
+  }
+
+  /// 发送 DELETE 请求
+  Future<StrResponse> delete(
+    String url, {
+    Map<String, String>? headers,
+    dynamic data,
+    int? timeout,
+  }) async {
+    try {
+      final response = await _dio.delete(
+        url,
+        data: data,
+        options: Options(
+          headers: headers,
+          receiveTimeout: timeout != null
+              ? Duration(milliseconds: timeout)
+              : null,
+        ),
+      );
+
+      return StrResponse.fromDioResponse(response);
+    } catch (e) {
+      return _createErrorResponse(url, e.toString());
+    }
+  }
+
+  /// 下载文件
+  Future<String> download(
+    String url,
+    String savePath, {
+    Map<String, String>? headers,
+    Function(int received, int total)? onReceiveProgress,
+  }) async {
+    try {
+      await _dio.download(
+        url,
+        savePath,
+        options: Options(headers: headers),
+        onReceiveProgress: onReceiveProgress,
+      );
+      return savePath;
+    } catch (e) {
+      throw Exception('Download failed: $e');
+    }
+  }
+
+  /// 取消请求
+  void cancelRequests({String? tag}) {
+    // Dio 5.x 使用 CancelToken 类
+    final cancelToken = CancelToken();
+    cancelToken.cancel(tag ?? 'Cancelled by user');
+  }
+
+  /// 清除 Cookie
+  void clearCookies() {
+    _cookieJar.clear();
+  }
+
+  /// 获取带代理的 Dio 实例（对应原项目 getProxyClient）
+  ///
+  /// 代理格式：
+  /// - http://host:port - HTTP 代理
+  /// - socks4://host:port - SOCKS4 代理
+  /// - socks5://host:port - SOCKS5 代理
+  /// - http://host:port@username@password - 带认证的代理
+  Dio getProxyDio(String? proxy) {
+    // 如果没有代理，返回默认 Dio
+    if (proxy == null || proxy.isEmpty) {
+      return _dio;
+    }
+
+    // 检查缓存
+    if (_proxyDioCache.containsKey(proxy)) {
+      return _proxyDioCache[proxy]!;
+    }
+
+    // 解析代理地址
+    final proxyConfig = _parseProxyUrl(proxy);
+    if (proxyConfig == null) {
+      print('⚠️ 代理地址格式错误: $proxy');
+      return _dio;
+    }
+
+    // 创建带代理的 Dio 实例
+    final proxyDio = _createProxyDio(proxyConfig);
+
+    // 缓存
+    _proxyDioCache[proxy] = proxyDio;
+
+    return proxyDio;
+  }
+
+  /// 解析代理 URL（对应原项目的 Regex 解析）
+  ProxyConfig? _parseProxyUrl(String proxyUrl) {
+    // 正则表达式: (http|socks4|socks5)://(.*):(\d{2,5})(@.*@.*)?
+    final regex = RegExp(
+      r'(http|socks4|socks5)://([^:]+):(\d{2,5})(?:@([^@]+)@([^@]+))?',
+    );
+    final match = regex.firstMatch(proxyUrl);
+
+    if (match == null) {
+      return null;
+    }
+
+    final type = match.group(1)!; // http, socks4, socks5
+    final host = match.group(2)!;
+    final port = int.tryParse(match.group(3)!);
+    final username = match.group(4); // 可选
+    final password = match.group(5); // 可选
+
+    if (host.isEmpty || port == null) {
+      return null;
+    }
+
+    return ProxyConfig(
+      type: type == 'http' ? ProxyType.http : ProxyType.socks,
+      host: host,
+      port: port,
+      username: username,
+      password: password,
+    );
+  }
+
+  /// 创建带代理的 Dio 实例
+  Dio _createProxyDio(ProxyConfig config) {
+    // 创建新的 Dio 实例，基于默认配置
+    final proxyDio = Dio(_dio.options);
+
+    // 添加 Cookie 管理拦截器
+    proxyDio.interceptors.add(CookieManager(_cookieJar.cookieJar));
+
+    // 添加 Talker HTTP 日志拦截器（跨平台彩色日志）
+    proxyDio.interceptors.add(
+      TalkerDioLogger(
+        talker: CrashHandler().talker,
+        settings: const TalkerDioLoggerSettings(
+          printRequestHeaders: true, // 打印请求头
+          printResponseHeaders: true, // 打印响应头
+          printResponseMessage: true, // 打印响应消息
+        ),
+      ),
+    );
+
+    // 添加代理认证拦截器（如果需要）
+    if (config.username != null && config.password != null) {
+      proxyDio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            // 添加 Proxy-Authorization 头
+            final credentials = base64Encode(
+              utf8.encode('${config.username}:${config.password}'),
+            );
+            options.headers['Proxy-Authorization'] = 'Basic $credentials';
+            return handler.next(options);
+          },
+        ),
+      );
+    }
+
+    // 添加相同的请求拦截器
+    proxyDio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (!options.headers.containsKey('User-Agent')) {
+            options.headers['User-Agent'] = defaultUserAgent;
+          }
+          return handler.next(options);
+        },
+      ),
+    );
+
+    // 配置代理
+    if (config.type == ProxyType.http) {
+      // HTTP 代理：使用 Dio 内置支持
+      proxyDio.httpClientAdapter = IOHttpClientAdapter(
+        createHttpClient: () {
+          final client = HttpClient();
+          client.findProxy = (uri) {
+            return 'PROXY ${config.host}:${config.port}';
+          };
+
+          // SSL 配置
+          client.badCertificateCallback = (cert, host, port) => true;
+
+          return client;
+        },
+      );
+    } else {
+      // SOCKS 代理：使用 socks5_proxy 包
+      proxyDio.httpClientAdapter = IOHttpClientAdapter(
+        createHttpClient: () {
+          final client = HttpClient();
+
+          // 配置 SOCKS 代理（支持认证）
+          final settings = ProxySettings(
+            InternetAddress(config.host),
+            config.port,
+            username: config.username, // 可选的用户名
+            password: config.password, // 可选的密码
+          );
+
+          // 将 SOCKS 客户端分配给 HttpClient
+          SocksTCPClient.assignToHttpClient(client, [settings]);
+
+          // SSL 配置
+          client.badCertificateCallback = (cert, host, port) => true;
+
+          return client;
+        },
+      );
+    }
+
+    return proxyDio;
+  }
+
+  /// 清除代理缓存
+  void clearProxyCache() {
+    for (final dio in _proxyDioCache.values) {
+      dio.close();
+    }
+    _proxyDioCache.clear();
+  }
+
+  /// 关闭客户端
+  void close() {
+    _dio.close();
+    clearProxyCache();
+  }
+
+  /// 创建错误响应
+  StrResponse _createErrorResponse(String url, String error) {
+    return StrResponse.error(url: url, error: error);
+  }
+}
+
+/// 代理配置
+class ProxyConfig {
+  final ProxyType type;
+  final String host;
+  final int port;
+  final String? username;
+  final String? password;
+
+  ProxyConfig({
+    required this.type,
+    required this.host,
+    required this.port,
+    this.username,
+    this.password,
+  });
+}
+
+/// 代理类型
+enum ProxyType { http, socks }

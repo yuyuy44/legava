@@ -1,0 +1,138 @@
+import 'package:flutter/material.dart';
+import 'package:json_annotation/json_annotation.dart';
+
+part 'book_group.g.dart';
+
+/// 书籍分组实体类 - 对应原 Android 项目的 BookGroup.kt
+@JsonSerializable()
+class BookGroup {
+  // 分组ID（主键）
+  @JsonKey(name: 'group_id', defaultValue: 1)
+  int groupId;
+
+  // 分组名称
+  @JsonKey(name: 'group_name', defaultValue: '')
+  String groupName;
+
+  // 封面
+  @JsonKey(name: 'cover')
+  String? cover;
+
+  // 排序
+  @JsonKey(name: 'order', defaultValue: 0)
+  int order;
+
+  // 是否启用刷新
+  @JsonKey(name: 'enable_refresh', defaultValue: true)
+  bool enableRefresh;
+
+  // 是否显示
+  @JsonKey(name: 'show', defaultValue: true)
+  bool show;
+
+  // 书籍排序方式（-1表示使用全局设置）
+  @JsonKey(name: 'book_sort', defaultValue: -1)
+  int bookSort;
+
+  // 特殊分组ID常量
+  static const int idRoot = -100;
+  static const int idAll = -1;
+  static const int idLocal = -2;
+  static const int idAudio = -3;
+  static const int idNetNone = -4;
+  static const int idLocalNone = -5;
+  static const int idError = -11;
+
+  BookGroup({
+    this.groupId = 1,
+    this.groupName = '',
+    this.cover,
+    this.order = 0,
+    this.enableRefresh = true,
+    this.show = true,
+    this.bookSort = -1,
+  });
+
+  factory BookGroup.fromJson(Map<String, dynamic> json) =>
+      _$BookGroupFromJson(json);
+
+  Map<String, dynamic> toJson() => _$BookGroupToJson(this);
+
+  /// 获取真实的书籍排序方式
+  int getRealBookSort(int defaultSort) {
+    if (bookSort < 0) {
+      return defaultSort;
+    }
+    return bookSort;
+  }
+
+  /// 判断是否为特殊分组
+  bool isSpecialGroup() {
+    return groupId < 0;
+  }
+
+  /// 获取分组显示名称
+  String getDisplayName() {
+    switch (groupId) {
+      case idAll:
+        return '$groupName (全部)';
+      case idAudio:
+        return '$groupName (音频)';
+      case idLocal:
+        return '$groupName (本地)';
+      case idNetNone:
+        return '$groupName (网络未分组)';
+      case idLocalNone:
+        return '$groupName (本地未分组)';
+      case idError:
+        return '$groupName (更新失败)';
+      default:
+        return groupName;
+    }
+  }
+
+  /// 获取管理界面显示名称（对应原项目 getManageName）
+  String getManageName([BuildContext? context]) {
+    // 原项目使用 Context.getString()，Flutter 中简化为直接返回
+    return getDisplayName();
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! BookGroup) return false;
+
+    return other.groupId == groupId &&
+        other.groupName == groupName &&
+        other.cover == cover &&
+        other.order == order &&
+        other.enableRefresh == enableRefresh &&
+        other.show == show &&
+        other.bookSort == bookSort;
+  }
+
+  @override
+  int get hashCode {
+    return groupId.hashCode;
+  }
+
+  BookGroup copyWith({
+    int? groupId,
+    String? groupName,
+    String? cover,
+    int? order,
+    bool? enableRefresh,
+    bool? show,
+    int? bookSort,
+  }) {
+    return BookGroup(
+      groupId: groupId ?? this.groupId,
+      groupName: groupName ?? this.groupName,
+      cover: cover ?? this.cover,
+      order: order ?? this.order,
+      enableRefresh: enableRefresh ?? this.enableRefresh,
+      show: show ?? this.show,
+      bookSort: bookSort ?? this.bookSort,
+    );
+  }
+}

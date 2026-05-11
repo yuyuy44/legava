@@ -1,0 +1,1036 @@
+/// 阅读器配置管理
+///
+/// 对应原项目: io.legado.app.help.config.ReadBookConfig
+///
+/// 管理阅读器的显示和交互配置
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../constants/prefer_key.dart';
+import '../../utils/zip_utils.dart';
+import 'app_config.dart';
+
+/// 阅读器配置管理器（单例）
+class ReadBookConfig {
+  /// 配置文件名（对应原项目的 const val configFileName）
+  static const String configFileName = 'readConfig.json';
+
+  /// 共享配置文件名（对应原项目的 const val shareConfigFileName）
+  static const String shareConfigFileName = 'shareReadConfig.json';
+
+  /// 配置文件路径（对应原项目的 val configFilePath）
+  static String? _configFilePath;
+  static Future<String> get configFilePath async {
+    if (_configFilePath == null) {
+      final appDocDir = await getApplicationDocumentsDirectory();
+      _configFilePath = path.join(
+        appDocDir.path,
+        'legado',
+        'config',
+        configFileName,
+      );
+    }
+    return _configFilePath!;
+  }
+
+  /// 共享配置文件路径（对应原项目的 val shareConfigFilePath）
+  static String? _shareConfigFilePath;
+  static Future<String> get shareConfigFilePath async {
+    if (_shareConfigFilePath == null) {
+      final appDocDir = await getApplicationDocumentsDirectory();
+      _shareConfigFilePath = path.join(
+        appDocDir.path,
+        'legado',
+        'config',
+        shareConfigFileName,
+      );
+    }
+    return _shareConfigFilePath!;
+  }
+
+  /// 配置列表（对应原项目的 val configList）
+  static final List<Config> configList = [];
+
+  /// 共享配置（对应原项目的 val shareConfig）
+  static Config? shareConfig;
+
+  static ReadBookConfig? _instance;
+  static ReadBookConfig get instance => _instance ??= ReadBookConfig._();
+  factory ReadBookConfig() => instance;
+
+  ReadBookConfig._();
+
+  SharedPreferences get _prefs => AppConfig.instance.prefs;
+
+  // ==================== 阅读方向 ====================
+
+  /// 正文是否从左到右阅读
+  bool readBodyToLh = true;
+
+  /// 是否使用中文排版布局
+  bool useZhLayout = false;
+
+  // ==================== 字体相关 ====================
+
+  /// 字体大小
+  int get textSize => _prefs.getInt('textSize') ?? 18;
+  set textSize(int value) => _prefs.setInt('textSize', value);
+
+  /// 字体名称
+  String? get fontFamily => _prefs.getString('fontFamily');
+  set fontFamily(String? value) {
+    if (value != null) {
+      _prefs.setString('fontFamily', value);
+    } else {
+      _prefs.remove('fontFamily');
+    }
+  }
+
+  /// 行间距倍数
+  double get lineSpacing => _prefs.getDouble('lineSpacing') ?? 1.5;
+  set lineSpacing(double value) => _prefs.setDouble('lineSpacing', value);
+
+  /// 段落间距
+  double get paragraphSpacing => _prefs.getDouble('paragraphSpacing') ?? 12.0;
+  set paragraphSpacing(double value) =>
+      _prefs.setDouble('paragraphSpacing', value);
+
+  // ==================== 页面样式 ====================
+
+  /// 翻页动画类型 (0=覆盖, 1=滑动, 2=仿真, 3=滚动...)
+  int get pageAnimation => _prefs.getInt('pageAnimation') ?? 1;
+  set pageAnimation(int value) => _prefs.setInt('pageAnimation', value);
+
+  /// 背景颜色
+  int get backgroundColor => _prefs.getInt('backgroundColor') ?? 0xFFFFFFFF;
+  set backgroundColor(int value) => _prefs.setInt('backgroundColor', value);
+
+  /// 背景图片路径（对应原项目 ReadBookConfig.bg）
+  String? get backgroundImage => _prefs.getString('backgroundImage');
+  set backgroundImage(String? value) {
+    if (value == null) {
+      _prefs.remove('backgroundImage');
+    } else {
+      _prefs.setString('backgroundImage', value);
+    }
+  }
+
+  /// 文字颜色
+  int get textColor => _prefs.getInt('textColor') ?? 0xFF000000;
+  set textColor(int value) => _prefs.setInt('textColor', value);
+
+  /// 页边距（左）
+  double get paddingLeft => _prefs.getDouble('paddingLeft') ?? 16.0;
+  set paddingLeft(double value) => _prefs.setDouble('paddingLeft', value);
+
+  /// 页边距（右）
+  double get paddingRight => _prefs.getDouble('paddingRight') ?? 16.0;
+  set paddingRight(double value) => _prefs.setDouble('paddingRight', value);
+
+  /// 页边距（上）
+  double get paddingTop => _prefs.getDouble('paddingTop') ?? 20.0;
+  set paddingTop(double value) => _prefs.setDouble('paddingTop', value);
+
+  /// 页边距（下）
+  double get paddingBottom => _prefs.getDouble('paddingBottom') ?? 20.0;
+  set paddingBottom(double value) => _prefs.setDouble('paddingBottom', value);
+
+  // ==================== 状态栏和导航栏 ====================
+
+  /// 是否显示状态栏
+  bool get showStatusBar => _prefs.getBool('showStatusBar') ?? true;
+  set showStatusBar(bool value) => _prefs.setBool('showStatusBar', value);
+
+  /// 是否显示底部进度条
+  bool get showBottomProgress => _prefs.getBool('showBottomProgress') ?? true;
+  set showBottomProgress(bool value) =>
+      _prefs.setBool('showBottomProgress', value);
+
+  /// 文本底部对齐（对应原项目 ReadBookConfig.textBottomJustify Line 238）
+  bool get textBottomJustify => _prefs.getBool('textBottomJustify') ?? true;
+  set textBottomJustify(bool value) =>
+      _prefs.setBool('textBottomJustify', value);
+
+  /// 进度条位置 (0=底部, 1=顶部)
+  int get progressPosition => _prefs.getInt('progressPosition') ?? 0;
+  set progressPosition(int value) => _prefs.setInt('progressPosition', value);
+
+  // ==================== 自动滚动 ====================
+
+  /// 是否启用自动滚动
+  bool get autoScroll => _prefs.getBool('autoScroll') ?? false;
+  set autoScroll(bool value) => _prefs.setBool('autoScroll', value);
+
+  /// 自动滚动速度（像素/秒）
+  double get autoScrollSpeed => _prefs.getDouble('autoScrollSpeed') ?? 50.0;
+  set autoScrollSpeed(double value) =>
+      _prefs.setDouble('autoScrollSpeed', value);
+
+  /// 自动阅读速度（秒/页，对应原项目 Line 78-80）
+  int get autoReadSpeed => _prefs.getInt('autoReadSpeed') ?? 3;
+  set autoReadSpeed(int value) => _prefs.setInt('autoReadSpeed', value);
+
+  // ==================== 亮度调节 ====================
+
+  /// 是否跟随系统亮度
+  bool get followSystemBrightness =>
+      _prefs.getBool('followSystemBrightness') ?? true;
+  set followSystemBrightness(bool value) =>
+      _prefs.setBool('followSystemBrightness', value);
+
+  /// 自定义亮度 (0.0-1.0)
+  double get brightness => _prefs.getDouble('brightness') ?? 0.5;
+  set brightness(double value) => _prefs.setDouble('brightness', value);
+
+  // ==================== 段落缩进 ====================
+
+  /// 段落缩进（通常是两个全角空格）
+  String get paragraphIndent =>
+      _prefs.getString('paragraphIndent') ?? '\u3000\u3000';
+  set paragraphIndent(String value) =>
+      _prefs.setString('paragraphIndent', value);
+
+  /// 标题是否居中（对应原项目 ReadBookConfig.isMiddleTitle Line 310）
+  bool get isMiddleTitle {
+    final config = shareConfig;
+    return config != null && config.titleMode == 1;
+  }
+
+  /// 文本两端对齐（对应原项目 ReadBookConfig.textFullJustify Line 233）
+  bool get textFullJustify => _prefs.getBool('textFullJustify') ?? true;
+  set textFullJustify(bool value) => _prefs.setBool('textFullJustify', value);
+
+  // ==================== 阅读提示配置 ====================
+
+  /// 顶部左侧提示类型
+  int get tipHeaderLeft => _prefs.getInt('tipHeaderLeft') ?? 7; // bookName
+  set tipHeaderLeft(int value) => _prefs.setInt('tipHeaderLeft', value);
+
+  /// 顶部中间提示类型
+  int get tipHeaderMiddle => _prefs.getInt('tipHeaderMiddle') ?? 2; // time
+  set tipHeaderMiddle(int value) => _prefs.setInt('tipHeaderMiddle', value);
+
+  /// 顶部右侧提示类型
+  int get tipHeaderRight => _prefs.getInt('tipHeaderRight') ?? 3; // battery
+  set tipHeaderRight(int value) => _prefs.setInt('tipHeaderRight', value);
+
+  /// 底部左侧提示类型
+  int get tipFooterLeft => _prefs.getInt('tipFooterLeft') ?? 5; // totalProgress
+  set tipFooterLeft(int value) => _prefs.setInt('tipFooterLeft', value);
+
+  /// 底部中间提示类型
+  int get tipFooterMiddle =>
+      _prefs.getInt('tipFooterMiddle') ?? 6; // pageAndTotal
+  set tipFooterMiddle(int value) => _prefs.setInt('tipFooterMiddle', value);
+
+  /// 底部右侧提示类型
+  int get tipFooterRight => _prefs.getInt('tipFooterRight') ?? 0; // none
+  set tipFooterRight(int value) => _prefs.setInt('tipFooterRight', value);
+
+  /// 顶部显示模式 (0=状态栏显示时隐藏, 1=始终显示, 2=始终隐藏)
+  int get headerMode => _prefs.getInt('headerMode') ?? 0;
+  set headerMode(int value) => _prefs.setInt('headerMode', value);
+
+  /// 底部显示模式 (0=始终显示, 1=始终隐藏)
+  int get footerMode => _prefs.getInt('footerMode') ?? 0;
+  set footerMode(int value) => _prefs.setInt('footerMode', value);
+
+  /// 提示文字颜色
+  int get tipColor => _prefs.getInt('tipColor') ?? 0xFF888888;
+  set tipColor(int value) => _prefs.setInt('tipColor', value);
+
+  /// 分隔线颜色
+  int get tipDividerColor => _prefs.getInt('tipDividerColor') ?? 0x33000000;
+  set tipDividerColor(int value) => _prefs.setInt('tipDividerColor', value);
+
+  // ==================== 工具方法 ====================
+
+  /// 初始化默认值
+  void initDefaults() {
+    readBodyToLh = _prefs.getBool(PreferKey.readBodyToLh) ?? true;
+    useZhLayout = _prefs.getBool(PreferKey.useZhLayout) ?? false;
+  }
+
+  /// 保存阅读方向配置
+  void saveReadDirection() {
+    _prefs.setBool(PreferKey.readBodyToLh, readBodyToLh);
+    _prefs.setBool(PreferKey.useZhLayout, useZhLayout);
+  }
+
+  /// 保存配置到文件（对应原项目 Line 119-132）
+  Future<void> save() async {
+    await saveConfigList();
+  }
+
+  /// 重置为默认配置
+  void resetToDefaults() {
+    _prefs.clear();
+    initDefaults();
+  }
+
+  // ==================== 配置文件管理（对应原项目的 initConfigs/initShareConfig）====================
+
+  /// 初始化阅读配置（对应原项目的 fun initConfigs()）
+  static Future<void> initConfigs() async {
+    try {
+      final configPath = await configFilePath;
+      final configFile = File(configPath);
+
+      if (await configFile.exists()) {
+        final json = await configFile.readAsString();
+        final list = jsonDecode(json) as List;
+        configList.clear();
+        configList.addAll(
+          list.map((item) => Config.fromJson(item as Map<String, dynamic>)),
+        );
+        print('ReadBookConfig.initConfigs - 已加载 ${configList.length} 个配置');
+      } else {
+        // 使用默认配置
+        configList.clear();
+        for (var i = 0; i < 5; i++) {
+          configList.add(Config());
+        }
+        print('ReadBookConfig.initConfigs - 使用默认配置');
+      }
+    } catch (e) {
+      print('ReadBookConfig.initConfigs - 读取配置出错: $e');
+      // 出错时使用默认配置
+      configList.clear();
+      for (var i = 0; i < 5; i++) {
+        configList.add(Config());
+      }
+    }
+  }
+
+  /// 初始化共享配置（对应原项目的 fun initShareConfig()）
+  static Future<void> initShareConfig() async {
+    try {
+      final sharePath = await shareConfigFilePath;
+      final shareFile = File(sharePath);
+
+      if (await shareFile.exists()) {
+        final json = await shareFile.readAsString();
+        final map = jsonDecode(json) as Map<String, dynamic>;
+        shareConfig = Config.fromJson(map);
+        print('ReadBookConfig.initShareConfig - 已加载共享配置');
+      } else {
+        // 使用第 6 个配置或默认配置
+        shareConfig = configList.length > 5 ? configList[5] : Config();
+        print('ReadBookConfig.initShareConfig - 使用默认共享配置');
+      }
+    } catch (e) {
+      print('ReadBookConfig.initShareConfig - 读取共享配置出错: $e');
+      shareConfig = configList.length > 5 ? configList[5] : Config();
+    }
+  }
+
+  /// 获取所有图片背景路径列表（对应原项目的 getAllPicBgStr）
+  ///
+  /// 返回: 背景图片路径列表，如果为空则返回空列表
+  static List<String> getAllPicBgStr() {
+    final list = <String>[];
+
+    // 遍历所有配置，收集 bgType == 2 的背景图片路径
+    for (final config in configList) {
+      if (config.bgType == 2) {
+        list.add(config.bgStr);
+      }
+      if (config.bgTypeNight == 2) {
+        list.add(config.bgStrNight);
+      }
+      if (config.bgTypeEInk == 2) {
+        list.add(config.bgStrEInk);
+      }
+    }
+
+    return list;
+  }
+
+  /// 清除背景图片和缓存（对应原项目 ReadBookConfig.clearBgAndCache Line 165-182）
+  ///
+  /// 功能：
+  /// 1. 收集所有配置中使用的背景图片路径
+  /// 2. 删除未使用的背景图片
+  /// 3. 清除阅读配置缓存目录
+  static Future<void> clearBgAndCache() async {
+    try {
+      // 1. 收集所有配置中使用的背景图片路径（对应原项目 Line 166-173）
+      final bgs = <String>{};
+      for (final config in configList) {
+        // 日间模式背景
+        if (config.bgType == 2 && config.bgStr.isNotEmpty) {
+          bgs.add(config.bgStr);
+        }
+        // 夜间模式背景
+        if (config.bgTypeNight == 2 && config.bgStrNight.isNotEmpty) {
+          bgs.add(config.bgStrNight);
+        }
+        // 墨水屏模式背景
+        if (config.bgTypeEInk == 2 && config.bgStrEInk.isNotEmpty) {
+          bgs.add(config.bgStrEInk);
+        }
+      }
+
+      // 2. 删除未使用的背景图片（对应原项目 Line 174-178）
+      final appDocDir = await getApplicationDocumentsDirectory();
+      final bgDir = Directory('${appDocDir.path}/legado/bg');
+
+      if (await bgDir.exists()) {
+        final bgFiles = await bgDir.list().toList();
+        for (final bgFile in bgFiles) {
+          if (bgFile is File && !bgs.contains(bgFile.path)) {
+            await bgFile.delete();
+            print('ReadBookConfig.clearBgAndCache - 删除未使用背景: ${bgFile.path}');
+          }
+        }
+      }
+
+      // 3. 清除阅读配置缓存目录（对应原项目 Line 179-181）
+      final cacheDir = await getTemporaryDirectory();
+      final readConfigCacheDir = Directory('${cacheDir.path}/readConfig');
+
+      if (await readConfigCacheDir.exists()) {
+        await readConfigCacheDir.delete(recursive: true);
+        print('ReadBookConfig.clearBgAndCache - 已清除阅读配置缓存');
+      }
+
+      // 4. 删除 readConfig.zip（对应原项目 Line 180-181）
+      final configZipPath = '${cacheDir.path}/readConfig.zip';
+      final zipFile = File(configZipPath);
+
+      if (await zipFile.exists()) {
+        await zipFile.delete();
+        print('ReadBookConfig.clearBgAndCache - 已删除 readConfig.zip');
+      }
+
+      print('ReadBookConfig.clearBgAndCache - 清理完成');
+    } catch (e) {
+      print('ReadBookConfig.clearBgAndCache - 清理失败: $e');
+    }
+  }
+
+  /// 导入阅读配置（对应原项目 ReadBookConfig.import Line 460-528）
+  ///
+  /// 从 ZIP 字节数组中导入单个阅读配置
+  ///
+  /// 参数:
+  ///   bytes: ZIP 文件的字节数组
+  ///
+  /// 返回: 导入的 Config 对象
+  static Future<Config> import(Uint8List bytes) async {
+    try {
+      // 1. 解压 ZIP 文件到临时目录（对应原项目 Line 461-467）
+      final cacheDir = await getTemporaryDirectory();
+      final configZipPath = '${cacheDir.path}/readConfig.zip';
+      final configDir = Directory('${cacheDir.path}/readConfig');
+
+      // 删除旧文件
+      final oldZipFile = File(configZipPath);
+      if (await oldZipFile.exists()) {
+        await oldZipFile.delete();
+      }
+      if (await configDir.exists()) {
+        await configDir.delete(recursive: true);
+      }
+
+      // 写入 ZIP 文件
+      final zipFile = File(configZipPath);
+      await zipFile.writeAsBytes(bytes);
+
+      // 创建配置目录（对应原项目 Line 466: configDir.createFolderReplace()）
+      if (await configDir.exists()) {
+        await configDir.delete(recursive: true);
+      }
+      await configDir.create(recursive: true);
+
+      // 解压 ZIP 文件（对应原项目 Line 467: ZipUtils.unZipToPath(zipFile, configDir)）
+      await ZipUtils.unzip(configZipPath, configDir.path);
+
+      // 2. 读取配置文件（对应原项目 Line 468-469）
+      final configFile = File('${configDir.path}/$configFileName');
+      if (!await configFile.exists()) {
+        throw Exception('配置文件不存在');
+      }
+
+      final jsonText = await configFile.readAsString();
+      final jsonMap = jsonDecode(jsonText) as Map<String, dynamic>;
+      final config = Config.fromJson(jsonMap);
+
+      // 3. 处理字体文件（对应原项目 Line 470-483）
+      if (config.textFont.isNotEmpty) {
+        final fontName = config.textFont;
+        final appDocDir = await getApplicationDocumentsDirectory();
+        final fontPath = '${appDocDir.path}/legado/font/$fontName';
+        final fontFile = File('${configDir.path}/$fontName');
+
+        if (await fontFile.exists()) {
+          final fontDir = Directory('${appDocDir.path}/legado/font');
+          if (!await fontDir.exists()) {
+            await fontDir.create(recursive: true);
+          }
+
+          if (!await File(fontPath).exists()) {
+            await fontFile.copy(fontPath);
+          }
+          config.textFont = fontPath;
+        } else {
+          config.textFont = '';
+        }
+      }
+
+      // 4. 处理背景图片（对应原项目 Line 484-525）
+      // 日间模式背景
+      if (config.bgType == 2) {
+        final bgName = _getFileName(config.bgStr);
+        config.bgStr = bgName;
+        final appDocDir = await getApplicationDocumentsDirectory();
+        final bgPath = '${appDocDir.path}/legado/bg/$bgName';
+
+        if (!await File(bgPath).exists()) {
+          final bgFile = File('${configDir.path}/$bgName');
+          if (await bgFile.exists()) {
+            final bgDir = Directory('${appDocDir.path}/legado/bg');
+            if (!await bgDir.exists()) {
+              await bgDir.create(recursive: true);
+            }
+            await bgFile.copy(bgPath);
+          }
+        }
+        config.bgStr = bgPath;
+      }
+
+      // 夜间模式背景
+      if (config.bgTypeNight == 2) {
+        final bgName = _getFileName(config.bgStrNight);
+        config.bgStrNight = bgName;
+        final appDocDir = await getApplicationDocumentsDirectory();
+        final bgPath = '${appDocDir.path}/legado/bg/$bgName';
+
+        if (!await File(bgPath).exists()) {
+          final bgFile = File('${configDir.path}/$bgName');
+          if (await bgFile.exists()) {
+            final bgDir = Directory('${appDocDir.path}/legado/bg');
+            if (!await bgDir.exists()) {
+              await bgDir.create(recursive: true);
+            }
+            await bgFile.copy(bgPath);
+          }
+        }
+        config.bgStrNight = bgPath;
+      }
+
+      // EInk 模式背景
+      if (config.bgTypeEInk == 2) {
+        final bgName = _getFileName(config.bgStrEInk);
+        config.bgStrEInk = bgName;
+        final appDocDir = await getApplicationDocumentsDirectory();
+        final bgPath = '${appDocDir.path}/legado/bg/$bgName';
+
+        if (!await File(bgPath).exists()) {
+          final bgFile = File('${configDir.path}/$bgName');
+          if (await bgFile.exists()) {
+            final bgDir = Directory('${appDocDir.path}/legado/bg');
+            if (!await bgDir.exists()) {
+              await bgDir.create(recursive: true);
+            }
+            await bgFile.copy(bgPath);
+          }
+        }
+        config.bgStrEInk = bgPath;
+      }
+
+      print('ReadBookConfig.import - 成功导入配置: ${config.name}');
+      return config;
+    } catch (e) {
+      print('ReadBookConfig.import - 导入失败: $e');
+      rethrow;
+    }
+  }
+
+  /// 保存配置列表（对应原项目 ReadBookConfig.save Line 119-132）
+  ///
+  /// 将 configList 和 shareConfig 保存到 JSON 文件
+  static Future<void> saveConfigList() async {
+    try {
+      // 保存 configList
+      final configPath = await configFilePath;
+      final configFile = File(configPath);
+      final configJson = jsonEncode(
+        configList.map((config) => config.toJson()).toList(),
+      );
+      await configFile.writeAsString(configJson);
+
+      // 保存 shareConfig
+      if (shareConfig != null) {
+        final sharePath = await shareConfigFilePath;
+        final shareFile = File(sharePath);
+        final shareJson = jsonEncode(shareConfig!.toJson());
+        await shareFile.writeAsString(shareJson);
+      }
+
+      print('ReadBookConfig.saveConfigList - 已保存 ${configList.length} 个配置');
+    } catch (e) {
+      print('ReadBookConfig.saveConfigList - 保存失败: $e');
+      rethrow;
+    }
+  }
+
+  /// 获取文件名（辅助方法）
+  static String _getFileName(String path) {
+    return path.split('/').last.split('\\').last;
+  }
+}
+
+/// 阅读配置数据类 - 对应原项目 ReadBookConfig.Config (L531-755)
+///
+/// 存储单个阅读配置的完整信息
+class Config {
+  /// 配置名称
+  String name;
+
+  /// 白天背景（颜色值或图片路径）
+  String bgStr;
+
+  /// 夜间背景
+  String bgStrNight;
+
+  /// EInk 背景
+  String bgStrEInk;
+
+  /// 背景透明度 (0-100)
+  int bgAlpha;
+
+  /// 白天背景类型 (0:颜色, 1:assets图片, 2:其它图片)
+  int bgType;
+
+  /// 夜间背景类型
+  int bgTypeNight;
+
+  /// EInk 背景类型
+  int bgTypeEInk;
+
+  /// 白天是否暗色状态栏
+  bool darkStatusIcon;
+
+  /// 夜间是否暗色状态栏
+  bool darkStatusIconNight;
+
+  /// EInk 是否暗色状态栏
+  bool darkStatusIconEInk;
+
+  /// 白天文字颜色
+  String textColor;
+
+  /// 夜间文字颜色
+  String textColorNight;
+
+  /// EInk 文字颜色
+  String textColorEInk;
+
+  /// 翻页动画 (白天)
+  int pageAnim;
+
+  /// 翻页动画 (EInk)
+  int pageAnimEInk;
+
+  /// 字体路径
+  String textFont;
+
+  /// 文字粗细 (0:正常, 1:粗体, 2:细体)
+  int textBold;
+
+  /// 文字大小
+  int textSize;
+
+  /// 字间距
+  double letterSpacing;
+
+  /// 行间距
+  int lineSpacingExtra;
+
+  /// 段距
+  int paragraphSpacing;
+
+  /// 标题位置 (0:居左, 1:居中, 2:隐藏)
+  int titleMode;
+
+  /// 标题大小
+  int titleSize;
+
+  /// 标题顶部间距
+  int titleTopSpacing;
+
+  /// 标题底部间距
+  int titleBottomSpacing;
+
+  /// 段落缩进
+  String paragraphIndent;
+
+  /// 是否下划线
+  bool underline;
+
+  /// 底部内边距
+  int paddingBottom;
+
+  /// 左侧内边距
+  int paddingLeft;
+
+  /// 右侧内边距
+  int paddingRight;
+
+  /// 顶部内边距
+  int paddingTop;
+
+  /// 头部底部内边距
+  int headerPaddingBottom;
+
+  /// 头部左侧内边距
+  int headerPaddingLeft;
+
+  /// 头部右侧内边距
+  int headerPaddingRight;
+
+  /// 头部顶部内边距
+  int headerPaddingTop;
+
+  /// 脚部底部内边距
+  int footerPaddingBottom;
+
+  /// 脚部左侧内边距
+  int footerPaddingLeft;
+
+  /// 脚部右侧内边距
+  int footerPaddingRight;
+
+  /// 脚部顶部内边距
+  int footerPaddingTop;
+
+  /// 是否显示头部线
+  bool showHeaderLine;
+
+  /// 是否显示脚部线
+  bool showFooterLine;
+
+  /// 头部左侧提示类型
+  int tipHeaderLeft;
+
+  /// 头部中间提示类型
+  int tipHeaderMiddle;
+
+  /// 头部右侧提示类型
+  int tipHeaderRight;
+
+  /// 脚部左侧提示类型
+  int tipFooterLeft;
+
+  /// 脚部中间提示类型
+  int tipFooterMiddle;
+
+  /// 脚部右侧提示类型
+  int tipFooterRight;
+
+  /// 提示颜色
+  int tipColor;
+
+  /// 分隔线颜色
+  int tipDividerColor;
+
+  /// 头部显示模式
+  int headerMode;
+
+  /// 脚部显示模式
+  int footerMode;
+
+  /// 默认构造函数
+  Config({
+    this.name = '',
+    this.bgStr = '#EEEEEE',
+    this.bgStrNight = '#000000',
+    this.bgStrEInk = '#FFFFFF',
+    this.bgAlpha = 100,
+    this.bgType = 0,
+    this.bgTypeNight = 0,
+    this.bgTypeEInk = 0,
+    this.darkStatusIcon = true,
+    this.darkStatusIconNight = false,
+    this.darkStatusIconEInk = true,
+    this.textColor = '#3E3D3B',
+    this.textColorNight = '#ADADAD',
+    this.textColorEInk = '#000000',
+    this.pageAnim = 0,
+    this.pageAnimEInk = 4,
+    this.textFont = '',
+    this.textBold = 0,
+    this.textSize = 20,
+    this.letterSpacing = 0.1,
+    this.lineSpacingExtra = 12,
+    this.paragraphSpacing = 2,
+    this.titleMode = 0,
+    this.titleSize = 0,
+    this.titleTopSpacing = 0,
+    this.titleBottomSpacing = 0,
+    this.paragraphIndent = '\u3000\u3000',
+    this.underline = false,
+    this.paddingBottom = 6,
+    this.paddingLeft = 16,
+    this.paddingRight = 16,
+    this.paddingTop = 6,
+    this.headerPaddingBottom = 0,
+    this.headerPaddingLeft = 16,
+    this.headerPaddingRight = 16,
+    this.headerPaddingTop = 0,
+    this.footerPaddingBottom = 6,
+    this.footerPaddingLeft = 16,
+    this.footerPaddingRight = 16,
+    this.footerPaddingTop = 6,
+    this.showHeaderLine = false,
+    this.showFooterLine = true,
+    this.tipHeaderLeft = 7, // ReadTipConfig.time
+    this.tipHeaderMiddle = 0, // ReadTipConfig.none
+    this.tipHeaderRight = 3, // ReadTipConfig.battery
+    this.tipFooterLeft = 5, // ReadTipConfig.chapterTitle
+    this.tipFooterMiddle = 0, // ReadTipConfig.none
+    this.tipFooterRight = 6, // ReadTipConfig.pageAndTotal
+    this.tipColor = 0,
+    this.tipDividerColor = -1,
+    this.headerMode = 0,
+    this.footerMode = 0,
+  });
+
+  /// 从 JSON 创建实例
+  factory Config.fromJson(Map<String, dynamic> json) {
+    return Config(
+      name: json['name'] as String? ?? '',
+      bgStr: json['bgStr'] as String? ?? '#EEEEEE',
+      bgStrNight: json['bgStrNight'] as String? ?? '#000000',
+      bgStrEInk: json['bgStrEInk'] as String? ?? '#FFFFFF',
+      bgAlpha: json['bgAlpha'] as int? ?? 100,
+      bgType: json['bgType'] as int? ?? 0,
+      bgTypeNight: json['bgTypeNight'] as int? ?? 0,
+      bgTypeEInk: json['bgTypeEInk'] as int? ?? 0,
+      darkStatusIcon: json['darkStatusIcon'] as bool? ?? true,
+      darkStatusIconNight: json['darkStatusIconNight'] as bool? ?? false,
+      darkStatusIconEInk: json['darkStatusIconEInk'] as bool? ?? true,
+      textColor: json['textColor'] as String? ?? '#3E3D3B',
+      textColorNight: json['textColorNight'] as String? ?? '#ADADAD',
+      textColorEInk: json['textColorEInk'] as String? ?? '#000000',
+      pageAnim: json['pageAnim'] as int? ?? 0,
+      pageAnimEInk: json['pageAnimEInk'] as int? ?? 4,
+      textFont: json['textFont'] as String? ?? '',
+      textBold: json['textBold'] as int? ?? 0,
+      textSize: json['textSize'] as int? ?? 20,
+      letterSpacing: (json['letterSpacing'] as num?)?.toDouble() ?? 0.1,
+      lineSpacingExtra: json['lineSpacingExtra'] as int? ?? 12,
+      paragraphSpacing: json['paragraphSpacing'] as int? ?? 2,
+      titleMode: json['titleMode'] as int? ?? 0,
+      titleSize: json['titleSize'] as int? ?? 0,
+      titleTopSpacing: json['titleTopSpacing'] as int? ?? 0,
+      titleBottomSpacing: json['titleBottomSpacing'] as int? ?? 0,
+      paragraphIndent: json['paragraphIndent'] as String? ?? '\u3000\u3000',
+      underline: json['underline'] as bool? ?? false,
+      paddingBottom: json['paddingBottom'] as int? ?? 6,
+      paddingLeft: json['paddingLeft'] as int? ?? 16,
+      paddingRight: json['paddingRight'] as int? ?? 16,
+      paddingTop: json['paddingTop'] as int? ?? 6,
+      headerPaddingBottom: json['headerPaddingBottom'] as int? ?? 0,
+      headerPaddingLeft: json['headerPaddingLeft'] as int? ?? 16,
+      headerPaddingRight: json['headerPaddingRight'] as int? ?? 16,
+      headerPaddingTop: json['headerPaddingTop'] as int? ?? 0,
+      footerPaddingBottom: json['footerPaddingBottom'] as int? ?? 6,
+      footerPaddingLeft: json['footerPaddingLeft'] as int? ?? 16,
+      footerPaddingRight: json['footerPaddingRight'] as int? ?? 16,
+      footerPaddingTop: json['footerPaddingTop'] as int? ?? 6,
+      showHeaderLine: json['showHeaderLine'] as bool? ?? false,
+      showFooterLine: json['showFooterLine'] as bool? ?? true,
+      tipHeaderLeft: json['tipHeaderLeft'] as int? ?? 7,
+      tipHeaderMiddle: json['tipHeaderMiddle'] as int? ?? 0,
+      tipHeaderRight: json['tipHeaderRight'] as int? ?? 3,
+      tipFooterLeft: json['tipFooterLeft'] as int? ?? 5,
+      tipFooterMiddle: json['tipFooterMiddle'] as int? ?? 0,
+      tipFooterRight: json['tipFooterRight'] as int? ?? 6,
+      tipColor: json['tipColor'] as int? ?? 0,
+      tipDividerColor: json['tipDividerColor'] as int? ?? -1,
+      headerMode: json['headerMode'] as int? ?? 0,
+      footerMode: json['footerMode'] as int? ?? 0,
+    );
+  }
+
+  /// 转换为 JSON
+  Map<String, dynamic> toJson() {
+    return {
+      'name': name,
+      'bgStr': bgStr,
+      'bgStrNight': bgStrNight,
+      'bgStrEInk': bgStrEInk,
+      'bgAlpha': bgAlpha,
+      'bgType': bgType,
+      'bgTypeNight': bgTypeNight,
+      'bgTypeEInk': bgTypeEInk,
+      'darkStatusIcon': darkStatusIcon,
+      'darkStatusIconNight': darkStatusIconNight,
+      'darkStatusIconEInk': darkStatusIconEInk,
+      'textColor': textColor,
+      'textColorNight': textColorNight,
+      'textColorEInk': textColorEInk,
+      'pageAnim': pageAnim,
+      'pageAnimEInk': pageAnimEInk,
+      'textFont': textFont,
+      'textBold': textBold,
+      'textSize': textSize,
+      'letterSpacing': letterSpacing,
+      'lineSpacingExtra': lineSpacingExtra,
+      'paragraphSpacing': paragraphSpacing,
+      'titleMode': titleMode,
+      'titleSize': titleSize,
+      'titleTopSpacing': titleTopSpacing,
+      'titleBottomSpacing': titleBottomSpacing,
+      'paragraphIndent': paragraphIndent,
+      'underline': underline,
+      'paddingBottom': paddingBottom,
+      'paddingLeft': paddingLeft,
+      'paddingRight': paddingRight,
+      'paddingTop': paddingTop,
+      'headerPaddingBottom': headerPaddingBottom,
+      'headerPaddingLeft': headerPaddingLeft,
+      'headerPaddingRight': headerPaddingRight,
+      'headerPaddingTop': headerPaddingTop,
+      'footerPaddingBottom': footerPaddingBottom,
+      'footerPaddingLeft': footerPaddingLeft,
+      'footerPaddingRight': footerPaddingRight,
+      'footerPaddingTop': footerPaddingTop,
+      'showHeaderLine': showHeaderLine,
+      'showFooterLine': showFooterLine,
+      'tipHeaderLeft': tipHeaderLeft,
+      'tipHeaderMiddle': tipHeaderMiddle,
+      'tipHeaderRight': tipHeaderRight,
+      'tipFooterLeft': tipFooterLeft,
+      'tipFooterMiddle': tipFooterMiddle,
+      'tipFooterRight': tipFooterRight,
+      'tipColor': tipColor,
+      'tipDividerColor': tipDividerColor,
+      'headerMode': headerMode,
+      'footerMode': footerMode,
+    };
+  }
+
+  /// 复制配置
+  Config copyWith({
+    String? name,
+    String? bgStr,
+    String? bgStrNight,
+    String? bgStrEInk,
+    int? bgAlpha,
+    int? bgType,
+    int? bgTypeNight,
+    int? bgTypeEInk,
+    bool? darkStatusIcon,
+    bool? darkStatusIconNight,
+    bool? darkStatusIconEInk,
+    String? textColor,
+    String? textColorNight,
+    String? textColorEInk,
+    int? pageAnim,
+    int? pageAnimEInk,
+    String? textFont,
+    int? textBold,
+    int? textSize,
+    double? letterSpacing,
+    int? lineSpacingExtra,
+    int? paragraphSpacing,
+    int? titleMode,
+    int? titleSize,
+    int? titleTopSpacing,
+    int? titleBottomSpacing,
+    String? paragraphIndent,
+    bool? underline,
+    int? paddingBottom,
+    int? paddingLeft,
+    int? paddingRight,
+    int? paddingTop,
+    int? headerPaddingBottom,
+    int? headerPaddingLeft,
+    int? headerPaddingRight,
+    int? headerPaddingTop,
+    int? footerPaddingBottom,
+    int? footerPaddingLeft,
+    int? footerPaddingRight,
+    int? footerPaddingTop,
+    bool? showHeaderLine,
+    bool? showFooterLine,
+    int? tipHeaderLeft,
+    int? tipHeaderMiddle,
+    int? tipHeaderRight,
+    int? tipFooterLeft,
+    int? tipFooterMiddle,
+    int? tipFooterRight,
+    int? tipColor,
+    int? tipDividerColor,
+    int? headerMode,
+    int? footerMode,
+  }) {
+    return Config(
+      name: name ?? this.name,
+      bgStr: bgStr ?? this.bgStr,
+      bgStrNight: bgStrNight ?? this.bgStrNight,
+      bgStrEInk: bgStrEInk ?? this.bgStrEInk,
+      bgAlpha: bgAlpha ?? this.bgAlpha,
+      bgType: bgType ?? this.bgType,
+      bgTypeNight: bgTypeNight ?? this.bgTypeNight,
+      bgTypeEInk: bgTypeEInk ?? this.bgTypeEInk,
+      darkStatusIcon: darkStatusIcon ?? this.darkStatusIcon,
+      darkStatusIconNight: darkStatusIconNight ?? this.darkStatusIconNight,
+      darkStatusIconEInk: darkStatusIconEInk ?? this.darkStatusIconEInk,
+      textColor: textColor ?? this.textColor,
+      textColorNight: textColorNight ?? this.textColorNight,
+      textColorEInk: textColorEInk ?? this.textColorEInk,
+      pageAnim: pageAnim ?? this.pageAnim,
+      pageAnimEInk: pageAnimEInk ?? this.pageAnimEInk,
+      textFont: textFont ?? this.textFont,
+      textBold: textBold ?? this.textBold,
+      textSize: textSize ?? this.textSize,
+      letterSpacing: letterSpacing ?? this.letterSpacing,
+      lineSpacingExtra: lineSpacingExtra ?? this.lineSpacingExtra,
+      paragraphSpacing: paragraphSpacing ?? this.paragraphSpacing,
+      titleMode: titleMode ?? this.titleMode,
+      titleSize: titleSize ?? this.titleSize,
+      titleTopSpacing: titleTopSpacing ?? this.titleTopSpacing,
+      titleBottomSpacing: titleBottomSpacing ?? this.titleBottomSpacing,
+      paragraphIndent: paragraphIndent ?? this.paragraphIndent,
+      underline: underline ?? this.underline,
+      paddingBottom: paddingBottom ?? this.paddingBottom,
+      paddingLeft: paddingLeft ?? this.paddingLeft,
+      paddingRight: paddingRight ?? this.paddingRight,
+      paddingTop: paddingTop ?? this.paddingTop,
+      headerPaddingBottom: headerPaddingBottom ?? this.headerPaddingBottom,
+      headerPaddingLeft: headerPaddingLeft ?? this.headerPaddingLeft,
+      headerPaddingRight: headerPaddingRight ?? this.headerPaddingRight,
+      headerPaddingTop: headerPaddingTop ?? this.headerPaddingTop,
+      footerPaddingBottom: footerPaddingBottom ?? this.footerPaddingBottom,
+      footerPaddingLeft: footerPaddingLeft ?? this.footerPaddingLeft,
+      footerPaddingRight: footerPaddingRight ?? this.footerPaddingRight,
+      footerPaddingTop: footerPaddingTop ?? this.footerPaddingTop,
+      showHeaderLine: showHeaderLine ?? this.showHeaderLine,
+      showFooterLine: showFooterLine ?? this.showFooterLine,
+      tipHeaderLeft: tipHeaderLeft ?? this.tipHeaderLeft,
+      tipHeaderMiddle: tipHeaderMiddle ?? this.tipHeaderMiddle,
+      tipHeaderRight: tipHeaderRight ?? this.tipHeaderRight,
+      tipFooterLeft: tipFooterLeft ?? this.tipFooterLeft,
+      tipFooterMiddle: tipFooterMiddle ?? this.tipFooterMiddle,
+      tipFooterRight: tipFooterRight ?? this.tipFooterRight,
+      tipColor: tipColor ?? this.tipColor,
+      tipDividerColor: tipDividerColor ?? this.tipDividerColor,
+      headerMode: headerMode ?? this.headerMode,
+      footerMode: footerMode ?? this.footerMode,
+    );
+  }
+
+  @override
+  String toString() {
+    return 'Config{name: $name, textSize: $textSize, textColor: $textColor}';
+  }
+}

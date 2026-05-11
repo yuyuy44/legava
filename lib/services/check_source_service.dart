@@ -1,0 +1,604 @@
+/// 书源校验服务 - 对应原 Android 项目的 service/CheckSourceService.kt
+///
+/// 负责后台校验书源的可用性
+library;
+
+import 'dart:async';
+import '../../data/entities/book_source_part.dart';
+import '../../data/entities/book_source.dart';
+import '../../data/entities/book.dart';
+import '../../models/web_book/web_book.dart';
+import '../../models/check_source.dart';
+import '../../models/debug.dart';
+import '../../constants/book_source_type.dart';
+import '../../data/app_database.dart'; // appDb
+
+/// 校验状态枚举
+enum CheckStatus {
+  /// 等待中
+  waiting,
+
+  /// 校验中
+  checking,
+
+  /// 通过
+  passed,
+
+  /// 失败
+  failed,
+
+  /// 跳过
+  skipped,
+}
+
+/// 校验项枚举
+enum CheckItem {
+  /// 搜索
+  search,
+
+  /// 发现
+  discovery,
+
+  /// 详情
+  info,
+
+  /// 目录
+  chapterList,
+
+  /// 正文
+  content,
+}
+
+/// 校验任务
+class CheckTask {
+  /// 书源
+  final BookSourcePart source;
+
+  /// 校验状态
+  CheckStatus status;
+
+  /// 校验项结果
+  Map<CheckItem, bool> itemResults;
+
+  /// 错误信息
+  String? error;
+
+  /// 耗时（毫秒）
+  int duration;
+
+  /// 开始时间
+  DateTime? startTime;
+
+  CheckTask({
+    required this.source,
+    this.status = CheckStatus.waiting,
+    this.itemResults = const {},
+    this.error,
+    this.duration = 0,
+    this.startTime,
+  });
+}
+
+/// 书源校验服务
+class CheckSourceService {
+  static final CheckSourceService _instance = CheckSourceService._internal();
+  factory CheckSourceService() => _instance;
+  CheckSourceService._internal();
+
+  List<CheckTask> _tasks = [];
+  Timer? _checkTimer;
+  bool _isRunning = false;
+  int _currentIndex = 0;
+
+  /// 并发数（对应原项目 threadCount）
+  static const int _concurrentCount = 3;
+
+  /// 当前正在进行的校验任务数
+  int _runningCount = 0;
+
+  /// 进度回调（对应原项目 postEvent(EventBus.CHECK_SOURCE, notificationMsg)）
+  static Function(String message, int current, int total)? onProgress;
+
+  /// 完成回调（对应原项目 postEvent(EventBus.CHECK_SOURCE_DONE, 0)）
+  static Function()? onComplete;
+
+  /// 所有任务
+  List<CheckTask> get tasks => List.unmodifiable(_tasks);
+
+  /// 是否正在运行
+  bool get isRunning => _isRunning;
+
+  /// 当前进度
+  int get currentIndex => _currentIndex;
+
+  /// 总任务数
+  int get totalCount => _tasks.length;
+
+  /// 进度百分比
+  double get progressPercent {
+    if (_tasks.isEmpty) return 0.0;
+    return _currentIndex / _tasks.length * 100;
+  }
+
+  /// 启动服务
+  void start(List<BookSourcePart> sources) {
+    if (_isRunning) {
+      print('⚠️ 已有书源在校验，等完成后再试');
+      return;
+    }
+
+    if (sources.isEmpty) {
+      print('⚠️ 没有要校验的书源');
+      return;
+    }
+
+    _tasks = sources.map((source) => CheckTask(source: source)).toList();
+    _currentIndex = 0;
+    _runningCount = 0;
+    _isRunning = true;
+
+    // 输出开始信息
+    print('[CheckSource] 开始校验 ${sources.length} 个书源');
+
+    // 调用初始进度回调
+    onProgress?.call('开始校验', 0, sources.length);
+
+    // 开始处理
+    _processNextTask();
+  }
+
+  /// 停止服务
+  void stop() {
+    _isRunning = false;
+    _checkTimer?.cancel();
+    _checkTimer = null;
+
+    // 标记未完成的任务为已取消
+    for (final task in _tasks) {
+      if (task.status == CheckStatus.waiting ||
+          task.status == CheckStatus.checking) {
+        task.status = CheckStatus.skipped;
+      }
+    }
+
+    // 等待所有正在运行的任务完成
+    _waitForRunningTasks();
+  }
+
+  /// 等待所有正在运行的任务完成
+  Future<void> _waitForRunningTasks() async {
+    while (_runningCount > 0) {
+      await Future.delayed(Duration(milliseconds: 100));
+    }
+  }
+
+  /// 更新进度（对应原项目 upNotification）
+  void _updateProgress(String sourceName, int current, int total) {
+    final message = '$sourceName ($current/$total)';
+
+    // 调用进度回调
+    onProgress?.call(message, current, total);
+
+    // 输出到控制台（调试用）
+    print('[CheckSource] $message');
+  }
+
+  /// 恢复校验
+  void resume() {
+    if (!_isRunning && _tasks.isNotEmpty) {
+      _isRunning = true;
+
+      // 找到第一个未完成的任务
+      final nextIndex = _tasks.indexWhere(
+        (t) =>
+            t.status == CheckStatus.waiting || t.status == CheckStatus.skipped,
+      );
+
+      if (nextIndex != -1) {
+        _currentIndex = nextIndex;
+        _processNextTask();
+      }
+    }
+  }
+
+  /// 处理下一个任务（支持并发）
+  Future<void> _processNextTask() async {
+    // 如果已达到并发上限，等待
+    if (_runningCount >= _concurrentCount) {
+      await Future.delayed(Duration(milliseconds: 100));
+      if (_isRunning) {
+        await _processNextTask();
+      }
+      return;
+    }
+
+    // 查找下一个待处理的任务
+    int nextIndex = -1;
+    for (int i = _currentIndex; i < _tasks.length; i++) {
+      if (_tasks[i].status == CheckStatus.waiting ||
+          _tasks[i].status == CheckStatus.skipped) {
+        nextIndex = i;
+        break;
+      }
+    }
+
+    // 如果没有待处理的任务，结束
+    if (nextIndex == -1 || !_isRunning) {
+      // 等待所有正在运行的任务完成
+      while (_runningCount > 0 && _isRunning) {
+        await Future.delayed(Duration(milliseconds: 100));
+      }
+      _isRunning = false;
+
+      // 调用完成回调（对应原项目 postEvent(EventBus.CHECK_SOURCE_DONE, 0)）
+      onComplete?.call();
+      print('[CheckSource] 校验完成');
+      return;
+    }
+
+    _currentIndex = nextIndex;
+    final task = _tasks[_currentIndex];
+    task.status = CheckStatus.checking;
+    task.startTime = DateTime.now();
+    _runningCount++;
+
+    // 异步执行校验任务
+    _executeCheckTask(task)
+        .then((_) {
+          _runningCount--;
+
+          // 继续处理下一个任务
+          if (_isRunning) {
+            _processNextTask();
+          }
+        })
+        .catchError((e) {
+          _runningCount--;
+          task.status = CheckStatus.failed;
+          task.error = e.toString();
+          task.duration = DateTime.now()
+              .difference(task.startTime!)
+              .inMilliseconds;
+
+          // 继续处理下一个任务
+          if (_isRunning) {
+            _processNextTask();
+          }
+        });
+  }
+
+  /// 执行单个校验任务
+  Future<void> _executeCheckTask(CheckTask task) async {
+    try {
+      // 获取完整的 BookSource 实体
+      final source = await appDb.bookSourceDao.getBookSource(
+        task.source.bookSourceUrl,
+      );
+      if (source == null) {
+        task.status = CheckStatus.skipped;
+        task.error = '书源不存在';
+        task.duration = DateTime.now()
+            .difference(task.startTime!)
+            .inMilliseconds;
+
+        // 更新进度
+        _updateProgressAfterTask();
+        return;
+      }
+
+      // 执行校验（含超时控制）
+      await _checkSource(source, task);
+
+      // 更新进度
+      _updateProgressAfterTask();
+    } catch (e) {
+      task.status = CheckStatus.failed;
+      task.error = e.toString();
+      task.duration = DateTime.now().difference(task.startTime!).inMilliseconds;
+
+      // 更新进度
+      _updateProgressAfterTask();
+
+      rethrow;
+    }
+  }
+
+  /// 任务完成后更新进度
+  void _updateProgressAfterTask() {
+    final completedCount = _tasks
+        .where(
+          (t) =>
+              t.status != CheckStatus.waiting &&
+              t.status != CheckStatus.checking,
+        )
+        .length;
+    _updateProgress('校验中', completedCount, _tasks.length);
+  }
+
+  /// 校验单个书源（对应原项目 checkSource）
+  ///
+  /// [source] 书源对象
+  /// [task] 校验任务
+  Future<void> _checkSource(BookSource source, CheckTask task) async {
+    try {
+      // 超时控制（对应原项目 withTimeout）
+      final timeoutDuration = Duration(milliseconds: CheckSource.timeout);
+      await Future.delayed(
+        Duration.zero,
+      ).then((_) => _doCheckSource(source)).timeout(timeoutDuration);
+
+      // 校验成功
+      task.status = CheckStatus.passed;
+      Debug.updateFinalMessage(source.bookSourceUrl, '校验成功');
+    } catch (e) {
+      // 错误分类（对应原项目 onFailure）
+      if (e is TimeoutException) {
+        source.addGroup('校验超时');
+      } else if (e.toString().contains('Script') ||
+          e.toString().contains('js')) {
+        source.addGroup('js失效');
+      } else if (e.toString().contains('网站') || e.toString().contains('网络')) {
+        source.addGroup('网站失效');
+      }
+
+      source.addErrorComment(e.toString());
+      Debug.updateFinalMessage(source.bookSourceUrl, '校验失败:$e');
+
+      task.status = CheckStatus.failed;
+      task.error = e.toString();
+    } finally {
+      // 更新响应时间（对应原项目 respondTime）
+      source.respondTime = Debug.getRespondTime(source.bookSourceUrl);
+      task.duration = DateTime.now().difference(task.startTime!).inMilliseconds;
+
+      // 保存书源（对应原项目 appDb.bookSourceDao.update）
+      await appDb.bookSourceDao.update(source);
+    }
+  }
+
+  /// 执行校验（对应原项目 doCheckSource）
+  ///
+  /// [source] 书源对象
+  Future<void> _doCheckSource(BookSource source) async {
+    // 开始校验
+    Debug.startChecking(source.bookSourceUrl);
+
+    // 移除无效分组和错误注释
+    source.removeInvalidGroups();
+    source.removeErrorComment();
+
+    // 校验搜索书籍（对应原项目 159-173行）
+    if (CheckSource.checkSearch) {
+      final searchWord = source.getCheckKeyword(CheckSource.keyword);
+      if (source.searchUrl != null && source.searchUrl!.isNotEmpty) {
+        source.removeGroup('搜索链接规则为空');
+        try {
+          final searchBooks = await WebBook.searchBookAwait(source, searchWord);
+          if (searchBooks.isEmpty) {
+            source.addGroup('搜索失效');
+          } else {
+            source.removeGroup('搜索失效');
+            await _checkBook(
+              searchBooks.first.toBook(),
+              source,
+              isSearchBook: true,
+            );
+          }
+        } catch (e) {
+          source.addGroup('搜索失效');
+          rethrow;
+        }
+      } else {
+        source.addGroup('搜索链接规则为空');
+      }
+    }
+
+    // 校验发现书籍（对应原项目 175-191行）
+    if (CheckSource.checkDiscovery &&
+        source.exploreUrl != null &&
+        source.exploreUrl!.isNotEmpty) {
+      final exploreKinds = source.getExploreKinds();
+
+      // 查找第一个有 URL 的分类
+      String? url;
+      for (final kind in exploreKinds) {
+        if (kind.url != null && kind.url!.isNotEmpty) {
+          url = kind.url;
+          break;
+        }
+      }
+
+      if (url == null || url.isEmpty) {
+        source.addGroup('发现规则为空');
+      } else {
+        source.removeGroup('发现规则为空');
+        try {
+          final exploreBooks = await WebBook.exploreBookAwait(source, url);
+          if (exploreBooks.isEmpty) {
+            source.addGroup('发现失效');
+          } else {
+            source.removeGroup('发现失效');
+            await _checkBook(
+              exploreBooks.first.toBook(),
+              source,
+              isSearchBook: false,
+            );
+          }
+        } catch (e) {
+          source.addGroup('发现失效');
+          rethrow;
+        }
+      }
+    }
+
+    // 检查最终校验结果（对应原项目 192-196行）
+    final finalCheckMessage = source.getInvalidGroupNames();
+    if (finalCheckMessage.isNotEmpty) {
+      throw Exception(finalCheckMessage);
+    }
+  }
+
+  /// 校验书源的详情目录正文（对应原项目 checkBook）
+  ///
+  /// [book] 书籍对象
+  /// [source] 书源对象
+  /// [isSearchBook] 是否是搜索得到的书籍
+  Future<void> _checkBook(
+    Book book,
+    BookSource source, {
+    bool isSearchBook = true,
+  }) async {
+    try {
+      // 校验详情（对应原项目 203-209行）
+      if (!CheckSource.checkInfo) {
+        return;
+      }
+
+      if (book.tocUrl.isEmpty) {
+        await WebBook.getBookInfoAwait(source, book);
+      }
+
+      // 校验目录（对应原项目 210-218行）
+      if (!CheckSource.checkCategory ||
+          source.bookSourceType == BookSourceType.file) {
+        return;
+      }
+
+      final toc = await WebBook.getChapterListAwait(source, book);
+
+      // 过滤卷章节并取前2个
+      final filteredToc = toc
+          .where(
+            (chapter) =>
+                !(chapter.isVolume && chapter.url.startsWith(chapter.title)),
+          )
+          .take(2)
+          .toList();
+
+      if (filteredToc.isEmpty) {
+        throw Exception('目录为空');
+      }
+
+      final nextChapterUrl = filteredToc.length > 1
+          ? filteredToc[1].url
+          : filteredToc.first.url;
+
+      // 校验正文（对应原项目 219-229行）
+      if (!CheckSource.checkContent) {
+        return;
+      }
+
+      final content = await WebBook.getContentAwait(
+        source,
+        book,
+        filteredToc.first,
+        nextChapterUrl: nextChapterUrl,
+        needSave: false,
+      );
+
+      if (content.isEmpty) {
+        throw Exception('正文内容为空');
+      }
+    } catch (e) {
+      // 错误分类（对应原项目 230-241行）
+      final bookType = isSearchBook ? '搜索' : '发现';
+      if (e.toString().contains('正文') || e.toString().contains('内容')) {
+        source.addGroup('$bookType正文失效');
+      } else if (e.toString().contains('目录') || e.toString().contains('章节')) {
+        source.addGroup('$bookType目录失效');
+      } else {
+        rethrow;
+      }
+    }
+
+    // 成功则移除错误分组
+    final bookType = isSearchBook ? '搜索' : '发现';
+    source.removeGroup('$bookType目录失效');
+    source.removeGroup('$bookType正文失效');
+  }
+
+  /// 清除结果
+  void clearResults() {
+    _tasks.clear();
+    _currentIndex = 0;
+  }
+
+  /// 获取统计信息
+  Map<String, int> getStatistics() {
+    int passed = 0;
+    int failed = 0;
+    int waiting = 0;
+    int checking = 0;
+    int skipped = 0;
+
+    for (final task in _tasks) {
+      switch (task.status) {
+        case CheckStatus.passed:
+          passed++;
+          break;
+        case CheckStatus.failed:
+          failed++;
+          break;
+        case CheckStatus.waiting:
+          waiting++;
+          break;
+        case CheckStatus.checking:
+          checking++;
+          break;
+        case CheckStatus.skipped:
+          skipped++;
+          break;
+      }
+    }
+
+    return {
+      'passed': passed,
+      'failed': failed,
+      'waiting': waiting,
+      'checking': checking,
+      'skipped': skipped,
+    };
+  }
+
+  /// 获取校验结果摘要（对应原项目 notificationMsg）
+  String getSummary() {
+    final stats = getStatistics();
+    final total = _tasks.length;
+    final completed = stats['passed']! + stats['failed']! + stats['skipped']!;
+
+    if (total == 0) {
+      return '未开始校验';
+    }
+
+    if (_isRunning) {
+      return '校验中: $completed/$total (通过:${stats['passed']}, 失败:${stats['failed']})';
+    }
+
+    return '校验完成: 通过:${stats['passed']}, 失败:${stats['failed']}, 跳过:${stats['skipped']}';
+  }
+
+  /// 获取失败的书源列表
+  List<BookSourcePart> getFailedSources() {
+    return _tasks
+        .where((task) => task.status == CheckStatus.failed)
+        .map((task) => task.source)
+        .toList();
+  }
+
+  /// 获取通过的书源列表
+  List<BookSourcePart> getPassedSources() {
+    return _tasks
+        .where((task) => task.status == CheckStatus.passed)
+        .map((task) => task.source)
+        .toList();
+  }
+
+  /// 释放资源
+  void dispose() {
+    stop();
+    _tasks.clear();
+  }
+}
+
+/// 全局书源校验服务实例
+final checkSourceService = CheckSourceService();

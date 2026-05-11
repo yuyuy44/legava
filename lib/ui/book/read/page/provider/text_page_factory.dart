@@ -1,0 +1,207 @@
+import '../entities/text_page.dart';
+import '../api/data_source.dart'; // 导入统一的 DataSource 接口
+
+/// 文本页工厂 - 对应原 Android 项目的 TextPageFactory.kt
+class TextPageFactory {
+  final DataSource dataSource;
+
+  TextPageFactory(this.dataSource);
+
+  /// 是否有上一页（对应原项目 Line 14-16）
+  bool hasPrev() {
+    return dataSource.hasPrevChapter() || dataSource.pageIndex > 0;
+  }
+
+  /// 是否有下一页（对应原项目 Line 18-20）
+  bool hasNext() {
+    return dataSource.hasNextChapter() ||
+        (dataSource.currentChapter != null &&
+            !dataSource.currentChapter!.isLastIndex(dataSource.pageIndex));
+  }
+
+  /// 是否有下两页（对应原项目 Line 22-24）
+  bool hasNextPlus() {
+    return dataSource.hasNextChapter() ||
+        (dataSource.pageIndex < (dataSource.currentChapter?.pageSize ?? 1) - 2);
+  }
+
+  /// 移动到第一页（对应原项目 Line 26-28）
+  void moveToFirst() {
+    dataSource.setPageIndex(0);
+  }
+
+  /// 移动到最后一页（对应原项目 Line 30-38）
+  void moveToLast() {
+    final chapter = dataSource.currentChapter;
+    if (chapter == null) {
+      dataSource.setPageIndex(0);
+    } else if (chapter.pageSize == 0) {
+      dataSource.setPageIndex(0);
+    } else {
+      dataSource.setPageIndex(chapter.pageSize - 1);
+    }
+  }
+
+  /// 移动到下一页（对应原项目 Line 40-58）
+  bool moveToNext({bool upContent = false}) {
+    if (!hasNext()) return false;
+
+    final pageIndex = dataSource.pageIndex;
+    final currentChapter = dataSource.currentChapter;
+
+    if (currentChapter == null || currentChapter.isLastIndex(pageIndex)) {
+      // 当前章节已结束，需要切换到下一章
+      if ((currentChapter == null || dataSource.isScroll) &&
+          dataSource.nextChapter == null) {
+        return false;
+      }
+      dataSource.moveToNextChapter(
+        upContent: upContent,
+        upContentInPlace: false,
+      );
+    } else {
+      // 当前章节内翻页
+      if (pageIndex < 0 || currentChapter.isLastIndexCurrent(pageIndex)) {
+        return false;
+      }
+      dataSource.setPageIndex(pageIndex + 1);
+    }
+
+    if (upContent) {
+      dataSource.upContent(resetPageOffset: false);
+    }
+    return true;
+  }
+
+  /// 移动到上一页（对应原项目 Line 60-80）
+  bool moveToPrev({bool upContent = false}) {
+    if (!hasPrev()) return false;
+
+    if (dataSource.pageIndex <= 0) {
+      // 当前章节已开始，需要切换到上一章
+      if (dataSource.currentChapter == null && dataSource.prevChapter == null) {
+        return false;
+      }
+      if (dataSource.prevChapter != null &&
+          !dataSource.prevChapter!.isCompleted) {
+        return false;
+      }
+      dataSource.moveToPrevChapter(
+        upContent: upContent,
+        upContentInPlace: false,
+      );
+    } else {
+      // 当前章节内翻页
+      if (dataSource.currentChapter == null) {
+        return false;
+      }
+      dataSource.setPageIndex(dataSource.pageIndex - 1);
+    }
+
+    if (upContent) {
+      dataSource.upContent(resetPageOffset: false);
+    }
+    return true;
+  }
+
+  /// 获取当前页（对应原项目 Line 82-92）
+  TextPage get curPage {
+    // 如果有消息，显示消息页
+    if (dataSource.msg != null) {
+      return TextPage(text: dataSource.msg!).format();
+    }
+
+    final chapter = dataSource.currentChapter;
+    if (chapter != null) {
+      return chapter.getPage(dataSource.pageIndex) ??
+            TextPage(title: chapter.title)
+        ..textChapter = chapter
+        ..format();
+    }
+
+    return TextPage().format();
+  }
+
+  /// 获取下一页（对应原项目 Line 94-114）
+  TextPage get nextPage {
+    // 如果有消息，显示消息页
+    if (dataSource.msg != null) {
+      return TextPage(text: dataSource.msg!).format();
+    }
+
+    final chapter = dataSource.currentChapter;
+    if (chapter != null) {
+      final pageIndex = dataSource.pageIndex;
+      if (pageIndex < chapter.pageSize - 1) {
+        return chapter.getPage(pageIndex + 1)?.removePageAloudSpan() ??
+            TextPage(title: chapter.title).format();
+      }
+      if (!chapter.isCompleted) {
+        return TextPage(title: chapter.title).format();
+      }
+    }
+
+    final nextChapter = dataSource.nextChapter;
+    if (nextChapter != null) {
+      return nextChapter.getPage(0)?.removePageAloudSpan() ??
+          TextPage(title: nextChapter.title).format();
+    }
+
+    return TextPage().format();
+  }
+
+  /// 获取上一页（对应原项目 Line 116-136）
+  TextPage get prevPage {
+    // 如果有消息，显示消息页
+    if (dataSource.msg != null) {
+      return TextPage(text: dataSource.msg!).format();
+    }
+
+    final chapter = dataSource.currentChapter;
+    if (chapter != null) {
+      final pageIndex = dataSource.pageIndex;
+      if (pageIndex > 0) {
+        return chapter.getPage(pageIndex - 1)?.removePageAloudSpan() ??
+            TextPage(title: chapter.title).format();
+      }
+      if (!chapter.isCompleted) {
+        return TextPage(title: chapter.title).format();
+      }
+    }
+
+    final prevChapter = dataSource.prevChapter;
+    if (prevChapter != null) {
+      return prevChapter.lastPage?.removePageAloudSpan() ??
+          TextPage(title: prevChapter.title).format();
+    }
+
+    return TextPage().format();
+  }
+
+  /// 获取下两页（对应原项目 Line 138-159）
+  TextPage get nextPlusPage {
+    final chapter = dataSource.currentChapter;
+    if (chapter != null) {
+      final pageIndex = dataSource.pageIndex;
+      if (pageIndex < chapter.pageSize - 2) {
+        return chapter.getPage(pageIndex + 2)?.removePageAloudSpan() ??
+            TextPage(title: chapter.title).format();
+      }
+      if (!chapter.isCompleted) {
+        return TextPage(title: chapter.title).format();
+      }
+
+      final nextChapter = dataSource.nextChapter;
+      if (nextChapter != null) {
+        if (pageIndex < chapter.pageSize - 1) {
+          return nextChapter.getPage(0)?.removePageAloudSpan() ??
+              TextPage(title: nextChapter.title).format();
+        }
+        return nextChapter.getPage(1)?.removePageAloudSpan() ??
+            TextPage(text: '继续滑动').format();
+      }
+    }
+
+    return TextPage().format();
+  }
+}

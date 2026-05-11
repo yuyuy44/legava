@@ -1,0 +1,359 @@
+import 'package:json_annotation/json_annotation.dart';
+
+part 'rss_source.g.dart';
+
+/// RSS源实体类 - 对应原 Android 项目的 RssSource.kt
+/// 
+/// 用于管理RSS订阅源配置
+@JsonSerializable()
+class RssSource {
+  // 主键：源URL
+  @JsonKey(name: 'source_url', defaultValue: '')
+  String sourceUrl;
+
+  // 名称
+  @JsonKey(name: 'source_name', defaultValue: '')
+  String sourceName;
+
+  // 图标
+  @JsonKey(name: 'source_icon', defaultValue: '')
+  String sourceIcon;
+
+  // 分组
+  @JsonKey(name: 'source_group')
+  String? sourceGroup;
+
+  // 注释
+  @JsonKey(name: 'source_comment')
+  String? sourceComment;
+
+  // 是否启用
+  @JsonKey(name: 'enabled', defaultValue: true)
+  bool enabled;
+
+  // 自定义变量说明
+  @JsonKey(name: 'variable_comment')
+  String? variableComment;
+
+  // js库
+  @JsonKey(name: 'js_lib')
+  String? jsLib;
+
+  // 启用okhttp CookieJar 自动保存每次请求的cookie
+  @JsonKey(name: 'enabled_cookie_jar', defaultValue: true)
+  bool enabledCookieJar;
+
+  // 并发率
+  @JsonKey(name: 'concurrent_rate')
+  String? concurrentRate;
+
+  // 请求头
+  @JsonKey(name: 'header')
+  String? header;
+
+  // 登录地址
+  @JsonKey(name: 'login_url')
+  String? loginUrl;
+
+  // 登录Ui
+  @JsonKey(name: 'login_ui')
+  String? loginUi;
+
+  // 登录检测js
+  @JsonKey(name: 'login_check_js')
+  String? loginCheckJs;
+
+  // 封面解密js
+  @JsonKey(name: 'cover_decode_js')
+  String? coverDecodeJs;
+
+  // 分类Url
+  @JsonKey(name: 'sort_url')
+  String? sortUrl;
+
+  // 是否单url源
+  @JsonKey(name: 'single_url', defaultValue: false)
+  bool singleUrl;
+
+  // 列表样式,0,1,2
+  @JsonKey(name: 'article_style', defaultValue: 0)
+  int articleStyle;
+
+  // 列表规则
+  @JsonKey(name: 'rule_articles')
+  String? ruleArticles;
+
+  // 下一页规则
+  @JsonKey(name: 'rule_next_page')
+  String? ruleNextPage;
+
+  // 标题规则
+  @JsonKey(name: 'rule_title')
+  String? ruleTitle;
+
+  // 发布日期规则
+  @JsonKey(name: 'rule_pub_date')
+  String? rulePubDate;
+
+  // 描述规则
+  @JsonKey(name: 'rule_description')
+  String? ruleDescription;
+
+  // 图片规则
+  @JsonKey(name: 'rule_image')
+  String? ruleImage;
+
+  // 链接规则
+  @JsonKey(name: 'rule_link')
+  String? ruleLink;
+
+  // 正文规则
+  @JsonKey(name: 'rule_content')
+  String? ruleContent;
+
+  // 正文url白名单
+  @JsonKey(name: 'content_whitelist')
+  String? contentWhitelist;
+
+  // 正文url黑名单
+  @JsonKey(name: 'content_blacklist')
+  String? contentBlacklist;
+
+  // 跳转url拦截
+  @JsonKey(name: 'should_override_url_loading')
+  String? shouldOverrideUrlLoading;
+
+  // webView样式
+  @JsonKey(name: 'style')
+  String? style;
+
+  // 启用js
+  @JsonKey(name: 'enable_js', defaultValue: true)
+  bool enableJs;
+
+  // 使用baseUrl加载
+  @JsonKey(name: 'load_with_base_url', defaultValue: true)
+  bool loadWithBaseUrl;
+
+  // 注入js
+  @JsonKey(name: 'inject_js')
+  String? injectJs;
+
+  // 最后更新时间，用于排序
+  @JsonKey(name: 'last_update_time', defaultValue: 0)
+  int lastUpdateTime;
+
+  // 自定义排序
+  @JsonKey(name: 'custom_order', defaultValue: 0)
+  int customOrder;
+
+  RssSource({
+    this.sourceUrl = '',
+    this.sourceName = '',
+    this.sourceIcon = '',
+    this.sourceGroup,
+    this.sourceComment,
+    this.enabled = true,
+    this.variableComment,
+    this.jsLib,
+    this.enabledCookieJar = true,
+    this.concurrentRate,
+    this.header,
+    this.loginUrl,
+    this.loginUi,
+    this.loginCheckJs,
+    this.coverDecodeJs,
+    this.sortUrl,
+    this.singleUrl = false,
+    this.articleStyle = 0,
+    this.ruleArticles,
+    this.ruleNextPage,
+    this.ruleTitle,
+    this.rulePubDate,
+    this.ruleDescription,
+    this.ruleImage,
+    this.ruleLink,
+    this.ruleContent,
+    this.contentWhitelist,
+    this.contentBlacklist,
+    this.shouldOverrideUrlLoading,
+    this.style,
+    this.enableJs = true,
+    this.loadWithBaseUrl = true,
+    this.injectJs,
+    this.lastUpdateTime = 0,
+    this.customOrder = 0,
+  });
+
+  factory RssSource.fromJson(Map<String, dynamic> json) => _$RssSourceFromJson(json);
+
+  Map<String, dynamic> toJson() => _$RssSourceToJson(this);
+
+  /// 获取标签（名称）
+  String getTag() => sourceName;
+
+  /// 获取键（URL）
+  String getKey() => sourceUrl;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is RssSource && other.sourceUrl == sourceUrl;
+  }
+
+  @override
+  int get hashCode => sourceUrl.hashCode;
+
+  /// 判断两个源是否相等（详细比较）
+  bool equal(RssSource other) {
+    return _equalString(sourceUrl, other.sourceUrl) &&
+        _equalString(sourceName, other.sourceName) &&
+        _equalString(sourceIcon, other.sourceIcon) &&
+        enabled == other.enabled &&
+        _equalString(sourceGroup, other.sourceGroup) &&
+        enabledCookieJar == other.enabledCookieJar &&
+        _equalString(sourceComment, other.sourceComment) &&
+        _equalString(concurrentRate, other.concurrentRate) &&
+        _equalString(header, other.header) &&
+        _equalString(loginUrl, other.loginUrl) &&
+        _equalString(loginUi, other.loginUi) &&
+        _equalString(loginCheckJs, other.loginCheckJs) &&
+        _equalString(coverDecodeJs, other.coverDecodeJs) &&
+        _equalString(sortUrl, other.sortUrl) &&
+        singleUrl == other.singleUrl &&
+        articleStyle == other.articleStyle &&
+        _equalString(ruleArticles, other.ruleArticles) &&
+        _equalString(ruleNextPage, other.ruleNextPage) &&
+        _equalString(ruleTitle, other.ruleTitle) &&
+        _equalString(rulePubDate, other.rulePubDate) &&
+        _equalString(ruleDescription, other.ruleDescription) &&
+        _equalString(ruleLink, other.ruleLink) &&
+        _equalString(ruleContent, other.ruleContent) &&
+        enableJs == other.enableJs &&
+        loadWithBaseUrl == other.loadWithBaseUrl &&
+        _equalString(variableComment, other.variableComment) &&
+        _equalString(style, other.style) &&
+        _equalString(injectJs, other.injectJs);
+  }
+
+  bool _equalString(String? a, String? b) {
+    return a == b || ((a == null || a.isEmpty) && (b == null || b.isEmpty));
+  }
+
+  /// 获取显示的名称和分组
+  String getDisplayNameGroup() {
+    if (sourceGroup == null || sourceGroup!.isEmpty) {
+      return sourceName;
+    }
+    return '$sourceName ($sourceGroup)';
+  }
+
+  /// 添加分组
+  RssSource addGroup(String groups) {
+    if (sourceGroup != null && sourceGroup!.isNotEmpty) {
+      final groupSet = sourceGroup!.split(',').where((g) => g.isNotEmpty).toSet();
+      final newGroups = groups.split(',').where((g) => g.isNotEmpty);
+      groupSet.addAll(newGroups);
+      sourceGroup = groupSet.join(',');
+    } else {
+      sourceGroup = groups;
+    }
+    return this;
+  }
+
+  /// 移除分组
+  RssSource removeGroup(String groups) {
+    if (sourceGroup != null && sourceGroup!.isNotEmpty) {
+      final groupSet = sourceGroup!.split(',').where((g) => g.isNotEmpty).toSet();
+      final removeGroups = groups.split(',').where((g) => g.isNotEmpty).toSet();
+      groupSet.removeAll(removeGroups);
+      sourceGroup = groupSet.join(',');
+    }
+    return this;
+  }
+
+  /// 获取显示的变量注释
+  String getDisplayVariableComment(String otherComment) {
+    if (variableComment == null || variableComment!.isEmpty) {
+      return otherComment;
+    }
+    return '$variableComment\n$otherComment';
+  }
+
+  /// 复制并修改
+  RssSource copyWith({
+    String? sourceUrl,
+    String? sourceName,
+    String? sourceIcon,
+    String? sourceGroup,
+    String? sourceComment,
+    bool? enabled,
+    String? variableComment,
+    String? jsLib,
+    bool? enabledCookieJar,
+    String? concurrentRate,
+    String? header,
+    String? loginUrl,
+    String? loginUi,
+    String? loginCheckJs,
+    String? coverDecodeJs,
+    String? sortUrl,
+    bool? singleUrl,
+    int? articleStyle,
+    String? ruleArticles,
+    String? ruleNextPage,
+    String? ruleTitle,
+    String? rulePubDate,
+    String? ruleDescription,
+    String? ruleImage,
+    String? ruleLink,
+    String? ruleContent,
+    String? contentWhitelist,
+    String? contentBlacklist,
+    String? shouldOverrideUrlLoading,
+    String? style,
+    bool? enableJs,
+    bool? loadWithBaseUrl,
+    String? injectJs,
+    int? lastUpdateTime,
+    int? customOrder,
+  }) {
+    return RssSource(
+      sourceUrl: sourceUrl ?? this.sourceUrl,
+      sourceName: sourceName ?? this.sourceName,
+      sourceIcon: sourceIcon ?? this.sourceIcon,
+      sourceGroup: sourceGroup ?? this.sourceGroup,
+      sourceComment: sourceComment ?? this.sourceComment,
+      enabled: enabled ?? this.enabled,
+      variableComment: variableComment ?? this.variableComment,
+      jsLib: jsLib ?? this.jsLib,
+      enabledCookieJar: enabledCookieJar ?? this.enabledCookieJar,
+      concurrentRate: concurrentRate ?? this.concurrentRate,
+      header: header ?? this.header,
+      loginUrl: loginUrl ?? this.loginUrl,
+      loginUi: loginUi ?? this.loginUi,
+      loginCheckJs: loginCheckJs ?? this.loginCheckJs,
+      coverDecodeJs: coverDecodeJs ?? this.coverDecodeJs,
+      sortUrl: sortUrl ?? this.sortUrl,
+      singleUrl: singleUrl ?? this.singleUrl,
+      articleStyle: articleStyle ?? this.articleStyle,
+      ruleArticles: ruleArticles ?? this.ruleArticles,
+      ruleNextPage: ruleNextPage ?? this.ruleNextPage,
+      ruleTitle: ruleTitle ?? this.ruleTitle,
+      rulePubDate: rulePubDate ?? this.rulePubDate,
+      ruleDescription: ruleDescription ?? this.ruleDescription,
+      ruleImage: ruleImage ?? this.ruleImage,
+      ruleLink: ruleLink ?? this.ruleLink,
+      ruleContent: ruleContent ?? this.ruleContent,
+      contentWhitelist: contentWhitelist ?? this.contentWhitelist,
+      contentBlacklist: contentBlacklist ?? this.contentBlacklist,
+      shouldOverrideUrlLoading: shouldOverrideUrlLoading ?? this.shouldOverrideUrlLoading,
+      style: style ?? this.style,
+      enableJs: enableJs ?? this.enableJs,
+      loadWithBaseUrl: loadWithBaseUrl ?? this.loadWithBaseUrl,
+      injectJs: injectJs ?? this.injectJs,
+      lastUpdateTime: lastUpdateTime ?? this.lastUpdateTime,
+      customOrder: customOrder ?? this.customOrder,
+    );
+  }
+}

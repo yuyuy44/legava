@@ -1,0 +1,316 @@
+/// 导入 RSS 源 Notifier - 对应原项目 ImportRssSourceViewModel
+///
+/// 功能：
+/// - 从 JSON/URL 导入 RSS 源
+/// - 对比现有 RSS 源（新增/更新）
+/// - 批量选择/取消选择
+/// - 导入到数据库
+library;
+
+import 'package:flutter_riverpod/legacy.dart';
+import '../../data/app_database.dart';
+import '../../data/entities/rss_source.dart';
+import '../../utils/json_utils.dart';
+import '../../helpers/config/app_config.dart';
+import 'association_import_helper.dart';
+
+/// RSS 源项（包含选择状态）
+class RssSourceAdapter {
+  final RssSource source;
+  final RssSource? existingSource;
+  bool isSelected;
+
+  RssSourceAdapter({
+    required this.source,
+    this.existingSource,
+    this.isSelected = true,
+  });
+
+  bool get isNew => existingSource == null;
+  bool get isUpdate =>
+      existingSource != null &&
+      (existingSource?.lastUpdateTime ?? 0) < source.lastUpdateTime;
+}
+
+/// 导入 RSS 源状态
+class ImportRssSourceState {
+  final List<RssSourceAdapter> sources;
+  final String? error;
+  final bool isLoading;
+  final int successCount;
+
+  const ImportRssSourceState({
+    this.sources = const [],
+    this.error,
+    this.isLoading = false,
+    this.successCount = 0,
+  });
+
+  ImportRssSourceState copyWith({
+    List<RssSourceAdapter>? sources,
+    String? error,
+    bool? isLoading,
+    int? successCount,
+  }) {
+    return ImportRssSourceState(
+      sources: sources ?? this.sources,
+      error: error,
+      isLoading: isLoading ?? this.isLoading,
+      successCount: successCount ?? this.successCount,
+    );
+  }
+
+  /// 是否全选
+  bool get isSelectAll {
+    return sources.every((item) => item.isSelected);
+  }
+
+  /// 选中数量
+  int get selectCount {
+    return sources.where((item) => item.isSelected).length;
+  }
+}
+
+/// 导入 RSS 源 Notifier
+class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
+  ImportRssSourceViewModel() : super(const ImportRssSourceState());
+
+  String? groupName;
+  bool isAddGroup = false;
+
+  /// 导入 RSS 源（从文本/URL/URI）
+  ///
+  /// 对应原项目: ImportRssSourceViewModel.importSource() L106-115
+  Future<void> importSource(String text) async {
+    state = state.copyWith(isLoading: true);
+
+    try {
+      final trimmedText = text.trim();
+
+      // 判断输入类型并处理
+      String jsonText;
+      if (AssociationImportHelper.isAbsUrl(trimmedText)) {
+        // URL 导入
+        jsonText = await AssociationImportHelper.importFromUrl(trimmedText);
+      } else if (AssociationImportHelper.isUri(trimmedText)) {
+        // URI/文件导入
+        jsonText = await AssociationImportHelper.importFromUri(trimmedText);
+      } else {
+        // 直接 JSON 字符串
+        jsonText = trimmedText;
+      }
+
+      // 解析 JSON
+      final sources = await _parseJsonToSources(jsonText);
+
+      if (sources.isEmpty) {
+        state = state.copyWith(isLoading: false, error: '未找到有效 RSS 源');
+        return;
+      }
+
+      // 对比现有 RSS 源
+      await _comparisonSource(sources);
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: '导入失败: $e');
+    }
+  }
+
+  /// 解析 JSON 为 RSS 源列表
+  ///
+  /// 对应原项目: ImportRssSourceViewModel.importSourceAwait() L117-158
+  Future<List<RssSource>> _parseJsonToSources(String jsonText) async {
+    try {
+      // 尝试解析为数组
+      final sources = JsonUtils.fromJsonList<RssSource>(
+        jsonText,
+        (json) => RssSource.fromJson(json),
+      );
+
+      if (sources != null && sources.isNotEmpty) {
+        // 验证 RSS 源有效性
+        final validSources = sources
+            .where((s) => s.sourceUrl.isNotEmpty)
+            .toList();
+        if (validSources.isEmpty) {
+          throw Exception('不是订阅源');
+        }
+        return validSources;
+      }
+
+      // 尝试解析为单个对象
+      final singleSource = JsonUtils.fromJson<RssSource>(
+        jsonText,
+        (json) => RssSource.fromJson(json),
+      );
+
+      if (singleSource != null && singleSource.sourceUrl.isNotEmpty) {
+        return [singleSource];
+      }
+
+      throw Exception('不是订阅源');
+    } catch (e) {
+      throw Exception('解析失败: $e');
+    }
+  }
+
+  /// 对比现有 RSS 源
+  ///
+  /// 对应原项目: ImportRssSourceViewModel.comparisonSource() L182-191
+  Future<void> _comparisonSource(List<RssSource> newSources) async {
+    final items = <RssSourceAdapter>[];
+
+    for (final source in newSources) {
+      // 使用 appDb.rssSourceDao 符合 DAO 规范
+      final existing = await appDb.rssSourceDao.getByKey(source.sourceUrl);
+
+      final shouldSelect =
+          existing == null || existing.lastUpdateTime < source.lastUpdateTime;
+
+      items.add(
+        RssSourceAdapter(
+          source: source,
+          existingSource: existing,
+          isSelected: shouldSelect, // 默认选中新增和更新的
+        ),
+      );
+    }
+
+    state = state.copyWith(
+      isLoading: false,
+      sources: items,
+      successCount: items.length,
+    );
+  }
+
+  /// 切换选择状态
+  void toggleSelect(int index) {
+    if (index < 0 || index >= state.sources.length) return;
+
+    final sources = List<RssSourceAdapter>.from(state.sources);
+    sources[index] = RssSourceAdapter(
+      source: sources[index].source,
+      existingSource: sources[index].existingSource,
+      isSelected: !sources[index].isSelected,
+    );
+
+    state = state.copyWith(sources: sources);
+  }
+
+  /// 全选/取消全选
+  void toggleSelectAll() {
+    final selectAll = !state.isSelectAll;
+
+    final sources = state.sources.map((item) {
+      return RssSourceAdapter(
+        source: item.source,
+        existingSource: item.existingSource,
+        isSelected: selectAll,
+      );
+    }).toList();
+
+    state = state.copyWith(sources: sources);
+  }
+
+  /// 更新指定索引的 RSS 源（用于编辑功能）
+  ///
+  /// 对应原项目: ImportRssSourceDialog.onCodeSave() L207-213
+  void updateSource(int index, RssSource newSource) {
+    if (index < 0 || index >= state.sources.length) return;
+
+    final sources = List<RssSourceAdapter>.from(state.sources);
+    final oldAdapter = sources[index];
+
+    // 创建新的 RssSourceAdapter，保持选择状态和现有源信息
+    sources[index] = RssSourceAdapter(
+      source: newSource,
+      existingSource: oldAdapter.existingSource,
+      isSelected: oldAdapter.isSelected,
+    );
+
+    state = state.copyWith(sources: sources);
+  }
+
+  /// 导入选中的 RSS 源
+  ///
+  /// 对应原项目: ImportRssSourceViewModel.importSelect() L63-104
+  Future<void> importSelected() async {
+    state = state.copyWith(isLoading: true);
+
+    try {
+      final selectedSources = <RssSource>[];
+
+      for (final item in state.sources) {
+        if (item.isSelected) {
+          // 复制 RSS 源以避免修改原始数据
+          final source = item.source.copyWith();
+
+          // 应用保持选项配置（从 AppConfig 读取）
+          if (item.existingSource != null) {
+            final existing = item.existingSource!;
+
+            final keepName = AppConfig.instance.importKeepName;
+            final keepGroup = AppConfig.instance.importKeepGroup;
+            final keepEnable = AppConfig.instance.importKeepEnable;
+
+            if (keepName) {
+              source.sourceName = existing.sourceName;
+            }
+            if (keepGroup) {
+              source.sourceGroup = existing.sourceGroup;
+            }
+            if (keepEnable) {
+              source.enabled = existing.enabled;
+            }
+          }
+
+          // 应用分组配置
+          if (groupName != null && groupName!.isNotEmpty) {
+            if (isAddGroup) {
+              // 添加到现有分组
+              final groups = <String>{};
+              if (source.sourceGroup != null &&
+                  source.sourceGroup!.isNotEmpty) {
+                groups.addAll(source.sourceGroup!.split(','));
+              }
+              groups.add(groupName!);
+              source.sourceGroup = groups.join(',');
+            } else {
+              // 替换为新的分组
+              source.sourceGroup = groupName;
+            }
+          }
+
+          selectedSources.add(source);
+        }
+      }
+
+      if (selectedSources.isEmpty) {
+        state = state.copyWith(isLoading: false, error: '未选择任何 RSS 源');
+        return;
+      }
+
+      // 插入数据库（循环插入）
+      for (final source in selectedSources) {
+        await appDb.rssSourceDao.insert(source);
+      }
+
+      state = state.copyWith(
+        isLoading: false,
+        successCount: selectedSources.length,
+      );
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: '导入失败: $e');
+    }
+  }
+
+  /// 清除状态
+  void clear() {
+    state = const ImportRssSourceState();
+  }
+}
+
+/// ImportRssSource Provider
+final importRssSourceProvider =
+    StateNotifierProvider<ImportRssSourceViewModel, ImportRssSourceState>((ref) {
+      return ImportRssSourceViewModel();
+    });

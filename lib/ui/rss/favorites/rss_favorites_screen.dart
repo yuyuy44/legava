@@ -1,0 +1,87 @@
+/// RSS 收藏列表页面 - 对应原项目的 RssFavoritesFragment.kt
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/rss_star.dart';
+import 'package:legado_flutter/ui/rss/favorites/rss_favorites_adapter.dart';
+
+/// RSS 收藏列表页面
+class RssFavoritesScreen extends ConsumerStatefulWidget {
+  final String group;
+
+  const RssFavoritesScreen({super.key, required this.group});
+
+  @override
+  ConsumerState<RssFavoritesScreen> createState() => _RssFavoritesScreenState();
+}
+
+class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
+    implements RssFavoritesCallback {
+  List<RssStar> _favorites = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFavorites();
+  }
+
+  /// 加载收藏列表
+  Future<void> _loadFavorites() async {
+    try {
+      final favorites = await appDb.rssStarDao.flowByGroup(widget.group);
+      if (mounted) {
+        setState(() {
+          _favorites = favorites;
+        });
+      }
+    } catch (e) {
+      debugPrint('加载收藏失败: $e');
+    }
+  }
+
+  @override
+  void readRss(RssStar rssStar) {
+    // TODO: 跳转到阅读页面（ReadRssActivity 待实现）
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('阅读: ${rssStar.title}')));
+  }
+
+  @override
+  void delStar(RssStar rssStar) {
+    showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('确认'),
+        content: Text('确定要删除\n<${rssStar.title}>'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    ).then((confirmed) async {
+      if (confirmed == true && mounted) {
+        await appDb.rssStarDao.deleteOne(rssStar.origin, rssStar.link);
+        await _loadFavorites();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: RefreshIndicator(
+        onRefresh: _loadFavorites,
+        child: RssFavoritesAdapter(favorites: _favorites, callback: this),
+      ),
+    );
+  }
+}

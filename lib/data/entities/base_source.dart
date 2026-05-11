@@ -1,0 +1,385 @@
+/// 基础源 Mixin
+///
+/// 对应原项目: io.legado.app.data.entities.BaseSource.kt
+///
+/// **原项目架构**:
+/// - BaseSource 是一个 interface,继承自 JsExtensions
+/// - BookSource 和 RssSource 都 implements BaseSource
+/// - 提供通用的源操作方法(登录、请求头、变量存储等)
+///
+/// **Flutter 实现**:
+/// - 使用 mixin 模拟 Kotlin interface 的多重继承
+/// - BaseSource mixin on JsExtensions,确保使用时已具备 JsExtensions 能力
+/// - BookSource 通过 `with JsExtensions, BaseSource` 获得所有功能
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+import '../../helpers/js_extensions.dart';
+import '../../helpers/cache_manager.dart'; // cacheGet, cachePut, cacheDelete
+import '../../helpers/http/cookie_store.dart'; // cookieStore
+import '../../helpers/crypto/symmetric_crypto.dart'; // SymmetricCrypto
+import '../../constants/app_const.dart'; // AppConst
+import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
+import 'rule/row_ui.dart';
+
+/// 基础源 Mixin
+///
+/// 可在 JS 里调用: source.xxx()
+mixin BaseSource on JsExtensions {
+  /// 并发率
+  String? get concurrentRate;
+
+  /// 登录地址
+  String? get loginUrl;
+
+  /// 登录UI（JSON 格式）
+  String? get loginUi;
+
+  /// 请求头（JSON 格式）
+  String? get header;
+
+  /// 启用 CookieJar
+  bool get enabledCookieJar;
+
+  /// JS 库名称
+  String? get jsLib;
+
+  /// 获取标签（源名称）
+  String getTag();
+
+  /// 获取键（唯一标识）
+  String getKey();
+
+  /// 获取源（用于 JsExtensions）
+  BaseSource? getSource() {
+    return this;
+  }
+
+  /// 解析登录 UI
+  ///
+  /// 对应原项目: fun loginUi(): List< RowUi >?
+  ///
+  /// 返回：登录 UI 列表，如果解析失败则返回 null
+  List<RowUi>? parseLoginUi() {
+    if (loginUi == null || loginUi!.isEmpty) {
+      return null;
+    }
+
+    try {
+      final jsonList = jsonDecode(loginUi!) as List;
+      return jsonList
+          .map((e) => RowUi.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      print('BaseSource.parseLoginUi 解析失败: $e');
+      return null;
+    }
+  }
+
+  /// 获取登录 JS 代码
+  ///
+  /// 对应原项目: fun getLoginJs(): String?
+  ///
+  /// 返回：清理后的 JS 代码
+  String? getLoginJs() {
+    final loginJs = loginUrl;
+    if (loginJs == null) {
+      return null;
+    }
+
+    if (loginJs.startsWith('@js:')) {
+      return loginJs.substring(4);
+    } else if (loginJs.startsWith('<js>') && loginJs.contains('</js>')) {
+      final start = 4;
+      final end = loginJs.lastIndexOf('</js>');
+      if (end > start) {
+        return loginJs.substring(start, end);
+      }
+    }
+
+    return loginJs;
+  }
+
+  /// 调用 login 函数实现登录请求
+  ///
+  /// 对应原项目: fun login()
+  void login() {
+    final loginJs = getLoginJs();
+    if (loginJs == null || loginJs.isEmpty) {
+      return;
+    }
+
+    final js =
+        '''
+$loginJs
+if(typeof login=='function'){
+    login.apply(this);
+} else {
+    throw('Function login not implements!!!')
+}
+''';
+
+    try {
+      // 对应原项目 Line 97: evalJS(js)
+      evalJS(js);
+    } catch (e) {
+      print('BaseSource.login 执行失败: $e');
+    }
+  }
+
+  /// 解析请求头规则
+  ///
+  /// 对应原项目: fun getHeaderMap(hasLoginHeader: Boolean = false): HashMap< String, String >
+  ///
+  /// [hasLoginHeader] 是否包含登录头部
+  /// 返回：请求头 Map
+  Map<String, String> getHeaderMap({bool hasLoginHeader = false}) {
+    final headers = <String, String>{};
+
+    if (header != null && header!.isNotEmpty) {
+      try {
+        String jsonStr = header!;
+
+        // 对应原项目 Line 107-114: 处理 @js: 和 <js> 前缀的 JS 代码
+        if (jsonStr.toLowerCase().startsWith('@js:')) {
+          jsonStr = evalJS(jsonStr.substring(4)).toString();
+        } else if (jsonStr.toLowerCase().startsWith('<js>') &&
+            jsonStr.contains('</js>')) {
+          final start = 4;
+          final end = jsonStr.lastIndexOf('<');
+          if (end > start) {
+            jsonStr = evalJS(jsonStr.substring(start, end)).toString();
+          }
+        }
+
+        final jsonMap = jsonDecode(jsonStr) as Map<String, dynamic>;
+        headers.addAll(jsonMap.map((k, v) => MapEntry(k, v.toString())));
+      } catch (e) {
+        print('BaseSource.getHeaderMap 执行请求头规则出错: $e');
+      }
+    }
+
+    // 添加默认 User-Agent
+    if (!headers.containsKey('User-Agent') &&
+        !headers.containsKey('user-agent')) {
+      headers['User-Agent'] = 'Mozilla/5.0';
+    }
+
+    // 添加登录头部
+    if (hasLoginHeader) {
+      final loginHeaderMap = getLoginHeaderMap();
+      if (loginHeaderMap != null) {
+        headers.addAll(loginHeaderMap);
+      }
+    }
+
+    return headers;
+  }
+
+  /// 获取用于登录的头部信息
+  ///
+  /// 对应原项目: fun getLoginHeader(): String?
+  ///
+  /// Flutter 最优方案:
+  /// - cachePut() 会同时写入内存缓存和数据库
+  /// - putLoginHeader() 调用后,getLoginHeader() 从内存缓存立即命中
+  /// - 功能效果与原项目完全一致: put() 后 get() 能立即读到
+  String? getLoginHeader() {
+    // 从内存缓存获取(快速路径)
+    final memoryCache = cacheGetFromMemory("loginHeader_${getKey()}");
+    if (memoryCache != null) {
+      return memoryCache.toString();
+    }
+
+    // 内存缓存没有,返回 null
+    // 正常流程: putLoginHeader() 已写入内存缓存,这里通常能命中
+    return null;
+  }
+
+  /// 获取登录头部 Map
+  ///
+  /// 对应原项目: fun getLoginHeaderMap(): Map< String, String >?
+  Map<String, String>? getLoginHeaderMap() {
+    final cache = getLoginHeader();
+    if (cache == null) {
+      return null;
+    }
+
+    try {
+      final jsonMap = jsonDecode(cache) as Map<String, dynamic>;
+      return jsonMap.map((k, v) => MapEntry(k, v.toString()));
+    } catch (e) {
+      print('BaseSource.getLoginHeaderMap 解析失败: $e');
+      return null;
+    }
+  }
+
+  /// 保存登录头部信息
+  ///
+  /// 对应原项目: fun putLoginHeader(header: String)
+  void putLoginHeader(String header) {
+    try {
+      final headerMap = jsonDecode(header) as Map<String, dynamic>;
+      final cookie = headerMap['Cookie'] ?? headerMap['cookie'];
+
+      if (cookie != null) {
+        // 对应原项目 Line 154: CookieStore.replaceCookie(getKey(), it)
+        cookieStore.replaceCookie(getKey(), cookie.toString());
+      }
+
+      // 对应原项目 Line 156: CacheManager.put("loginHeader_${getKey()}", header)
+      cachePut("loginHeader_${getKey()}", header);
+    } catch (e) {
+      print('BaseSource.putLoginHeader 失败: $e');
+    }
+  }
+
+  /// 移除登录头部
+  void removeLoginHeader() {
+    // 对应原项目 Line 160: CacheManager.delete("loginHeader_${getKey()}")
+    cacheDelete("loginHeader_${getKey()}");
+    // 对应原项目 Line 161: CookieStore.removeCookie(getKey())
+    cookieStore.removeCookie(getKey());
+  }
+
+  /// 获取用户信息（AES 加密）
+  String? getLoginInfo() {
+    try {
+      // 对应原项目 Line 170-172: AES 解密
+      // 原项目: val key = AppConst.androidId.encodeToByteArray(0, 16)
+      final keyString = AppConst.appTag; // 使用 appTag 作为密钥替代 androidId
+      final keyBytes = Uint8List.fromList(utf8.encode(keyString));
+      // 确保密钥长度为 16 字节
+      final key = keyBytes.length >= 16
+          ? keyBytes.sublist(0, 16)
+          : Uint8List.fromList([
+              ...keyBytes,
+              ...List.filled(16 - keyBytes.length, 0),
+            ]);
+
+      // Flutter 最优方案: cachePut 同时写入内存缓存,保证同步读取命中
+      final cache = cacheGetFromMemory("userInfo_${getKey()}");
+      if (cache == null || cache.toString().isEmpty) return null;
+
+      // 对应原项目: return AES(key).decryptStr(cache)
+      final crypto = SymmetricCrypto('AES/ECB/PKCS7', key);
+      return crypto.decrypt(cache.toString());
+    } catch (e) {
+      print('BaseSource.getLoginInfo 失败: $e');
+      return null;
+    }
+  }
+
+  /// 获取用户信息 Map
+  Map<String, String>? getLoginInfoMap() {
+    final info = getLoginInfo();
+    if (info == null) {
+      return null;
+    }
+
+    try {
+      final jsonMap = jsonDecode(info) as Map<String, dynamic>;
+      return jsonMap.map((k, v) => MapEntry(k, v.toString()));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 保存用户信息（AES 加密）
+  bool putLoginInfo(String info) {
+    try {
+      // 对应原项目 Line 188-190: AES 加密
+      // 原项目: val key = (AppConst.androidId).encodeToByteArray(0, 16)
+      final keyString = AppConst.appTag; // 使用 appTag 作为密钥替代 androidId
+      final keyBytes = Uint8List.fromList(utf8.encode(keyString));
+      // 确保密钥长度为 16 字节
+      final key = keyBytes.length >= 16
+          ? keyBytes.sublist(0, 16)
+          : Uint8List.fromList([
+              ...keyBytes,
+              ...List.filled(16 - keyBytes.length, 0),
+            ]);
+
+      // 对应原项目: val encodeStr = SymmetricCryptoAndroid("AES", key).encryptBase64(info)
+      final crypto = SymmetricCrypto('AES/ECB/PKCS7', key);
+      final encodeStr = crypto.encryptBase64(info);
+
+      if (encodeStr.isEmpty) return false;
+
+      // 对应原项目 Line 190: CacheManager.put("userInfo_${getKey()}", encodeStr)
+      cachePut("userInfo_${getKey()}", encodeStr);
+      return true;
+    } catch (e) {
+      print('BaseSource.putLoginInfo 失败: $e');
+      return false;
+    }
+  }
+
+  /// 移除用户信息
+  void removeLoginInfo() {
+    // 对应原项目 Line 199: CacheManager.delete("userInfo_${getKey()}")
+    cacheDelete("userInfo_${getKey()}");
+  }
+
+  /// 设置自定义变量
+  void setVariable(String? variable) {
+    // 对应原项目 Line 206-211
+    if (variable != null) {
+      cachePut("sourceVariable_${getKey()}", variable);
+    } else {
+      cacheDelete("sourceVariable_${getKey()}");
+    }
+  }
+
+  /// 获取自定义变量
+  String getVariable() {
+    // 对应原项目 Line 218: return CacheManager.get("sourceVariable_${getKey()}") ?: ""
+    // Flutter 最优方案: cachePut 同时写入内存缓存,保证同步读取命中
+    final cache = cacheGetFromMemory("sourceVariable_${getKey()}");
+    return cache?.toString() ?? '';
+  }
+
+  /// 保存数据
+  String put(String key, String value) {
+    // 对应原项目 Line 225: CacheManager.put("v_${getKey()}_$key", value)
+    cachePut("v_${getKey()}_$key", value);
+    return value;
+  }
+
+  /// 获取保存的数据
+  String get(String key) {
+    // 对应原项目 Line 233: return CacheManager.get("v_${getKey()}_$key") ?: ""
+    // Flutter 最优方案: cachePut 同时写入内存缓存,保证同步读取命中
+    final cache = cacheGetFromMemory("v_${getKey()}_$key");
+    return cache?.toString() ?? '';
+  }
+
+  /// 执行 JS（完整版本）- 对应原项目 Line 240-258
+  dynamic evalJS(String jsStr) {
+    try {
+      // 对应原项目: 使用 RhinoScriptEngine.eval(jsStr, scope)
+      // Flutter 实现: 使用 JsEngineManager 创建临时引擎并执行
+
+      // 创建 JS 引擎管理器（同步）
+      final manager = JsEngineManager.createSync();
+
+      // 创建配置好的 JS 引擎，注入 source 对象
+      final engine = manager.createEngine(getKey(), source: this);
+
+      // 执行 JS 代码
+      final result = engine.evaluate(jsStr);
+
+      // 解析结果
+      if (result.isError) {
+        throw Exception('JS 执行错误: ${result.stringResult}');
+      }
+
+      // 返回结果（可能是字符串、数字、对象等）
+      return result.stringResult;
+    } catch (e) {
+      print('BaseSource.evalJS 执行失败: $e');
+      rethrow;
+    }
+  }
+}

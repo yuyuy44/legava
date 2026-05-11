@@ -1,0 +1,191 @@
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/search_book.dart';
+import 'package:legado_flutter/data/entities/search_keyword.dart';
+import 'package:legado_flutter/constants/app_log.dart';
+
+/// 书籍搜索状态
+class SearchState {
+  final List<SearchBook> searchResults;
+  final List<SearchKeyword> searchHistory;
+  final bool isSearching;
+  final bool hasMore;
+  final String? error;
+  final String searchKey;
+  final Set<String> bookshelf; // 已在书架的书籍标识
+
+  const SearchState({
+    this.searchResults = const [],
+    this.searchHistory = const [],
+    this.isSearching = false,
+    this.hasMore = true,
+    this.error,
+    this.searchKey = '',
+    this.bookshelf = const {},
+  });
+
+  SearchState copyWith({
+    List<SearchBook>? searchResults,
+    List<SearchKeyword>? searchHistory,
+    bool? isSearching,
+    bool? hasMore,
+    String? error,
+    String? searchKey,
+    Set<String>? bookshelf,
+  }) {
+    return SearchState(
+      searchResults: searchResults ?? this.searchResults,
+      searchHistory: searchHistory ?? this.searchHistory,
+      isSearching: isSearching ?? this.isSearching,
+      hasMore: hasMore ?? this.hasMore,
+      error: error,
+      searchKey: searchKey ?? this.searchKey,
+      bookshelf: bookshelf ?? this.bookshelf,
+    );
+  }
+
+  /// 检查书籍是否已在书架（对应原项目 isInBookShelf Line 87-93）
+  bool isInBookShelf(SearchBook book) {
+    final name = book.name;
+    final author = book.author;
+    final bookUrl = book.bookUrl;
+    final key = author.isNotEmpty ? '$name-$author' : name;
+    return bookshelf.contains(key) || bookshelf.contains(bookUrl);
+  }
+}
+
+/// 书籍搜索 Notifier（对应原项目 SearchViewModel）
+class SearchViewModel extends StateNotifier<SearchState> {
+  final _searchKeywordDao = appDb.searchKeywordDao;
+  final _bookDao = appDb.bookDao;
+
+  SearchViewModel() : super(const SearchState()) {
+    _loadBookshelf();
+    _loadSearchHistory();
+  }
+
+  /// 加载书架数据（对应原项目 Line 64-85）
+  Future<void> _loadBookshelf() async {
+    try {
+      final books = await _bookDao.getAll();
+      final bookshelf = <String>{};
+
+      for (final book in books) {
+        // TODO: 需要实现 Book.isNotShelf getter
+        // if (!book.isNotShelf) {
+        final name = book.name;
+        final author = book.author;
+        final bookUrl = book.bookUrl;
+
+        if (author.isNotEmpty) {
+          bookshelf.add('$name-$author');
+        }
+        bookshelf.add(name);
+        bookshelf.add(bookUrl);
+        // }
+      }
+
+      state = state.copyWith(bookshelf: bookshelf);
+    } catch (e) {
+      AppLog().put('Search: 加载书架数据失败', error: e);
+    }
+  }
+
+  /// 加载搜索历史（对应原项目 saveSearchKey/clearHistory）
+  Future<void> _loadSearchHistory() async {
+    try {
+      final keywords = await _searchKeywordDao.flowByUsage();
+      state = state.copyWith(searchHistory: keywords);
+    } catch (e) {
+      AppLog().put('Search: 加载搜索历史失败', error: e);
+    }
+  }
+
+  /// 开始搜索（对应原项目 search Line 98-112）
+  Future<void> search(String key) async {
+    if (key.isEmpty) return;
+
+    state = state.copyWith(
+      searchKey: key,
+      searchResults: [],
+      isSearching: true,
+      hasMore: true,
+      error: null,
+    );
+
+    try {
+      // TODO: 需要集成 SearchModelNotifier 进行实际搜索
+      // 目前先标记为 TODO，等待 SearchModel 完善
+      AppLog().put('TODO: 需要集成 SearchModelNotifier 进行搜索');
+
+      // 保存搜索关键字
+      await _saveSearchKey(key);
+    } catch (e) {
+      state = state.copyWith(isSearching: false, error: '搜索失败: $e');
+      AppLog().put('Search: 搜索失败', error: e);
+    }
+  }
+
+  /// 停止搜索（对应原项目 stop Line 117-119）
+  void stop() {
+    // TODO: 需要调用 SearchModelNotifier.cancel()
+    state = state.copyWith(isSearching: false);
+  }
+
+  /// 暂停搜索（对应原项目 pause Line 121-123）
+  void pause() {
+    // TODO: 需要调用 SearchModelNotifier.pause()
+  }
+
+  /// 恢复搜索（对应原项目 resume Line 125-127）
+  void resume() {
+    // TODO: 需要调用 SearchModelNotifier.resume()
+  }
+
+  /// 保存搜索关键字（对应原项目 saveSearchKey Line 132-140）
+  Future<void> _saveSearchKey(String key) async {
+    try {
+      final existingKeyword = await _searchKeywordDao.get(key);
+
+      if (existingKeyword != null) {
+        // 更新使用次数和时间
+        existingKeyword.usage += 1;
+        existingKeyword.lastUseTime = DateTime.now().millisecondsSinceEpoch;
+        await _searchKeywordDao.insert(existingKeyword); // 使用 insert 代替 update
+      } else {
+        // 插入新关键字
+        await _searchKeywordDao.insert(SearchKeyword(word: key, usage: 1));
+      }
+
+      // 重新加载搜索历史
+      await _loadSearchHistory();
+    } catch (e) {
+      AppLog().put('Search: 保存搜索关键字失败', error: e);
+    }
+  }
+
+  /// 清除搜索历史（对应原项目 clearHistory Line 145-149）
+  Future<void> clearHistory() async {
+    try {
+      await _searchKeywordDao.clearAll();
+      state = state.copyWith(searchHistory: []);
+    } catch (e) {
+      AppLog().put('Search: 清除搜索历史失败', error: e);
+    }
+  }
+
+  /// 删除单个搜索历史（对应原项目 deleteHistory Line 151-155）
+  Future<void> deleteHistory(SearchKeyword keyword) async {
+    try {
+      await _searchKeywordDao.delete(keyword);
+      await _loadSearchHistory();
+    } catch (e) {
+      AppLog().put('Search: 删除搜索历史失败', error: e);
+    }
+  }
+}
+
+/// Provider
+final searchProvider = StateNotifierProvider<SearchViewModel, SearchState>(
+  (ref) => SearchViewModel(),
+);

@@ -1,0 +1,544 @@
+/// 应用配置管理
+///
+/// 对应原项目: io.legado.app.help.config.AppConfig
+///
+/// 使用 SharedPreferences 存储应用级别的配置
+library;
+
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../constants/prefer_key.dart';
+
+/// 应用配置管理器（单例）
+class AppConfig {
+  static AppConfig? _instance;
+  static AppConfig get instance => _instance ??= AppConfig._();
+  factory AppConfig() => instance;
+
+  AppConfig._();
+
+  SharedPreferences? _prefs;
+
+  /// 初始化配置
+  Future<void> init() async {
+    _prefs = await SharedPreferences.getInstance();
+  }
+
+  /// 获取SharedPreferences实例
+  SharedPreferences get prefs {
+    if (_prefs == null) {
+      throw StateError('AppConfig未初始化，请先调用init()');
+    }
+    return _prefs!;
+  }
+
+  // ==================== 主题相关 ====================
+
+  /// 主题模式: "0"=跟随系统, "1"=浅色, "2"=深色, "3"=墨水屏
+  String get themeMode => prefs.getString(PreferKey.themeMode) ?? '0';
+  set themeMode(String value) => prefs.setString(PreferKey.themeMode, value);
+
+  /// 是否为夜间模式
+  bool get isNightTheme => prefs.getBool(PreferKey.isNightTheme) ?? false;
+  set isNightTheme(bool value) => prefs.setBool(PreferKey.isNightTheme, value);
+
+  /// 是否使用墨水屏模式
+  bool get isEInkMode => themeMode == '3';
+
+  // ==================== WebDAV 相关 ====================
+
+  /// 远程服务器 ID（用于 WebDAV 同步）
+  int? get remoteServerId {
+    final id = prefs.getInt('remoteServerId');
+    return id;
+  }
+
+  set remoteServerId(int? value) {
+    if (value == null) {
+      prefs.remove('remoteServerId');
+    } else {
+      prefs.setInt('remoteServerId', value);
+    }
+  }
+
+  // ==================== 阅读器点击动作 ====================
+
+  /// 左上角点击动作 (0=无, 1=上一页, 2=下一页, 3=菜单...)
+  int get clickActionTL => prefs.getInt(PreferKey.clickActionTL) ?? 2;
+  set clickActionTL(int value) => prefs.setInt(PreferKey.clickActionTL, value);
+
+  /// 横向双页模式（对应原项目 AppConfig.doublePageHorizontal Line 991）
+  /// "0" = 禁用双页
+  /// "1" = 强制双页
+  /// "2" = 横屏时自动双页
+  /// "3" = 横屏或平板时自动双页
+  String get doublePageHorizontal =>
+      prefs.getString(PreferKey.doublePageHorizontal) ?? '2';
+  set doublePageHorizontal(String value) =>
+      prefs.setString(PreferKey.doublePageHorizontal, value);
+
+  /// 中上角点击动作
+  int get clickActionTC => prefs.getInt(PreferKey.clickActionTC) ?? 2;
+  set clickActionTC(int value) => prefs.setInt(PreferKey.clickActionTC, value);
+
+  /// 右上角点击动作
+  int get clickActionTR => prefs.getInt(PreferKey.clickActionTR) ?? 1;
+  set clickActionTR(int value) => prefs.setInt(PreferKey.clickActionTR, value);
+
+  /// 左中点击动作
+  int get clickActionML => prefs.getInt(PreferKey.clickActionML) ?? 2;
+  set clickActionML(int value) => prefs.setInt(PreferKey.clickActionML, value);
+
+  /// 中间点击动作
+  int get clickActionMC => prefs.getInt(PreferKey.clickActionMC) ?? 0;
+  set clickActionMC(int value) => prefs.setInt(PreferKey.clickActionMC, value);
+
+  /// 右中点击动作
+  int get clickActionMR => prefs.getInt(PreferKey.clickActionMR) ?? 1;
+  set clickActionMR(int value) => prefs.setInt(PreferKey.clickActionMR, value);
+
+  /// 左下角点击动作
+  int get clickActionBL => prefs.getInt(PreferKey.clickActionBL) ?? 2;
+  set clickActionBL(int value) => prefs.setInt(PreferKey.clickActionBL, value);
+
+  /// 中下点击动作
+  int get clickActionBC => prefs.getInt(PreferKey.clickActionBC) ?? 1;
+  set clickActionBC(int value) => prefs.setInt(PreferKey.clickActionBC, value);
+
+  /// 右下角点击动作
+  int get clickActionBR => prefs.getInt(PreferKey.clickActionBR) ?? 1;
+  set clickActionBR(int value) => prefs.setInt(PreferKey.clickActionBR, value);
+
+  // ==================== 物理按键配置 ====================
+
+  /// 音量键翻页（对应原项目 PreferKey.volumeKeyPageTurn）
+  bool get volumeKeyPageTurn => prefs.getBool('volumeKeyPageTurn') ?? false;
+  set volumeKeyPageTurn(bool value) =>
+      prefs.setBool('volumeKeyPageTurn', value);
+
+  /// 返回键退出阅读器（对应原项目 PreferKey.backKeyExit）
+  bool get backKeyExit => prefs.getBool('backKeyExit') ?? true;
+  set backKeyExit(bool value) => prefs.setBool('backKeyExit', value);
+
+  // ==================== 网络相关 ====================
+
+  /// User-Agent
+  String get userAgent =>
+      prefs.getString(PreferKey.userAgent) ?? _getDefaultUserAgent();
+  set userAgent(String value) => prefs.setString(PreferKey.userAgent, value);
+
+  /// 是否使用Cronet网络引擎
+  bool get isCronet => prefs.getBool(PreferKey.cronet) ?? false;
+  set isCronet(bool value) => prefs.setBool(PreferKey.cronet, value);
+
+  /// 是否使用抗锯齿
+  bool get useAntiAlias => prefs.getBool(PreferKey.antiAlias) ?? true;
+  set useAntiAlias(bool value) => prefs.setBool(PreferKey.antiAlias, value);
+
+  // ==================== 显示相关 ====================
+
+  /// 是否使用默认封面
+  bool get useDefaultCover => prefs.getBool(PreferKey.useDefaultCover) ?? false;
+  set useDefaultCover(bool value) =>
+      prefs.setBool(PreferKey.useDefaultCover, value);
+
+  /// 是否优化渲染
+  bool get optimizeRender => prefs.getBool(PreferKey.optimizeRender) ?? false;
+  set optimizeRender(bool value) =>
+      prefs.setBool(PreferKey.optimizeRender, value);
+
+  // ==================== 日志相关 ====================
+
+  /// 是否记录日志
+  bool get recordLog => prefs.getBool(PreferKey.recordLog) ?? false;
+  set recordLog(bool value) => prefs.setBool(PreferKey.recordLog, value);
+
+  /// 是否记录堆转储
+  bool get recordHeapDump => prefs.getBool(PreferKey.recordHeapDump) ?? false;
+  set recordHeapDump(bool value) =>
+      prefs.setBool(PreferKey.recordHeapDump, value);
+
+  // ==================== 简繁转换相关 ====================
+
+  /// 简繁转换类型: 0=不转换, 1=繁转简, 2=简转繁
+  int get chineseConverterType =>
+      prefs.getInt(PreferKey.chineseConverterType) ?? 0;
+  set chineseConverterType(int value) =>
+      prefs.setInt(PreferKey.chineseConverterType, value);
+
+  // ==================== 备份相关 ====================
+
+  /// 备份路径
+  String? get backupPath => prefs.getString(PreferKey.backupPath);
+  set backupPath(String? value) {
+    if (value != null) {
+      prefs.setString(PreferKey.backupPath, value);
+    } else {
+      prefs.remove(PreferKey.backupPath);
+    }
+  }
+
+  /// 是否自动备份
+  bool get autoBackup => prefs.getBool(PreferKey.autoBackup) ?? false;
+  set autoBackup(bool value) => prefs.setBool(PreferKey.autoBackup, value);
+
+  // ==================== 工具方法 ====================
+
+  /// 获取默认User-Agent
+  String _getDefaultUserAgent() {
+    return 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+  }
+
+  /// 清除所有配置
+  Future<void> clearAll() async {
+    await prefs.clear();
+  }
+
+  /// 移除指定配置
+  Future<void> remove(String key) async {
+    await prefs.remove(key);
+  }
+
+  /// 检查是否包含某个键
+  bool containsKey(String key) => prefs.containsKey(key);
+
+  // ==================== 图片缓存 ====================
+
+  /// Bitmap 缓存大小（MB），默认 50MB
+  int get bitmapCacheSize => prefs.getInt(PreferKey.bitmapCacheSize) ?? 50;
+  set bitmapCacheSize(int value) =>
+      prefs.setInt(PreferKey.bitmapCacheSize, value);
+
+  // ==================== WebDAV 相关 ====================
+
+  /// WebDAV 服务器 URL（对应原项目 PreferKey.webDavUrl）
+  String? get webDavUrl => prefs.getString(PreferKey.webDavUrl);
+  set webDavUrl(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.webDavUrl);
+    } else {
+      prefs.setString(PreferKey.webDavUrl, value);
+    }
+  }
+
+  /// WebDAV 账号（对应原项目 PreferKey.webDavAccount）
+  String? get webDavAccount => prefs.getString(PreferKey.webDavAccount);
+  set webDavAccount(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.webDavAccount);
+    } else {
+      prefs.setString(PreferKey.webDavAccount, value);
+    }
+  }
+
+  /// WebDAV 密码（对应原项目 PreferKey.webDavPassword）
+  String? get webDavPassword => prefs.getString(PreferKey.webDavPassword);
+  set webDavPassword(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.webDavPassword);
+    } else {
+      prefs.setString(PreferKey.webDavPassword, value);
+    }
+  }
+
+  /// WebDAV 设备名称（用于备份文件名）
+  String get webDavDeviceName =>
+      prefs.getString(PreferKey.webDavDeviceName) ?? '';
+  set webDavDeviceName(String value) =>
+      prefs.setString(PreferKey.webDavDeviceName, value);
+
+  /// 是否同步书籍进度（对应原项目 AppConfig.syncBookProgress）
+  bool get syncBookProgress =>
+      prefs.getBool(PreferKey.syncBookProgress) ?? true;
+  set syncBookProgress(bool value) =>
+      prefs.setBool(PreferKey.syncBookProgress, value);
+
+  // ==================== 替换规则相关 ====================
+
+  /// 默认启用替换规则（对应原项目 AppConfig.replaceEnableDefault）
+  bool get replaceEnableDefault =>
+      prefs.getBool('replaceEnableDefault') ?? true;
+  set replaceEnableDefault(bool value) =>
+      prefs.setBool('replaceEnableDefault', value);
+
+  // ==================== 更新相关 ====================
+
+  /// 更新目标版本类型
+  /// "default_version"=默认, "official_version"=官方,
+  /// "beta_release_version"=Beta, "beta_releaseA_version"=BetaA
+  ///
+  /// 对应原项目: val updateToVariant get() = appCtx.getPrefString(PreferKey.updateToVariant, "default_version")
+  String get updateToVariant =>
+      prefs.getString('updateToVariant') ?? 'default_version';
+  set updateToVariant(String value) =>
+      prefs.setString('updateToVariant', value);
+
+  // ==================== 媒体按钮相关 ====================
+
+  /// 是否通过媒体按钮触发朗读（对应原项目 AppConfig.readAloudByMediaButton）
+  bool get readAloudByMediaButton =>
+      prefs.getBool(PreferKey.readAloudByMediaButton) ?? true;
+  set readAloudByMediaButton(bool value) =>
+      prefs.setBool(PreferKey.readAloudByMediaButton, value);
+
+  /// 媒体按钮上一曲/下一曲是否切换章节（对应原项目 mediaButtonPerNext）
+  bool get mediaButtonPerNext =>
+      prefs.getBool(PreferKey.mediaButtonPerNext) ?? false;
+  set mediaButtonPerNext(bool value) =>
+      prefs.setBool(PreferKey.mediaButtonPerNext, value);
+
+  /// 退出时是否响应媒体按钮（对应原项目 AppConfig.mediaButtonOnExit）
+  bool get mediaButtonOnExit =>
+      prefs.getBool(PreferKey.mediaButtonOnExit) ?? false;
+  set mediaButtonOnExit(bool value) =>
+      prefs.setBool(PreferKey.mediaButtonOnExit, value);
+
+  // ==================== TTS朗读 ====================
+
+  /// TTS引擎类型（对应原项目 AppConfig.ttsEngine）
+  String get ttsEngine => prefs.getString(PreferKey.ttsEngine) ?? 'system';
+  set ttsEngine(String value) => prefs.setString(PreferKey.ttsEngine, value);
+
+  /// HTTP TTS ID（对应原项目 AppConfig.httpTtsId）
+  int get httpTtsId => prefs.getInt(PreferKey.httpTtsId) ?? -1;
+  set httpTtsId(int value) => prefs.setInt(PreferKey.httpTtsId, value);
+
+  // ==================== 朗读相关 ====================
+
+  /// 忽略音频焦点（对应原项目 AppConfig.ignoreAudioFocus Line 60-62）
+  bool get ignoreAudioFocus => prefs.getBool('ignoreAudioFocus') ?? false;
+  set ignoreAudioFocus(bool value) => prefs.setBool('ignoreAudioFocus', value);
+
+  /// 来电时暂停朗读（对应原项目 AppConfig.pauseReadAloudWhilePhoneCalls Line 64-66）
+  bool get pauseReadAloudWhilePhoneCalls =>
+      prefs.getBool('pauseReadAloudWhilePhoneCalls') ?? true;
+  set pauseReadAloudWhilePhoneCalls(bool value) =>
+      prefs.setBool('pauseReadAloudWhilePhoneCalls', value);
+
+  /// 朗读时保持唤醒（对应原项目 AppConfig.readAloudWakeLock Line 68-70）
+  bool get readAloudWakeLock => prefs.getBool('readAloudWakeLock') ?? true;
+  set readAloudWakeLock(bool value) =>
+      prefs.setBool('readAloudWakeLock', value);
+
+  /// 按页朗读（对应原项目 AppConfig.readAloudByPage Line 72-74）
+  bool get readAloudByPage => prefs.getBool('readAloudByPage') ?? false;
+  set readAloudByPage(bool value) => prefs.setBool('readAloudByPage', value);
+
+  /// 流式朗读音频（对应原项目 AppConfig.streamReadAloudAudio Line 76-78）
+  bool get streamReadAloudAudio =>
+      prefs.getBool('streamReadAloudAudio') ?? false;
+  set streamReadAloudAudio(bool value) =>
+      prefs.setBool('streamReadAloudAudio', value);
+
+  /// TTS 语速（对应原项目 AppConfig.ttsSpeechRate Line 142-143）
+  /// 范围：0-20，默认 5（对应 1.0x 速度）
+  int get ttsSpeechRate => prefs.getInt('ttsSpeechRate') ?? 5;
+  set ttsSpeechRate(int value) => prefs.setInt('ttsSpeechRate', value);
+
+  /// TTS 定时关闭时间（分钟）（对应原项目 AppConfig.ttsTimer Line 131-132）
+  /// 可选值：0, 5, 10, 15, 30, 60, 90, 180
+  int get ttsTimer => prefs.getInt('ttsTimer') ?? 0;
+  set ttsTimer(int value) => prefs.setInt('ttsTimer', value);
+
+  // ==================== 书籍相关 ====================
+
+  /// 目录是否显示字数（对应原项目 AppConfig.tocCountWords）
+  bool get tocCountWords => prefs.getBool(PreferKey.tocCountWords) ?? false;
+  set tocCountWords(bool value) =>
+      prefs.setBool(PreferKey.tocCountWords, value);
+
+  // ==================== 搜索相关 ====================
+
+  /// 搜索范围（对应原项目 AppConfig.searchScope）
+  String get searchScope => prefs.getString(PreferKey.searchScope) ?? '';
+  set searchScope(String value) =>
+      prefs.setString(PreferKey.searchScope, value);
+
+  /// 搜索分组（对应原项目 AppConfig.searchGroup）
+  String get searchGroup => prefs.getString(PreferKey.searchGroup) ?? '';
+  set searchGroup(String value) =>
+      prefs.setString(PreferKey.searchGroup, value);
+
+  /// 线程池大小（对应原项目 AppConfig.threadCount）
+  int get threadCount => prefs.getInt(PreferKey.threadCount) ?? 16;
+  set threadCount(int value) => prefs.setInt(PreferKey.threadCount, value);
+
+  // ==================== 阅读记录相关 ====================
+
+  /// 启用阅读记录（对应原项目 AppConfig.enableReadRecord）
+  ///
+  /// 如果为 true，则记录阅读时间和阅读历史
+  bool get enableReadRecord =>
+      prefs.getBool(PreferKey.enableReadRecord) ?? true;
+  set enableReadRecord(bool value) =>
+      prefs.setBool(PreferKey.enableReadRecord, value);
+
+  /// 启用段评（对应原项目 AppConfig.enableReview Line 181）
+  ///
+  /// 如果为 true，则在标题和正文后添加 reviewChar
+  bool get enableReview => prefs.getBool(PreferKey.enableReview) ?? false;
+  set enableReview(bool value) => prefs.setBool(PreferKey.enableReview, value);
+
+  // ==================== 预下载相关 ====================
+
+  /// 预下载章节数量（对应原项目 AppConfig.preDownloadNum）
+  ///
+  /// 默认值为 5，表示预下载当前章节前后各 5 章
+  int get preDownloadNum => prefs.getInt(PreferKey.preDownloadNum) ?? 5;
+  set preDownloadNum(int value) =>
+      prefs.setInt(PreferKey.preDownloadNum, value);
+
+  /// 点击图片预览图片（对应原项目 AppConfig.previewImageByClick Line 451-455）
+  ///
+  /// 如果为 true，点击正文中的图片时会显示大图预览对话框
+  bool get previewImageByClick =>
+      prefs.getBool(PreferKey.previewImageByClick) ?? false;
+  set previewImageByClick(bool value) =>
+      prefs.setBool(PreferKey.previewImageByClick, value);
+
+  // ==================== 漫画阅读相关 ====================
+
+  /// 隐藏漫画标题（对应原项目 AppConfig.hideMangaTitle）
+  ///
+  /// 如果为 true，则不显示漫画章节的标题页
+  bool get hideMangaTitle => prefs.getBool(PreferKey.hideMangaTitle) ?? false;
+  set hideMangaTitle(bool value) =>
+      prefs.setBool(PreferKey.hideMangaTitle, value);
+
+  /// 漫画底部配置（对应原项目 AppConfig.mangaFooterConfig Line 138-140）
+  ///
+  /// JSON 字符串，存储 MangaFooterConfig 序列化后的数据
+  String get mangaFooterConfig =>
+      prefs.getString(PreferKey.mangaFooterConfig) ?? '';
+  set mangaFooterConfig(String value) =>
+      prefs.setString(PreferKey.mangaFooterConfig, value);
+
+  /// 漫画颜色滤镜配置（对应原项目 AppConfig.mangaColorFilter Line 142-144）
+  ///
+  /// JSON 字符串，存储 MangaColorFilterConfig 序列化后的数据
+  String get mangaColorFilter =>
+      prefs.getString(PreferKey.mangaColorFilter) ?? '';
+  set mangaColorFilter(String value) =>
+      prefs.setString(PreferKey.mangaColorFilter, value);
+
+  /// 启用漫画电子墨水模式（对应原项目 AppConfig.enableMangaEInk Line 146-148）
+  bool get enableMangaEInk => prefs.getBool(PreferKey.enableMangaEInk) ?? false;
+  set enableMangaEInk(bool value) =>
+      prefs.setBool(PreferKey.enableMangaEInk, value);
+
+  /// 漫画电子墨水阈值（对应原项目 AppConfig.mangaEInkThreshold Line 150-152）
+  int get mangaEInkThreshold =>
+      prefs.getInt(PreferKey.mangaEInkThreshold) ?? 128;
+  set mangaEInkThreshold(int value) =>
+      prefs.setInt(PreferKey.mangaEInkThreshold, value);
+
+  /// 启用漫画灰度模式（对应原项目 AppConfig.enableMangaGray Line 154-156）
+  bool get enableMangaGray => prefs.getBool(PreferKey.enableMangaGray) ?? false;
+  set enableMangaGray(bool value) =>
+      prefs.setBool(PreferKey.enableMangaGray, value);
+
+  /// 自动换源（对应原项目 AppConfig.autoChangeSource）
+  ///
+  /// 如果为 true，当书源失效时自动尝试换源
+  bool get autoChangeSource => prefs.getBool('autoChangeSource') ?? true;
+  set autoChangeSource(bool value) => prefs.setBool('autoChangeSource', value);
+
+  // ==================== 书架排序相关 ====================
+
+  /// 书架排序方式（对应原项目 AppConfig.bookshelfSort Line 48-52）
+  ///
+  /// 0 - 按 durChapterTime 降序（最后阅读时间，默认）
+  /// 1 - 按 latestChapterTime 降序（最新章节更新时间）
+  /// 2 - 按 name 中文排序（书名）
+  /// 3 - 按 order 升序（手动排序）
+  int get bookshelfSort => prefs.getInt(PreferKey.bookshelfSort) ?? 0;
+  set bookshelfSort(int value) => prefs.setInt(PreferKey.bookshelfSort, value);
+
+  // ==================== 书籍导入相关 ====================
+
+  /// 书籍导入文件名规则（对应原项目 AppConfig.bookImportFileName）
+  ///
+  /// 用户自定义 JavaScript 脚本，用于从文件名中提取书名和作者
+  /// 脚本中可以使用 src 变量（文件名），需要定义 author 和 name 变量
+  ///
+  /// 示例脚本：
+  /// ```javascript
+  /// var author = src.match(/作者：(.+)/)?.[1] || "";
+  /// var name = src.replace(/作者：.*/, "").trim();
+  /// ```
+  String? get bookImportFileName =>
+      prefs.getString(PreferKey.bookImportFileName);
+  set bookImportFileName(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.bookImportFileName);
+    } else {
+      prefs.setString(PreferKey.bookImportFileName, value);
+    }
+  }
+
+  // ==================== 书源/RSS 导入相关 ====================
+
+  /// 导入时是否保持名称（对应原项目 AppConfig.importKeepName）
+  bool get importKeepName => prefs.getBool('importKeepName') ?? false;
+  set importKeepName(bool value) => prefs.setBool('importKeepName', value);
+
+  /// 导入时是否保持分组（对应原项目 AppConfig.importKeepGroup）
+  bool get importKeepGroup => prefs.getBool('importKeepGroup') ?? false;
+  set importKeepGroup(bool value) => prefs.setBool('importKeepGroup', value);
+
+  /// 导入时是否保持启用状态（对应原项目 AppConfig.importKeepEnable）
+  bool get importKeepEnable => prefs.getBool('importKeepEnable') ?? false;
+  set importKeepEnable(bool value) => prefs.setBool('importKeepEnable', value);
+
+  // ==================== 字体相关 ====================
+
+  /// 字体文件夹路径（对应原项目 PreferKey.fontFolder）
+  String? get fontFolder => prefs.getString(PreferKey.fontFolder);
+  set fontFolder(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.fontFolder);
+    } else {
+      prefs.setString(PreferKey.fontFolder, value);
+    }
+  }
+
+  /// 系统字体类型（对应原项目 AppConfig.systemTypefaces）
+  ///
+  /// "Default", "Serif", "Sans-serif", "Monospace" 等
+  String get systemTypefaces => prefs.getString('systemTypefaces') ?? 'Default';
+  set systemTypefaces(String value) =>
+      prefs.setString('systemTypefaces', value);
+
+  // ==================== 批量换源相关 ====================
+
+  /// 批量换源延迟时间（秒）（对应原项目 AppConfig.batchChangeSourceDelay）
+  ///
+  /// 默认值为 0，表示无延迟
+  int get batchChangeSourceDelay => prefs.getInt('batchChangeSourceDelay') ?? 0;
+  set batchChangeSourceDelay(int value) =>
+      prefs.setInt('batchChangeSourceDelay', value);
+
+  // ==================== 换源相关 ====================
+
+  /// 换源时加载字数（对应原项目 AppConfig.changeSourceLoadWordCount）
+  bool get changeSourceLoadWordCount =>
+      prefs.getBool('changeSourceLoadWordCount') ?? true;
+  set changeSourceLoadWordCount(bool value) =>
+      prefs.setBool('changeSourceLoadWordCount', value);
+
+  /// 导出类型（对应原项目 AppConfig.exportType）
+  int get exportType => prefs.getInt('exportType') ?? 0;
+  set exportType(int value) => prefs.setInt('exportType', value);
+
+  // ==================== 书籍存储相关 ====================
+
+  /// 默认书籍存储目录 URI（对应原项目 AppConfig.defaultBookTreeUri）
+  String? get defaultBookTreeUri => prefs.getString('defaultBookTreeUri');
+  set defaultBookTreeUri(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove('defaultBookTreeUri');
+    } else {
+      prefs.setString('defaultBookTreeUri', value);
+    }
+  }
+}

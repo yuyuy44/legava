@@ -1,0 +1,155 @@
+import 'package:json_annotation/json_annotation.dart';
+import '../app_database.dart';
+import 'book_source.dart';
+
+part 'book_source_part.g.dart';
+
+/// 书源部分信息实体类 - 对应原 Android 项目的 BookSourcePart.kt
+///
+/// 这是一个数据库视图，只包含书源的部分字段，用于列表展示和快速查询
+@JsonSerializable()
+class BookSourcePart {
+  // 地址，包括 http/https
+  @JsonKey(name: 'book_source_url', defaultValue: '')
+  String bookSourceUrl;
+
+  // 名称
+  @JsonKey(name: 'book_source_name', defaultValue: '')
+  String bookSourceName;
+
+  // 分组
+  @JsonKey(name: 'book_source_group')
+  String? bookSourceGroup;
+
+  // 手动排序编号
+  @JsonKey(name: 'custom_order', defaultValue: 0)
+  int customOrder;
+
+  // 是否启用
+  @JsonKey(name: 'enabled', defaultValue: true)
+  bool enabled;
+
+  // 启用发现
+  @JsonKey(name: 'enabled_explore', defaultValue: true)
+  bool enabledExplore;
+
+  // 是否有登录地址
+  @JsonKey(name: 'has_login_url', defaultValue: false)
+  bool hasLoginUrl;
+
+  // 最后更新时间，用于排序
+  @JsonKey(name: 'last_update_time', defaultValue: 0)
+  int lastUpdateTime;
+
+  // 响应时间，用于排序
+  @JsonKey(name: 'respond_time', defaultValue: 180000)
+  int respondTime;
+
+  // 智能排序的权重
+  @JsonKey(name: 'weight', defaultValue: 0)
+  int weight;
+
+  // 是否有发现url
+  @JsonKey(name: 'has_explore_url', defaultValue: false)
+  bool hasExploreUrl;
+
+  BookSourcePart({
+    this.bookSourceUrl = '',
+    this.bookSourceName = '',
+    this.bookSourceGroup,
+    this.customOrder = 0,
+    this.enabled = true,
+    this.enabledExplore = true,
+    this.hasLoginUrl = false,
+    this.lastUpdateTime = 0,
+    this.respondTime = 180000,
+    this.weight = 0,
+    this.hasExploreUrl = false,
+  });
+
+  factory BookSourcePart.fromJson(Map<String, dynamic> json) =>
+      _$BookSourcePartFromJson(json);
+
+  Map<String, dynamic> toJson() => _$BookSourcePartToJson(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is BookSourcePart && other.bookSourceUrl == bookSourceUrl;
+  }
+
+  @override
+  int get hashCode => bookSourceUrl.hashCode;
+
+  /// 获取显示的名称和分组
+  String getDisPlayNameGroup() {
+    if (bookSourceGroup == null || bookSourceGroup!.isEmpty) {
+      return bookSourceName;
+    }
+    return '$bookSourceName ($bookSourceGroup)';
+  }
+
+  /// 添加分组
+  void addGroup(String groups) {
+    if (bookSourceGroup != null && bookSourceGroup!.isNotEmpty) {
+      final groupSet = bookSourceGroup!
+          .split(',')
+          .where((g) => g.isNotEmpty)
+          .toSet();
+      final newGroups = groups.split(',').where((g) => g.isNotEmpty);
+      groupSet.addAll(newGroups);
+      bookSourceGroup = groupSet.join(',');
+    } else {
+      bookSourceGroup = groups;
+    }
+  }
+
+  /// 移除分组
+  void removeGroup(String groups) {
+    if (bookSourceGroup != null && bookSourceGroup!.isNotEmpty) {
+      final groupSet = bookSourceGroup!
+          .split(',')
+          .where((g) => g.isNotEmpty)
+          .toSet();
+      final removeGroups = groups.split(',').where((g) => g.isNotEmpty).toSet();
+      groupSet.removeAll(removeGroups);
+      bookSourceGroup = groupSet.join(',');
+    }
+  }
+
+  /// 复制并修改
+  BookSourcePart copyWith({
+    String? bookSourceUrl,
+    String? bookSourceName,
+    String? bookSourceGroup,
+    int? customOrder,
+    bool? enabled,
+    bool? enabledExplore,
+    bool? hasLoginUrl,
+    int? lastUpdateTime,
+    int? respondTime,
+    int? weight,
+    bool? hasExploreUrl,
+  }) {
+    return BookSourcePart(
+      bookSourceUrl: bookSourceUrl ?? this.bookSourceUrl,
+      bookSourceName: bookSourceName ?? this.bookSourceName,
+      bookSourceGroup: bookSourceGroup ?? this.bookSourceGroup,
+      customOrder: customOrder ?? this.customOrder,
+      enabled: enabled ?? this.enabled,
+      enabledExplore: enabledExplore ?? this.enabledExplore,
+      hasLoginUrl: hasLoginUrl ?? this.hasLoginUrl,
+      lastUpdateTime: lastUpdateTime ?? this.lastUpdateTime,
+      respondTime: respondTime ?? this.respondTime,
+      weight: weight ?? this.weight,
+      hasExploreUrl: hasExploreUrl ?? this.hasExploreUrl,
+    );
+  }
+
+  /// 获取完整的 BookSource 对象
+  ///
+  /// 对应原项目: BookSourcePart.getBookSource() L58-60
+  Future<BookSource?> getBookSource() async {
+    return await appDb.bookSourceDao.getBookSource(bookSourceUrl);
+  }
+}

@@ -1,0 +1,190 @@
+/// RSS 文章适配器 - 对应原项目的 RssArticlesAdapter.kt
+library;
+
+import 'package:flutter/material.dart';
+import 'package:legado_flutter/data/entities/rss_article.dart';
+import 'package:legado_flutter/ui/rss/article/base_rss_articles_adapter.dart';
+
+/// RSS 文章适配器
+class RssArticlesAdapter extends StatefulWidget {
+  final List<RssArticle> articles;
+  final RssArticlesCallback callback;
+
+  const RssArticlesAdapter({
+    super.key,
+    required this.articles,
+    required this.callback,
+  });
+
+  @override
+  State<RssArticlesAdapter> createState() => _RssArticlesAdapterState();
+}
+
+class _RssArticlesAdapterState extends State<RssArticlesAdapter> {
+  @override
+  Widget build(BuildContext context) {
+    if (widget.articles.isEmpty) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.rss_feed, size: 64, color: Colors.grey),
+            SizedBox(height: 16),
+            Text('暂无RSS文章', style: TextStyle(fontSize: 18, color: Colors.grey)),
+          ],
+        ),
+      );
+    }
+
+    if (widget.callback.isGridLayout) {
+      // 网格布局
+      return GridView.builder(
+        padding: const EdgeInsets.all(8),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 8,
+          childAspectRatio: 0.75,
+        ),
+        itemCount: widget.articles.length,
+        itemBuilder: (context, index) {
+          return _buildGridItem(widget.articles[index]);
+        },
+      );
+    } else {
+      // 列表布局
+      return ListView.builder(
+        itemCount: widget.articles.length,
+        itemBuilder: (context, index) {
+          return _buildListItem(widget.articles[index]);
+        },
+      );
+    }
+  }
+
+  /// 构建列表项
+  Widget _buildListItem(RssArticle article) {
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: InkWell(
+        onTap: () => widget.callback.readRss(article),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 标题和日期
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      article.title,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: article.read ? Colors.grey : Colors.black87,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    if (article.pubDate != null && article.pubDate!.isNotEmpty)
+                      Text(
+                        article.pubDate!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              // 图片
+              if (article.image != null && article.image!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: Image.network(
+                      article.image!,
+                      width: 80,
+                      height: 80,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          width: 80,
+                          height: 80,
+                          color: Colors.grey[200],
+                          child: const Icon(
+                            Icons.broken_image,
+                            color: Colors.grey,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 构建网格项
+  Widget _buildGridItem(RssArticle article) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => widget.callback.readRss(article),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 图片
+            if (article.image != null && article.image!.isNotEmpty)
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Image.network(
+                  article.image!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      color: Colors.grey[200],
+                      child: const Icon(Icons.broken_image, color: Colors.grey),
+                    );
+                  },
+                ),
+              )
+            else
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Container(
+                  color: Colors.grey[200],
+                  child: const Icon(
+                    Icons.rss_feed,
+                    color: Colors.grey,
+                    size: 48,
+                  ),
+                ),
+              ),
+            // 标题
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(
+                article.title,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: article.read ? Colors.grey : Colors.black87,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

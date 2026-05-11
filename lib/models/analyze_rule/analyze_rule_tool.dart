@@ -1,0 +1,718 @@
+/// 规则解析引擎工具类 - 对应原 Android 项目的 model/analyzeRule/AnalyzeRule.kt
+///
+/// 负责解析书源规则，从网页/JSON/XML中提取数据
+///
+/// 这是一个普通类（非Riverpod），可在业务逻辑中直接使用
+library;
+
+import 'dart:collection';
+import 'package:flutter_js/flutter_js.dart'; // JavascriptRuntime, QuickJsRuntime2
+import '../../helpers/js_extensions.dart';
+import '../../helpers/js_bridge.dart';
+import '../../data/entities/book_chapter.dart'; // BookChapter
+import 'source_rule.dart';
+import 'analyze_by_xpath.dart';
+import 'analyze_by_jsoup.dart' hide SourceRule;
+import 'analyze_by_jsonpath.dart';
+import 'analyze_by_regex.dart';
+import 'rule_data_interface.dart';
+
+/// JsExtensions 的包装类，用于实例化
+class _JsExtensionsWrapper with JsExtensions {
+  @override
+  dynamic source;
+
+  _JsExtensionsWrapper({this.source});
+}
+
+/// 创建带 source 的 JsExtensions 实例
+JsExtensions _createJsExtensionsWithSource(dynamic source) {
+  return _JsExtensionsWrapper(source: source);
+}
+
+/// 规则解析引擎工具类
+class AnalyzeRule {
+  /// 规则数据接口
+  RuleDataInterface? _ruleData;
+
+  /// 书源（可选）
+  dynamic _source;
+
+  /// 当前内容
+  dynamic _content;
+
+  /// 基础URL
+  String? _baseUrl;
+
+  /// 重定向URL
+  String? _redirectUrl;
+
+  /// 下一章URL
+  String? _nextChapterUrl;
+
+  /// 当前章节
+  BookChapter? _chapter;
+
+  /// 是否为JSON
+  bool _isJSON = false;
+
+  /// 是否为正则
+  final bool _isRegex = false;
+
+  /// XPath解析器缓存
+  AnalyzeByXPath? _analyzeByXPath;
+
+  /// JSoup解析器缓存
+  AnalyzeByJSoup? _analyzeByJSoup;
+
+  /// JSONPath解析器缓存
+  AnalyzeByJSonPath? _analyzeByJSonPath;
+
+  /// 字符串规则缓存
+  final HashMap<String, List<SourceRule>> _stringRuleCache = HashMap();
+
+  /// 正则缓存
+  final HashMap<String, RegExp?> _regexCache = HashMap();
+
+  /// 脚本缓存
+  final HashMap<String, dynamic> _scriptCache = HashMap();
+
+  /// JavaScript引擎（同步模式 - 与原项目Rhino对齐）
+  JavascriptRuntime? _jsRuntime;
+  bool _jsExtensionsRegistered = false;
+
+  /// 构造函数
+  AnalyzeRule({
+    RuleDataInterface? ruleData,
+    dynamic source,
+    bool preUpdateJs = false,
+  }) {
+    _ruleData = ruleData;
+    _source = source;
+  }
+
+  // ==================== 链式调用方法 ====================
+
+  /// 设置内容
+  ///
+  /// [content] 待解析的内容
+  /// [baseUrl] 基础URL
+  AnalyzeRule setContent(dynamic content, {String? baseUrl}) {
+    if (content == null) {
+      throw Exception('内容不可空（Content cannot be null）');
+    }
+
+    _content = content;
+    _isJSON = _isJson(content.toString());
+    setBaseUrl(baseUrl);
+
+    // 清空解析器缓存
+    _analyzeByXPath = null;
+    _analyzeByJSoup = null;
+    _analyzeByJSonPath = null;
+
+    return this;
+  }
+
+  /// 设置基础URL
+  AnalyzeRule setBaseUrl(String? baseUrl) {
+    if (baseUrl != null) {
+      _baseUrl = baseUrl;
+    }
+    return this;
+  }
+
+  /// 设置重定向URL
+  String? setRedirectUrl(String url) {
+    if (_isDataUrl(url)) {
+      return _redirectUrl;
+    }
+
+    try {
+      _redirectUrl = url;
+    } catch (e) {
+      print('URL($url) error: $e');
+    }
+
+    return _redirectUrl;
+  }
+
+  /// 设置规则数据
+  AnalyzeRule setRuleData(RuleDataInterface ruleData) {
+    _ruleData = ruleData;
+    return this;
+  }
+
+  // ==================== 核心解析方法 ====================
+
+  /// 获取文本列表
+  ///
+  /// [rule] 规则字符串
+  /// [mContent] 可选的内容（如果不提供则使用当前内容）
+  /// [isUrl] 是否为URL（需要转换为绝对路径）
+  List<String>? getStringList(
+    String? rule, {
+    dynamic mContent,
+    bool isUrl = false,
+  }) {
+    if (rule == null || rule.isEmpty) return null;
+
+    final ruleList = splitSourceRule(rule);
+    return getStringListFromRules(ruleList, mContent: mContent, isUrl: isUrl);
+  }
+
+  /// 从规则列表获取文本列表
+  List<String>? getStringListFromRules(
+    List<SourceRule> ruleList, {
+    dynamic mContent,
+    bool isUrl = false,
+  }) {
+    dynamic result;
+    final content = mContent ?? _content;
+
+    if (content != null && ruleList.isNotEmpty) {
+      result = content;
+
+      for (final sourceRule in ruleList) {
+        _putRule(sourceRule.putMap);
+        sourceRule.makeUpRule(result);
+
+        if (result == null) continue;
+
+        final rule = sourceRule.rule;
+        if (rule.isNotEmpty) {
+          result = _executeRule(sourceRule, rule, result);
+        }
+
+        // 处理替换
+        if (sourceRule.replaceRegex.isNotEmpty) {
+          if (result is List) {
+            result = result
+                .map((item) => _replaceRegex(item.toString(), sourceRule))
+                .toList();
+          } else {
+            result = _replaceRegex(result.toString(), sourceRule);
+          }
+        }
+      }
+    }
+
+    if (result == null) return null;
+
+    // 转换为字符串列表
+    List<String> resultList;
+    if (result is String) {
+      resultList = result.split('\n').where((s) => s.isNotEmpty).toList();
+    } else if (result is List) {
+      resultList = result.map((e) => e.toString()).toList();
+    } else {
+      resultList = [result.toString()];
+    }
+
+    // 如果是URL，转换为绝对路径
+    if (isUrl) {
+      resultList = resultList
+          .map((url) => _getAbsoluteURL(_redirectUrl ?? _baseUrl ?? '', url))
+          .where((url) => url.isNotEmpty)
+          .toSet()
+          .toList();
+    }
+
+    return resultList;
+  }
+
+  /// 执行 JS（对应原项目 AnalyzeRule.evalJS）
+  ///
+  /// [jsStr] JS 代码字符串
+  /// [result] 要注入到 JS 上下文中的 result 变量
+  ///
+  /// 返回: JS 执行结果
+  dynamic evalJS(String jsStr, {dynamic result}) {
+    return _evalJS(jsStr, result);
+  }
+
+  /// 获取单个文本
+  ///
+  /// [ruleStr] 规则字符串
+  /// [mContent] 可选的内容
+  /// [isUrl] 是否为URL
+  String getString(String? ruleStr, {dynamic mContent, bool isUrl = false}) {
+    if (ruleStr == null || ruleStr.isEmpty) return '';
+
+    final ruleList = splitSourceRule(ruleStr);
+    return getStringFromRules(ruleList, mContent: mContent, isUrl: isUrl);
+  }
+
+  /// 从规则列表获取单个文本
+  String getStringFromRules(
+    List<SourceRule> ruleList, {
+    dynamic mContent,
+    bool isUrl = false,
+  }) {
+    dynamic result;
+    final content = mContent ?? _content;
+
+    if (content != null && ruleList.isNotEmpty) {
+      result = content;
+
+      for (final sourceRule in ruleList) {
+        _putRule(sourceRule.putMap);
+        sourceRule.makeUpRule(result);
+
+        if (result == null) continue;
+
+        final rule = sourceRule.rule;
+        if (rule.isNotEmpty || sourceRule.replaceRegex.isEmpty) {
+          result = _executeRule(sourceRule, rule, result);
+        }
+
+        // 处理替换
+        if (sourceRule.replaceRegex.isNotEmpty) {
+          result = _replaceRegex(result.toString(), sourceRule);
+        }
+      }
+    }
+
+    if (result == null) return '';
+
+    String resultStr = result is List ? result.join('\n') : result.toString();
+
+    // 如果是URL，转换为绝对路径
+    if (isUrl) {
+      resultStr = _getAbsoluteURL(_redirectUrl ?? _baseUrl ?? '', resultStr);
+    }
+
+    return resultStr;
+  }
+
+  /// 获取单个元素
+  ///
+  /// [ruleStr] 规则字符串
+  /// 返回：解析后的元素，失败返回 null
+  dynamic getElement(String ruleStr) {
+    if (ruleStr.isEmpty) return null;
+
+    dynamic result;
+    final content = _content;
+    final ruleList = splitSourceRule(ruleStr, getElements: true);
+
+    if (content != null && ruleList.isNotEmpty) {
+      result = content;
+
+      for (final sourceRule in ruleList) {
+        _putRule(sourceRule.putMap);
+
+        if (result == null) continue;
+
+        final rule = sourceRule.rule;
+        result = _executeRuleForElements(sourceRule, rule, result);
+
+        // 替换正则
+        if (sourceRule.replaceRegex.isNotEmpty) {
+          result = _replaceRegex(result.toString(), sourceRule);
+        }
+      }
+    }
+
+    return result;
+  }
+
+  /// 获取元素列表
+  ///
+  /// [ruleStr] 规则字符串
+  List<dynamic> getElements(String ruleStr) {
+    dynamic result;
+    final content = _content;
+    final ruleList = splitSourceRule(ruleStr, getElements: true);
+
+    if (content != null && ruleList.isNotEmpty) {
+      result = content;
+
+      for (final sourceRule in ruleList) {
+        _putRule(sourceRule.putMap);
+
+        if (result == null) continue;
+
+        final rule = sourceRule.rule;
+        result = _executeRuleForElements(sourceRule, rule, result);
+      }
+    }
+
+    if (result == null) return [];
+    if (result is List) return result;
+    return [result];
+  }
+
+  // ==================== 规则分割 ====================
+
+  /// 分割源规则
+  ///
+  /// [ruleStr] 规则字符串
+  /// [getElements] 是否用于获取元素（影响操作符处理）
+  List<SourceRule> splitSourceRule(
+    String? ruleStr, {
+    bool getElements = false,
+  }) {
+    if (ruleStr == null || ruleStr.isEmpty) {
+      return [];
+    }
+
+    // 检查缓存
+    final cacheKey = '$ruleStr|$getElements';
+    if (_stringRuleCache.containsKey(cacheKey)) {
+      return _stringRuleCache[cacheKey]!;
+    }
+
+    final rules = <SourceRule>[];
+
+    // 分割操作符：&&、||、%%
+    final operators = getElements ? ['&&', '||'] : ['&&', '||', '%%'];
+    var remaining = ruleStr;
+
+    for (final op in operators) {
+      final parts = _splitWithOperator(remaining, op);
+      if (parts.length > 1) {
+        for (final part in parts) {
+          if (part.trim().isNotEmpty) {
+            rules.add(SourceRule(this, part.trim()));
+          }
+        }
+        break;
+      }
+    }
+
+    // 如果没有操作符，整个作为一个规则
+    if (rules.isEmpty) {
+      rules.add(SourceRule(this, ruleStr.trim()));
+    }
+
+    // 缓存结果
+    _stringRuleCache[cacheKey] = rules;
+
+    return rules;
+  }
+
+  /// 获取或创建单个源规则（带缓存）
+  ///
+  /// 对应原项目: private fun getOrCreateSingleSourceRule(rule: String):        List< SourceRule >
+  ///
+  /// [rule] 规则字符串
+  /// 返回：包含单个 SourceRule 的列表
+  List<SourceRule> getOrCreateSingleSourceRule(String rule) {
+    // 检查缓存
+    if (_stringRuleCache.containsKey(rule)) {
+      return _stringRuleCache[rule]!;
+    }
+
+    // 创建新的 SourceRule
+    final sourceRule = SourceRule(this, rule);
+    final rules = [sourceRule];
+
+    // 缓存（限制最多 16 个）
+    if (_stringRuleCache.length < 16) {
+      _stringRuleCache[rule] = rules;
+    }
+
+    return rules;
+  }
+
+  // ==================== 内部方法 ====================
+
+  /// 执行规则
+  dynamic _executeRule(SourceRule sourceRule, String rule, dynamic content) {
+    switch (sourceRule.mode) {
+      case AnalyzeMode.Js:
+        return _evalJS(rule, content);
+      case AnalyzeMode.Json:
+        return _getAnalyzeByJSonPath(content).getString(rule);
+      case AnalyzeMode.XPath:
+        return _getAnalyzeByXPath(content).getString(rule);
+      case AnalyzeMode.Regex:
+        return _getAnalyzeByRegex(content.toString(), rule);
+      default: // AnalyzeMode.Default
+        return _getAnalyzeByJSoup(content).getString(rule);
+    }
+  }
+
+  /// 执行规则获取元素
+  dynamic _executeRuleForElements(
+    SourceRule sourceRule,
+    String rule,
+    dynamic content,
+  ) {
+    switch (sourceRule.mode) {
+      case AnalyzeMode.Regex:
+        final patterns = rule.split('&&').map((p) => p.trim()).toList();
+        return AnalyzeByRegex.getElements(content.toString(), patterns);
+      case AnalyzeMode.Json:
+        return _getAnalyzeByJSonPath(content).getElements(rule);
+      case AnalyzeMode.XPath:
+        return _getAnalyzeByXPath(content).getElements(rule);
+      case AnalyzeMode.Js:
+        // JS模式不返回元素列表
+        return _evalJS(rule, content);
+      default: // AnalyzeMode.Default
+        return _getAnalyzeByJSoup(content).getElements(rule);
+    }
+  }
+
+  /// 获取XPath解析器（带缓存）
+  AnalyzeByXPath _getAnalyzeByXPath(dynamic o) {
+    if (o != _content) {
+      return AnalyzeByXPath(o);
+    } else {
+      _analyzeByXPath ??= AnalyzeByXPath(_content!);
+      return _analyzeByXPath!;
+    }
+  }
+
+  /// 获取JSoup解析器（带缓存）
+  AnalyzeByJSoup _getAnalyzeByJSoup(dynamic o) {
+    if (o != _content) {
+      return AnalyzeByJSoup(o);
+    } else {
+      _analyzeByJSoup ??= AnalyzeByJSoup(_content!);
+      return _analyzeByJSoup!;
+    }
+  }
+
+  /// 获取JSONPath解析器（带缓存）
+  AnalyzeByJSonPath _getAnalyzeByJSonPath(dynamic o) {
+    if (o != _content) {
+      return AnalyzeByJSonPath(o);
+    } else {
+      _analyzeByJSonPath ??= AnalyzeByJSonPath(o);
+      return _analyzeByJSonPath!;
+    }
+  }
+
+  /// 获取正则解析结果
+  String? _getAnalyzeByRegex(String content, String pattern) {
+    final patterns = pattern.split('&&').map((p) => p.trim()).toList();
+    final result = AnalyzeByRegex.getElement(content, patterns);
+    return result?.join('\n');
+  }
+
+  /// 执行JavaScript（同步 - 与原项目Rhino完全对齐）
+  ///
+  /// [script] JavaScript脚本
+  /// [result] 传入的结果对象
+  ///
+  /// 返回: 脚本执行结果
+  ///
+  /// 注意：使用QuickJsRuntime2实现同步执行，与原项目Rhino行为一致
+  dynamic _evalJS(String script, dynamic result) {
+    try {
+      // 懒初始化：首次使用时创建引擎并注册JsExtensions
+      if (_jsRuntime == null) {
+        // 创建QuickJsRuntime2（同步引擎）
+        _jsRuntime = getJavascriptRuntime(forceJavascriptCoreOnAndroid: false);
+
+        // 同步注册JsExtensions
+        final jsExt = _source != null
+            ? _createJsExtensionsWithSource(_source)
+            : _JsExtensionsWrapper();
+        final bridge = JsBridge(_jsRuntime!, jsExt: jsExt);
+        bridge.registerAllSync(); // 同步注册！
+        _jsExtensionsRegistered = true;
+      }
+
+      // 注入result变量并执行脚本（同步）
+      final wrappedScript = 'var result = ${_toJsonString(result)};\n$script';
+      final jsResult = _jsRuntime!.evaluate(wrappedScript);
+
+      // 获取返回值
+      return jsResult.stringResult;
+    } catch (e) {
+      print('JS执行错误: $e');
+      return null;
+    }
+  }
+
+  /// 正则替换
+  String _replaceRegex(String text, SourceRule sourceRule) {
+    if (sourceRule.replaceRegex.isEmpty) return text;
+
+    // 检查缓存
+    RegExp? regex = _regexCache[sourceRule.replaceRegex];
+    if (regex == null) {
+      try {
+        regex = RegExp(sourceRule.replaceRegex);
+        _regexCache[sourceRule.replaceRegex] = regex;
+      } catch (e) {
+        return text;
+      }
+    }
+
+    if (sourceRule.replaceFirst) {
+      return text.replaceFirst(regex, sourceRule.replacement);
+    } else {
+      return text.replaceAll(regex, sourceRule.replacement);
+    }
+  }
+
+  /// 存储变量
+  void _putRule(Map<String, String> putMap) {
+    if (putMap.isEmpty) return;
+
+    // 遍历并存储所有变量
+    for (final entry in putMap.entries) {
+      put(entry.key, entry.value);
+    }
+  }
+
+  /// 判断是否为JSON
+  bool _isJson(String text) {
+    text = text.trim();
+    return (text.startsWith('{') && text.endsWith('}')) ||
+        (text.startsWith('[') && text.endsWith(']'));
+  }
+
+  /// 判断是否为Data URL
+  bool _isDataUrl(String url) {
+    return url.startsWith('data:');
+  }
+
+  /// 获取绝对URL
+  String _getAbsoluteURL(String baseUrl, String url) {
+    if (url.isEmpty) return '';
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return url;
+    }
+    if (url.startsWith('//')) {
+      return 'https:$url';
+    }
+    if (url.startsWith('/')) {
+      final uri = Uri.parse(baseUrl);
+      return '${uri.scheme}://${uri.host}$url';
+    }
+    // 相对路径
+    final lastSlash = baseUrl.lastIndexOf('/');
+    if (lastSlash > 0) {
+      return '${baseUrl.substring(0, lastSlash + 1)}$url';
+    }
+    return url;
+  }
+
+  /// 转换为JSON字符串
+  String _toJsonString(dynamic value) {
+    if (value == null) return 'null';
+    if (value is String) return '"${value.replaceAll('"', '\\"')}"';
+    if (value is num) return value.toString();
+    if (value is bool) return value.toString();
+    return value.toString();
+  }
+
+  /// 使用操作符分割字符串
+  List<String> _splitWithOperator(String text, String operator) {
+    final parts = <String>[];
+    var remaining = text;
+
+    while (true) {
+      final index = remaining.indexOf(operator);
+      if (index == -1) {
+        parts.add(remaining);
+        break;
+      }
+
+      parts.add(remaining.substring(0, index));
+      remaining = remaining.substring(index + operator.length);
+    }
+
+    return parts;
+  }
+
+  /// 清除缓存
+  void clearCache() {
+    _stringRuleCache.clear();
+    _regexCache.clear();
+    _scriptCache.clear();
+  }
+
+  // ==================== 链式调用设置方法 ====================
+
+  /// 设置下一章URL
+  AnalyzeRule setNextChapterUrl(String? nextChapterUrl) {
+    _nextChapterUrl = nextChapterUrl;
+    return this;
+  }
+
+  /// 设置当前章节
+  AnalyzeRule setChapter(BookChapter? chapter) {
+    _chapter = chapter;
+    return this;
+  }
+
+  // ==================== 数据存取方法 ====================
+
+  /// 保存数据
+  ///
+  /// [key] 键
+  /// [value] 值
+  /// 返回：保存的值
+  String put(String key, String value) {
+    if (key == 'bookName' || key == 'title') {
+      print('≡变量 $key 在特定情况下会被覆盖，建议使用其他键名');
+    }
+
+    // 尝试保存到各个对象
+    _chapter?.putVariable(key, value);
+    final book = _ruleData as dynamic;
+    if (book != null && book.putVariable != null) {
+      book.putVariable(key, value);
+    }
+    _ruleData?.putVariable(key, value);
+
+    if (_source != null && _source is Map) {
+      (_source as Map)[key] = value;
+    }
+
+    return value;
+  }
+
+  /// 获取保存的数据
+  ///
+  /// [key] 键
+  /// 返回：保存的值，不存在返回空字符串
+  Future<String> get(String key) async {
+    // 特殊处理 bookName 和 title
+    if (key == 'bookName') {
+      final book = _ruleData as dynamic;
+      if (book != null && book.name != null) {
+        return book.name.toString();
+      }
+    }
+
+    if (key == 'title') {
+      if (_chapter != null && _chapter!.title.isNotEmpty) {
+        return _chapter!.title;
+      }
+    }
+
+    // 按优先级查找
+    String? value;
+
+    if (_chapter != null) {
+      value = _chapter!.getVariable(key);
+      if (value.isNotEmpty) return value;
+    }
+
+    final book = _ruleData as dynamic;
+    if (book != null && book.getVariable != null) {
+      value = await book.getVariable(key);
+      if (value != null && value.isNotEmpty) return value;
+    }
+
+    if (_ruleData is RuleDataInterface) {
+      value = (_ruleData as RuleDataInterface).getVariable(key);
+      if (value.isNotEmpty) return value;
+    }
+
+    if (_source != null && _source is Map) {
+      value = (_source as Map)[key]?.toString();
+      if (value != null && value.isNotEmpty) return value;
+    }
+
+    return '';
+  }
+}

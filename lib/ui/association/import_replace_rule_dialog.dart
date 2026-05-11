@@ -1,0 +1,472 @@
+/// 导入替换规则对话框 - 对应原项目 ImportReplaceRuleDialog.kt (253行)
+///
+/// 功能：
+/// - 显示待导入的替换规则列表（带复选框）
+/// - 支持批量选择/取消选择
+/// - 支持查看和编辑规则 JSON（CodeDialog）
+/// - 支持自定义分组（新增/替换）
+/// - 支持保持原名选项配置
+/// - 确认导入到数据库
+library;
+
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/app_database.dart';
+import '../../data/entities/replace_rule.dart';
+import '../../helpers/config/app_config.dart';
+import 'import_replace_rule_view_model.dart';
+
+/// 导入替换规则对话框
+class ImportReplaceRuleDialog extends ConsumerStatefulWidget {
+  /// 待导入的 JSON 字符串或 URL
+  final String source;
+
+  /// 关闭时是否结束 Activity
+  final bool finishOnDismiss;
+
+  const ImportReplaceRuleDialog({
+    super.key,
+    required this.source,
+    this.finishOnDismiss = false,
+  });
+
+  @override
+  ConsumerState<ImportReplaceRuleDialog> createState() =>
+      _ImportReplaceRuleDialogState();
+}
+
+class _ImportReplaceRuleDialogState
+    extends ConsumerState<ImportReplaceRuleDialog> {
+  late final ImportReplaceRuleViewModel notifier;
+
+  /// 将 ReplaceRule 转换为 JSON 字符串
+  String _toJsonString(ReplaceRule rule) {
+    return const JsonEncoder.withIndent('  ').convert(rule.toJson());
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // 获取 Notifier 实例
+    notifier = ref.read(importReplaceRuleProvider.notifier);
+
+    // 自动触发导入
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.source.isNotEmpty) {
+        notifier.import(widget.source);
+      } else {
+        Navigator.of(context).pop();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding: EdgeInsets.zero,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Toolbar
+          _buildToolbar(),
+
+          // 内容区域
+          Flexible(child: _buildContent()),
+
+          // 底部按钮
+          _buildFooter(),
+        ],
+      ),
+    );
+  }
+
+  /// 构建 Toolbar
+  Widget _buildToolbar() {
+    return Container(
+      color: Theme.of(context).primaryColor,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '导入替换规则',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          // 菜单按钮
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert, color: Colors.white),
+            onSelected: (value) => _handleMenuSelect(value),
+            itemBuilder: (context) => <PopupMenuEntry<String>>[
+              PopupMenuItem<String>(
+                value: 'new_group',
+                child: Text(
+                  notifier.groupName?.isNotEmpty == true
+                      ? (notifier.isAddGroup
+                            ? '+${notifier.groupName}'
+                            : notifier.groupName!)
+                      : '自定义分组',
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'keep_name',
+                child: Row(
+                  children: [
+                    AppConfig.instance.importKeepName
+                        ? const Icon(Icons.check, size: 20)
+                        : const SizedBox(width: 20),
+                    const SizedBox(width: 8),
+                    const Text('保持原名'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 处理菜单选择
+  void _handleMenuSelect(String value) {
+    switch (value) {
+      case 'new_group':
+        _showCustomGroupDialog();
+        break;
+      case 'keep_name':
+        // 切换保持原名选项
+        AppConfig.instance.importKeepName = !AppConfig.instance.importKeepName;
+        setState(() {});
+        break;
+    }
+  }
+
+  /// 显示自定义分组对话框
+  Future<void> _showCustomGroupDialog() async {
+    // 获取所有现有分组
+    final groups = await appDb.replaceRuleDao.getAllGroups();
+
+    // 检查 widget 是否仍然挂载
+    if (!mounted) return;
+
+    String? selectedGroup = notifier.groupName;
+    bool isAddGroup = notifier.isAddGroup;
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('自定义分组'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 分组输入框（带自动完成）
+            Autocomplete<String>(
+              optionsBuilder: (TextEditingValue textEditingValue) {
+                if (textEditingValue.text.isEmpty) {
+                  return groups;
+                }
+                return groups.where((String option) {
+                  return option.contains(textEditingValue.text.toLowerCase());
+                });
+              },
+              fieldViewBuilder:
+                  (
+                    context,
+                    textEditingController,
+                    focusNode,
+                    onFieldSubmitted,
+                  ) {
+                    textEditingController.text = selectedGroup ?? '';
+                    return TextField(
+                      controller: textEditingController,
+                      focusNode: focusNode,
+                      decoration: const InputDecoration(
+                        labelText: '分组名称',
+                        border: OutlineInputBorder(),
+                      ),
+                      onChanged: (value) {
+                        selectedGroup = value;
+                      },
+                    );
+                  },
+              onSelected: (String selection) {
+                selectedGroup = selection;
+              },
+            ),
+            const SizedBox(height: 16),
+            // 是否添加到现有分组的开关
+            SwitchListTile(
+              title: const Text('添加到现有分组'),
+              value: isAddGroup,
+              onChanged: (value) {
+                isAddGroup = value;
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(
+                context,
+              ).pop({'groupName': selectedGroup, 'isAddGroup': isAddGroup});
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+
+    if (result != null) {
+      setState(() {
+        notifier.groupName = result['groupName'] as String?;
+        notifier.isAddGroup = result['isAddGroup'] as bool;
+      });
+    }
+  }
+
+  /// 构建内容区域
+  Widget _buildContent() {
+    return Consumer(
+      builder: (context, ref, child) {
+        final state = ref.watch(importReplaceRuleProvider);
+
+        // 加载中状态
+        if (state.isLoading) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        // 错误状态
+        if (state.error != null) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                const SizedBox(height: 16),
+                Text(
+                  state.error!,
+                  style: const TextStyle(color: Colors.red),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          );
+        }
+
+        // 空状态
+        if (state.rules.isEmpty) {
+          return const Center(child: Text('格式错误'));
+        }
+
+        // 规则列表
+        return ListView.builder(
+          itemCount: state.rules.length,
+          itemBuilder: (context, index) {
+            final item = state.rules[index];
+            final isSelected = item.isSelected;
+            final existingRule = item.existingRule;
+
+            // 判断状态
+            String statusText;
+            Color statusColor;
+            if (existingRule == null) {
+              statusText = '新增';
+              statusColor = Colors.green;
+            } else if (item.rule.pattern != existingRule.pattern ||
+                item.rule.replacement != existingRule.replacement ||
+                item.rule.isRegex != existingRule.isRegex ||
+                item.rule.scope != existingRule.scope) {
+              statusText = '更新';
+              statusColor = Colors.orange;
+            } else {
+              statusText = '已有';
+              statusColor = Colors.grey;
+            }
+
+            return ListTile(
+              leading: Checkbox(
+                value: isSelected,
+                onChanged: (value) {
+                  notifier.toggleSelect(index);
+                },
+              ),
+              title: Text(
+                item.rule.group?.isNotEmpty == true
+                    ? '${item.rule.name}(${item.rule.group})'
+                    : item.rule.name,
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // 状态标签
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      statusText,
+                      style: TextStyle(color: statusColor, fontSize: 12),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // 编辑按钮
+                  IconButton(
+                    icon: const Icon(Icons.edit, size: 20),
+                    onPressed: () => _showEditDialog(index),
+                  ),
+                ],
+              ),
+              onTap: () {
+                notifier.toggleSelect(index);
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// 显示编辑对话框
+  Future<void> _showEditDialog(int index) async {
+    final state = ref.read(importReplaceRuleProvider);
+    final item = state.rules[index];
+
+    // 创建 TextEditingController
+    final controller = TextEditingController(text: _toJsonString(item.rule));
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('编辑规则'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: TextField(
+              controller: controller,
+              maxLines: 20,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                hintText: 'JSON 格式',
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              // 返回编辑后的 JSON 字符串
+              Navigator.of(context).pop(controller.text);
+            },
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+
+    if (result != null && mounted) {
+      try {
+        // 解析 JSON 字符串
+        final Map<String, dynamic> jsonMap = json.decode(result);
+        final newRule = ReplaceRule.fromJson(jsonMap);
+
+        // 更新 Notifier 中的规则列表
+        notifier.updateRule(index, newRule);
+
+        // 刷新 UI
+        setState(() {});
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('JSON 解析失败: $e')));
+        }
+      }
+    }
+  }
+
+  /// 构建底部按钮
+  Widget _buildFooter() {
+    return Consumer(
+      builder: (context, ref, child) {
+        final state = ref.watch(importReplaceRuleProvider);
+        final selectCount = state.rules.where((item) => item.isSelected).length;
+        final totalCount = state.rules.length;
+        final isSelectAll = selectCount == totalCount && totalCount > 0;
+
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.1),
+                blurRadius: 4,
+                offset: const Offset(0, -2),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              // 全选/取消全选按钮
+              Expanded(
+                child: TextButton(
+                  onPressed: () {
+                    notifier.toggleSelectAll();
+                  },
+                  child: Text(
+                    isSelectAll
+                        ? '取消选择 ($selectCount/$totalCount)'
+                        : '全选 ($selectCount/$totalCount)',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              // 取消按钮
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                },
+                child: const Text('取消'),
+              ),
+              const SizedBox(width: 8),
+              // 确定按钮
+              ElevatedButton(
+                onPressed: selectCount > 0
+                    ? () async {
+                        await notifier.importSelected();
+                        if (mounted) {
+                          ScaffoldMessenger.of(
+                            this.context,
+                          ).showSnackBar(const SnackBar(content: Text('导入成功')));
+                          Navigator.of(this.context).pop();
+                        }
+                      }
+                    : null,
+                child: const Text('确定'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

@@ -1,0 +1,161 @@
+/// 应用日志 - 对应原项目的 constant/AppLog.kt
+///
+/// 功能：
+/// - 记录应用日志
+/// - 保存最近的100条日志
+/// - 支持Toast提示（使用toastification，全平台支持）
+/// - Debug模式下输出到控制台
+library;
+
+import 'package:flutter/material.dart'; // Text, Alignment
+import 'package:toastification/toastification.dart'; // Toast提示（全平台）
+import '../helpers/config/app_config.dart'; // AppConfig配置
+
+/// 日志条目
+class LogEntry {
+  final DateTime timestamp;
+  final String message;
+  final Object? error;
+
+  LogEntry({required this.timestamp, required this.message, this.error});
+}
+
+/// 应用日志类
+class AppLog {
+  /// 单例实例
+  static final AppLog _instance = AppLog._internal();
+
+  factory AppLog() => _instance;
+
+  AppLog._internal();
+
+  /// 日志列表（最多保存100条）
+  final List<LogEntry> _logs = [];
+
+  /// 最大日志数量
+  static const int maxLogs = 100;
+
+  /// 获取所有日志（只读副本）
+  List<LogEntry> get logs => List.unmodifiable(_logs);
+
+  /// 记录日志
+  ///
+  /// 对应原项目: AppLog.put() L17-35
+  ///
+  /// [message] 日志消息
+  /// [error] 错误对象（可选）
+  /// [toast] 是否显示Toast提示
+  void put(String? message, {Object? error, bool toast = false}) {
+    if (message == null) return;
+
+    // Toast提示（使用toastification，全平台支持）
+    if (toast) {
+      toastification.show(
+        title: Text(message),
+        type: ToastificationType.info,
+        style: ToastificationStyle.fillColored,
+        autoCloseDuration: const Duration(seconds: 2),
+        alignment: Alignment.bottomCenter,
+        showProgressBar: false,
+        closeOnClick: true,
+        pauseOnHover: false,
+        dragToClose: true,
+        applyBlurEffect: true,
+      );
+    }
+
+    // 如果超过最大数量，移除最旧的日志
+    if (_logs.length >= maxLogs) {
+      _logs.removeLast();
+    }
+
+    // 添加新日志到开头
+    final entry = LogEntry(
+      timestamp: DateTime.now(),
+      message: message,
+      error: error,
+    );
+    _logs.insert(0, entry);
+
+    // 输出到控制台（对应原项目 LogUtils.d L26-29）
+    if (error == null) {
+      print('[AppLog] $message');
+    } else {
+      print('[AppLog] $message\n$error');
+    }
+
+    // Debug模式下输出更详细的堆栈信息（对应原项目 L31-34）
+    if (const bool.fromEnvironment('dart.vm.product') == false) {
+      // 非生产模式（即Debug模式）
+      final stackTrace = StackTrace.current;
+      print('[AppLog-Debug] $stackTrace');
+    }
+  }
+
+  /// 记录日志（不保存到持久化存储）
+  ///
+  /// 对应原项目: AppLog.putNotSave() L38-51
+  ///
+  /// [message] 日志消息
+  /// [error] 错误对象（可选）
+  /// [toast] 是否显示Toast提示
+  void putNotSave(String? message, {Object? error, bool toast = false}) {
+    if (message == null) return;
+
+    // Toast提示（使用toastification，全平台支持）
+    if (toast) {
+      toastification.show(
+        title: Text(message),
+        type: ToastificationType.info,
+        style: ToastificationStyle.fillColored,
+        autoCloseDuration: const Duration(seconds: 2),
+        alignment: Alignment.bottomCenter,
+        showProgressBar: false,
+        closeOnClick: true,
+        pauseOnHover: false,
+        dragToClose: true,
+        applyBlurEffect: true,
+      );
+    }
+
+    // 如果超过最大数量，移除最旧的日志
+    if (_logs.length >= maxLogs) {
+      _logs.removeLast();
+    }
+
+    // 添加新日志到开头
+    final entry = LogEntry(
+      timestamp: DateTime.now(),
+      message: message,
+      error: error,
+    );
+    _logs.insert(0, entry);
+
+    // 输出到控制台
+    print('[AppLog] $message');
+
+    // Debug模式下输出更详细的堆栈信息
+    if (const bool.fromEnvironment('dart.vm.product') == false) {
+      final stackTrace = StackTrace.current;
+      print('[AppLog-Debug] $stackTrace');
+    }
+  }
+
+  /// 清除所有日志
+  void clear() {
+    _logs.clear();
+  }
+
+  /// 记录调试日志（仅在启用日志记录时）
+  ///
+  /// 对应原项目: AppLog.putDebug() L58-62
+  ///
+  /// [message] 日志消息
+  /// [error] 错误对象（可选）
+  void putDebug(String? message, {Object? error}) {
+    // 检查是否启用日志记录（对应原项目 L59）
+    if (AppConfig().recordLog) {
+      put(message, error: error);
+    }
+  }
+}

@@ -1,0 +1,366 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:pdfrx/pdfrx.dart';
+import 'package:video_player_media_kit/video_player_media_kit.dart';
+import 'package:talker_riverpod_logger/talker_riverpod_logger.dart'; // Talker Riverpod 日志
+import 'ui/app_router.dart'; // 路由配置
+import 'ui/theme_adapter.dart'; // 主题适配器
+import 'ui/localization_config.dart'; // 国际化配置
+import 'helpers/helpers.dart'; // 包含 AppWebDav
+import 'models/local_book/local_book.dart'; // 本地书籍服务
+import 'models/check_source.dart'; // 书源校验配置
+import 'models/book_cover.dart'; // 书籍封面管理
+import 'models/image_provider.dart'; // 图片提供者
+import 'models/shared_js_scope.dart'; // 共享 JS 作用域
+import 'receivers/media_button_receiver.dart'; // 媒体按钮监听器
+import 'services/audio_service_handler.dart'; // 音频服务处理器（物理媒体按钮支持）
+import 'services/http_read_aloud_service.dart'; // HTTP朗读服务
+import 'models/read_aloud.dart'; // 朗读服务
+import 'models/audio_play.dart'; // 音频播放
+import 'models/read_book.dart'; // 阅读器核心
+import 'data/app_database.dart'; // 数据库
+import 'constants/status.dart'; // 状态常量
+import 'utils/chinese_utils.dart'; // 中文工具类（简繁转换）
+// RuleBigDataHelp - 规则大数据帮助
+
+void main() async {
+  // 确保Flutter绑定初始化
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // 初始化video_player_media_kit（必须在其他操作之前）
+  VideoPlayerMediaKit.ensureInitialized(
+    android: true,
+    iOS: true,
+    windows: true,
+  );
+
+  // 配置 pdfrx 缓存目录（Windows/Linux/macOS 必需）
+  final cacheDir = await getTemporaryDirectory();
+  Pdfrx.getCacheDirectory = () async => cacheDir.path;
+
+  // 初始化配置管理
+  await AppConfig.instance.init();
+
+  // 初始化书源校验配置（从缓存加载）
+  await CheckSource.init();
+
+  // 初始化书籍封面管理（从缓存加载）
+  await BookCover.init();
+
+  // 初始化图片提供者（缓存管理）
+  ImageProviderManager.init();
+
+  // 初始化共享 JS 作用域
+  await SharedJsScope.init();
+
+  // 启动时清理临时目录（异步执行，不阻塞启动）
+  _cleanupTempDirsOnStartup();
+
+  // 异步执行初始化任务（对应原项目 App.kt 的 Coroutine.async）
+  _initAsyncTasks();
+
+  // 初始化 MediaButtonReceiver 回调注入
+  _initMediaButtonCallbacks();
+
+  // 初始化音频服务（支持物理媒体按钮和系统通知栏）
+  // 对应原项目 BaseReadAloudService.initMediaSession()
+  await _initAudioService();
+
+  runApp(
+    ProviderScope(
+      observers: [
+        // 添加 Talker Riverpod 日志观察者（跨平台彩色日志）
+        TalkerRiverpodObserver(
+          talker: CrashHandler().talker,
+          settings: const TalkerRiverpodLoggerSettings(
+            printProviderAdded: true, // 打印 Provider 添加
+            printProviderUpdated: true, // 打印 Provider 更新
+            printProviderDisposed: true, // 打印 Provider 销毁
+            printProviderFailed: true, // 打印 Provider 失败
+          ),
+        ),
+      ],
+      child: const LegadoApp(),
+    ),
+  );
+}
+
+/// 初始化 MediaButtonReceiver 回调注入
+void _initMediaButtonCallbacks() {
+  // TODO：这里使用全局 ProviderContainer 来访问 provider
+  // 在实际应用中，应该通过 WidgetRef 或 ConsumerWidget 来访问
+  final container = ProviderContainer();
+
+  // ==================== ReadAloud 回调 ====================
+
+  MediaButtonReceiver.onReadAloudPause = () async {
+    await container.read(readAloudProvider.notifier).pause();
+  };
+
+  MediaButtonReceiver.onReadAloudResume = () async {
+    await container.read(readAloudProvider.notifier).resume();
+  };
+
+  MediaButtonReceiver.onReadAloudPrevParagraph = () async {
+    await container.read(readAloudProvider.notifier).prevParagraph();
+  };
+
+  MediaButtonReceiver.onReadAloudNextParagraph = () async {
+    await container.read(readAloudProvider.notifier).nextParagraph();
+  };
+
+  MediaButtonReceiver.onReadAloudUpReadAloudClass = () async {
+    await container.read(readAloudProvider.notifier).upReadAloudClass();
+  };
+
+  // ==================== AudioPlay 回调 ====================
+
+  MediaButtonReceiver.onAudioPlayPause = () async {
+    await container.read(audioPlayProvider.notifier).pause();
+  };
+
+  MediaButtonReceiver.onAudioPlayResume = () async {
+    await container.read(audioPlayProvider.notifier).play();
+  };
+
+  // ==================== ReadBook 回调 ====================
+
+  MediaButtonReceiver.onReadBookMoveToPrevChapter = (showToast) async {
+    await container
+        .read(readBookProvider.notifier)
+        .moveToPrevChapter(showToast);
+  };
+
+  MediaButtonReceiver.onReadBookMoveToNextChapter = (showToast) async {
+    await container
+        .read(readBookProvider.notifier)
+        .moveToNextChapter(showToast);
+  };
+
+  MediaButtonReceiver.onReadBookReadAloud = () async {
+    await container.read(readBookProvider.notifier).readAloud();
+  };
+
+  MediaButtonReceiver.onReadBookResetData = (book) async {
+    await container.read(readBookProvider.notifier).resetData(book);
+  };
+
+  MediaButtonReceiver.onReadBookClearTextChapter = () async {
+    container.read(readBookProvider.notifier).clearTextChapter();
+  };
+
+  MediaButtonReceiver.onReadBookLoadContent = (reloadChapter, callback) async {
+    await container
+        .read(readBookProvider.notifier)
+        .loadContent(reloadChapter, callback);
+  };
+
+  // ==================== BookDao 回调 ====================
+
+  MediaButtonReceiver.onGetLastReadBook = () async {
+    return await appDb.bookDao.getLastReadBook();
+  };
+
+  // ==================== 状态检查回调 ====================
+
+  MediaButtonReceiver.isReadAloudRunning = () {
+    return container.read(readAloudProvider).isSpeaking;
+  };
+
+  MediaButtonReceiver.isAudioPlayRunning = () {
+    final state = container.read(audioPlayProvider);
+    return state.status != Status.stop;
+  };
+
+  MediaButtonReceiver.isReadAloudPlaying = () {
+    return container.read(readAloudProvider).isSpeaking;
+  };
+
+  MediaButtonReceiver.isAudioPlayPlaying = () {
+    return container.read(audioPlayProvider).status == Status.play;
+  };
+
+  MediaButtonReceiver.hasCurrentBook = () {
+    final state = container.read(readBookProvider);
+    return state.book != null;
+  };
+
+  // 设置 ReadBookNotifier 引用到 LegadoAudioHandler（用于 seek() 跳转）
+  final readBookNotifier = container.read(readBookProvider.notifier);
+  LegadoAudioHandler.setReadBookNotifier(readBookNotifier);
+
+  // 设置 ReadBookNotifier 引用到 HttpReadAloudService（用于预下载和加载下一章）
+  HttpReadAloudService.setReadBookNotifier(readBookNotifier);
+
+  print('MediaButtonReceiver 回调注入完成');
+  print('已将 ReadBookNotifier 注入到 LegadoAudioHandler');
+  print('已将 ReadBookNotifier 注入到 HttpReadAloudService');
+}
+
+/// 初始化音频服务（对应原项目 BaseReadAloudService.initMediaSession）
+///
+/// 功能：
+/// 1. 注册系统媒体按钮监听（耳机按键、锁屏控件等）
+/// 2. 显示系统通知栏控件（播放/暂停、上一曲/下一曲）
+/// 3. 支持后台音频播放
+Future<void> _initAudioService() async {
+  try {
+    print('正在初始化音频服务...');
+
+    // 初始化 LegadoAudioHandler
+    final audioHandler = await LegadoAudioHandler.init();
+
+    print('音频服务初始化成功');
+    print('  - 支持物理媒体按钮（耳机按键、蓝牙设备等）');
+    print('  - 支持系统通知栏控件');
+    print('  - 支持后台音频播放');
+
+    // 设置全局 audioHandler 引用
+    ReadBookNotifier.setAudioHandler(audioHandler);
+    AudioPlayNotifier.setAudioHandler(audioHandler);
+
+    print('已将 audioHandler 注入到 ReadBookNotifier 和 AudioPlayNotifier');
+
+    // TODO：通知更新不在初始化时调用，而是在实际播放时由以下模块调用：
+    //
+    // 1. ReadBookNotifier（朗读服务）:
+    //    - 在 loadChapterContent() 成功后调用
+    //    - 在状态变化（播放/暂停）时调用
+    //    - 示例：
+    //      audioHandler.updateReadAloudNotification(
+    //        bookName: state.book!.name,
+    //        chapterTitle: state.chapterList[state.durChapterIndex].title,
+    //        isPlaying: true,
+    //      );
+    //
+    // 2. AudioPlayNotifier（音频播放）:
+    //    - 在 play() 成功后调用
+    //    - 在状态变化（播放/暂停/进度更新）时调用
+    //    - 示例：
+    //      audioHandler.updateAudioPlayNotification(
+    //        bookName: state.book!.name,
+    //        audioTitle: state.chapter?.title ?? '',
+    //        isPlaying: true,
+    //        position: Duration(seconds: state.position),
+    //        duration: Duration(milliseconds: state.duration),
+    //      );
+    //
+    // 详见文档：AUDIO_SERVICE_USAGE_GUIDE.md
+  } catch (e) {
+    print('音频服务初始化失败: $e');
+    // 音频服务初始化失败不影响应用启动，继续运行
+  }
+}
+
+/// 异步初始化任务（对应原项目 App.kt 的 onCreate 中的 Coroutine.async）
+void _initAsyncTasks() {
+  Future.microtask(() async {
+    try {
+      print('开始异步初始化任务...');
+
+      // 异步初始化任务（对应原项目 App.kt Line 81-120）
+      // 注意：以下任务为非阻塞后台任务，不影响应用启动
+
+      // 1. LogUtils.init() - 日志系统初始化（Flutter 中使用 developer.log，无需特殊初始化）
+      // 2. Cronet.preDownload() - 预下载 Cronet so（Android 特定，Flutter 使用 Dio）
+      // 3. createNotificationChannels() - 创建通知渠道（Android 特定）
+
+      // 4. DefaultData.upVersion() - 版本升级数据处理 ✅ 已实现
+      await DefaultData.upVersion();
+
+      // 5. RuleBigDataHelp.initDirs() - 初始化规则大数据目录 ✅ 已实现
+      await RuleBigDataHelp.initDirs();
+
+      // 6. RuleBigDataHelp.clearInvalid() - 清除无效规则数据 ✅ 已实现
+      await RuleBigDataHelp.clearInvalid();
+
+      // 7. BookCover.toString() - 初始化封面（可选优化，非核心）
+      // 对应原项目 App.kt Line 100: BookCover.toString()
+      // BookCover.init() 已在启动时调用（Line 46），此处无需重复调用
+
+      // 8. appDb.cacheDao.clearDeadline() - 清除过期缓存（对应原项目 App.kt Line 102）
+      await appDb.cacheDao.clearDeadline(DateTime.now().millisecondsSinceEpoch);
+
+      // 9. BookHelp.clearInvalidCache() - 清除无效书籍缓存（对应原项目 App.kt Line 108）
+      await BookHelp.clearInvalidCache();
+
+      // 10. Backup.clearCache() - 清除备份缓存（对应原项目 App.kt Line 109）
+      await Backup.clearCache();
+
+      // 11. ReadBookConfig.clearBgAndCache() - 清除阅读配置缓存（对应原项目 App.kt Line 110）
+      await ReadBookConfig.clearBgAndCache();
+
+      // 12. ThemeConfig.clearBg() - 清除主题背景（对应原项目 App.kt Line 111）
+      await ThemeConfig.clearBg();
+
+      // 13. ChineseUtils.preLoad() - 预加载简繁转换引擎（对应原项目 App.kt Line 113-120）
+      final converterType = AppConfig.instance.chineseConverterType;
+      if (converterType == 1) {
+        ChineseUtils.fixT2sDict();
+        await ChineseUtils.preLoad(true, [TransType.TRADITIONAL_TO_SIMPLE]);
+      } else if (converterType == 2) {
+        await ChineseUtils.preLoad(true, [TransType.SIMPLE_TO_TRADITIONAL]);
+      }
+
+      // 14. SourceHelp.adjustSortNumber() - 调整书源排序序号（对应原项目 App.kt Line 122）
+      await SourceHelp.adjustSortNumber();
+
+      // 15. AppWebDav.downloadAllBookProgress() - 同步阅读记录（如果启用）（对应原项目 App.kt Line 124-126）
+      if (AppConfig.instance.syncBookProgress) {
+        await AppWebDav.downloadAllBookProgress();
+      }
+
+      print('异步初始化任务完成');
+    } catch (e) {
+      print('异步初始化任务失败: $e');
+    }
+  });
+}
+
+/// 启动时清理临时目录
+void _cleanupTempDirsOnStartup() {
+  // 使用 Future.microtask 确保不阻塞应用启动
+  Future.microtask(() async {
+    try {
+      // 创建 LocalBookNotifier 实例
+      final localBook = LocalBookNotifier();
+
+      // 获取统计信息
+      final stats = await localBook.getTempDirStats();
+      print('临时目录统计:');
+      print('  - 总数: ${stats['totalCount']}');
+      print('  - 空目录: ${stats['emptyCount']}');
+      print('  - 超过24小时: ${stats['oldCount']}');
+      print('  - 总大小: ${stats['totalSizeMB']} MB');
+
+      // 执行清理（只清理过期和空目录）
+      if (stats['totalCount'] > 0) {
+        await localBook.cleanupTempDirs();
+      }
+    } catch (e) {
+      print('启动时清理临时目录失败: $e');
+    }
+  });
+}
+
+class LegadoApp extends StatelessWidget {
+  const LegadoApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // 使用 go_router 配置路由
+    return MaterialApp.router(
+      title: '开源阅读',
+      debugShowCheckedModeBanner: false,
+      routerConfig: appRouter,
+      theme: ThemeAdapter.lightTheme,
+      darkTheme: ThemeAdapter.darkTheme,
+      themeMode: ThemeAdapter.themeMode,
+      // 国际化配置
+      localizationsDelegates: AppLocalizationsConfig.localizationsDelegates,
+      supportedLocales: AppLocalizationsConfig.supportedLocales,
+      locale: AppLocalizationsConfig.defaultLocale,
+    );
+  }
+}

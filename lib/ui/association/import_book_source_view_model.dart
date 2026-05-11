@@ -1,0 +1,381 @@
+/// 导入书源 Notifier - 对应原项目 ImportBookSourceViewModel
+///
+/// 功能：
+/// - 从 JSON/URL 导入书源
+/// - 对比现有书源（新增/更新）
+/// - 批量选择/取消选择
+/// - 导入到数据库
+library;
+
+import 'package:flutter_riverpod/legacy.dart';
+import '../../data/app_database.dart';
+import '../../data/entities/book_source.dart';
+import '../../data/entities/book_source_part.dart';
+import '../../utils/json_utils.dart';
+import '../../helpers/config/app_config.dart';
+import 'association_import_helper.dart';
+
+/// 书源状态
+enum SourceStatus {
+  newSource, // 新书源
+  updateSource, // 需要更新
+  unchanged, // 无变化
+}
+
+/// 书源项（包含选择状态）
+class BookSourceAdapter {
+  final BookSource source;
+  final BookSourcePart? existingSource;
+  final SourceStatus status;
+  bool isSelected;
+
+  BookSourceAdapter({
+    required this.source,
+    this.existingSource,
+    required this.status,
+    this.isSelected = true,
+  });
+
+  bool get isNew => status == SourceStatus.newSource;
+  bool get isUpdate => status == SourceStatus.updateSource;
+}
+
+/// 导入书源状态
+class ImportBookSourceState {
+  final List<BookSourceAdapter> sources;
+  final String? error;
+  final bool isLoading;
+  final int successCount;
+
+  const ImportBookSourceState({
+    this.sources = const [],
+    this.error,
+    this.isLoading = false,
+    this.successCount = 0,
+  });
+
+  ImportBookSourceState copyWith({
+    List<BookSourceAdapter>? sources,
+    String? error,
+    bool? isLoading,
+    int? successCount,
+  }) {
+    return ImportBookSourceState(
+      sources: sources ?? this.sources,
+      error: error,
+      isLoading: isLoading ?? this.isLoading,
+      successCount: successCount ?? this.successCount,
+    );
+  }
+
+  /// 是否全选
+  bool get isSelectAll {
+    return sources.every((item) => item.isSelected);
+  }
+
+  /// 是否全选新书源
+  bool get isSelectAllNew {
+    return sources.where((item) => item.isNew).every((item) => item.isSelected);
+  }
+
+  /// 是否全选需更新的书源
+  bool get isSelectAllUpdate {
+    return sources
+        .where((item) => item.isUpdate)
+        .every((item) => item.isSelected);
+  }
+
+  /// 选中数量
+  int get selectCount {
+    return sources.where((item) => item.isSelected).length;
+  }
+}
+
+/// 导入书源 Notifier
+class ImportBookSourceViewModel extends StateNotifier<ImportBookSourceState> {
+  ImportBookSourceViewModel() : super(const ImportBookSourceState());
+
+  String? groupName;
+  bool isAddGroup = false;
+
+  /// 导入书源（从 JSON 字符串/URL/URI）
+  ///
+  /// 对应原项目: ImportBookSourceViewModel.importSource() L131-187
+  Future<void> importSource(String text) async {
+    state = state.copyWith(isLoading: true);
+
+    try {
+      final trimmedText = text.trim();
+
+      // 判断输入类型并处理
+      String jsonText;
+      if (AssociationImportHelper.isAbsUrl(trimmedText)) {
+        // URL 导入
+        jsonText = await AssociationImportHelper.importFromUrl(trimmedText);
+      } else if (AssociationImportHelper.isUri(trimmedText)) {
+        // URI/文件导入
+        jsonText = await AssociationImportHelper.importFromUri(trimmedText);
+      } else {
+        // 直接 JSON 字符串
+        jsonText = trimmedText;
+      }
+
+      // 解析 JSON
+      final sources = await _parseJsonToSources(jsonText);
+
+      if (sources.isEmpty) {
+        state = state.copyWith(isLoading: false, error: '未找到有效书源');
+        return;
+      }
+
+      // 对比现有书源
+      await _comparisonSource(sources);
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: '导入失败: $e');
+    }
+  }
+
+  /// 解析 JSON 为书源列表
+  ///
+  /// 对应原项目: ImportBookSourceViewModel.importSource() L131-187
+  Future<List<BookSource>> _parseJsonToSources(String jsonText) async {
+    try {
+      // 尝试解析为数组
+      final sources = JsonUtils.fromJsonList<BookSource>(
+        jsonText,
+        (json) => BookSource.fromJson(json),
+      );
+
+      if (sources != null && sources.isNotEmpty) {
+        // 验证书源有效性
+        final validSources = sources
+            .where((s) => s.bookSourceUrl.isNotEmpty)
+            .toList();
+        if (validSources.isEmpty) {
+          throw Exception('不是书源');
+        }
+        return validSources;
+      }
+
+      // 尝试解析为单个对象
+      final singleSource = JsonUtils.fromJson<BookSource>(
+        jsonText,
+        (json) => BookSource.fromJson(json),
+      );
+
+      if (singleSource != null && singleSource.bookSourceUrl.isNotEmpty) {
+        return [singleSource];
+      }
+
+      throw Exception('不是书源');
+    } catch (e) {
+      throw Exception('解析失败: $e');
+    }
+  }
+
+  /// 对比现有书源
+  ///
+  /// 对应原项目: ImportBookSourceViewModel.comparisonSource() L208-219
+  Future<void> _comparisonSource(List<BookSource> newSources) async {
+    final items = <BookSourceAdapter>[];
+
+    for (final source in newSources) {
+      // 使用 appDb.bookSourceDao 符合 DAO 规范
+      final existing = await appDb.bookSourceDao.getBookSourcePart(
+        source.bookSourceUrl,
+      );
+
+      SourceStatus status;
+      if (existing == null) {
+        status = SourceStatus.newSource;
+      } else if (existing.lastUpdateTime < source.lastUpdateTime) {
+        status = SourceStatus.updateSource;
+      } else {
+        status = SourceStatus.unchanged;
+      }
+
+      items.add(
+        BookSourceAdapter(
+          source: source,
+          existingSource: existing,
+          status: status,
+          isSelected: status != SourceStatus.unchanged, // 默认选中新增和更新的
+        ),
+      );
+    }
+
+    state = state.copyWith(
+      isLoading: false,
+      sources: items,
+      successCount: items.length,
+    );
+  }
+
+  /// 切换选择状态
+  void toggleSelect(int index) {
+    if (index < 0 || index >= state.sources.length) return;
+
+    final sources = List<BookSourceAdapter>.from(state.sources);
+    sources[index] = BookSourceAdapter(
+      source: sources[index].source,
+      existingSource: sources[index].existingSource,
+      status: sources[index].status,
+      isSelected: !sources[index].isSelected,
+    );
+
+    state = state.copyWith(sources: sources);
+  }
+
+  /// 全选/取消全选
+  void toggleSelectAll() {
+    final selectAll = !state.isSelectAll;
+
+    final sources = state.sources.map((item) {
+      return BookSourceAdapter(
+        source: item.source,
+        existingSource: item.existingSource,
+        status: item.status,
+        isSelected: selectAll,
+      );
+    }).toList();
+
+    state = state.copyWith(sources: sources);
+  }
+
+  /// 全选/取消全选新书源
+  void toggleSelectAllNew() {
+    final selectAll = !state.isSelectAllNew;
+
+    final sources = state.sources.map((item) {
+      if (item.isNew) {
+        return BookSourceAdapter(
+          source: item.source,
+          existingSource: item.existingSource,
+          status: item.status,
+          isSelected: selectAll,
+        );
+      }
+      return item;
+    }).toList();
+
+    state = state.copyWith(sources: sources);
+  }
+
+  /// 全选/取消全选需更新的书源
+  void toggleSelectAllUpdate() {
+    final selectAll = !state.isSelectAllUpdate;
+
+    final sources = state.sources.map((item) {
+      if (item.isUpdate) {
+        return BookSourceAdapter(
+          source: item.source,
+          existingSource: item.existingSource,
+          status: item.status,
+          isSelected: selectAll,
+        );
+      }
+      return item;
+    }).toList();
+
+    state = state.copyWith(sources: sources);
+  }
+
+  /// 更新指定索引的书源（用于编辑功能）
+  ///
+  /// 对应原项目: ImportBookSourceDialog.onCodeSave() L184-190
+  void updateSource(int index, BookSource newSource) {
+    if (index < 0 || index >= state.sources.length) return;
+
+    final sources = List<BookSourceAdapter>.from(state.sources);
+    final oldAdapter = sources[index];
+
+    // 创建新的 BookSourceAdapter，保持选择状态和现有源信息
+    sources[index] = BookSourceAdapter(
+      source: newSource,
+      existingSource: oldAdapter.existingSource,
+      status: oldAdapter.status,
+      isSelected: oldAdapter.isSelected,
+    );
+
+    state = state.copyWith(sources: sources);
+  }
+
+  /// 导入选中的书源到数据库
+  ///
+  /// 对应原项目: ImportBookSourceViewModel.importSelect() L85-129
+  Future<void> importSelected() async {
+    final selectedSources = <BookSource>[];
+
+    for (final item in state.sources) {
+      if (item.isSelected) {
+        // 复制书源以避免修改原始数据
+        final source = item.source.copyWith();
+
+        // 应用保持选项（如果存在现有书源）
+        if (item.existingSource != null) {
+          final existing = item.existingSource!;
+
+          // 从 AppConfig 读取保持选项配置
+          final keepName = AppConfig.instance.importKeepName;
+          final keepGroup = AppConfig.instance.importKeepGroup;
+          final keepEnable = AppConfig.instance.importKeepEnable;
+
+          if (keepName) {
+            source.bookSourceName = existing.bookSourceName;
+          }
+          if (keepGroup) {
+            source.bookSourceGroup = existing.bookSourceGroup;
+          }
+          if (keepEnable) {
+            source.enabled = existing.enabled;
+            source.enabledExplore = existing.enabledExplore;
+          }
+          source.customOrder = existing.customOrder;
+        }
+
+        // 应用分组配置
+        if (groupName != null && groupName!.isNotEmpty) {
+          if (isAddGroup) {
+            // 添加到现有分组
+            final groups = <String>{};
+            if (source.bookSourceGroup != null &&
+                source.bookSourceGroup!.isNotEmpty) {
+              groups.addAll(source.bookSourceGroup!.split(','));
+            }
+            groups.add(groupName!);
+            source.bookSourceGroup = groups.join(',');
+          } else {
+            // 替换为新的分组
+            source.bookSourceGroup = groupName;
+          }
+        }
+
+        selectedSources.add(source);
+      }
+    }
+
+    if (selectedSources.isEmpty) {
+      state = state.copyWith(error: '没有选中的书源');
+      return;
+    }
+
+    try {
+      // 批量插入数据库（循环插入）
+      for (final source in selectedSources) {
+        await appDb.bookSourceDao.insert(source);
+      }
+
+      state = state.copyWith(error: null, successCount: selectedSources.length);
+    } catch (e) {
+      state = state.copyWith(error: '导入失败: $e');
+    }
+  }
+}
+
+/// ImportBookSource Provider
+final importBookSourceProvider =
+    StateNotifierProvider<ImportBookSourceViewModel, ImportBookSourceState>((
+      ref,
+    ) {
+      return ImportBookSourceViewModel();
+    });

@@ -1,0 +1,413 @@
+/// 文件关联 Screen - 对应原项目 FileAssociationActivity.kt (220行)
+///
+/// 功能：
+/// - 文件关联处理
+/// - 权限请求
+/// - 书籍导入（需要选择保存目录）
+/// - 各种导入对话框的显示
+/// - 在线导入跳转
+library;
+
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:path_provider/path_provider.dart';
+import '../../constants/prefer_key.dart';
+import '../../helpers/config/app_config.dart';
+import '../../models/local_book/local_book.dart';
+import 'association.dart';
+
+/// 文件关联 Screen
+class FileAssociationActivity extends ConsumerStatefulWidget {
+  /// 文件路径或 URL
+  final String filePath;
+
+  const FileAssociationActivity({super.key, required this.filePath});
+
+  @override
+  ConsumerState<FileAssociationActivity> createState() =>
+      _FileAssociationActivityState();
+}
+
+class _FileAssociationActivityState
+    extends ConsumerState<FileAssociationActivity> {
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    // 初始化时处理文件
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _handleFileAssociation();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 监听 importData 状态变化，显示对应的导入对话框
+    ref.listen(fileAssociationProvider, (previous, next) {
+      if (next.importData != null && next.importData != previous?.importData) {
+        final entry = next.importData!.entries.first;
+        final type = entry.key;
+        final json = entry.value;
+
+        // 根据类型显示对应的对话框
+        _showImportDialog(type, json);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('文件关联')),
+      body: Center(
+        child: _isLoading
+            ? const Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('正在处理文件...'),
+                ],
+              )
+            : Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.error_outline, size: 64, color: Colors.red),
+                  const SizedBox(height: 16),
+                  Text(
+                    _errorMessage ?? '未知错误',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 16),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('返回'),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  /// 处理文件关联
+  ///
+  /// 对应原项目: FileAssociationActivity.onActivityCreated() L62-129
+  Future<void> _handleFileAssociation() async {
+    try {
+      final notifier = ref.read(fileAssociationProvider.notifier);
+
+      // 判断是本地文件还是在线 URL
+      if (widget.filePath.startsWith('http://') ||
+          widget.filePath.startsWith('https://')) {
+        // 在线导入
+        await _handleOnlineImport(widget.filePath);
+      } else {
+        // 本地文件
+        await _handleLocalFile(widget.filePath);
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = '无法打开文件\n$e';
+      });
+    }
+  }
+
+  /// 处理在线导入
+  Future<void> _handleOnlineImport(String url) async {
+    if (!mounted) return;
+
+    // 跳转到 OnLineImportScreen
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (context) => OnLineImportActivity(url: url)),
+    );
+  }
+
+  /// 处理本地文件
+  ///
+  /// 对应原项目: FileAssociationViewModel.dispatchIntent() L19-43
+  Future<void> _handleLocalFile(String filePath) async {
+    try {
+      final notifier = ref.read(fileAssociationProvider.notifier);
+      await notifier.dispatchIntent(filePath);
+
+      // 根据文件类型处理
+      final file = File(filePath);
+      final fileName = file.path.split('/').last;
+
+      if (await _isJsonFile(file)) {
+        // JSON 文件，尝试导入
+        await _importJsonFile(filePath);
+      } else if (_isBookFile(fileName)) {
+        // 书籍文件，导入到书架
+        await _importBookFile(filePath);
+      } else {
+        // 不支持的文件类型
+        if (!mounted) return;
+
+        setState(() {
+          _isLoading = false;
+          _errorMessage = '不支持的文件类型: $fileName';
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = '处理文件失败\n$e';
+      });
+    }
+  }
+
+  /// 判断文件是否为 JSON
+  Future<bool> _isJsonFile(File file) async {
+    try {
+      if (!await file.exists()) return false;
+
+      final content = await file.readAsString();
+      return content.trim().startsWith('{') || content.trim().startsWith('[');
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// 判断是否为书籍文件
+  bool _isBookFile(String fileName) {
+    // 支持的书籍文件扩展名（对齐原项目 AppPattern.bookFileRegex）
+    final bookExtensions = [
+      '.epub',
+      '.pdf',
+      '.txt',
+      '.mobi',
+      '.umd',
+      '.azw3',
+      '.azw',
+      '.fb2',
+      '.html',
+      '.htm',
+      '.xml',
+      '.xhtml',
+      '.mht',
+      '.mhtml',
+    ];
+    return bookExtensions.any((ext) => fileName.toLowerCase().endsWith(ext));
+  }
+
+  /// 导入 JSON 文件
+  Future<void> _importJsonFile(String filePath) async {
+    try {
+      final notifier = ref.read(fileAssociationProvider.notifier);
+      await notifier.importJson(Uri.parse(filePath));
+
+      if (!mounted) return;
+
+      // importJson 会触发 onImportSuccess，进而设置 importData 状态
+      // didChangeDependencies 中的监听器会自动显示对应的导入对话框
+      setState(() {
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = '导入 JSON 失败\n$e';
+      });
+    }
+  }
+
+  /// 导入书籍文件
+  Future<void> _importBookFile(String filePath) async {
+    try {
+      // 1. 检查是否已设置默认书籍目录（对应原项目 Line 134-145）
+      final defaultBookTreeUri = AppConfig.instance.prefs.getString(
+        PreferKey.defaultBookTreeUri,
+      );
+
+      if (defaultBookTreeUri == null || defaultBookTreeUri.isEmpty) {
+        // 2. 如果没有，使用系统默认目录（对应原项目 Line 134-145）
+        // 跨平台实现：使用 path_provider 获取应用文档目录
+        final appDocDir = await getApplicationDocumentsDirectory();
+        final defaultDir = appDocDir.path;
+
+        // 保存默认目录配置
+        AppConfig.instance.prefs.setString(
+          PreferKey.defaultBookTreeUri,
+          defaultDir,
+        );
+      }
+
+      // 3. 调用 LocalBookUtils.importFile 导入书籍（对应原项目 Line 153, 177, 195）
+      final book = await LocalBookUtils.importFile(filePath);
+
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+      });
+
+      // 4. 跳转到书籍详情页（对应原项目 Line 93-94）
+      // 使用 go_router 导航到书籍详情页
+      if (!mounted) return;
+
+      // 显示成功提示
+      _showSuccessDialog('成功', '书籍已导入\n${book.name}');
+
+      // 延迟关闭对话框并跳转到书籍详情页
+      await Future.delayed(const Duration(seconds: 2));
+      if (mounted) {
+        // 先关闭当前对话框
+        Navigator.of(context).pop();
+        // 再关闭 FileAssociationActivity
+        Navigator.of(context).pop();
+        // 跳转到书籍详情页
+        context.push('/book/${Uri.encodeComponent(book.bookUrl)}');
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = '导入书籍失败\n$e';
+      });
+    }
+  }
+
+  /// 显示成功对话框
+  void _showSuccessDialog(String title, String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).pop();
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示信息对话框
+  void _showInfoDialog(String title, String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).pop();
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示导入对话框
+  ///
+  /// 对应原项目: FileAssociationActivity.successLive L73-82
+  void _showImportDialog(String type, String json) {
+    Widget dialog;
+
+    switch (type) {
+      case 'bookSource':
+        dialog = ImportBookSourceDialog(source: json);
+        break;
+      case 'rssSource':
+        dialog = ImportRssSourceDialog(source: json);
+        break;
+      case 'replaceRule':
+        dialog = ImportReplaceRuleDialog(source: json);
+        break;
+      case 'theme':
+        dialog = ImportThemeDialog(source: json);
+        break;
+      case 'dictRule':
+        dialog = ImportDictRuleDialog(source: json);
+        break;
+      case 'txtRule':
+        dialog = ImportTxtTocRuleDialog(source: json);
+        break;
+      case 'httpTts':
+        dialog = ImportHttpTtsDialog(source: json);
+        break;
+      default:
+        // 不支持的类型，显示错误提示
+        _showErrorDialog('错误', '不支持的导入类型: $type');
+        return;
+    }
+
+    // 显示对话框
+    showDialog(context: context, builder: (_) => dialog).then((_) {
+      // 对话框关闭后，清空 importData 状态
+      ref.read(fileAssociationProvider.notifier).clearImportData();
+    });
+  }
+
+  /// 显示错误对话框
+  void _showErrorDialog(String title, String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).pop();
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示目录选择对话框
+  ///
+  /// 对应原项目: FileAssociationActivity.localBookTreeSelect L41-52
+  Future<bool> _showDirectorySelectionDialog() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('选择书籍文件夹'),
+        content: const Text(
+          '请选择一个文件夹用于保存导入的书籍文件。\n\n'
+          '注意：跨平台版本暂不支持自定义目录选择，将使用系统默认目录。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('继续'),
+          ),
+        ],
+      ),
+    );
+
+    return result ?? false;
+  }
+}

@@ -1,0 +1,204 @@
+/// 规则订阅主页面 - 对应原项目的 RuleSubActivity.kt
+library;
+
+import 'package:flutter/material.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/rule_sub.dart';
+import 'package:legado_flutter/ui/rss/subscription/rule_sub_adapter.dart';
+
+/// 规则订阅主页面
+class RuleSubActivity extends StatefulWidget {
+  const RuleSubActivity({super.key});
+
+  @override
+  State<RuleSubActivity> createState() => _RuleSubActivityState();
+}
+
+class _RuleSubActivityState extends State<RuleSubActivity>
+    implements RuleSubCallback {
+  List<RuleSub> subscriptions = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  /// 加载数据
+  Future<void> _loadData() async {
+    final subs = await appDb.ruleSubDao.all;
+    if (!mounted) return;
+
+    setState(() {
+      subscriptions = subs;
+    });
+  }
+
+  /// 显示编辑对话框
+  Future<void> _showEditDialog([RuleSub? ruleSub]) async {
+    final nameController = TextEditingController(text: ruleSub?.name ?? '');
+    final urlController = TextEditingController(text: ruleSub?.url ?? '');
+    int selectedType = ruleSub?.type ?? 0;
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(ruleSub == null ? '添加规则订阅' : '编辑规则订阅'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 类型选择
+            DropdownButtonFormField<int>(
+              initialValue: selectedType,
+              decoration: const InputDecoration(labelText: '类型'),
+              items: const [
+                DropdownMenuItem(value: 0, child: Text('书源')),
+                DropdownMenuItem(value: 1, child: Text('RSS源')),
+                DropdownMenuItem(value: 2, child: Text('替换规则')),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  selectedType = value;
+                }
+              },
+            ),
+            const SizedBox(height: 8),
+            // 名称输入
+            TextField(
+              controller: nameController,
+              decoration: const InputDecoration(labelText: '名称'),
+            ),
+            const SizedBox(height: 8),
+            // URL输入
+            TextField(
+              controller: urlController,
+              decoration: const InputDecoration(labelText: 'URL'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop({
+                'type': selectedType,
+                'name': nameController.text,
+                'url': urlController.text,
+              });
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == null || !mounted) return;
+
+    final newRuleSub = ruleSub ?? RuleSub();
+    newRuleSub.type = result['type'] as int;
+    newRuleSub.name = result['name'] as String;
+    newRuleSub.url = result['url'] as String;
+
+    // 检查URL是否已存在
+    final existing = await appDb.ruleSubDao.findByUrl(newRuleSub.url);
+    if (existing != null && existing.id != newRuleSub.id) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('URL已存在 (${existing.name})')));
+      return;
+    }
+
+    // 保存
+    if (ruleSub == null) {
+      final maxOrder = await appDb.ruleSubDao.maxOrder;
+      newRuleSub.customOrder = (maxOrder ?? 0) + 1;
+    }
+    await appDb.ruleSubDao.insert(newRuleSub);
+
+    if (!mounted) return;
+    _loadData();
+  }
+
+  /// 打开订阅（导入）
+  void _openSubscription(RuleSub ruleSub) {
+    // TODO: 实现导入功能
+    // 根据类型显示不同的导入对话框
+    switch (ruleSub.type) {
+      case 0:
+        // ImportBookSourceDialog
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('TODO: 导入书源')));
+        break;
+      case 1:
+        // ImportRssSourceDialog
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('TODO: 导入RSS源')));
+        break;
+      case 2:
+        // ImportReplaceRuleDialog
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('TODO: 导入替换规则')));
+        break;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('规则订阅'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: () => _showEditDialog(),
+            tooltip: '添加',
+          ),
+        ],
+      ),
+      body: RuleSubAdapter(subscriptions: subscriptions, callback: this),
+    );
+  }
+
+  // RuleSubCallback 接口实现
+
+  @override
+  void openSubscription(RuleSub ruleSub) {
+    _openSubscription(ruleSub);
+  }
+
+  @override
+  void editSubscription(RuleSub ruleSub) {
+    _showEditDialog(ruleSub);
+  }
+
+  @override
+  Future<void> delSubscription(RuleSub ruleSub) async {
+    await appDb.ruleSubDao.delete(ruleSub);
+    if (!mounted) return;
+    _loadData();
+  }
+
+  @override
+  Future<void> updateSourceSub(List<RuleSub> ruleSubs) async {
+    await appDb.ruleSubDao.updateBatch(ruleSubs);
+    if (!mounted) return;
+    _loadData();
+  }
+
+  @override
+  Future<void> upOrder() async {
+    for (var i = 0; i < subscriptions.length; i++) {
+      subscriptions[i].customOrder = i + 1;
+    }
+    await appDb.ruleSubDao.updateBatch(subscriptions);
+    if (!mounted) return;
+    _loadData();
+  }
+}

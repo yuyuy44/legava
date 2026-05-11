@@ -1,0 +1,68 @@
+/// 配置页面 - 对应原 Android 项目的 ConfigActivity.kt
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'config_tag.dart';
+import 'other_config_activity.dart';
+import 'theme_config_activity.dart';
+import 'backup_config_activity.dart';
+import 'cover_config_activity.dart';
+import 'welcome_config_activity.dart';
+
+/// 配置页面
+class ConfigActivity extends ConsumerStatefulWidget {
+  /// 配置标签
+  final String configTag;
+
+  const ConfigActivity({super.key, required this.configTag});
+
+  @override
+  ConsumerState<ConfigActivity> createState() => _ConfigActivityState();
+}
+
+class _ConfigActivityState extends ConsumerState<ConfigActivity> {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(_getTitle(widget.configTag))),
+      body: _buildConfigContent(widget.configTag),
+    );
+  }
+
+  /// 根据配置标签获取标题
+  String _getTitle(String configTag) {
+    switch (configTag) {
+      case ConfigTag.otherConfig:
+        return '其他设置';
+      case ConfigTag.themeConfig:
+        return '主题设置';
+      case ConfigTag.backupConfig:
+        return '备份设置';
+      case ConfigTag.coverConfig:
+        return '封面设置';
+      case ConfigTag.welcomeConfig:
+        return '启动页设置';
+      default:
+        return '配置';
+    }
+  }
+
+  /// 根据配置标签构建内容
+  Widget _buildConfigContent(String configTag) {
+    switch (configTag) {
+      case ConfigTag.otherConfig:
+        return const OtherConfigActivity();
+      case ConfigTag.themeConfig:
+        return const ThemeConfigActivity();
+      case ConfigTag.backupConfig:
+        return const BackupConfigActivity();
+      case ConfigTag.coverConfig:
+        return const CoverConfigActivity();
+      case ConfigTag.welcomeConfig:
+        return const WelcomeConfigActivity();
+      default:
+        return const Center(child: Text('未知的配置类型'));
+    }
+  }
+}

@@ -1,0 +1,259 @@
+/// PDF文件解析器 - 对应原 Android 项目的 model/localBook/PdfFile.kt
+///
+/// 使用 pdfrx 渲染PDF页面为图片（跨平台）
+///
+/// 注意：原项目不提取PDF元数据，仅从文件名推断书名
+library;
+
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:path/path.dart' as path;
+import 'package:pdfrx/pdfrx.dart'; // PDF渲染库（基于PDFium，跨平台）
+import 'package:image/image.dart' as img;
+import 'package:path_provider/path_provider.dart';
+import '../../data/entities/book.dart';
+import '../../data/entities/book_chapter.dart';
+import '../local_book/base_local_book_parse.dart';
+import '../../utils/md5_utils.dart';
+
+/// PDF文件解析器
+class PdfFile implements BaseLocalBookParse {
+  final Book _book;
+
+  /// PDF分页尺寸（与原项目PAGE_SIZE=10一致）
+  static const int pageSize = 10;
+
+  PdfFile(this._book);
+
+  /// 获取PDF文档（用于页面渲染）
+  Future<PdfDocument> _getPdfDocument() async {
+    final file = File(_book.bookUrl);
+    return await PdfDocument.openFile(file.path);
+  }
+
+  @override
+  Future<void> upBookInfo(Book book) async {
+    try {
+      // 更新封面（渲染第一页）
+      await _upBookCover(true);
+
+      // 如果书名为空，从文件名推断（与原项目完全一致）
+      // 原项目：book.name = book.originName.replace(".pdf", "")
+      if (book.name.isEmpty) {
+        book.name = path.basenameWithoutExtension(book.bookUrl);
+      }
+    } catch (e) {
+      print('更新PDF书籍信息失败: $e');
+      book.intro = '书籍导入异常'; // 与原项目一致
+    }
+  }
+
+  @override
+  Future<List<BookChapter>> getChapterList(Book book) async {
+    try {
+      // 直接使用 pdfrx 获取页数（跨平台）
+      final pdfDoc = await _getPdfDocument();
+      final chapters = <BookChapter>[];
+
+      final pageCount = pdfDoc.pages.length;
+      if (pageCount <= 0) {
+        pdfDoc.dispose();
+        return chapters;
+      }
+
+      // PDF按每10页分章（与原项目PAGE_SIZE=10一致）
+      final chapterCount = (pageCount / pageSize).ceil();
+
+      for (int i = 0; i < chapterCount; i++) {
+        final startPage = i * pageSize;
+        final endPage = ((i + 1) * pageSize).clamp(0, pageCount);
+
+        final chapter = BookChapter(
+          title: '分段_$i', // 与原项目一致
+          url: '$i', // 使用章节索引作为URL
+        );
+        chapters.add(chapter);
+      }
+
+      // 关闭文档
+      pdfDoc.dispose();
+
+      print('PDF章节列表解析成功: 共${chapters.length}章 ($pageCount页)');
+      return chapters;
+    } catch (e) {
+      print('解析PDF章节列表失败: $e');
+      return [];
+    }
+  }
+
+  @override
+  Future<String?> getContent(Book book, BookChapter chapter) async {
+    try {
+      // 从章节URL中获取章节索引
+      final chapterIndex = int.tryParse(chapter.url);
+      if (chapterIndex == null) {
+        return null;
+      }
+
+      // 直接使用 pdfrx 获取页数（跨平台）
+      final pdfDoc = await _getPdfDocument();
+      final pageCount = pdfDoc.pages.length;
+
+      // 计算该章节包含的页面范围
+      final startPage = chapterIndex * pageSize;
+      final endPage = ((chapterIndex + 1) * pageSize).clamp(0, pageCount);
+
+      // 生成HTML内容，包含所有页面的图片引用（与原项目一致）
+      final buffer = StringBuffer();
+      for (int pageIndex = startPage; pageIndex < endPage; pageIndex++) {
+        buffer.writeln('<img src="$pageIndex">');
+      }
+
+      // 关闭文档
+      pdfDoc.dispose();
+
+      return buffer.toString();
+    } catch (e) {
+      print('获取PDF章节内容失败: $e');
+      return null;
+    }
+  }
+
+  @override
+  Future<List<int>?> getImage(Book book, String href) async {
+    try {
+      // 从href中获取页面索引
+      final pageIndex = int.tryParse(href);
+      if (pageIndex == null) {
+        return null;
+      }
+
+      final pdfDoc = await _getPdfDocument();
+
+      if (pageIndex < 0 || pageIndex >= pdfDoc.pages.length) {
+        return null;
+      }
+
+      // 使用pdfrx渲染页面为图片（完全对齐原项目）
+      final page = pdfDoc.pages[pageIndex];
+
+      // 渲染页面为图片（2倍分辨率，提高清晰度）
+      final pageImage = await page.render(
+        width: (page.width * 2).toInt(),
+        height: (page.height * 2).toInt(),
+      );
+
+      if (pageImage == null) {
+        return null;
+      }
+
+      // 将原始像素数据转换为 JPEG
+      final image = img.Image.fromBytes(
+        width: pageImage.width,
+        height: pageImage.height,
+        bytes: pageImage.pixels.buffer,
+        order: img.ChannelOrder.rgba,
+      );
+
+      // 返回JPEG字节数据（质量90，与原项目一致）
+      final jpegBytes = Uint8List.fromList(img.encodeJpg(image, quality: 90));
+
+      // 关闭文档
+      pdfDoc.dispose();
+
+      return jpegBytes;
+    } catch (e) {
+      print('获取PDF图片失败: $e');
+      return null;
+    }
+  }
+
+  /// 更新书籍封面（完全对齐原项目）
+  Future<void> _upBookCover(bool isFirst) async {
+    try {
+      final pdfDoc = await _getPdfDocument();
+
+      // 获取封面路径
+      if (_book.coverUrl == null || _book.coverUrl!.isEmpty) {
+        _book.coverUrl = await _getCoverPath();
+      }
+
+      // 快速检查：如果封面已存在，直接返回
+      if (isFirst && File(_book.coverUrl!).existsSync()) {
+        return;
+      }
+
+      // 使用pdfrx渲染第一页为图片（与原项目一致）
+      if (pdfDoc.pages.isNotEmpty) {
+        final page = pdfDoc.pages[0]; // 第一页（索引从0开始）
+
+        // 渲染页面为图片（2倍分辨率）
+        final pageImage = await page.render(
+          width: (page.width * 2).toInt(),
+          height: (page.height * 2).toInt(),
+        );
+
+        if (pageImage != null) {
+          // 将原始像素数据转换为 JPEG
+          final image = img.Image.fromBytes(
+            width: pageImage.width,
+            height: pageImage.height,
+            bytes: pageImage.pixels.buffer,
+            order: img.ChannelOrder.rgba,
+          );
+
+          // 保存封面文件（JPEG质量90）
+          final coverFile = File(_book.coverUrl!);
+          await coverFile.writeAsBytes(
+            Uint8List.fromList(img.encodeJpg(image, quality: 90)),
+          );
+
+          print('PDF封面保存成功: ${_book.coverUrl}');
+        }
+      }
+
+      // 关闭文档
+      pdfDoc.dispose();
+    } catch (e) {
+      print('更新PDF封面失败: $e');
+    }
+  }
+
+  /// 获取封面文件路径（与原项目的 LocalBook.getCoverPath 一致）
+  Future<String> _getCoverPath() async {
+    final appDir = await getApplicationDocumentsDirectory();
+    final coversDir = Directory('${appDir.path}/covers');
+
+    // 创建目录（如果不存在）
+    if (!await coversDir.exists()) {
+      await coversDir.create(recursive: true);
+    }
+
+    // 使用 bookUrl 的 MD5 作为文件名
+    final fileName = '${MD5Utils.md5Encode(_book.bookUrl)}.jpg';
+    return '${coversDir.path}/$fileName';
+  }
+
+  /// 静态方法：解析章节列表
+  static Future<List<BookChapter>> parseChapterList(Book book) async {
+    final pdfFile = PdfFile(book);
+    return await pdfFile.getChapterList(book);
+  }
+
+  /// 静态方法：解析内容
+  static Future<String?> parseContent(Book book, BookChapter chapter) async {
+    final pdfFile = PdfFile(book);
+    return await pdfFile.getContent(book, chapter);
+  }
+
+  /// 静态方法：更新书籍信息
+  static Future<void> parseUpBookInfo(Book book) async {
+    final pdfFile = PdfFile(book);
+    await pdfFile.upBookInfo(book);
+  }
+
+  /// 静态方法：解析图片（暂不支持）
+  static Future<List<int>?> parseImage(Book book, String href) async {
+    return null;
+  }
+}

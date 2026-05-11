@@ -1,0 +1,1022 @@
+import 'package:json_annotation/json_annotation.dart';
+import 'package:flutter/foundation.dart'; // VoidCallback
+import 'package:legado_flutter/data/app_database.dart';
+import 'dart:convert';
+import '../../constants/constants.dart';
+import '../../helpers/rule_big_data_help.dart';
+import '../../models/analyze_rule/rule_data_interface.dart';
+import '../../utils/network_utils.dart';
+import '../../utils/md5_utils.dart';
+import '../../helpers/config/app_config.dart';
+import '../../helpers/config/read_book_config.dart';
+import '../../models/local_book/local_book.dart'; // LocalBookUtils
+import 'search_book.dart';
+import 'book_chapter.dart';
+import 'bookmark.dart';
+import 'base_book.dart'; // 添加 BaseBook 导入
+
+part 'book.g.dart';
+
+/// 书籍实体类 - 对应原 Android 项目的 Book.kt
+///
+/// **原项目架构**: Book implements BaseBook (interface extends RuleDataInterface)
+/// **Flutter 实现**: Book with RuleDataInterface, BaseBook (mixin 组合,模拟多重继承)
+@JsonSerializable()
+class Book with RuleDataInterface, BaseBook {
+  // 详情页Url(本地书源存储完整文件路径)
+  @override
+  @JsonKey(name: 'book_url', defaultValue: '')
+  String bookUrl;
+
+  // 目录页Url (toc=table of Contents)
+  @JsonKey(name: 'toc_url', defaultValue: '')
+  String tocUrl;
+
+  // 书源URL(默认BookType.localTag)
+  @JsonKey(name: 'origin', defaultValue: BookType.localTag)
+  String origin;
+
+  // 书源名称 or 本地书籍文件名
+  @JsonKey(name: 'origin_name', defaultValue: '')
+  String originName;
+
+  // 书籍名称(书源获取)
+  @override
+  @JsonKey(name: 'name', defaultValue: '')
+  String name;
+
+  // 作者名称(书源获取)
+  @override
+  @JsonKey(name: 'author', defaultValue: '')
+  String author;
+
+  // 分类信息(书源获取)
+  @override
+  @JsonKey(name: 'kind')
+  String? kind;
+
+  // 分类信息(用户修改)
+  @JsonKey(name: 'custom_tag')
+  String? customTag;
+
+  // 封面Url(书源获取)
+  @JsonKey(name: 'cover_url')
+  String? coverUrl;
+
+  // 封面Url(用户修改)
+  @JsonKey(name: 'custom_cover_url')
+  String? customCoverUrl;
+
+  // 简介内容(书源获取)
+  @JsonKey(name: 'intro')
+  String? intro;
+
+  // 简介内容(用户修改)
+  @JsonKey(name: 'custom_intro')
+  String? customIntro;
+
+  // 自定义字符集名称(仅适用于本地书籍)
+  @JsonKey(name: 'charset')
+  String? charset;
+
+  // 类型,详见BookType
+  @JsonKey(name: 'type', defaultValue: 0)
+  int type;
+
+  // 自定义分组索引号
+  @JsonKey(name: 'group', defaultValue: 0)
+  int group;
+
+  // 最新章节标题
+  @JsonKey(name: 'latest_chapter_title')
+  String? latestChapterTitle;
+
+  // 最新章节标题更新时间
+  @JsonKey(name: 'latest_chapter_time', defaultValue: 0)
+  int latestChapterTime;
+
+  // 最近一次更新书籍信息的时间
+  @JsonKey(name: 'last_check_time', defaultValue: 0)
+  int lastCheckTime;
+
+  // 最近一次发现新章节的数量
+  @JsonKey(name: 'last_check_count', defaultValue: 0)
+  int lastCheckCount;
+
+  // 书籍目录总数
+  @JsonKey(name: 'total_chapter_num', defaultValue: 0)
+  int totalChapterNum;
+
+  // 当前章节名称
+  @JsonKey(name: 'dur_chapter_title')
+  String? durChapterTitle;
+
+  // 当前章节索引
+  @JsonKey(name: 'dur_chapter_index', defaultValue: 0)
+  int durChapterIndex;
+
+  // 当前阅读的进度(首行字符的索引位置)
+  @JsonKey(name: 'dur_chapter_pos', defaultValue: 0)
+  int durChapterPos;
+
+  // 最近一次阅读书籍的时间(打开正文的时间)
+  @JsonKey(name: 'dur_chapter_time', defaultValue: 0)
+  int durChapterTime;
+
+  // 字数
+  @override
+  @JsonKey(name: 'word_count')
+  String? wordCount;
+
+  // 刷新书架时更新书籍信息
+  @JsonKey(name: 'can_update', defaultValue: true)
+  bool canUpdate;
+
+  // 手动排序
+  @JsonKey(name: 'order', defaultValue: 0)
+  int order;
+
+  // 书源排序
+  @JsonKey(name: 'origin_order', defaultValue: 0)
+  int originOrder;
+
+  // 自定义书籍变量信息(用于书源规则检索书籍信息)
+  @override
+  @JsonKey(name: 'variable')
+  String? variable;
+
+  // 阅读设置
+  @JsonKey(name: 'read_config')
+  ReadConfig? readConfig;
+
+  // 同步时间
+  @JsonKey(name: 'sync_time', defaultValue: 0)
+  int syncTime;
+
+  // ==================== 临时缓存字段（不序列化到数据库）====================
+
+  /// 详情页HTML缓存（对应原项目 infoHtml）
+  @override
+  String? infoHtml;
+
+  /// 目录页HTML缓存（对应原项目 tocHtml）
+  @override
+  String? tocHtml;
+
+  /// 下载URL列表（对应原项目 downloadUrls，Web文件类书源使用）
+  List<String>? downloadUrls;
+
+  /// 变量映射表（对应原项目 variableMap）
+  Map<String, String>? _variableMap;
+
+  Book({
+    this.bookUrl = '',
+    this.tocUrl = '',
+    this.origin = BookType.localTag,
+    this.originName = '',
+    this.name = '',
+    this.author = '',
+    this.kind,
+    this.customTag,
+    this.coverUrl,
+    this.customCoverUrl,
+    this.intro,
+    this.customIntro,
+    this.charset,
+    this.type = 0,
+    this.group = 0,
+    this.latestChapterTitle,
+    this.latestChapterTime = 0,
+    this.lastCheckTime = 0,
+    this.lastCheckCount = 0,
+    this.totalChapterNum = 0,
+    this.durChapterTitle,
+    this.durChapterIndex = 0,
+    this.durChapterPos = 0,
+    this.durChapterTime = 0,
+    this.wordCount,
+    this.canUpdate = true,
+    this.order = 0,
+    this.originOrder = 0,
+    this.variable,
+    this.readConfig,
+    this.syncTime = 0,
+  });
+
+  factory Book.fromJson(Map<String, dynamic> json) => _$BookFromJson(json);
+  Map<String, dynamic> toJson() => _$BookToJson(this);
+
+  /// 获取显示封面
+  String? getDisplayCover() {
+    return customCoverUrl?.isNotEmpty == true ? customCoverUrl : coverUrl;
+  }
+
+  /// 获取封面 URL（兼容方法）
+  String? getCoverUrl() {
+    return getDisplayCover();
+  }
+
+  /// 获取显示简介
+  String? getDisplayIntro() {
+    return customIntro?.isNotEmpty == true ? customIntro : intro;
+  }
+
+  /// 获取未读章节数
+  int getUnreadChapterNum() {
+    return (totalChapterNum - durChapterIndex - 1)
+        .clamp(0, double.infinity)
+        .toInt();
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is Book && other.bookUrl == bookUrl;
+  }
+
+  @override
+  int get hashCode => bookUrl.hashCode;
+
+  Book copyWith({
+    String? bookUrl,
+    String? tocUrl,
+    String? origin,
+    String? originName,
+    String? name,
+    String? author,
+    String? kind,
+    String? customTag,
+    String? coverUrl,
+    String? customCoverUrl,
+    String? intro,
+    String? customIntro,
+    String? charset,
+    int? type,
+    int? group,
+    String? latestChapterTitle,
+    int? latestChapterTime,
+    int? lastCheckTime,
+    int? lastCheckCount,
+    int? totalChapterNum,
+    String? durChapterTitle,
+    int? durChapterIndex,
+    int? durChapterPos,
+    int? durChapterTime,
+    String? wordCount,
+    bool? canUpdate,
+    int? order,
+    int? originOrder,
+    String? variable,
+    ReadConfig? readConfig,
+    int? syncTime,
+  }) {
+    return Book(
+      bookUrl: bookUrl ?? this.bookUrl,
+      tocUrl: tocUrl ?? this.tocUrl,
+      origin: origin ?? this.origin,
+      originName: originName ?? this.originName,
+      name: name ?? this.name,
+      author: author ?? this.author,
+      kind: kind ?? this.kind,
+      customTag: customTag ?? this.customTag,
+      coverUrl: coverUrl ?? this.coverUrl,
+      customCoverUrl: customCoverUrl ?? this.customCoverUrl,
+      intro: intro ?? this.intro,
+      customIntro: customIntro ?? this.customIntro,
+      charset: charset ?? this.charset,
+      type: type ?? this.type,
+      group: group ?? this.group,
+      latestChapterTitle: latestChapterTitle ?? this.latestChapterTitle,
+      latestChapterTime: latestChapterTime ?? this.latestChapterTime,
+      lastCheckTime: lastCheckTime ?? this.lastCheckTime,
+      lastCheckCount: lastCheckCount ?? this.lastCheckCount,
+      totalChapterNum: totalChapterNum ?? this.totalChapterNum,
+      durChapterTitle: durChapterTitle ?? this.durChapterTitle,
+      durChapterIndex: durChapterIndex ?? this.durChapterIndex,
+      durChapterPos: durChapterPos ?? this.durChapterPos,
+      durChapterTime: durChapterTime ?? this.durChapterTime,
+      wordCount: wordCount ?? this.wordCount,
+      canUpdate: canUpdate ?? this.canUpdate,
+      order: order ?? this.order,
+      originOrder: originOrder ?? this.originOrder,
+      variable: variable ?? this.variable,
+      readConfig: readConfig ?? this.readConfig,
+      syncTime: syncTime ?? this.syncTime,
+    );
+  }
+
+  // ==================== RuleDataInterface 实现 ====================
+
+  String getRule() {
+    // 返回书籍URL作为规则标识
+    return bookUrl;
+  }
+
+  dynamic getSource() {
+    // 返回自身作为数据源
+    return this;
+  }
+
+  /// 获取变量映射表（懒加载）
+  @override
+  Map<String, String> get variableMap {
+    if (_variableMap == null) {
+      if (variable != null && variable!.isNotEmpty) {
+        try {
+          _variableMap = Map<String, String>.from(jsonDecode(variable!) as Map);
+        } catch (e) {
+          _variableMap = {};
+        }
+      } else {
+        _variableMap = {};
+      }
+    }
+    return _variableMap!;
+  }
+
+  @override
+  bool putVariable(String key, String? value) {
+    final keyExist = variableMap.containsKey(key);
+
+    if (value == null || value.isEmpty) {
+      // 值为空，删除变量
+      variableMap.remove(key);
+      _putBigVariable(key, null);
+      return keyExist;
+    } else if (value.length < 10000) {
+      // 值小于 10000，存储在内存中
+      _putBigVariable(key, null);
+      variableMap[key] = value;
+      return true;
+    } else {
+      // 值大于等于 10000，存储到大文件
+      variableMap.remove(key);
+      _putBigVariable(key, value);
+      return keyExist;
+    }
+  }
+
+  /// 存储大变量到文件系统（对应原项目 putBigVariable）
+  void _putBigVariable(String key, String? value) {
+    RuleBigDataHelp.putBookVariable(bookUrl, key, value);
+  }
+
+  @override
+  String getVariable(String key) {
+    final memoryValue = variableMap[key];
+    if (memoryValue != null && memoryValue.isNotEmpty) {
+      return memoryValue;
+    }
+
+    final bigValue = getBigVariable(key);
+    if (bigValue != null && bigValue.isNotEmpty) {
+      return bigValue;
+    }
+
+    return '';
+  }
+
+  /// 存储大变量到文件系统（对应原项目 putBigVariable）
+  @override
+  void putBigVariable(String key, String? value) {
+    RuleBigDataHelp.putBookVariable(bookUrl, key, value);
+  }
+
+  /// 从文件系统获取大变量（对应原项目 getBigVariable）
+  @override
+  String? getBigVariable(String key) {
+    // RuleBigDataHelp 已重构为同步方法，直接调用
+    return RuleBigDataHelp.getBookVariable(bookUrl, key);
+  }
+
+  /// 检查是否包含指定变量（对应原项目 hasVariable）
+  Future<bool> hasVariable(String key) async {
+    if (variableMap.containsKey(key)) {
+      return true;
+    }
+    return RuleBigDataHelp.hasBookVariable(bookUrl, key);
+  }
+
+  // ==================== 类型管理方法（对应原项目 BookExtensions.kt）====================
+
+  /// 设置书籍类型（清除所有类型后添加新类型）
+  void setType(List<int> types) {
+    type = 0;
+    addType(types);
+  }
+
+  /// 添加书籍类型（使用位运算 OR）
+  void addType(List<int> types) {
+    for (final t in types) {
+      type = type | t;
+    }
+  }
+
+  /// 移除书籍类型（使用位运算 AND NOT）
+  void removeType(List<int> types) {
+    for (final t in types) {
+      type = type & (~t);
+    }
+  }
+
+  /// 移除所有书籍类型（对应原项目 removeAllBookType）
+  void removeAllBookType() {
+    removeType([BookType.allBookType]);
+  }
+
+  /// 清除所有类型
+  void clearType() {
+    type = 0;
+  }
+
+  /// 检查是否是指定类型（对应原项目 isType）
+  bool isType(int bookType) {
+    return (type & bookType) > 0;
+  }
+
+  /// 是否是 Web 文件类书源（对应原项目 isWebFile）
+  bool get isWebFile => isType(BookType.webFile);
+
+  /// 是否是本地书籍（对应原项目 BookExtensions.kt Line 45-51）
+  bool get isLocal {
+    if (type == 0) {
+      return origin == BookType.localTag ||
+          origin.startsWith(BookType.webDavTag);
+    }
+    return isType(BookType.local);
+  }
+
+  /// 是否不在书架上（对应原项目 BookExtensions.kt Line 82-83）
+  bool get isNotShelf => isType(BookType.notShelf);
+
+  /// 是否是音频书籍（对应原项目 BookExtensions.kt Line 39-40）
+  bool get isAudio => isType(BookType.audio);
+
+  /// 是否是漫画书籍（对应原项目 BookExtensions.kt Line 42-43）
+  bool get isImage => isType(BookType.image);
+
+  /// 获取绝对URL（对应原项目 getAbsoluteURL）
+  String getAbsoluteURL() {
+    // 使用 NetworkUtils 统一处理 URL 解析
+    return NetworkUtils.getAbsoluteURL(bookUrl, tocUrl);
+  }
+
+  // ==================== P1 优先级方法 ====================
+
+  /// 转换为搜索书籍对象（对应原项目 toSearchBook）
+  SearchBook toSearchBook() {
+    final searchBook = SearchBook(
+      name: name,
+      author: author,
+      kind: kind,
+      bookUrl: bookUrl,
+      origin: origin,
+      originName: originName,
+      type: type,
+      wordCount: wordCount,
+      latestChapterTitle: latestChapterTitle,
+      coverUrl: coverUrl,
+      intro: intro,
+      tocUrl: tocUrl,
+      originOrder: originOrder,
+      variable: variable,
+    );
+    searchBook.infoHtml = infoHtml;
+    return searchBook;
+  }
+
+  /// 迁移旧书籍信息到新书籍（对应原项目 migrateTo）
+  ///
+  /// [newBook] 新书籍对象
+  /// [toc] 章节目录列表
+  /// 返回更新后的新书籍对象
+  Book migrateTo(Book newBook, List<BookChapter> toc) {
+    // 计算新的当前章节索引
+    final durIndex = _getDurChapterIndex(
+      durChapterIndex,
+      durChapterTitle,
+      toc,
+      totalChapterNum,
+    );
+    newBook.durChapterIndex = durIndex;
+
+    // 获取显示标题（对应原项目 newBook.durChapterTitle = toc[newBook.durChapterIndex].getDisplayTitle(...)
+    if (toc.isNotEmpty && durIndex >= 0 && durIndex < toc.length) {
+      newBook.durChapterTitle = toc[durIndex].getDisplayTitle(
+        useReplace: getUseReplaceRule(),
+        chineseConvert: true,
+      );
+    }
+
+    // 迁移其他字段
+    newBook.durChapterPos = durChapterPos;
+    newBook.durChapterTime = durChapterTime;
+    newBook.group = group;
+    newBook.order = order;
+    newBook.customCoverUrl = customCoverUrl;
+    newBook.customIntro = customIntro;
+    newBook.customTag = customTag;
+    newBook.canUpdate = canUpdate;
+    newBook.readConfig = readConfig;
+
+    return newBook;
+  }
+
+  /// 获取文件夹名称（对应原项目 getFolderName）
+  ///
+  /// 使用缓存优化，避免重复计算
+  String? _folderNameCache;
+
+  String getFolderName() {
+    if (_folderNameCache != null) {
+      return _folderNameCache!;
+    }
+    _folderNameCache = getFolderNameNoCache();
+    return _folderNameCache!;
+  }
+
+  /// 获取文件夹名称（不含缓存，对应原项目 getFolderNameNoCache）
+  ///
+  /// 防止书名过长，只取前9位 + MD5(bookUrl)的16位
+  String getFolderNameNoCache() {
+    // 移除文件名非法字符
+    final cleanName = name.replaceAll(AppPattern.fileNameRegex, '');
+    // 取前9个字符
+    final namePart = cleanName.substring(
+      0,
+      cleanName.length < 9 ? cleanName.length : 9,
+    );
+    // 添加16位MD5
+    final md5Part = MD5Utils.md5Encode16(bookUrl);
+    return '$namePart$md5Part';
+  }
+
+  /// 模拟总章节数（对应原项目 simulatedTotalChapterNum）
+  ///
+  /// 如果启用阅读模拟，则根据日期计算已解锁章节数
+  int simulatedTotalChapterNum() {
+    if (getReadSimulating()) {
+      final startDate = getStartDate();
+      if (startDate != null) {
+        final now = DateTime.now();
+        final start = DateTime.parse(startDate);
+        final daysPassed = now.difference(start).inDays + 1;
+        final chaptersToUnlock =
+            (getStartChapter() ?? 0) + (daysPassed * getDailyChapters());
+        return chaptersToUnlock < totalChapterNum
+            ? chaptersToUnlock
+            : totalChapterNum;
+      }
+    }
+    return totalChapterNum;
+  }
+
+  /// 最后一章索引 getter（对应原项目 lastChapterIndex）
+  int get lastChapterIndex => totalChapterNum - 1;
+
+  // ==================== P2 优先级方法 ====================
+
+  /// 获取真实作者（去除作者标记，对应原项目 getRealAuthor）
+  String getRealAuthor() {
+    return author.replaceAll(AppPattern.authorRegex, '');
+  }
+
+  /// 更新自定义简介（对应原项目 upCustomIntro）
+  void upCustomIntro() {
+    customIntro = intro;
+  }
+
+  /// 获取文件字符集（对应原项目 fileCharset）
+  Encoding fileCharset() {
+    final charsetName = charset ?? 'UTF-8';
+    try {
+      return Encoding.getByName(charsetName) ?? utf8;
+    } catch (e) {
+      return utf8;
+    }
+  }
+
+  /// 获取阅读配置（懒加载，对应原项目 config getter）
+  ReadConfig get config {
+    readConfig ??= ReadConfig();
+    return readConfig!;
+  }
+
+  // ==================== P3 优先级方法（ReadConfig 代理）====================
+
+  /// 设置目录反转（对应原项目 setReverseToc）
+  void setReverseToc(bool reverseToc) {
+    config.reverseToc = reverseToc;
+  }
+
+  /// 获取目录反转状态（对应原项目 getReverseToc）
+  bool getReverseToc() {
+    return config.reverseToc;
+  }
+
+  /// 设置是否使用替换规则（对应原项目 setUseReplaceRule）
+  void setUseReplaceRule(bool useReplaceRule) {
+    config.useReplaceRule = useReplaceRule;
+  }
+
+  /// 获取是否使用替换规则（对应原项目 getUseReplaceRule）
+  bool getUseReplaceRule() {
+    final useReplaceRule = config.useReplaceRule;
+    if (useReplaceRule != null) {
+      return useReplaceRule;
+    }
+    // 图片类书源、EPUB本地默认关闭净化
+    if (isType(BookType.image) || isType(BookType.audio)) {
+      return false;
+    }
+    // 从 AppConfig 获取默认值（对应原项目 AppConfig.replaceEnableDefault）
+    return AppConfig.instance.replaceEnableDefault;
+  }
+
+  /// 设置重新分段（对应原项目 setReSegment）
+  void setReSegment(bool reSegment) {
+    config.reSegment = reSegment;
+  }
+
+  /// 获取重新分段状态（对应原项目 getReSegment）
+  bool getReSegment() {
+    return config.reSegment;
+  }
+
+  /// 设置翻页动画（对应原项目 setPageAnim）
+  void setPageAnim(int? pageAnim) {
+    config.pageAnim = pageAnim;
+  }
+
+  /// 获取翻页动画（对应原项目 getPageAnim）
+  int getPageAnim() {
+    var pageAnim = config.pageAnim;
+    pageAnim ??= 0;
+    if (pageAnim < 0) {
+      // 从 ReadBookConfig 获取默认值（对应原项目 ReadBookConfig.pageAnim）
+      pageAnim = ReadBookConfig.instance.pageAnimation;
+    }
+    return pageAnim;
+  }
+
+  /// 设置图片样式（对应原项目 setImageStyle）
+  void setImageStyle(String? imageStyle) {
+    config.imageStyle = imageStyle;
+  }
+
+  /// 获取图片样式（对应原项目 getImageStyle）
+  String? getImageStyle() {
+    return config.imageStyle;
+  }
+
+  /// 设置TTS引擎（对应原项目 setTtsEngine）
+  void setTtsEngine(String? ttsEngine) {
+    config.ttsEngine = ttsEngine;
+  }
+
+  /// 获取TTS引擎（对应原项目 getTtsEngine）
+  String? getTtsEngine() {
+    return config.ttsEngine;
+  }
+
+  /// 设置分割长章节（对应原项目 setSplitLongChapter）
+  void setSplitLongChapter(bool splitLongChapter) {
+    config.splitLongChapter = splitLongChapter;
+  }
+
+  /// 获取分割长章节状态（对应原项目 getSplitLongChapter）
+  bool getSplitLongChapter() {
+    return config.splitLongChapter;
+  }
+
+  /// 设置阅读模拟（对应原项目 setReadSimulating）
+  void setReadSimulating(bool readSimulating) {
+    config.readSimulating = readSimulating;
+  }
+
+  /// 获取阅读模拟状态（对应原项目 getReadSimulating）
+  bool getReadSimulating() {
+    return config.readSimulating;
+  }
+
+  /// 设置开始日期（对应原项目 setStartDate）
+  void setStartDate(String? startDate) {
+    config.startDate = startDate;
+  }
+
+  /// 获取开始日期（对应原项目 getStartDate）
+  String? getStartDate() {
+    if (!config.readSimulating || config.startDate == null) {
+      return DateTime.now().toIso8601String();
+    }
+    return config.startDate;
+  }
+
+  /// 设置开始章节（对应原项目 setStartChapter）
+  void setStartChapter(int? startChapter) {
+    config.startChapter = startChapter;
+  }
+
+  /// 获取开始章节（对应原项目 getStartChapter）
+  int? getStartChapter() {
+    if (config.readSimulating) {
+      return config.startChapter ?? 0;
+    }
+    return durChapterIndex;
+  }
+
+  /// 设置每日章节数（对应原项目 setDailyChapters）
+  void setDailyChapters(int dailyChapters) {
+    config.dailyChapters = dailyChapters;
+  }
+
+  /// 获取每日章节数（对应原项目 getDailyChapters）
+  int getDailyChapters() {
+    return config.dailyChapters;
+  }
+
+  /// 检查删除标签（对应原项目 getDelTag）
+  bool getDelTag(int tag) {
+    return (config.delTag & tag) == tag;
+  }
+
+  /// 添加删除标签（对应原项目 addDelTag）
+  void addDelTag(int tag) {
+    config.delTag = config.delTag | tag;
+  }
+
+  /// 移除删除标签（对应原项目 removeDelTag）
+  void removeDelTag(int tag) {
+    config.delTag = config.delTag & (~tag);
+  }
+
+  // ==================== 辅助方法 ====================
+
+  /// 获取当前章节索引（用于 migrateTo）
+  int _getDurChapterIndex(
+    int currentIndex,
+    String? currentTitle,
+    List<BookChapter> toc,
+    int totalNum,
+  ) {
+    if (toc.isEmpty) {
+      return currentIndex;
+    }
+
+    // 确保索引在有效范围内
+    if (currentIndex >= 0 && currentIndex < toc.length) {
+      return currentIndex;
+    }
+
+    // 如果索引超出范围，尝试通过标题匹配
+    if (currentTitle != null && currentTitle.isNotEmpty) {
+      for (int i = 0; i < toc.length; i++) {
+        if (toc[i].title == currentTitle) {
+          return i;
+        }
+      }
+    }
+
+    // 默认返回最后一章
+    return toc.length - 1;
+  }
+
+  // ==================== 原项目其他方法 ====================
+
+  /// 创建书签（对应原项目 createBookMark）
+  Bookmark createBookMark() {
+    return Bookmark(bookName: name, bookAuthor: author);
+  }
+
+  // ==================== 常量定义（对应原项目 companion object）====================
+
+  /// h标签标记（对应原项目 hTag）
+  static const int hTag = 2;
+
+  /// ruby标签标记（对应原项目 rubyTag）
+  static const int rubyTag = 4;
+
+  /// 图片样式-默认（对应原项目 imgStyleDefault）
+  static const String imgStyleDefault = 'DEFAULT';
+
+  /// 图片样式-全屏（对应原项目 imgStyleFull）
+  static const String imgStyleFull = 'FULL';
+
+  /// 图片样式-文字环绕（对应原项目 imgStyleText）
+  static const String imgStyleText = 'TEXT';
+
+  /// 图片样式-单页（对应原项目 imgStyleSingle）
+  static const String imgStyleSingle = 'SINGLE';
+
+  // ==================== 数据库操作方法（对应原项目 Book.kt L367-380）====================
+
+  /// 保存书籍（对应原项目 save）
+  ///
+  /// 直接调用 appDb.bookDao 进行插入或更新
+  Future<void> save() async {
+    try {
+      // 检查书籍是否已存在
+      final existing = await appDb.bookDao.getByUrl(bookUrl);
+
+      if (existing != null) {
+        // 如果已存在，更新
+        await appDb.bookDao.update(this);
+      } else {
+        // 如果不存在，插入
+        await appDb.bookDao.insert(this);
+      }
+    } catch (e) {
+      print('Book.save - 保存失败: $e');
+      rethrow;
+    }
+  }
+
+  /// 删除书籍（对应原项目 delete）
+  ///
+  /// **参数**:
+  /// - `clearReadState`: 是否同时清除 ReadBook 状态（默认 false）
+  /// - `onClearReadState`: 清除阅读状态的回调函数（可选）
+  ///
+  /// **使用示例**:
+  /// ```dart
+  /// // 方式1: 仅删除数据库记录
+  /// await book.delete();
+  ///
+  /// // 方式2: 通过 Riverpod 清除阅读状态
+  /// await book.delete(
+  ///   clearReadState: true,
+  ///   onClearReadState: () => ref.read(readBookProvider.notifier).closeBook(),
+  /// );
+  ///
+  /// // 方式3: 使用 ReadBookNotifier.deleteBook()（推荐）
+  /// await ref.read(readBookProvider.notifier).deleteBook(book);
+  /// ```
+  Future<void> delete({
+    bool clearReadState = false,
+    VoidCallback? onClearReadState,
+  }) async {
+    try {
+      // 对应原项目 Line 376-378: 如果正在阅读该书，清除阅读状态
+      if (clearReadState && onClearReadState != null) {
+        onClearReadState();
+      }
+
+      // 删除书籍
+      await appDb.bookDao.delete(this);
+    } catch (e) {
+      print('Book.delete - 删除失败: $e');
+      rethrow;
+    }
+  }
+
+  // ==================== Converters 静态方法（对应原项目 Book.Converters）====================
+
+  /// 将 ReadConfig 序列化为 JSON 字符串（对应原项目 readConfigToString）
+  static String readConfigToString(ReadConfig? config) {
+    if (config == null) return 'null';
+    return jsonEncode(config.toJson());
+  }
+
+  /// 从 JSON 字符串反序列化为 ReadConfig（对应原项目 stringToReadConfig）
+  static ReadConfig? stringToReadConfig(String? json) {
+    if (json == null || json.isEmpty || json == 'null') {
+      return null;
+    }
+    try {
+      final Map<String, dynamic> jsonData =
+          jsonDecode(json) as Map<String, dynamic>;
+      return ReadConfig.fromJson(jsonData);
+    } catch (e) {
+      return null;
+    }
+  }
+}
+
+/// 阅读配置 - 对应原 Android 项目的 Book.ReadConfig
+@JsonSerializable()
+class ReadConfig {
+  @JsonKey(name: 'reverse_toc', defaultValue: false)
+  bool reverseToc;
+
+  @JsonKey(name: 'page_anim')
+  int? pageAnim;
+
+  @JsonKey(name: 're_segment', defaultValue: false)
+  bool reSegment;
+
+  @JsonKey(name: 'image_style')
+  String? imageStyle;
+
+  @JsonKey(name: 'use_replace_rule')
+  bool? useReplaceRule;
+
+  @JsonKey(name: 'del_tag', defaultValue: 0)
+  int delTag;
+
+  @JsonKey(name: 'tts_engine')
+  String? ttsEngine;
+
+  @JsonKey(name: 'split_long_chapter', defaultValue: true)
+  bool splitLongChapter;
+
+  @JsonKey(name: 'read_simulating', defaultValue: false)
+  bool readSimulating;
+
+  @JsonKey(name: 'start_date')
+  String? startDate; // ISO8601 format
+
+  @JsonKey(name: 'start_chapter')
+  int? startChapter;
+
+  @JsonKey(name: 'daily_chapters', defaultValue: 3)
+  int dailyChapters;
+
+  ReadConfig({
+    this.reverseToc = false,
+    this.pageAnim,
+    this.reSegment = false,
+    this.imageStyle,
+    this.useReplaceRule,
+    this.delTag = 0,
+    this.ttsEngine,
+    this.splitLongChapter = true,
+    this.readSimulating = false,
+    this.startDate,
+    this.startChapter,
+    this.dailyChapters = 3,
+  });
+
+  factory ReadConfig.fromJson(Map<String, dynamic> json) =>
+      _$ReadConfigFromJson(json);
+  Map<String, dynamic> toJson() => _$ReadConfigToJson(this);
+
+  ReadConfig copyWith({
+    bool? reverseToc,
+    int? pageAnim,
+    bool? reSegment,
+    String? imageStyle,
+    bool? useReplaceRule,
+    int? delTag,
+    String? ttsEngine,
+    bool? splitLongChapter,
+    bool? readSimulating,
+    String? startDate,
+    int? startChapter,
+    int? dailyChapters,
+  }) {
+    return ReadConfig(
+      reverseToc: reverseToc ?? this.reverseToc,
+      pageAnim: pageAnim ?? this.pageAnim,
+      reSegment: reSegment ?? this.reSegment,
+      imageStyle: imageStyle ?? this.imageStyle,
+      useReplaceRule: useReplaceRule ?? this.useReplaceRule,
+      delTag: delTag ?? this.delTag,
+      ttsEngine: ttsEngine ?? this.ttsEngine,
+      splitLongChapter: splitLongChapter ?? this.splitLongChapter,
+      readSimulating: readSimulating ?? this.readSimulating,
+      startDate: startDate ?? this.startDate,
+      startChapter: startChapter ?? this.startChapter,
+      dailyChapters: dailyChapters ?? this.dailyChapters,
+    );
+  }
+}
+
+/// Book 扩展方法
+extension BookExtensions on Book {
+  /// 检查本地书籍是否被修改（对应原项目 BookExtensions.isLocalModified Line 296-298）
+  ///
+  /// **返回值**：
+  /// - `true`: 本地书籍文件最后修改时间 > latestChapterTime
+  /// - `false`: 非本地书籍或文件未修改
+  Future<bool> isLocalModified() async {
+    if (!isLocal) {
+      return false;
+    }
+
+    final lastModified = await LocalBookUtils.getLastModified(this);
+    if (lastModified == null) {
+      return false;
+    }
+
+    return lastModified > latestChapterTime;
+  }
+
+  /// 模拟总章节数（对应原项目 Book.simulatedTotalChapterNum）
+  ///
+  /// **原项目逻辑**：
+  /// - 如果 totalChapterNum > 0，返回 totalChapterNum
+  /// - 否则返回 1（至少有一章）
+  ///
+  /// **用途**：
+  /// 用于计算最新章节标题的索引位置
+  int simulatedTotalChapterNum() {
+    return totalChapterNum > 0 ? totalChapterNum : 1;
+  }
+
+  /// 是否阅读模拟（对应原项目 BookExtensions.readSimulating Line 368-370）
+  ///
+  /// **返回值**：config.readSimulating
+  bool readSimulating() {
+    return config.readSimulating;
+  }
+}

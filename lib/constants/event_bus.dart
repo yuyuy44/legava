@@ -1,0 +1,202 @@
+/// 事件总线常量 - 对应原 Android 项目的 EventBus.kt
+///
+/// 用于应用内组件间通信的事件名称定义
+library;
+
+import 'dart:async';
+
+/// 事件总线 - 对应原项目 LiveEventBus
+///
+/// Flutter 优化实现，使用 StreamController 替代 LiveEventBus
+class EventBus {
+  /// 媒体按钮
+  static const String mediaButton = 'mediaButton';
+
+  /// 重建界面
+  static const String recreate = 'RECREATE';
+
+  /// 更新书架
+  static const String upBookShelf = 'upBookToc';
+
+  /// 书架刷新
+  static const String bookshelfRefresh = 'bookshelfRefresh';
+
+  /// 朗读状态
+  static const String aloudState = 'aloud_state';
+
+  /// TTS进度
+  static const String ttsProgress = 'ttsStart';
+
+  /// 音频数据源
+  static const String audioDs = 'audioDs';
+
+  /// 朗读数据源
+  static const String readAloudDs = 'readAloudDs';
+
+  /// 电池变化
+  static const String batteryChanged = 'batteryChanged';
+
+  /// 时间变化
+  static const String timeChanged = 'timeChanged';
+
+  /// 更新配置
+  static const String upConfig = 'upConfig';
+
+  /// 音频副标题
+  static const String audioSubTitle = 'audioSubTitle';
+
+  /// 音频状态
+  static const String audioState = 'audioState';
+
+  /// 音频进度
+  static const String audioProgress = 'audioProgress';
+
+  /// 音频缓冲进度
+  static const String audioBufferProgress = 'audioBufferProgress';
+
+  /// 音频大小
+  static const String audioSize = 'audioSize';
+
+  /// 音频速度
+  static const String audioSpeed = 'audioSpeed';
+
+  /// 通知主界面
+  static const String notifyMain = 'notifyMain';
+
+  /// Web服务
+  static const String webService = 'webService';
+
+  /// 更新下载
+  static const String upDownload = 'upDownload';
+
+  /// 更新下载状态
+  static const String upDownloadState = 'upDownloadState';
+
+  /// 保存内容
+  static const String saveContent = 'saveContent';
+
+  /// 校验书源
+  static const String checkSource = 'checkSource';
+
+  /// 校验书源完成
+  static const String checkSourceDone = 'checkSourceDone';
+
+  /// 提示颜色
+  static const String tipColor = 'tipColor';
+
+  /// 书源变更
+  static const String sourceChanged = 'sourceChanged';
+
+  /// 搜索结果
+  static const String searchResult = 'searchResult';
+
+  /// 更新阅读操作栏
+  static const String updateReadActionBar = 'updateReadActionBar';
+
+  /// 更新搜索栏
+  static const String upSeekBar = 'upSeekBar';
+
+  /// 朗读播放
+  static const String readAloudPlay = 'readAloudPlay';
+
+  /// 导出书籍
+  static const String exportBook = 'exportBook';
+
+  /// 更新漫画配置
+  static const String upMangaConfig = 'upMangaConfig';
+
+  /// 播放模式变更
+  static const String playModeChanged = 'playModeChanged';
+
+  /// 显示加载动画（漫画）
+  static const String showLoading = 'showLoading';
+
+  /// 更新内容（漫画）
+  static const String upContent = 'upContent';
+
+  // ==================== 共享接收器事件 ====================
+
+  /// 导入书源
+  static const String importBookSource = 'importBookSource';
+
+  /// 导入 RSS 源
+  static const String importRssSource = 'importRssSource';
+
+  /// 导入替换规则
+  static const String importReplaceRule = 'importReplaceRule';
+
+  /// 导入 TXT 目录规则
+  static const String importTxtTocRule = 'importTxtTocRule';
+
+  /// 导入 HTTP TTS
+  static const String importHttpTts = 'importHttpTts';
+
+  /// 导入字典规则
+  static const String importDictRule = 'importDictRule';
+
+  /// 导入主题
+  static const String importTheme = 'importTheme';
+
+  /// 导入阅读配置
+  static const String importReadConfig = 'importReadConfig';
+
+  /// 添加到书架
+  static const String addToBookshelf = 'addToBookshelf';
+
+  /// 导航到主页
+  static const String navigateToMain = 'navigateToMain';
+
+  /// 导航到搜索页
+  static const String navigateToSearch = 'navigateToSearch';
+}
+
+// ==================== 事件总线实现 ====================
+
+/// 事件流控制器映射表
+final Map<String, StreamController<dynamic>> _eventStreams = {};
+
+/// 发送事件（对应原项目 postEvent）
+///
+/// [tag] 事件标签
+/// [event] 事件数据
+void postEvent(String tag, dynamic event) {
+  final controller = _eventStreams.putIfAbsent(
+    tag,
+    () => StreamController<dynamic>.broadcast(),
+  );
+
+  // 异步发送，避免阻塞
+  Future.microtask(() {
+    if (!controller.isClosed) {
+      controller.add(event);
+    }
+  });
+}
+
+/// 监听事件（对应原项目 observeEvent）
+///
+/// [tag] 事件标签
+/// [onData] 事件回调
+///
+/// 返回: 取消订阅函数
+void Function() observeEvent(String tag, void Function(dynamic) onData) {
+  final controller = _eventStreams.putIfAbsent(
+    tag,
+    () => StreamController<dynamic>.broadcast(),
+  );
+
+  final subscription = controller.stream.listen(onData);
+
+  // 返回取消订阅函数
+  return () {
+    subscription.cancel();
+  };
+}
+
+/// 取消所有事件监听
+void disposeEventBus() {
+  for (final controller in _eventStreams.values) {
+    controller.close();
+  }
+  _eventStreams.clear();
+}

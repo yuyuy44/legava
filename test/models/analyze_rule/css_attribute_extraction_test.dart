@@ -1,0 +1,195 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:legado_flutter/utils/regex_extensions.dart';
+import 'package:legado_flutter/models/analyze_rule/analyze_by_jsoup.dart';
+
+void main() {
+  group('CSS Attribute Extraction Tests', () {
+    test('Extract href attribute', () {
+      final html = '<a href="/page/1">链接</a>';
+      final analyzer = AnalyzeByJSoup(html);
+      
+      final result = analyzer.getString('a@href');
+      expect(result, equals('/page/1'));
+    });
+
+    test('Extract src attribute', () {
+      final html = '<img src="https://example.com/img.jpg" />';
+      final analyzer = AnalyzeByJSoup(html);
+      
+      final result = analyzer.getString('img@src');
+      expect(result, equals('https://example.com/img.jpg'));
+    });
+
+    test('Extract alt attribute', () {
+      final html = '<img src="test.jpg" alt="测试图片" />';
+      final analyzer = AnalyzeByJSoup(html);
+      
+      final result = analyzer.getString('img@alt');
+      expect(result, equals('测试图片'));
+    });
+
+    test('Extract title attribute', () {
+      final html = '<div title="标题文本">内容</div>';
+      final analyzer = AnalyzeByJSoup(html);
+      
+      final result = analyzer.getString('div@title');
+      expect(result, equals('标题文本'));
+    });
+
+    test('Extract HTML content', () {
+      final html = '<div><p>段落</p></div>';
+      final analyzer = AnalyzeByJSoup(html);
+      
+      final result = analyzer.getString('div@html');
+      expect(result, contains('<p>段落</p>'));
+    });
+
+    test('Extract inner HTML', () {
+      final html = '<div><p>段落</p></div>';
+      final analyzer = AnalyzeByJSoup(html);
+      
+      final result = analyzer.getString('div@innerhtml');
+      expect(result, equals('<p>段落</p>'));
+    });
+
+    test('Default to text extraction', () {
+      final html = '<div class="title">标题</div>';
+      final analyzer = AnalyzeByJSoup(html);
+      
+      // 不指定属性，默认提取文本
+      final result = analyzer.getString('.title');
+      expect(result, equals('标题'));
+    });
+
+    test('Explicit text extraction', () {
+      final html = '<div class="title">标题</div>';
+      final analyzer = AnalyzeByJSoup(html);
+      
+      final result = analyzer.getString('.title@text');
+      expect(result, equals('标题'));
+    });
+
+    test('Extract multiple hrefs', () {
+      final html = '''
+        <a href="/link1">链接1</a>
+        <a href="/link2">链接2</a>
+        <a href="/link3">链接3</a>
+      ''';
+      final analyzer = AnalyzeByJSoup(html);
+      
+      final result = analyzer.getString('a@href');
+      expect(result, equals('/link1\n/link2\n/link3'));
+    });
+
+    test('Custom attribute extraction', () {
+      final html = '<div data-id="12345">内容</div>';
+      final analyzer = AnalyzeByJSoup(html);
+      
+      final result = analyzer.getString('div@data-id');
+      expect(result, equals('12345'));
+    });
+
+    test('Attribute not found returns null', () {
+      final html = '<div>内容</div>';
+      final analyzer = AnalyzeByJSoup(html);
+      
+      final result = analyzer.getString('div@nonexistent');
+      expect(result, isNull);
+    });
+
+    test('Complex selector with attribute', () {
+      final html = '''
+        <div class="book-list">
+          <a class="book-link" href="/book/1">书名1</a>
+          <a class="book-link" href="/book/2">书名2</a>
+        </div>
+      ''';
+      final analyzer = AnalyzeByJSoup(html);
+      
+      final result = analyzer.getString('.book-list .book-link@href');
+      expect(result, equals('/book/1\n/book/2'));
+    });
+
+    test('OwnText extraction (direct text only)', () {
+      final html = '<div>直接文本<span>子元素文本</span></div>';
+      final analyzer = AnalyzeByJSoup(html);
+      
+      final result = analyzer.getString('div@owntext');
+      expect(result, equals('直接文本'));
+    });
+
+    test('TextNodes extraction (all text nodes)', () {
+      final html = '<div>文本1<span>文本2</span>文本3</div>';
+      final analyzer = AnalyzeByJSoup(html);
+      
+      final result = analyzer.getString('div@textnodes');
+      expect(result, contains('文本1'));
+      expect(result, contains('文本2'));
+      expect(result, contains('文本3'));
+    });
+  });
+
+  group('Regex replaceWithTimeout JS Execution Tests', () {
+    test('Basic JS replacement with result variable', () async {
+      final result = await RegexExtensions.replaceWithTimeout(
+        'Hello World',
+        RegExp(r'World'),
+        '@js:result.toUpperCase()',
+      );
+      
+      expect(result, equals('Hello WORLD'));
+    });
+
+    test('JS replacement with string manipulation', () async {
+      final result = await RegexExtensions.replaceWithTimeout(
+        'abc123def',
+        RegExp(r'\d+'),
+        '@js:result.replace(/[0-9]/g, "*")',
+      );
+      
+      expect(result, equals('abc***def'));
+    });
+
+    test('Multiple matches JS replacement', () async {
+      final result = await RegexExtensions.replaceWithTimeout(
+        'aaa bbb aaa',
+        RegExp(r'aaa'),
+        '@js:result.toUpperCase()',
+      );
+      
+      expect(result, equals('AAA bbb AAA'));
+    });
+
+    test('No match returns original', () async {
+      final result = await RegexExtensions.replaceWithTimeout(
+        'Hello World',
+        RegExp(r'XYZ'),
+        '@js:result.toUpperCase()',
+      );
+      
+      expect(result, equals('Hello World'));
+    });
+
+    test('JS error falls back to plain replacement', () async {
+      // 无效的 JS 代码会降级为普通替换
+      final result = await RegexExtensions.replaceWithTimeout(
+        'Hello World',
+        RegExp(r'World'),
+        '@js:invalid syntax here',
+      );
+      
+      // 降级后会简单替换为 "invalid syntax here"
+      expect(result, equals('Hello invalid syntax here'));
+    });
+
+    test('Plain replacement without @js: prefix', () async {
+      final result = await RegexExtensions.replaceWithTimeout(
+        'Hello World',
+        RegExp(r'World'),
+        'Flutter',
+      );
+      
+      expect(result, equals('Hello Flutter'));
+    });
+  });
+}

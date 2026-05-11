@@ -1,0 +1,86 @@
+name: Sync Web UI to Flutter
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'modules/web/**'  # 监听 Web UI 源码变更
+  workflow_dispatch:      # 允许手动触发
+
+jobs:
+  sync-web-ui:
+    name: Sync Web UI to Flutter
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # 获取完整历史，用于检测文件变更
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: modules/web/package-lock.json
+      
+      - name: Install dependencies
+        run: |
+          cd modules/web
+          npm ci
+      
+      - name: Build Web UI
+        run: |
+          cd modules/web
+          npm run build-only
+      
+      - name: Sync to Flutter assets
+        run: |
+          # 删除旧的 vue 目录
+          rm -rf legado_flutter/assets/web/vue
+          
+          # 创建新目录
+          mkdir -p legado_flutter/assets/web/vue
+          
+          # 复制构建产物
+          cp -r modules/web/dist/* legado_flutter/assets/web/vue/
+          
+          echo "✓ Web UI synced successfully"
+      
+      - name: Verify sync
+        run: |
+          echo "Files in Flutter assets:"
+          ls -lah legado_flutter/assets/web/vue/
+          echo ""
+          echo "Total files:"
+          find legado_flutter/assets/web/vue/ -type f | wc -l
+          echo ""
+          echo "Total size:"
+          du -sh legado_flutter/assets/web/vue/
+      
+      - name: Commit and push changes
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore: sync Web UI to Flutter assets [skip ci]"
+          file_pattern: legado_flutter/assets/web/vue/**
+          commit_user_name: github-actions[bot]
+          commit_user_email: github-actions[bot]@users.noreply.github.com
+          commit_author: github-actions[bot] <github-actions[bot]@users.noreply.github.com>
+          skip_dirty_check: false
+      
+      - name: Summary
+        if: always()
+        run: |
+          echo "## Web UI Sync Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Source**: modules/web/dist/" >> $GITHUB_STEP_SUMMARY
+          echo "- **Destination**: legado_flutter/assets/web/vue/" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          if [ "${{ job.status }}" == "success" ]; then
+            echo "✅ Web UI successfully synced to Flutter project" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "❌ Sync failed. Please check the logs." >> $GITHUB_STEP_SUMMARY
+          fi

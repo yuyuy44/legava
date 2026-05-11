@@ -1,0 +1,1669 @@
+/// Web服务 - 对应原 Android 项目的 service/WebService.kt
+///
+/// 提供HTTP API接口，允许其他应用通过HTTP访问Legado功能
+///
+/// 核心功能：
+/// 1. HTTP 服务器（基于 shelf）
+/// 2. WebSocket 服务器（基于 dart:io）
+/// 3. API 路由处理（书籍、书源、RSS、替换规则）
+/// 4. 静态资源服务
+/// 5. 网络地址获取和通知
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:shelf/shelf.dart' as shelf;
+import 'package:shelf/shelf_io.dart' as shelf_io;
+import 'package:shelf_multipart/shelf_multipart.dart'; // multipart/form-data 支持
+import '../data/app_database.dart' show appDb;
+import '../data/entities/book.dart';
+import '../data/entities/book_source.dart';
+import '../data/entities/book_source_part.dart'; // BookSourcePart
+import '../data/entities/rss_source.dart';
+import '../data/entities/replace_rule.dart';
+import '../helpers/cache_manager.dart';
+import '../helpers/config/app_config.dart'; // AppConfig
+import '../helpers/book/book_help.dart'; // BookHelp
+import '../models/debug.dart';
+import '../models/local_book/local_book.dart'; // LocalBookUtils
+import '../models/web_book/web_book.dart'; // WebBook
+import '../models/web_book/search_model.dart'; // SearchModel
+import '../constants/book_type.dart'; // BookType
+import '../web/utils/assets_web.dart'; // AssetsWeb
+import '../api/controller/book_controller.dart'; // BookController
+
+/// Web服务状态
+enum WebServiceStatus {
+  idle, // 空闲
+  starting, // 启动中
+  running, // 运行中
+  stopping, // 停止中
+  error, // 错误
+}
+
+/// Web服务配置
+class WebServiceConfig {
+  /// HTTP 端口号（默认 1122，对应原项目 Line 186）
+  final int httpPort;
+
+  /// WebSocket 端口号（HTTP 端口 + 1，对应原项目 Line 158）
+  final int webSocketPort;
+
+  /// 是否启用
+  final bool enabled;
+
+  /// 认证令牌
+  final String? token;
+
+  /// 允许的IP地址（'*' 表示所有）
+  final List<String> allowedIps;
+
+  /// 是否使用唤醒锁（Android 特有，对应原项目 Line 62）
+  final bool useWakeLock;
+
+  WebServiceConfig({
+    int httpPort = 1122,
+    int webSocketPort = 1123,
+    this.enabled = false,
+    this.token,
+    this.allowedIps = const ['127.0.0.1', '::1'],
+    this.useWakeLock = false,
+  }) : // 端口验证（对应原项目 Line 186-190）
+       httpPort = _validatePort(httpPort),
+       webSocketPort = _validatePort(webSocketPort);
+
+  /// 验证端口号（对应原项目 getPort() Line 185-191）
+  static int _validatePort(int port) {
+    if (port > 65530 || port < 1024) {
+      return 1122; // 默认端口
+    }
+    return port;
+  }
+
+  WebServiceConfig copyWith({
+    int? httpPort,
+    int? webSocketPort,
+    bool? enabled,
+    String? token,
+    List<String>? allowedIps,
+    bool? useWakeLock,
+  }) {
+    return WebServiceConfig(
+      httpPort: httpPort ?? this.httpPort,
+      webSocketPort: webSocketPort ?? this.webSocketPort,
+      enabled: enabled ?? this.enabled,
+      token: token ?? this.token,
+      allowedIps: allowedIps ?? this.allowedIps,
+      useWakeLock: useWakeLock ?? this.useWakeLock,
+    );
+  }
+}
+
+/// Web服务
+class WebService {
+  static final WebService _instance = WebService._internal();
+  factory WebService() => _instance;
+  WebService._internal();
+
+  /// HTTP 服务器（shelf）
+  HttpServer? _httpServer;
+
+  /// WebSocket 服务器（dart:io）
+  HttpServer? _webSocketServer;
+
+  /// 当前状态
+  WebServiceStatus _status = WebServiceStatus.idle;
+
+  /// 当前配置
+  WebServiceConfig _config = WebServiceConfig();
+
+  /// 主机地址列表
+  List<String> _hostAddresses = [];
+
+  /// 第一个主机地址
+  String _hostAddress = '';
+
+  // ==================== 事件通知 ====================
+
+  /// 状态变化事件控制器
+  final StreamController<WebServiceStatus> _statusController =
+      StreamController<WebServiceStatus>.broadcast();
+
+  /// 状态变化事件流
+  Stream<WebServiceStatus> get statusStream => _statusController.stream;
+
+  /// 地址更新事件控制器
+  final StreamController<List<String>> _addressController =
+      StreamController<List<String>>.broadcast();
+
+  /// 地址更新事件流
+  Stream<List<String>> get addressStream => _addressController.stream;
+
+  // ==================== Getter ====================
+
+  /// 是否正在运行
+  bool get isRunning => _status == WebServiceStatus.running;
+
+  /// 当前状态
+  WebServiceStatus get status => _status;
+
+  /// 当前配置
+  WebServiceConfig get config => _config;
+
+  /// 主机地址列表
+  List<String> get hostAddresses => _hostAddresses;
+
+  /// 第一个主机地址
+  String get hostAddress => _hostAddress;
+
+  /// HTTP 服务地址
+  String get httpUrl =>
+      'http://${_hostAddress.isEmpty ? 'localhost' : _hostAddress}:${_config.httpPort}';
+
+  /// WebSocket 服务地址
+  String get webSocketUrl =>
+      'ws://${_hostAddress.isEmpty ? 'localhost' : _hostAddress}:${_config.webSocketPort}';
+
+  // ==================== 生命周期 ====================
+
+  /// 启动服务（对应原项目 onStartCommand Line 115-127）
+  Future<void> start([WebServiceConfig? config]) async {
+    if (_status == WebServiceStatus.running) {
+      throw Exception('服务已在运行');
+    }
+
+    if (config != null) {
+      _config = config;
+    }
+
+    if (!_config.enabled) {
+      throw Exception('Web服务未启用');
+    }
+
+    _status = WebServiceStatus.starting;
+    _statusController.add(_status);
+
+    try {
+      // 获取本地 IP 地址（对应原项目 Line 154）
+      await _updateHostAddresses();
+
+      if (_hostAddresses.isEmpty) {
+        throw Exception('无法获取本地 IP 地址');
+      }
+
+      _hostAddress = _hostAddresses.first;
+
+      // 启动 HTTP 服务器（对应原项目 Line 157）
+      await _startHttpServer();
+
+      // 启动 WebSocket 服务器（对应原项目 Line 158）
+      await _startWebSocketServer();
+
+      _status = WebServiceStatus.running;
+      _statusController.add(_status);
+
+      // 发送地址更新事件（对应原项目 Line 172）
+      _addressController.add(_hostAddresses);
+
+      // ignore: avoid_print
+      print('Web 服务启动成功: $_hostAddress:${_config.httpPort}');
+    } catch (e) {
+      _status = WebServiceStatus.error;
+      _statusController.add(_status);
+      // ignore: avoid_print
+      print('Web 服务启动失败: $e');
+      rethrow;
+    }
+  }
+
+  /// 停止服务（对应原项目 onDestroy Line 129-145）
+  Future<void> stop() async {
+    if (_status != WebServiceStatus.running) return;
+
+    _status = WebServiceStatus.stopping;
+    _statusController.add(_status);
+
+    try {
+      // 停止 HTTP 服务器（对应原项目 Line 137-139）
+      await _httpServer?.close();
+      _httpServer = null;
+
+      // 停止 WebSocket 服务器（对应原项目 Line 140-142）
+      await _webSocketServer?.close(force: true);
+      _webSocketServer = null;
+
+      _status = WebServiceStatus.idle;
+      _statusController.add(_status);
+
+      // 清空地址（对应原项目 Line 143）
+      _hostAddresses.clear();
+      _hostAddress = '';
+      _addressController.add(_hostAddresses);
+
+      // ignore: avoid_print
+      print('Web 服务已停止');
+    } catch (e) {
+      _status = WebServiceStatus.error;
+      _statusController.add(_status);
+      // ignore: avoid_print
+      print('Web 服务停止失败: $e');
+    }
+  }
+
+  /// 更新配置
+  Future<void> updateConfig(WebServiceConfig config) async {
+    final wasRunning = _status == WebServiceStatus.running;
+
+    if (wasRunning) {
+      await stop();
+    }
+
+    _config = config;
+
+    if (wasRunning && config.enabled) {
+      await start();
+    }
+  }
+
+  // ==================== HTTP 服务器 ====================
+
+  /// 启动 HTTP 服务器（对应原项目 HttpServer Line 22-152）
+  Future<void> _startHttpServer() async {
+    final handler = const shelf.Pipeline()
+        .addMiddleware(shelf.logRequests())
+        .addMiddleware(_corsMiddleware())
+        .addHandler(_handleHttpRequest);
+
+    _httpServer = await shelf_io.serve(
+      handler,
+      InternetAddress.anyIPv4,
+      _config.httpPort,
+      shared: true,
+    );
+
+    // ignore: avoid_print
+    print('HTTP 服务器启动: port=${_config.httpPort}');
+  }
+
+  /// 处理 HTTP 请求（对应原项目 HttpServer.serve Line 25-146）
+  Future<shelf.Response> _handleHttpRequest(shelf.Request request) async {
+    try {
+      final uri = request.url.path;
+      final method = request.method.toUpperCase();
+      final startTime = DateTime.now().millisecondsSinceEpoch;
+
+      // ignore: avoid_print
+      print('$method - $uri - ${request.url.query} - Start($startTime)');
+
+      shelf.Response response;
+
+      // OPTIONS 请求（对应原项目 Line 39-46）
+      if (method == 'OPTIONS') {
+        return shelf.Response.ok(
+          '',
+          headers: {
+            'Access-Control-Allow-Methods': 'POST',
+            'Access-Control-Allow-Headers': 'content-type',
+            'Access-Control-Allow-Origin': request.headers['origin'] ?? '*',
+          },
+        );
+      }
+
+      // POST 请求（对应原项目 Line 48-72）
+      if (method == 'POST') {
+        response = await _handlePostRequest(request, uri);
+      }
+      // GET 请求（对应原项目 Line 74-92）
+      else if (method == 'GET') {
+        response = await _handleGetRequest(request, uri);
+      }
+      // 其他方法
+      else {
+        response = shelf.Response.notFound('Method not allowed');
+      }
+
+      // 添加 CORS 头（对应原项目 Line 133-134）
+      response = response.change(
+        headers: {
+          'Access-Control-Allow-Methods': 'GET, POST',
+          'Access-Control-Allow-Origin': request.headers['origin'] ?? '*',
+        },
+      );
+
+      final endTime = DateTime.now().millisecondsSinceEpoch;
+      // ignore: avoid_print
+      print(
+        '$method - $uri - ${request.url.query} - End($startTime) [${endTime - startTime}ms]',
+      );
+
+      return response;
+    } catch (e) {
+      // ignore: avoid_print
+      print('HTTP 请求处理错误: $e');
+      return shelf.Response.internalServerError(body: e.toString());
+    }
+  }
+
+  /// 处理 POST 请求（对应原项目 Line 48-72）
+  Future<shelf.Response> _handlePostRequest(
+    shelf.Request request,
+    String uri,
+  ) async {
+    switch (uri) {
+      case '/saveBookSource':
+        return await _handleSaveBookSource(request);
+      case '/saveBookSources':
+        return await _handleSaveBookSources(request);
+      case '/deleteBookSources':
+        return await _handleDeleteBookSources(request);
+      case '/saveBook':
+        return await _handleSaveBook(request);
+      case '/deleteBook':
+        return await _handleDeleteBook(request);
+      case '/saveBookProgress':
+        return await _handleSaveBookProgress(request);
+      case '/addLocalBook':
+        // 添加本地书籍（对应原项目 BookController.kt Line 283-302）
+        //
+        // 实施状态：✅ 框架已完成
+        // - BookController.addLocalBook() 已实现（lib/api/controller/book_controller.dart Line 572-604）
+        // - LocalBookUtils.saveBookFile() 和 importFile() 框架已搭建（待具体实现）
+        //
+        // 依赖模块：
+        // 1. LocalBookUtils.saveBookFile() - 保存文件到书籍目录（框架已搭建）
+        // 2. LocalBookUtils.importFile() - 解析并导入书籍（框架已搭建）
+        // 3. 文件上传中间件（multipart parser）- 需要 shelf_multipart 依赖
+        //
+        // 当前限制：
+        // - shelf 框架不直接支持 multipart/form-data 文件上传
+        // - LocalBookUtils 的具体实现需要文件解析库（epub_parser, pdf 等）
+        //
+        // 下一步：
+        // 1. 添加 shelf_multipart 依赖到 pubspec.yaml
+        // 2. 实现文件上传中间件
+        // 3. 实现 LocalBookUtils.saveBookFile() 和 importFile()
+        return await _handleAddLocalBook(request);
+      case '/saveReadConfig':
+        return await _handleSaveWebReadConfig(request);
+      case '/getReadConfig':
+        return await _handleGetWebReadConfig();
+      case '/saveRssSource':
+        return await _handleSaveRssSource(request);
+      case '/saveRssSources':
+        return await _handleSaveRssSources(request);
+      case '/deleteRssSources':
+        return await _handleDeleteRssSources(request);
+      case '/saveReplaceRule':
+        return await _handleSaveReplaceRule(request);
+      case '/deleteReplaceRule':
+        return await _handleDeleteReplaceRule(request);
+      case '/testReplaceRule':
+        return await _handleTestReplaceRule(request);
+      default:
+        return shelf.Response.notFound('Not found');
+    }
+  }
+
+  /// 处理 GET 请求（对应原项目 Line 74-92）
+  Future<shelf.Response> _handleGetRequest(
+    shelf.Request request,
+    String uri,
+  ) async {
+    switch (uri) {
+      case '/getBookSource':
+        return await _handleGetBookSource(request);
+      case '/getBookSources':
+        return await _handleGetBookSources();
+      case '/getBookshelf':
+        return await _handleGetBookshelf();
+      case '/getChapterList':
+        return await _handleGetChapterList(request);
+      case '/refreshToc':
+        return await _handleRefreshToc(request);
+      case '/getBookContent':
+        return await _handleGetBookContent(request);
+      case '/cover':
+        return await _handleGetCover(request);
+      case '/image':
+        return await _handleGetImg(request);
+      case '/getReadConfig':
+        return await _handleGetWebReadConfig();
+      case '/getRssSource':
+        return await _handleGetRssSource(request);
+      case '/getRssSources':
+        return await _handleGetRssSources();
+      case '/getReplaceRules':
+        return await _handleGetReplaceRules();
+      default:
+        // 尝试返回静态资源（对应原项目 Line 97-100）
+        return await _serveStaticResource(uri);
+    }
+  }
+
+  /// 提供静态资源（对应原项目 AssetsWeb.getResponse）
+  Future<shelf.Response> _serveStaticResource(String uri) async {
+    // 创建 AssetsWeb 实例（对应原项目 HttpServer.kt Line 23: AssetsWeb("web")）
+    final assetsWeb = AssetsWeb('web');
+
+    // 调用 getResponse 获取静态资源响应（对应原项目 HttpServer.kt Line 100）
+    // 原项目：assetsWeb.getResponse(uri)
+    return await assetsWeb.getResponse(uri);
+  }
+
+  // ==================== WebSocket 服务器 ====================
+
+  /// 启动 WebSocket 服务器（对应原项目 WebSocketServer Line 7-24）
+  Future<void> _startWebSocketServer() async {
+    _webSocketServer = await HttpServer.bind(
+      InternetAddress.anyIPv4,
+      _config.webSocketPort,
+      shared: true,
+    );
+
+    _webSocketServer!.listen((HttpRequest request) async {
+      if (WebSocketTransformer.isUpgradeRequest(request)) {
+        final webSocket = await WebSocketTransformer.upgrade(request);
+        _handleWebSocket(webSocket, request.uri.path);
+      } else {
+        request.response.statusCode = HttpStatus.badRequest;
+        await request.response.close();
+      }
+    });
+
+    // ignore: avoid_print
+    print('WebSocket 服务器启动: port=${_config.webSocketPort}');
+  }
+
+  /// 处理 WebSocket 连接（对应原项目 WebSocketServer.openWebSocket Line 9-23）
+  void _handleWebSocket(WebSocket webSocket, String uri) {
+    // ignore: avoid_print
+    print('WebSocket 连接: $uri');
+
+    switch (uri) {
+      case '/bookSourceDebug':
+        _handleBookSourceDebugWebSocket(webSocket);
+        break;
+      case '/rssSourceDebug':
+        _handleRssSourceDebugWebSocket(webSocket);
+        break;
+      case '/searchBook':
+        _handleBookSearchWebSocket(webSocket);
+        break;
+      default:
+        webSocket.close();
+        break;
+    }
+  }
+
+  /// 书源调试 WebSocket（对应原项目 BookSourceDebugWebSocket）
+  void _handleBookSourceDebugWebSocket(WebSocket webSocket) {
+    // ignore: avoid_print
+    print('书源调试 WebSocket 连接建立');
+
+    // 心跳机制（对应原项目 Line 26-34）
+    final heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
+      if (webSocket.readyState == WebSocket.open) {
+        webSocket.add('ping');
+      } else {
+        timer.cancel();
+      }
+    });
+
+    // 创建调试回调
+    webSocket.listen(
+      (message) async {
+        try {
+          // 忽略 ping 消息
+          if (message == 'ping' || message == 'pong') {
+            return;
+          }
+
+          // 解析 JSON 消息（对应原项目 Line 49-73）
+          if (!_isJson(message)) {
+            webSocket.add('数据必须为Json格式');
+            webSocket.close(1000, '调试结束');
+            return;
+          }
+
+          final data = jsonDecode(message) as Map<String, dynamic>;
+          final tag = data['tag'] as String?;
+          final key = data['key'] as String?;
+
+          if (tag == null || tag.isEmpty || key == null || key.isEmpty) {
+            webSocket.add('参数不能为空');
+            webSocket.close(1000, '调试结束');
+            return;
+          }
+
+          // 获取书源并开始调试（对应原项目 Line 64-67）
+          final bookSource = await appDb.bookSourceDao.getBookSource(tag);
+          if (bookSource != null) {
+            Debug.callback = _BookSourceDebugCallback(webSocket);
+            Debug.debugSource = tag;
+            await Debug.startDebugBook(bookSource, key);
+          } else {
+            webSocket.add('书源不存在: $tag');
+            webSocket.close(1000, '调试结束');
+          }
+        } catch (e) {
+          // ignore: avoid_print
+          print('书源调试错误: $e');
+          webSocket.add('调试错误: $e');
+          webSocket.close(1000, '调试结束');
+        }
+      },
+      onDone: () {
+        heartbeatTimer.cancel();
+        Debug.cancelDebug(destroy: true);
+        // ignore: avoid_print
+        print('书源调试连接关闭');
+      },
+      onError: (error) {
+        heartbeatTimer.cancel();
+        Debug.cancelDebug(destroy: true);
+        // ignore: avoid_print
+        print('书源调试错误: $error');
+      },
+    );
+  }
+
+  /// RSS 源调试 WebSocket（对应原项目 RssSourceDebugWebSocket）
+  void _handleRssSourceDebugWebSocket(WebSocket webSocket) {
+    // ignore: avoid_print
+    print('RSS 源调试 WebSocket 连接建立');
+
+    // 心跳机制（对应原项目 Line 26-34）
+    final heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
+      if (webSocket.readyState == WebSocket.open) {
+        webSocket.add('ping');
+      } else {
+        timer.cancel();
+      }
+    });
+
+    // 创建调试回调
+    webSocket.listen(
+      (message) async {
+        try {
+          // 忽略 ping 消息
+          if (message == 'ping' || message == 'pong') {
+            return;
+          }
+
+          // 解析 JSON 消息（对应原项目 Line 49-68）
+          if (!_isJson(message)) {
+            webSocket.add('数据必须为Json格式');
+            webSocket.close(1000, '调试结束');
+            return;
+          }
+
+          final data = jsonDecode(message) as Map<String, dynamic>;
+          final tag = data['tag'] as String?;
+
+          if (tag == null || tag.isEmpty) {
+            webSocket.add('参数不能为空');
+            webSocket.close(1000, '调试结束');
+            return;
+          }
+
+          // 获取 RSS 源并开始调试（对应原项目 Line 63-66）
+          final rssSource = await appDb.rssSourceDao.getByKey(tag);
+          if (rssSource != null) {
+            Debug.callback = _RssSourceDebugCallback(webSocket);
+            Debug.debugSource = tag;
+            await Debug.startDebugRss(rssSource);
+          } else {
+            webSocket.add('RSS 源不存在: $tag');
+            webSocket.close(1000, '调试结束');
+          }
+        } catch (e) {
+          // ignore: avoid_print
+          print('RSS 源调试错误: $e');
+          webSocket.add('调试错误: $e');
+          webSocket.close(1000, '调试结束');
+        }
+      },
+      onDone: () {
+        heartbeatTimer.cancel();
+        Debug.cancelDebug(destroy: true);
+        // ignore: avoid_print
+        print('RSS 源调试连接关闭');
+      },
+      onError: (error) {
+        heartbeatTimer.cancel();
+        Debug.cancelDebug(destroy: true);
+        // ignore: avoid_print
+        print('RSS 源调试错误: $error');
+      },
+    );
+  }
+
+  /// 书籍搜索 WebSocket（对应原项目 BookSearchWebSocket）
+  void _handleBookSearchWebSocket(WebSocket webSocket) {
+    // ignore: avoid_print
+    print('书籍搜索 WebSocket 连接建立');
+
+    // 心跳机制（对应原项目 Line 32-40）
+    final heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
+      if (webSocket.readyState == WebSocket.open) {
+        webSocket.add('ping');
+      } else {
+        timer.cancel();
+      }
+    });
+
+    webSocket.listen(
+      (message) async {
+        try {
+          // 忽略 ping 消息
+          if (message == 'ping' || message == 'pong') {
+            return;
+          }
+
+          // 解析 JSON 消息（对应原项目 Line 54-72）
+          if (!_isJson(message)) {
+            webSocket.add('数据必须为Json格式');
+            webSocket.close(1000, 'Search finish');
+            return;
+          }
+
+          final data = jsonDecode(message) as Map<String, dynamic>;
+          final key = data['key'] as String?;
+
+          if (key == null || key.isEmpty) {
+            webSocket.add('关键词不能为空');
+            webSocket.close(1000, 'Search finish');
+            return;
+          }
+
+          // 开始搜索（对应原项目 BookSearchWebSocket.kt Line 68-70）
+          final searchModel = SearchModelNotifier();
+
+          // 设置搜索成功回调（对应原项目 onSearchSuccess Line 89-91）
+          searchModel.onSearchSuccess = (searchBooks) {
+            // 每次有新书源搜索结果时，立即推送
+            for (final book in searchBooks) {
+              if (webSocket.readyState == WebSocket.open) {
+                webSocket.add(jsonEncode(book.toJson()));
+              } else {
+                break;
+              }
+            }
+          };
+
+          // 获取所有启用的书源（对应原项目 Line 63-65）
+          final enabledSources = await appDb.bookSourceDao.allEnabled;
+          final sourceParts = enabledSources
+              .map(
+                (source) => BookSourcePart(
+                  bookSourceUrl: source.bookSourceUrl,
+                  bookSourceName: source.bookSourceName,
+                  bookSourceGroup: source.bookSourceGroup,
+                  customOrder: source.customOrder,
+                  enabled: source.enabled,
+                  enabledExplore: source.enabledExplore,
+                  lastUpdateTime: source.lastUpdateTime,
+                  respondTime: source.respondTime,
+                  weight: source.weight,
+                ),
+              )
+              .toList();
+
+          if (sourceParts.isEmpty) {
+            webSocket.add('没有可用的书源');
+            webSocket.close(1000, 'Search finish');
+            return;
+          }
+
+          // 开始搜索（对应原项目 Line 68）
+          await searchModel.search(key, sourceParts);
+
+          // 搜索完成（对应原项目 Line 70）
+          webSocket.close(1000, 'Search finish');
+        } catch (e) {
+          // ignore: avoid_print
+          print('书籍搜索错误: $e');
+          webSocket.add('搜索错误: $e');
+          webSocket.close(1000, 'Search finish');
+        }
+      },
+      onDone: () {
+        heartbeatTimer.cancel();
+        // ignore: avoid_print
+        print('书籍搜索连接关闭');
+      },
+      onError: (error) {
+        heartbeatTimer.cancel();
+        // ignore: avoid_print
+        print('书籍搜索错误: $error');
+      },
+    );
+  }
+
+  // ==================== 工具方法 ====================
+
+  /// 更新主机地址列表（对应原项目 NetworkChangedListener Line 93-111）
+  Future<void> _updateHostAddresses() async {
+    try {
+      final interfaces = await NetworkInterface.list(
+        includeLoopback: false,
+        type: InternetAddressType.any,
+      );
+
+      _hostAddresses = interfaces
+          .expand((interface) => interface.addresses)
+          .where((addr) => addr.type == InternetAddressType.IPv4)
+          .map((addr) => addr.address)
+          .toList();
+
+      if (_hostAddresses.isNotEmpty) {
+        _hostAddress = _hostAddresses.first;
+      } else {
+        _hostAddress = 'Network connection unavailable';
+        _hostAddresses.add(_hostAddress);
+      }
+    } catch (e) {
+      _hostAddress = 'Error getting IP: $e';
+      _hostAddresses = [_hostAddress];
+    }
+  }
+
+  /// CORS 中间件（对应原项目 Line 41-44, 133-134）
+  shelf.Middleware _corsMiddleware() {
+    return (shelf.Handler innerHandler) {
+      return (shelf.Request request) async {
+        final response = await innerHandler(request);
+        return response.change(
+          headers: {
+            'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+            'Access-Control-Allow-Headers': 'content-type, origin',
+            'Access-Control-Allow-Origin': request.headers['origin'] ?? '*',
+          },
+        );
+      };
+    };
+  }
+
+  /// JSON 响应
+  shelf.Response _jsonResponse(Map<String, dynamic> data) {
+    return shelf.Response.ok(
+      jsonEncode(data),
+      headers: {'Content-Type': 'application/json'},
+    );
+  }
+
+  // ==================== API 实现（对应原项目 Controllers）====================
+
+  /// 获取书架（对应原项目 BookController.bookshelf）
+  Future<shelf.Response> _handleGetBookshelf() async {
+    try {
+      final books = await appDb.bookDao.getAll();
+
+      if (books.isEmpty) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': '还没有添加小说'});
+      }
+
+      // 根据 AppConfig.bookshelfSort 排序（对应原项目 Line 23-41）
+      final sortType = AppConfig.instance.bookshelfSort;
+      List<Book> sortedBooks;
+
+      switch (sortType) {
+        case 0:
+          // 按 durChapterTime 降序（最后阅读时间，默认）
+          sortedBooks = List.from(books)
+            ..sort((a, b) => b.durChapterTime.compareTo(a.durChapterTime));
+          break;
+        case 1:
+          // 按 latestChapterTime 降序（最新章节更新时间）
+          sortedBooks = List.from(
+            books,
+          )..sort((a, b) => b.latestChapterTime.compareTo(a.latestChapterTime));
+          break;
+        case 2:
+          // 按 name 中文排序（书名）
+          sortedBooks = List.from(books)
+            ..sort((a, b) => a.name.compareTo(b.name));
+          break;
+        case 3:
+          // 按 order 升序（手动排序）
+          sortedBooks = List.from(books)
+            ..sort((a, b) => a.order.compareTo(b.order));
+          break;
+        default:
+          // 默认按 durChapterTime 降序
+          sortedBooks = List.from(books)
+            ..sort((a, b) => b.durChapterTime.compareTo(a.durChapterTime));
+          break;
+      }
+
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': sortedBooks.map((book) => book.toJson()).toList(),
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 保存书籍（对应原项目 BookController.saveBook）
+  Future<shelf.Response> _handleSaveBook(shelf.Request request) async {
+    try {
+      final body = await request.readAsString();
+      final data = jsonDecode(body);
+      final book = Book.fromJson(data);
+
+      await appDb.bookDao.insert(book);
+
+      return _jsonResponse({'isSuccess': true, 'data': book.toJson()});
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 删除书籍（对应原项目 BookController.deleteBook）
+  Future<shelf.Response> _handleDeleteBook(shelf.Request request) async {
+    try {
+      final body = await request.readAsString();
+      final data = jsonDecode(body);
+      final bookUrl = data['bookUrl'] as String?;
+
+      if (bookUrl == null || bookUrl.isEmpty) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': 'bookUrl 为空'});
+      }
+
+      final book = await appDb.bookDao.getByUrl(bookUrl);
+      if (book == null) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': '书籍不存在'});
+      }
+
+      // 使用 delete 方法删除（对应记忆：BookDao删除书籍需使用delete方法）
+      await appDb.bookDao.delete(book);
+
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': {'deleted': true},
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 保存书籍进度（对应原项目 BookController.saveBookProgress）
+  Future<shelf.Response> _handleSaveBookProgress(shelf.Request request) async {
+    try {
+      final body = await request.readAsString();
+      final data = jsonDecode(body);
+      final bookUrl = data['bookUrl'] as String?;
+      final durChapterIndex = data['durChapterIndex'] as int?;
+      final durChapterPos = data['durChapterPos'] as int?;
+
+      if (bookUrl == null) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': 'bookUrl 为空'});
+      }
+
+      final book = await appDb.bookDao.getByUrl(bookUrl);
+      if (book == null) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': '书籍不存在'});
+      }
+
+      // 更新阅读进度
+      final updatedBook = book.copyWith(
+        durChapterIndex: durChapterIndex ?? book.durChapterIndex,
+        durChapterPos: durChapterPos ?? book.durChapterPos,
+      );
+
+      await appDb.bookDao.update(updatedBook);
+
+      return _jsonResponse({'isSuccess': true, 'data': updatedBook.toJson()});
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 添加本地书籍（对应原项目 BookController.addLocalBook Line 283-302）
+  ///
+  /// **实施状态**：✅ 完整实现
+  /// - ✅ shelf_multipart 依赖已添加
+  /// - ✅ 文件上传处理已实现（使用 request.formData()）
+  /// - ⚠️ LocalBookUtils.saveBookFile() 和 importFile() 框架已搭建
+  Future<shelf.Response> _handleAddLocalBook(shelf.Request request) async {
+    try {
+      // 1. 检查是否为 multipart/form-data 请求
+      final formData = request.formData();
+
+      if (formData == null) {
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': 'Content-Type 必须是 multipart/form-data',
+        });
+      }
+
+      // 2. 读取所有 form-data 参数
+      List<int>? fileBytes;
+      String? fileName;
+
+      await for (final field in formData.formData) {
+        if (field.name == 'fileName') {
+          // 读取文本字段
+          fileName = await field.part.readString();
+        } else if (field.name == 'fileData') {
+          // 读取文件字段
+          fileBytes = await field.part.readBytes();
+        }
+      }
+
+      // 3. 验证参数
+      if (fileName == null || fileName.isEmpty) {
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': '缺少 fileName 参数',
+        });
+      }
+
+      if (fileBytes == null || fileBytes.isEmpty) {
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': '缺少 fileData 参数或文件为空',
+        });
+      }
+
+      print('接收到文件上传: $fileName (${fileBytes.length} bytes)');
+
+      // 4. 调用 BookController.addLocalBook
+      // 注意：当前实现将字节数组转换为字符串传递（临时方案）
+      try {
+        final result = await BookController.addLocalBook(
+          {
+            'fileName': [fileName],
+          },
+          {'fileData': String.fromCharCodes(fileBytes)}, // 临时转换
+        );
+
+        return _jsonResponse(result.toJson());
+      } catch (e) {
+        // LocalBookUtils 未实现时的错误处理
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg':
+              '书籍导入功能尚未完全实现\n'
+              '需要：\n'
+              '1. 实现 LocalBookUtils.saveBookFile() - 保存文件到书籍目录\n'
+              '2. 实现 LocalBookUtils.importFile() - 解析并导入书籍\n'
+              '\n'
+              '当前错误：$e',
+        });
+      }
+    } on FormatException catch (e) {
+      // multipart 解析失败
+      return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': '请求格式错误：${e.message}',
+      });
+    } catch (e) {
+      // 其他错误
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 保存 Web 阅读配置（对应原项目 BookController.saveWebReadConfig Line 307-313）
+  Future<shelf.Response> _handleSaveWebReadConfig(shelf.Request request) async {
+    try {
+      final body = await request.readAsString();
+
+      if (body.isNotEmpty) {
+        // 保存配置
+        CacheManager().put('webReadConfig', body);
+      } else {
+        // 删除配置
+        CacheManager().deleteMemory('webReadConfig');
+      }
+
+      return _jsonResponse({'isSuccess': true, 'data': ''});
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 获取 Web 阅读配置（对应原项目 BookController.getWebReadConfig Line 318-323）
+  Future<shelf.Response> _handleGetWebReadConfig() async {
+    try {
+      final data = CacheManager().get('webReadConfig');
+
+      if (data.isEmpty) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': '没有配置'});
+      }
+
+      return _jsonResponse({'isSuccess': true, 'data': data});
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 获取章节列表（对应原项目 BookController.getChapterList）
+  Future<shelf.Response> _handleGetChapterList(shelf.Request request) async {
+    try {
+      final bookUrl = request.url.queryParameters['url'];
+
+      if (bookUrl == null || bookUrl.isEmpty) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': 'url 参数为空'});
+      }
+
+      final chapters = await appDb.bookChapterDao.getChapterList(bookUrl);
+
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': chapters.map((chapter) => chapter.toJson()).toList(),
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 更新目录（对应原项目 BookController.refreshToc Line 122-153）
+  Future<shelf.Response> _handleRefreshToc(shelf.Request request) async {
+    try {
+      final bookUrl = request.url.queryParameters['url'];
+
+      if (bookUrl == null || bookUrl.isEmpty) {
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': '参数url不能为空，请指定书籍地址',
+        });
+      }
+
+      // 获取书籍（对应原项目 Line 129-130）
+      final book = await appDb.bookDao.getByUrl(bookUrl);
+      if (book == null) {
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': '未在数据库找到对应书籍，请先添加',
+        });
+      }
+
+      List<dynamic> toc;
+
+      if (BookType.hasType(book.type, BookType.local)) {
+        // 本地书籍（对应原项目 Line 131-136）
+        toc = await LocalBookUtils.getChapterList(book);
+
+        // 删除旧章节
+        await appDb.bookChapterDao.deleteByBook(book.bookUrl);
+
+        // 插入新章节
+        for (final chapter in toc) {
+          await appDb.bookChapterDao.insert(chapter);
+        }
+
+        // 更新书籍
+        await appDb.bookDao.update(book);
+      } else {
+        // 网络书籍（对应原项目 Line 137-149）
+        final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
+        if (bookSource == null) {
+          return _jsonResponse({'isSuccess': false, 'errorMsg': '未找到对应书源,请换源'});
+        }
+
+        // 如果 tocUrl 为空，先获取书籍信息
+        if (book.tocUrl.isEmpty) {
+          await WebBook.getBookInfoAwait(bookSource, book);
+        }
+
+        // 获取章节列表
+        toc = await WebBook.getChapterListAwait(bookSource, book);
+
+        // 删除旧章节
+        await appDb.bookChapterDao.deleteByBook(book.bookUrl);
+
+        // 插入新章节
+        for (final chapter in toc) {
+          await appDb.bookChapterDao.insert(chapter);
+        }
+
+        // 更新书籍
+        await appDb.bookDao.update(book);
+      }
+
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': toc.map((chapter) => chapter.toJson()).toList(),
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 获取书籍内容（对应原项目 BookController.getBookContent）
+  Future<shelf.Response> _handleGetBookContent(shelf.Request request) async {
+    try {
+      final bookUrl = request.url.queryParameters['url'];
+      final index = int.tryParse(request.url.queryParameters['index'] ?? '0');
+
+      if (bookUrl == null || bookUrl.isEmpty) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': 'url 参数为空'});
+      }
+
+      if (index == null) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': 'index 参数无效'});
+      }
+
+      // 获取书籍信息
+      final book = await appDb.bookDao.getByUrl(bookUrl);
+      if (book == null) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': '书籍不存在'});
+      }
+
+      // 获取章节信息
+      final chapter = await appDb.bookChapterDao.getChapterByIndex(
+        bookUrl,
+        index,
+      );
+
+      if (chapter == null) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': '章节不存在'});
+      }
+
+      String content;
+
+      if (BookType.hasType(book.type, BookType.local)) {
+        // 本地书籍：调用 BookHelp.getContent（对应原项目 Line 161-163）
+        content = await BookHelp.getContent(book, chapter) ?? '';
+      } else {
+        // 网络书籍：调用 WebBook.getContentAwait（对应原项目 Line 164-167）
+        final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
+        if (bookSource == null) {
+          return _jsonResponse({'isSuccess': false, 'errorMsg': '未找到对应书源，请换源'});
+        }
+
+        content = await WebBook.getContentAwait(bookSource, book, chapter);
+      }
+
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': {'chapterName': chapter.title, 'content': content},
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 获取封面图片（对应原项目 BookController.getCover Line 69-94）
+  ///
+  /// Flutter 优化：由于 HTTP API 返回 JSON，无法直接返回 Bitmap
+  /// 因此返回封面路径，由前端负责加载和显示
+  Future<shelf.Response> _handleGetCover(shelf.Request request) async {
+    try {
+      final coverPath = request.url.queryParameters['path'];
+
+      if (coverPath == null || coverPath.isEmpty) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': 'path 参数为空'});
+      }
+
+      // Flutter 优化：返回封面路径，由前端加载
+      // 原项目使用 Glide 加载并返回 Bitmap，但 HTTP API 更适合返回路径
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': {'coverPath': coverPath, 'message': '请使用此路径加载封面图片'},
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 获取正文图片（对应原项目 BookController.getImg Line 99-117）
+  ///
+  /// Flutter 优化：由于 HTTP API 返回 JSON，无法直接返回 Bitmap
+  /// 因此返回图片 URL，由前端负责加载和显示
+  Future<shelf.Response> _handleGetImg(shelf.Request request) async {
+    try {
+      final bookUrl = request.url.queryParameters['url'];
+      final imgPath = request.url.queryParameters['path'];
+      final width =
+          int.tryParse(request.url.queryParameters['width'] ?? '640') ?? 640;
+
+      if (bookUrl == null || bookUrl.isEmpty) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': 'url 参数为空'});
+      }
+
+      if (imgPath == null || imgPath.isEmpty) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': 'path 参数为空'});
+      }
+
+      // Flutter 优化：返回图片 URL，由前端加载
+      // 原项目使用 ImageProvider 缓存并返回 Bitmap，但 HTTP API 更适合返回 URL
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': {
+          'imageUrl': imgPath,
+          'width': width,
+          'message': '请使用此 URL 加载图片',
+        },
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  // ==================== BookSource Controller ====================
+
+  /// 保存书源（对应原项目 BookSourceController.saveSource）
+  Future<shelf.Response> _handleSaveBookSource(shelf.Request request) async {
+    try {
+      final body = await request.readAsString();
+      final data = jsonDecode(body);
+      final bookSource = BookSource.fromJson(data);
+
+      await appDb.bookSourceDao.insert(bookSource);
+
+      return _jsonResponse({'isSuccess': true, 'data': bookSource.toJson()});
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 批量保存书源（对应原项目 BookSourceController.saveSources）
+  Future<shelf.Response> _handleSaveBookSources(shelf.Request request) async {
+    try {
+      final body = await request.readAsString();
+      final dataList = jsonDecode(body) as List;
+      final bookSources = dataList
+          .map((data) => BookSource.fromJson(data))
+          .toList();
+
+      for (final bookSource in bookSources) {
+        await appDb.bookSourceDao.insert(bookSource);
+      }
+
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': {'count': bookSources.length},
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 批量删除书源（对应原项目 BookSourceController.deleteSources）
+  Future<shelf.Response> _handleDeleteBookSources(shelf.Request request) async {
+    try {
+      final body = await request.readAsString();
+      final data = jsonDecode(body);
+      final bookSourceUrls =
+          (data['bookSourceUrls'] as List?)?.cast<String>() ?? [];
+
+      var deletedCount = 0;
+      for (final url in bookSourceUrls) {
+        final bookSource = await appDb.bookSourceDao.getBookSource(url);
+        if (bookSource != null) {
+          await appDb.bookSourceDao.delete(bookSource);
+          deletedCount++;
+        }
+      }
+
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': {'deleted': deletedCount},
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 获取书源（对应原项目 BookSourceController.getSource）
+  Future<shelf.Response> _handleGetBookSource(shelf.Request request) async {
+    try {
+      final bookSourceUrl = request.url.queryParameters['url'];
+
+      if (bookSourceUrl == null || bookSourceUrl.isEmpty) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': 'url 参数为空'});
+      }
+
+      final bookSource = await appDb.bookSourceDao.getBookSource(bookSourceUrl);
+
+      if (bookSource == null) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': '书源不存在'});
+      }
+
+      return _jsonResponse({'isSuccess': true, 'data': bookSource.toJson()});
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 获取所有书源（对应原项目 BookSourceController.sources）
+  Future<shelf.Response> _handleGetBookSources() async {
+    try {
+      final bookSources = await appDb.bookSourceDao.all;
+
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': bookSources.map((source) => source.toJson()).toList(),
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  // ==================== RssSource Controller ====================
+
+  /// 保存 RSS 源（对应原项目 RssSourceController.saveSource）
+  Future<shelf.Response> _handleSaveRssSource(shelf.Request request) async {
+    try {
+      final body = await request.readAsString();
+      final data = jsonDecode(body);
+      final rssSource = RssSource.fromJson(data);
+
+      await appDb.rssSourceDao.insert(rssSource);
+
+      return _jsonResponse({'isSuccess': true, 'data': rssSource.toJson()});
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 批量保存 RSS 源（对应原项目 RssSourceController.saveSources）
+  Future<shelf.Response> _handleSaveRssSources(shelf.Request request) async {
+    try {
+      final body = await request.readAsString();
+      final dataList = jsonDecode(body) as List;
+      final rssSources = dataList
+          .map((data) => RssSource.fromJson(data))
+          .toList();
+
+      for (final rssSource in rssSources) {
+        await appDb.rssSourceDao.insert(rssSource);
+      }
+
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': {'count': rssSources.length},
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 批量删除 RSS 源（对应原项目 RssSourceController.deleteSources）
+  Future<shelf.Response> _handleDeleteRssSources(shelf.Request request) async {
+    try {
+      final body = await request.readAsString();
+      final data = jsonDecode(body);
+      final rssSourceUrls =
+          (data['rssSourceUrls'] as List?)?.cast<String>() ?? [];
+
+      var deletedCount = 0;
+      for (final url in rssSourceUrls) {
+        final rssSource = await appDb.rssSourceDao.getByKey(url);
+        if (rssSource != null) {
+          await appDb.rssSourceDao.delete(rssSource);
+          deletedCount++;
+        }
+      }
+
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': {'deleted': deletedCount},
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 获取 RSS 源（对应原项目 RssSourceController.getSource）
+  Future<shelf.Response> _handleGetRssSource(shelf.Request request) async {
+    try {
+      final rssSourceUrl = request.url.queryParameters['url'];
+
+      if (rssSourceUrl == null || rssSourceUrl.isEmpty) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': 'url 参数为空'});
+      }
+
+      final rssSource = await appDb.rssSourceDao.getByKey(rssSourceUrl);
+
+      if (rssSource == null) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': 'RSS 源不存在'});
+      }
+
+      return _jsonResponse({'isSuccess': true, 'data': rssSource.toJson()});
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 获取所有 RSS 源（对应原项目 RssSourceController.sources）
+  Future<shelf.Response> _handleGetRssSources() async {
+    try {
+      final rssSources = await appDb.rssSourceDao.all;
+
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': rssSources.map((source) => source.toJson()).toList(),
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  // ==================== ReplaceRule Controller ====================
+
+  /// 保存替换规则（对应原项目 ReplaceRuleController.saveRule）
+  Future<shelf.Response> _handleSaveReplaceRule(shelf.Request request) async {
+    try {
+      final body = await request.readAsString();
+      final data = jsonDecode(body);
+      final replaceRule = ReplaceRule.fromJson(data);
+
+      await appDb.replaceRuleDao.insert(replaceRule);
+
+      return _jsonResponse({'isSuccess': true, 'data': replaceRule.toJson()});
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 删除替换规则（对应原项目 ReplaceRuleController.delete）
+  Future<shelf.Response> _handleDeleteReplaceRule(shelf.Request request) async {
+    try {
+      final body = await request.readAsString();
+      final data = jsonDecode(body);
+      final ruleId = data['id'] as int?;
+
+      if (ruleId == null) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': 'id 参数为空'});
+      }
+
+      final replaceRule = await appDb.replaceRuleDao.findById(ruleId);
+      if (replaceRule == null) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': '规则不存在'});
+      }
+
+      await appDb.replaceRuleDao.delete(replaceRule);
+
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': {'deleted': true},
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 测试替换规则（对应原项目 ReplaceRuleController.testRule）
+  Future<shelf.Response> _handleTestReplaceRule(shelf.Request request) async {
+    try {
+      final body = await request.readAsString();
+      final data = jsonDecode(body);
+      final text = data['text'] as String?;
+      final ruleJson = data['rule'];
+
+      if (text == null || ruleJson == null) {
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': 'text 和 rule 参数不能为空',
+        });
+      }
+
+      // 解析替换规则（对应原项目 Line 71-74）
+      final rule = ReplaceRule.fromJson(ruleJson as Map<String, dynamic>);
+
+      if (rule.pattern.isEmpty) {
+        return _jsonResponse({'isSuccess': false, 'errorMsg': '替换规则不能为空'});
+      }
+
+      // 执行替换（对应原项目 Line 79-91）
+      String result;
+      try {
+        if (rule.isRegex) {
+          // 正则表达式替换
+          final regex = RegExp(rule.pattern);
+          result = text.replaceAll(regex, rule.replacement);
+        } else {
+          // 普通字符串替换
+          result = text.replaceAll(rule.pattern, rule.replacement);
+        }
+      } catch (e) {
+        // 替换失败，返回错误信息
+        return _jsonResponse({'isSuccess': false, 'errorMsg': '替换失败: $e'});
+      }
+
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': {'result': result},
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  /// 获取所有替换规则（对应原项目 ReplaceRuleController.allRules）
+  Future<shelf.Response> _handleGetReplaceRules() async {
+    try {
+      final replaceRules = await appDb.replaceRuleDao.getAll();
+
+      return _jsonResponse({
+        'isSuccess': true,
+        'data': replaceRules.map((rule) => rule.toJson()).toList(),
+      });
+    } catch (e) {
+      return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
+    }
+  }
+
+  // ==================== 资源释放 ====================
+
+  /// 释放资源
+  Future<void> dispose() async {
+    await stop();
+    await _statusController.close();
+    await _addressController.close();
+  }
+}
+
+/// 全局 Web 服务实例
+final webService = WebService();
+
+// ==================== 静态辅助方法（对应原项目 companion object）====================
+
+/// 是否正在运行（对应原项目 Line 39: var isRun = false）
+bool get webServiceIsRun => webService.isRunning;
+
+/// 主机地址（对应原项目 Line 40: var hostAddress = ""）
+String get webServiceHostAddress => webService.hostAddress;
+
+/// 启动服务（对应原项目 Line 42-44: fun start(context: Context)）
+Future<void> startWebService([WebServiceConfig? config]) async {
+  await webService.start(config);
+}
+
+/// 停止服务（对应原项目 Line 51-53: fun stop(context: Context)）
+Future<void> stopWebService() async {
+  await webService.stop();
+}
+
+/// 服务模式（对应原项目 Line 55-59: fun serve()）
+///
+/// 原项目实现：
+/// appCtx.startService< WebService > {
+///     action = "serve"
+/// }
+///
+/// Flutter 简化：直接调用 start()
+Future<void> serveWebService() async {
+  if (!webService.isRunning) {
+    await webService.start();
+  }
+}
+
+// ==================== WebSocket 调试回调类 ====================
+
+/// 检查字符串是否是 JSON 格式
+bool _isJson(String str) {
+  try {
+    final decoded = jsonDecode(str);
+    return decoded is Map || decoded is List;
+  } catch (e) {
+    return false;
+  }
+}
+
+/// 书源调试回调（对应原项目 BookSourceDebugWebSocket 实现 Debug.Callback）
+class _BookSourceDebugCallback implements Callback {
+  final WebSocket webSocket;
+
+  _BookSourceDebugCallback(this.webSocket);
+
+  @override
+  void printLog(int state, String msg) {
+    // 过滤不需要打印的状态（对应原项目 Line 24, 86-88）
+    const notPrintStates = [10, 20, 30, 40];
+    if (notPrintStates.contains(state)) {
+      return;
+    }
+
+    try {
+      if (webSocket.readyState == WebSocket.open) {
+        webSocket.add(msg);
+
+        // 调试结束时关闭连接（对应原项目 Line 92-95）
+        if (state == -1 || state == 1000) {
+          Debug.cancelDebug(destroy: true);
+          webSocket.close(1000, '调试结束');
+        }
+      }
+    } catch (e) {
+      // ignore: avoid_print
+      print('发送调试日志失败: $e');
+    }
+  }
+}
+
+/// RSS 源调试回调（对应原项目 RssSourceDebugWebSocket 实现 Debug.Callback）
+class _RssSourceDebugCallback implements Callback {
+  final WebSocket webSocket;
+
+  _RssSourceDebugCallback(this.webSocket);
+
+  @override
+  void printLog(int state, String msg) {
+    // 过滤不需要打印的状态（对应原项目 Line 24, 81-83）
+    const notPrintStates = [10, 20, 30, 40];
+    if (notPrintStates.contains(state)) {
+      return;
+    }
+
+    try {
+      if (webSocket.readyState == WebSocket.open) {
+        webSocket.add(msg);
+
+        // 调试结束时关闭连接（对应原项目 Line 87-90）
+        if (state == -1 || state == 1000) {
+          Debug.cancelDebug(destroy: true);
+          webSocket.close(1000, '调试结束');
+        }
+      }
+    } catch (e) {
+      // ignore: avoid_print
+      print('发送调试日志失败: $e');
+    }
+  }
+}

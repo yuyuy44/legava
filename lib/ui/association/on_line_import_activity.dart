@@ -1,0 +1,208 @@
+/// 在线导入 Screen - 对应原项目 OnLineImportActivity.kt (115行)
+///
+/// 功能：
+/// - 网络一键导入
+/// - 格式: legado://import/{path}?src={url}
+/// - 根据路径类型显示不同的导入对话框
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'association.dart';
+
+/// 在线导入 Screen
+class OnLineImportActivity extends ConsumerStatefulWidget {
+  /// URL
+  final String url;
+
+  const OnLineImportActivity({super.key, required this.url});
+
+  @override
+  ConsumerState<OnLineImportActivity> createState() => _OnLineImportActivityState();
+}
+
+class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
+  @override
+  void initState() {
+    super.initState();
+    // 初始化时处理导入
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _handleImport();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('在线导入')),
+      body: const Center(child: CircularProgressIndicator()),
+    );
+  }
+
+  /// 处理导入
+  ///
+  /// 对应原项目: OnLineImportActivity.onActivityCreated() L22-103
+  Future<void> _handleImport() async {
+    try {
+      // 解析 URL
+      final uri = Uri.parse(widget.url);
+      final srcUrl = uri.queryParameters['src'];
+
+      if (srcUrl == null || srcUrl.isEmpty) {
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        return;
+      }
+
+      // 根据路径类型处理
+      final path = uri.path;
+
+      switch (path) {
+        case '/bookSource':
+          await _showImportDialog(ImportBookSourceDialog(source: srcUrl));
+          break;
+        case '/rssSource':
+          await _showImportDialog(ImportRssSourceDialog(source: srcUrl));
+          break;
+        case '/replaceRule':
+          await _showImportDialog(ImportReplaceRuleDialog(source: srcUrl));
+          break;
+        case '/textTocRule':
+          await _showImportDialog(ImportTxtTocRuleDialog(source: srcUrl));
+          break;
+        case '/httpTTS':
+          await _showImportDialog(ImportHttpTtsDialog(source: srcUrl));
+          break;
+        case '/dictRule':
+          await _showImportDialog(ImportDictRuleDialog(source: srcUrl));
+          break;
+        case '/theme':
+          await _showImportDialog(ImportThemeDialog(source: srcUrl));
+          break;
+        case '/readConfig':
+          // 导入阅读配置
+          await _importReadConfig(srcUrl);
+          break;
+        case '/addToBookshelf':
+          await _showImportDialog(AddToBookshelfDialog(bookUrl: srcUrl));
+          break;
+        case '/importonline':
+          await _handleImportOnline(uri.host, srcUrl);
+          break;
+        default:
+          // 自动判断类型
+          await _determineType(srcUrl);
+          break;
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      _showErrorDialog('错误', e.toString());
+    }
+  }
+
+  /// 处理在线导入
+  Future<void> _handleImportOnline(String host, String url) async {
+    switch (host) {
+      case 'booksource':
+        await _showImportDialog(ImportBookSourceDialog(source: url));
+        break;
+      case 'rsssource':
+        await _showImportDialog(ImportRssSourceDialog(source: url));
+        break;
+      case 'replace':
+        await _showImportDialog(ImportReplaceRuleDialog(source: url));
+        break;
+      default:
+        await _determineType(url);
+        break;
+    }
+  }
+
+  /// 自动判断类型并导入
+  ///
+  /// 对应原项目: OnLineImportViewModel.determineType() L78-109
+  Future<void> _determineType(String url) async {
+    try {
+      final notifier = ref.read(onLineImportProvider.notifier);
+      final importType = await notifier.determineType(url);
+
+      if (!mounted) return;
+
+      // 根据返回的类型显示成功消息
+      final typeName = importType ?? '数据';
+      _showSuccessDialog('成功', '导入$typeName成功');
+    } catch (e) {
+      if (!mounted) return;
+
+      _showErrorDialog('错误', e.toString());
+    }
+  }
+
+  /// 导入阅读配置
+  Future<void> _importReadConfig(String url) async {
+    try {
+      final notifier = ref.read(onLineImportProvider.notifier);
+      final bytes = await notifier.getBytes(url);
+
+      if (bytes != null && mounted) {
+        await notifier.importReadConfig(bytes);
+        _showSuccessDialog('成功', '导入排版成功');
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      _showErrorDialog('错误', e.toString());
+    }
+  }
+
+  /// 显示导入对话框
+  Future<void> _showImportDialog(Widget dialog) async {
+    if (!mounted) return;
+
+    await showDialog(context: context, builder: (context) => dialog);
+
+    if (!mounted) return;
+    Navigator.of(context).pop();
+  }
+
+  /// 显示成功对话框
+  void _showSuccessDialog(String title, String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).pop();
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示错误对话框
+  void _showErrorDialog(String title, String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).pop();
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,95 @@
+/// HTTP 响应类 - 对应原 Android 项目的 StrResponse.kt
+///
+/// 封装 HTTP 请求的响应信息，支持 http 和 Dio 两种客户端
+library;
+
+import 'package:dio/dio.dart';
+import 'package:http/http.dart' as http;
+
+/// HTTP 响应
+class StrResponse {
+  /// Dio 原始响应（如果使用 Dio）
+  final Response? dioResponse;
+  
+  /// http 原始响应（如果使用 http 包）
+  final http.Response? httpResponse;
+  
+  /// 响应体（字符串）
+  final String? body;
+  
+  /// 错误响应体
+  final String? errorBody;
+  
+  /// 最终 URL（处理重定向后）
+  final String url;
+  
+  /// 状态码
+  final int code;
+  
+  /// 状态消息
+  final String message;
+
+  StrResponse({
+    this.dioResponse,
+    this.httpResponse,
+    this.body,
+    this.errorBody,
+    required this.url,
+    required this.code,
+    required this.message,
+  });
+
+  /// 从 Dio Response 创建
+  factory StrResponse.fromDioResponse(Response response) {
+    return StrResponse(
+      dioResponse: response,
+      body: response.data is String ? response.data : response.data.toString(),
+      url: response.realUri.toString(),
+      code: response.statusCode ?? 0,
+      message: response.statusMessage ?? '',
+    );
+  }
+
+  /// 从 http.Response 创建
+  factory StrResponse.fromHttpResponse(http.Response response) {
+    return StrResponse(
+      httpResponse: response,
+      body: response.body,
+      url: response.request?.url.toString() ?? '',
+      code: response.statusCode,
+      message: response.reasonPhrase ?? '',
+    );
+  }
+  
+  /// 创建错误响应
+  factory StrResponse.error({required String url, required String error}) {
+    return StrResponse(
+      body: '',
+      errorBody: error,
+      url: url,
+      code: 0,
+      message: error,
+    );
+  }
+
+  /// 获取响应头
+  Map<String, String> get headers {
+    if (dioResponse != null) {
+      return dioResponse!.headers.map.map((k, v) => MapEntry(k, v.join(',')));
+    } else if (httpResponse != null) {
+      return httpResponse!.headers;
+    }
+    return {};
+  }
+
+  /// 是否成功（2xx）
+  bool get isSuccessful => code >= 200 && code < 300;
+
+  /// 获取内容类型
+  String? get contentType => headers['content-type'];
+
+  @override
+  String toString() {
+    return 'StrResponse{code: $code, url: $url}';
+  }
+}

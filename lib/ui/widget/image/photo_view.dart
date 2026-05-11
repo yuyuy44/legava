@@ -1,0 +1,85 @@
+/// 照片查看器 - 对应原项目的 PhotoView.kt (约1200行)
+///
+/// 功能：
+/// - 图片缩放和拖拽
+/// - 双击缩放
+/// - 手势支持
+/// - 多图浏览
+/// - 图片缓存
+/// - 边界回弹
+///
+/// 使用 extended_image: ^10.0.1 实现（替代老旧的 photo_view）
+library;
+
+import 'package:flutter/material.dart';
+import 'package:extended_image/extended_image.dart';
+
+/// 照片查看器组件
+class PhotoView extends StatelessWidget {
+  /// 图片 URL
+  final String imageUrl;
+
+  /// 最小缩放比例
+  final double minScale;
+
+  /// 最大缩放比例
+  final double maxScale;
+
+  /// 是否启用拖拽
+  final bool panEnabled;
+
+  /// 边界边距
+  final EdgeInsets boundaryMargin;
+
+  const PhotoView({
+    super.key,
+    required this.imageUrl,
+    this.minScale = 0.5,
+    this.maxScale = 4.0,
+    this.panEnabled = true,
+    this.boundaryMargin = const EdgeInsets.all(20),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _buildWithExtendedImage();
+  }
+
+  /// 使用 extended_image 构建（完整实现）
+  Widget _buildWithExtendedImage() {
+    return ExtendedImage.network(
+      imageUrl,
+      mode: ExtendedImageMode.gesture, // 启用手势模式
+      initGestureConfigHandler: (state) {
+        return GestureConfig(
+          minScale: minScale,
+          maxScale: maxScale,
+          animationMinScale: minScale * 0.8,
+          animationMaxScale: maxScale * 1.2,
+          inPageView: false,
+          initialScale: 1.0,
+          cacheGesture: false,
+        );
+      },
+      loadStateChanged: (state) {
+        switch (state.extendedImageLoadState) {
+          case LoadState.loading:
+            return Center(child: CircularProgressIndicator());
+          case LoadState.completed:
+            return state.completedWidget;
+          case LoadState.failed:
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.error_outline, size: 64, color: Colors.grey),
+                  const SizedBox(height: 16),
+                  const Text('加载失败'),
+                ],
+              ),
+            );
+        }
+      },
+    );
+  }
+}

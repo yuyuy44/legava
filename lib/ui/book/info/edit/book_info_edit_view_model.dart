@@ -1,0 +1,76 @@
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/book.dart';
+
+/// 书籍编辑状态
+class BookInfoEditState {
+  final Book? book;
+  final bool isLoading;
+  final String? error;
+
+  const BookInfoEditState({this.book, this.isLoading = false, this.error});
+
+  BookInfoEditState copyWith({Book? book, bool? isLoading, String? error}) {
+    return BookInfoEditState(
+      book: book ?? this.book,
+      isLoading: isLoading ?? this.isLoading,
+      error: error ?? this.error,
+    );
+  }
+}
+
+/// 书籍编辑 Notifier - 对应原 Android 项目的 BookInfoEditViewModel
+class BookInfoEditViewModel extends StateNotifier<BookInfoEditState> {
+  BookInfoEditViewModel() : super(const BookInfoEditState());
+
+  /// 加载书籍信息
+  Future<void> loadBook(String bookUrl) async {
+    state = state.copyWith(isLoading: true, error: null);
+
+    try {
+      final book = await appDb.bookDao.getByUrl(bookUrl);
+
+      if (book != null) {
+        state = state.copyWith(book: book, isLoading: false);
+      } else {
+        state = state.copyWith(error: '未找到书籍', isLoading: false);
+      }
+    } catch (e) {
+      state = state.copyWith(error: '加载书籍失败: $e', isLoading: false);
+    }
+  }
+
+  /// 保存书籍信息
+  Future<void> saveBook(Book book) async {
+    state = state.copyWith(isLoading: true, error: null);
+
+    try {
+      // 通知 ReadBook 书籍信息已更新（对应原项目 Line 48-51）
+      // 注意：由于这是 StateNotifier，无法直接访问 ref
+      // 正确的做法是在 Activity 层调用 saveBook 后更新 ReadBook：
+      // final book = await ref.read(bookInfoEditProvider.notifier).saveBook(updatedBook);
+      // if (ref.read(readBookProvider).book?.bookUrl == book.bookUrl) {
+      //   ref.read(readBookProvider.notifier).state = ref.read(readBookProvider.notifier).state.copyWith(book: book);
+      // }
+
+      // 更新数据库
+      await appDb.bookDao.update(book);
+
+      state = state.copyWith(book: book, isLoading: false);
+    } catch (e) {
+      // SQLiteConstraintException: 存在相同书名作者书籍
+      final errorMessage = e.toString().contains('constraint')
+          ? '书籍信息保存失败，存在相同书名作者书籍'
+          : '书籍信息保存失败';
+
+      state = state.copyWith(error: '$errorMessage: $e', isLoading: false);
+      rethrow;
+    }
+  }
+}
+
+/// Provider
+final bookInfoEditProvider =
+    StateNotifierProvider<BookInfoEditViewModel, BookInfoEditState>(
+      (ref) => BookInfoEditViewModel(),
+    );

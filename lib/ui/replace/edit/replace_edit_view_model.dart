@@ -1,0 +1,114 @@
+/// 编辑替换规则 ViewModel - 对应原 Android 项目的 ReplaceEditViewModel.kt
+library;
+
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/replace_rule.dart';
+
+/// 编辑替换规则状态
+class ReplaceEditState {
+  final ReplaceRule? rule;
+  final bool isLoading;
+  final String? error;
+
+  const ReplaceEditState({this.rule, this.isLoading = false, this.error});
+
+  ReplaceEditState copyWith({
+    ReplaceRule? rule,
+    bool? isLoading,
+    String? error,
+  }) {
+    return ReplaceEditState(
+      rule: rule ?? this.rule,
+      isLoading: isLoading ?? this.isLoading,
+      error: error,
+    );
+  }
+}
+
+/// 编辑替换规则 ViewModel
+class ReplaceEditViewModel extends StateNotifier<ReplaceEditState> {
+  ReplaceEditViewModel() : super(const ReplaceEditState());
+
+  /// 初始化数据
+  Future<void> initData({
+    int? id,
+    String? pattern,
+    bool? isRegex,
+    String? scope,
+  }) async {
+    try {
+      state = state.copyWith(isLoading: true);
+
+      ReplaceRule? rule;
+
+      if (id != null && id > 0) {
+        // 编辑现有规则
+        rule = await appDb.replaceRuleDao.findById(id);
+      } else {
+        // 创建新规则
+        rule = ReplaceRule(
+          name: pattern ?? '',
+          pattern: pattern ?? '',
+          isRegex: isRegex ?? false,
+          scope: scope,
+        );
+      }
+
+      state = state.copyWith(rule: rule, isLoading: false);
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: '加载数据失败: $e');
+    }
+  }
+
+  /// 从剪贴板粘贴规则
+  Future<void> pasteRule(String clipboardText) async {
+    try {
+      // TODO: 实现 JSON 解析
+      // final rule = GSON.fromJsonObject<ReplaceRule>(clipboardText);
+
+      if (clipboardText.isEmpty) {
+        state = state.copyWith(error: '剪贴板为空');
+        return;
+      }
+
+      // 临时方案：显示提示
+      state = state.copyWith(error: 'TODO: 实现 JSON 解析功能');
+    } catch (e) {
+      state = state.copyWith(error: '格式不对: $e');
+    }
+  }
+
+  /// 保存规则
+  Future<bool> save(ReplaceRule rule) async {
+    try {
+      // 验证规则
+      rule.checkValid();
+
+      // 设置排序
+      if (rule.order == 0) {
+        final maxOrder = await appDb.replaceRuleDao.getMaxOrder();
+        rule.order = maxOrder + 1;
+      }
+
+      // 插入或更新
+      await appDb.replaceRuleDao.insert(rule);
+
+      return true;
+    } catch (e) {
+      state = state.copyWith(error: '保存失败: $e');
+      return false;
+    }
+  }
+
+  /// 清除错误
+  void clearError() {
+    state = state.copyWith(error: null);
+  }
+}
+
+/// ReplaceEditViewModel Provider
+final replaceEditViewModelProvider =
+    StateNotifierProvider<ReplaceEditViewModel, ReplaceEditState>(
+      (ref) => ReplaceEditViewModel(),
+    );

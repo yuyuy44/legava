@@ -1,0 +1,541 @@
+/// 书籍缓存服务 - 对应原 Android 项目的 CacheBook.kt
+///
+/// 负责离线缓存章节内容，支持后台缓存和进度跟踪
+library;
+
+import 'dart:async';
+import 'dart:collection';
+
+import 'package:flutter_riverpod/legacy.dart';
+import '../../data/entities/book.dart';
+import '../../data/entities/book_chapter.dart';
+import '../../data/entities/book_source.dart';
+import '../../data/app_database.dart';
+import 'web_book/web_book.dart';
+
+/// 缓存任务状态（对应原项目 waitDownloadSet/onDownloadSet）
+enum CacheStatus {
+  waiting, // 等待中（在 waitDownloadSet 中）
+  caching, // 缓存中（在 onDownloadSet 中）
+  completed, // 已完成
+  failed, // 失败
+  paused, // 已暂停
+  canceled, // 已取消
+}
+
+/// 缓存任务（对应原项目 CacheBookModel）
+class CacheTask {
+  /// 书源
+  final BookSource bookSource;
+
+  /// 书籍
+  final Book book;
+
+  /// 等待下载的章节索引集合（对应原项目 waitDownloadSet）
+  final LinkedHashSet<int> waitDownloadSet;
+
+  /// 正在下载的章节索引集合（对应原项目 onDownloadSet）
+  final LinkedHashSet<int> onDownloadSet;
+
+  /// 当前缓存的章节索引
+  int currentIndex;
+
+  /// 已缓存的章节数
+  int cachedCount;
+
+  /// 缓存状态
+  CacheStatus status;
+
+  /// 错误信息
+  String? error;
+
+  /// 开始时间
+  final DateTime? startTime;
+
+  /// 完成时间
+  DateTime? endTime;
+
+  /// 是否已停止（对应原项目 isStopped）
+  bool isStopped;
+
+  /// 是否正在重试（对应原项目 waitingRetry）
+  bool waitingRetry;
+
+  /// 是否正在加载（对应原项目 isLoading）
+  bool isLoading;
+
+  CacheTask({
+    required this.bookSource,
+    required this.book,
+    LinkedHashSet<int>? waitDownloadSet,
+    LinkedHashSet<int>? onDownloadSet,
+    this.currentIndex = 0,
+    this.cachedCount = 0,
+    this.status = CacheStatus.waiting,
+    this.error,
+    this.startTime,
+    this.endTime,
+    this.isStopped = false,
+    this.waitingRetry = false,
+    this.isLoading = false,
+    // ignore: prefer_collection_literals
+  }) : waitDownloadSet = waitDownloadSet ?? LinkedHashSet(),
+       // ignore: prefer_collection_literals
+       onDownloadSet = onDownloadSet ?? LinkedHashSet();
+
+  /// 获取等待下载的数量（对应原项目 waitCount）
+  int get waitCount => waitDownloadSet.length;
+
+  /// 获取正在下载的数量（对应原项目 onDownloadCount）
+  int get onDownloadCount => onDownloadSet.length;
+
+  /// 是否正在运行（对应原项目 isRun）
+  bool get isRun =>
+      waitDownloadSet.isNotEmpty || onDownloadSet.isNotEmpty || isLoading;
+
+  /// 是否已停止（对应原项目 isStop）
+  bool get isStop => isStopped || (!isRun && !waitingRetry);
+
+  /// 设置加载中状态（对应原项目 setLoading）
+  void setLoading() {
+    isLoading = true;
+  }
+
+  /// 停止缓存（对应原项目 stop）
+  void stop() {
+    waitDownloadSet.clear();
+    isStopped = true;
+    isLoading = false;
+  }
+
+  /// 添加下载任务（对应原项目 addDownload）
+  void addDownload(int start, int end) {
+    isStopped = false;
+    for (int i = start; i <= end; i++) {
+      if (!onDownloadSet.contains(i)) {
+        waitDownloadSet.add(i);
+      }
+    }
+    isLoading = false;
+  }
+
+  /// 下载成功回调（对应原项目 onSuccess）
+  void onSuccess(BookChapter chapter) {
+    onDownloadSet.remove(chapter.index);
+    cachedCount++;
+  }
+
+  /// 下载错误前置处理（对应原项目 onPreError）
+  void onPreError(BookChapter chapter) {
+    waitingRetry = true;
+    onDownloadSet.remove(chapter.index);
+  }
+
+  /// 下载错误后置处理（对应原项目 onPostError）
+  void onPostError(BookChapter chapter, int retryCount) {
+    // 重试3次（对应原项目 Line 271）
+    if (retryCount < 3 && !isStopped) {
+      waitDownloadSet.add(chapter.index);
+    }
+    waitingRetry = false;
+  }
+
+  /// 下载错误处理（对应原项目 onError）
+  void onError(BookChapter chapter, int retryCount) {
+    onPreError(chapter);
+    onPostError(chapter, retryCount);
+  }
+
+  /// 下载取消处理（对应原项目 onCancel）
+  void onCancel(int index) {
+    onDownloadSet.remove(index);
+    if (!isStopped) {
+      waitDownloadSet.add(index);
+    }
+  }
+
+  /// 下载完成处理（对应原项目 onFinally）
+  void onFinally() {
+    // 如果队列为空，标记为完成
+    if (waitDownloadSet.isEmpty && onDownloadSet.isEmpty) {
+      status = CacheStatus.completed;
+      endTime = DateTime.now();
+    }
+  }
+}
+
+/// 缓存服务状态（对应原项目 cacheBookMap）
+class CacheBookState {
+  /// 所有缓存任务（bookUrl -> CacheTask）
+  final Map<String, CacheTask> cacheBookMap;
+
+  /// 是否正在运行
+  final bool isRunning;
+
+  /// 最大并发数（对应原项目 AppConfig.threadCount）
+  final int maxConcurrent;
+
+  /// 成功下载的章节集合（对应原项目 successDownloadSet）
+  final LinkedHashSet<String> successDownloadSet;
+
+  /// 错误下载的章节映射（对应原项目 errorDownloadMap）
+  final Map<String, int> errorDownloadMap;
+
+  /// 错误信息
+  final String? error;
+
+  CacheBookState({
+    Map<String, CacheTask>? cacheBookMap,
+    bool? isRunning,
+    int? maxConcurrent,
+    LinkedHashSet<String>? successDownloadSet,
+    Map<String, int>? errorDownloadMap,
+    this.error,
+  }) : cacheBookMap = cacheBookMap ?? {},
+       isRunning = isRunning ?? false,
+       maxConcurrent = maxConcurrent ?? 3,
+       // ignore: prefer_collection_literals
+       successDownloadSet = successDownloadSet ?? LinkedHashSet(),
+       errorDownloadMap = errorDownloadMap ?? {};
+
+  CacheBookState copyWith({
+    Map<String, CacheTask>? cacheBookMap,
+    bool? isRunning,
+    int? maxConcurrent,
+    LinkedHashSet<String>? successDownloadSet,
+    Map<String, int>? errorDownloadMap,
+    String? error,
+  }) {
+    return CacheBookState(
+      cacheBookMap: cacheBookMap ?? this.cacheBookMap,
+      isRunning: isRunning ?? this.isRunning,
+      maxConcurrent: maxConcurrent ?? this.maxConcurrent,
+      successDownloadSet: successDownloadSet ?? this.successDownloadSet,
+      errorDownloadMap: errorDownloadMap ?? this.errorDownloadMap,
+      error: error,
+    );
+  }
+
+  /// 获取下载摘要（对应原项目 downloadSummary）
+  String get downloadSummary {
+    int onDownloadCount = 0;
+    int waitCount = 0;
+
+    for (final task in cacheBookMap.values) {
+      onDownloadCount += task.onDownloadCount;
+      waitCount += task.waitCount;
+    }
+
+    return '正在下载:$onDownloadCount|等待中:$waitCount|失败:${errorDownloadMap.length}|成功:${successDownloadSet.length}';
+  }
+
+  /// 是否正在运行（对应原项目 isRun）
+  bool get isAnyRunning {
+    for (final task in cacheBookMap.values) {
+      if (task.isRun) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// 获取总等待数量（对应原项目 waitCount）
+  int get totalWaitCount {
+    int count = 0;
+    for (final task in cacheBookMap.values) {
+      count += task.waitCount;
+    }
+    return count;
+  }
+
+  /// 获取总正在下载数量（对应原项目 onDownloadCount）
+  int get totalOnDownloadCount {
+    int count = 0;
+    for (final task in cacheBookMap.values) {
+      count += task.onDownloadCount;
+    }
+    return count;
+  }
+}
+
+/// 缓存服务 Notifier（对应原项目 CacheBook object）
+class CacheBookNotifier extends StateNotifier<CacheBookState> {
+  CacheBookNotifier() : super(CacheBookState());
+
+  /// 获取或创建缓存任务（对应原项目 getOrCreate Line 50-64）
+  Future<CacheTask?> getOrCreateByBookUrl(String bookUrl) async {
+    // 1. 获取书籍
+    final book = await appDb.bookDao.getByUrl(bookUrl);
+    if (book == null) return null;
+
+    // 2. 获取书源
+    final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
+    if (bookSource == null) return null;
+
+    // 3. 更新书源（对应原项目 updateBookSource）
+    _updateBookSource(bookSource);
+
+    // 4. 检查是否已存在
+    var cacheTask = state.cacheBookMap[bookUrl];
+    if (cacheTask != null) {
+      // 存在时更新，书源可能会变化，必须更新
+      cacheTask = CacheTask(
+        bookSource: bookSource,
+        book: book,
+        waitDownloadSet: cacheTask.waitDownloadSet,
+        onDownloadSet: cacheTask.onDownloadSet,
+        currentIndex: cacheTask.currentIndex,
+        cachedCount: cacheTask.cachedCount,
+        status: cacheTask.status,
+        startTime: cacheTask.startTime,
+        isStopped: cacheTask.isStopped,
+        waitingRetry: cacheTask.waitingRetry,
+        isLoading: cacheTask.isLoading,
+      );
+
+      final updatedMap = Map<String, CacheTask>.from(state.cacheBookMap);
+      updatedMap[bookUrl] = cacheTask;
+      state = state.copyWith(cacheBookMap: updatedMap);
+
+      return cacheTask;
+    }
+
+    // 5. 创建新任务
+    cacheTask = CacheTask(
+      bookSource: bookSource,
+      book: book,
+      startTime: DateTime.now(),
+    );
+
+    final updatedMap = Map<String, CacheTask>.from(state.cacheBookMap);
+    updatedMap[bookUrl] = cacheTask;
+    state = state.copyWith(cacheBookMap: updatedMap);
+
+    return cacheTask;
+  }
+
+  /// 获取或创建缓存任务（对应原项目 getOrCreate Line 67-79）
+  Future<CacheTask> getOrCreate(BookSource bookSource, Book book) async {
+    // 更新书源
+    _updateBookSource(bookSource);
+
+    // 检查是否已存在
+    var cacheTask = state.cacheBookMap[book.bookUrl];
+    if (cacheTask != null) {
+      // 存在时更新
+      cacheTask = CacheTask(
+        bookSource: bookSource,
+        book: book,
+        waitDownloadSet: cacheTask.waitDownloadSet,
+        onDownloadSet: cacheTask.onDownloadSet,
+        currentIndex: cacheTask.currentIndex,
+        cachedCount: cacheTask.cachedCount,
+        status: cacheTask.status,
+        startTime: cacheTask.startTime,
+        isStopped: cacheTask.isStopped,
+        waitingRetry: cacheTask.waitingRetry,
+        isLoading: cacheTask.isLoading,
+      );
+
+      final updatedMap = Map<String, CacheTask>.from(state.cacheBookMap);
+      updatedMap[book.bookUrl] = cacheTask;
+      state = state.copyWith(cacheBookMap: updatedMap);
+
+      return cacheTask;
+    }
+
+    // 创建新任务
+    cacheTask = CacheTask(
+      bookSource: bookSource,
+      book: book,
+      startTime: DateTime.now(),
+    );
+
+    final updatedMap = Map<String, CacheTask>.from(state.cacheBookMap);
+    updatedMap[book.bookUrl] = cacheTask;
+    state = state.copyWith(cacheBookMap: updatedMap);
+
+    return cacheTask;
+  }
+
+  /// 更新所有任务的书源（对应原项目 updateBookSource Line 81-88）
+  void _updateBookSource(BookSource newBookSource) {
+    final updatedMap = <String, CacheTask>{};
+
+    for (final entry in state.cacheBookMap.entries) {
+      final task = entry.value;
+      if (task.bookSource.bookSourceUrl == newBookSource.bookSourceUrl) {
+        // 更新书源
+        final updatedTask = CacheTask(
+          bookSource: newBookSource,
+          book: task.book,
+          waitDownloadSet: task.waitDownloadSet,
+          onDownloadSet: task.onDownloadSet,
+          currentIndex: task.currentIndex,
+          cachedCount: task.cachedCount,
+          status: task.status,
+          startTime: task.startTime,
+          endTime: task.endTime,
+          isStopped: task.isStopped,
+          waitingRetry: task.waitingRetry,
+          isLoading: task.isLoading,
+        );
+        updatedMap[entry.key] = updatedTask;
+      } else {
+        updatedMap[entry.key] = task;
+      }
+    }
+
+    state = state.copyWith(cacheBookMap: updatedMap);
+  }
+
+  /// 添加下载任务（对应原项目 addDownload Line 239-249）
+  Future<void> addDownload(String bookUrl, int start, int end) async {
+    final task = state.cacheBookMap[bookUrl];
+    if (task == null) return;
+
+    task.addDownload(start, end);
+
+    final updatedMap = Map<String, CacheTask>.from(state.cacheBookMap);
+    updatedMap[bookUrl] = task;
+    state = state.copyWith(cacheBookMap: updatedMap);
+  }
+
+  /// 停止缓存任务（对应原项目 stop Line 230-236）
+  void stop(String bookUrl) {
+    final task = state.cacheBookMap[bookUrl];
+    if (task == null) return;
+
+    task.stop();
+
+    final updatedMap = Map<String, CacheTask>.from(state.cacheBookMap);
+    updatedMap[bookUrl] = task;
+    state = state.copyWith(cacheBookMap: updatedMap);
+  }
+
+  /// 关闭所有缓存任务（对应原项目 close Line 116-121）
+  void close() {
+    // 停止所有任务
+    for (final task in state.cacheBookMap.values) {
+      task.stop();
+    }
+
+    // 清空映射
+    state = CacheBookState(
+      cacheBookMap: {},
+      successDownloadSet: LinkedHashSet<String>(),
+      errorDownloadMap: {},
+    );
+  }
+
+  /// 清除状态
+  void clear() {
+    state = CacheBookState();
+  }
+
+  /// 下载章节（对应原项目 CacheTask.downloadAwait Line 381-403）
+  ///
+  /// [bookUrl] 书籍 URL
+  /// [chapter] 章节对象
+  /// 返回：章节内容字符串
+  Future<String> download(String bookUrl, BookChapter chapter) async {
+    final task = state.cacheBookMap[bookUrl];
+    if (task == null) {
+      return '错误：未找到缓存任务';
+    }
+
+    // 1. 同步检查是否已在下载（对应原项目 Line 382-385）
+    if (task.onDownloadSet.contains(chapter.index)) {
+      print('CacheBookNotifier.download - 章节已在下载中: ${chapter.title}');
+      return '章节已在下载中';
+    }
+
+    // 2. 添加到正在下载集合（对应原项目 Line 383-384）
+    task.onDownloadSet.add(chapter.index);
+    task.waitDownloadSet.remove(chapter.index);
+
+    final updatedMap = Map<String, CacheTask>.from(state.cacheBookMap);
+    updatedMap[bookUrl] = task;
+    state = state.copyWith(cacheBookMap: updatedMap);
+
+    try {
+      // 3. 调用 WebBook 获取内容（对应原项目 Line 387）
+      print('CacheBookNotifier.download - 开始下载: ${chapter.title}');
+
+      final content = await WebBook.getContentAwait(
+        task.bookSource,
+        task.book,
+        chapter,
+        needSave: true, // 自动保存到缓存
+      );
+
+      // 4. 下载成功（对应原项目 Line 388-390）
+      task.onSuccess(chapter);
+
+      // 5. 更新成功下载集合（对应原项目 ReadBook.downloadedChapters）
+      final successSet = LinkedHashSet<String>.from(state.successDownloadSet);
+      successSet.add('${chapter.bookUrl}_${chapter.index}');
+
+      // 6. 从错误集合中移除（对应原项目 ReadBook.downloadFailChapters.remove）
+      final errorMap = Map<String, int>.from(state.errorDownloadMap);
+      errorMap.remove('${chapter.bookUrl}_${chapter.index}');
+
+      final updatedMap = Map<String, CacheTask>.from(state.cacheBookMap);
+      updatedMap[bookUrl] = task;
+      state = state.copyWith(
+        cacheBookMap: updatedMap,
+        successDownloadSet: successSet,
+        errorDownloadMap: errorMap,
+      );
+
+      print('CacheBookNotifier.download - 下载成功: ${chapter.title}');
+      return content;
+    } catch (e) {
+      // 7. 下载失败（对应原项目 Line 392-399）
+      print('CacheBookNotifier.download - 下载失败: ${chapter.title}, 错误: $e');
+
+      // 8. 检查是否是取消异常（对应原项目 Line 393-395）
+      if (e is Exception && e.toString().contains('cancelled')) {
+        task.onCancel(chapter.index);
+      } else {
+        // 9. 获取重试次数（对应原项目 Line 397-398）
+        final chapterKey = '${chapter.bookUrl}_${chapter.index}';
+        final retryCount = state.errorDownloadMap[chapterKey] ?? 0;
+
+        // 10. 错误处理（对应原项目 Line 396）
+        task.onError(chapter, retryCount);
+
+        // 11. 更新错误集合（对应原项目 Line 397-398）
+        final errorMap = Map<String, int>.from(state.errorDownloadMap);
+        errorMap[chapterKey] = retryCount + 1;
+
+        final updatedMap = Map<String, CacheTask>.from(state.cacheBookMap);
+        updatedMap[bookUrl] = task;
+        state = state.copyWith(
+          cacheBookMap: updatedMap,
+          errorDownloadMap: errorMap,
+        );
+      }
+
+      return '获取正文失败\n$e';
+    } finally {
+      // 12. 完成处理（对应原项目 Line 400-402）
+      task.onFinally();
+
+      final updatedMap = Map<String, CacheTask>.from(state.cacheBookMap);
+      updatedMap[bookUrl] = task;
+      state = state.copyWith(cacheBookMap: updatedMap);
+
+      // 13. 发送更新事件（对应原项目 postEvent(EventBus.UP_DOWNLOAD)）
+      // 注意：这是可选的 UI 通知功能，用于实时更新下载进度
+      // 如需实现，请在 event_bus.dart 中添加 UP_DOWNLOAD 事件
+      // eventBus.emit(EventBus.upDownload, bookUrl);
+    }
+  }
+}
+
+/// CacheBook Provider
+final cacheBookProvider =
+    StateNotifierProvider<CacheBookNotifier, CacheBookState>((ref) {
+      return CacheBookNotifier();
+    });

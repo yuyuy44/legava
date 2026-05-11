@@ -1,0 +1,620 @@
+/// 网络书籍服务 - 对应原 Android 项目的 model/webBook/WebBook.kt
+///
+/// 负责从书源获取书籍信息、章节列表、章节内容等
+///
+/// 子模块：
+/// - search_model.dart     - 搜索模型
+/// - book_list.dart        - 书籍列表解析
+/// - book_info.dart        - 书籍信息解析
+/// - book_chapter_list.dart - 章节列表解析
+/// - book_content.dart     - 章节内容解析
+library;
+
+import 'package:flutter_riverpod/legacy.dart';
+import '../../data/entities/book.dart';
+import '../../data/entities/book_chapter.dart';
+import '../../data/entities/book_source.dart';
+import '../../data/entities/search_book.dart';
+import '../../data/entities/rule/book_list_rule.dart'; // BookListRule
+import '../../data/app_database.dart'; // appDb
+import '../../data/dao/book_source_dao.dart'; // BookSourceDao
+import '../analyze_rule/analyze_url.dart'; // AnalyzeUrl
+import '../analyze_rule/rule_data.dart'; // RuleData
+import '../../helpers/http/str_response.dart'; // StrResponse
+import 'book_content.dart'; // BookContentParser
+import 'book_list.dart'; // BookListParser
+import 'book_info.dart'; // BookInfoParser
+import 'book_chapter_list.dart'; // BookChapterListParser
+import '../debug.dart'; // Debug
+import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
+
+/// 网络书籍状态
+class WebBookState {
+  /// 搜索结果列表
+  final List<SearchBook> searchResults;
+
+  /// 是否正在搜索
+  final bool isSearching;
+
+  /// 书籍详情
+  final Book? bookDetail;
+
+  /// 章节列表
+  final List<BookChapter> chapterList;
+
+  /// 是否正在加载章节
+  final bool isLoadingChapters;
+
+  /// 章节内容
+  final String? chapterContent;
+
+  /// 是否正在加载内容
+  final bool isLoadingContent;
+
+  /// 错误信息
+  final String? error;
+
+  const WebBookState({
+    this.searchResults = const [],
+    this.isSearching = false,
+    this.bookDetail,
+    this.chapterList = const [],
+    this.isLoadingChapters = false,
+    this.chapterContent,
+    this.isLoadingContent = false,
+    this.error,
+  });
+
+  WebBookState copyWith({
+    List<SearchBook>? searchResults,
+    bool? isSearching,
+    Book? bookDetail,
+    List<BookChapter>? chapterList,
+    bool? isLoadingChapters,
+    String? chapterContent,
+    bool? isLoadingContent,
+    String? error,
+  }) {
+    return WebBookState(
+      searchResults: searchResults ?? this.searchResults,
+      isSearching: isSearching ?? this.isSearching,
+      bookDetail: bookDetail ?? this.bookDetail,
+      chapterList: chapterList ?? this.chapterList,
+      isLoadingChapters: isLoadingChapters ?? this.isLoadingChapters,
+      chapterContent: chapterContent ?? this.chapterContent,
+      isLoadingContent: isLoadingContent ?? this.isLoadingContent,
+      error: error,
+    );
+  }
+}
+
+/// 网络书籍Notifier
+class WebBookNotifier extends StateNotifier<WebBookState> {
+  final BookSourceDao _sourceDao = appDb.bookSourceDao;
+
+  WebBookNotifier() : super(const WebBookState());
+
+  /// 搜索书籍
+  Future<void> searchBooks(String keyword, {int page = 1}) async {
+    state = state.copyWith(isSearching: true, error: null, searchResults: []);
+
+    try {
+      // 获取所有启用的书源（对应原项目 Line 103）
+      final enabledSources = await _sourceDao.allEnabledPart;
+
+      if (enabledSources.isEmpty) {
+        state = state.copyWith(isSearching: false, error: '没有启用的书源');
+        return;
+      }
+
+      // 并发搜索所有书源
+      final searchFutures = enabledSources.map((sourcePart) async {
+        try {
+          // 获取完整的 BookSource（对应原项目 Line 103）
+          final source = await _sourceDao.getBookSource(
+            sourcePart.bookSourceUrl,
+          );
+          if (source == null) return <SearchBook>[];
+
+          // 执行搜索
+          return await WebBook.searchBookAwait(source, keyword, page: page);
+        } catch (e) {
+          Debug.log(sourceUrl: sourcePart.bookSourceUrl, msg: '搜索失败: $e');
+          return <SearchBook>[];
+        }
+      });
+
+      // 等待所有搜索完成
+      final allResults = await Future.wait(searchFutures);
+
+      // 合并结果
+      final mergedResults = allResults.expand((list) => list).toList();
+
+      state = state.copyWith(isSearching: false, searchResults: mergedResults);
+    } catch (e) {
+      state = state.copyWith(isSearching: false, error: '搜索失败: $e');
+    }
+  }
+
+  /// 获取书籍详情
+  Future<void> getBookDetail(BookSource source, String bookUrl) async {
+    state = state.copyWith(isLoadingChapters: true, error: null);
+
+    try {
+      // 创建 Book 对象（对应原项目 Line 152-193）
+      final book = Book(
+        bookUrl: bookUrl,
+        tocUrl: bookUrl,
+        origin: source.bookSourceUrl,
+        originName: source.bookSourceName,
+        name: '',
+        author: '',
+        type: 0,
+      );
+
+      // 获取书籍信息（对应原项目 Line 152-193）
+      final bookDetail = await WebBook.getBookInfoAwait(source, book);
+
+      // 获取章节列表（对应原项目 Line 196-267）
+      final chapterList = await WebBook.getChapterListAwait(source, bookDetail);
+
+      state = state.copyWith(
+        isLoadingChapters: false,
+        bookDetail: bookDetail,
+        chapterList: chapterList,
+      );
+    } catch (e) {
+      state = state.copyWith(isLoadingChapters: false, error: '获取书籍详情失败: $e');
+    }
+  }
+
+  /// 获取章节内容
+  Future<void> getChapterContent(
+    BookSource source,
+    Book book,
+    BookChapter chapter,
+  ) async {
+    state = state.copyWith(isLoadingContent: true, error: null);
+
+    try {
+      // 获取章节内容（对应原项目 Line 269-345）
+      final content = await WebBook.getContentAwait(source, book, chapter);
+
+      state = state.copyWith(isLoadingContent: false, chapterContent: content);
+    } catch (e) {
+      state = state.copyWith(isLoadingContent: false, error: '获取章节内容失败: $e');
+    }
+  }
+
+  /// 清除搜索结果
+  void clearSearchResults() {
+    state = state.copyWith(searchResults: []);
+  }
+
+  /// 清除状态
+  void clear() {
+    state = const WebBookState();
+  }
+}
+
+// ==================== 静态方法（对应原项目的 suspend fun）====================
+
+/// WebBook 工具类 - 提供静态方法供其他模块调用
+class WebBook {
+  /// 搜索书籍（对应原项目 Line 48-88）
+  static Future<List<SearchBook>> searchBookAwait(
+    BookSource bookSource,
+    String key, {
+    int page = 1,
+    bool Function(String name, String author)? filter,
+    bool Function(int size)? shouldBreak,
+  }) async {
+    // 检查搜索URL（对应原项目 Line 55-58）
+    final searchUrl = bookSource.searchUrl;
+    if (searchUrl == null || searchUrl.isEmpty) {
+      throw Exception('搜索url不能为空');
+    }
+
+    // 创建 RuleData（对应原项目 Line 59）
+    final ruleData = RuleData('', null);
+
+    // 构建 AnalyzeUrl（对应原项目 Line 60-68）
+    final analyzeUrl = AnalyzeUrl(
+      mUrl: searchUrl,
+      key: key,
+      page: page,
+      baseUrl: bookSource.bookSourceUrl,
+      source: bookSource,
+      ruleData: ruleData,
+    );
+
+    // 发送 HTTP 请求（对应原项目 Line 69）
+    var res = await analyzeUrl.getStrResponseAwait();
+
+    // 检测书源是否已登录（对应原项目 Line 71-75）
+    final loginCheckJs = bookSource.loginCheckJs;
+    if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
+      res = await analyzeUrl.evalJS(loginCheckJs, result: res) as StrResponse;
+    }
+
+    // 检查重定向（对应原项目 Line 76）
+    _checkRedirect(bookSource, res);
+
+    // 调用 BookListParser.analyzeBookList 解析结果（对应原项目 Line 77-87）
+    final searchRule = bookSource.ruleSearch;
+    if (searchRule == null) {
+      throw Exception('搜索规则不能为空');
+    }
+
+    // 使用 BookListRule 接口访问 lastChapter
+    final ruleAsInterface = searchRule as BookListRule;
+
+    return await BookListParser.parseBookList(
+      source: bookSource,
+      html: res.body ?? '',
+      ruleList: searchRule.bookList!,
+      ruleName: searchRule.name!,
+      ruleAuthor: searchRule.author!,
+      ruleCoverUrl: searchRule.coverUrl!,
+      ruleBookUrl: searchRule.bookUrl!,
+      ruleIntro: searchRule.intro ?? '',
+      ruleKind: searchRule.kind ?? '',
+      ruleWordCount: searchRule.wordCount ?? '',
+      ruleLastChapter: ruleAsInterface.lastChapter ?? '',
+      baseUrl: res.url,
+      isSearch: true,
+      variable: ruleData.getAllVariablesAsJson(), // 传递变量 JSON 字符串
+      filter: filter,
+      shouldBreak: shouldBreak,
+    );
+  }
+
+  /// 检查重定向（对应原项目 checkRedirect）
+  static void _checkRedirect(BookSource bookSource, StrResponse response) {
+    if (response.dioResponse != null &&
+        response.dioResponse!.realUri.toString() != response.url) {
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '≡检测到重定向');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌重定向后地址');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└${response.url}');
+    }
+  }
+
+  /// 发现书籍（对应原项目 exploreBookAwait Line 105-135）
+  static Future<List<SearchBook>> exploreBookAwait(
+    BookSource bookSource,
+    String url, {
+    int page = 1,
+  }) async {
+    // 创建 RuleData（对应原项目 Line 110）
+    final ruleData = RuleData('', null);
+
+    // 构建 AnalyzeUrl（对应原项目 Line 111-118）
+    final analyzeUrl = AnalyzeUrl(
+      mUrl: url,
+      page: page,
+      baseUrl: bookSource.bookSourceUrl,
+      source: bookSource,
+      ruleData: ruleData,
+    );
+
+    // 发送 HTTP 请求（对应原项目 Line 119）
+    var res = await analyzeUrl.getStrResponseAwait();
+
+    // 检测书源是否已登录（对应原项目 Line 121-125）
+    final loginCheckJs = bookSource.loginCheckJs;
+    if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
+      res = await analyzeUrl.evalJS(loginCheckJs, result: res) as StrResponse;
+    }
+
+    // 检查重定向（对应原项目 Line 126）
+    _checkRedirect(bookSource, res);
+
+    // 调用 BookListParser.analyzeBookList 解析结果（对应原项目 Line 127-134）
+    final exploreRule = bookSource.ruleExplore;
+    if (exploreRule == null) {
+      throw Exception('发现规则不能为空');
+    }
+
+    // 使用 BookListRule 接口访问 lastChapter
+    final ruleAsInterface = exploreRule as BookListRule;
+
+    return await BookListParser.parseBookList(
+      source: bookSource,
+      html: res.body ?? '',
+      ruleList: exploreRule.bookList!,
+      ruleName: exploreRule.name!,
+      ruleAuthor: exploreRule.author!,
+      ruleCoverUrl: exploreRule.coverUrl!,
+      ruleBookUrl: exploreRule.bookUrl!,
+      ruleIntro: exploreRule.intro ?? '',
+      ruleKind: exploreRule.kind ?? '',
+      ruleWordCount: exploreRule.wordCount ?? '',
+      ruleLastChapter: ruleAsInterface.lastChapter ?? '',
+      baseUrl: res.url,
+      isSearch: false,
+      variable: ruleData.getAllVariablesAsJson(), // 传递变量 JSON 字符串
+    );
+  }
+
+  /// 获取书籍详情（对应原项目 getBookInfoAwait Line 152-193）
+  static Future<Book> getBookInfoAwait(
+    BookSource bookSource,
+    Book book, {
+    bool canReName = true,
+  }) async {
+    // 移除所有书籍类型，添加书源类型（对应原项目 Line 154-156）
+    book.removeAllBookType();
+    book.addType([bookSource.getBookType()]);
+
+    // 如果已有 infoHtml，直接解析（对应原项目 Line 158-160）
+    if (book.infoHtml != null && book.infoHtml!.isNotEmpty) {
+      final parsedBook = await BookInfoParser.parseBookInfo(
+        source: bookSource,
+        bookUrl: book.bookUrl,
+        html: book.infoHtml!,
+        baseUrl: book.bookUrl,
+        canReName: canReName,
+      );
+      return parsedBook ?? book;
+    }
+
+    // 构建 AnalyzeUrl（对应原项目 Line 162-169）
+    final analyzeUrl = AnalyzeUrl(
+      mUrl: book.tocUrl,
+      baseUrl: book.bookUrl,
+      source: bookSource,
+      ruleData: book,
+    );
+
+    // 发送 HTTP 请求（对应原项目 Line 170）
+    var res = await analyzeUrl.getStrResponseAwait();
+
+    // 检测书源是否已登录（对应原项目 Line 172-176）
+    final loginCheckJs = bookSource.loginCheckJs;
+    if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
+      res = await analyzeUrl.evalJS(loginCheckJs, result: res) as StrResponse;
+    }
+
+    // 检查重定向（对应原项目 Line 177）
+    _checkRedirect(bookSource, res);
+
+    // 调用 BookInfoParser.parseBookInfo 解析结果（对应原项目 Line 178-192）
+    await BookInfoParser.parseBookInfo(
+      source: bookSource,
+      bookUrl: book.bookUrl,
+      html: res.body ?? '',
+      baseUrl: res.url,
+      canReName: canReName,
+    );
+
+    return book;
+  }
+
+  /// 获取章节列表（对应原项目 getChapterListAwait Line 196-267）
+  static Future<List<BookChapter>> getChapterListAwait(
+    BookSource bookSource,
+    Book book, {
+    bool runPreJs = false,
+  }) async {
+    // 移除所有书籍类型，添加书源类型（对应原项目 Line 198-200）
+    book.removeAllBookType();
+    book.addType([bookSource.getBookType()]);
+
+    // 执行 preUpdateJs（如果需要）（对应原项目 Line 202-204）
+    if (runPreJs) {
+      await _runPreUpdateJs(bookSource, book);
+    }
+
+    // 如果 bookUrl == tocUrl 且已有 tocHtml，直接解析（对应原项目 Line 206-208）
+    if (book.bookUrl == book.tocUrl &&
+        book.tocHtml != null &&
+        book.tocHtml!.isNotEmpty) {
+      return await BookChapterListParser.parseChapterList(
+        source: bookSource,
+        book: book,
+        html: book.tocHtml!,
+        baseUrl: book.bookUrl,
+        redirectUrl: book.bookUrl,
+      );
+    }
+
+    // 构建 AnalyzeUrl（对应原项目 Line 210-217）
+    final analyzeUrl = AnalyzeUrl(
+      mUrl: book.tocUrl,
+      baseUrl: book.bookUrl,
+      source: bookSource,
+      ruleData: book,
+    );
+
+    // 发送 HTTP 请求（对应原项目 Line 218）
+    var res = await analyzeUrl.getStrResponseAwait();
+
+    // 检测书源是否已登录（对应原项目 Line 220-224）
+    final loginCheckJs = bookSource.loginCheckJs;
+    if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
+      res = await analyzeUrl.evalJS(loginCheckJs, result: res) as StrResponse;
+    }
+
+    // 检查重定向（对应原项目 Line 225）
+    _checkRedirect(bookSource, res);
+
+    // 调用 BookChapterListParser.parseChapterList 解析结果（对应原项目 Line 226-266）
+    return await BookChapterListParser.parseChapterList(
+      source: bookSource,
+      book: book,
+      html: res.body ?? '',
+      baseUrl: res.url,
+      redirectUrl: res.url,
+    );
+  }
+
+  /// 获取章节内容（对应原项目 getContentAwait）
+  static Future<String> getContentAwait(
+    BookSource bookSource,
+    Book book,
+    BookChapter bookChapter, {
+    String? nextChapterUrl,
+    bool needSave = true,
+  }) async {
+    // 检查正文规则
+    final contentRule = bookSource.getContentRuleMap();
+    if (contentRule['content'] == null || contentRule['content']!.isEmpty) {
+      print('⇒正文规则为空,使用章节链接:${bookChapter.url}');
+      return bookChapter.url;
+    }
+
+    // 一级目录不解析
+    if (bookChapter.isVolume && bookChapter.url.startsWith(bookChapter.title)) {
+      print('⇒一级目录正文不解析规则');
+      return bookChapter.tag ?? '';
+    }
+
+    // 如果章节URL == 书籍URL 且已有 tocHtml，直接解析
+    if (bookChapter.url == book.bookUrl &&
+        book.tocHtml != null &&
+        book.tocHtml!.isNotEmpty) {
+      return await BookContentParser.parseContent(
+        source: bookSource,
+        book: book,
+        chapter: bookChapter,
+        baseUrl: bookChapter.getAbsoluteURL(),
+        redirectUrl: bookChapter.getAbsoluteURL(),
+        html: book.tocHtml!,
+        nextChapterUrl: nextChapterUrl,
+        needSave: needSave,
+      );
+    }
+
+    // 构建 AnalyzeUrl
+    final analyzeUrl = AnalyzeUrl(
+      mUrl: bookChapter.getAbsoluteURL(),
+      baseUrl: book.tocUrl,
+      source: bookSource,
+      ruleData: book,
+      chapter: bookChapter,
+    );
+
+    // 发送 HTTP 请求
+    var res = await analyzeUrl.getStrResponseAwait(
+      jsStr: contentRule['webJs'],
+      sourceRegex: contentRule['sourceRegex'],
+    );
+
+    // 检测书源是否已登录（对应原项目 loginCheckJs）
+    if (bookSource.loginCheckJs != null &&
+        bookSource.loginCheckJs!.isNotEmpty) {
+      try {
+        // 执行 loginCheckJs（对应原项目 analyzeUrl.evalJS）
+        final checkResult = analyzeUrl.evalJS(
+          bookSource.loginCheckJs!,
+          result: res,
+        );
+
+        // 如果返回的是StrResponse，更新res
+        if (checkResult is StrResponse) {
+          res = checkResult;
+        }
+      } catch (e) {
+        print('执行 loginCheckJs 失败: $e');
+      }
+    }
+
+    // 检查重定向
+    _checkRedirect(bookSource, res);
+
+    // 解析章节内容
+    return await BookContentParser.parseContent(
+      source: bookSource,
+      book: book,
+      chapter: bookChapter,
+      baseUrl: bookChapter.getAbsoluteURL(),
+      redirectUrl: res.url,
+      html: res.body ?? '',
+      nextChapterUrl: nextChapterUrl,
+      needSave: needSave,
+    );
+  }
+
+  /// 执行 preUpdateJs（对应原项目 runPreUpdateJs Line 211-223）
+  static Future<void> _runPreUpdateJs(BookSource bookSource, Book book) async {
+    final preUpdateJs = bookSource.ruleToc?.preUpdateJs;
+    if (preUpdateJs != null && preUpdateJs.isNotEmpty) {
+      try {
+        // 创建 JS 引擎管理器
+        final manager = await JsEngineManager.create();
+
+        // 创建 JS 引擎并注册扩展
+        final runtime = manager.createEngine('preUpdateJs', source: bookSource);
+
+        // 执行 preUpdateJs（使用 evaluate 方法）
+        runtime.evaluate(preUpdateJs);
+
+        // 释放资源
+        await manager.dispose();
+
+        Debug.log(
+          sourceUrl: bookSource.bookSourceUrl,
+          msg: '✅ preUpdateJs 执行成功',
+        );
+      } catch (e) {
+        Debug.log(
+          sourceUrl: bookSource.bookSourceUrl,
+          msg: '❌ preUpdateJs 执行失败: $e',
+        );
+        rethrow;
+      }
+    }
+  }
+
+  /// 精确搜索书籍（对应原项目 Line 381-402: preciseSearchAwait）
+  ///
+  /// 用于批量换源时，根据书名和作者精确匹配书籍
+  static Future<Book?> preciseSearchAwait(
+    BookSource bookSource,
+    String name,
+    String author,
+  ) async {
+    try {
+      // 调用 searchBookAwait，使用过滤器精确匹配
+      final results = await searchBookAwait(
+        bookSource,
+        name,
+        filter: (fName, fAuthor) => fName == name && fAuthor == author,
+        shouldBreak: (size) => size > 0, // 找到第一个匹配项就停止
+      );
+
+      if (results.isEmpty) {
+        return null;
+      }
+
+      // 将 SearchBook 转换为 Book
+      final searchBook = results.first;
+      final book = Book(
+        name: searchBook.name,
+        author: searchBook.author,
+        kind: searchBook.kind,
+        wordCount: searchBook.wordCount,
+        coverUrl: searchBook.coverUrl,
+        intro: searchBook.intro,
+        origin: bookSource.bookSourceUrl,
+        originName: bookSource.bookSourceName,
+        bookUrl: searchBook.bookUrl,
+        tocUrl: searchBook.tocUrl,
+        canUpdate: true,
+        type: 0, // 在线书籍
+      );
+
+      return book;
+    } catch (e) {
+      // 搜索失败，返回 null
+      return null;
+    }
+  }
+}
+
+/// WebBook Provider
+final webBookProvider = StateNotifierProvider<WebBookNotifier, WebBookState>((
+  ref,
+) {
+  return WebBookNotifier();
+});
