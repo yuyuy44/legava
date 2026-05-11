@@ -1,9 +1,6 @@
-import 'dart:ui';
-
 import 'package:flutter/widgets.dart';
 
 import 'base_column.dart';
-import '../text_line.dart';
 
 /// 评论按钮列 - 对应原 Android 项目的 ReviewColumn.kt
 ///
@@ -11,9 +8,6 @@ import '../text_line.dart';
 class ReviewColumn extends BaseColumn {
   /// 评论数量
   final int count;
-
-  @override
-  TextLine textLine = TextLine.emptyTextLine;
 
   ReviewColumn({super.start = 0.0, super.end = 0.0, this.count = 0});
 
