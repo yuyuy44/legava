@@ -1,22 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'; // debugPrint
+import 'package:flutter_riverpod/flutter_riverpod.dart'; // ConsumerState, ConsumerStatefulWidget, ref
+import 'package:legado_flutter/constants/book_type.dart'; // BookType
 import 'package:legado_flutter/data/app_database.dart'; // appDb
+import 'package:legado_flutter/data/entities/book.dart'; // Book
 import 'package:legado_flutter/data/entities/search_book.dart';
 import 'package:legado_flutter/data/entities/search_keyword.dart'; // SearchKeyword
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/models/web_book/search_model.dart'; // SearchModelNotifier, searchModelProvider
+import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
+import 'package:legado_flutter/ui/book/changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
 
 /// 书籍搜索界面 - 对应原 Android 项目的 SearchActivity
-class SearchScreen extends StatefulWidget {
+class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
 
   @override
-  State<SearchScreen> createState() => _SearchScreenState();
+  ConsumerState<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends State<SearchScreen> {
+class _SearchScreenState extends ConsumerState<SearchScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
 
   List<SearchBook> _searchResults = [];
+  List<Book> _bookshelfResults = []; // 书架搜索结果（对应原项目 bookAdapter）
   List<String> _searchHistory = [];
   bool _isSearching = false;
   bool _showHistory = true;
@@ -48,34 +56,85 @@ class _SearchScreenState extends State<SearchScreen> {
     setState(() {
       _isSearching = true;
       _showHistory = false;
+      _searchResults = []; // 清空之前的结果
     });
 
-    // TODO: 实现多书源并发搜索
-    await Future.delayed(const Duration(seconds: 2));
+    // 提前捕获 ScaffoldMessenger（避免 async gap 问题）
+    final messenger = ScaffoldMessenger.of(context);
 
-    // 模拟搜索结果
-    final results = List.generate(
-      10,
-      (index) => SearchBook(
-        name: '$keyword ${index + 1}',
-        author: '作者${index + 1}',
-        kind: '玄幻',
-        coverUrl: null,
-        intro: '这是一本关于$keyword的精彩小说...',
-        origin: '书源${index % 3 + 1}',
-        originName: '书源${index % 3 + 1}',
-        bookUrl: 'book_url_$index',
-      ),
-    );
+    try {
+      // 1. 获取所有启用的书源（对应原项目 SearchScope.getBookSourceParts Line 104-138）
+      final sources = await appDb.bookSourceDao.allEnabledPart;
 
-    if (mounted) {
+      if (sources.isEmpty) {
+        if (!context.mounted) return;
+        messenger.showSnackBar(const SnackBar(content: Text('没有启用的书源')));
+        setState(() {
+          _isSearching = false;
+        });
+        return;
+      }
+
+      // 2. 获取 SearchModelNotifier（对应原项目 SearchViewModel.searchModel）
+      final searchModel = ref.read(searchModelProvider.notifier);
+
+      // 3. 设置搜索成功回调（对应原项目 SearchModel.CallBack.onSearchSuccess）
+      searchModel.onSearchSuccess = (results) {
+        if (!context.mounted) return;
+        setState(() {
+          _searchResults = results;
+        });
+      };
+
+      // 4. 开始搜索（对应原项目 SearchModel.search Line 53-75）
+      await searchModel.search(
+        keyword,
+        sources,
+        page: 1,
+        precision: AppConfig.instance.precisionSearch, // 精确搜索模式
+      );
+
+      if (!context.mounted) return;
+
+      // 5. 搜索完成
       setState(() {
-        _searchResults = results;
         _isSearching = false;
       });
 
-      // 保存搜索历史
+      // 6. 保存搜索历史
       _saveSearchHistory(keyword);
+    } catch (e) {
+      debugPrint('搜索失败: $e');
+      if (!context.mounted) return;
+      setState(() {
+        _isSearching = false;
+      });
+      messenger.showSnackBar(SnackBar(content: Text('搜索失败: $e')));
+    }
+  }
+
+  /// 搜索书架（对应原项目 upHistory Line 374-390）
+  Future<void> _searchBookshelf(String keyword) async {
+    if (keyword.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _bookshelfResults = [];
+        });
+      }
+      return;
+    }
+
+    try {
+      // 从 BookDao 搜索书架中的书籍（对应原项目 appDb.bookDao.flowSearch(key)）
+      final books = await appDb.bookDao.search(keyword);
+
+      if (mounted) {
+        setState(() {
+          _bookshelfResults = books;
+        });
+      }
+    } catch (e) {
+      debugPrint('搜索书架失败: $e');
     }
   }
 
@@ -164,6 +223,21 @@ class _SearchScreenState extends State<SearchScreen> {
             hintStyle: TextStyle(color: Colors.white70),
           ),
           style: const TextStyle(color: Colors.white),
+          onChanged: (value) {
+            // 输入变化时自动搜索书架（对应原项目 upHistory Line 374-390）
+            final keyword = value.trim();
+            if (keyword.isEmpty) {
+              setState(() {
+                _showHistory = true;
+                _bookshelfResults = [];
+              });
+            } else {
+              setState(() {
+                _showHistory = true;
+              });
+              _searchBookshelf(keyword);
+            }
+          },
           onSubmitted: _performSearch,
         ),
         actions: [
@@ -175,6 +249,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 setState(() {
                   _showHistory = true;
                   _searchResults.clear();
+                  _bookshelfResults.clear(); // 清空书架搜索结果
                 });
               },
             ),
@@ -215,22 +290,36 @@ class _SearchScreenState extends State<SearchScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // 书架搜索提示
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.book),
-            title: const Text('书架搜索'),
-            subtitle: const Text('在已添加的书籍中搜索'),
-            onTap: () {
-              // TODO: 搜索书架
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(const SnackBar(content: Text('书架搜索功能开发中')));
-            },
+        // 书架搜索结果（对应原项目 rvBookshelfSearch Line 379-388）
+        if (_bookshelfResults.isNotEmpty) ...[
+          const Text(
+            '书架',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
-        ),
-
-        const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _bookshelfResults.map((book) {
+              return ActionChip(
+                label: Text('${book.name} - ${book.author}'),
+                onPressed: () {
+                  // 点击书架中的书籍，跳转到书籍详情（对应原项目 showBookInfo Line 481-483）
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => BookInfoActivity(
+                        bookUrl: book.bookUrl,
+                        name: book.name,
+                        author: book.author,
+                      ),
+                    ),
+                  );
+                },
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 16),
+        ],
 
         // 搜索历史标题
         Row(
@@ -320,7 +409,7 @@ class _SearchScreenState extends State<SearchScreen> {
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: InkWell(
         onTap: () {
-          // TODO: 显示书籍详情或添加到书架
+          // 点击搜索结果项，显示操作选项（对应原项目 SearchAdapter Line 75-77）
           _showBookOptions(book);
         },
         child: Padding(
@@ -504,7 +593,7 @@ class _SearchScreenState extends State<SearchScreen> {
               title: const Text('加入书架'),
               onTap: () {
                 Navigator.pop(context);
-                // TODO: 添加到书架
+                // 添加到书架（对应原项目 BookInfoViewModel.addToBookshelf）
                 _addToBookshelf(book);
               },
             ),
@@ -513,7 +602,16 @@ class _SearchScreenState extends State<SearchScreen> {
               title: const Text('查看详情'),
               onTap: () {
                 Navigator.pop(context);
-                // TODO: 查看详情
+                // 跳转到书籍详情页（对应原项目 SearchAdapter Line 75-77）
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => BookInfoActivity(
+                      bookUrl: book.bookUrl,
+                      name: book.name,
+                      author: book.author,
+                    ),
+                  ),
+                );
               },
             ),
             ListTile(
@@ -521,7 +619,8 @@ class _SearchScreenState extends State<SearchScreen> {
               title: const Text('换源'),
               onTap: () {
                 Navigator.pop(context);
-                // TODO: 换源
+                // 换源（对应原项目 ChangeBookSourceDialog）
+                _changeSource(book);
               },
             ),
           ],
@@ -530,19 +629,60 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Future<void> _addToBookshelf(SearchBook book) async {
-    // TODO: 实现添加到书架功能
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('正在添加《${book.name}》到书架...')));
+  Future<void> _addToBookshelf(SearchBook searchBook) async {
+    try {
+      // 1. 将 SearchBook 转换为 Book（对应原项目 SearchBook.toBook()）
+      final book = searchBook.toBook();
 
-    await Future.delayed(const Duration(seconds: 1));
+      // 2. 移除“不在书架”标记（对应原项目 Book.removeType([BookType.notShelf])）
+      book.removeType([BookType.notShelf]);
 
-    if (mounted) {
+      // 3. 检查是否已在书架中
+      final existingBook = await appDb.bookDao.getByNameAuthor(
+        book.name,
+        book.author,
+      );
+
+      if (existingBook != null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('《${book.name}》已在书架中')));
+        return;
+      }
+
+      // 4. 设置排序（对应原项目 Line 414-417）
+      if (book.order == 0) {
+        final minOrder = await appDb.bookDao.getMinOrder();
+        book.order = minOrder - 1;
+      }
+
+      // 5. 保存到数据库（对应原项目 book.save()）
+      await appDb.bookDao.insert(book);
+
+      if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('添加成功')));
+      ).showSnackBar(SnackBar(content: Text('《${book.name}》已添加到书架')));
+    } catch (e) {
+      debugPrint('添加到书架失败: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('添加失败: $e')));
     }
+  }
+
+  /// 换源（对应原项目 ChangeBookSourceDialog）
+  void _changeSource(SearchBook searchBook) {
+    // 将 SearchBook 转换为 Book
+    final book = searchBook.toBook();
+
+    // 显示换源对话框
+    showDialog(
+      context: context,
+      builder: (context) => ChangeSourceDialog(currentBook: book),
+    );
   }
 
   @override

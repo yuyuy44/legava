@@ -380,6 +380,13 @@ class AppConfig {
   set searchGroup(String value) =>
       prefs.setString(PreferKey.searchGroup, value);
 
+  /// 精确搜索模式（对应原项目 PreferKey.precisionSearch）
+  ///
+  /// 如果为 true，则只搜索书名或作者完全包含关键词的结果
+  bool get precisionSearch => prefs.getBool(PreferKey.precisionSearch) ?? false;
+  set precisionSearch(bool value) =>
+      prefs.setBool(PreferKey.precisionSearch, value);
+
   /// 线程池大小（对应原项目 AppConfig.threadCount）
   int get threadCount => prefs.getInt(PreferKey.threadCount) ?? 16;
   set threadCount(int value) => prefs.setInt(PreferKey.threadCount, value);
