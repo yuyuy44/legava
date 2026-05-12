@@ -210,6 +210,8 @@ class PreferKey {
   static const String nightBrightness = 'nightBrightness';
   static const String showBrightnessView = 'showBrightnessView';
   static const String brightnessVwPos = 'brightnessVwPos';
+  static const String brightnessAuto = 'brightnessAuto';
+  static const String brightnessVwPosLeft = 'brightnessVwPosLeft';
 
   // ==================== 屏幕方向 ====================
   static const String screenOrientation = 'screenOrientation';

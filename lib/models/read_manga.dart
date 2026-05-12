@@ -608,6 +608,27 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     }
   }
 
+  /// 跳转到指定页（对应原项目 ReadBook.skipToPage Line 421-428）
+  ///
+  /// [index] 页面索引
+  void skipToPage(int index) {
+    if (state.currentChapter == null) {
+      print('ReadMangaNotifier.skipToPage - 当前章节未加载');
+      return;
+    }
+
+    // 设置当前页面位置（对应原项目 Line 422）
+    state = state.copyWith(durChapterPos: index);
+
+    // TODO: 需要实现 upContent 回调通知 UI 更新内容
+    // 当前简化实现：直接更新状态
+
+    // 保存阅读进度（对应原项目 Line 427）
+    saveProgress();
+
+    print('ReadMangaNotifier.skipToPage - 跳转到第 $index 页');
+  }
+
   /// 加载或更新内容（对应原项目 ReadManga.loadOrUpContent Line 161-173）
   ///
   /// 如果当前章节未加载，则加载；否则通知回调更新内容

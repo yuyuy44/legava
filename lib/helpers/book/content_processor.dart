@@ -88,6 +88,13 @@ class ContentProcessor {
     await _updateRemoveSameTitle();
   }
 
+  /// 更新替换规则（对应原项目 ContentProcessor.upReplaceRules Line 547）
+  ///
+  /// 从数据库重新加载替换规则，用于替换规则修改后刷新
+  Future<void> upReplaceRules() async {
+    await _updateReplaceRules();
+  }
+
   // ==================== 私有方法 ====================
 
   /// 更新替换规则

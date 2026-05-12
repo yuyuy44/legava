@@ -1,7 +1,16 @@
 import 'package:flutter/material.dart';
+import '../entities/text_line.dart'; // TextLine
+import '../entities/text_pos.dart'; // TextPos
+import '../entities/column/base_column.dart'; // BaseColumn
+import '../entities/column/image_column.dart'; // ImageColumn
+import '../entities/column/text_column.dart'; // TextColumn
+import '../entities/column/button_column.dart'; // ButtonColumn
+import '../entities/column/review_column.dart'; // ReviewColumn
 import '../entities/text_page.dart';
 import '../provider/text_page_factory.dart';
 import '../delegate/page_delegate.dart';
+import '../provider/chapter_provider.dart'; // ChapterProvider
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 
 /// 内容文本视图 - 对应原 Android 项目的 ContentTextView.kt
 ///
@@ -33,10 +42,19 @@ class ContentTextView extends StatefulWidget {
 class _ContentTextViewState extends State<ContentTextView> {
   late TextPage textPage;
   int pageOffset = 0;
+  int _repaintCounter = 0; // 重绘计数器，用于触发 CustomPainter 重绘
 
-  // 选择相关（TODO: 需要完整实现）
-  // final TextPos selectStart = TextPos(0, -1, -1);
-  // final TextPos selectEnd = TextPos(0, -1, -1);
+  // 选择相关（对应原项目 Line 36-37）
+  final TextPos selectStart = TextPos(
+    relativePagePos: 0,
+    lineIndex: -1,
+    columnIndex: -1,
+  );
+  final TextPos selectEnd = TextPos(
+    relativePagePos: 0,
+    lineIndex: -1,
+    columnIndex: -1,
+  );
 
   @override
   void initState() {
@@ -126,50 +144,380 @@ class _ContentTextViewState extends State<ContentTextView> {
     }
   }
 
+  /// 获取相对偏移（对应原项目 Line 653-659）
+  double _relativeOffset(int relativePos) {
+    switch (relativePos) {
+      case 0:
+        return pageOffset.toDouble();
+      case 1:
+        return pageOffset + textPage.height;
+      default:
+        return pageOffset +
+            textPage.height +
+            widget.callBack.pageFactory.nextPage.height;
+    }
+  }
+
+  /// 获取相对页面（对应原项目 Line 661-667）
+  TextPage _relativePage(int relativePos) {
+    switch (relativePos) {
+      case 0:
+        return textPage;
+      case 1:
+        return widget.callBack.pageFactory.nextPage;
+      default:
+        return widget.callBack.pageFactory.nextPlusPage;
+    }
+  }
+
   /// 获取当前可见页面（对应原项目 Line 426-450）
-  /// TODO: 需要完整实现
   TextPage getCurVisiblePage() {
-    // TODO: 遍历所有相对位置的页面，收集可见行
-    return textPage;
+    final visiblePage = TextPage();
+    double relativeOffset;
+
+    for (var relativePos = 0; relativePos <= 2; relativePos++) {
+      relativeOffset = _relativeOffset(relativePos);
+
+      if (relativePos > 0) {
+        // 滚动翻页模式检查（对应原项目 Line 431-434）
+        if (!widget.callBack.isScroll) break;
+        if (relativeOffset >= ChapterProvider.visibleHeight) break;
+      }
+
+      final textPage = _relativePage(relativePos);
+      final lines = textPage.lines;
+
+      for (var i = 0; i < lines.length; i++) {
+        final textLine = lines[i];
+
+        if (textLine.isVisible(relativeOffset)) {
+          // 复制行并调整位置（对应原项目 Line 441-445）
+          final visibleLine = textLine.copy();
+          visibleLine.lineTop += relativeOffset;
+          visibleLine.lineBottom += relativeOffset;
+          visiblePage.addLine(visibleLine);
+        }
+      }
+    }
+
+    return visiblePage;
   }
 
   /// 获取朗读位置（对应原项目 Line 452-475）
-  /// TODO: 需要完整实现
-  Pair<int, dynamic>? getReadAloudPos() {
-    // TODO: 返回第一个可见行的位置和章节索引
+  Pair<int, TextLine>? getReadAloudPos() {
+    double relativeOffset;
+
+    for (var relativePos = 0; relativePos <= 2; relativePos++) {
+      relativeOffset = _relativeOffset(relativePos);
+
+      if (relativePos > 0) {
+        // 滚动翻页模式检查（对应原项目 Line 456-460）
+        if (!widget.callBack.isScroll) break;
+        if (relativeOffset >= ChapterProvider.visibleHeight) break;
+      }
+
+      final textPage = _relativePage(relativePos);
+      final lines = textPage.lines;
+
+      for (var i = 0; i < lines.length; i++) {
+        final textLine = lines[i];
+
+        if (textLine.isVisible(relativeOffset)) {
+          // 复制行并调整位置（对应原项目 Line 466-469）
+          final visibleLine = textLine.copy();
+          visibleLine.lineTop += relativeOffset;
+          visibleLine.lineBottom += relativeOffset;
+
+          // 返回章节索引和可见行的配对（对应原项目 Line 470）
+          return Pair(textPage.chapterIndex, visibleLine);
+        }
+      }
+    }
+
     return null;
   }
 
+  /// 触摸检测（对应原项目 Line 324-361）
+  void touch(
+    double x,
+    double y,
+    void Function(
+      double relativeOffset,
+      TextPos textPos,
+      TextPage textPage,
+      TextLine textLine,
+      BaseColumn column,
+    )
+    touched,
+  ) {
+    // 检查是否在可见区域内（简化版，暂不实现 visibleRect 检查）
+
+    double relativeOffset;
+    for (var relativePos = 0; relativePos <= 2; relativePos++) {
+      relativeOffset = _relativeOffset(relativePos);
+
+      if (relativePos > 0) {
+        // 滚动翻页模式检查（对应原项目 Line 339-343）
+        if (!widget.callBack.isScroll) return;
+        if (relativeOffset >= ChapterProvider.visibleHeight) return;
+      }
+
+      final textPage = _relativePage(relativePos);
+      final lines = textPage.lines;
+
+      for (var lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+        final textLine = lines[lineIndex];
+
+        if (textLine.isTouch(x, y, relativeOffset)) {
+          final columns = textLine.columns;
+
+          for (var charIndex = 0; charIndex < columns.length; charIndex++) {
+            final textColumn = columns[charIndex];
+
+            if (textColumn.isTouch(x)) {
+              // 调用回调（对应原项目 Line 349-353）
+              touched(
+                relativeOffset,
+                TextPos(
+                  relativePagePos: relativePos,
+                  lineIndex: lineIndex,
+                  columnIndex: charIndex,
+                ),
+                textPage,
+                textLine,
+                textColumn,
+              );
+              return;
+            }
+          }
+          return;
+        }
+      }
+    }
+  }
+
   /// 长按（对应原项目 Line 211-226）
-  /// TODO: 需要完整实现触摸检测和列类型判断
-  void longPress(double x, double y, Function(dynamic) onSelect) {
-    // TODO: 实现 touch 方法和列类型判断
+  void longPress(double x, double y) {
+    touch(x, y, (relativeOffset, textPos, textPage, textLine, column) {
+      // 根据列类型处理（对应原项目 Line 217-224）
+      if (column is ImageColumn) {
+        // 图片长按：调用回调（对应原项目 Line 218）
+        widget.callBack.onImageLongPress(x, y, column.imageUrl);
+      } else if (column is TextColumn) {
+        // 文本列长按：设置选中状态并调用回调（对应原项目 Line 219-223）
+        if (!AppConfig.instance.textSelectAble) return;
+        column.selected = true;
+        widget.callBack.onTextLongPress(textPos);
+      }
+    });
   }
 
   /// 单击（对应原项目 Line 233-254）
-  /// TODO: 需要完整实现
   bool click(double x, double y) {
-    // TODO: 检测按钮列、评论列、图片列的点击
-    return false;
+    var handled = false;
+
+    touch(x, y, (relativeOffset, textPos, textPage, textLine, column) {
+      // 根据列类型处理（对应原项目 Line 236-251）
+      if (column is ButtonColumn) {
+        // 按钮列点击：调用回调（对应原项目 Line 237-240）
+        widget.callBack.onButtonClick();
+        handled = true;
+      } else if (column is ReviewColumn) {
+        // 评论列点击：调用回调（对应原项目 Line 242-245）
+        widget.callBack.onReviewClick(count: column.count);
+        handled = true;
+      } else if (column is ImageColumn) {
+        // 图片列点击：如果启用预览，则调用回调（对应原项目 Line 247-250）
+        if (AppConfig.instance.previewImageByClick) {
+          widget.callBack.onImageClick(column.imageUrl);
+          handled = true;
+        }
+      }
+    });
+
+    return handled;
+  }
+
+  /// 粗略触摸检测（对应原项目 Line 368-424）
+  void touchRough(
+    double x,
+    double y,
+    void Function(
+      double relativeOffset,
+      TextPos textPos,
+      TextPage textPage,
+      TextLine textLine,
+      BaseColumn column,
+    )
+    touched,
+  ) {
+    double relativeOffset;
+    for (var relativePos = 0; relativePos <= 2; relativePos++) {
+      relativeOffset = _relativeOffset(relativePos);
+
+      if (relativePos > 0) {
+        // 滚动翻页模式检查（对应原项目 Line 383-385）
+        if (!widget.callBack.isScroll) return;
+        if (relativeOffset >= ChapterProvider.visibleHeight) return;
+      }
+
+      final textPage = _relativePage(relativePos);
+      final lines = textPage.lines;
+
+      for (var lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+        final textLine = lines[lineIndex];
+
+        if (textLine.isTouchY(y, relativeOffset)) {
+          // 双页模式检查（对应原项目 Line 391-398）
+          if (textPage.doublePage) {
+            final halfWidth = MediaQuery.of(context).size.width / 2;
+            if (textLine.isLeftLine && x > halfWidth) {
+              continue;
+            }
+            if (!textLine.isLeftLine && x < halfWidth) {
+              continue;
+            }
+          }
+
+          final columns = textLine.columns;
+
+          for (var charIndex = 0; charIndex < columns.length; charIndex++) {
+            final textColumn = columns[charIndex];
+
+            if (textColumn.isTouch(x)) {
+              // 调用回调（对应原项目 Line 404-409）
+              touched(
+                relativeOffset,
+                TextPos(
+                  relativePagePos: relativePos,
+                  lineIndex: lineIndex,
+                  columnIndex: charIndex,
+                ),
+                textPage,
+                textLine,
+                textColumn,
+              );
+              return;
+            }
+          }
+
+          // 处理行首或行尾的点击（对应原项目 Line 412-420）
+          final isLast = columns.first.start < x;
+          final charIndex = isLast ? columns.length : -1;
+          final textColumn = isLast ? columns.last : columns.first;
+
+          touched(
+            relativeOffset,
+            TextPos(
+              relativePagePos: relativePos,
+              lineIndex: lineIndex,
+              columnIndex: charIndex,
+            ),
+            textPage,
+            textLine,
+            textColumn,
+          );
+          return;
+        }
+      }
+    }
   }
 
   /// 选择文字（对应原项目 Line 259-270）
-  /// TODO: 需要完整实现
-  void selectText(double x, double y, Function(dynamic) onSelect) {
-    // TODO: 实现 touchRough 方法
+  void selectText(double x, double y, void Function(TextPos) onSelect) {
+    touchRough(x, y, (relativeOffset, textPos, textPage, textLine, column) {
+      if (column is TextColumn) {
+        column.selected = true;
+        onSelect(textPos);
+      }
+    });
   }
 
   /// 取消选择（对应原项目 Line 572-592）
-  /// TODO: 需要完整实现
   void cancelSelect({bool clearSearchResult = false}) {
-    // TODO: 清除所有列的 selected 和 isSearchResult 状态
+    final last = widget.callBack.isScroll ? 2 : 0;
+
+    for (var relativePos = 0; relativePos <= last; relativePos++) {
+      final textPage = _relativePage(relativePos);
+      final lines = textPage.lines;
+
+      for (final textLine in lines) {
+        final columns = textLine.columns;
+
+        for (final column in columns) {
+          if (column is TextColumn) {
+            column.selected = false;
+
+            if (clearSearchResult) {
+              column.isSearchResult = false;
+              textPage.searchResult.remove(column);
+            }
+          }
+        }
+      }
+    }
+
+    selectStart.reset();
+    selectEnd.reset();
+    _repaintCounter++; // 触发重绘（对应原项目 postInvalidate）
+    widget.callBack.onCancelSelect();
   }
 
   /// 获取选中的文本（对应原项目 Line 594-635）
-  /// TODO: 需要完整实现
   String getSelectedText() {
-    // TODO: 遍历选择的列，拼接文本
-    return '';
+    final textPos = TextPos(relativePagePos: 0, lineIndex: 0, columnIndex: 0);
+    final buffer = StringBuffer();
+
+    for (
+      var relativePos = selectStart.relativePagePos;
+      relativePos <= selectEnd.relativePagePos;
+      relativePos++
+    ) {
+      final textPage = _relativePage(relativePos);
+      textPos.relativePagePos = relativePos;
+      final lines = textPage.lines;
+
+      for (var lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+        final textLine = lines[lineIndex];
+        textPos.lineIndex = lineIndex;
+        final columns = textLine.columns;
+
+        for (var charIndex = 0; charIndex < columns.length; charIndex++) {
+          final column = columns[charIndex];
+          textPos.columnIndex = charIndex;
+
+          final compareStart = textPos.compare(selectStart);
+          final compareEnd = textPos.compare(selectEnd);
+
+          if (column is TextColumn) {
+            if (compareStart == -1) {
+              // 检查是否在段落末尾且是最后一列（对应原项目 Line 608-612）
+              if (selectStart.columnIndex == textLine.columns.length &&
+                  charIndex == columns.length - 1) {
+                buffer.write('\n');
+              }
+            } else if (compareEnd == 1) {
+              // 检查是否在段落开头且是第一列（对应原项目 Line 615-617）
+              if (selectEnd.columnIndex == -1 && charIndex == 0) {
+                buffer.write('\n');
+              }
+            } else if (compareStart >= 0 && compareEnd <= 0) {
+              // 在选中范围内，添加字符数据（对应原项目 Line 619-628）
+              buffer.write(column.charData);
+
+              // 如果是段落末尾且是最后一列，且不是选择结束位置，添加换行符
+              if (textLine.isParagraphEnd &&
+                  charIndex == columns.length - 1 &&
+                  compareEnd != 0) {
+                buffer.write('\n');
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return buffer.toString();
   }
 
   static const double cursorWidth = 24.0;
@@ -182,15 +530,14 @@ class _ContentTextViewState extends State<ContentTextView> {
         pageOffset: pageOffset.toDouble(),
         isScroll: widget.isScroll,
         callBack: widget.callBack,
+        repaintCounter: _repaintCounter, // 传递重绘计数器
       ),
       child: GestureDetector(
         onTapDown: (details) {
           click(details.localPosition.dx, details.localPosition.dy);
         },
         onLongPressDown: (details) {
-          longPress(details.localPosition.dx, details.localPosition.dy, (pos) {
-            // TODO: 显示选择菜单
-          });
+          longPress(details.localPosition.dx, details.localPosition.dy);
         },
         onPanUpdate: (details) {
           if (widget.isScroll) {
@@ -208,37 +555,43 @@ class ContentTextPainter extends CustomPainter {
   final double pageOffset;
   final bool isScroll;
   final CallBack callBack;
+  final int repaintCounter; // 重绘计数器，用于触发重绘
 
   ContentTextPainter({
     required this.textPage,
     required this.pageOffset,
     required this.isScroll,
     required this.callBack,
+    this.repaintCounter = 0, // 默认为 0
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    // TODO: 需要实现 TextPage.draw() 方法
-    // 绘制当前页
-    // textPage.draw(canvas, pageOffset);
+    // 绘制当前页（对应原项目 Line 300-311）
+    textPage.draw(this, canvas, pageOffset);
 
     if (!isScroll) return;
 
-    // 滚动翻页：绘制下一页
+    // 滚动翻页：绘制下一页（对应原项目 Line 314-317）
     if (!callBack.pageFactory.hasNext()) return;
     final nextPage = callBack.pageFactory.nextPage;
-    // nextPage.draw(canvas, pageOffset + textPage.height);
+    nextPage.draw(this, canvas, pageOffset + textPage.height);
 
-    // 绘制下两页
+    // 绘制下两页（对应原项目 Line 320-322）
     if (!callBack.pageFactory.hasNextPlus()) return;
-    // final nextPlusPage = callBack.pageFactory.nextPlusPage;
-    // nextPlusPage.draw(canvas, pageOffset + textPage.height + nextPage.height);
+    final nextPlusPage = callBack.pageFactory.nextPlusPage;
+    nextPlusPage.draw(
+      this,
+      canvas,
+      pageOffset + textPage.height + nextPage.height,
+    );
   }
 
   @override
   bool shouldRepaint(covariant ContentTextPainter oldDelegate) {
     return oldDelegate.textPage != textPage ||
-        oldDelegate.pageOffset != pageOffset;
+        oldDelegate.pageOffset != pageOffset ||
+        oldDelegate.repaintCounter != repaintCounter; // 检查重绘计数器
   }
 }
 
@@ -256,8 +609,13 @@ abstract class CallBack {
   void upSelectedStart(double x, double y, double top);
   void upSelectedEnd(double x, double y);
   void onImageLongPress(double x, double y, String src);
+  void onTextLongPress(TextPos textPos); // 文本长按回调（显示选择菜单）
+  void onButtonClick(); // 按钮点击回调
+  void onReviewClick({int count = 0}); // 评论点击回调（显示段评对话框）
+  void onImageClick(String imageUrl); // 图片点击回调（预览）
   void onCancelSelect();
   bool onLongScreenshotTouchEvent(dynamic event);
+  String getSelectedText(); // 获取选中的文本
 }
 
 /// 简单的 Pair 类

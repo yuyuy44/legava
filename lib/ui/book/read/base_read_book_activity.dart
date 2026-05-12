@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wakelock_plus/wakelock_plus.dart'; // 保持屏幕常亮
 import 'read_view_model.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
 
 /// 基础阅读器界面 - 对应原 Android 项目的 BaseReadBookActivity
 ///
-/// TODO: 需要实现完整的阅读器基础功能
-/// 包括：状态栏控制、方向锁定、底部对话框管理等
+/// 实现完整的阅读器基础功能，包括：状态栏控制、方向锁定、底部对话框管理等
 abstract class BaseReadBookActivity extends ConsumerStatefulWidget {
   const BaseReadBookActivity({super.key});
 
@@ -19,10 +21,10 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
   bool _menuLayoutIsVisible = false;
   int _bottomDialog = 0;
 
-  /// 菜单布局是否可见
+  /// 菜单布局是否可见（对应原项目 Line 60-61）
   bool get menuLayoutIsVisible => _menuLayoutIsVisible || _bottomDialog > 0;
 
-  /// 底部对话框状态
+  /// 底部对话框状态（对应原项目 Line 63）
   int get bottomDialog => _bottomDialog;
 
   set bottomDialog(int value) {
@@ -32,51 +34,148 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     }
   }
 
-  /// 底部对话框变化回调
+  /// 底部对话框变化回调（对应原项目 Line 113-118）
   void onBottomDialogChange() {
-    // TODO: 实现底部对话框变化时的处理逻辑
-  }
-
-  /// 设置屏幕方向
-  void setOrientation([
-    DeviceOrientation orientation = DeviceOrientation.portraitUp,
-  ]) {
-    SystemChrome.setPreferredOrientations([orientation]);
-  }
-
-  /// 恢复默认屏幕方向
-  void resetOrientation() {
-    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
-  }
-
-  /// 显示/隐藏状态栏
-  void toggleStatusBar(bool visible) {
-    SystemChrome.setEnabledSystemUIMode(
-      visible ? SystemUiMode.manual : SystemUiMode.immersive,
-      overlays: visible ? [SystemUiOverlay.top, SystemUiOverlay.bottom] : [],
-    );
-  }
-
-  /// 切换菜单显示
-  void toggleMenu() {
-    setState(() {
-      _menuLayoutIsVisible = !_menuLayoutIsVisible;
-    });
-
-    if (_menuLayoutIsVisible) {
-      toggleStatusBar(true);
-    } else {
-      toggleStatusBar(false);
+    switch (_bottomDialog) {
+      case 0:
+        onMenuHide();
+        break;
+      case 1:
+        onMenuShow();
+        break;
     }
   }
 
-  /// 隐藏菜单
-  void hideMenu() {
-    if (_menuLayoutIsVisible) {
-      setState(() {
-        _menuLayoutIsVisible = false;
-      });
-      toggleStatusBar(false);
+  /// 菜单显示回调（对应原项目 Line 120-122）
+  void onMenuShow() {
+    // 子类可以重写
+  }
+
+  /// 菜单隐藏回调（对应原项目 Line 124-126）
+  void onMenuHide() {
+    // 子类可以重写
+  }
+
+  /// 设置屏幕方向（对应原项目 Line 148-156）
+  void setOrientation() {
+    switch (AppConfig.instance.screenOrientation) {
+      case '0':
+        // 不锁定（跟随系统）
+        SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+        break;
+      case '1':
+        // 竖屏
+        SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+        break;
+      case '2':
+        // 横屏
+        SystemChrome.setPreferredOrientations([
+          DeviceOrientation.landscapeLeft,
+        ]);
+        break;
+      case '3':
+        // 传感器（自动旋转）
+        SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+        break;
+      case '4':
+        // 反向竖屏
+        SystemChrome.setPreferredOrientations([DeviceOrientation.portraitDown]);
+        break;
+      default:
+        // 默认不锁定
+        SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+        break;
+    }
+  }
+
+  /// 更新系统 UI 可见性（对应原项目 Line 161-195）
+  void upSystemUiVisibility({
+    bool isInMultiWindow = false,
+    bool toolBarHide = true,
+    bool useBgMeanColor = false,
+  }) {
+    // Flutter 中使用 SystemChrome 控制系统 UI
+    if (toolBarHide && ReadBookConfig.instance.hideNavigationBar) {
+      // 隐藏导航栏
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      // 显示导航栏
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: [SystemUiOverlay.bottom],
+      );
+    }
+
+    if (toolBarHide && ReadBookConfig.instance.hideStatusBar) {
+      // 隐藏状态栏
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      // 显示状态栏
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: [SystemUiOverlay.top],
+      );
+    }
+
+    // 设置状态栏样式
+    if (toolBarHide) {
+      SystemChrome.setSystemUIOverlayStyle(
+        SystemUiOverlayStyle(
+          statusBarIconBrightness: ReadBookConfig.durConfig.darkStatusIcon
+              ? Brightness.dark
+              : Brightness.light,
+        ),
+      );
+    } else {
+      // 使用背景平均颜色作为状态栏颜色（对应原项目 Line 183-194）
+      final bgMeanColor = ReadBookConfig.bgMeanColor;
+      final statusBarColor = Color(bgMeanColor != 0 ? bgMeanColor : 0xFF000000);
+
+      SystemChrome.setSystemUIOverlayStyle(
+        SystemUiOverlayStyle(
+          statusBarColor: statusBarColor,
+          statusBarIconBrightness: _isColorLight(statusBarColor)
+              ? Brightness.dark
+              : Brightness.light,
+        ),
+      );
+    }
+  }
+
+  /// 判断颜色是否为浅色（辅助方法）
+  bool _isColorLight(Color color) {
+    return color.computeLuminance() > 0.5;
+  }
+
+  /// 保持亮屏（对应原项目 Line 239-248）
+  ///
+  /// 使用 wakelock_plus 插件实现屏幕常亮功能
+  Future<void> keepScreenOn(bool on) async {
+    try {
+      await WakelockPlus.toggle(enable: on);
+    } catch (e) {
+      // 如果 wakelock_plus 失败，记录错误但不影响其他功能
+      debugPrint('Failed to toggle wakelock: $e');
+    }
+  }
+
+  /// 适配刘海屏（对应原项目 Line 253-263）
+  ///
+  /// 根据 ReadBookConfig.readBodyToLh 配置项控制是否允许内容延伸到刘海区域
+  void upLayoutInDisplayCutoutMode() {
+    // Flutter 中使用 SystemChrome 控制刘海屏适配
+    if (ReadBookConfig.instance.readBodyToLh) {
+      // 允许内容延伸到刘海区域（对应 LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES）
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.edgeToEdge,
+        overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom],
+      );
+    } else {
+      // 不允许内容延伸到刘海区域（对应 LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER）
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom],
+      );
     }
   }
 
@@ -87,9 +186,18 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
   ReadViewModel get readNotifier => ref.read(readProvider.notifier);
 
   @override
+  void initState() {
+    super.initState();
+    // 初始化时设置屏幕方向
+    setOrientation();
+    // 适配刘海屏
+    upLayoutInDisplayCutoutMode();
+  }
+
+  @override
   void dispose() {
     // 恢复默认屏幕方向
-    resetOrientation();
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     super.dispose();
   }
 

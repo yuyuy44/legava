@@ -2,12 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/dao/book_chapter_dao.dart';
+import 'package:legado_flutter/data/dao/book_source_dao.dart'; // BookSourceDao
+import 'package:legado_flutter/data/dao/book_dao.dart'; // BookDao
+import 'package:legado_flutter/data/dao/bookmark_dao.dart'; // BookmarkDao
 import 'package:legado_flutter/constants/constants.dart';
 import 'package:legado_flutter/models/local_book/text_file.dart';
 import 'package:legado_flutter/models/local_book/epub_file.dart';
 import 'package:legado_flutter/models/local_book/pdf_file.dart';
 import 'package:legado_flutter/models/local_book/mobi_file.dart';
 import 'package:legado_flutter/models/local_book/umd_file.dart';
+import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
+import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook
+import 'package:legado_flutter/services/tts_read_aloud_service.dart'; // TtsReadAloudService
+import 'package:screen_brightness/screen_brightness.dart'; // ScreenBrightness
+import 'package:legado_flutter/ui/book/bookmark/bookmark_dialog.dart'; // BookmarkDialog
+import 'package:legado_flutter/ui/book/read/config/read_style_dialog.dart'; // ReadStyleDialog
 
 /// 文本阅读器界面 - 对应原 Android 项目的 BookReadActivity
 class TextReaderActivity extends StatefulWidget {
@@ -26,6 +35,9 @@ class TextReaderActivity extends StatefulWidget {
 
 class _TextReaderActivityState extends State<TextReaderActivity> {
   final BookChapterDao _chapterDao = appDb.bookChapterDao;
+  final BookSourceDao _bookSourceDao = appDb.bookSourceDao;
+  final BookDao _bookDao = appDb.bookDao;
+  final BookmarkDao _bookmarkDao = appDb.bookmarkDao;
 
   int _currentChapterIndex = 0;
   String _content = '';
@@ -37,12 +49,48 @@ class _TextReaderActivityState extends State<TextReaderActivity> {
   Color _backgroundColor = const Color(0xFFF5F5DC); // 米黄色背景
   Color _textColor = Colors.black87;
 
+  // 滚动控制器（用于跟踪阅读位置）
+  final ScrollController _scrollController = ScrollController();
+
+  // 当前阅读的字符位置（对应原项目 durChapterPos）
+  int _currentCharPosition = 0;
+
   @override
   void initState() {
     super.initState();
     _currentChapterIndex =
         widget.initialChapterIndex ?? widget.book.durChapterIndex;
     _loadChapter();
+
+    // 监听滚动事件，更新字符位置
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// 滚动事件监听（用于跟踪阅读位置）
+  void _onScroll() {
+    if (_content.isEmpty) return;
+
+    // 计算当前滚动位置对应的字符偏移
+    final scrollOffset = _scrollController.offset;
+    final maxScrollExtent = _scrollController.position.maxScrollExtent;
+
+    if (maxScrollExtent > 0) {
+      // 根据滚动比例估算字符位置
+      final scrollRatio = scrollOffset / maxScrollExtent;
+      _currentCharPosition = (_content.length * scrollRatio).round();
+
+      // 确保字符位置在有效范围内
+      _currentCharPosition = _currentCharPosition.clamp(0, _content.length);
+    } else {
+      _currentCharPosition = 0;
+    }
   }
 
   Future<void> _loadChapter() async {
@@ -91,21 +139,8 @@ class _TextReaderActivityState extends State<TextReaderActivity> {
 
         content = parsedContent ?? '[内容为空]';
       } else {
-        // TODO: 从网络书源加载章节内容
-        await Future.delayed(const Duration(milliseconds: 500));
-        content =
-            '''
-这是第${_currentChapterIndex + 1}章的内容。
-
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
-
-TODO: 这里将显示从书源解析的真实章节内容。
-
-功能待实现：
-1. 网络书源章节加载
-2. 章节缓存管理
-3. 预加载下一章
-        ''';
+        // 从网络书源加载章节内容（对应原项目 ReadBook.loadContentAwait）
+        content = await _loadNetworkBookContent();
       }
 
       if (mounted) {
@@ -114,7 +149,7 @@ TODO: 这里将显示从书源解析的真实章节内容。
           _isLoading = false;
         });
 
-        // TODO: 保存阅读进度
+        // 保存阅读进度
         _saveReadingProgress();
       }
     } catch (e) {
@@ -127,10 +162,94 @@ TODO: 这里将显示从书源解析的真实章节内容。
     }
   }
 
+  /// 从网络书源加载章节内容（对应原项目 ReadBook.loadContentAwait Line 65-84）
+  Future<String> _loadNetworkBookContent() async {
+    try {
+      // 1. 获取章节信息
+      final chapters = await _chapterDao.getChapterList(widget.book.bookUrl);
+      if (_currentChapterIndex < 0 || _currentChapterIndex >= chapters.length) {
+        throw Exception('章节索引超出范围');
+      }
+      final chapter = chapters[_currentChapterIndex];
+
+      print('TextReaderActivity - 开始加载网络书籍章节: ${chapter.title}');
+
+      // 2. 先从缓存读取（对应原项目 BookHelp.getContent Line 400-421）
+      final cachedContent = await BookHelp.getContent(widget.book, chapter);
+      if (cachedContent != null && cachedContent.isNotEmpty) {
+        print('TextReaderActivity - 从缓存读取成功');
+        return cachedContent;
+      }
+
+      print('TextReaderActivity - 缓存不存在，需要从书源下载');
+
+      // 3. 获取书源（对应原项目 ReadBook.bookSource）
+      final bookSource = await _bookSourceDao.getBookSource(widget.book.origin);
+
+      if (bookSource == null) {
+        final errorMsg = '加载正文失败\n没有书源';
+        print('TextReaderActivity - $errorMsg');
+        return errorMsg;
+      }
+
+      print('TextReaderActivity - 开始从书源下载内容');
+      print('  - 书源: ${bookSource.bookSourceName}');
+      print('  - 书源URL: ${bookSource.bookSourceUrl}');
+
+      // 4. 从书源下载内容（对应原项目 WebBook.getContentAwait）
+      final content = await WebBook.getContentAwait(
+        bookSource,
+        widget.book,
+        chapter,
+        needSave: true, // 自动保存到缓存
+      );
+
+      print('TextReaderActivity - 下载成功');
+      print('  - 内容长度: ${content.length} 字符');
+
+      return content;
+    } catch (e) {
+      print('TextReaderActivity - 加载网络书籍章节失败: $e');
+      return '加载正文失败\n$e';
+    }
+  }
+
+  /// 保存阅读进度（对应原项目 ReadBook.saveRead Line 901-923）
   Future<void> _saveReadingProgress() async {
-    // TODO: 保存阅读进度到数据库
-    // 更新 book 的 durChapterIndex, durChapterPos, durChapterTime
-    print('保存阅读进度: 章节=$_currentChapterIndex');
+    try {
+      // 1. 创建书籍副本，避免修改原始对象
+      final book = widget.book.copyWith();
+
+      // 2. 更新阅读时间戳（对应原项目 Line 906）
+      book.durChapterTime = DateTime.now().millisecondsSinceEpoch;
+
+      // 3. 检查章节是否变化（对应原项目 Line 907）
+      final chapterChanged = book.durChapterIndex != _currentChapterIndex;
+
+      // 4. 更新章节索引和位置（对应原项目 Line 908-909）
+      book.durChapterIndex = _currentChapterIndex;
+      book.durChapterPos = _currentCharPosition; // 使用跟踪的字符位置
+
+      // 5. 如果章节变化，获取章节标题并更新（对应原项目 Line 910-917）
+      if (chapterChanged) {
+        final chapters = await _chapterDao.getChapterList(book.bookUrl);
+        if (_currentChapterIndex >= 0 &&
+            _currentChapterIndex < chapters.length) {
+          final chapter = chapters[_currentChapterIndex];
+          book.durChapterTitle = chapter.title;
+        }
+      }
+
+      // 6. 保存到数据库（对应原项目 Line 918）
+      await _bookDao.update(book);
+
+      print('TextReaderActivity - 保存阅读进度成功');
+      print('  - 章节索引: ${book.durChapterIndex}');
+      print('  - 章节标题: ${book.durChapterTitle}');
+      print('  - 阅读时间: ${book.durChapterTime}');
+    } catch (e) {
+      print('TextReaderActivity - 保存阅读进度失败: $e');
+    }
   }
 
   @override
@@ -149,6 +268,7 @@ TODO: 这里将显示从书源解析的真实章节内容。
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : SingleChildScrollView(
+                    controller: _scrollController, // 绑定滚动控制器
                     padding: const EdgeInsets.all(20),
                     child: Text(
                       _content,
@@ -231,7 +351,6 @@ TODO: 这里将显示从书源解析的真实章节内容。
             IconButton(
               icon: const Icon(Icons.bookmark_border),
               onPressed: () {
-                // TODO: 添加书签
                 _addBookmark();
               },
               tooltip: '书签',
@@ -240,11 +359,9 @@ TODO: 这里将显示从书源解析的真实章节内容。
               onSelected: (value) {
                 switch (value) {
                   case 'toc':
-                    // TODO: 打开目录
                     _openToc();
                     break;
                   case 'settings':
-                    // TODO: 阅读设置
                     _showSettings();
                     break;
                 }
@@ -323,7 +440,6 @@ TODO: 这里将显示从书源解析的真实章节内容。
                 IconButton(
                   icon: const Icon(Icons.volume_up),
                   onPressed: () {
-                    // TODO: TTS朗读
                     _startTTS();
                   },
                   tooltip: '朗读',
@@ -331,7 +447,6 @@ TODO: 这里将显示从书源解析的真实章节内容。
                 IconButton(
                   icon: const Icon(Icons.format_size),
                   onPressed: () {
-                    // TODO: 调整字体
                     _changeFontSize();
                   },
                   tooltip: '字体',
@@ -339,7 +454,6 @@ TODO: 这里将显示从书源解析的真实章节内容。
                 IconButton(
                   icon: const Icon(Icons.palette),
                   onPressed: () {
-                    // TODO: 切换主题
                     _changeTheme();
                   },
                   tooltip: '主题',
@@ -347,7 +461,6 @@ TODO: 这里将显示从书源解析的真实章节内容。
                 IconButton(
                   icon: const Icon(Icons.light_mode),
                   onPressed: () {
-                    // TODO: 调节亮度
                     _adjustBrightness();
                   },
                   tooltip: '亮度',
@@ -360,38 +473,137 @@ TODO: 这里将显示从书源解析的真实章节内容。
     );
   }
 
-  void _addBookmark() {
-    // TODO: 实现添加书签功能
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('添加书签功能开发中')));
+  /// 添加书签（对应原项目 ReadBookActivity.addBookmark Line 1545-1557）
+  Future<void> _addBookmark() async {
+    // 获取当前章节信息
+    final chapters = await _chapterDao.getChapterList(widget.book.bookUrl);
+    if (_currentChapterIndex < 0 || _currentChapterIndex >= chapters.length) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('无法获取章节信息')));
+      return;
+    }
+
+    final chapter = chapters[_currentChapterIndex];
+
+    // 创建书签对象（对应原项目 book.createBookMark()）
+    final bookmark = widget.book.createBookMark();
+    bookmark.chapterIndex = _currentChapterIndex;
+    bookmark.chapterPos = _currentCharPosition;
+    bookmark.chapterName = chapter.title;
+
+    // 获取当前页面的文本内容（简化实现：取前200个字符）
+    final textStart = _currentCharPosition.clamp(0, _content.length);
+    final textEnd = (textStart + 200).clamp(0, _content.length);
+    bookmark.bookText = _content.substring(textStart, textEnd).trim();
+
+    // 显示书签编辑对话框（对应原项目 showDialogFragment(BookmarkDialog(bookmark))）
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (context) => BookmarkDialog(
+        bookmark: bookmark,
+        position: -1, // -1 表示新建书签
+        onDelete: () {
+          Navigator.pop(context); // 删除按钮不显示，这里不会调用
+        },
+        onUpdate: (updatedBookmark) async {
+          // 保存书签到数据库（对应原项目 appDb.bookmarkDao.insert(bookmark)）
+          await _bookmarkDao.insert(updatedBookmark);
+          if (!mounted) return;
+          Navigator.pop(this.context);
+          ScaffoldMessenger.of(
+            this.context,
+          ).showSnackBar(const SnackBar(content: Text('书签已保存')));
+        },
+      ),
+    );
   }
 
+  /// 打开目录（对应原项目 ReadBookActivity Line 159-163）
   void _openToc() {
-    // TODO: 打开目录页面
     setState(() {
       _showMenu = false;
     });
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('目录功能开发中')));
+
+    // 跳转到目录页面（对应原项目 TocActivityResult）
+    if (!mounted) return;
+    Navigator.pushNamed(context, '/toc/${widget.book.bookUrl}').then((result) {
+      // 如果从目录返回了选中的章节索引，跳转到该章节
+      if (result != null && result is int && mounted) {
+        setState(() {
+          _currentChapterIndex = result;
+          _currentCharPosition = 0;
+        });
+        _loadChapter();
+      }
+    });
   }
 
+  /// 显示阅读设置对话框（对应原项目 ReadBookActivity Line 1209）
   void _showSettings() {
-    // TODO: 显示阅读设置对话框
     setState(() {
       _showMenu = false;
     });
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('设置功能开发中')));
+
+    // 显示阅读样式对话框（对应原项目 showDialogFragment<ReadStyleDialog>()）
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (context) => const ReadStyleDialog(),
+    ).then((_) {
+      // 对话框关闭后，重新加载章节以应用新的设置
+      if (mounted) {
+        _loadChapter();
+      }
+    });
   }
 
-  void _startTTS() {
-    // TODO: 启动TTS朗读
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('TTS朗读功能开发中')));
+  /// 启动TTS朗读（对应原项目 ReadBookActivity Line 1203-1207）
+  Future<void> _startTTS() async {
+    setState(() {
+      _showMenu = false;
+    });
+
+    try {
+      // 获取 TTS 服务实例
+      final ttsService = TtsReadAloudService();
+
+      // 初始化 TTS 引擎
+      await ttsService.initialize();
+
+      // 将当前章节内容分割成段落（按换行符分割）
+      final contentList = _content
+          .split('\n')
+          .where((line) => line.trim().isNotEmpty)
+          .toList();
+
+      if (contentList.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('内容为空，无法朗读')));
+        return;
+      }
+
+      // 开始朗读
+      await ttsService.play(
+        contentList: contentList,
+        startIndex: 0,
+        startPos: 0,
+      );
+
+      print('TextReaderActivity - TTS朗读已启动');
+      print('  - 段落数: ${contentList.length}');
+      print('  - 总字符数: ${_content.length}');
+    } catch (e) {
+      print('TextReaderActivity - TTS朗读启动失败: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('TTS朗读启动失败: $e')));
+    }
   }
 
   void _changeFontSize() {
@@ -436,7 +648,6 @@ TODO: 这里将显示从书源解析的真实章节内容。
   }
 
   void _changeTheme() {
-    // TODO: 显示主题选择对话框
     final themes = [
       {'name': '米黄', 'bg': const Color(0xFFF5F5DC), 'text': Colors.black87},
       {'name': '白色', 'bg': Colors.white, 'text': Colors.black87},
@@ -504,10 +715,81 @@ TODO: 这里将显示从书源解析的真实章节内容。
     );
   }
 
-  void _adjustBrightness() {
-    // TODO: 调节屏幕亮度
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('亮度调节功能开发中')));
+  /// 调节屏幕亮度（对应原项目 ReadBookActivity Line 1224-1228）
+  Future<void> _adjustBrightness() async {
+    setState(() {
+      _showMenu = false;
+    });
+
+    try {
+      // 获取当前应用亮度（使用新 API）
+      final currentBrightness = await ScreenBrightness().application;
+
+      if (!mounted) return;
+
+      // 显示亮度调节对话框
+      await showDialog(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) {
+            double brightness = currentBrightness;
+
+            return AlertDialog(
+              title: const Text('屏幕亮度'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Slider(
+                    value: brightness,
+                    min: 0.0,
+                    max: 1.0,
+                    divisions: 10,
+                    label: '${(brightness * 100).round()}%',
+                    onChanged: (value) async {
+                      setDialogState(() {
+                        brightness = value;
+                      });
+                      // 设置应用屏幕亮度（使用新 API）
+                      await ScreenBrightness().setApplicationScreenBrightness(
+                        value,
+                      );
+                    },
+                  ),
+                  Text(
+                    '${(brightness * 100).round()}%',
+                    style: const TextStyle(fontSize: 16),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () async {
+                    // 重置为系统亮度（使用新 API）
+                    await ScreenBrightness().resetApplicationScreenBrightness();
+                    // 对话框关闭时 dialogContext 会自动失效，无需 mounted 检查
+                    if (dialogContext.mounted) {
+                      Navigator.of(dialogContext).pop();
+                    }
+                  },
+                  child: const Text('重置'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('确定'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+
+      print('TextReaderActivity - 亮度调节完成');
+    } catch (e) {
+      print('TextReaderActivity - 亮度调节失败: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('亮度调节失败: $e')));
+    }
   }
 }

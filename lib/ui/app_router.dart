@@ -32,6 +32,7 @@ import 'toc_wrapper.dart'; // 目录页包装器（Riverpod 集成）
 import '../ui/association/open_url_confirm_dialog.dart';
 import '../ui/association/verification_code_dialog.dart';
 import '../ui/browser/web_view_activity.dart'; // WebView 验证页面
+import 'book/read/chapter_web_view_page.dart'; // 章节 WebView 页面
 
 /// 全局 Router 实例（用于 Helper/Service 层导航）
 ///
@@ -182,6 +183,18 @@ final GoRouter appRouter = GoRouter(
           saveResult: saveResult,
           refetchAfterSuccess: refetchAfterSuccess,
         );
+      },
+    ),
+
+    // 章节 WebView 页面（对应原项目 WebViewActivity）
+    GoRoute(
+      path: '/book/chapter-webview',
+      name: 'chapterWebView',
+      builder: (context, state) {
+        final url = state.uri.queryParameters['url'] ?? '';
+        final title = state.uri.queryParameters['title'];
+
+        return ChapterWebViewPage(url: url, title: title);
       },
     ),
 

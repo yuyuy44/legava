@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart'; // debugPrint
+import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/search_book.dart';
+import 'package:legado_flutter/data/entities/search_keyword.dart'; // SearchKeyword
 
 /// 书籍搜索界面 - 对应原 Android 项目的 SearchActivity
 class SearchScreen extends StatefulWidget {
@@ -25,10 +28,18 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _loadSearchHistory() async {
-    // TODO: 从数据库加载搜索历史
-    setState(() {
-      _searchHistory = ['斗罗大陆', '完美世界', '凡人修仙传'];
-    });
+    try {
+      // 从数据库加载搜索历史，按使用时间排序（对应原项目 Line 394）
+      final keywords = await appDb.searchKeywordDao.flowByTime();
+
+      if (mounted) {
+        setState(() {
+          _searchHistory = keywords.map((k) => k.word).toList();
+        });
+      }
+    } catch (e) {
+      print('加载搜索历史失败: $e');
+    }
   }
 
   Future<void> _performSearch(String keyword) async {
@@ -63,20 +74,42 @@ class _SearchScreenState extends State<SearchScreen> {
         _isSearching = false;
       });
 
-      // TODO: 保存搜索历史
+      // 保存搜索历史
       _saveSearchHistory(keyword);
     }
   }
 
   Future<void> _saveSearchHistory(String keyword) async {
-    // TODO: 保存到数据库
-    if (!_searchHistory.contains(keyword)) {
-      setState(() {
-        _searchHistory.insert(0, keyword);
-        if (_searchHistory.length > 20) {
-          _searchHistory = _searchHistory.take(20).toList();
-        }
-      });
+    try {
+      // 检查是否已存在
+      final existingKeyword = await appDb.searchKeywordDao.get(keyword);
+
+      if (existingKeyword != null) {
+        // 如果已存在，增加使用次数并更新最后使用时间
+        existingKeyword.incrementUsage();
+        await appDb.searchKeywordDao.insert(existingKeyword);
+      } else {
+        // 如果不存在，创建新的搜索关键词
+        final newKeyword = SearchKeyword(
+          word: keyword,
+          usage: 1,
+          lastUseTime: DateTime.now().millisecondsSinceEpoch,
+        );
+        await appDb.searchKeywordDao.insert(newKeyword);
+      }
+
+      // 更新本地列表（最多保留 20 条）
+      if (mounted) {
+        setState(() {
+          _searchHistory.remove(keyword); // 先移除旧的
+          _searchHistory.insert(0, keyword); // 插入到最前面
+          if (_searchHistory.length > 20) {
+            _searchHistory = _searchHistory.take(20).toList();
+          }
+        });
+      }
+    } catch (e) {
+      debugPrint('保存搜索历史失败: $e');
     }
   }
 
@@ -92,12 +125,24 @@ class _SearchScreenState extends State<SearchScreen> {
             child: const Text('取消'),
           ),
           TextButton(
-            onPressed: () {
-              setState(() {
-                _searchHistory.clear();
-              });
-              Navigator.pop(context);
-              // TODO: 从数据库删除
+            onPressed: () async {
+              final navigator = Navigator.of(context);
+              try {
+                // 从数据库删除所有搜索历史
+                await appDb.searchKeywordDao.clearAll();
+
+                if (mounted) {
+                  setState(() {
+                    _searchHistory.clear();
+                  });
+                  navigator.pop();
+                }
+              } catch (e) {
+                debugPrint('清除搜索历史失败: $e');
+                if (mounted) {
+                  navigator.pop();
+                }
+              }
             },
             child: const Text('清除'),
           ),

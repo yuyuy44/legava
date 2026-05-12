@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart'; // Clipboard, ClipboardData
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../models/read_book.dart'; // ReadBook
 import '../../../../helpers/config/read_book_config.dart'; // ReadBookConfig
@@ -51,7 +52,7 @@ class PageViewState extends ConsumerState<PageView> {
   // RepaintBoundary key（用于截图）
   final GlobalKey repaintKey = GlobalKey();
 
-  // ContentTextView key（用于滚动）
+  // ContentTextView key（用于滚动和获取选中状态）
   final GlobalKey contentTextViewKey = GlobalKey();
 
   // TextPageFactory（对应原项目的 pageFactory）
@@ -521,10 +522,140 @@ class _PageViewCallBack implements CallBack {
   void onImageLongPress(double x, double y, String src) {}
 
   @override
+  void onTextLongPress(TextPos textPos) {
+    // 显示文本选择菜单（对应原项目 Line 219-223）
+    final context = pageViewState.context;
+    final renderBox = context.findRenderObject() as RenderBox?;
+    if (renderBox == null) return;
+
+    final offset = renderBox.localToGlobal(Offset.zero);
+    final size = renderBox.size;
+
+    // 在异步操作前捕获 ScaffoldMessenger，避免跨 async gap 使用 BuildContext
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+
+    showMenu<String>(
+      context: context,
+      position: RelativeRect.fromSize(
+        Rect.fromLTWH(
+          offset.dx + size.width / 2,
+          offset.dy + size.height / 2,
+          0,
+          0,
+        ),
+        MediaQuery.of(context).size,
+      ),
+      items: [
+        const PopupMenuItem(value: 'copy', child: Text('复制')),
+        const PopupMenuItem(value: 'share', child: Text('分享')),
+        const PopupMenuItem(value: 'search', child: Text('搜索')),
+      ],
+    ).then((value) {
+      if (value == 'copy') {
+        // 复制选中的文本到剪贴板
+        final selectedText = getSelectedText();
+        if (selectedText.isNotEmpty) {
+          Clipboard.setData(ClipboardData(text: selectedText));
+          // 使用预先捕获的 scaffoldMessenger，避免跨 async gap 使用 BuildContext
+          scaffoldMessenger.showSnackBar(
+            const SnackBar(
+              content: Text('已复制到剪贴板'),
+              duration: Duration(seconds: 1),
+            ),
+          );
+        }
+      } else if (value == 'share') {
+        debugPrint('分享文本');
+      } else if (value == 'search') {
+        debugPrint('搜索文本');
+      }
+    });
+  }
+
+  @override
+  void onButtonClick() {
+    // 显示按钮点击提示（对应原项目 Line 237-240）
+    ScaffoldMessenger.of(pageViewState.context).showSnackBar(
+      const SnackBar(content: Text('按钮被点击'), duration: Duration(seconds: 1)),
+    );
+  }
+
+  @override
+  void onReviewClick({int count = 0}) {
+    // 显示段评提示（对应原项目 Line 242-245）
+    // 原项目中段评功能只是显示一个简单的 Toast "Button Pressed!"
+    final context = pageViewState.context;
+
+    // 使用 SnackBar 显示段评提示，与原项目 Toast 效果类似
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(count > 0 ? '段评按钮被点击 ($count 条评论)' : '段评按钮被点击'),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+  }
+
+  @override
+  void onImageClick(String imageUrl) {
+    // 显示图片预览对话框（对应原项目 PhotoDialog）
+    showDialog(
+      context: pageViewState.context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.black,
+        child: GestureDetector(
+          onTap: () => Navigator.of(context).pop(),
+          child: InteractiveViewer(
+            child: Image.network(
+              imageUrl,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) {
+                return const Center(
+                  child: Icon(
+                    Icons.broken_image,
+                    color: Colors.white,
+                    size: 64,
+                  ),
+                );
+              },
+              loadingBuilder: (context, child, loadingProgress) {
+                if (loadingProgress == null) return child;
+                return Center(
+                  child: CircularProgressIndicator(
+                    value: loadingProgress.expectedTotalBytes != null
+                        ? loadingProgress.cumulativeBytesLoaded /
+                              loadingProgress.expectedTotalBytes!
+                        : null,
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
   void onCancelSelect() {}
 
   @override
   bool onLongScreenshotTouchEvent(dynamic event) => false;
+
+  @override
+  String getSelectedText() {
+    // 通过 contentTextViewKey 获取 _ContentTextViewState（使用 dynamic）
+    final state = pageViewState.contentTextViewKey.currentState;
+    if (state == null) return '';
+
+    // 使用 dynamic 调用 getSelectedText 方法
+    // 由于 _ContentTextViewState 是私有的，我们无法直接引用它的类型
+    try {
+      return (state as dynamic).getSelectedText() as String;
+    } catch (e) {
+      debugPrint('Error calling getSelectedText: $e');
+      return '';
+    }
+  }
 }
 
 /// 简单的 Pair 类（用于 getReadAloudPos 返回值）

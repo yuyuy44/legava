@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legado_flutter/data/entities/book_chapter.dart';
+import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
+import 'package:legado_flutter/helpers/book/content_processor.dart'; // ContentProcessor
+import 'package:legado_flutter/ui/book/searchContent/search_result.dart'; // SearchResult
 
 /// 搜索菜单 - 对应原 Android 项目的 SearchMenu.kt
 ///
-/// TODO: 需要实现全文搜索功能
-/// 包括：搜索框、搜索结果列表、跳转到指定位置等
+/// 提供全文搜索功能，包括：搜索框、搜索结果列表、跳转到指定位置等
 class SearchMenu extends StatefulWidget {
   final String bookUrl;
+  final Function(SearchResult)? onSearchResultTap; // 点击搜索结果的回调
 
-  const SearchMenu({super.key, required this.bookUrl});
+  const SearchMenu({super.key, required this.bookUrl, this.onSearchResultTap});
 
   @override
   State<SearchMenu> createState() => _SearchMenuState();
@@ -15,8 +21,29 @@ class SearchMenu extends StatefulWidget {
 
 class _SearchMenuState extends State<SearchMenu> {
   final TextEditingController _searchController = TextEditingController();
-  List<Map<String, dynamic>> _searchResults = [];
+  List<SearchResult> _searchResults = [];
   bool _isSearching = false;
+  Book? _book;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBook();
+  }
+
+  /// 加载书籍信息
+  Future<void> _loadBook() async {
+    try {
+      final book = await appDb.bookDao.getByUrl(widget.bookUrl);
+      if (mounted) {
+        setState(() {
+          _book = book;
+        });
+      }
+    } catch (e) {
+      debugPrint('加载书籍失败: $e');
+    }
+  }
 
   @override
   void dispose() {
@@ -24,24 +51,138 @@ class _SearchMenuState extends State<SearchMenu> {
     super.dispose();
   }
 
+  /// 执行全文搜索（对应原项目 SearchContentViewModel.searchContent）
   Future<void> _performSearch() async {
-    if (_searchController.text.isEmpty) return;
+    final query = _searchController.text.trim();
+    if (query.isEmpty || _book == null) return;
 
     setState(() => _isSearching = true);
 
-    // TODO: 需要实现全文搜索逻辑
-    // 1. 遍历所有章节内容
-    // 2. 使用正则表达式匹配搜索关键词
-    // 3. 返回匹配的章节和位置
+    try {
+      // 1. 获取所有章节
+      final chapters = await appDb.bookChapterDao.getChapterList(
+        _book!.bookUrl,
+      );
 
-    await Future.delayed(const Duration(seconds: 1)); // 模拟搜索
+      final allResults = <SearchResult>[];
+      var resultCount = 0;
 
-    if (mounted) {
-      setState(() {
-        _searchResults = []; // TODO: 填充实际搜索结果
-        _isSearching = false;
-      });
+      // 2. 遍历所有章节进行搜索
+      for (final chapter in chapters) {
+        final chapterResults = await _searchChapter(query, chapter);
+        allResults.addAll(chapterResults);
+        resultCount += chapterResults.length;
+      }
+
+      if (mounted) {
+        setState(() {
+          _searchResults = allResults;
+          _isSearching = false;
+        });
+      }
+
+      debugPrint('搜索完成: 找到 $resultCount 个结果');
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSearching = false;
+        });
+      }
+      debugPrint('搜索失败: $e');
     }
+  }
+
+  /// 搜索单个章节（对应原项目 SearchContentViewModel.searchChapter）
+  Future<List<SearchResult>> _searchChapter(
+    String query,
+    BookChapter chapter,
+  ) async {
+    if (_book == null) return [];
+
+    try {
+      // 1. 获取章节内容（对应原项目 BookHelp.getContent）
+      final chapterContent = await BookHelp.getContent(_book!, chapter);
+      if (chapterContent == null || chapterContent.isEmpty) {
+        return [];
+      }
+
+      // 2. 应用内容处理器（对应原项目 ContentProcessor.getContent）
+      final processor = ContentProcessor.get(_book!);
+      final bookContent = processor.getContent(
+        _book!,
+        chapter,
+        chapterContent,
+        includeTitle: false,
+        useReplace: true,
+      );
+
+      // 3. 将 BookContent 的 contents 列表转换为字符串
+      final content = bookContent.contents.join('\n');
+
+      // 4. 搜索关键词在内容中的位置
+      final positions = _searchPosition(content, query);
+      if (positions.isEmpty) {
+        return [];
+      }
+
+      // 5. 构建搜索结果
+      final results = <SearchResult>[];
+      for (final queryIndexInChapter in positions) {
+        final (queryIndexInResult, resultText) = _getResultAndQueryIndex(
+          content,
+          queryIndexInChapter,
+          query,
+        );
+
+        results.add(
+          SearchResult(
+            resultCountWithinChapter: positions.length,
+            resultText: resultText,
+            chapterTitle: chapter.title,
+            query: query,
+            chapterIndex: chapter.index,
+            queryIndexInResult: queryIndexInResult,
+            queryIndexInChapter: queryIndexInChapter,
+          ),
+        );
+      }
+
+      return results;
+    } catch (e) {
+      debugPrint('搜索章节失败: ${chapter.title} - $e');
+      return [];
+    }
+  }
+
+  /// 搜索位置（对应原项目 SearchContentViewModel.searchPosition Line 95-103）
+  List<int> _searchPosition(String content, String pattern) {
+    final positions = <int>[];
+    var index = content.indexOf(pattern);
+    while (index >= 0) {
+      positions.add(index);
+      index = content.indexOf(pattern, index + pattern.length);
+    }
+    return positions;
+  }
+
+  /// 获取结果和查询索引（对应原项目 SearchContentViewModel.getResultAndQueryIndex Line 106-123）
+  (int, String) _getResultAndQueryIndex(
+    String content,
+    int queryIndexInContent,
+    String query,
+  ) {
+    // 左右移动20个字符，构建关键词周边文字
+    const length = 20;
+    var po1 = queryIndexInContent - length;
+    var po2 = queryIndexInContent + query.length + length;
+
+    if (po1 < 0) po1 = 0;
+    if (po2 > content.length) po2 = content.length;
+
+    final queryIndexInResult = queryIndexInContent - po1;
+    final newText = content.substring(po1, po2);
+
+    return (queryIndexInResult, newText);
   }
 
   @override
@@ -86,10 +227,11 @@ class _SearchMenuState extends State<SearchMenu> {
                     itemBuilder: (context, index) {
                       final result = _searchResults[index];
                       return ListTile(
-                        title: Text(result['chapterTitle'] ?? ''),
-                        subtitle: Text(result['content'] ?? ''),
+                        title: Text(result.chapterTitle),
+                        subtitle: Text(result.resultText),
                         onTap: () {
-                          // TODO: 跳转到指定章节和位置
+                          // 跳转到指定章节和位置（对应原项目 SearchMenu.kt Line 151-154）
+                          widget.onSearchResultTap?.call(result);
                         },
                       );
                     },

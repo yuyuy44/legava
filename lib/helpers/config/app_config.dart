@@ -60,6 +60,27 @@ class AppConfig {
     }
   }
 
+  // ==================== 阅读相关 ====================
+
+  /// 是否在浏览器中打开章节URL（对应原项目 AppConfig.readUrlInBrowser Line 303-307）
+  bool get readUrlInBrowser =>
+      prefs.getBool(PreferKey.readUrlOpenInBrowser) ?? false;
+  set readUrlInBrowser(bool value) =>
+      prefs.setBool(PreferKey.readUrlOpenInBrowser, value);
+
+  // ==================== 亮度调节 ====================
+
+  /// 是否启用自动亮度（对应原项目 ReadMenu.kt Line 320-321）
+  bool get brightnessAuto => prefs.getBool(PreferKey.brightnessAuto) ?? true;
+  set brightnessAuto(bool value) =>
+      prefs.setBool(PreferKey.brightnessAuto, value);
+
+  /// 亮度条是否在左侧（对应原项目 PreferKey.brightnessVwPosLeft）
+  bool get brightnessVwPosLeft =>
+      prefs.getBool(PreferKey.brightnessVwPosLeft) ?? true;
+  set brightnessVwPosLeft(bool value) =>
+      prefs.setBool(PreferKey.brightnessVwPosLeft, value);
+
   // ==================== 阅读器点击动作 ====================
 
   /// 左上角点击动作 (0=无, 1=上一页, 2=下一页, 3=菜单...)
@@ -379,6 +400,13 @@ class AppConfig {
   bool get enableReview => prefs.getBool(PreferKey.enableReview) ?? false;
   set enableReview(bool value) => prefs.setBool(PreferKey.enableReview, value);
 
+  /// 文本可选择（对应原项目 AppConfig.textSelectAble Line 38）
+  ///
+  /// 如果为 true，则允许长按选择文本
+  bool get textSelectAble => prefs.getBool(PreferKey.textSelectAble) ?? true;
+  set textSelectAble(bool value) =>
+      prefs.setBool(PreferKey.textSelectAble, value);
+
   // ==================== 预下载相关 ====================
 
   /// 预下载章节数量（对应原项目 AppConfig.preDownloadNum）
@@ -541,4 +569,28 @@ class AppConfig {
       prefs.setString('defaultBookTreeUri', value);
     }
   }
+
+  // ==================== 屏幕方向相关 ====================
+
+  /// 屏幕方向（对应原项目 AppConfig.screenOrientation Line 158-159）
+  ///
+  /// "0" = 不锁定（跟随系统）
+  /// "1" = 竖屏
+  /// "2" = 横屏
+  /// "3" = 传感器（自动旋转）
+  /// "4" = 反向竖屏
+  String? get screenOrientation => prefs.getString(PreferKey.screenOrientation);
+  set screenOrientation(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.screenOrientation);
+    } else {
+      prefs.setString(PreferKey.screenOrientation, value);
+    }
+  }
+
+  /// 阅读栏样式是否跟随页面（对应原项目 AppConfig.readBarStyleFollowPage Line 575-578）
+  bool get readBarStyleFollowPage =>
+      prefs.getBool(PreferKey.readBarStyleFollowPage) ?? false;
+  set readBarStyleFollowPage(bool value) =>
+      prefs.setBool(PreferKey.readBarStyleFollowPage, value);
 }

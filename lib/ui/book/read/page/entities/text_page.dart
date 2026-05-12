@@ -397,6 +397,26 @@ class TextPage {
     }
   }
 
+  /// 绘制页面（对应原项目 TextPage.draw Line 300-311）
+  void draw(dynamic view, Canvas canvas, double relativeOffset) {
+    // Flutter 中暂不实现优化渲染模式，直接调用 drawPage
+    canvas.save();
+    canvas.translate(0, relativeOffset);
+    drawPage(view, canvas);
+    canvas.restore();
+  }
+
+  /// 绘制页面内容（对应原项目 TextPage.drawPage Line 328-335）
+  void drawPage(dynamic view, Canvas canvas) {
+    // 遍历所有行，调用行的 draw 方法（对应原项目 Line 329-334）
+    for (final line in lines) {
+      canvas.save();
+      canvas.translate(0, line.lineTop);
+      line.draw(view, canvas);
+      canvas.restore();
+    }
+  }
+
   /// 更新渲染高度（对应原项目 Line 366-372）
   void upRenderHeight() {
     if (textLines.isEmpty) return;

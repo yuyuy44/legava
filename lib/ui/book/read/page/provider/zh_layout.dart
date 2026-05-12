@@ -3,6 +3,8 @@
 /// 针对中文的断行排版处理（对标点处理不符合国人习惯，需要特殊处理）
 library;
 
+import 'package:flutter/painting.dart'; // TextPainter, TextSpan, TextDirection
+
 /// 断行模式枚举（对应原项目 Line 43）
 enum BreakMode {
   normal, // 模式 0: 正常断行
@@ -86,16 +88,33 @@ class ZhLayout {
 
   /// 获取后置标点的偏移量（对应原项目 Line 209-213）
   static double getPostPancOffset(String char, double gap) {
-    // TODO: 需要 Paint.getTextBounds 实现
-    // 简化版：返回 0
-    return 0.0;
+    // 使用 TextPainter 模拟 Paint.getTextBounds
+    final textPainter = TextPainter(
+      text: TextSpan(text: char),
+      textDirection: TextDirection.ltr,
+    );
+    textPainter.layout();
+
+    // 模拟 Android 的 Rect.left - gap
+    // Flutter 中 TextPainter 的 left 通常为 0，所以简化为 -gap
+    final left = 0.0; // TextPainter 通常从 0 开始
+    return (left - gap).clamp(0.0, double.infinity);
   }
 
   /// 获取前置标点的偏移量（对应原项目 Line 215-220）
   static double getPrePancOffset(String char, double cnCharWidth, double gap) {
-    // TODO: 需要 Paint.getTextBounds 实现
-    // 简化版：返回 cnCharWidth / 2
-    return cnCharWidth / 2;
+    // 使用 TextPainter 模拟 Paint.getTextBounds
+    final textPainter = TextPainter(
+      text: TextSpan(text: char),
+      textDirection: TextDirection.ltr,
+    );
+    textPainter.layout();
+
+    // 模拟 Android 的 cnCharWidth - Rect.right - gap
+    // Flutter 中 TextPainter 的 right 约等于 width
+    final right = textPainter.width;
+    final d = (cnCharWidth - right - gap).clamp(0.0, double.infinity);
+    return cnCharWidth / 2 - d;
   }
 
   /// 计算间隙值（对应原项目 Line 208）

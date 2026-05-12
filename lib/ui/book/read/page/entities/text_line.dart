@@ -1,7 +1,10 @@
+import 'package:flutter/material.dart'; // Canvas
 import 'column/base_column.dart';
 import 'text_page.dart';
 import 'package:legado_flutter/utils/canvasrecorder/canvas_recorder.dart'; // CanvasRecorder
 import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart'; // ChapterProvider, FontMetrics
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
 
 /// 文本行实体 - 对应原 Android 项目的 TextLine.kt
 class TextLine {
@@ -190,6 +193,58 @@ class TextLine {
     isReadAloud = value;
   }
 
+  /// 绘制行（对应原项目 TextLine.draw Line 145-153）
+  void draw(dynamic view, dynamic canvas) {
+    if (canvas is! Canvas) return;
+
+    // Flutter 中暂不实现优化渲染模式，直接调用 drawTextLine
+    drawTextLine(view, canvas);
+  }
+
+  /// 绘制文本行（对应原项目 TextLine.drawTextLine Line 155-177）
+  void drawTextLine(dynamic view, Canvas canvas) {
+    // 遍历所有列，调用列的 draw 方法（对应原项目 Line 159-161）
+    for (final column in columns) {
+      column.draw(view, canvas);
+    }
+
+    // 墨水屏模式下的朗读和搜索下划线（对应原项目 Line 164-172）
+    if (AppConfig.instance.isEInkMode &&
+        (isReadAloud || searchResultColumnCount > 0)) {
+      final underlinePaint = Paint()
+        ..color =
+            const Color(0xFF666666) // 默认灰色，与原项目一致
+        ..strokeWidth = 1.0; // Flutter 中 1dp = 1.0
+      final lineY = height - 1.0;
+      canvas.drawLine(
+        Offset(lineStart + indentWidth, lineY),
+        Offset(lineEnd, lineY),
+        underlinePaint,
+      );
+    }
+
+    // 下划线模式（对应原项目 Line 174-176）
+    if (ReadBookConfig.instance.underline && !isImage) {
+      // 检查书籍是否为图片类型（需要 ReadBook.book?.isImage）
+      // 这里简化处理，假设非图片书籍
+      drawUnderline(canvas);
+    }
+  }
+
+  /// 绘制下划线（对应原项目 TextLine.drawUnderline Line 218-227）
+  void drawUnderline(Canvas canvas) {
+    final underlinePaint = Paint()
+      ..color =
+          const Color(0xFF666666) // 默认灰色，与原项目一致
+      ..strokeWidth = 1.0;
+    final lineY = height - 1.0;
+    canvas.drawLine(
+      Offset(lineStart + indentWidth, lineY),
+      Offset(lineEnd, lineY),
+      underlinePaint,
+    );
+  }
+
   /// 使此行失效（对应原项目 Line 239-242）
   void invalidate() {
     invalidateSelf();
@@ -206,6 +261,31 @@ class TextLine {
   void recycleRecorder() {
     // 回收 CanvasRecorder（对应原项目 Line 249）
     canvasRecorder.recycle();
+  }
+
+  /// 复制文本行（对应原项目 TextLine.copy Line 252-273）
+  TextLine copy() {
+    return TextLine(
+      text: text,
+      textColumns: List<BaseColumn>.from(textColumns),
+      lineTop: lineTop,
+      lineBase: lineBase,
+      lineBottom: lineBottom,
+      indentWidth: indentWidth,
+      paragraphNum: paragraphNum,
+      chapterPosition: chapterPosition,
+      pagePosition: pagePosition,
+      isTitle: isTitle,
+      isParagraphEnd: isParagraphEnd,
+      isImage: isImage,
+      startX: startX,
+      indentSize: indentSize,
+      extraLetterSpacing: extraLetterSpacing,
+      extraLetterSpacingOffsetX: extraLetterSpacingOffsetX,
+      wordSpacing: wordSpacing,
+      exceed: exceed,
+      onlyTextColumn: onlyTextColumn,
+    );
   }
 
   static final TextLine emptyTextLine = TextLine();

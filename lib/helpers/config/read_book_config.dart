@@ -59,6 +59,60 @@ class ReadBookConfig {
   /// 共享配置（对应原项目的 val shareConfig）
   static Config? shareConfig;
 
+  /// 是否为漫画模式（对应原项目 ReadBookConfig.isComic Line 58）
+  static bool isComic = false;
+
+  /// 背景平均颜色（对应原项目 ReadBookConfig.bgMeanColor Line 60）
+  ///
+  /// 通过采样图片底部 30% 区域的像素计算得出
+  static int bgMeanColor = 0;
+
+  /// 当前选择的样式索引（对应原项目 ReadBookConfig.styleSelect Line 199-207）
+  static int _styleSelect = 0;
+  static int get styleSelect => _styleSelect;
+  static set styleSelect(int value) {
+    _styleSelect = value.clamp(0, configList.length - 1);
+  }
+
+  /// 当前使用的配置（对应原项目 ReadBookConfig.durConfig Line 49-56）
+  static Config get durConfig {
+    if (configList.isEmpty) {
+      // 如果配置列表为空，返回默认配置
+      return Config();
+    }
+    return configList[_styleSelect.clamp(0, configList.length - 1)];
+  }
+
+  /// 更新背景颜色（对应原项目 ReadBookConfig.upBg Line 107-117）
+  ///
+  /// Flutter 简化实现：
+  /// - 从当前配置获取背景颜色
+  /// - 如果是图片路径，计算平均颜色
+  /// - 如果是纯色，直接使用
+  static void upBg({int width = 0, int height = 0}) {
+    // TODO: 需要实现完整的背景图片加载和平均颜色计算
+    // 当前简化实现：直接使用配置的纯色背景
+    final bgType = durConfig.curBgType();
+    final bgStr = durConfig.curBgStr();
+
+    if (bgType == 0) {
+      // 纯色背景，直接解析颜色值
+      try {
+        // 移除 # 前缀并解析
+        final colorStr = bgStr.startsWith('#') ? bgStr.substring(1) : bgStr;
+        bgMeanColor = int.parse(colorStr, radix: 16);
+      } catch (e) {
+        // 解析失败，使用默认黑色
+        bgMeanColor = 0xFF000000;
+      }
+    } else {
+      // 图片背景，需要加载图片并计算平均颜色
+      // TODO: 需要实现图片加载和 BitmapUtils.getDominantColor() 调用
+      // 当前暂时使用默认值
+      bgMeanColor = 0xFF000000;
+    }
+  }
+
   static ReadBookConfig? _instance;
   static ReadBookConfig get instance => _instance ??= ReadBookConfig._();
   factory ReadBookConfig() => instance;
@@ -195,6 +249,10 @@ class ReadBookConfig {
   set paragraphIndent(String value) =>
       _prefs.setString('paragraphIndent', value);
 
+  /// 是否下划线（对应原项目 ReadBookConfig.underline Line 330-334）
+  bool get underline => _prefs.getBool('underline') ?? false;
+  set underline(bool value) => _prefs.setBool('underline', value);
+
   /// 标题是否居中（对应原项目 ReadBookConfig.isMiddleTitle Line 310）
   bool get isMiddleTitle {
     final config = shareConfig;
@@ -204,6 +262,19 @@ class ReadBookConfig {
   /// 文本两端对齐（对应原项目 ReadBookConfig.textFullJustify Line 233）
   bool get textFullJustify => _prefs.getBool('textFullJustify') ?? true;
   set textFullJustify(bool value) => _prefs.setBool('textFullJustify', value);
+
+  // ==================== 状态栏和导航栏隐藏 ====================
+
+  /// 是否隐藏状态栏（对应原项目 ReadBookConfig.hideStatusBar Line 239）
+  bool get hideStatusBar => _prefs.getBool(PreferKey.hideStatusBar) ?? false;
+  set hideStatusBar(bool value) =>
+      _prefs.setBool(PreferKey.hideStatusBar, value);
+
+  /// 是否隐藏导航栏（对应原项目 ReadBookConfig.hideNavigationBar Line 240）
+  bool get hideNavigationBar =>
+      _prefs.getBool(PreferKey.hideNavigationBar) ?? false;
+  set hideNavigationBar(bool value) =>
+      _prefs.setBool(PreferKey.hideNavigationBar, value);
 
   // ==================== 阅读提示配置 ====================
 
@@ -671,7 +742,7 @@ class Config {
   /// 段落缩进
   String paragraphIndent;
 
-  /// 是否下划线
+  /// 是否下划线（对应原项目 ReadBookConfig.underline Line 330-334）
   bool underline;
 
   /// 底部内边距
@@ -1027,6 +1098,32 @@ class Config {
       headerMode: headerMode ?? this.headerMode,
       footerMode: footerMode ?? this.footerMode,
     );
+  }
+
+  /// 获取当前背景字符串（对应原项目 Config.curBgStr Line 684-690）
+  ///
+  /// 根据当前主题（EInk/夜间/白天）返回对应的背景字符串
+  String curBgStr() {
+    if (AppConfig.instance.isEInkMode) {
+      return bgStrEInk;
+    } else if (AppConfig.instance.isNightTheme) {
+      return bgStrNight;
+    } else {
+      return bgStr;
+    }
+  }
+
+  /// 获取当前背景类型（对应原项目 Config.curBgType Line 692-698）
+  ///
+  /// 根据当前主题（EInk/夜间/白天）返回对应的背景类型
+  int curBgType() {
+    if (AppConfig.instance.isEInkMode) {
+      return bgTypeEInk;
+    } else if (AppConfig.instance.isNightTheme) {
+      return bgTypeNight;
+    } else {
+      return bgType;
+    }
   }
 
   @override

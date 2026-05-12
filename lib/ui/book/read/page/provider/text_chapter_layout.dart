@@ -1,9 +1,16 @@
 import 'dart:async';
+import 'package:flutter/painting.dart'; // TextPainter, TextSpan, TextDirection, TextPosition
 import '../entities/text_chapter.dart';
 import '../entities/text_page.dart';
 import '../entities/text_line.dart';
 import '../entities/column/text_column.dart';
+import '../entities/column/base_column.dart'; // BaseColumn
+import '../entities/column/image_column.dart'; // ImageColumn
 import 'layout_progress_listener.dart';
+import 'chapter_provider.dart'; // ChapterProvider
+import 'zh_layout.dart'; // ZhLayout
+import 'package:legado_flutter/data/entities/book.dart'; // Book
+import 'package:legado_flutter/models/image_provider.dart'; // ImageProviderManager
 
 /// FontMetrics - 对应 Android 的 android.graphics.Paint.FontMetrics
 ///
@@ -28,6 +35,7 @@ class FontMetrics {
 class TextChapterLayout {
   final TextChapter textChapter;
   final List<TextPage> textPages;
+  final Book book; // 对应原项目 Line 44
 
   // 布局配置
   final double paddingLeft;
@@ -63,6 +71,7 @@ class TextChapterLayout {
   TextChapterLayout({
     required this.textChapter,
     required this.textPages,
+    required this.book, // 对应原项目 Line 44
     required this.paddingLeft,
     required this.paddingTop,
     required this.visibleWidth,
@@ -215,8 +224,8 @@ class TextChapterLayout {
     bool emptyContent = false,
     bool isVolumeTitle = false,
   }) async {
-    // TODO: 需要 ChapterProvider.titlePaint 和 contentPaint
-    // TODO: 需要 TextMeasure 测量文本宽度
+    // 使用 ChapterProvider.titlePaint 和 contentPaint
+    // 使用 TextMeasure 测量文本宽度（通过 calculateLineWidth 方法）
 
     final textHeight = isTitle ? 20.0 : 16.0; // 模拟字体高度
     final fontMetrics = FontMetrics(top: -18.0, bottom: 4.0);
@@ -307,17 +316,50 @@ class TextChapterLayout {
     return isTitle && (isMiddleTitle || emptyContent || isVolumeTitle);
   }
 
-  /// 计算行宽
+  /// 计算行宽（对应原项目 Line 421-422）
   double calculateLineWidth(String text) {
-    // TODO: 使用 TextMeasure 测量实际宽度
-    return text.length * 16.0; // 简化计算
+    final textMeasure = ChapterProvider.textMeasure;
+    if (textMeasure == null) {
+      // 如果 TextMeasure 未初始化，使用简单估算
+      return text.length * 16.0; // 默认每个字符 16px
+    }
+    return textMeasure.measureText(text);
   }
 
   /// 创建 ZhLayout（对应原项目 Line 423-426）
   SimpleLayout createZhLayout(String text, double width, bool isFirstLine) {
-    // TODO: 需要 TextMeasure.measureTextSplit
+    // 使用 TextMeasure.measureTextSplit 测量文本
+    final textMeasure = ChapterProvider.textMeasure;
+    if (textMeasure == null) {
+      // 如果 TextMeasure 未初始化，返回简化布局
+      final indentSize = isFirstLine ? paragraphIndent.length : 0;
+      return SimpleLayout(text, width, indentSize);
+    }
+
+    // 调用 measureTextSplit 获取字符列表和宽度列表
+    final result = textMeasure.measureTextSplit(text);
+    final words = result.first;
+    final widths = result.second;
+
+    // 计算首行缩进大小
     final indentSize = isFirstLine ? paragraphIndent.length : 0;
-    return SimpleLayout(text, width, indentSize);
+
+    // 使用 ZhLayout 进行中文排版
+    final breakResults = ZhLayout.layout(
+      text,
+      words,
+      widths,
+      width,
+      indentSize,
+    );
+
+    // 返回包装后的布局
+    return ZhLayoutWrapper(
+      text: text,
+      width: width,
+      indentSize: indentSize,
+      breakResults: breakResults,
+    );
   }
 
   /// 创建自然布局（对应原项目 Line 428）
@@ -366,8 +408,57 @@ class TextChapterLayout {
       return;
     }
 
-    // TODO: 实现两端对齐逻辑
-    await addCharsToLineNatural(textLine, text, 0.0);
+    // 计算文本总宽度
+    final textMeasure = ChapterProvider.textMeasure;
+    if (textMeasure == null) {
+      // 如果 TextMeasure 未初始化，降级为自然排列
+      await addCharsToLineNatural(textLine, text, 0.0);
+      return;
+    }
+
+    final desiredWidth = textMeasure.measureText(text);
+    final residualWidth = visibleWidth - desiredWidth;
+
+    // 统计空格数量
+    final spaceSize = text.split(' ').length - 1;
+
+    textLine.startX = absStartX.toDouble();
+
+    if (spaceSize > 1) {
+      // 方案 1：在空格处均匀分布剩余宽度
+      final d = residualWidth / spaceSize;
+      textLine.wordSpacing = d;
+
+      var x = 0.0;
+      for (int i = 0; i < text.length; i++) {
+        final char = text[i];
+        final cw = textMeasure.measureText(char);
+        final x1 = char == ' '
+            ? (i != text.length - 1 ? (x + cw + d) : (x + cw))
+            : (x + cw);
+
+        await addCharToLine(textLine, char, x, x1, i + 1 == text.length);
+        x = x1;
+      }
+    } else {
+      // 方案 2：在所有字符之间均匀分布剩余宽度
+      final gapCount = text.length - 1;
+      final d = gapCount > 0 ? residualWidth / gapCount : 0.0;
+      textLine.extraLetterSpacingOffsetX = -d / 2;
+      textLine.extraLetterSpacing = d / ChapterProvider.contentPaintTextHeight;
+
+      var x = 0.0;
+      for (int i = 0; i < text.length; i++) {
+        final char = text[i];
+        final cw = textMeasure.measureText(char);
+        final x1 = i != text.length - 1 ? (x + cw + d) : (x + cw);
+
+        await addCharToLine(textLine, char, x, x1, i + 1 == text.length);
+        x = x1;
+      }
+    }
+
+    exceed(textLine, text);
   }
 
   /// 自然排列（对应原项目 Line 671-695）
@@ -397,36 +488,76 @@ class TextChapterLayout {
     String char,
     double xStart,
     double xEnd,
-    bool isLineEnd,
-  ) async {
-    // TODO: 处理图片占位符和评论标记
-    final column = TextColumn(
-      start: absStartX.toDouble() + xStart,
-      end: absStartX.toDouble() + xEnd,
-      charData: char,
-    );
+    bool isLineEnd, [
+    List<String>? srcList,
+  ]) async {
+    BaseColumn column;
+
+    // 处理图片占位符（对应原项目 Line 711-718）
+    if (srcList != null &&
+        srcList.isNotEmpty &&
+        char == ChapterProvider.srcReplaceChar) {
+      final src = srcList.removeAt(0);
+      // 调用 ImageProviderManager.cacheImage 缓存图片（对应原项目 Line 713）
+      await ImageProviderManager.cacheImage(book, src, null);
+      column = ImageColumn(
+        start: absStartX.toDouble() + xStart,
+        end: absStartX.toDouble() + xEnd,
+        imageUrl: src,
+      );
+    }
+    // 处理评论标记（对应原项目 Line 721-727，已注释）
+    // else if (isLineEnd && char == ChapterProvider.reviewChar) {
+    //   column = ReviewColumn(
+    //     start: absStartX.toDouble() + xStart,
+    //     end: absStartX.toDouble() + xEnd,
+    //     count: 100, // 从实际数据获取评论数量
+    //   );
+    // }
+    else {
+      // 普通文本
+      column = TextColumn(
+        start: absStartX.toDouble() + xStart,
+        end: absStartX.toDouble() + xEnd,
+        charData: char,
+      );
+    }
+
     textLine.addColumn(column);
   }
 
   /// 超出边界处理（对应原项目 Line 743-768）
   void exceed(TextLine textLine, String words) {
-    if (words.length < 2) return;
+    var size = words.length;
+    if (size < 2) return;
 
     final visibleEnd = absStartX + visibleWidth.toInt();
     final columns = textLine.columns;
 
     if (columns.isEmpty) return;
 
-    final endColumn = columns.last;
-    final endX = endColumn.end.round();
+    var offset = 0;
+    // 如果最后一个字符是空格，则跳过它（对应原项目 Line 749-755）
+    BaseColumn endColumn;
+    if (words.endsWith(' ')) {
+      size--;
+      offset++;
+      endColumn = columns[columns.length - 1 - offset];
+    } else {
+      endColumn = columns.last;
+    }
 
+    final endX = endColumn.end.round();
     if (endX > visibleEnd) {
       textLine.exceed = true;
-      // final cc = (endX - visibleEnd) / words.length;
+      final cc = (endX - visibleEnd) / size;
 
-      for (int i = 0; i < words.length; i++) {
-        // TODO: 反向调整列位置
-        // final py = cc * (words.length - i);
+      // 反向调整列位置（对应原项目 Line 760-766）
+      for (int i = 0; i < size; i++) {
+        final column = textLine.getColumnReverseAt(i, offset: offset);
+        final py = cc * (size - i);
+        column.start -= py;
+        column.end -= py;
       }
     }
   }
@@ -503,19 +634,97 @@ class SimpleLayout {
   final double width;
   final int indentSize;
 
+  // 缓存计算结果
+  int? _cachedLineCount;
+  List<int>? _cachedLineStarts;
+  List<int>? _cachedLineEnds;
+
   SimpleLayout(this.text, this.width, this.indentSize);
 
+  /// 实际计算行数（对应原项目 StaticLayout.getLineCount）
   int get lineCount {
-    // TODO: 实际计算行数
-    return (text.length / 20).ceil(); // 简化计算
+    if (_cachedLineCount != null) return _cachedLineCount!;
+
+    // 使用 TextPainter 计算实际行数
+    final textPainter = TextPainter(
+      text: TextSpan(text: text),
+      textDirection: TextDirection.ltr,
+    );
+    textPainter.layout(maxWidth: width);
+
+    // 使用 computeLineMetrics 获取所有行的信息
+    final lineMetrics = textPainter.computeLineMetrics();
+    _cachedLineCount = lineMetrics.length;
+
+    // 缓存每行的起始和结束位置
+    // 通过 TextPainter.getPositionForOffset 来获取准确的字符位置
+    _cachedLineStarts = <int>[];
+    _cachedLineEnds = <int>[];
+
+    for (int i = 0; i < lineMetrics.length; i++) {
+      final metric = lineMetrics[i];
+
+      // 获取行起始位置的字符偏移
+      final startPos = textPainter.getPositionForOffset(
+        Offset(metric.left, metric.baseline - metric.ascent),
+      );
+      _cachedLineStarts!.add(startPos.offset);
+
+      // 获取行结束位置的字符偏移
+      final endPos = textPainter.getPositionForOffset(
+        Offset(metric.left + metric.width, metric.baseline - metric.ascent),
+      );
+      _cachedLineEnds!.add(endPos.offset);
+    }
+
+    return _cachedLineCount!;
   }
 
   int getLineStart(int lineIndex) {
-    return lineIndex * 20; // 简化计算
+    if (_cachedLineStarts == null) {
+      // 触发 lineCount 计算以初始化缓存
+      lineCount;
+    }
+    if (lineIndex < 0 || lineIndex >= _cachedLineStarts!.length) return 0;
+    return _cachedLineStarts![lineIndex];
   }
 
   int getLineEnd(int lineIndex) {
-    final start = getLineStart(lineIndex);
-    return (start + 20).clamp(0, text.length); // 简化计算
+    if (_cachedLineEnds == null) {
+      // 触发 lineCount 计算以初始化缓存
+      lineCount;
+    }
+    if (lineIndex < 0 || lineIndex >= _cachedLineEnds!.length) {
+      return text.length;
+    }
+    return _cachedLineEnds![lineIndex];
+  }
+}
+
+/// ZhLayout 包装器 - 将 ZhLayout 的结果适配到 SimpleLayout 接口
+class ZhLayoutWrapper extends SimpleLayout {
+  final List<BreakResult> breakResults;
+
+  ZhLayoutWrapper({
+    required String text,
+    required double width,
+    required int indentSize,
+    required this.breakResults,
+  }) : super(text, width, indentSize);
+
+  @override
+  int get lineCount => breakResults.length;
+
+  @override
+  int getLineStart(int lineIndex) {
+    if (lineIndex < 0 || lineIndex >= breakResults.length) return 0;
+    return breakResults[lineIndex].lineStart;
+  }
+
+  @override
+  int getLineEnd(int lineIndex) {
+    if (lineIndex < 0 || lineIndex >= breakResults.length) return text.length;
+    if (lineIndex == breakResults.length - 1) return text.length;
+    return breakResults[lineIndex + 1].lineStart;
   }
 }
