@@ -68,18 +68,20 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       ),
                     );
 
-                    if (confirmed == true && mounted) {
+                    if (confirmed == true) {
+                      if (!context.mounted) return;
+                      final messenger = ScaffoldMessenger.of(context);
                       try {
                         await notifier.deleteAllCache();
                         if (!mounted) return;
-                        ScaffoldMessenger.of(this.context).showSnackBar(
+                        messenger.showSnackBar(
                           const SnackBar(content: Text('已删除所有缓存')),
                         );
                       } catch (e) {
                         if (!mounted) return;
-                        ScaffoldMessenger.of(
-                          this.context,
-                        ).showSnackBar(SnackBar(content: Text('删除失败: $e')));
+                        messenger.showSnackBar(
+                          SnackBar(content: Text('删除失败: $e')),
+                        );
                       }
                     }
                   },
@@ -192,20 +194,18 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                                 ),
                               );
 
-                              if (confirmed == true && mounted) {
+                              if (confirmed == true) {
+                                if (!context.mounted) return;
+                                final messenger = ScaffoldMessenger.of(context);
                                 try {
                                   await notifier.deleteBookCache(book);
                                   if (!mounted) return;
-                                  ScaffoldMessenger.of(
-                                    this.context,
-                                  ).showSnackBar(
+                                  messenger.showSnackBar(
                                     const SnackBar(content: Text('缓存已删除')),
                                   );
                                 } catch (e) {
                                   if (!mounted) return;
-                                  ScaffoldMessenger.of(
-                                    this.context,
-                                  ).showSnackBar(
+                                  messenger.showSnackBar(
                                     SnackBar(content: Text('删除失败: $e')),
                                   );
                                 }
@@ -274,15 +274,16 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     exportType,
                   );
 
-                  if (mounted) {
+                  if (context.mounted) {
+                    final messenger = ScaffoldMessenger.of(context);
                     if (outputPath != null) {
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      messenger.showSnackBar(
                         SnackBar(content: Text('导出成功: $outputPath')),
                       );
                     } else {
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(const SnackBar(content: Text('导出失败')));
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('导出失败')),
+                      );
                     }
                   }
                 }

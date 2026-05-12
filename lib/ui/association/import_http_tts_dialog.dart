@@ -311,12 +311,14 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
               ElevatedButton(
                 onPressed: selectCount > 0
                     ? () async {
+                        final navigator = Navigator.of(context);
+                        final messenger = ScaffoldMessenger.of(context);
                         await notifier.importSelected();
                         if (mounted) {
-                          ScaffoldMessenger.of(
-                            this.context,
-                          ).showSnackBar(const SnackBar(content: Text('导入成功')));
-                          Navigator.of(this.context).pop();
+                          messenger.showSnackBar(
+                            const SnackBar(content: Text('导入成功')),
+                          );
+                          navigator.pop();
                         }
                       }
                     : null,

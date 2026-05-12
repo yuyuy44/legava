@@ -118,15 +118,17 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
                 await ref
                     .read(allBookmarkProvider.notifier)
                     .deleteBookmark(bookmark);
-                if (!mounted) return;
-                Navigator.pop(this.context);
+                if (!context.mounted) return;
+                final navigator = Navigator.of(context);
+                navigator.pop();
               },
               onUpdate: (updatedBookmark) async {
                 await ref
                     .read(allBookmarkProvider.notifier)
                     .updateBookmark(updatedBookmark);
-                if (!mounted) return;
-                Navigator.pop(this.context);
+                if (!context.mounted) return;
+                final navigator = Navigator.of(context);
+                navigator.pop();
               },
             ),
           );

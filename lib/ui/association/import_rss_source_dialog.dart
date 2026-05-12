@@ -483,12 +483,13 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                 onPressed: selectCount > 0
                     ? () async {
                         await notifier.importSelected();
-                        if (mounted) {
-                          ScaffoldMessenger.of(
-                            this.context,
-                          ).showSnackBar(const SnackBar(content: Text('导入成功')));
-                          Navigator.of(this.context).pop();
-                        }
+                        if (!context.mounted) return;
+                        final navigator = Navigator.of(context);
+                        final messenger = ScaffoldMessenger.of(context);
+                        messenger.showSnackBar(
+                          const SnackBar(content: Text('导入成功')),
+                        );
+                        navigator.pop();
                       }
                     : null,
                 child: const Text('确定'),

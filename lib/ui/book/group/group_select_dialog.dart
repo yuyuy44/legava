@@ -118,8 +118,9 @@ class _GroupSelectDialogState extends ConsumerState<GroupSelectDialog> {
             enableRefresh: enableRefresh,
             cover: cover,
           );
-          if (!mounted) return;
-          Navigator.pop(this.context);
+          if (!context.mounted) return;
+          final navigator = Navigator.of(context);
+          navigator.pop();
         },
       ),
     );
@@ -142,14 +143,16 @@ class _GroupSelectDialogState extends ConsumerState<GroupSelectDialog> {
             enableRefresh: enableRefresh,
             cover: cover,
           );
+          final navigator = Navigator.of(context);
           await notifier.updateGroups([updatedGroup]);
-          if (!mounted) return;
-          Navigator.pop(this.context);
+          if (!context.mounted) return;
+          navigator.pop();
         },
         onDelete: () async {
+          final navigator = Navigator.of(context);
           await notifier.deleteGroup(group);
-          if (!mounted) return;
-          Navigator.pop(this.context);
+          if (!context.mounted) return;
+          navigator.pop();
         },
       ),
     );

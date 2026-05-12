@@ -414,13 +414,11 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
                 await ref
                     .read(bookshelfManageProvider.notifier)
                     .updateBook(book);
-                if (mounted) {
-                  ScaffoldMessenger.of(
-                    this.context,
-                  ).showSnackBar(const SnackBar(content: Text('书籍已更新')));
-                  // 刷新书架
-                  ref.read(bookshelfProvider.notifier).loadBooks();
-                }
+                if (!context.mounted) return;
+                final messenger = ScaffoldMessenger.of(context);
+                messenger.showSnackBar(const SnackBar(content: Text('书籍已更新')));
+                // 刷新书架
+                ref.read(bookshelfProvider.notifier).loadBooks();
               },
             ),
           ],

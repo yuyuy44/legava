@@ -217,9 +217,10 @@ class _TocScreenState extends ConsumerState<TocScreen>
           ),
           TextButton(
             onPressed: () async {
+              final navigator = Navigator.of(context);
               await notifier.deleteBookmark(bookmark.time);
-              if (!mounted) return;
-              Navigator.pop(this.context);
+              if (!context.mounted) return;
+              navigator.pop();
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text('删除'),

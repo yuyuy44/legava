@@ -221,9 +221,9 @@ class _EffectiveReplacesDialogState
                       if (_isEdit) {
                         await _replaceRuleChanged();
                       }
-                      if (mounted) {
-                        Navigator.pop(this.context);
-                      }
+                      if (!context.mounted) return;
+                      final navigator = Navigator.of(context);
+                      navigator.pop();
                     },
                   ),
                 ],

@@ -283,18 +283,20 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
                 onPressed: selectCount > 0
                     ? () async {
                         await notifier.importSelected();
-                        if (!mounted) return;
+                        if (!context.mounted) return;
 
                         // 使用 State 的 context 而不是闭包参数的 context
-                        ScaffoldMessenger.of(
-                          this.context,
-                        ).showSnackBar(const SnackBar(content: Text('导入成功')));
+                        final navigator = Navigator.of(context);
+                        final messenger = ScaffoldMessenger.of(context);
+                        messenger.showSnackBar(
+                          const SnackBar(content: Text('导入成功')),
+                        );
 
                         if (widget.finishOnDismiss) {
                           // 结束 Activity（Flutter 中直接 pop）
-                          Navigator.of(this.context).pop();
+                          navigator.pop();
                         }
-                        Navigator.of(this.context).pop();
+                        navigator.pop();
                       }
                     : null,
                 child: const Text('确定'),

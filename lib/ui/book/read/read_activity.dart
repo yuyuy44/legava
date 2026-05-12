@@ -511,11 +511,11 @@ class _TextReaderActivityState extends State<TextReaderActivity> {
         onUpdate: (updatedBookmark) async {
           // 保存书签到数据库（对应原项目 appDb.bookmarkDao.insert(bookmark)）
           await _bookmarkDao.insert(updatedBookmark);
-          if (!mounted) return;
-          Navigator.pop(this.context);
-          ScaffoldMessenger.of(
-            this.context,
-          ).showSnackBar(const SnackBar(content: Text('书签已保存')));
+          if (!context.mounted) return;
+          final navigator = Navigator.of(context);
+          final messenger = ScaffoldMessenger.of(context);
+          navigator.pop();
+          messenger.showSnackBar(const SnackBar(content: Text('书签已保存')));
         },
       ),
     );
