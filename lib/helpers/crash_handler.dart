@@ -43,7 +43,6 @@ class CrashHandler {
   CrashHandler._internal();
 
   /// 标签（对齐原项目 TAG，使用 UPPER_CASE）
-  // ignore: constant_identifier_names
   static const String TAG = 'CrashHandler';
 
   /// 日志保留天数

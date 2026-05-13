@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // HapticFeedback
 
 /// 历史关键词适配器 - 对应原 Android 项目的 HistoryKeyAdapter.kt
-///
-/// TODO: 需要实现搜索历史关键词列表项
 class HistoryKeywordAdapter extends StatelessWidget {
   final String keyword;
   final VoidCallback? onTap;
@@ -19,6 +18,13 @@ class HistoryKeywordAdapter extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
+      onLongPress: onDelete != null
+          ? () {
+              // 长按删除（对应原项目 Line 42-47）
+              HapticFeedback.mediumImpact(); // 震动反馈
+              onDelete!();
+            }
+          : null,
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

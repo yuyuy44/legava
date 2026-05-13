@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // Clipboard
+import 'dart:convert'; // jsonEncode
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'txt_toc_rule_view_model.dart';
 import 'txt_toc_rule_adapter.dart';
 import 'txt_toc_rule_edit_dialog.dart';
+import 'package:legado_flutter/ui/association/import_txt_toc_rule_dialog.dart'; // 导入对话框
 
 /// TXT 目录规则管理界面 - 对应原 Android 项目的 TxtTocRuleActivity.kt
-///
-/// TODO: 需要实现完整的规则管理功能（导入、导出、排序等）
 class TxtTocRuleActivity extends ConsumerWidget {
   const TxtTocRuleActivity({super.key});
 
@@ -23,13 +24,13 @@ class TxtTocRuleActivity extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.search),
             onPressed: () {
-              // TODO: 显示搜索对话框
+              _showSearchDialog(context, notifier);
             },
           ),
           // 更多操作菜单
           PopupMenuButton<String>(
             onSelected: (value) {
-              _handleMenuAction(context, value, notifier);
+              _handleMenuAction(context, value, notifier, state);
             },
             itemBuilder: (context) => [
               const PopupMenuItem<String>(value: 'import', child: Text('导入规则')),
@@ -74,7 +75,7 @@ class TxtTocRuleActivity extends ConsumerWidget {
             const SizedBox(height: 8),
             TextButton.icon(
               onPressed: () {
-                // TODO: 导入默认规则
+                notifier.importDefault();
               },
               icon: const Icon(Icons.download),
               label: const Text('导入默认规则'),
@@ -86,8 +87,14 @@ class TxtTocRuleActivity extends ConsumerWidget {
 
     return ReorderableListView.builder(
       itemCount: state.rules.length,
-      onReorder: (oldIndex, newIndex) {
-        // TODO: 实现拖拽排序
+      onReorder: (oldIndex, newIndex) async {
+        // 实现拖拽排序
+        if (oldIndex < newIndex) {
+          newIndex -= 1;
+        }
+        final rule = state.rules.removeAt(oldIndex);
+        state.rules.insert(newIndex, rule);
+        await notifier.reorder();
       },
       itemBuilder: (context, index) {
         final rule = state.rules[index];
@@ -117,20 +124,28 @@ class TxtTocRuleActivity extends ConsumerWidget {
   }
 
   /// 处理菜单操作
-  void _handleMenuAction(
+  Future<void> _handleMenuAction(
     BuildContext context,
     String action,
     TxtTocRuleViewModel notifier,
-  ) {
+    TxtTocRuleState state,
+  ) async {
     switch (action) {
       case 'import':
-        // TODO: 导入规则
+        // 显示导入对话框（从剪贴板或 URL）
+        await _showImportDialog(context, notifier);
         break;
       case 'export':
-        // TODO: 导出规则
+        // 导出所有规则到剪贴板
+        await _exportRules(context, notifier, state);
         break;
       case 'sort':
-        // TODO: 显示排序对话框
+        // 重新排序
+        await notifier.reorder();
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('已重新排序')));
         break;
       case 'import_default':
         notifier.importDefault();
@@ -238,5 +253,118 @@ class TxtTocRuleActivity extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// 显示搜索对话框
+  Future<void> _showSearchDialog(
+    BuildContext context,
+    TxtTocRuleViewModel notifier,
+  ) async {
+    final controller = TextEditingController();
+
+    final searchKey = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('搜索规则'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: '输入规则名称或内容',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, null),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('搜索'),
+          ),
+        ],
+      ),
+    );
+
+    if (searchKey != null && context.mounted) {
+      await notifier.setSearchKey(searchKey);
+    }
+  }
+
+  /// 显示导入对话框（对应原项目 showImportDialog Line 206-239）
+  Future<void> _showImportDialog(
+    BuildContext context,
+    TxtTocRuleViewModel notifier,
+  ) async {
+    final controller = TextEditingController();
+
+    final url = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('在线导入'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: '输入 JSON 文件 URL',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, null),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('导入'),
+          ),
+        ],
+      ),
+    );
+
+    if (url == null || url.isEmpty || !context.mounted) return;
+
+    // 显示导入对话框（对话框内部会更新数据库，ViewModel 会自动刷新）
+    await showDialog(
+      context: context,
+      builder: (context) => ImportTxtTocRuleDialog(source: url),
+    );
+  }
+
+  /// 导出规则到剪贴板（对应原项目 exportResult Line 65-81）
+  Future<void> _exportRules(
+    BuildContext context,
+    TxtTocRuleViewModel notifier,
+    TxtTocRuleState state,
+  ) async {
+    try {
+      // 获取所有规则
+      final rules = state.rules;
+
+      if (rules.isEmpty) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('没有可导出的规则')));
+        return;
+      }
+
+      // 转换为 JSON 格式
+      final jsonList = rules.map((rule) => rule.toJson()).toList();
+      final jsonString = jsonEncode(jsonList);
+
+      // 复制到剪贴板
+      await Clipboard.setData(ClipboardData(text: jsonString));
+
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('已导出 ${rules.length} 个规则到剪贴板')));
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
+    }
   }
 }

@@ -1,83 +1,259 @@
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/data/app_database.dart'; // appDb
+import 'package:legado_flutter/data/entities/book_source_part.dart'; // BookSourcePart
+import 'package:legado_flutter/res/values/app_strings.dart'; // AppStrings
 import 'search_scope.dart';
 
 /// 搜索范围对话框 - 对应原 Android 项目的 SearchScopeDialog.kt
-///
-/// TODO: 需要实现搜索范围选择对话框
 class SearchScopeDialog extends StatefulWidget {
-  final SearchScopeConfig config;
+  final SearchScope currentScope;
+  final Function(SearchScope) onConfirm;
 
-  const SearchScopeDialog({super.key, required this.config});
+  const SearchScopeDialog({
+    super.key,
+    required this.currentScope,
+    required this.onConfirm,
+  });
 
   @override
   State<SearchScopeDialog> createState() => _SearchScopeDialogState();
 }
 
 class _SearchScopeDialogState extends State<SearchScopeDialog> {
-  late SearchScope _currentScope;
-  late Set<String> _selectedOrigins;
+  List<String> _groups = [];
+  List<BookSourcePart> _sources = [];
+  Set<String> _selectedGroups = {};
+  BookSourcePart? _selectedSource;
+  bool _isSourceMode = false; // false=分组模式, true=书源模式
 
   @override
   void initState() {
     super.initState();
-    _currentScope = widget.config.currentScope;
-    _selectedOrigins = Set.from(widget.config.selectedOrigins);
+    _loadData();
+  }
+
+  /// 加载数据
+  Future<void> _loadData() async {
+    try {
+      // 获取所有启用的分组
+      final groups = await appDb.bookSourceDao.allEnabledGroups();
+
+      if (mounted) {
+        setState(() {
+          _groups = groups;
+        });
+      }
+
+      // 解析当前选中的范围
+      _parseCurrentScope();
+    } catch (e) {
+      debugPrint('加载搜索范围数据失败: $e');
+    }
+  }
+
+  /// 解析当前搜索范围
+  void _parseCurrentScope() {
+    final scope = widget.currentScope.scope;
+
+    if (scope.isEmpty) {
+      // 全部书源
+      return;
+    }
+
+    if (scope.contains('::')) {
+      // 单个书源模式
+      setState(() {
+        _isSourceMode = true;
+      });
+      // 从 URL 查找对应的书源（对应原项目 SearchScope.getBookSourceParts Line 109-114）
+      final bookSourceUrl = scope.substringAfter('::');
+      appDb.bookSourceDao.getBookSourcePart(bookSourceUrl).then((source) {
+        if (source != null && mounted) {
+          setState(() {
+            _selectedSource = source;
+          });
+        }
+      });
+    } else {
+      // 分组模式
+      final selectedGroups = scope
+          .split(',')
+          .where((s) => s.trim().isNotEmpty)
+          .toSet();
+      setState(() {
+        _selectedGroups = selectedGroups;
+      });
+    }
+  }
+
+  /// 搜索书源
+  Future<void> _searchSources(String searchText) async {
+    if (searchText.isEmpty) {
+      setState(() {
+        _sources = [];
+      });
+      return;
+    }
+
+    try {
+      final sources = await appDb.bookSourceDao.flowSearch(searchText);
+      if (mounted) {
+        setState(() {
+          _sources = sources;
+        });
+      }
+    } catch (e) {
+      debugPrint('搜索书源失败: $e');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('搜索范围'),
-      content: SingleChildScrollView(
+      title: Row(
+        children: [
+          const Text('搜索范围'),
+          const Spacer(),
+          // 切换按钮
+          IconButton(
+            icon: Icon(_isSourceMode ? Icons.group : Icons.book),
+            onPressed: () {
+              setState(() {
+                _isSourceMode = !_isSourceMode;
+                if (!_isSourceMode) {
+                  _selectedSource = null;
+                }
+              });
+            },
+            tooltip: _isSourceMode ? '切换到分组' : '切换到书源',
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: double.maxFinite,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // 搜索范围选择
-            RadioGroup<SearchScope>(
-              onChanged: (value) {
-                if (value != null) setState(() => _currentScope = value);
-              },
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ListTile(
-                    leading: Radio<SearchScope>(value: SearchScope.all),
-                    title: const Text('全部书源'),
-                  ),
-                  ListTile(
-                    leading: Radio<SearchScope>(value: SearchScope.local),
-                    title: const Text('本地书源'),
-                  ),
-                  ListTile(
-                    leading: Radio<SearchScope>(value: SearchScope.network),
-                    title: const Text('网络书源'),
-                  ),
-                  ListTile(
-                    leading: Radio<SearchScope>(value: SearchScope.favorite),
-                    title: const Text('收藏书源'),
-                  ),
-                ],
+            // 搜索框（仅书源模式显示）
+            if (_isSourceMode)
+              TextField(
+                decoration: const InputDecoration(
+                  hintText: '搜索书源',
+                  prefixIcon: Icon(Icons.search),
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: _searchSources,
               ),
+
+            if (_isSourceMode) const SizedBox(height: 8),
+
+            // 内容区域
+            Expanded(
+              child: _isSourceMode ? _buildSourceList() : _buildGroupList(),
             ),
-            const Divider(),
-            // TODO: 实现具体书源的多选功能
-            const Text('具体书源选择功能待实现'),
           ],
         ),
       ),
       actions: [
+        // 取消
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('取消'),
         ),
+        // 全部书源
+        TextButton(
+          onPressed: () {
+            widget.onConfirm(SearchScope(''));
+            Navigator.pop(context);
+          },
+          child: Text(AppStrings.allSource),
+        ),
+        // 确定
         ElevatedButton(
           onPressed: () {
-            widget.config.updateScope(_currentScope, origins: _selectedOrigins);
-            Navigator.pop(context, widget.config);
+            if (_isSourceMode) {
+              // 书源模式
+              if (_selectedSource != null) {
+                widget.onConfirm(
+                  SearchScope.fromBookSourcePart(_selectedSource!),
+                );
+              } else {
+                widget.onConfirm(SearchScope(''));
+              }
+            } else {
+              // 分组模式
+              if (_selectedGroups.isNotEmpty) {
+                widget.onConfirm(
+                  SearchScope.fromGroups(_selectedGroups.toList()),
+                );
+              } else {
+                widget.onConfirm(SearchScope(''));
+              }
+            }
+            Navigator.pop(context);
           },
           child: const Text('确定'),
         ),
       ],
+    );
+  }
+
+  /// 构建分组列表
+  Widget _buildGroupList() {
+    if (_groups.isEmpty) {
+      return const Center(child: Text('暂无分组'));
+    }
+
+    return ListView.builder(
+      itemCount: _groups.length,
+      itemBuilder: (context, index) {
+        final group = _groups[index];
+        return CheckboxListTile(
+          title: Text(group),
+          value: _selectedGroups.contains(group),
+          onChanged: (checked) {
+            setState(() {
+              if (checked == true) {
+                _selectedGroups.add(group);
+              } else {
+                _selectedGroups.remove(group);
+              }
+            });
+          },
+        );
+      },
+    );
+  }
+
+  /// 构建书源列表
+  Widget _buildSourceList() {
+    if (_sources.isEmpty) {
+      return const Center(child: Text('请输入关键词搜索书源'));
+    }
+
+    return RadioGroup<BookSourcePart>(
+      groupValue: _selectedSource,
+      onChanged: (value) {
+        setState(() {
+          _selectedSource = value;
+        });
+      },
+      child: ListView.builder(
+        itemCount: _sources.length,
+        itemBuilder: (context, index) {
+          final source = _sources[index];
+          return ListTile(
+            title: Text(source.bookSourceName),
+            subtitle: Text(source.bookSourceUrl),
+            leading: Radio<BookSourcePart>(value: source),
+            onTap: () {
+              setState(() {
+                _selectedSource = source;
+              });
+            },
+          );
+        },
+      ),
     );
   }
 }

@@ -86,10 +86,10 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
         ),
         TextButton(
           onPressed: () async {
+            final navigator = Navigator.of(context);
             await _openUrl(state.uri, state.mimeType);
-            // ignore: use_build_context_synchronously
             if (mounted) {
-              Navigator.of(context).pop(true);
+              navigator.pop(true);
             }
           },
           child: const Text('确认'),

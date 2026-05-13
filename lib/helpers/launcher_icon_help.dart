@@ -30,7 +30,6 @@ class LauncherIconHelp {
   LauncherIconHelp._internal();
 
   /// 标签（对齐原项目命名风格）
-  // ignore: constant_identifier_names
   static const String TAG = 'LauncherIconHelp';
 
   /// 可用的图标列表（对应原项目 Launcher1-6）

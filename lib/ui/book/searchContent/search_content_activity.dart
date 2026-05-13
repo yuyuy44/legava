@@ -133,8 +133,9 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         onTap: () {
-          // TODO: 跳转到对应章节和位置
-          // Navigator.pop(context, result);
+          // 跳转到对应章节和位置（对应原项目 SearchContentActivity.openSearchResult Line 241-252）
+          // 返回 SearchResult 给调用者（通常是阅读器）
+          Navigator.pop(context, result);
         },
       ),
     );

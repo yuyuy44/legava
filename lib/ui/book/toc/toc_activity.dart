@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/data/entities/bookmark.dart';
 import 'toc_view_model.dart';
+import 'bookmark_fragment.dart';
+import 'toc_activity_result.dart';
 
 /// 章节目录界面 - 对应原 Android 项目的 TocActivity
 /// 包含两个标签页：章节列表（ChapterListFragment）和书签（BookmarkFragment）
@@ -143,21 +145,22 @@ class _TocScreenState extends ConsumerState<TocScreen>
                   chapters: tocState.chapterList,
                   currentChapterIndex: tocState.currentChapterIndex,
                   onChapterTap: (chapter) {
-                    notifier.openChapter(chapter.index, 0);
-                  },
-                ),
-                // 书签标签页
-                BookmarkTab(
-                  bookmarks: tocState.bookmarkList,
-                  onBookmarkTap: (bookmark) {
-                    notifier.openChapter(
-                      bookmark.chapterIndex,
-                      bookmark.chapterPos,
+                    // 跳转到章节并返回结果（对应原项目 ChapterListFragment.openChapter Line 174-183）
+                    Navigator.pop(
+                      context,
+                      TocActivityResult(
+                        index: chapter.index,
+                        chapterPos: 0, // 从章节开头开始阅读
+                        chapterChanged:
+                            chapter.index !=
+                            (tocState.currentChapterIndex ?? 0),
+                      ),
                     );
                   },
-                  onBookmarkLongPress: (bookmark) {
-                    _showBookmarkDialog(bookmark, notifier);
-                  },
+                ),
+                // 书签标签页 - 对应 BookmarkFragment
+                BookmarkFragment(
+                  durChapterIndex: tocState.currentChapterIndex ?? 0,
                 ),
               ],
             ),
@@ -280,45 +283,6 @@ class ChapterListTab extends StatelessWidget {
                 )
               : null,
           onTap: () => onChapterTap(chapter),
-        );
-      },
-    );
-  }
-}
-
-/// 书签标签页 - 对应 BookmarkFragment
-class BookmarkTab extends StatelessWidget {
-  final List<Bookmark> bookmarks;
-  final Function(Bookmark) onBookmarkTap;
-  final Function(Bookmark) onBookmarkLongPress;
-
-  const BookmarkTab({
-    super.key,
-    required this.bookmarks,
-    required this.onBookmarkTap,
-    required this.onBookmarkLongPress,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (bookmarks.isEmpty) {
-      return const Center(child: Text('暂无书签'));
-    }
-
-    return ListView.builder(
-      itemCount: bookmarks.length,
-      itemBuilder: (context, index) {
-        final bookmark = bookmarks[index];
-
-        return ListTile(
-          title: Text(bookmark.chapterName),
-          subtitle: Text(
-            '第${bookmark.chapterIndex + 1}章 · 位置${bookmark.chapterPos}',
-            style: const TextStyle(fontSize: 12),
-          ),
-          trailing: const Icon(Icons.bookmark, size: 20),
-          onTap: () => onBookmarkTap(bookmark),
-          onLongPress: () => onBookmarkLongPress(bookmark),
         );
       },
     );

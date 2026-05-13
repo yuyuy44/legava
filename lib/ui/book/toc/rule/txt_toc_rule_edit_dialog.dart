@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // Clipboard
+import 'dart:convert'; // jsonDecode, jsonEncode
 import 'package:legado_flutter/data/entities/txt_toc_rule.dart';
 
 /// TXT 目录规则编辑对话框 - 对应原 Android 项目的 TxtTocRuleEditDialog.kt
-///
-/// TODO: 需要实现完整的规则编辑功能（正则表达式验证、复制/粘贴等）
 class TxtTocRuleEditDialog extends StatefulWidget {
   final TxtTocRule? rule; // null 表示新建
   final Function(TxtTocRule) onSave;
@@ -61,9 +61,18 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
                 PopupMenuButton<String>(
                   onSelected: _handleMenuAction,
                   itemBuilder: (context) => [
-                    const PopupMenuItem<String>(value: 'copy', child: Text('复制规则')),
-                    const PopupMenuItem<String>(value: 'paste', child: Text('粘贴规则')),
-                    const PopupMenuItem<String>(value: 'test', child: Text('测试规则')),
+                    const PopupMenuItem<String>(
+                      value: 'copy',
+                      child: Text('复制规则'),
+                    ),
+                    const PopupMenuItem<String>(
+                      value: 'paste',
+                      child: Text('粘贴规则'),
+                    ),
+                    const PopupMenuItem<String>(
+                      value: 'test',
+                      child: Text('测试规则'),
+                    ),
                   ],
                 ),
               ],
@@ -177,17 +186,169 @@ class _TxtTocRuleEditDialogState extends State<TxtTocRuleEditDialog> {
   }
 
   /// 处理菜单操作
-  void _handleMenuAction(String action) {
+  Future<void> _handleMenuAction(String action) async {
     switch (action) {
       case 'copy':
-        // TODO: 复制规则到剪贴板
+        // 复制规则到剪贴板（对应原项目 Line 67）
+        await _copyRuleToClipboard();
         break;
       case 'paste':
-        // TODO: 从剪贴板粘贴规则
+        // 从剪贴板粘贴规则（对应原项目 Line 68-70）
+        await _pasteRuleFromClipboard();
         break;
       case 'test':
-        // TODO: 测试规则
+        // 测试规则（使用示例文本验证正则表达式）
+        _testRule();
         break;
+    }
+  }
+
+  /// 复制规则到剪贴板
+  Future<void> _copyRuleToClipboard() async {
+    try {
+      final tocRule = TxtTocRule(
+        id: widget.rule?.id ?? 0,
+        name: _nameController.text.trim(),
+        rule: _ruleController.text.trim(),
+        example: _exampleController.text.trim().isEmpty
+            ? null
+            : _exampleController.text.trim(),
+        enable: _enable,
+        serialNumber: widget.rule?.serialNumber ?? 0,
+      );
+
+      // 转换为 JSON
+      final jsonString = jsonEncode(tocRule.toJson());
+
+      // 复制到剪贴板
+      await Clipboard.setData(ClipboardData(text: jsonString));
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已复制规则到剪贴板')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('复制失败: $e')));
+    }
+  }
+
+  /// 从剪贴板粘贴规则
+  Future<void> _pasteRuleFromClipboard() async {
+    try {
+      // 获取剪贴板内容
+      final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
+      final text = clipboardData?.text;
+
+      if (text == null || text.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('剪贴板为空')));
+        return;
+      }
+
+      // 尝试解析 JSON
+      final jsonData = jsonDecode(text);
+      if (jsonData is! Map<String, dynamic>) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('格式不对')));
+        return;
+      }
+
+      // 转换为 TxtTocRule
+      final pastedRule = TxtTocRule.fromJson(jsonData);
+
+      if (!mounted) return;
+
+      // 更新表单
+      setState(() {
+        _nameController.text = pastedRule.name;
+        _ruleController.text = pastedRule.rule;
+        _exampleController.text = pastedRule.example ?? '';
+        _enable = pastedRule.enable;
+      });
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已粘贴规则')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('粘贴失败: $e')));
+    }
+  }
+
+  /// 测试规则（使用示例文本验证正则表达式）
+  void _testRule() {
+    final ruleText = _ruleController.text.trim();
+    final exampleText = _exampleController.text.trim();
+
+    if (ruleText.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('请先输入正则表达式')));
+      return;
+    }
+
+    if (exampleText.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('请先输入示例文本')));
+      return;
+    }
+
+    try {
+      // 编译正则表达式
+      final regex = RegExp(ruleText, multiLine: true);
+
+      // 执行匹配
+      final matches = regex.allMatches(exampleText).toList();
+
+      if (!mounted) return;
+
+      if (matches.isEmpty) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('未找到匹配项')));
+      } else {
+        // 显示匹配结果
+        final matchResults = matches
+            .map((m) {
+              final matchedText = exampleText.substring(m.start, m.end);
+              // 如果有捕获组，显示第一个捕获组
+              if (m.groupCount > 0 && m.group(1) != null) {
+                return '完整匹配: "$matchedText"\n捕获组: "${m.group(1)}"';
+              }
+              return '匹配: "$matchedText"';
+            })
+            .take(5)
+            .join('\n\n'); // 最多显示 5 个匹配
+
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text('找到 ${matches.length} 个匹配'),
+            content: SingleChildScrollView(child: Text(matchResults)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('关闭'),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('正则表达式错误: $e')));
     }
   }
 }

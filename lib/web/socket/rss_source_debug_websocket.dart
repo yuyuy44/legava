@@ -16,7 +16,6 @@ class RssSourceDebugWebSocket {
   }
 
   void _init() {
-    // ignore: avoid_print
     print('RSS 源调试 WebSocket 连接建立');
 
     _heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
@@ -65,12 +64,10 @@ class RssSourceDebugWebSocket {
       },
       onDone: () {
         _cleanup();
-        // ignore: avoid_print
         print('RSS 源调试连接关闭');
       },
       onError: (error) {
         _cleanup();
-        // ignore: avoid_print
         print('RSS 源调试错误: $error');
       },
     );
@@ -109,7 +106,6 @@ class _DebugCallback implements Callback {
         }
       }
     } catch (e) {
-      // ignore: avoid_print
       print('发送调试日志失败: $e');
     }
   }

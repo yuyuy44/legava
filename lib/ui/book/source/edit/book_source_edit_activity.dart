@@ -1,10 +1,13 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // Clipboard
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/data/entities/book_source.dart'; // BookSource
+import 'package:legado_flutter/ui/book/search/book_search_activity.dart'; // SearchScreen
+import 'package:legado_flutter/ui/book/source/debug/book_source_debug_activity.dart'; // BookSourceDebugScreen
 import 'book_source_edit_view_model.dart';
 
 /// 书源编辑界面 - 对应原 Android 项目的 BookSourceEditActivity.kt
-///
-/// TODO: 需要实现完整的书源编辑功能（JSON 编辑器、规则测试等）
 class BookSourceEditActivity extends ConsumerWidget {
   final String? bookSourceUrl; // null 表示新建
 
@@ -27,15 +30,12 @@ class BookSourceEditActivity extends ConsumerWidget {
           ),
           PopupMenuButton<String>(
             onSelected: (value) {
-              _handleMenuAction(context, value, notifier);
+              _handleMenuAction(context, value, notifier, ref);
             },
             itemBuilder: (context) => [
               const PopupMenuItem<String>(value: 'test', child: Text('测试书源')),
               const PopupMenuItem<String>(value: 'debug', child: Text('调试书源')),
-              const PopupMenuItem<String>(
-                value: 'format',
-                child: Text('格式化 JSON'),
-              ),
+              const PopupMenuItem<String>(value: 'copy', child: Text('复制书源')),
             ],
           ),
         ],
@@ -283,33 +283,154 @@ class BookSourceEditActivity extends ConsumerWidget {
   }
 
   /// 保存书源
-  void _saveSource(BuildContext context, BookSourceEditViewModel notifier) {
-    // TODO: 验证并保存书源
-    notifier.saveSource();
+  Future<void> _saveSource(
+    BuildContext context,
+    BookSourceEditViewModel notifier,
+  ) async {
+    // 验证并保存书源
+    final success = await notifier.saveSource();
 
     if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('书源已保存')));
-    Navigator.pop(context);
+
+    if (success) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('书源已保存')));
+      Navigator.pop(context);
+    } else {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('保存失败，请检查必填字段')));
+    }
   }
 
   /// 处理菜单操作
-  void _handleMenuAction(
+  Future<void> _handleMenuAction(
     BuildContext context,
     String action,
     BookSourceEditViewModel notifier,
-  ) {
+    WidgetRef ref,
+  ) async {
     switch (action) {
       case 'test':
-        // TODO: 测试书源
+        // 测试书源（对应原项目 Line 157-161）
+        await _testSource(context, notifier, ref);
         break;
       case 'debug':
-        // TODO: 调试书源
+        // 调试书源（对应原项目 Line 130-134）
+        await _debugSource(context, notifier, ref);
         break;
-      case 'format':
-        // TODO: 格式化 JSON
+      case 'copy':
+        // 复制书源（对应原项目 menu_copy_source Line 138）
+        _copySource(context, notifier, ref);
         break;
+    }
+  }
+
+  /// 测试书源（对应原项目 menu_search Line 157-161）
+  Future<void> _testSource(
+    BuildContext context,
+    BookSourceEditViewModel notifier,
+    WidgetRef ref,
+  ) async {
+    // 1. 先保存书源
+    final success = await notifier.saveSource();
+
+    if (!context.mounted) return;
+
+    if (!success) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('保存失败，无法测试')));
+      return;
+    }
+
+    // 2. 构建搜索范围（对应原项目 Line 159: SearchScope(source).toString()）
+    final state = ref.read(bookSourceEditViewModelProvider);
+    final sourceName = state.bookSourceName.replaceAll(':', '');
+    final searchScope = '$sourceName::${state.bookSourceUrl}';
+
+    // 3. 跳转到搜索页面进行测试
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => SearchScreen(searchScope: searchScope),
+      ),
+    );
+  }
+
+  /// 调试书源（对应原项目 menu_debug_source Line 130-134）
+  Future<void> _debugSource(
+    BuildContext context,
+    BookSourceEditViewModel notifier,
+    WidgetRef ref,
+  ) async {
+    // 1. 先保存书源
+    final success = await notifier.saveSource();
+
+    if (!context.mounted) return;
+
+    if (!success) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('保存失败，无法调试')));
+      return;
+    }
+
+    // 2. 跳转到书源调试页面
+    final state = ref.read(bookSourceEditViewModelProvider);
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => BookSourceDebugScreen(
+          bookSourceUrl: state.bookSourceUrl.isEmpty ? '' : state.bookSourceUrl,
+        ),
+      ),
+    );
+  }
+
+  /// 复制书源到剪贴板（对应原项目 menu_copy_source Line 138）
+  void _copySource(
+    BuildContext context,
+    BookSourceEditViewModel notifier,
+    WidgetRef ref,
+  ) {
+    try {
+      // 1. 获取当前状态
+      final state = ref.read(bookSourceEditViewModelProvider);
+
+      // 2. 构建 BookSource 实体
+      final bookSource = BookSource(
+        bookSourceName: state.bookSourceName,
+        bookSourceUrl: state.bookSourceUrl,
+        bookSourceGroup: state.bookSourceGroup,
+        enabled: state.enabled,
+        enabledExplore: state.enabledExplore,
+        searchUrl: state.searchUrl.isEmpty ? null : state.searchUrl,
+        ruleSearch: notifier.buildSearchRule(),
+        ruleExplore: notifier.buildExploreRule(),
+        ruleBookInfo: notifier.buildBookInfoRule(),
+        ruleToc: notifier.buildTocRule(),
+        ruleContent: notifier.buildContentRule(),
+      );
+
+      // 3. 序列化为 JSON 字符串（使用 BookSource.toJson）
+      final jsonMap = bookSource.toJson();
+      final jsonString = const JsonEncoder.withIndent('  ').convert(jsonMap);
+
+      // 4. 复制到剪贴板
+      Clipboard.setData(ClipboardData(text: jsonString));
+
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('书源已复制到剪贴板')));
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('复制失败: $e')));
     }
   }
 }

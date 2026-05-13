@@ -714,7 +714,6 @@ mixin JsExtensions {
   /// 日志输出
   ///
   /// [message] 日志消息
-  // ignore: avoid_print
   void log(String message) {
     print('[JS] $message');
   }

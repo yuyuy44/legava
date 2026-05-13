@@ -4,8 +4,8 @@ library;
 import 'package:flutter/material.dart';
 
 /// 其他设置页面
-class OtherConfigActivity extends StatelessWidget {
-  const OtherConfigActivity({super.key});
+class OtherConfigFragment extends StatelessWidget {
+  const OtherConfigFragment({super.key});
 
   @override
   Widget build(BuildContext context) {

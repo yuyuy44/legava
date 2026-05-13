@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'search_result.dart';
 
 /// 搜索结果列表项 - 对应原 Android 项目的 SearchContentAdapter.kt
-///
-/// TODO: 需要实现搜索结果的文本高亮显示
 class SearchContentItem extends StatelessWidget {
   final SearchResult result;
   final bool isCurrentChapter;
@@ -55,12 +53,44 @@ class SearchContentItem extends StatelessWidget {
       );
     }
 
-    // TODO: 实现文本高亮（使用 RichText + TextSpan）
-    // 原项目使用 getHtmlCompat 方法生成 HTML 格式的高亮文本
-    // Flutter 中需要使用 RichText 和 TextSpan 来实现类似效果
-    return Text(
-      result.resultText,
-      style: Theme.of(context).textTheme.bodyMedium,
+    // 实现文本高亮（对应原项目 SearchResult.getHtmlCompat Line 20-56）
+    final queryIndexInSurrounding = result.resultText.indexOf(result.query);
+
+    if (queryIndexInSurrounding == -1) {
+      // 如果找不到关键词，直接显示原文本
+      return Text(
+        result.resultText,
+        style: Theme.of(context).textTheme.bodyMedium,
+      );
+    }
+
+    final leftString = result.resultText.substring(0, queryIndexInSurrounding);
+    final rightString = result.resultText.substring(
+      queryIndexInSurrounding + result.query.length,
+    );
+
+    // 获取主题色
+    final accentColor = Theme.of(context).colorScheme.primary;
+    final textColor = Theme.of(context).colorScheme.onSurface;
+
+    // 使用 RichText 实现高亮效果
+    return RichText(
+      text: TextSpan(
+        style: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(color: textColor),
+        children: [
+          // 左侧文本
+          if (leftString.isNotEmpty) TextSpan(text: leftString),
+          // 关键词（高亮显示）
+          TextSpan(
+            text: result.query,
+            style: TextStyle(color: accentColor, fontWeight: FontWeight.bold),
+          ),
+          // 右侧文本
+          if (rightString.isNotEmpty) TextSpan(text: rightString),
+        ],
+      ),
     );
   }
 }

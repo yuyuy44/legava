@@ -45,7 +45,6 @@ class HttpServer {
 
     _isRunning = true;
 
-    // ignore: avoid_print
     print('HTTP 服务器启动: port=$port');
   }
 
@@ -58,7 +57,6 @@ class HttpServer {
     _server = null;
     _isRunning = false;
 
-    // ignore: avoid_print
     print('HTTP 服务器已停止');
   }
 
@@ -71,7 +69,6 @@ class HttpServer {
     final method = request.method;
 
     final startAt = DateTime.now().millisecondsSinceEpoch;
-    // ignore: avoid_print
     print('$method - $uri - ${request.url.query} - Start($startAt)');
 
     try {
@@ -97,11 +94,9 @@ class HttpServer {
         response = shelf.Response.notFound('Method not allowed');
       }
 
-      // ignore: avoid_print
       print('$method - $uri - ${request.url.query} - End($startAt)');
       return response;
     } catch (e) {
-      // ignore: avoid_print
       print('$method - $uri - ${request.url.query} - Error End($startAt)\n$e');
       return shelf.Response.internalServerError(body: e.toString());
     }

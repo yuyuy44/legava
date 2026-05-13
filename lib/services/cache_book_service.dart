@@ -448,7 +448,6 @@ class CacheBookService {
       }
     } catch (e) {
       // 图片下载失败不影响章节内容缓存，只记录错误
-      // ignore: avoid_print
       print('图片下载失败: $e');
     }
   }
@@ -537,13 +536,11 @@ class CacheBookService {
         bytes = decodedBytes;
       } else {
         // 解密失败，记录日志但仍使用原数据
-        // ignore: avoid_print
         print('警告：图片解密失败，使用原数据 [$imageUrl]');
       }
 
       // 7. 验证图片有效性（可选）
       if (!_checkImage(bytes)) {
-        // ignore: avoid_print
         print('警告：图片数据可能异常 [$imageUrl]');
       }
 
@@ -557,7 +554,6 @@ class CacheBookService {
       });
     } catch (e) {
       // 单个图片下载失败不影响其他图片，只记录错误
-      // ignore: avoid_print
       print('图片下载失败 [$imageUrl]: $e');
     } finally {
       // 10. 释放互斥锁
@@ -678,12 +674,7 @@ class CacheBookService {
         final jsResult = engine.evaluate(ruleJs);
 
         // 7. 解析结果（JS 返回的应该是 Uint8Array 或 Array）
-        if (jsResult.isError) {
-          // ignore: avoid_print
-          print('图片解密脚本执行错误 [$imageUrl]: ${jsResult.stringResult}');
-          return null;
-        }
-
+        if (jsResult.isError) {}
         // 8. 将 JS 结果转换为 Dart List<int>
         final decodedBytes = _parseJsResult(jsResult);
         return decodedBytes;
@@ -692,7 +683,6 @@ class CacheBookService {
         await manager.dispose();
       }
     } catch (e) {
-      // ignore: avoid_print
       print('图片解密异常 [$imageUrl]: $e');
       return null; // 解密失败返回 null，使用原数据
     }
@@ -757,7 +747,6 @@ class CacheBookService {
       // 无法解析，返回 null
       return null;
     } catch (e) {
-      // ignore: avoid_print
       print('解析 JS 结果失败: $e');
       return null;
     }

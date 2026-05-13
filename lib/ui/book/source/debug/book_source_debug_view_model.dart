@@ -1,140 +1,134 @@
+/// 书源调试 ViewModel - 对应原 Android 项目的 BookSourceDebugModel.kt
+library;
+
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/models/debug.dart';
+
+/// 调试日志项
+class DebugLogItem {
+  final int state; // 1=正常, -1=错误, 1000=完成
+  final String message;
+  final DateTime timestamp;
+
+  const DebugLogItem({
+    required this.state,
+    required this.message,
+    required this.timestamp,
+  });
+}
 
 /// 书源调试状态
 class BookSourceDebugState {
-  final BookSource? bookSource;
-  final List<String> logs;
+  final List<DebugLogItem> logs;
   final bool isLoading;
-  final String? searchSrc;
-  final String? bookSrc;
-  final String? tocSrc;
-  final String? contentSrc;
+  final String? error;
 
   const BookSourceDebugState({
-    this.bookSource,
     this.logs = const [],
     this.isLoading = false,
-    this.searchSrc,
-    this.bookSrc,
-    this.tocSrc,
-    this.contentSrc,
+    this.error,
   });
 
   BookSourceDebugState copyWith({
-    BookSource? bookSource,
-    List<String>? logs,
+    List<DebugLogItem>? logs,
     bool? isLoading,
-    String? searchSrc,
-    String? bookSrc,
-    String? tocSrc,
-    String? contentSrc,
+    String? error,
   }) {
     return BookSourceDebugState(
-      bookSource: bookSource ?? this.bookSource,
       logs: logs ?? this.logs,
       isLoading: isLoading ?? this.isLoading,
-      searchSrc: searchSrc ?? this.searchSrc,
-      bookSrc: bookSrc ?? this.bookSrc,
-      tocSrc: tocSrc ?? this.tocSrc,
-      contentSrc: contentSrc ?? this.contentSrc,
+      error: error,
     );
   }
 }
 
-/// 书源调试 Notifier - 对应原 Android 项目的 BookSourceDebugModel.kt
-///
-/// TODO: 需要实现完整的书源调试逻辑
-class BookSourceDebugViewModel extends StateNotifier<BookSourceDebugState>
-    implements Callback {
-  BookSourceDebugViewModel() : super(const BookSourceDebugState());
+/// 书源调试 Notifier
+class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
+  BookSourceDebugNotifier() : super(const BookSourceDebugState());
 
-  /// 初始化（对应原项目 init 方法）
-  Future<void> init(String? sourceUrl) async {
-    if (sourceUrl == null) return;
+  /// 初始化调试（对应原项目 viewModel.init Line 50-52）
+  Future<void> init(String? bookSourceUrl) async {
+    if (bookSourceUrl == null || bookSourceUrl.isEmpty) {
+      state = state.copyWith(error: '书源 URL 为空');
+      return;
+    }
 
     state = state.copyWith(isLoading: true);
 
     try {
-      // 从数据库获取书源（对应原项目 Line 23）
-      final source = await appDb.bookSourceDao.getBookSource(sourceUrl);
+      // 获取书源
+      final bookSource = await appDb.bookSourceDao.getBookSource(bookSourceUrl);
+      if (bookSource == null) {
+        state = state.copyWith(
+          isLoading: false,
+          error: '书源不存在: $bookSourceUrl',
+        );
+        return;
+      }
 
-      if (!mounted) return;
-
-      state = state.copyWith(bookSource: source, isLoading: false);
-    } catch (e) {
-      if (!mounted) return;
+      // 设置 Debug 回调
+      Debug.callback = _DebugCallback(this);
+      Debug.debugSource = bookSourceUrl;
 
       state = state.copyWith(isLoading: false);
-      // TODO: 错误处理
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: '初始化失败: $e');
     }
   }
 
-  /// 开始调试（对应原项目 startDebug 方法）
-  Future<void> startDebug(String key) async {
-    final source = state.bookSource;
-    if (source == null) return;
-
-    state = state.copyWith(isLoading: true);
+  /// 开始调试（对应原项目 startSearch Line 78）
+  Future<void> startDebug(String keyword) async {
+    final bookSourceUrl = Debug.debugSource;
+    if (bookSourceUrl == null) {
+      state = state.copyWith(error: '未初始化书源');
+      return;
+    }
 
     try {
-      // 设置回调（对应原项目 Line 36）
-      Debug.callback = this;
+      final bookSource = await appDb.bookSourceDao.getBookSource(bookSourceUrl);
+      if (bookSource == null) {
+        state = state.copyWith(error: '书源不存在');
+        return;
+      }
 
-      // TODO: 调用 Debug.startDebug
-      // Debug.startDebug(this, source, key);
-
-      print('开始调试书源: ${source.bookSourceName}, key: $key');
+      // 调用 Debug.startDebugBook（对应原项目 Line 78）
+      await Debug.startDebugBook(bookSource, keyword);
     } catch (e) {
-      // TODO: 错误处理
+      state = state.copyWith(error: '调试失败: $e');
     }
   }
 
-  /// 打印日志（对应原项目 printLog 方法，Line 45-53）
-  @override
-  void printLog(int state, String msg) {
-    // 根据状态码处理不同的调试阶段
-    switch (state) {
-      case 10:
-        // 搜索阶段
-        this.state = this.state.copyWith(searchSrc: msg);
-        break;
-      case 20:
-        // 书籍列表阶段
-        this.state = this.state.copyWith(bookSrc: msg);
-        break;
-      case 30:
-        // 目录阶段
-        this.state = this.state.copyWith(tocSrc: msg);
-        break;
-      case 40:
-        // 正文阶段
-        this.state = this.state.copyWith(contentSrc: msg);
-        break;
-      default:
-        // 其他日志添加到列表
-        final logs = List<String>.from(this.state.logs);
-        logs.add(msg);
-        this.state = this.state.copyWith(logs: logs);
-    }
+  /// 添加日志项
+  void addLog(int logState, String message) {
+    final newLog = DebugLogItem(
+      state: logState,
+      message: message,
+      timestamp: DateTime.now(),
+    );
+    state = state.copyWith(logs: [...state.logs, newLog]);
   }
 
-  /// 取消调试（对应原项目 onCleared 方法，Line 55-58）
-  void cancelDebug() {
-    // TODO: 调用 Debug.cancelDebug(true)
-    // Debug.cancelDebug(true);
-  }
-
-  @override
-  void dispose() {
-    cancelDebug();
-    super.dispose();
+  /// 清空日志
+  void clearLogs() {
+    state = state.copyWith(logs: []);
   }
 }
 
-final bookSourceDebugViewModelProvider =
-    StateNotifierProvider<BookSourceDebugViewModel, BookSourceDebugState>(
-      (ref) => BookSourceDebugViewModel(),
+/// Debug 回调实现
+class _DebugCallback implements Callback {
+  final BookSourceDebugNotifier notifier;
+
+  _DebugCallback(this.notifier);
+
+  @override
+  void printLog(int state, String msg) {
+    notifier.addLog(state, msg);
+  }
+}
+
+/// Provider
+final bookSourceDebugProvider =
+    StateNotifierProvider<BookSourceDebugNotifier, BookSourceDebugState>(
+      (ref) => BookSourceDebugNotifier(),
     );

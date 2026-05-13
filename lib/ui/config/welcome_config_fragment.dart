@@ -4,8 +4,8 @@ library;
 import 'package:flutter/material.dart';
 
 /// 启动页设置页面
-class WelcomeConfigActivity extends StatelessWidget {
-  const WelcomeConfigActivity({super.key});
+class WelcomeConfigFragment extends StatelessWidget {
+  const WelcomeConfigFragment({super.key});
 
   @override
   Widget build(BuildContext context) {

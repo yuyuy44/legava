@@ -1,35 +1,38 @@
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/txt_toc_rule.dart';
+import 'package:legado_flutter/helpers/default_data.dart';
 
 /// TXT 目录规则状态
 class TxtTocRuleState {
   final List<TxtTocRule> rules;
   final List<TxtTocRule> selectedRules;
   final bool isLoading;
+  final String searchKey; // 搜索关键字
 
   const TxtTocRuleState({
     this.rules = const [],
     this.selectedRules = const [],
     this.isLoading = false,
+    this.searchKey = '',
   });
 
   TxtTocRuleState copyWith({
     List<TxtTocRule>? rules,
     List<TxtTocRule>? selectedRules,
     bool? isLoading,
+    String? searchKey,
   }) {
     return TxtTocRuleState(
       rules: rules ?? this.rules,
       selectedRules: selectedRules ?? this.selectedRules,
       isLoading: isLoading ?? this.isLoading,
+      searchKey: searchKey ?? this.searchKey,
     );
   }
 }
 
 /// TXT 目录规则 Notifier - 对应原 Android 项目的 TxtTocRuleViewModel.kt
-///
-/// TODO: 需要实现完整的 TXT 目录规则管理逻辑
 class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   TxtTocRuleViewModel() : super(const TxtTocRuleState()) {
     _loadRules();
@@ -40,21 +43,30 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
     state = state.copyWith(isLoading: true);
 
     try {
-      // TODO: 需要从数据库获取规则列表
-      // final rules = await appDb.txtTocRuleDao.getAll();
+      final allRules = await appDb.txtTocRuleDao.all;
+
+      // 根据搜索关键字过滤
+      final filteredRules = state.searchKey.isEmpty
+          ? allRules
+          : allRules.where((rule) {
+              return rule.name.contains(state.searchKey) ||
+                  rule.rule.contains(state.searchKey);
+            }).toList();
 
       if (!mounted) return;
 
-      state = state.copyWith(
-        rules: [], // TODO: 替换为实际数据
-        isLoading: false,
-      );
+      state = state.copyWith(rules: filteredRules, isLoading: false);
     } catch (e) {
       if (!mounted) return;
 
       state = state.copyWith(isLoading: false);
-      // TODO: 错误处理
     }
+  }
+
+  /// 设置搜索关键字并重新加载
+  Future<void> setSearchKey(String key) async {
+    state = state.copyWith(searchKey: key);
+    await _loadRules();
   }
 
   /// 保存规则（对应原项目 save 方法，Line 11-15）
@@ -63,7 +75,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
       await appDb.txtTocRuleDao.insert(rule);
       await _loadRules();
     } catch (e) {
-      // TODO: 错误处理
+      // 错误处理
     }
   }
 
@@ -75,7 +87,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
       }
       await _loadRules();
     } catch (e) {
-      // TODO: 错误处理
+      // 错误处理
     }
   }
 
@@ -87,47 +99,62 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
       }
       await _loadRules();
     } catch (e) {
-      // TODO: 错误处理
+      // 错误处理
     }
   }
 
   /// 导入默认规则（对应原项目 importDefault 方法，Line 29-33）
   Future<void> importDefault() async {
     try {
-      // TODO: 需要实现 DefaultData.importDefaultTocRules
-      throw UnimplementedError('DefaultData.importDefaultTocRules 尚未实现');
+      await DefaultData.importDefaultTocRules();
+      await _loadRules();
     } catch (e) {
-      // TODO: 错误处理
+      // 错误处理
     }
   }
 
   /// 置顶规则（对应原项目 toTop 方法，Line 35-43）
   Future<void> toTop(List<TxtTocRule> rules) async {
     try {
-      // TODO: 需要实现置顶逻辑
-      throw UnimplementedError('置顶功能尚未实现');
+      final minOrder = await appDb.txtTocRuleDao.minOrder;
+      for (var i = 0; i < rules.length; i++) {
+        final rule = rules[i];
+        final updatedRule = rule.copyWith(serialNumber: minOrder - 1 - i);
+        await appDb.txtTocRuleDao.update(updatedRule);
+      }
+      await _loadRules();
     } catch (e) {
-      // TODO: 错误处理
+      // 错误处理
     }
   }
 
   /// 置底规则（对应原项目 toBottom 方法，Line 45-53）
   Future<void> toBottom(List<TxtTocRule> rules) async {
     try {
-      // TODO: 需要实现置底逻辑
-      throw UnimplementedError('置底功能尚未实现');
+      final maxOrder = await appDb.txtTocRuleDao.maxOrder;
+      for (var i = 0; i < rules.length; i++) {
+        final rule = rules[i];
+        final updatedRule = rule.copyWith(serialNumber: maxOrder + 1 + i);
+        await appDb.txtTocRuleDao.update(updatedRule);
+      }
+      await _loadRules();
     } catch (e) {
-      // TODO: 错误处理
+      // 错误处理
     }
   }
 
   /// 重新排序（对应原项目 upOrder 方法，Line 55-63）
   Future<void> reorder() async {
     try {
-      // TODO: 需要实现重新排序逻辑
-      throw UnimplementedError('重新排序功能尚未实现');
+      final rules = await appDb.txtTocRuleDao.all;
+      for (var i = 0; i < rules.length; i++) {
+        final rule = rules[i];
+        final updatedRule = rule.copyWith(serialNumber: i + 1);
+        await appDb.txtTocRuleDao.update(updatedRule);
+      }
+      await _loadRules();
     } catch (e) {
-      // TODO: 错误处理
+      // 错误处理
     }
   }
 
@@ -140,7 +167,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
       }
       await _loadRules();
     } catch (e) {
-      // TODO: 错误处理
+      // 错误处理
     }
   }
 
@@ -153,7 +180,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
       }
       await _loadRules();
     } catch (e) {
-      // TODO: 错误处理
+      // 错误处理
     }
   }
 

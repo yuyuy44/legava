@@ -98,7 +98,7 @@ class _DictRuleItem extends StatelessWidget {
     return Container(
       color: Theme.of(
         context,
-      ).colorScheme.surfaceContainerHighest.withOpacity(0.5),
+      ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
       child: ListTile(
         leading: Checkbox(
           value: isSelected,

@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
 
-/// 书籍适配器 - 对应原 Android 项目的 BookAdapter.kt
-///
-/// TODO: 需要实现搜索结果的书籍列表项
+/// 书籍搜索结果适配器 - 对应原 Android 项目的 SearchAdapter.kt
 class BookSearchAdapter extends StatelessWidget {
   final SearchBook book;
   final bool isInBookshelf;
@@ -56,12 +55,53 @@ class BookSearchAdapter extends StatelessWidget {
   }
 
   Widget _buildCover() {
-    // TODO: 实现封面图片加载
-    return Container(
-      width: 60,
-      height: 80,
-      color: Colors.grey[300],
-      child: const Icon(Icons.book),
+    // 实现封面图片加载（对应原项目 Line 91-97）
+    if (book.coverUrl == null || book.coverUrl!.isEmpty) {
+      // 无封面时显示默认图标
+      return Container(
+        width: 60,
+        height: 80,
+        decoration: BoxDecoration(
+          color: Colors.grey[300],
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: const Icon(Icons.book, size: 32, color: Colors.grey),
+      );
+    }
+
+    // 有封面时加载网络图片
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: CachedNetworkImage(
+        imageUrl: book.coverUrl!,
+        width: 60,
+        height: 80,
+        fit: BoxFit.cover,
+        placeholder: (context, url) => Container(
+          width: 60,
+          height: 80,
+          decoration: BoxDecoration(
+            color: Colors.grey[300],
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: const Center(
+            child: SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        ),
+        errorWidget: (context, url, error) => Container(
+          width: 60,
+          height: 80,
+          decoration: BoxDecoration(
+            color: Colors.grey[300],
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: const Icon(Icons.broken_image, size: 32, color: Colors.grey),
+        ),
+      ),
     );
   }
 }

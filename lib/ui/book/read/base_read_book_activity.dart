@@ -18,7 +18,7 @@ abstract class BaseReadBookActivity extends ConsumerStatefulWidget {
 
 abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     extends ConsumerState<T> {
-  bool _menuLayoutIsVisible = false;
+  final bool _menuLayoutIsVisible = false;
   int _bottomDialog = 0;
 
   /// 菜单布局是否可见（对应原项目 Line 60-61）

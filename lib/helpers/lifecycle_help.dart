@@ -31,7 +31,6 @@ class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
   }
 
   /// 标签（对齐原项目命名风格）
-  // ignore: constant_identifier_names
   static const String TAG = 'LifecycleHelp';
 
   /// 当前活跃的页面路由列表（使用 WeakReference 模拟，实际用 Route 对象）

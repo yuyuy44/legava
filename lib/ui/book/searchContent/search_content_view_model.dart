@@ -3,6 +3,8 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
+import 'package:legado_flutter/helpers/book/content_processor.dart'; // ContentProcessor
 import 'search_result.dart';
 
 /// 全文搜索状态
@@ -13,6 +15,7 @@ class SearchContentState {
   final String? error;
   final int searchResultCounts;
   final String lastQuery;
+  final bool replaceEnabled; // 是否启用替换规则（对应原项目 Line 24）
 
   const SearchContentState({
     this.book,
@@ -21,6 +24,7 @@ class SearchContentState {
     this.error,
     this.searchResultCounts = 0,
     this.lastQuery = '',
+    this.replaceEnabled = false,
   });
 
   SearchContentState copyWith({
@@ -30,6 +34,7 @@ class SearchContentState {
     String? error,
     int? searchResultCounts,
     String? lastQuery,
+    bool? replaceEnabled,
   }) {
     return SearchContentState(
       book: book ?? this.book,
@@ -38,6 +43,7 @@ class SearchContentState {
       error: error,
       searchResultCounts: searchResultCounts ?? this.searchResultCounts,
       lastQuery: lastQuery ?? this.lastQuery,
+      replaceEnabled: replaceEnabled ?? this.replaceEnabled,
     );
   }
 }
@@ -76,15 +82,56 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
     if (book == null) return [];
 
     try {
-      // TODO: 需要实现 BookHelp.getContent
-      // val chapterContent = BookHelp.getContent(book, chapter) ?: return []
+      // 1. 获取章节内容（对应原项目 Line 45: BookHelp.getContent）
+      final chapterContent = await BookHelp.getContent(book, chapter);
+      if (chapterContent == null || chapterContent.isEmpty) {
+        return [];
+      }
 
-      // TODO: 需要实现 ContentProcessor.getContent
-      // val mContent = contentProcessor!!.getContent(book, chapter, chapterContent, useReplace = replaceEnabled)
+      // 2. 应用内容处理器（对应原项目 Line 48-50: ContentProcessor.getContent）
+      final processor = ContentProcessor.get(book);
+      final bookContent = processor.getContent(
+        book,
+        chapter,
+        chapterContent,
+        includeTitle: false,
+        useReplace: state.replaceEnabled,
+      );
 
-      // 暂时返回空列表，标记为 TODO
-      AppLog().put('TODO: 需要实现 BookHelp.getContent 和 ContentProcessor');
-      return [];
+      // 3. 将 BookContent 的 contents 列表转换为字符串
+      final content = bookContent.contents.join('\n');
+
+      // 4. 搜索关键词在内容中的位置
+      final positions = searchPosition(content, query);
+      if (positions.isEmpty) {
+        return [];
+      }
+
+      // 5. 构建搜索结果
+      final results = <SearchResult>[];
+      for (final queryIndexInChapter in positions) {
+        final pair = getResultAndQueryIndex(
+          content,
+          queryIndexInChapter,
+          query,
+        );
+        final queryIndexInResult = pair.first;
+        final resultText = pair.second;
+
+        results.add(
+          SearchResult(
+            resultCountWithinChapter: positions.length,
+            resultText: resultText,
+            chapterTitle: chapter.title,
+            query: query,
+            chapterIndex: chapter.index,
+            queryIndexInResult: queryIndexInResult,
+            queryIndexInChapter: queryIndexInChapter,
+          ),
+        );
+      }
+
+      return results;
     } catch (e) {
       AppLog().put('SearchContent: 搜索章节失败', error: e);
       return [];

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/txt_toc_rule.dart';
 
 /// TXT 目录规则对话框 - 对应原 Android 项目的 TxtTocRuleDialog
@@ -23,10 +24,39 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
   }
 
   Future<void> _loadRules() async {
-    // TODO: 需要从数据库加载 TXT 目录规则
-    setState(() {
-      _rules = [];
-    });
+    try {
+      final rules = await appDb.txtTocRuleDao.all;
+
+      if (!mounted) return;
+
+      setState(() {
+        _rules = rules;
+      });
+
+      // 如果传入了 tocRegex，自动选择匹配的规则（对应原项目 Line 126-138）
+      if (widget.tocRegex != null && _selectedName == null) {
+        for (final rule in _rules) {
+          if (rule.rule == widget.tocRegex) {
+            setState(() {
+              _selectedName = rule.name;
+            });
+            break;
+          }
+        }
+        // 如果没有找到匹配的规则，设置为空字符串
+        if (_selectedName == null) {
+          setState(() {
+            _selectedName = '';
+          });
+        }
+      }
+    } catch (e) {
+      if (!mounted) return;
+      // 错误处理：显示错误信息
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('加载规则失败: $e')));
+    }
   }
 
   @override
@@ -111,7 +141,10 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
   }
 
   void _editRule(TxtTocRule rule) {
-    // TODO: 显示编辑对话框
+    final nameController = TextEditingController(text: rule.name);
+    final ruleController = TextEditingController(text: rule.rule);
+    final exampleController = TextEditingController(text: rule.example ?? '');
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -120,14 +153,20 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
+              controller: nameController,
               decoration: const InputDecoration(labelText: '规则名称'),
-              controller: TextEditingController(text: rule.name),
             ),
             const SizedBox(height: 8),
             TextField(
+              controller: ruleController,
               decoration: const InputDecoration(labelText: '正则表达式'),
-              controller: TextEditingController(text: rule.rule),
               maxLines: 3,
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: exampleController,
+              decoration: const InputDecoration(labelText: '示例文本'),
+              maxLines: 2,
             ),
           ],
         ),
@@ -137,9 +176,36 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
             child: const Text('取消'),
           ),
           ElevatedButton(
-            onPressed: () {
-              // TODO: 保存规则
-              Navigator.pop(context);
+            onPressed: () async {
+              if (nameController.text.isEmpty || ruleController.text.isEmpty) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text('名称和规则不能为空')));
+                return;
+              }
+
+              // 更新规则
+              final updatedRule = rule.copyWith(
+                name: nameController.text,
+                rule: ruleController.text,
+                example: exampleController.text.isEmpty
+                    ? null
+                    : exampleController.text,
+              );
+
+              try {
+                await appDb.txtTocRuleDao.update(updatedRule);
+                if (!context.mounted) return;
+                Navigator.pop(context);
+                // 重新加载列表
+                await _loadRules();
+              } catch (e) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+              }
             },
             child: const Text('保存'),
           ),
@@ -160,12 +226,19 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
             child: const Text('取消'),
           ),
           ElevatedButton(
-            onPressed: () {
-              // TODO: 从数据库删除规则
-              setState(() {
-                _rules.remove(rule);
-              });
-              Navigator.pop(context);
+            onPressed: () async {
+              try {
+                await appDb.txtTocRuleDao.delete(rule);
+                if (!context.mounted) return;
+                Navigator.pop(context);
+                // 重新加载列表
+                await _loadRules();
+              } catch (e) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text('删除失败: $e')));
+              }
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             child: const Text('删除'),
@@ -176,7 +249,10 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
   }
 
   void _addNewRule() {
-    // TODO: 显示添加对话框
+    final nameController = TextEditingController();
+    final ruleController = TextEditingController();
+    final exampleController = TextEditingController();
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -184,11 +260,21 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const TextField(decoration: InputDecoration(labelText: '规则名称')),
+            TextField(
+              controller: nameController,
+              decoration: const InputDecoration(labelText: '规则名称'),
+            ),
             const SizedBox(height: 8),
-            const TextField(
-              decoration: InputDecoration(labelText: '正则表达式'),
+            TextField(
+              controller: ruleController,
+              decoration: const InputDecoration(labelText: '正则表达式'),
               maxLines: 3,
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: exampleController,
+              decoration: const InputDecoration(labelText: '示例文本（可选）'),
+              maxLines: 2,
             ),
           ],
         ),
@@ -198,9 +284,39 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
             child: const Text('取消'),
           ),
           ElevatedButton(
-            onPressed: () {
-              // TODO: 保存新规则
-              Navigator.pop(context);
+            onPressed: () async {
+              if (nameController.text.isEmpty || ruleController.text.isEmpty) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text('名称和规则不能为空')));
+                return;
+              }
+
+              // 创建新规则
+              final newRule = TxtTocRule(
+                id: DateTime.now().millisecondsSinceEpoch,
+                name: nameController.text,
+                rule: ruleController.text,
+                example: exampleController.text.isEmpty
+                    ? null
+                    : exampleController.text,
+                enable: true,
+                serialNumber: 0,
+              );
+
+              try {
+                await appDb.txtTocRuleDao.insert(newRule);
+                if (!context.mounted) return;
+                Navigator.pop(context);
+                // 重新加载列表
+                await _loadRules();
+              } catch (e) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text('添加失败: $e')));
+              }
             },
             child: const Text('添加'),
           ),

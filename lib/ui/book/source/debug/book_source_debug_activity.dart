@@ -1,33 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'book_source_debug_view_model.dart';
-import 'book_source_debug_log_adapter.dart';
 
-/// 书源调试界面 - 对应原 Android 项目的 BookSourceDebugActivity.kt
-///
-/// TODO: 需要实现完整的书源调试功能
-/// 包括：搜索框、调试日志显示、二维码扫描等
-class BookSourceDebugActivity extends ConsumerStatefulWidget {
-  final String? sourceUrl;
+/// 书源调试页面 - 对应原 Android 项目的 BookSourceDebugActivity.kt
+class BookSourceDebugScreen extends ConsumerStatefulWidget {
+  final String bookSourceUrl;
 
-  const BookSourceDebugActivity({super.key, this.sourceUrl});
+  const BookSourceDebugScreen({super.key, required this.bookSourceUrl});
 
   @override
-  ConsumerState<BookSourceDebugActivity> createState() =>
-      _BookSourceDebugActivityState();
+  ConsumerState<BookSourceDebugScreen> createState() =>
+      _BookSourceDebugScreenState();
 }
 
-class _BookSourceDebugActivityState extends ConsumerState<BookSourceDebugActivity> {
-  final _searchController = TextEditingController();
-  final _scrollController = ScrollController();
+class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
-
-    // 初始化书源（对应原项目 Line 50-52）
+    // 初始化调试
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(bookSourceDebugViewModelProvider.notifier).init(widget.sourceUrl);
+      ref.read(bookSourceDebugProvider.notifier).init(widget.bookSourceUrl);
     });
   }
 
@@ -40,151 +35,121 @@ class _BookSourceDebugActivityState extends ConsumerState<BookSourceDebugActivit
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(bookSourceDebugViewModelProvider);
-    final notifier = ref.read(bookSourceDebugViewModelProvider.notifier);
+    final state = ref.watch(bookSourceDebugProvider);
+    final notifier = ref.read(bookSourceDebugProvider.notifier);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('书源调试'),
         actions: [
-          // 帮助按钮
           IconButton(
-            icon: const Icon(Icons.help_outline),
+            icon: const Icon(Icons.clear),
             onPressed: () {
-              // TODO: 显示帮助信息
-              _showHelpDialog(context);
+              notifier.clearLogs();
             },
-          ),
-          // 更多操作菜单
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              _handleMenuAction(context, value, notifier);
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem<String>(value: 'clear', child: Text('清空日志')),
-              const PopupMenuItem<String>(value: 'export', child: Text('导出日志')),
-            ],
+            tooltip: '清空日志',
           ),
         ],
       ),
       body: Column(
         children: [
-          // 搜索框（对应原项目 Line 70-86）
-          _buildSearchBar(context, notifier),
-          const Divider(height: 1),
-          // 调试日志列表
-          Expanded(child: _buildLogList(context, state)),
+          // 搜索框（对应原项目 initSearchView Line 70-85）
+          Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: TextField(
+              controller: _searchController,
+              decoration: InputDecoration(
+                hintText: '输入搜索关键词',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.send),
+                  onPressed: () {
+                    final keyword = _searchController.text.trim();
+                    if (keyword.isNotEmpty) {
+                      notifier.startDebug(keyword);
+                    }
+                  },
+                ),
+                border: const OutlineInputBorder(),
+              ),
+              onSubmitted: (value) {
+                if (value.trim().isNotEmpty) {
+                  notifier.startDebug(value.trim());
+                }
+              },
+            ),
+          ),
+
+          // 加载状态
+          if (state.isLoading)
+            const LinearProgressIndicator()
+          else if (state.error != null)
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Text(
+                state.error!,
+                style: const TextStyle(color: Colors.red),
+              ),
+            ),
+
+          // 调试日志列表（对应原项目 RecyclerView + Adapter）
+          Expanded(
+            child: state.logs.isEmpty
+                ? const Center(child: Text('等待调试...'))
+                : ListView.builder(
+                    controller: _scrollController,
+                    itemCount: state.logs.length,
+                    itemBuilder: (context, index) {
+                      final log = state.logs[index];
+                      return _DebugLogItem(log: log);
+                    },
+                  ),
+          ),
         ],
       ),
-      floatingActionButton: state.isLoading
-          ? null
-          : FloatingActionButton(
-              onPressed: () {
-                // TODO: 扫描二维码
-              },
-              child: const Icon(Icons.qr_code_scanner),
-            ),
     );
   }
+}
 
-  /// 构建搜索栏
-  Widget _buildSearchBar(
-    BuildContext context,
-    BookSourceDebugViewModel notifier,
-  ) {
+/// 调试日志项 Widget
+class _DebugLogItem extends StatelessWidget {
+  final DebugLogItem log;
+
+  const _DebugLogItem({required this.log});
+
+  @override
+  Widget build(BuildContext context) {
+    // 根据状态设置颜色
+    Color textColor;
+    IconData? icon;
+
+    switch (log.state) {
+      case -1: // 错误
+        textColor = Colors.red;
+        icon = Icons.error;
+        break;
+      case 1000: // 完成
+        textColor = Colors.green;
+        icon = Icons.check_circle;
+        break;
+      default: // 正常
+        textColor =
+            Theme.of(context).textTheme.bodyMedium?.color ?? Colors.black;
+        icon = Icons.info;
+    }
+
     return Padding(
-      padding: const EdgeInsets.all(8.0),
-      child: TextField(
-        controller: _searchController,
-        decoration: InputDecoration(
-          hintText: '输入测试关键词',
-          prefixIcon: const Icon(Icons.search),
-          suffixIcon: IconButton(
-            icon: const Icon(Icons.clear),
-            onPressed: () {
-              _searchController.clear();
-            },
-          ),
-          border: const OutlineInputBorder(),
-        ),
-        onSubmitted: (query) {
-          if (query.trim().isNotEmpty) {
-            notifier.startDebug(query.trim());
-          }
-        },
-      ),
-    );
-  }
-
-  /// 构建日志列表
-  Widget _buildLogList(BuildContext context, BookSourceDebugState state) {
-    if (state.isLoading && state.logs.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (state.logs.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.bug_report, size: 64, color: Colors.grey),
-            const SizedBox(height: 16),
-            Text('暂无调试日志', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Text('输入关键词开始调试', style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ),
-      );
-    }
-
-    return ListView.builder(
-      controller: _scrollController,
-      itemCount: state.logs.length,
-      itemBuilder: (context, index) {
-        return BookSourceDebugLogAdapter(log: state.logs[index]);
-      },
-    );
-  }
-
-  /// 处理菜单操作
-  void _handleMenuAction(
-    BuildContext context,
-    String action,
-    BookSourceDebugViewModel notifier,
-  ) {
-    switch (action) {
-      case 'clear':
-        // TODO: 清空日志
-        break;
-      case 'export':
-        // TODO: 导出日志
-        break;
-    }
-  }
-
-  /// 显示帮助对话框
-  void _showHelpDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('书源调试帮助'),
-        content: const SingleChildScrollView(
-          child: Text(
-            '书源调试功能说明：\n\n'
-            '1. 输入搜索关键词，点击搜索或按回车开始调试\n'
-            '2. 调试过程中会实时显示日志\n'
-            '3. 不同状态的日志用不同颜色标识：\n'
-            '   - 搜索阶段（state=10）\n'
-            '   - 书籍列表阶段（state=20）\n'
-            '   - 目录阶段（state=30）\n'
-            '   - 正文阶段（state=40）\n\n'
-            '注意：调试功能需要在 Web 端配合使用。',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('关闭'),
+      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: textColor),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              log.message,
+              style: TextStyle(color: textColor, fontFamily: 'monospace'),
+            ),
           ),
         ],
       ),

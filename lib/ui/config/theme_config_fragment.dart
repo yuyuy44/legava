@@ -3,9 +3,9 @@ library;
 
 import 'package:flutter/material.dart';
 
-/// 主题设置页面
-class ThemeConfigActivity extends StatelessWidget {
-  const ThemeConfigActivity({super.key});
+/// 主题设置 Fragment
+class ThemeConfigFragment extends StatelessWidget {
+  const ThemeConfigFragment({super.key});
 
   @override
   Widget build(BuildContext context) {

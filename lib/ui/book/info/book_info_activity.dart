@@ -5,7 +5,7 @@ import 'book_info_view_model.dart';
 import '../changesource/change_book_source_dialog.dart';
 import '../changecover/change_cover_dialog.dart';
 import '../group/group_manage_dialog.dart';
-import '../toc/chapter_list_widget.dart';
+import '../toc/chapter_list_fragment.dart';
 import 'edit/book_info_edit_activity.dart'; // BookInfoEditActivity
 
 /// 书籍详情界面 - 对应原 Android 项目的 BookInfoActivity
@@ -580,7 +580,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         minChildSize: 0.5,
         maxChildSize: 0.95,
         expand: false,
-        builder: (context, scrollController) => ChapterListWidget(
+        builder: (context, scrollController) => ChapterListFragment(
           durChapterIndex: book.durChapterIndex,
           totalChapters: state.chapterList.length,
         ),

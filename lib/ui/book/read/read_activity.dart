@@ -17,6 +17,7 @@ import 'package:legado_flutter/services/tts_read_aloud_service.dart'; // TtsRead
 import 'package:screen_brightness/screen_brightness.dart'; // ScreenBrightness
 import 'package:legado_flutter/ui/book/bookmark/bookmark_dialog.dart'; // BookmarkDialog
 import 'package:legado_flutter/ui/book/read/config/read_style_dialog.dart'; // ReadStyleDialog
+import '../toc/toc_activity_result.dart'; // TocActivityResult
 
 /// 文本阅读器界面 - 对应原 Android 项目的 BookReadActivity
 class TextReaderActivity extends StatefulWidget {
@@ -530,11 +531,11 @@ class _TextReaderActivityState extends State<TextReaderActivity> {
     // 跳转到目录页面（对应原项目 TocActivityResult）
     if (!mounted) return;
     Navigator.pushNamed(context, '/toc/${widget.book.bookUrl}').then((result) {
-      // 如果从目录返回了选中的章节索引，跳转到该章节
-      if (result != null && result is int && mounted) {
+      // 如果从目录返回了选中的章节，跳转到该章节
+      if (result != null && result is TocActivityResult && mounted) {
         setState(() {
-          _currentChapterIndex = result;
-          _currentCharPosition = 0;
+          _currentChapterIndex = result.index;
+          _currentCharPosition = result.chapterPos;
         });
         _loadChapter();
       }

@@ -29,7 +29,6 @@ class EventLoopMonitor {
   EventLoopMonitor._internal();
 
   /// 标签（对齐原项目 TAG，使用 UPPER_CASE）
-  // ignore: constant_identifier_names
   static const String TAG = 'EventLoopMonitor';
 
   /// UI 线程检测间隔（毫秒）- 对齐原项目 3000ms

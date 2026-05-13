@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/entities/txt_toc_rule.dart';
 
 /// TXT 目录规则列表项 - 对应原 Android 项目的 TxtTocRuleAdapter.kt
-///
-/// TODO: 需要实现规则列表项（支持拖拽、多选、启用/禁用等）
 class TxtTocRuleAdapter extends StatelessWidget {
   final TxtTocRule rule;
   final bool isSelected;

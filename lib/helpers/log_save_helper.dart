@@ -77,7 +77,6 @@ class LogSaveHelper {
 
       // 触发 GC
       // Dart 没有直接的 System.gc()，但可以通过以下方式提示 GC
-      // ignore: unused_local_variable
       final dummy = List.filled(1000, 0);
 
       // 调用 CrashHandler.doHeapDump

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
 /// 分组管理对话框 - 对应原 Android 项目的 GroupManageDialog.kt
-///
-/// TODO: 需要实现完整的分组管理功能（添加、删除、重命名分组）
 class GroupManageDialog extends StatefulWidget {
   final List<String> groups;
   final Function(String) onAddGroup;

@@ -1,28 +1,69 @@
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/ui/widget/text/edit_entity.dart';
+import 'package:legado_flutter/ui/widget/code/code_view.dart'; // CodeView
 
-/// 书源编辑规则项 - 对应原 Android 项目的 BookSourceEditAdapter.kt
-///
-/// TODO: 需要实现规则编辑列表项（支持不同类型的规则输入）
-class BookSourceRuleAdapter extends StatelessWidget {
-  final String title;
-  final String value;
-  final String? hint;
-  final int maxLines;
-  final ValueChanged<String>? onChanged;
-  final VoidCallback? onTest;
+/// 书源编辑规则列表适配器 - 对应原 Android 项目的 BookSourceEditAdapter.kt
+class BookSourceEditAdapter extends StatefulWidget {
+  final List<EditEntity> editEntities;
+  final Function(String key, String? value) onValueChanged;
+  final int maxLines; // 最大行数（对应原项目 AppConfig.sourceEditMaxLine）
 
-  const BookSourceRuleAdapter({
+  const BookSourceEditAdapter({
     super.key,
-    required this.title,
-    required this.value,
-    this.hint,
-    this.maxLines = 1,
-    this.onChanged,
-    this.onTest,
+    required this.editEntities,
+    required this.onValueChanged,
+    this.maxLines = 5,
   });
 
   @override
+  State<BookSourceEditAdapter> createState() => _BookSourceEditAdapterState();
+}
+
+class _BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
+  @override
+  void dispose() {
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(), // 禁止内部滚动，由外部控制
+      itemCount: widget.editEntities.length,
+      itemBuilder: (context, index) {
+        final editEntity = widget.editEntities[index];
+        return _buildEditItem(context, editEntity);
+      },
+    );
+  }
+
+  /// 构建编辑项（对应原项目 onBindViewHolder Line 38-40）
+  Widget _buildEditItem(BuildContext context, EditEntity editEntity) {
+    // 根据 viewType 渲染不同类型的控件
+    if (editEntity.viewType == ViewType.checkBox) {
+      return _buildCheckBoxItem(context, editEntity);
+    } else {
+      return _buildTextFieldItem(context, editEntity);
+    }
+  }
+
+  /// 构建复选框项（对应原项目 ViewType.checkBox）
+  Widget _buildCheckBoxItem(BuildContext context, EditEntity editEntity) {
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: SwitchListTile(
+        title: Text(editEntity.hint),
+        value: editEntity.value == 'true',
+        onChanged: (value) {
+          widget.onValueChanged(editEntity.key, value.toString());
+        },
+      ),
+    );
+  }
+
+  /// 构建文本输入项（对应原项目 Line 29-95）
+  Widget _buildTextFieldItem(BuildContext context, EditEntity editEntity) {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Padding(
@@ -30,36 +71,84 @@ class BookSourceRuleAdapter extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.titleSmall),
-                if (onTest != null)
-                  IconButton(
-                    icon: const Icon(Icons.play_arrow, size: 18),
-                    onPressed: onTest,
-                    tooltip: '测试规则',
-                  ),
-              ],
+            // 标题（对应原项目 textInputLayout.hint）
+            Text(
+              editEntity.hint,
+              style: Theme.of(context).textTheme.titleSmall,
             ),
             const SizedBox(height: 8),
-            TextField(
-              decoration: InputDecoration(
-                hintText: hint,
-                border: const OutlineInputBorder(),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
+            // 代码编辑器（对应原项目 editText + addLegadoPattern/addJsonPattern/addJsPattern）
+            SizedBox(
+              height: widget.maxLines * 24.0, // 估算高度
+              child: _CodeViewWithSyntaxHighlight(
+                key: ValueKey(editEntity.key), // 使用 key 确保重建
+                initialValue: editEntity.value ?? '',
+                hintText: editEntity.hint,
+                maxLines: widget.maxLines,
+                onChanged: (value) {
+                  widget.onValueChanged(editEntity.key, value);
+                },
               ),
-              controller: TextEditingController(text: value),
-              maxLines: maxLines,
-              minLines: 1,
-              onChanged: onChanged,
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// CodeView 包装器 - 自动添加语法高亮模式
+class _CodeViewWithSyntaxHighlight extends StatefulWidget {
+  final String initialValue;
+  final String? hintText;
+  final int maxLines;
+  final ValueChanged<String> onChanged;
+
+  const _CodeViewWithSyntaxHighlight({
+    required super.key,
+    required this.initialValue,
+    this.hintText,
+    required this.maxLines,
+    required this.onChanged,
+  });
+
+  @override
+  State<_CodeViewWithSyntaxHighlight> createState() =>
+      _CodeViewWithSyntaxHighlightState();
+}
+
+class _CodeViewWithSyntaxHighlightState
+    extends State<_CodeViewWithSyntaxHighlight> {
+  final GlobalKey<State> _codeViewKey = GlobalKey<State>();
+
+  @override
+  void initState() {
+    super.initState();
+    // 在下一帧添加语法高亮模式（对应原项目 Line 32-34）
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final state = _codeViewKey.currentState;
+      if (state != null) {
+        // 使用 dynamic 调用私有 State 的方法
+        final dynamic codeViewState = state;
+        try {
+          codeViewState.addLegadoPattern();
+          codeViewState.addJsonPattern();
+          codeViewState.addJsPattern();
+        } catch (e) {
+          // 如果方法不存在，忽略错误（静默处理）
+        }
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CodeView(
+      key: _codeViewKey,
+      text: widget.initialValue,
+      hintText: widget.hintText,
+      enableSyntaxHighlight: true,
+      onChanged: widget.onChanged,
     );
   }
 }

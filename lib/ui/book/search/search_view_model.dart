@@ -3,6 +3,9 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
 import 'package:legado_flutter/data/entities/search_keyword.dart';
 import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legado_flutter/models/web_book/search_model.dart'; // SearchModelNotifier, searchModelProvider
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'search_scope.dart'; // SearchScope
 
 /// 书籍搜索状态
 class SearchState {
@@ -58,10 +61,22 @@ class SearchState {
 class SearchViewModel extends StateNotifier<SearchState> {
   final _searchKeywordDao = appDb.searchKeywordDao;
   final _bookDao = appDb.bookDao;
+  final SearchModelNotifier _searchModel;
+  SearchScope? _searchScope;
 
-  SearchViewModel() : super(const SearchState()) {
+  SearchScope get searchScope => _searchScope!;
+
+  SearchViewModel(this._searchModel) : super(const SearchState()) {
+    _searchScope = SearchScope(AppConfig().searchScope);
     _loadBookshelf();
     _loadSearchHistory();
+  }
+
+  /// 更新搜索范围（对应原项目 SearchActivity.receiptIntent Line 329-331）
+  void updateSearchScope(String? scope) {
+    if (scope != null && scope.isNotEmpty) {
+      _searchScope?.update(scope, postValue: false);
+    }
   }
 
   /// 加载书架数据（对应原项目 Line 64-85）
@@ -71,18 +86,18 @@ class SearchViewModel extends StateNotifier<SearchState> {
       final bookshelf = <String>{};
 
       for (final book in books) {
-        // TODO: 需要实现 Book.isNotShelf getter
-        // if (!book.isNotShelf) {
-        final name = book.name;
-        final author = book.author;
-        final bookUrl = book.bookUrl;
+        // 过滤掉不在书架上的书籍（对应原项目 Line 70）
+        if (!book.isNotShelf) {
+          final name = book.name;
+          final author = book.author;
+          final bookUrl = book.bookUrl;
 
-        if (author.isNotEmpty) {
-          bookshelf.add('$name-$author');
+          if (author.isNotEmpty) {
+            bookshelf.add('$name-$author');
+          }
+          bookshelf.add(name);
+          bookshelf.add(bookUrl);
         }
-        bookshelf.add(name);
-        bookshelf.add(bookUrl);
-        // }
       }
 
       state = state.copyWith(bookshelf: bookshelf);
@@ -114,9 +129,21 @@ class SearchViewModel extends StateNotifier<SearchState> {
     );
 
     try {
-      // TODO: 需要集成 SearchModelNotifier 进行实际搜索
-      // 目前先标记为 TODO，等待 SearchModel 完善
-      AppLog().put('TODO: 需要集成 SearchModelNotifier 进行搜索');
+      // 获取搜索范围对应的书源列表（对应原项目 Line 110）
+      final sources = await searchScope.getBookSourceParts();
+
+      if (sources.isEmpty) {
+        state = state.copyWith(isSearching: false, error: '没有可用的书源');
+        return;
+      }
+
+      // 调用 SearchModelNotifier 进行搜索（对应原项目 Line 110）
+      await _searchModel.search(
+        key,
+        sources,
+        page: 1,
+        precision: AppConfig().precisionSearch, // 精确搜索模式
+      );
 
       // 保存搜索关键字
       await _saveSearchKey(key);
@@ -128,18 +155,18 @@ class SearchViewModel extends StateNotifier<SearchState> {
 
   /// 停止搜索（对应原项目 stop Line 117-119）
   void stop() {
-    // TODO: 需要调用 SearchModelNotifier.cancel()
+    _searchModel.cancel(); // 调用 SearchModelNotifier.cancel()
     state = state.copyWith(isSearching: false);
   }
 
   /// 暂停搜索（对应原项目 pause Line 121-123）
   void pause() {
-    // TODO: 需要调用 SearchModelNotifier.pause()
+    _searchModel.pause(); // 调用 SearchModelNotifier.pause()
   }
 
   /// 恢复搜索（对应原项目 resume Line 125-127）
   void resume() {
-    // TODO: 需要调用 SearchModelNotifier.resume()
+    _searchModel.resume(); // 调用 SearchModelNotifier.resume()
   }
 
   /// 保存搜索关键字（对应原项目 saveSearchKey Line 132-140）
@@ -186,6 +213,9 @@ class SearchViewModel extends StateNotifier<SearchState> {
 }
 
 /// Provider
-final searchProvider = StateNotifierProvider<SearchViewModel, SearchState>(
-  (ref) => SearchViewModel(),
-);
+final searchProvider =
+    StateNotifierProvider.family<
+      SearchViewModel,
+      SearchState,
+      SearchModelNotifier
+    >((ref, searchModel) => SearchViewModel(searchModel));

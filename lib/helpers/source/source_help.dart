@@ -264,6 +264,41 @@ class SourceHelp {
       print('Failed to adjust sort number: $e');
     }
   }
+
+  /// 删除书源（根据类型）
+  ///
+  /// 对应原项目: fun deleteSource(key: String, @SourceType.Type type: Int)
+  ///
+  /// [key] 书源键
+  /// [type] 书源类型（0=book, 1=rss）
+  static Future<void> deleteSource(String key, int type) async {
+    if (type == 0) {
+      // 书源
+      await deleteBookSource(key);
+    } else {
+      // RSS 源
+      await deleteRssSource(key);
+    }
+  }
+
+  /// 获取书源（根据类型）
+  ///
+  /// 对应原项目: fun getSource(key: String?, @SourceType.Type type: Int): BaseSource?
+  ///
+  /// [key] 书源键
+  /// [type] 书源类型（0=book, 1=rss）
+  static Future<dynamic> getSource(String? key, int type) async {
+    if (key == null) return null;
+
+    switch (type) {
+      case 0: // SourceType.book
+        return await appDb.bookSourceDao.getBookSource(key);
+      case 1: // SourceType.rss
+        return await appDb.rssSourceDao.getByKey(key);
+      default:
+        return null;
+    }
+  }
 }
 
 /// 应用缓存管理器

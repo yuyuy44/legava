@@ -3,6 +3,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/models/check_source.dart';
+import 'package:legado_flutter/constants/prefer_key.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 
 /// 书源检测配置对话框
 class CheckSourceConfigDialog extends ConsumerStatefulWidget {
@@ -151,19 +154,24 @@ class _CheckSourceConfigDialogState
       return;
     }
 
-    // TODO: 实现保存配置的逻辑
-    // 1. 更新 CheckSource.timeout
-    // 2. 更新 CheckSource.checkSearch/checkDiscovery/checkInfo/checkCategory/checkContent
-    // 3. 调用 putConfig() 保存配置
-    // 4. 保存到 SharedPreferences: putPrefString(PreferKey.checkSource, summary)
+    // 1. 更新 CheckSource.timeout（对应原项目 Line 91）
+    CheckSource.timeout = timeout * 1000; // 转换为毫秒
 
-    print('TODO: 保存书源检测配置');
-    print('超时时间: ${timeout * 1000}ms');
-    print('检测搜索: $_checkSearch');
-    print('检测发现: $_checkDiscovery');
-    print('检测详情: $_checkInfo');
-    print('检测分类: $_checkCategory');
-    print('检测内容: $_checkContent');
+    // 2. 更新 CheckSource 的检测选项（对应原项目 Line 93-97）
+    CheckSource.checkSearch = _checkSearch;
+    CheckSource.checkDiscovery = _checkDiscovery;
+    CheckSource.checkInfo = _checkInfo;
+    CheckSource.checkCategory = _checkCategory;
+    CheckSource.checkContent = _checkContent;
+
+    // 3. 调用 putConfig() 保存配置到缓存（对应原项目 Line 98）
+    CheckSource.putConfig();
+
+    // 4. 保存到 SharedPreferences（对应原项目 Line 99）
+    AppConfig.instance.prefs.setString(
+      PreferKey.checkSource,
+      CheckSource.summary,
+    );
 
     Navigator.pop(context);
   }

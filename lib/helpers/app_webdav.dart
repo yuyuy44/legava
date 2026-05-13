@@ -442,6 +442,34 @@ class AppWebDav {
     }
   }
 
+  /// 获取WebDav上的备份文件列表
+  ///
+  /// 对应原项目: AppWebDav.getBackupNames()
+  ///
+  /// 返回: 备份文件名列表
+  Future<List<String>> getBackupNames() async {
+    final auth = _authorization;
+    if (auth == null) throw Exception('WebDav没有配置');
+
+    try {
+      // 列出所有文件（对应原项目 L107-118）
+      final webDav = WebDav(_rootWebDavUrl!, auth);
+      final files = await webDav.listFiles();
+
+      // 过滤出以 "backup" 开头的文件并排序
+      final backupFiles = files
+          .where((file) => file.displayName.startsWith('backup'))
+          .toList();
+
+      // 按名称排序（降序）
+      backupFiles.sort((a, b) => b.displayName.compareTo(a.displayName));
+
+      return backupFiles.map((file) => file.displayName).toList();
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   /// 从WebDav恢复数据
   ///
   /// 对应原项目: AppWebDav.restoreWebDav(name: String)

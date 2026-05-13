@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart'; // debugPrint
+// debugPrint
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // ConsumerState, ConsumerStatefulWidget, ref
 import 'package:legado_flutter/constants/book_type.dart'; // BookType
 import 'package:legado_flutter/data/app_database.dart'; // appDb
@@ -13,7 +13,9 @@ import 'package:legado_flutter/ui/book/changesource/change_book_source_dialog.da
 
 /// 书籍搜索界面 - 对应原 Android 项目的 SearchActivity
 class SearchScreen extends ConsumerStatefulWidget {
-  const SearchScreen({super.key});
+  final String? searchScope; // 搜索范围（对应原项目 Line 329-331）
+
+  const SearchScreen({super.key, this.searchScope});
 
   @override
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
@@ -32,6 +34,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   void initState() {
     super.initState();
+    // 处理传入的搜索范围（对应原项目 receiptIntent Line 329-331）
+    if (widget.searchScope != null && widget.searchScope!.isNotEmpty) {
+      // 更新 AppConfig 中的 searchScope
+      AppConfig().searchScope = widget.searchScope!;
+    }
     _loadSearchHistory();
   }
 

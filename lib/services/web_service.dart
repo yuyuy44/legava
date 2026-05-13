@@ -206,12 +206,10 @@ class WebService {
       // 发送地址更新事件（对应原项目 Line 172）
       _addressController.add(_hostAddresses);
 
-      // ignore: avoid_print
       print('Web 服务启动成功: $_hostAddress:${_config.httpPort}');
     } catch (e) {
       _status = WebServiceStatus.error;
       _statusController.add(_status);
-      // ignore: avoid_print
       print('Web 服务启动失败: $e');
       rethrow;
     }
@@ -241,12 +239,10 @@ class WebService {
       _hostAddress = '';
       _addressController.add(_hostAddresses);
 
-      // ignore: avoid_print
       print('Web 服务已停止');
     } catch (e) {
       _status = WebServiceStatus.error;
       _statusController.add(_status);
-      // ignore: avoid_print
       print('Web 服务停止失败: $e');
     }
   }
@@ -282,7 +278,6 @@ class WebService {
       shared: true,
     );
 
-    // ignore: avoid_print
     print('HTTP 服务器启动: port=${_config.httpPort}');
   }
 
@@ -293,7 +288,6 @@ class WebService {
       final method = request.method.toUpperCase();
       final startTime = DateTime.now().millisecondsSinceEpoch;
 
-      // ignore: avoid_print
       print('$method - $uri - ${request.url.query} - Start($startTime)');
 
       shelf.Response response;
@@ -332,14 +326,12 @@ class WebService {
       );
 
       final endTime = DateTime.now().millisecondsSinceEpoch;
-      // ignore: avoid_print
       print(
         '$method - $uri - ${request.url.query} - End($startTime) [${endTime - startTime}ms]',
       );
 
       return response;
     } catch (e) {
-      // ignore: avoid_print
       print('HTTP 请求处理错误: $e');
       return shelf.Response.internalServerError(body: e.toString());
     }
@@ -471,13 +463,11 @@ class WebService {
       }
     });
 
-    // ignore: avoid_print
     print('WebSocket 服务器启动: port=${_config.webSocketPort}');
   }
 
   /// 处理 WebSocket 连接（对应原项目 WebSocketServer.openWebSocket Line 9-23）
   void _handleWebSocket(WebSocket webSocket, String uri) {
-    // ignore: avoid_print
     print('WebSocket 连接: $uri');
 
     switch (uri) {
@@ -498,7 +488,6 @@ class WebService {
 
   /// 书源调试 WebSocket（对应原项目 BookSourceDebugWebSocket）
   void _handleBookSourceDebugWebSocket(WebSocket webSocket) {
-    // ignore: avoid_print
     print('书源调试 WebSocket 连接建立');
 
     // 心跳机制（对应原项目 Line 26-34）
@@ -547,7 +536,6 @@ class WebService {
             webSocket.close(1000, '调试结束');
           }
         } catch (e) {
-          // ignore: avoid_print
           print('书源调试错误: $e');
           webSocket.add('调试错误: $e');
           webSocket.close(1000, '调试结束');
@@ -556,13 +544,11 @@ class WebService {
       onDone: () {
         heartbeatTimer.cancel();
         Debug.cancelDebug(destroy: true);
-        // ignore: avoid_print
         print('书源调试连接关闭');
       },
       onError: (error) {
         heartbeatTimer.cancel();
         Debug.cancelDebug(destroy: true);
-        // ignore: avoid_print
         print('书源调试错误: $error');
       },
     );
@@ -570,7 +556,6 @@ class WebService {
 
   /// RSS 源调试 WebSocket（对应原项目 RssSourceDebugWebSocket）
   void _handleRssSourceDebugWebSocket(WebSocket webSocket) {
-    // ignore: avoid_print
     print('RSS 源调试 WebSocket 连接建立');
 
     // 心跳机制（对应原项目 Line 26-34）
@@ -618,7 +603,6 @@ class WebService {
             webSocket.close(1000, '调试结束');
           }
         } catch (e) {
-          // ignore: avoid_print
           print('RSS 源调试错误: $e');
           webSocket.add('调试错误: $e');
           webSocket.close(1000, '调试结束');
@@ -627,13 +611,11 @@ class WebService {
       onDone: () {
         heartbeatTimer.cancel();
         Debug.cancelDebug(destroy: true);
-        // ignore: avoid_print
         print('RSS 源调试连接关闭');
       },
       onError: (error) {
         heartbeatTimer.cancel();
         Debug.cancelDebug(destroy: true);
-        // ignore: avoid_print
         print('RSS 源调试错误: $error');
       },
     );
@@ -641,10 +623,6 @@ class WebService {
 
   /// 书籍搜索 WebSocket（对应原项目 BookSearchWebSocket）
   void _handleBookSearchWebSocket(WebSocket webSocket) {
-    // ignore: avoid_print
-    print('书籍搜索 WebSocket 连接建立');
-
-    // 心跳机制（对应原项目 Line 32-40）
     final heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
       if (webSocket.readyState == WebSocket.open) {
         webSocket.add('ping');
@@ -722,20 +700,16 @@ class WebService {
           // 搜索完成（对应原项目 Line 70）
           webSocket.close(1000, 'Search finish');
         } catch (e) {
-          // ignore: avoid_print
           print('书籍搜索错误: $e');
-          webSocket.add('搜索错误: $e');
           webSocket.close(1000, 'Search finish');
         }
       },
       onDone: () {
         heartbeatTimer.cancel();
-        // ignore: avoid_print
         print('书籍搜索连接关闭');
       },
       onError: (error) {
         heartbeatTimer.cancel();
-        // ignore: avoid_print
         print('书籍搜索错误: $error');
       },
     );
@@ -1631,7 +1605,6 @@ class _BookSourceDebugCallback implements Callback {
         }
       }
     } catch (e) {
-      // ignore: avoid_print
       print('发送调试日志失败: $e');
     }
   }
@@ -1662,7 +1635,6 @@ class _RssSourceDebugCallback implements Callback {
         }
       }
     } catch (e) {
-      // ignore: avoid_print
       print('发送调试日志失败: $e');
     }
   }

@@ -1,10 +1,10 @@
 /// 目录页活动结果 - 对应原 Android 项目的 TocActivityResult.kt
 ///
-/// TODO: 需要实现 Activity Result Contract（Flutter 中通常使用 Navigator 返回值）
+/// 在 Flutter 中，通过 Navigator.pop 返回此对象
 class TocActivityResult {
-  final int index;
-  final int chapterPos;
-  final bool chapterChanged;
+  final int index; // 章节索引
+  final int chapterPos; // 章节内位置
+  final bool chapterChanged; // 章节是否改变
 
   const TocActivityResult({
     required this.index,
@@ -29,4 +29,21 @@ class TocActivityResult {
       'chapterChanged': chapterChanged,
     };
   }
+
+  @override
+  String toString() {
+    return 'TocActivityResult(index: $index, chapterPos: $chapterPos, chapterChanged: $chapterChanged)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is TocActivityResult &&
+        other.index == index &&
+        other.chapterPos == chapterPos &&
+        other.chapterChanged == chapterChanged;
+  }
+
+  @override
+  int get hashCode => Object.hash(index, chapterPos, chapterChanged);
 }

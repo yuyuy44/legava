@@ -4,11 +4,11 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'config_tag.dart';
-import 'other_config_activity.dart';
-import 'theme_config_activity.dart';
-import 'backup_config_activity.dart';
-import 'cover_config_activity.dart';
-import 'welcome_config_activity.dart';
+import 'other_config_fragment.dart';
+import 'theme_config_fragment.dart';
+import 'backup_config_fragment.dart';
+import 'cover_config_fragment.dart';
+import 'welcome_config_fragment.dart';
 
 /// 配置页面
 class ConfigActivity extends ConsumerStatefulWidget {
@@ -52,15 +52,15 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
   Widget _buildConfigContent(String configTag) {
     switch (configTag) {
       case ConfigTag.otherConfig:
-        return const OtherConfigActivity();
+        return const OtherConfigFragment();
       case ConfigTag.themeConfig:
-        return const ThemeConfigActivity();
+        return const ThemeConfigFragment();
       case ConfigTag.backupConfig:
-        return const BackupConfigActivity();
+        return const BackupConfigFragment();
       case ConfigTag.coverConfig:
-        return const CoverConfigActivity();
+        return const CoverConfigFragment();
       case ConfigTag.welcomeConfig:
-        return const WelcomeConfigActivity();
+        return const WelcomeConfigFragment();
       default:
         return const Center(child: Text('未知的配置类型'));
     }

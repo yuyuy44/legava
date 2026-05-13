@@ -20,7 +20,6 @@ class BookSourceDebugWebSocket {
 
   /// 初始化（对应原项目 onOpen/onMessage/onClose）
   void _init() {
-    // ignore: avoid_print
     print('书源调试 WebSocket 连接建立');
 
     // 心跳机制（对应原项目 Line 26-34）
@@ -71,7 +70,6 @@ class BookSourceDebugWebSocket {
             webSocket.close(1000, '调试结束');
           }
         } catch (e) {
-          // ignore: avoid_print
           print('书源调试错误: $e');
           webSocket.add('调试错误: $e');
           webSocket.close(1000, '调试结束');
@@ -79,12 +77,10 @@ class BookSourceDebugWebSocket {
       },
       onDone: () {
         _cleanup();
-        // ignore: avoid_print
         print('书源调试连接关闭');
       },
       onError: (error) {
         _cleanup();
-        // ignore: avoid_print
         print('书源调试错误: $error');
       },
     );
@@ -132,7 +128,6 @@ class _DebugCallback implements Callback {
         }
       }
     } catch (e) {
-      // ignore: avoid_print
       print('发送调试日志失败: $e');
     }
   }

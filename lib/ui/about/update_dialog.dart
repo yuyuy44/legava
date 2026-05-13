@@ -67,20 +67,19 @@ class UpdateDialog extends StatelessWidget {
       final uri = Uri.parse(downloadUrl);
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
-        // ignore: use_build_context_synchronously
+        if (!context.mounted) return;
         Navigator.pop(context);
-        // ignore: use_build_context_synchronously
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('已在浏览器中打开下载链接')));
       } else {
-        // ignore: use_build_context_synchronously
+        if (!context.mounted) return;
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('无法打开下载链接')));
       }
     } catch (e) {
-      // ignore: use_build_context_synchronously
+      if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('下载失败: $e')));

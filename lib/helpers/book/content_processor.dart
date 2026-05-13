@@ -183,9 +183,7 @@ class ContentProcessor {
       if (!removeSameTitleCache.contains(fileName)) {
         try {
           // 第一次尝试：使用原始章节标题
-          // ignore: unused_local_variable
           final escapedName = StringUtils.escapeRegex(book.name);
-          // ignore: unused_local_variable
           var escapedTitle = StringUtils.escapeRegex(
             chapter.title,
           ).replaceAll(RegExp(r'\s+'), r'\\s*');

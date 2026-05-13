@@ -1,8 +1,6 @@
 import 'package:legado_flutter/data/entities/search_book.dart';
 
-/// 搜索适配器 - 对应原 Android 项目的 SearchAdapter.kt
-///
-/// TODO: 需要实现完整的搜索结果适配器（支持分组、加载更多等）
+/// 搜索数据适配器 - 对应原 Android 项目的 SearchAdapter.kt
 class SearchAdapter {
   final List<SearchBook> _items = [];
   final Map<String, List<SearchBook>> _groupedItems = {};

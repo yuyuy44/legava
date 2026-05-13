@@ -1,4 +1,7 @@
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/book_source.dart';
+import 'package:legado_flutter/data/entities/rule/toc_rule.dart' as toc_rule;
 
 /// 书源编辑状态
 class BookSourceEditState {
@@ -72,9 +75,9 @@ class BookSourceEditState {
 }
 
 /// 书源编辑 Notifier - 对应原 Android 项目的 BookSourceEditViewModel.kt
-///
-/// TODO: 需要实现完整的书源编辑逻辑（加载、验证、保存）
 class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
+  String? _originalUrl; // 原始 URL（用于判断是新建还是编辑）
+
   BookSourceEditViewModel() : super(const BookSourceEditState());
 
   /// 更新书源名称
@@ -142,19 +145,134 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
     state = state.copyWith(ruleBookContent: rule);
   }
 
-  /// 保存书源
-  Future<void> saveSource() async {
-    // TODO: 实现书源保存逻辑
+  /// 保存书源（对应原项目 BookSourceEditViewModel.save）
+  Future<bool> saveSource() async {
     // 1. 验证必填字段
-    // 2. 构建 BookSource 实体
-    // 3. 保存到数据库
-    print('保存书源: ${state.bookSourceName}');
+    if (state.bookSourceName.isEmpty) {
+      print('错误: 书源名称不能为空');
+      return false;
+    }
+    if (state.bookSourceUrl.isEmpty) {
+      print('错误: 书源 URL 不能为空');
+      return false;
+    }
+
+    try {
+      // 2. 构建 BookSource 实体
+      final bookSource = BookSource(
+        bookSourceName: state.bookSourceName,
+        bookSourceUrl: state.bookSourceUrl,
+        bookSourceGroup: state.bookSourceGroup,
+        enabled: state.enabled,
+        enabledExplore: state.enabledExplore,
+        searchUrl: state.searchUrl.isEmpty ? null : state.searchUrl,
+        ruleSearch: _buildSearchRule(),
+        ruleExplore: _buildExploreRule(),
+        ruleBookInfo: _buildBookInfoRule(),
+        ruleToc: _buildTocRule(),
+        ruleContent: _buildContentRule(),
+      );
+
+      // 3. 保存到数据库
+      await appDb.bookSourceDao.insert(bookSource);
+
+      print('书源保存成功: ${bookSource.bookSourceName}');
+      return true;
+    } catch (e) {
+      print('保存书源失败: $e');
+      return false;
+    }
   }
 
-  /// 加载现有书源
+  /// 构建搜索规则（公开方法，供 Activity 调用）
+  SearchRule buildSearchRule() {
+    return _buildSearchRule();
+  }
+
+  /// 构建探索规则（公开方法，供 Activity 调用）
+  ExploreRule buildExploreRule() {
+    return _buildExploreRule();
+  }
+
+  /// 构建书籍信息规则（公开方法，供 Activity 调用）
+  BookInfoRule buildBookInfoRule() {
+    return _buildBookInfoRule();
+  }
+
+  /// 构建目录规则（公开方法，供 Activity 调用）
+  toc_rule.TocRule buildTocRule() {
+    return _buildTocRule();
+  }
+
+  /// 构建正文规则（公开方法，供 Activity 调用）
+  ContentRule buildContentRule() {
+    return _buildContentRule();
+  }
+
+  /// 构建搜索规则（内部方法）
+  SearchRule _buildSearchRule() {
+    return SearchRule(
+      checkKeyWord: null,
+      bookList: state.ruleBookList.isEmpty ? null : state.ruleBookList,
+      name: state.ruleBookName.isEmpty ? null : state.ruleBookName,
+      author: state.ruleBookAuthor.isEmpty ? null : state.ruleBookAuthor,
+    );
+  }
+
+  /// 构建发现规则
+  ExploreRule _buildExploreRule() {
+    return ExploreRule();
+  }
+
+  /// 构建书籍信息规则（内部方法）
+  BookInfoRule _buildBookInfoRule() {
+    return BookInfoRule();
+  }
+
+  /// 构建目录规则（内部方法）
+  toc_rule.TocRule _buildTocRule() {
+    return toc_rule.TocRule(
+      chapterList: state.ruleTocList.isEmpty ? null : state.ruleTocList,
+    );
+  }
+
+  /// 构建正文规则（内部方法）
+  ContentRule _buildContentRule() {
+    return ContentRule(
+      content: state.ruleBookContent.isEmpty ? null : state.ruleBookContent,
+    );
+  }
+
+  /// 加载现有书源（对应原项目 initData）
   Future<void> loadSource(String bookSourceUrl) async {
-    // TODO: 从数据库加载书源数据
-    print('加载书源: $bookSourceUrl');
+    _originalUrl = bookSourceUrl;
+
+    try {
+      // 从数据库加载书源数据
+      final source = await appDb.bookSourceDao.getBookSource(bookSourceUrl);
+
+      if (source != null) {
+        state = state.copyWith(
+          bookSourceName: source.bookSourceName,
+          bookSourceUrl: source.bookSourceUrl,
+          bookSourceGroup: source.bookSourceGroup,
+          enabled: source.enabled,
+          enabledExplore: source.enabledExplore,
+          searchUrl: source.searchUrl ?? '',
+          ruleBookList: source.ruleSearch?.bookList ?? '',
+          ruleBookName: source.ruleSearch?.name ?? '',
+          ruleBookAuthor: source.ruleSearch?.author ?? '',
+          exploreUrl: '', // ExploreRule 没有 URL 字段
+          tocUrl: '', // TocRule 没有 URL 字段
+          ruleTocList: source.ruleToc?.chapterList ?? '',
+          ruleBookContent: source.ruleContent?.content ?? '',
+        );
+
+        print('加载书源成功: ${source.bookSourceName}');
+      }
+    } catch (e) {
+      print('加载书源失败: $e');
+    }
   }
 }
 

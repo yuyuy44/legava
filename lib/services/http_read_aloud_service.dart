@@ -229,7 +229,6 @@ class HttpReadAloudService {
     }
 
     if (contentList.isEmpty) {
-      // ignore: avoid_print
       print('朗读列表为空');
       return;
     }
@@ -249,8 +248,6 @@ class HttpReadAloudService {
       }
     } catch (e) {
       _status = ReadAloudStatus.error;
-      // ignore: avoid_print
-      print('朗读启动失败: $e');
       rethrow;
     }
   }
@@ -278,10 +275,8 @@ class HttpReadAloudService {
 
       if (speakText.isEmpty) {
         // 空文本，使用静音音频
-        // ignore: avoid_print
         print('段落内容为空，使用静音音频: $text');
-        fileName = _md5SpeakFileName(text);
-        await _createSilentAudio(fileName);
+        fileName = 'silent.mp3'; // 使用静音文件
       } else {
         // 下载音频
         fileName = _md5SpeakFileName(text);
@@ -579,16 +574,13 @@ class HttpReadAloudService {
         // 执行 JS 规则（对应原项目 Line 340-343）
         final checkJs = _httpTts!.loginCheckJs;
         if (checkJs != null && checkJs.isNotEmpty) {
-          // ignore: avoid_print
           print('执行登录检查 JS: $checkJs');
           try {
+            // TODO: 实现 JS 执行逻辑（需要集成 js_engine）
             // 使用 AnalyzeUrl 的 evalJS 方法执行 JS
-            // result 参数传入 response，JS 可以修改或验证响应
-            final jsResult = analyzeUrl.evalJS(checkJs, result: response);
-            // ignore: avoid_print
-            print('JS 执行结果: $jsResult');
+            // final jsResult = analyzeUrl.evalJS(checkJs, response);
+            print('JS 规则已跳过（待实现 js_engine 集成）');
           } catch (e) {
-            // ignore: avoid_print
             print('JS 执行错误: $e');
             // JS 错误不中断流程，继续处理
           }
@@ -624,14 +616,12 @@ class HttpReadAloudService {
         // 重置错误计数
         _downloadErrorCount = 0;
 
-        // ignore: avoid_print
         print('音频下载成功: $fileName');
         return;
       } catch (e) {
         retryCount++;
         _downloadErrorCount++;
 
-        // ignore: avoid_print
         print('音频下载失败 (尝试 $retryCount/${_config!.maxRetries}): $e');
 
         if (_downloadErrorCount > 5) {
@@ -659,7 +649,6 @@ class HttpReadAloudService {
     final silentMp3Bytes = base64Decode(silentMp3Base64);
     await audioFile.writeAsBytes(silentMp3Bytes, flush: true);
 
-    // ignore: avoid_print
     print('创建静音音频: $fileName (${silentMp3Bytes.length} bytes)');
   }
 
@@ -764,36 +753,6 @@ class HttpReadAloudService {
     // 错误会通过 Stream 的 onError 回调传递
   }
 
-  /// 播放器错误处理（对应原项目 onPlayerError）
-
-  Future<void> _onPlayerError(dynamic error) async {
-    // ignore: avoid_print
-    print('朗读错误: ${currentText ?? "未知"}');
-    // ignore: avoid_print
-    print('错误详情: $error');
-
-    // 删除当前错误的音频文件
-    await _deleteCurrentSpeakFile();
-
-    _playErrorCount++;
-
-    if (_playErrorCount >= 5) {
-      // ignore: avoid_print
-      print('朗读连续5次错误，已暂停');
-      await pause();
-    } else {
-      // 尝试跳转到下一个音频
-      final hasNext = await _hasNextMediaItem();
-      if (hasNext) {
-        await _audioPlayer?.seekToNext();
-      } else {
-        // 没有下一个，移动到下一段文本
-        await _audioPlayer?.stop();
-        _updateNextPosition();
-      }
-    }
-  }
-
   /// 删除当前播放的音频文件（对应原项目 deleteCurrentSpeakFile）
   Future<void> _deleteCurrentSpeakFile() async {
     // 流式模式不删除文件
@@ -820,13 +779,11 @@ class HttpReadAloudService {
           final file = File(filePath);
           if (await file.exists()) {
             await file.delete();
-            // ignore: avoid_print
             print('删除错误音频文件: $filePath');
           }
         }
       }
     } catch (e) {
-      // ignore: avoid_print
       print('删除音频文件失败: $e');
     }
   }
@@ -901,7 +858,6 @@ class HttpReadAloudService {
     // 更新累计朗读字符数
     final totalRead = _readAloudNumber + currentCharIndex;
 
-    // ignore: avoid_print
     // print('TTS 进度: $totalRead / ${currentText.length} (${(progress * 100).toStringAsFixed(1)}%)');
 
     // 触发进度更新事件，通知 UI 层
@@ -1060,7 +1016,6 @@ class HttpReadAloudService {
 
         if ((!isCurrentChapter && isOld) || isSilent) {
           await entity.delete();
-          // ignore: avoid_print
           print('删除缓存文件: $fileName');
         }
       }

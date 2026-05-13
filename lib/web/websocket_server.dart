@@ -34,7 +34,6 @@ class WebSocketServer {
       }
     });
 
-    // ignore: avoid_print
     print('WebSocket 服务器启动: port=$port');
   }
 
@@ -42,13 +41,11 @@ class WebSocketServer {
   Future<void> stop() async {
     await _server?.close();
     _server = null;
-    // ignore: avoid_print
     print('WebSocket 服务器已停止');
   }
 
   /// 处理 WebSocket 连接（对应原项目 openWebSocket Line 9-23）
   void _handleWebSocket(WebSocket webSocket, String uri) {
-    // ignore: avoid_print
     print('WebSocket 连接: $uri');
 
     switch (uri) {

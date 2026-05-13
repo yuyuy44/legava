@@ -5,7 +5,11 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/data/entities/bookmark.dart';
 import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legado_flutter/models/local_book/local_book.dart';
+import 'package:legado_flutter/models/web_book/web_book.dart';
+import 'package:file_selector/file_selector.dart';
 import 'dart:io';
+import 'dart:convert';
 
 /// 目录页状态
 class TocState {
@@ -92,7 +96,7 @@ class TocNotifier extends StateNotifier<TocState> {
     }
   }
 
-  /// 刷新目录
+  /// 刷新目录（对应原项目 upBookTocRule Line 38-53）
   Future<void> refreshToc() async {
     final book = state.book;
     if (book == null) return;
@@ -100,18 +104,52 @@ class TocNotifier extends StateNotifier<TocState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      // TODO: 实现目录刷新逻辑（本地书籍重新解析，在线书籍从书源获取）
-      // 这里暂时重新从数据库加载
-      List<BookChapter> chapterList = await _chapterDao.getChapterList(
-        book.bookUrl,
-      );
+      List<BookChapter> newChapterList;
+
+      if (book.isLocal) {
+        // 本地书籍：重新解析文件获取章节列表（对应原项目 Line 41）
+        AppLog().put('Toc: 刷新本地书籍目录 - ${book.name}');
+        newChapterList = await LocalBookUtils.getChapterList(book);
+      } else {
+        // 在线书籍：从书源获取章节列表（对应原项目 BookInfoViewModel Line 233-260）
+        AppLog().put('Toc: 刷新在线书籍目录 - ${book.name}');
+
+        // 获取书源
+        final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
+        if (bookSource == null) {
+          throw Exception('未找到书源');
+        }
+
+        // 调用 WebBook.getChapterListAwait 获取新章节列表
+        newChapterList = await WebBook.getChapterListAwait(
+          bookSource,
+          book,
+          runPreJs: false, // 目录页刷新不执行 preUpdateJs
+        );
+
+        // 更新书籍信息（书源可能会修改 bookUrl）
+        await appDb.bookDao.update(book);
+      }
+
+      // 删除旧的章节数据（对应原项目 Line 42 / BookInfoViewModel Line 250）
+      await _chapterDao.deleteByBook(book.bookUrl);
+
+      // 插入新的章节数据（对应原项目 Line 43 / BookInfoViewModel Line 251）
+      await _chapterDao.insertAll(newChapterList);
+
+      // 通知 ReadBook 章节列表已更新（对应原项目 Line 45 / BookInfoViewModel Line 252）
+      // 注意：这里不直接调用 ReadBookNotifier，因为目录页和阅读器是独立的
+      // 阅读器会在下次打开时自动加载最新的章节列表
 
       // 如果之前是倒序，保持倒序状态
       if (_isReversed) {
-        chapterList = chapterList.reversed.toList();
+        newChapterList = newChapterList.reversed.toList();
       }
 
-      state = state.copyWith(chapterList: chapterList, isLoading: false);
+      // 更新状态
+      state = state.copyWith(chapterList: newChapterList, isLoading: false);
+
+      AppLog().put('Toc: 目录刷新成功 - ${newChapterList.length} 章');
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '刷新失败: $e');
       AppLog().put('Toc: 刷新目录异常', error: e);
@@ -186,20 +224,23 @@ class TocNotifier extends StateNotifier<TocState> {
     }
   }
 
+  /// 更新书签列表（供 BookmarkFragment 使用）
+  void updateBookmarkList(List<Bookmark> bookmarks) {
+    state = state.copyWith(bookmarkList: bookmarks);
+  }
+
+  /// 更新章节列表（供 ChapterListFragment 使用）
+  void updateChapterList(List<BookChapter> chapters) {
+    state = state.copyWith(chapterList: chapters);
+  }
+
   /// 清空搜索
   void clearSearch() {
     _searchKey = null;
     loadBook(state.book?.bookUrl ?? '');
   }
 
-  /// 打开章节并返回结果（对应原项目 setResult + finish）
-  void openChapter(int index, int chapterPos) {
-    // TODO: 通过回调或路由参数返回结果给调用方
-    // 这里只是跳转到指定章节
-    state = state.copyWith(currentChapterIndex: index);
-  }
-
-  /// 导出书签（对应原项目 saveBookmark / saveBookmarkMd）
+  /// 导出书签（对应原项目 saveBookmark / saveBookmarkMd Line 83-123）
   Future<void> exportBookmarks(BuildContext context, bool asMarkdown) async {
     final book = state.book;
     if (book == null || state.bookmarkList.isEmpty) {
@@ -210,38 +251,64 @@ class TocNotifier extends StateNotifier<TocState> {
     }
 
     try {
-      // TODO: 使用 file_picker 选择保存位置
-      // 这里先保存到应用文档目录
-      final directory = Directory.systemTemp;
-      final fileName = '${book.name}_书签${asMarkdown ? '.md' : '.txt'}';
-      final file = File('${directory.path}/$fileName');
+      // 使用 file_selector 选择保存位置（对应原项目 treeUri）
+      final fileName =
+          'bookmark-${book.name} ${book.author}${asMarkdown ? '.md' : '.json'}';
 
-      final buffer = StringBuffer();
+      // 显示保存对话框
+      final outputLocation = await getSaveLocation(
+        suggestedName: fileName,
+        acceptedTypeGroups: [
+          XTypeGroup(
+            label: asMarkdown ? 'Markdown' : 'JSON',
+            extensions: [asMarkdown ? 'md' : 'json'],
+          ),
+        ],
+      );
+
+      if (outputLocation == null) {
+        // 用户取消了选择
+        return;
+      }
+
+      // 生成导出内容
+      String content;
       if (asMarkdown) {
-        buffer.writeln('# ${book.name} - 书签\n');
-      }
+        // Markdown 格式（对应原项目 saveBookmarkMd Line 101-123）
+        final buffer = StringBuffer();
+        buffer.writeln('## ${book.name} ${book.author}\n');
 
-      for (final bookmark in state.bookmarkList) {
-        if (asMarkdown) {
-          buffer.writeln('## ${bookmark.chapterName}');
-          buffer.writeln('- 章节索引: ${bookmark.chapterIndex + 1}');
-          buffer.writeln('- 阅读位置: ${bookmark.chapterPos}');
-          buffer.writeln('');
-        } else {
-          buffer.writeln('章节: ${bookmark.chapterName}');
-          buffer.writeln(
-            '位置: 第${bookmark.chapterIndex + 1}章 · 第${bookmark.chapterPos}字',
-          );
-          buffer.writeln('');
+        for (final bookmark in state.bookmarkList) {
+          buffer.writeln('#### ${bookmark.chapterName}\n');
+          buffer.writeln('###### 原文\n ${bookmark.bookText}\n');
+          buffer.writeln('###### 摘要\n ${bookmark.content}\n');
         }
+
+        content = buffer.toString();
+      } else {
+        // JSON 格式（对应原项目 saveBookmark Line 83-99）
+        // 将书签列表转换为 JSON
+        final bookmarksJson = state.bookmarkList
+            .map((bookmark) => bookmark.toJson())
+            .toList();
+
+        content = JsonEncoder.withIndent('  ').convert({
+          'bookName': book.name,
+          'bookAuthor': book.author,
+          'bookmarks': bookmarksJson,
+        });
       }
 
-      await file.writeAsString(buffer.toString());
+      // 写入文件（使用 File API）
+      final file = File(outputLocation.path);
+      await file.writeAsString(content);
 
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('已导出到: ${file.path}')));
+      ).showSnackBar(const SnackBar(content: Text('导出成功')));
+
+      AppLog().put('Toc: 导出书签成功 - $fileName');
     } catch (e) {
       AppLog().put('Toc: 导出书签失败', error: e);
       if (!context.mounted) return;

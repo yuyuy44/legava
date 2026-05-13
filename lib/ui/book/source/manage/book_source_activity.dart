@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // Clipboard
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'book_source_view_model.dart';
+import '../edit/book_source_edit_activity.dart'; // 书源编辑页面
+import 'package:legado_flutter/ui/association/import_book_source_dialog.dart'; // 导入书源对话框
+import 'package:legado_flutter/data/app_database.dart'; // appDb
+import 'group_manage_dialog.dart'; // 分组管理对话框
+import 'package:legado_flutter/models/check_source.dart'; // CheckSource
+import 'package:legado_flutter/services/check_source_service.dart'; // CheckSourceService
+import '../debug/book_source_debug_activity.dart'; // 书源调试页面
+import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart'; // 文本对话框
+import 'book_source_adapter.dart'; // BookSourceItem
 
 /// 书源管理界面 - 对应原 Android 项目的 BookSourceActivity.kt
-///
-/// TODO: 需要实现完整的书源管理功能
-/// 包括：书源列表、排序、筛选、导入、导出、调试等
 class BookSourceManageScreen extends ConsumerWidget {
   const BookSourceManageScreen({super.key});
 
@@ -15,20 +22,87 @@ class BookSourceManageScreen extends ConsumerWidget {
     final state = ref.watch(bookSourceManageProvider);
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: _buildAppBar(context, state, notifier, ref),
+      body: _buildBody(context, state, notifier),
+      floatingActionButton: state.isMultiSelectMode
+          ? null
+          : FloatingActionButton(
+              onPressed: () {
+                // 跳转到书源编辑页面（添加模式）
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const BookSourceEditActivity(),
+                  ),
+                );
+              },
+              child: const Icon(Icons.add),
+            ),
+    );
+  }
+
+  /// 构建 AppBar（支持多选模式）
+  PreferredSizeWidget _buildAppBar(
+    BuildContext context,
+    BookSourceManageState state,
+    BookSourceManageNotifier notifier,
+    WidgetRef ref,
+  ) {
+    if (state.isMultiSelectMode) {
+      // 多选模式 AppBar
+      return AppBar(
+        title: Text('已选择 ${state.selectedSources.length} 项'),
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          onPressed: () {
+            notifier.exitMultiSelectMode();
+          },
+        ),
+        actions: [
+          // 全选/取消全选
+          IconButton(
+            icon: Icon(
+              state.selectedSources.length == state.sources.length
+                  ? Icons.deselect
+                  : Icons.select_all,
+            ),
+            onPressed: () {
+              notifier.selectAllSources();
+            },
+          ),
+          // 批量操作菜单
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              _handleBatchAction(context, value, notifier, state);
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'enable', child: Text('启用')),
+              const PopupMenuItem(value: 'disable', child: Text('禁用')),
+              const PopupMenuItem(value: 'top', child: Text('置顶')),
+              const PopupMenuItem(value: 'bottom', child: Text('置底')),
+              const PopupMenuItem(value: 'group', child: Text('分组')),
+              const PopupMenuItem(value: 'delete', child: Text('删除')),
+            ],
+          ),
+        ],
+      );
+    } else {
+      // 正常模式 AppBar
+      return AppBar(
         title: const Text('书源管理'),
         actions: [
           // 搜索按钮
           IconButton(
             icon: const Icon(Icons.search),
             onPressed: () {
-              // TODO: 显示搜索对话框
+              // 显示搜索对话框
+              _showSearchDialog(context, ref);
             },
           ),
           // 更多操作菜单
           PopupMenuButton<String>(
             onSelected: (value) {
-              _handleMenuAction(context, value, notifier);
+              _handleMenuAction(context, value, ref);
             },
             itemBuilder: (context) => [
               const PopupMenuItem(value: 'import', child: Text('导入书源')),
@@ -39,15 +113,8 @@ class BookSourceManageScreen extends ConsumerWidget {
             ],
           ),
         ],
-      ),
-      body: _buildBody(context, state, notifier),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          // TODO: 添加新书源
-        },
-        child: const Icon(Icons.add),
-      ),
-    );
+      );
+    }
   }
 
   /// 构建主体内容
@@ -71,7 +138,8 @@ class BookSourceManageScreen extends ConsumerWidget {
             const SizedBox(height: 8),
             TextButton.icon(
               onPressed: () {
-                // TODO: 导入书源
+                // 显示导入对话框
+                _showImportDialog(context);
               },
               icon: const Icon(Icons.download),
               label: const Text('导入书源'),
@@ -85,59 +153,105 @@ class BookSourceManageScreen extends ConsumerWidget {
       itemCount: state.sources.length,
       itemBuilder: (context, index) {
         final source = state.sources[index];
-        return ListTile(
-          leading: CircleAvatar(child: Text(source.bookSourceName[0])),
-          title: Text(source.bookSourceName),
-          subtitle: Text(source.bookSourceUrl),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 启用状态开关
-              Switch(
-                value: source.enabled,
-                onChanged: (value) {
-                  // TODO: 实现启用/禁用功能
-                  // notifier.enableSources(value, [source]);
-                },
-              ),
-              // 更多操作
-              IconButton(
-                icon: const Icon(Icons.more_vert),
-                onPressed: () {
-                  _showSourceActions(context, source, notifier);
-                },
-              ),
-            ],
-          ),
+
+        // 实现 isItemHeader 逻辑（对应原项目 Line 300-305）
+        bool isHeader = false;
+        if (state.showSourceHost) {
+          if (index == 0) {
+            isHeader = true;
+          } else {
+            final lastHost = _getSourceHost(
+              state.sources[index - 1].bookSourceUrl,
+            );
+            final curHost = _getSourceHost(source.bookSourceUrl);
+            isHeader = lastHost != curHost;
+          }
+        }
+
+        return BookSourceItem(
+          source: source,
+          isSelected: state.selectedSources.contains(source),
+          showSourceHost: state.showSourceHost,
+          isHeader: isHeader,
+          onEnabledChanged: (value) {
+            notifier.enableSources(value, [source]);
+          },
           onTap: () {
-            // TODO: 编辑书源
+            if (state.isMultiSelectMode) {
+              // 多选模式下，点击切换选择状态
+              notifier.toggleSourceSelection(source);
+            } else {
+              // 正常模式下，跳转到书源编辑页面
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => BookSourceEditActivity(
+                    bookSourceUrl: source.bookSourceUrl,
+                  ),
+                ),
+              );
+            }
+          },
+          onLongPress: () {
+            // 长按进入多选模式（对应原项目 DragSelectTouchHelper）
+            if (!state.isMultiSelectMode) {
+              notifier.enterMultiSelectMode(source);
+            }
+          },
+          onEdit: () {
+            // 跳转到书源编辑页面
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) =>
+                    BookSourceEditActivity(bookSourceUrl: source.bookSourceUrl),
+              ),
+            );
+          },
+          onMoreActions: () {
+            _showSourceActions(context, source, notifier);
           },
         );
       },
     );
   }
 
+  /// 获取书源主机名
+  String _getSourceHost(String url) {
+    try {
+      final uri = Uri.parse(url);
+      return uri.host;
+    } catch (e) {
+      return url;
+    }
+  }
+
   /// 处理菜单操作
-  void _handleMenuAction(
+  Future<void> _handleMenuAction(
     BuildContext context,
     String action,
-    BookSourceManageNotifier notifier,
-  ) {
+    WidgetRef ref,
+  ) async {
     switch (action) {
       case 'import':
-        // TODO: 导入书源
+        // 显示导入对话框（从剪贴板或 URL）
+        _showImportDialog(context);
         break;
       case 'export':
-        // TODO: 导出书源
+        // 导出所有书源到剪贴板
+        await _exportSources(context, ref);
         break;
       case 'sort':
-        // TODO: 显示排序对话框
+        // 显示排序对话框
+        await _showSortDialog(context, ref);
         break;
       case 'group':
-        // TODO: 显示分组管理对话框
+        // 显示分组管理对话框
+        await _showGroupManageDialog(context, ref);
         break;
       case 'check':
-        // TODO: 校验书源
+        // 显示校验书源对话框
+        await _showCheckSourceDialog(context, ref);
         break;
     }
   }
@@ -159,7 +273,15 @@ class BookSourceManageScreen extends ConsumerWidget {
               title: const Text('编辑'),
               onTap: () {
                 Navigator.pop(context);
-                // TODO: 编辑书源
+                // 跳转到书源编辑页面（编辑模式）
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => BookSourceEditActivity(
+                      bookSourceUrl: source.bookSourceUrl,
+                    ),
+                  ),
+                );
               },
             ),
             ListTile(
@@ -167,20 +289,574 @@ class BookSourceManageScreen extends ConsumerWidget {
               title: const Text('调试'),
               onTap: () {
                 Navigator.pop(context);
-                // TODO: 调试书源
+                // 跳转到书源调试页面（对应原项目 BookSourceDebugActivity）
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => BookSourceDebugScreen(
+                      bookSourceUrl: source.bookSourceUrl,
+                    ),
+                  ),
+                );
               },
             ),
             ListTile(
               leading: const Icon(Icons.delete),
               title: const Text('删除'),
-              onTap: () {
+              onTap: () async {
                 Navigator.pop(context);
-                // TODO: 删除书源
+                // 显示确认对话框
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('确认删除'),
+                    content: Text('确定要删除书源「${source.bookSourceName}」吗？'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('取消'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text(
+                          '删除',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+
+                if (confirmed == true && context.mounted) {
+                  // 调用 ViewModel 删除方法
+                  await notifier.deleteSources([source]);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(const SnackBar(content: Text('已删除')));
+                  }
+                }
               },
             ),
           ],
         ),
       ),
     );
+  }
+
+  /// 显示导入书源对话框（对应原项目 showImportDialog Line 587-615）
+  Future<void> _showImportDialog(BuildContext context) async {
+    // 从剪贴板获取内容
+    final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
+    if (!context.mounted) return;
+    final clipboardText = clipboardData?.text ?? '';
+
+    // 显示输入对话框
+    final controller = TextEditingController(text: clipboardText);
+
+    final url = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('导入书源'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: '输入书源 URL 或 JSON',
+            border: OutlineInputBorder(),
+          ),
+          maxLines: 3,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, null),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('导入'),
+          ),
+        ],
+      ),
+    );
+
+    if (url != null && url.isNotEmpty && context.mounted) {
+      // 显示导入对话框
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => ImportBookSourceDialog(source: url),
+      );
+    }
+  }
+
+  /// 显示搜索对话框（对应原项目 initSearchView + onQueryTextChange）
+  Future<void> _showSearchDialog(BuildContext context, WidgetRef ref) async {
+    final notifier = ref.read(bookSourceManageProvider.notifier);
+    final currentState = ref.read(bookSourceManageProvider);
+
+    final controller = TextEditingController(text: currentState.searchKey);
+
+    final searchKey = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('搜索书源'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: '输入书名、作者、分组或 URL',
+            border: OutlineInputBorder(),
+            prefixIcon: Icon(Icons.search),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, ''), // 清空搜索
+            child: const Text('清空'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, null), // 取消
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, controller.text), // 确认搜索
+            child: const Text('搜索'),
+          ),
+        ],
+      ),
+    );
+
+    if (searchKey != null && context.mounted) {
+      // 调用 ViewModel 的搜索方法
+      await notifier.setSearchKey(searchKey);
+    }
+  }
+
+  /// 显示分组管理对话框（对应原项目 GroupManageDialog Line 32-138）
+  Future<void> _showGroupManageDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final notifier = ref.read(bookSourceManageProvider.notifier);
+
+    // 获取所有分组（从数据库查询）
+    final groups = await appDb.bookSourceDao.allGroups();
+
+    if (!context.mounted) return;
+
+    // 显示分组管理对话框
+    await showDialog(
+      context: context,
+      builder: (context) => GroupManageDialog(
+        groups: groups,
+        onAddGroup: (groupName) async {
+          await notifier.addGroup(groupName);
+        },
+        onDeleteGroup: (groupName) async {
+          await notifier.delGroup(groupName);
+        },
+        onRenameGroup: (oldName, newName) async {
+          await notifier.upGroup(oldName, newName);
+        },
+      ),
+    );
+  }
+
+  /// 导出书源到剪贴板（对应原项目 saveToFile + share）
+  Future<void> _exportSources(BuildContext context, WidgetRef ref) async {
+    try {
+      // 获取所有书源
+      final state = ref.read(bookSourceManageProvider);
+      if (state.sources.isEmpty) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('没有可导出的书源')));
+        return;
+      }
+
+      // 获取完整的书源信息（需要查询数据库）
+      final allSources = await appDb.bookSourceDao.getAll();
+
+      // 导出为 JSON
+      final notifier = ref.read(bookSourceManageProvider.notifier);
+      final jsonString = await notifier.exportToFile(allSources);
+
+      if (jsonString == null || !context.mounted) return;
+
+      // 复制到剪贴板
+      await Clipboard.setData(ClipboardData(text: jsonString));
+
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('已导出 ${allSources.length} 个书源到剪贴板'),
+          action: SnackBarAction(
+            label: '查看',
+            onPressed: () {
+              // 显示 JSON 预览对话框（使用 TextDialog）
+              showDialog(
+                context: context,
+                builder: (context) => TextDialog(
+                  title: 'JSON 预览',
+                  content: jsonString,
+                  mode: TextDialogMode.text,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
+    }
+  }
+
+  /// 显示排序对话框（对应原项目 Line 185-231）
+  Future<void> _showSortDialog(BuildContext context, WidgetRef ref) async {
+    final notifier = ref.read(bookSourceManageProvider.notifier);
+    final currentState = ref.read(bookSourceManageProvider);
+
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('排序方式'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 排序方向切换
+            SwitchListTile(
+              title: const Text('降序排列'),
+              value: !currentState.sortAscending,
+              onChanged: (value) async {
+                Navigator.pop(context);
+                await notifier.toggleSortAscending();
+              },
+            ),
+            const Divider(),
+            // 排序方式列表
+            RadioGroup<BookSourceSort>(
+              groupValue: currentState.sortType,
+              onChanged: (value) {
+                if (value != null) {
+                  Navigator.pop(context);
+                  notifier.setSortType(value);
+                }
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: BookSourceSort.values.map((sortType) {
+                  String label;
+                  switch (sortType) {
+                    case BookSourceSort.defaultSort:
+                      label = '手动排序';
+                      break;
+                    case BookSourceSort.name:
+                      label = '名称';
+                      break;
+                    case BookSourceSort.url:
+                      label = 'URL';
+                      break;
+                    case BookSourceSort.weight:
+                      label = '权重（自动）';
+                      break;
+                    case BookSourceSort.update:
+                      label = '更新时间';
+                      break;
+                    case BookSourceSort.enable:
+                      label = '启用状态';
+                      break;
+                    case BookSourceSort.respond:
+                      label = '响应时间';
+                      break;
+                  }
+
+                  return ListTile(
+                    title: Text(label),
+                    leading: Radio<BookSourceSort>(value: sortType),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示校验书源对话框（对应原项目 checkSource Line 499-528）
+  Future<void> _showCheckSourceDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final notifier = ref.read(bookSourceManageProvider.notifier);
+    final currentState = ref.read(bookSourceManageProvider);
+
+    // 1. 获取选中的书源
+    final selectedSources = currentState.selectedSources;
+    if (selectedSources.isEmpty) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('请先选择要校验的书源')));
+      return;
+    }
+
+    // 2. 显示输入对话框获取校验关键词（对应原项目 Line 500-523）
+    final controller = TextEditingController(text: CheckSource.keyword);
+
+    final keyword = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('校验书源'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: '输入搜索关键词',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, null),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              // 保存关键词配置
+              CheckSource.keyword = controller.text;
+              CheckSource.putConfig();
+              Navigator.pop(context, controller.text);
+            },
+            child: const Text('开始校验'),
+          ),
+        ],
+      ),
+    );
+
+    if (keyword == null || !context.mounted) return;
+
+    // 3. 设置回调监听进度
+    CheckSourceService.onProgress = (message, current, total) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            duration: const Duration(seconds: 1),
+          ),
+        );
+      }
+    };
+
+    CheckSourceService.onComplete = () async {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('校验完成')));
+        // 重新加载书源列表以显示校验结果
+        await notifier.reloadSources();
+      }
+    };
+
+    // 4. 启动校验服务（对应原项目 Line 514）
+    checkSourceService.start(selectedSources);
+
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('开始校验 ${selectedSources.length} 个书源'),
+        action: SnackBarAction(
+          label: '停止',
+          onPressed: () {
+            checkSourceService.stop();
+          },
+        ),
+      ),
+    );
+  }
+
+  /// 处理批量操作（对应原项目 selectActionBar 的批量操作）
+  Future<void> _handleBatchAction(
+    BuildContext context,
+    String action,
+    BookSourceManageNotifier notifier,
+    BookSourceManageState state,
+  ) async {
+    final selectedSources = state.selectedSources;
+    if (selectedSources.isEmpty) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('请先选择书源')));
+      return;
+    }
+
+    switch (action) {
+      case 'enable':
+        // 批量启用
+        await notifier.enableSources(true, selectedSources);
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('已启用 ${selectedSources.length} 个书源')),
+        );
+        break;
+      case 'disable':
+        // 批量禁用
+        await notifier.enableSources(false, selectedSources);
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('已禁用 ${selectedSources.length} 个书源')),
+        );
+        break;
+      case 'top':
+        // 批量置顶
+        await notifier.topSource(selectedSources);
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('已置顶 ${selectedSources.length} 个书源')),
+        );
+        break;
+      case 'bottom':
+        // 批量置底
+        await notifier.bottomSource(selectedSources);
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('已置底 ${selectedSources.length} 个书源')),
+        );
+        break;
+      case 'group':
+        // 批量分组（显示分组输入对话框）
+        await _showBatchGroupDialog(context, notifier, state);
+        break;
+      case 'delete':
+        // 批量删除（带确认对话框）
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('确认删除'),
+            content: Text('确定要删除选中的 ${selectedSources.length} 个书源吗？'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('取消'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('删除', style: TextStyle(color: Colors.red)),
+              ),
+            ],
+          ),
+        );
+
+        if (confirmed == true && context.mounted) {
+          await notifier.deleteSources(selectedSources);
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('已删除 ${selectedSources.length} 个书源')),
+          );
+          // 退出多选模式
+          notifier.exitMultiSelectMode();
+        }
+        break;
+    }
+  }
+
+  /// 显示批量分组对话框（对应原项目 selectionAddToGroups/selectionRemoveFromGroups）
+  Future<void> _showBatchGroupDialog(
+    BuildContext context,
+    BookSourceManageNotifier notifier,
+    BookSourceManageState state,
+  ) async {
+    final selectedSources = state.selectedSources;
+    if (selectedSources.isEmpty) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('请先选择书源')));
+      return;
+    }
+
+    final controller = TextEditingController();
+
+    // 显示添加/移除分组的选项
+    final action = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('批量分组'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.add),
+              title: const Text('添加到分组'),
+              onTap: () => Navigator.pop(context, 'add'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.remove),
+              title: const Text('从分组移除'),
+              onTap: () => Navigator.pop(context, 'remove'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, null),
+            child: const Text('取消'),
+          ),
+        ],
+      ),
+    );
+
+    if (action == null || !context.mounted) return;
+
+    // 显示分组名称输入对话框
+    final groupName = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(action == 'add' ? '添加到分组' : '从分组移除'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: '输入分组名称（多个分组用逗号分隔）',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, null),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+
+    if (groupName == null || groupName.isEmpty || !context.mounted) return;
+
+    // 执行批量分组操作
+    if (action == 'add') {
+      await notifier.addToGroups(selectedSources, groupName);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('已将选中书源添加到分组 "$groupName"')));
+    } else {
+      await notifier.removeFromGroups(selectedSources, groupName);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('已将选中书源从分组 "$groupName" 移除')));
+    }
   }
 }

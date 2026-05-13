@@ -1,0 +1,342 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'toc_view_model.dart';
+import 'bookmark_adapter.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/bookmark.dart';
+
+/// 书签片段 - 对应原 Android 项目的 BookmarkFragment.kt
+class BookmarkFragment extends ConsumerStatefulWidget {
+  final int durChapterIndex;
+
+  const BookmarkFragment({super.key, required this.durChapterIndex});
+
+  @override
+  ConsumerState<BookmarkFragment> createState() => _BookmarkFragmentState();
+}
+
+class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
+  final _scrollController = ScrollController();
+  String? _searchKey; // 搜索关键词
+
+  @override
+  void initState() {
+    super.initState();
+    // 初始加载书签列表
+    _loadBookmarks();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// 加载书签列表（对应原项目 upBookmark Line 57-79）
+  Future<void> _loadBookmarks() async {
+    final state = ref.read(tocViewModelProvider);
+    final book = state.book;
+    if (book == null) return;
+
+    try {
+      List<Bookmark> bookmarks;
+      if (_searchKey == null || _searchKey!.isEmpty) {
+        // 获取所有书签
+        bookmarks = await appDb.bookmarkDao.getByBook(book.name, book.author);
+      } else {
+        // 搜索书签
+        bookmarks = await appDb.bookmarkDao.search(
+          book.name,
+          book.author,
+          _searchKey!,
+        );
+      }
+
+      if (!mounted) return;
+
+      // 更新 ViewModel 中的书签列表
+      ref.read(tocViewModelProvider.notifier).updateBookmarkList(bookmarks);
+
+      // 滚动到当前章节附近的书签（对应原项目 Line 67-76）
+      _scrollToCurrentChapter(bookmarks);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('加载书签失败: $e')));
+    }
+  }
+
+  /// 滚动到当前章节附近的书签
+  void _scrollToCurrentChapter(List<Bookmark> bookmarks) {
+    if (bookmarks.isEmpty) return;
+
+    int scrollPos = 0;
+    for (int i = 0; i < bookmarks.length; i++) {
+      if (bookmarks[i].chapterIndex >= widget.durChapterIndex) {
+        break;
+      }
+      scrollPos = i;
+    }
+
+    // 延迟滚动，确保列表已渲染
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients && scrollPos < bookmarks.length) {
+        _scrollController.animateTo(
+          scrollPos * 80.0, // 估算每项高度
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  /// 显示搜索对话框
+  Future<void> _showSearchDialog() async {
+    final controller = TextEditingController(text: _searchKey);
+
+    final searchKey = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('搜索书签'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: '输入搜索关键词',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, null),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('搜索'),
+          ),
+        ],
+      ),
+    );
+
+    if (searchKey != null && mounted) {
+      setState(() {
+        _searchKey = searchKey.isEmpty ? null : searchKey;
+      });
+      await _loadBookmarks();
+    }
+  }
+
+  /// 显示编辑/删除对话框（对应原项目 BookmarkDialog Line 20-79）
+  Future<void> _showEditDialog(Bookmark bookmark) async {
+    final bookTextController = TextEditingController(text: bookmark.bookText);
+    final contentController = TextEditingController(text: bookmark.content);
+
+    await showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        child: SizedBox(
+          width: double.maxFinite,
+          height: MediaQuery.of(context).size.height * 0.8,
+          child: Column(
+            children: [
+              // 标题栏
+              AppBar(
+                title: const Text('编辑书签'),
+                automaticallyImplyLeading: false,
+                actions: [
+                  IconButton(
+                    icon: const Icon(Icons.save),
+                    onPressed: () async {
+                      // 保存书签
+                      final updatedBookmark = bookmark.copyWith(
+                        bookText: bookTextController.text,
+                        content: contentController.text,
+                      );
+
+                      try {
+                        await appDb.bookmarkDao.insert(updatedBookmark);
+                        if (!context.mounted) return;
+                        Navigator.pop(context);
+                        // 重新加载列表
+                        await _loadBookmarks();
+                      } catch (e) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(
+                          context,
+                        ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+                      }
+                    },
+                  ),
+                ],
+              ),
+              // 表单内容
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 章节名称（只读）
+                      Text(
+                        bookmark.chapterName,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 16),
+                      // 书签文本
+                      TextField(
+                        controller: bookTextController,
+                        decoration: const InputDecoration(
+                          labelText: '书签文本',
+                          border: OutlineInputBorder(),
+                        ),
+                        maxLines: 3,
+                      ),
+                      const SizedBox(height: 16),
+                      // 书签内容
+                      TextField(
+                        controller: contentController,
+                        decoration: const InputDecoration(
+                          labelText: '书签内容',
+                          border: OutlineInputBorder(),
+                        ),
+                        maxLines: 5,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              // 底部按钮
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // 删除按钮
+                    ElevatedButton.icon(
+                      onPressed: () async {
+                        try {
+                          await appDb.bookmarkDao.delete(bookmark);
+                          if (!context.mounted) return;
+                          Navigator.pop(context);
+                          // 重新加载列表
+                          await _loadBookmarks();
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text('删除失败: $e')));
+                        }
+                      },
+                      icon: const Icon(Icons.delete),
+                      label: const Text('删除'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                    // 取消按钮
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('取消'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(tocViewModelProvider);
+    final bookmarks = state.bookmarkList;
+
+    if (bookmarks.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.bookmark_border, size: 64, color: Colors.grey),
+            const SizedBox(height: 16),
+            Text('暂无书签', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            // 搜索按钮
+            TextButton.icon(
+              onPressed: _showSearchDialog,
+              icon: const Icon(Icons.search),
+              label: const Text('搜索书签'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        // 搜索栏
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  decoration: InputDecoration(
+                    hintText: '搜索书签',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _searchKey != null
+                        ? IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              setState(() {
+                                _searchKey = null;
+                              });
+                              _loadBookmarks();
+                            },
+                          )
+                        : null,
+                    border: const OutlineInputBorder(),
+                  ),
+                  onChanged: (value) {
+                    setState(() {
+                      _searchKey = value.isEmpty ? null : value;
+                    });
+                    _loadBookmarks();
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        // 书签列表
+        Expanded(
+          child: ListView.builder(
+            controller: _scrollController,
+            itemCount: bookmarks.length,
+            itemBuilder: (context, index) {
+              final bookmark = bookmarks[index];
+              return BookmarkAdapter(
+                bookmark: bookmark,
+                onTap: () {
+                  // 跳转到书签位置（对应原项目 onClick Line 82-90）
+                  Navigator.pop(context, {
+                    'index': bookmark.chapterIndex,
+                    'chapterPos': bookmark.chapterPos,
+                  });
+                },
+                onLongPress: () {
+                  // 显示编辑/删除菜单（对应原项目 onLongClick Line 92-94）
+                  _showEditDialog(bookmark);
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}

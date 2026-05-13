@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 /// 书源调试日志项 - 对应原 Android 项目的 BookSourceDebugAdapter.kt
 ///
-/// TODO: 需要实现调试日志列表项（支持文本选择、复制等）
+/// 使用 SelectableText 实现日志显示，支持：
+/// - 文本选择
+/// - 长按复制
+/// - 等宽字体显示（便于查看代码和 URL）
 class BookSourceDebugLogAdapter extends StatelessWidget {
   final String log;
 

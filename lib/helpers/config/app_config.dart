@@ -162,6 +162,53 @@ class AppConfig {
   set useDefaultCover(bool value) =>
       prefs.setBool(PreferKey.useDefaultCover, value);
 
+  /// 仅在 WiFi 下加载封面（对应原项目 AppConfig.loadCoverOnlyWifi）
+  bool get loadCoverOnlyWifi =>
+      prefs.getBool(PreferKey.loadCoverOnlyWifi) ?? false;
+  set loadCoverOnlyWifi(bool value) =>
+      prefs.setBool(PreferKey.loadCoverOnlyWifi, value);
+
+  /// 日间模式默认封面路径（对应原项目 AppConfig.defaultCover）
+  String? get defaultCover => prefs.getString(PreferKey.defaultCover);
+  set defaultCover(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.defaultCover);
+    } else {
+      prefs.setString(PreferKey.defaultCover, value);
+    }
+  }
+
+  /// 夜间模式默认封面路径（对应原项目 AppConfig.defaultCoverDark）
+  String? get defaultCoverDark => prefs.getString(PreferKey.defaultCoverDark);
+  set defaultCoverDark(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.defaultCoverDark);
+    } else {
+      prefs.setString(PreferKey.defaultCoverDark, value);
+    }
+  }
+
+  /// 日间模式显示书名（对应原项目 AppConfig.coverShowName）
+  bool get coverShowName => prefs.getBool(PreferKey.coverShowName) ?? true;
+  set coverShowName(bool value) =>
+      prefs.setBool(PreferKey.coverShowName, value);
+
+  /// 日间模式显示作者（对应原项目 AppConfig.coverShowAuthor）
+  bool get coverShowAuthor => prefs.getBool(PreferKey.coverShowAuthor) ?? true;
+  set coverShowAuthor(bool value) =>
+      prefs.setBool(PreferKey.coverShowAuthor, value);
+
+  /// 夜间模式显示书名（对应原项目 AppConfig.coverShowNameN）
+  bool get coverShowNameN => prefs.getBool(PreferKey.coverShowNameN) ?? true;
+  set coverShowNameN(bool value) =>
+      prefs.setBool(PreferKey.coverShowNameN, value);
+
+  /// 夜间模式显示作者（对应原项目 AppConfig.coverShowAuthorN）
+  bool get coverShowAuthorN =>
+      prefs.getBool(PreferKey.coverShowAuthorN) ?? true;
+  set coverShowAuthorN(bool value) =>
+      prefs.setBool(PreferKey.coverShowAuthorN, value);
+
   /// 是否优化渲染
   bool get optimizeRender => prefs.getBool(PreferKey.optimizeRender) ?? false;
   set optimizeRender(bool value) =>
@@ -273,6 +320,34 @@ class AppConfig {
       prefs.getBool(PreferKey.syncBookProgress) ?? true;
   set syncBookProgress(bool value) =>
       prefs.setBool(PreferKey.syncBookProgress, value);
+
+  /// WebDAV 子目录（对应原项目 AppConfig.webDavDir）
+  String? get webDavDir => prefs.getString(PreferKey.webDavDir);
+  set webDavDir(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.webDavDir);
+    } else {
+      prefs.setString(PreferKey.webDavDir, value);
+    }
+  }
+
+  /// 增强同步（对应原项目 AppConfig.syncBookProgressPlus）
+  bool get syncBookProgressPlus =>
+      prefs.getBool(PreferKey.syncBookProgressPlus) ?? false;
+  set syncBookProgressPlus(bool value) =>
+      prefs.setBool(PreferKey.syncBookProgressPlus, value);
+
+  /// 仅保留最新备份（对应原项目 AppConfig.onlyLatestBackup）
+  bool get onlyLatestBackup =>
+      prefs.getBool(PreferKey.onlyLatestBackup) ?? true;
+  set onlyLatestBackup(bool value) =>
+      prefs.setBool(PreferKey.onlyLatestBackup, value);
+
+  /// 自动检查新备份（对应原项目 AppConfig.autoCheckNewBackup）
+  bool get autoCheckNewBackup =>
+      prefs.getBool(PreferKey.autoCheckNewBackup) ?? true;
+  set autoCheckNewBackup(bool value) =>
+      prefs.setBool(PreferKey.autoCheckNewBackup, value);
 
   // ==================== 替换规则相关 ====================
 

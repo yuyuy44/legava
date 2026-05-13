@@ -78,9 +78,7 @@ class CacheTask {
     this.isStopped = false,
     this.waitingRetry = false,
     this.isLoading = false,
-    // ignore: prefer_collection_literals
   }) : waitDownloadSet = waitDownloadSet ?? LinkedHashSet(),
-       // ignore: prefer_collection_literals
        onDownloadSet = onDownloadSet ?? LinkedHashSet();
 
   /// 获取等待下载的数量（对应原项目 waitCount）
@@ -194,7 +192,6 @@ class CacheBookState {
   }) : cacheBookMap = cacheBookMap ?? {},
        isRunning = isRunning ?? false,
        maxConcurrent = maxConcurrent ?? 3,
-       // ignore: prefer_collection_literals
        successDownloadSet = successDownloadSet ?? LinkedHashSet(),
        errorDownloadMap = errorDownloadMap ?? {};
 

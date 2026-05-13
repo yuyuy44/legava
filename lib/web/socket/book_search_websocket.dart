@@ -31,7 +31,6 @@ class BookSearchWebSocket {
   }
 
   void _init() {
-    // ignore: avoid_print
     print('书籍搜索 WebSocket 连接建立');
 
     _heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
@@ -72,12 +71,10 @@ class BookSearchWebSocket {
       },
       onDone: () {
         _cleanup();
-        // ignore: avoid_print
         print('书籍搜索连接关闭');
       },
       onError: (error) {
         _cleanup();
-        // ignore: avoid_print
         print('书籍搜索错误: $error');
       },
     );

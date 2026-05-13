@@ -48,6 +48,51 @@ class BookHelp {
   /// 正在下载的图片Map（防止重复下载）
   static final Map<String, Completer<void>> _downloadingImages = {};
 
+  // ==================== 缓存清理 ====================
+
+  /// 清除所有缓存（对应原项目 BookHelp.clearCache Line 65-69）
+  static Future<void> clearCache() async {
+    try {
+      final appDocDir = await getApplicationDocumentsDirectory();
+      final cacheDir = Directory(
+        path.join(appDocDir.path, 'legado', cacheFolderName),
+      );
+
+      if (await cacheDir.exists()) {
+        await cacheDir.delete(recursive: true);
+        print('BookHelp.clearCache - 缓存已清除');
+      } else {
+        print('BookHelp.clearCache - 缓存目录不存在');
+      }
+    } catch (e) {
+      print('BookHelp.clearCache - 清除缓存失败: $e');
+    }
+  }
+
+  /// 清除指定书籍的缓存（对应原项目 BookHelp.clearCache(book) Line 71-74）
+  static Future<void> clearBookCache(Book book) async {
+    try {
+      final appDocDir = await getApplicationDocumentsDirectory();
+      final bookCacheDir = Directory(
+        path.join(
+          appDocDir.path,
+          'legado',
+          cacheFolderName,
+          _getBookFolderName(book),
+        ),
+      );
+
+      if (await bookCacheDir.exists()) {
+        await bookCacheDir.delete(recursive: true);
+        print('BookHelp.clearBookCache - 书籍缓存已清除: ${book.name}');
+      } else {
+        print('BookHelp.clearBookCache - 书籍缓存目录不存在: ${book.name}');
+      }
+    } catch (e) {
+      print('BookHelp.clearBookCache - 清除书籍缓存失败: $e');
+    }
+  }
+
   // ==================== 内容保存 ====================
 
   /// 保存章节内容（对应原项目 saveContent）
@@ -127,23 +172,6 @@ class BookHelp {
   }
 
   // ==================== 缓存管理 ====================
-
-  /// 清除所有缓存（对应原项目 clearCache()）
-  static Future<void> clearCache() async {
-    try {
-      final appDocDir = await getApplicationDocumentsDirectory();
-      final cacheDir = Directory(
-        path.join(appDocDir.path, 'legado', cacheFolderName),
-      );
-
-      if (await cacheDir.exists()) {
-        await cacheDir.delete(recursive: true);
-        print('缓存已清除');
-      }
-    } catch (e) {
-      print('清除缓存失败: $e');
-    }
-  }
 
   /// 清除指定书籍的缓存（对应原项目 clearCache(book: Book)）
   ///

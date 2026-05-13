@@ -28,7 +28,6 @@ class GlobalDataStore {
   GlobalDataStore._internal();
 
   /// 标签（对齐原项目命名风格）
-  // ignore: constant_identifier_names
   static const String TAG = 'GlobalDataStore';
 
   /// 数据存储 Map
