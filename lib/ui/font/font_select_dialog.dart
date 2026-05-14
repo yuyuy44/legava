@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/res/values/app_strings.dart';
 import 'font_adapter.dart';
@@ -121,8 +122,8 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
   /// 获取本地字体（应用内部字体目录）
   Future<List<FontItem>> _getLocalFonts() async {
     try {
-      // TODO: 获取应用外部文件目录下的 font 子目录
-      // 对应原项目: FileUtils.getPath(requireContext().externalFiles, "font")
+      // 获取应用外部文件目录下的 font 子目录（对应原项目 Line 136）
+      // FileUtils.getPath(requireContext().externalFiles, "font")
       final externalDir = await getExternalStorageDirectory();
       if (externalDir == null) return [];
 
@@ -175,31 +176,33 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
     return items;
   }
 
-  /// 打开文件夹选择器
+  /// 打开文件夹选择器（对应原项目 Line 126-133）
   Future<void> _openFolder() async {
-    // TODO: 实现文件夹选择器
-    // 原项目使用 HandleFileContract 选择文件夹
-    // Flutter 可以使用 file_selector 或 file_picker 插件
+    try {
+      // 使用 file_selector 的 getDirectoryPath 选择文件夹
+      // 对应原项目 HandleFileContract.DIR
+      final String? selectedPath = await getDirectoryPath();
 
-    final defaultPath = 'SD${Platform.pathSeparator}Fonts';
+      if (!mounted) return;
 
-    print('TODO: 实现文件夹选择器，默认路径: $defaultPath');
+      if (selectedPath != null) {
+        // 保存选择的字体文件夹路径（对应原项目 Line 56, 67）
+        AppConfig.instance.fontFolder = selectedPath;
 
-    // 模拟选择文件夹
-    // 未来集成 file_selector 插件后替换为：
-    // final result = await FileSelector.openDirectory();
-    // if (result != null) {
-    //   AppConfig.instance.fontFolder = result.path;
-    //   await _loadFontFiles(result.path);
-    // }
+        // 加载字体文件（对应原项目 Line 68, 148）
+        await _loadFontFiles(selectedPath);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('选择文件夹失败: $e')));
+    }
   }
 
-  /// 显示系统字体选择菜单
+  /// 显示系统字体选择菜单（对应原项目 Line 107-118）
   Future<void> _showSystemTypefaceMenu() async {
-    // TODO: 实现系统字体选择
-    // 原项目显示 R.array.system_typefaces 数组
-    // Flutter 需要定义系统字体列表
-
+    // 系统字体列表（对应原项目 R.array.system_typefaces）
     final systemTypefaces = ['Default', 'Serif', 'Sans-serif', 'Monospace'];
 
     final selected = await showDialog<String>(

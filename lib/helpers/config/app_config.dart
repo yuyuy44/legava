@@ -44,6 +44,62 @@ class AppConfig {
   /// 是否使用墨水屏模式
   bool get isEInkMode => themeMode == '3';
 
+  // ==================== 界面显示设置 ====================
+
+  /// 透明状态栏（对应原项目 AppConfig.transparentStatusBar）
+  bool get transparentStatusBar =>
+      prefs.getBool(PreferKey.transparentStatusBar) ?? true;
+  set transparentStatusBar(bool value) =>
+      prefs.setBool(PreferKey.transparentStatusBar, value);
+
+  /// 沉浸导航栏（对应原项目 AppConfig.immNavigationBar）
+  bool get immNavigationBar =>
+      prefs.getBool(PreferKey.immNavigationBar) ?? true;
+  set immNavigationBar(bool value) =>
+      prefs.setBool(PreferKey.immNavigationBar, value);
+
+  // ==================== 日间模式颜色 ====================
+
+  /// 日间主色调（对应原项目 AppConfig.colorPrimary）
+  int get colorPrimary => prefs.getInt(PreferKey.cPrimary) ?? 0xFF795548;
+  set colorPrimary(int value) => prefs.setInt(PreferKey.cPrimary, value);
+
+  /// 日间强调色（对应原项目 AppConfig.colorAccent）
+  int get colorAccent => prefs.getInt(PreferKey.cAccent) ?? 0xFFD32F2F;
+  set colorAccent(int value) => prefs.setInt(PreferKey.cAccent, value);
+
+  /// 日间背景色（对应原项目 AppConfig.colorBackground）
+  int get colorBackground => prefs.getInt(PreferKey.cBackground) ?? 0xFFF5F5F5;
+  set colorBackground(int value) => prefs.setInt(PreferKey.cBackground, value);
+
+  /// 日间导航栏颜色（对应原项目 AppConfig.colorBottomBackground）
+  int get colorBottomBackground =>
+      prefs.getInt(PreferKey.cBBackground) ?? 0xFFEEEEEE;
+  set colorBottomBackground(int value) =>
+      prefs.setInt(PreferKey.cBBackground, value);
+
+  // ==================== 夜间模式颜色 ====================
+
+  /// 夜间主色调（对应原项目 AppConfig.colorPrimaryNight）
+  int get colorPrimaryNight => prefs.getInt(PreferKey.cNPrimary) ?? 0xFF546E7A;
+  set colorPrimaryNight(int value) => prefs.setInt(PreferKey.cNPrimary, value);
+
+  /// 夜间强调色（对应原项目 AppConfig.colorAccentNight）
+  int get colorAccentNight => prefs.getInt(PreferKey.cNAccent) ?? 0xFFBF360C;
+  set colorAccentNight(int value) => prefs.setInt(PreferKey.cNAccent, value);
+
+  /// 夜间背景色（对应原项目 AppConfig.colorBackgroundNight）
+  int get colorBackgroundNight =>
+      prefs.getInt(PreferKey.cNBackground) ?? 0xFF212121;
+  set colorBackgroundNight(int value) =>
+      prefs.setInt(PreferKey.cNBackground, value);
+
+  /// 夜间导航栏颜色（对应原项目 AppConfig.colorBottomBackgroundNight）
+  int get colorBottomBackgroundNight =>
+      prefs.getInt(PreferKey.cNBBackground) ?? 0xFF303030;
+  set colorBottomBackgroundNight(int value) =>
+      prefs.setInt(PreferKey.cNBBackground, value);
+
   // ==================== WebDAV 相关 ====================
 
   /// 远程服务器 ID（用于 WebDAV 同步）
@@ -154,6 +210,75 @@ class AppConfig {
   /// 是否使用抗锯齿
   bool get useAntiAlias => prefs.getBool(PreferKey.antiAlias) ?? true;
   set useAntiAlias(bool value) => prefs.setBool(PreferKey.antiAlias, value);
+
+  // ==================== 主界面设置 ====================
+
+  /// 自动刷新（对应原项目 AppConfig.autoRefresh）
+  bool get autoRefresh => prefs.getBool(PreferKey.autoRefresh) ?? false;
+  set autoRefresh(bool value) => prefs.setBool(PreferKey.autoRefresh, value);
+
+  /// 默认打开上次阅读（对应原项目 AppConfig.defaultToRead）
+  bool get defaultToRead => prefs.getBool(PreferKey.defaultToRead) ?? false;
+  set defaultToRead(bool value) =>
+      prefs.setBool(PreferKey.defaultToRead, value);
+
+  /// 显示发现页（对应原项目 AppConfig.showDiscovery）
+  bool get showDiscovery => prefs.getBool(PreferKey.showDiscovery) ?? true;
+  set showDiscovery(bool value) =>
+      prefs.setBool(PreferKey.showDiscovery, value);
+
+  /// 显示订阅源（对应原项目 AppConfig.showRss）
+  bool get showRss => prefs.getBool(PreferKey.showRss) ?? true;
+  set showRss(bool value) => prefs.setBool(PreferKey.showRss, value);
+
+  // ==================== 启动页设置 ====================
+
+  /// 自定义启动页（对应原项目 AppConfig.customWelcome）
+  bool get customWelcome => prefs.getBool(PreferKey.customWelcome) ?? false;
+  set customWelcome(bool value) =>
+      prefs.setBool(PreferKey.customWelcome, value);
+
+  /// 日间模式启动页背景图片路径（对应原项目 AppConfig.welcomeImage）
+  String? get welcomeImage => prefs.getString(PreferKey.welcomeImage);
+  set welcomeImage(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.welcomeImage);
+    } else {
+      prefs.setString(PreferKey.welcomeImage, value);
+    }
+  }
+
+  /// 夜间模式启动页背景图片路径（对应原项目 AppConfig.welcomeImageDark）
+  String? get welcomeImageDark => prefs.getString(PreferKey.welcomeImageDark);
+  set welcomeImageDark(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.welcomeImageDark);
+    } else {
+      prefs.setString(PreferKey.welcomeImageDark, value);
+    }
+  }
+
+  /// 日间模式显示启动页文字（对应原项目 AppConfig.welcomeShowText）
+  bool get welcomeShowText => prefs.getBool(PreferKey.welcomeShowText) ?? true;
+  set welcomeShowText(bool value) =>
+      prefs.setBool(PreferKey.welcomeShowText, value);
+
+  /// 夜间模式显示启动页文字（对应原项目 AppConfig.welcomeShowTextDark）
+  bool get welcomeShowTextDark =>
+      prefs.getBool(PreferKey.welcomeShowTextDark) ?? true;
+  set welcomeShowTextDark(bool value) =>
+      prefs.setBool(PreferKey.welcomeShowTextDark, value);
+
+  /// 日间模式显示图标（对应原项目 AppConfig.welcomeShowIcon）
+  bool get welcomeShowIcon => prefs.getBool(PreferKey.welcomeShowIcon) ?? true;
+  set welcomeShowIcon(bool value) =>
+      prefs.setBool(PreferKey.welcomeShowIcon, value);
+
+  /// 夜间模式显示图标（对应原项目 AppConfig.welcomeShowIconDark）
+  bool get welcomeShowIconDark =>
+      prefs.getBool(PreferKey.welcomeShowIconDark) ?? true;
+  set welcomeShowIconDark(bool value) =>
+      prefs.setBool(PreferKey.welcomeShowIconDark, value);
 
   // ==================== 显示相关 ====================
 
@@ -563,6 +688,45 @@ class AppConfig {
   /// 3 - 按 order 升序（手动排序）
   int get bookshelfSort => prefs.getInt(PreferKey.bookshelfSort) ?? 0;
   set bookshelfSort(int value) => prefs.setInt(PreferKey.bookshelfSort, value);
+
+  /// 书架布局样式（对应原项目 AppConfig.bookshelfLayout Line 167-170）
+  ///
+  /// 0 - 网格视图（grid）
+  /// 1 - 列表视图（list）
+  int get bookshelfLayout => prefs.getInt(PreferKey.bookshelfLayout) ?? 0;
+  set bookshelfLayout(int value) =>
+      prefs.setInt(PreferKey.bookshelfLayout, value);
+
+  // ==================== 书架显示设置 ====================
+
+  /// 分组样式（对应原项目 AppConfig.bookGroupStyle Line 138-142）
+  ///
+  /// 0 - 不分组
+  /// 1 - 按分组显示
+  int get bookGroupStyle => prefs.getInt(PreferKey.bookGroupStyle) ?? 0;
+  set bookGroupStyle(int value) =>
+      prefs.setInt(PreferKey.bookGroupStyle, value);
+
+  /// 显示未读章节数（对应原项目 AppConfig.showUnread Line 143-146）
+  bool get showUnread => prefs.getBool(PreferKey.showUnread) ?? true;
+  set showUnread(bool value) => prefs.setBool(PreferKey.showUnread, value);
+
+  /// 显示最后更新时间（对应原项目 AppConfig.showLastUpdateTime Line 147-150）
+  bool get showLastUpdateTime =>
+      prefs.getBool(PreferKey.showLastUpdateTime) ?? false;
+  set showLastUpdateTime(bool value) =>
+      prefs.setBool(PreferKey.showLastUpdateTime, value);
+
+  /// 显示等待更新数（对应原项目 AppConfig.showWaitUpCount Line 151-154）
+  bool get showWaitUpCount => prefs.getBool(PreferKey.showWaitUpCount) ?? false;
+  set showWaitUpCount(bool value) =>
+      prefs.setBool(PreferKey.showWaitUpCount, value);
+
+  /// 显示书架快速滚动条（对应原项目 AppConfig.showBookshelfFastScroller Line 155-158）
+  bool get showBookshelfFastScroller =>
+      prefs.getBool(PreferKey.showBookshelfFastScroller) ?? false;
+  set showBookshelfFastScroller(bool value) =>
+      prefs.setBool(PreferKey.showBookshelfFastScroller, value);
 
   // ==================== 书籍导入相关 ====================
 

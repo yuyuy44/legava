@@ -35,10 +35,29 @@ class BooksFragment extends StatefulWidget {
   });
 
   @override
-  State<BooksFragment> createState() => _BooksFragmentState();
+  State<BooksFragment> createState() => BooksFragmentState();
 }
 
-class _BooksFragmentState extends State<BooksFragment> {
+class BooksFragmentState extends State<BooksFragment> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// 回到顶部（对应原项目 Line 134-136: gotoTop）
+  void gotoTop() {
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.books.isEmpty) {
@@ -60,11 +79,13 @@ class _BooksFragmentState extends State<BooksFragment> {
       adapter = BooksAdapterGrid(
         books: widget.books,
         callback: widget.callback,
+        scrollController: _scrollController,
       );
     } else {
       adapter = BooksAdapterList(
         books: widget.books,
         callback: widget.callback,
+        scrollController: _scrollController,
       );
     }
 

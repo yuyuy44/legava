@@ -3,6 +3,7 @@ library;
 
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/utils/font_loader_service.dart'; // FontLoaderService
 
 /// 字体项数据模型
 class FontItem {
@@ -43,6 +44,8 @@ class FontAdapter extends StatefulWidget {
 }
 
 class _FontAdapterState extends State<FontAdapter> {
+  final FontLoaderService _fontLoader = FontLoaderService();
+
   /// 获取当前字体名称
   String? get _curFontName {
     if (widget.curFontPath.isEmpty) return null;
@@ -73,9 +76,15 @@ class _FontAdapterState extends State<FontAdapter> {
     final isSelected = font.name == _curFontName;
 
     return ListTile(
-      title: Text(
-        font.name,
-        style: TextStyle(fontFamily: _getFontFamily(font), fontSize: 16),
+      title: FutureBuilder<String?>(
+        future: _loadFontFamily(font),
+        builder: (context, snapshot) {
+          final fontFamily = snapshot.data;
+          return Text(
+            font.name,
+            style: TextStyle(fontFamily: fontFamily, fontSize: 16),
+          );
+        },
       ),
       trailing: isSelected
           ? const Icon(Icons.check, color: Colors.green)
@@ -86,15 +95,16 @@ class _FontAdapterState extends State<FontAdapter> {
     );
   }
 
-  /// 获取字体家族名称
-  ///
-  /// TODO: 实现动态加载字体文件
-  /// 原项目使用 Typeface.createFromFile() 加载字体
-  /// Flutter 需要使用 CustomFontLoader 或类似方案
-  String? _getFontFamily(FontItem font) {
-    // TODO: 实现字体文件加载
-    // 目前返回 null 使用默认字体
-    // 未来可以使用 flutter_custom_fonts 包加载自定义字体
-    return null;
+  /// 加载字体家族名称（对应原项目 Line 33-50）
+  Future<String?> _loadFontFamily(FontItem font) async {
+    try {
+      // 使用 FontLoaderService 加载字体文件
+      // 对应原项目 Typeface.createFromFile() 或 Typeface.Builder()
+      final fontFamily = await _fontLoader.loadFont(font.path);
+      return fontFamily;
+    } catch (e) {
+      print('加载字体 ${font.name} 出错: $e');
+      return null;
+    }
   }
 }

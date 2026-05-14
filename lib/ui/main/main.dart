@@ -20,7 +20,6 @@ export 'bookshelf/style1/books/books_adapter_list.dart';
 
 // Bookshelf Style2 子模块
 export 'bookshelf/style2/bookshelf_fragment2.dart';
-// 注意：style2 的适配器通过继承复用 style1，避免重复导出
 
 // Explore 子模块
 export 'explore/explore_view_model.dart';

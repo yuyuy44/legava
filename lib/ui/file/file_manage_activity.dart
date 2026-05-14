@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:open_file/open_file.dart';
 import 'package:legado_flutter/res/values/app_strings.dart';
 import 'file_manage_view_model.dart';
 import 'utils/file_picker_icon.dart';
@@ -204,8 +205,8 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
           _subDocs.add(file);
           ref.read(fileManageViewModelProvider.notifier).upFiles(file);
         } else {
-          // TODO: 打开文件
-          print('TODO: 打开文件 ${file.path}');
+          // 打开文件（对应原项目 Line 178-184）
+          _openFile(file);
         }
       },
       onLongPress: isLastDir
@@ -266,6 +267,30 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
           context,
         ).showSnackBar(const SnackBar(content: Text('删除成功')));
       }
+    }
+  }
+
+  /// 打开文件（对应原项目 Line 178-184）
+  Future<void> _openFile(FileSystemEntity file) async {
+    if (file is! File) return;
+
+    try {
+      // 使用 open_file 包打开文件（对应原项目 openFileUri）
+      final result = await OpenFile.open(file.path);
+
+      if (!mounted) return;
+
+      // 检查打开结果
+      if (result.type != ResultType.done) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('无法打开文件: ${result.message}')));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('打开文件失败: $e')));
     }
   }
 }

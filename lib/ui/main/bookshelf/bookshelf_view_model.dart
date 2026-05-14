@@ -4,8 +4,19 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
+import 'dart:convert'; // jsonDecode, JsonEncoder
+import 'dart:io'; // File
+import 'package:async/async.dart'; // CancelableOperation
+import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
+import 'package:semaphore/semaphore.dart'; // LocalSemaphore
 import '../../../data/app_database.dart';
 import '../../../data/entities/book.dart';
+import '../../../data/entities/book_source.dart'; // BookSource
+// BookSourcePart
+import '../../../models/web_book/web_book.dart'; // WebBook.preciseSearchAwait, WebBook.getBookInfoAwait, WebBook.getChapterListAwait
+import '../../../helpers/config/app_config.dart'; // AppConfig.threadCount
+import '../../../helpers/http/http_helper.dart'; // HttpHelper
+import '../../../utils/network_utils.dart'; // NetworkUtils.getBaseUrl
 
 /// 书架状态
 class BookshelfState {
@@ -39,6 +50,9 @@ class BookshelfState {
 /// 书架 ViewModel（对应原项目 BookshelfViewModel）
 class BookshelfViewModel extends StateNotifier<BookshelfState> {
   BookshelfViewModel() : super(const BookshelfState());
+
+  /// 添加书籍任务（对应原项目 Line 36: var addBookJob: Coroutine<*>? = null）
+  CancelableOperation<int>? addBookJob;
 
   /// 加载所有书籍（对应原项目 BookDao.getAll）
   Future<void> loadBooks() async {
@@ -104,6 +118,299 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   /// 清除状态
   void clear() {
     state = const BookshelfState();
+  }
+
+  /// 更新添加书籍进度（对应原项目 addBookProgressLiveData.postValue）
+  void updateAddBookProgress(int progress) {
+    state = state.copyWith(addBookProgress: progress);
+  }
+
+  /// 通过 URL 添加书籍（对应原项目 Line 38-100: addBookByUrl）
+  ///
+  /// [bookUrls] - 书籍 URL 列表（每行一个）
+  Future<void> addBookByUrl(String bookUrls) async {
+    // 创建可取消的任务（对应原项目 Line 40: addBookJob = execute { ... }）
+    addBookJob = CancelableOperation<int>.fromFuture(
+      _addBookByUrlInternal(bookUrls),
+    );
+
+    try {
+      final successCount = await addBookJob!.value;
+
+      // 成功回调（对应原项目 Line 89-94）
+      if (successCount > 0) {
+        print('添加成功: $successCount 本');
+      } else {
+        print('添加网址失败');
+      }
+    } catch (e) {
+      // 错误回调（对应原项目 Line 95-96）
+      print('添加网址出错\n$e');
+    } finally {
+      // 最终回调（对应原项目 Line 97-98）
+      updateAddBookProgress(-1);
+      addBookJob = null;
+    }
+  }
+
+  /// 内部实现：通过 URL 添加书籍
+  /// 返回成功添加的书籍数量
+  Future<int> _addBookByUrlInternal(String bookUrls) async {
+    var successCount = 0;
+
+    // 获取有 bookUrlPattern 的书源（对应原项目 Line 41-43）
+    final hasBookUrlPattern = await appDb.bookSourceDao.hasBookUrlPattern;
+
+    // 分割 URL 列表（对应原项目 Line 44）
+    final urls = bookUrls.split('\n');
+
+    for (final url in urls) {
+      final bookUrl = url.trim();
+      if (bookUrl.isEmpty) continue;
+
+      // 检查书籍是否已存在（对应原项目 Line 48-51）
+      final existingBook = await appDb.bookDao.getByUrl(bookUrl);
+      if (existingBook != null) {
+        // 书籍已存在，增加计数
+        continue;
+      }
+
+      // 获取 base URL（对应原项目 Line 52）
+      final baseUrl = NetworkUtils.getBaseUrl(bookUrl);
+      if (baseUrl == null) continue;
+
+      // 尝试获取书源（对应原项目 Line 53）
+      BookSource? source = await appDb.bookSourceDao.getBookSourceAddBook(
+        baseUrl,
+      );
+
+      // 如果未找到，尝试匹配 bookUrlPattern（对应原项目 Line 54-65）
+      if (source == null) {
+        for (final bookSourcePart in hasBookUrlPattern) {
+          try {
+            final bs = await appDb.bookSourceDao.getBookSource(
+              bookSourcePart.bookSourceUrl,
+            );
+            if (bs == null) continue;
+
+            // 检查 bookUrlPattern 是否匹配（对应原项目 Line 58）
+            if (bs.bookUrlPattern != null &&
+                bs.bookUrlPattern!.isNotEmpty &&
+                RegExp(bs.bookUrlPattern!).hasMatch(bookUrl)) {
+              source = bs;
+              break;
+            }
+          } catch (_) {
+            // 忽略异常
+          }
+        }
+      }
+
+      // 如果仍未找到书源，跳过（对应原项目 Line 66）
+      if (source == null) continue;
+
+      // 创建书籍对象（对应原项目 Line 67-71）
+      final book = Book(
+        bookUrl: bookUrl,
+        origin: source.bookSourceUrl,
+        originName: source.bookSourceName,
+      );
+
+      try {
+        // 获取书籍信息（对应原项目 Line 73）
+        final bookInfo = await WebBook.getBookInfoAwait(source, book);
+
+        // 检查是否已有同名书籍（对应原项目 Line 75）
+        final dbBook = await appDb.bookDao.has(bookInfo.name, bookInfo.author)
+            ? await appDb.bookDao.getByNameAuthor(
+                bookInfo.name,
+                bookInfo.author,
+              )
+            : null;
+
+        if (dbBook != null) {
+          // 书籍已存在，迁移数据（对应原项目 Line 77-80）
+          final toc = await WebBook.getChapterListAwait(source, bookInfo);
+          dbBook.migrateTo(bookInfo, toc);
+          await appDb.bookDao.insert(bookInfo);
+          await appDb.bookChapterDao.insertAll(toc);
+        } else {
+          // 新书籍，设置 order 并保存（对应原项目 Line 82-84）
+          final minOrder = await appDb.bookDao.minOrder;
+          bookInfo.order = minOrder - 1;
+          await bookInfo.save();
+        }
+
+        // 增加成功计数（对应原项目 Line 85-86）
+        successCount++;
+        updateAddBookProgress(successCount);
+      } catch (e) {
+        // 获取书籍信息失败，忽略
+        print('获取书籍信息失败 ($bookUrl): $e');
+      }
+    }
+
+    return successCount;
+  }
+
+  /// 导入书架（对应原项目 Line 131-186: importBookshelf）
+  ///
+  /// [str] - URL 或 JSON 字符串
+  /// [groupId] - 分组 ID
+  Future<void> importBookshelf(String str, int groupId) async {
+    try {
+      final text = str.trim();
+
+      // 判断是否是 URL
+      if (_isAbsUrl(text)) {
+        // HTTP 下载功能（对应原项目 Line 136-140）
+        // 原项目: okHttpClient.newCallResponseBody { url(text) }.decompressed().text()
+        // Flutter 实现: HttpHelper().get(url).body
+        final response = await HttpHelper().get(text);
+
+        if (response.errorBody != null) {
+          throw Exception('下载失败: ${response.errorBody}');
+        }
+
+        // 递归调用 importBookshelf（对应原项目 Line 139）
+        await importBookshelf(response.body ?? '', groupId);
+      }
+
+      // 判断是否是 JSON 数组
+      if (_isJsonArray(text)) {
+        await _importBookshelfByJson(text, groupId);
+      } else {
+        throw Exception('格式不对');
+      }
+    } catch (e) {
+      state = state.copyWith(error: '导入失败: $e');
+      rethrow;
+    }
+  }
+
+  /// 通过 JSON 导入书架（对应原项目 Line 156-186: importBookshelfByJson）
+  Future<void> _importBookshelfByJson(String json, int groupId) async {
+    try {
+      // 获取所有启用的书源（对应原项目 Line 158）
+      final bookSourceParts = await appDb.bookSourceDao.allEnabledPart;
+
+      // 创建信号量控制并发（对应原项目 Line 159）
+      final semaphore = LocalSemaphore(AppConfig.instance.threadCount);
+
+      // 解析 JSON 数组（对应原项目 Line 160）
+      final List<dynamic> bookInfoList = jsonDecode(json);
+
+      // 遍历每个书籍信息
+      for (final bookInfo in bookInfoList) {
+        if (bookInfo is! Map<String, dynamic>) continue;
+
+        final name = bookInfo['name'] ?? '';
+        final author = bookInfo['author'] ?? '';
+
+        // 如果名称为空或书籍已存在，则跳过（对应原项目 Line 163-165）
+        if (name.isEmpty || await appDb.bookDao.has(name, author)) {
+          continue;
+        }
+
+        // 使用信号量控制并发（对应原项目 Line 166-179）
+        await semaphore.acquire();
+        try {
+          // 遍历所有书源进行精确搜索（对应原项目 Line 167-170）
+          Book? foundBook;
+          for (final part in bookSourceParts) {
+            if (foundBook != null) break;
+
+            // 获取完整的 BookSource
+            final source = await appDb.bookSourceDao.getBookSource(
+              part.bookSourceUrl,
+            );
+            if (source == null) continue;
+
+            // 在单个书源中精确搜索
+            final book = await WebBook.preciseSearchAwait(source, name, author);
+            if (book != null) {
+              foundBook = book;
+              break; // 找到第一个匹配项就停止
+            }
+          }
+
+          if (foundBook != null) {
+            // 设置分组 ID（对应原项目 Line 172-174）
+            if (groupId > 0) {
+              foundBook.group = groupId;
+            }
+            // 保存书籍（对应原项目 Line 175）
+            await foundBook.save();
+          }
+        } catch (e) {
+          // 搜索失败，打印错误（对应原项目 Line 176-178）
+          print('导入书籍失败 ($name): $e');
+        } finally {
+          // 释放信号量
+          semaphore.release();
+        }
+      }
+
+      // 重新加载书籍列表
+      await loadBooks();
+    } catch (e) {
+      state = state.copyWith(error: 'JSON 导入失败: $e');
+      rethrow;
+    }
+  }
+
+  /// 判断是否是绝对 URL（对应原项目 String.isAbsUrl）
+  bool _isAbsUrl(String text) {
+    return text.startsWith('http://') || text.startsWith('https://');
+  }
+
+  /// 判断是否是 JSON 数组（对应原项目 String.isJsonArray）
+  bool _isJsonArray(String text) {
+    try {
+      final decoded = jsonDecode(text);
+      return decoded is List;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// 导出书架（对应原项目 Line 102-129: exportBookshelf）
+  ///
+  /// [books] - 要导出的书籍列表
+  /// [success] - 成功回调，返回文件路径
+  Future<void> exportBookshelf(
+    List<Book>? books,
+    void Function(String filePath) success,
+  ) async {
+    try {
+      if (books == null || books.isEmpty) {
+        throw Exception('书籍不能为空');
+      }
+
+      // 构建 JSON 数据（对应原项目 Line 112-118）
+      final bookMaps = books.map((book) {
+        return {
+          'name': book.name,
+          'author': book.author,
+          'intro': book.getDisplayIntro(),
+        };
+      }).toList();
+
+      // 转换为 JSON 字符串
+      final jsonString = const JsonEncoder.withIndent('  ').convert(bookMaps);
+
+      // 保存文件到应用目录（对应原项目 Line 105-122）
+      final directory = await getApplicationDocumentsDirectory();
+      final filePath = '${directory.path}/books.json';
+      final file = File(filePath);
+      await file.writeAsString(jsonString);
+
+      // 调用成功回调（对应原项目 Line 124-125）
+      success(filePath);
+    } catch (e) {
+      state = state.copyWith(error: '导出书籍出错: $e');
+      rethrow;
+    }
   }
 }
 

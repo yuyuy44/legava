@@ -3,6 +3,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
+import 'dart:convert';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/dict_rule.dart';
 
@@ -110,44 +112,57 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
     }
   }
 
-  /// 复制规则到剪贴板
+  /// 复制规则到剪贴板（对应原项目 Line 101-103）
   void _copyRule() {
-    // TODO: 实现复制到剪贴板功能
-    // import 'package:flutter/services.dart';
-    // final rule = _getDictRule();
-    // Clipboard.setData(ClipboardData(text: jsonEncode(rule.toJson())));
-    print('TODO: 复制规则到剪贴板');
+    final rule = _getDictRule();
+    final json = jsonEncode(rule.toJson());
 
+    // 复制到剪贴板（对应原项目 context.sendToClip）
+    Clipboard.setData(ClipboardData(text: json));
+
+    if (!mounted) return;
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('已复制到剪贴板')));
   }
 
-  /// 从剪贴板粘贴规则
+  /// 从剪贴板粘贴规则（对应原项目 Line 105-118）
   Future<void> _pasteRule() async {
-    // TODO: 实现从剪贴板粘贴功能
-    // import 'package:flutter/services.dart';
-    // final data = await Clipboard.getData('text/plain');
-    // if (data?.text != null) {
-    //   try {
-    //     final rule = DictRule.fromJson(jsonDecode(data!.text!));
-    //     setState(() {
-    //       _dictRule = rule;
-    //       _nameController.text = rule.name;
-    //       _urlRuleController.text = rule.urlRule;
-    //       _showRuleController.text = rule.showRule;
-    //     });
-    //   } catch (e) {
-    //     ScaffoldMessenger.of(context).showSnackBar(
-    //       const SnackBar(content: Text('格式不对')),
-    //     );
-    //   }
-    // }
+    try {
+      // 获取剪贴板内容（对应原项目 Line 106）
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
 
-    print('TODO: 从剪贴板粘贴规则');
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('TODO: 实现粘贴功能')));
+      if (data == null || data.text == null || data.text!.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('剪贴板没有内容')));
+        return;
+      }
+
+      // 解析 JSON（对应原项目 Line 112）
+      final jsonData = jsonDecode(data.text!);
+      final rule = DictRule.fromJson(jsonData as Map<String, dynamic>);
+
+      if (!mounted) return;
+
+      // 更新界面（对应原项目 Line 114）
+      setState(() {
+        _dictRule = rule;
+        _nameController.text = rule.name;
+        _urlRuleController.text = rule.urlRule;
+        _showRuleController.text = rule.showRule;
+      });
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('粘贴成功')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('格式不对')));
+    }
   }
 
   @override

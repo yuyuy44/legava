@@ -4,6 +4,7 @@ library;
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/dict_rule.dart';
+import 'package:legado_flutter/models/debug.dart'; // Debug
 
 /// 词典状态
 class DictState {
@@ -34,44 +35,31 @@ class DictState {
 class DictViewModel extends StateNotifier<DictState> {
   DictViewModel() : super(const DictState());
 
-  /// 初始化数据 - 获取所有启用的词典规则
+  /// 初始化数据 - 获取所有启用的词典规则（对应原项目 Line 13-19）
   Future<void> initData() async {
     try {
       final rules = await appDb.dictRuleDao.getEnabled();
       state = state.copyWith(enabledRules: rules);
     } catch (e) {
-      print('获取词典规则失败: $e');
+      final msg = '获取词典规则失败\n$e';
+      Debug.log(msg: msg, print: false);
     }
   }
 
-  /// 查词
+  /// 查词（对应原项目 Line 21-34）
   Future<void> dict(DictRule dictRule, String word) async {
     state = state.copyWith(isLoading: true);
 
     try {
-      // TODO: 实现 dictRule.search(word)
-      // 这需要实现 DictRule 的搜索功能
-      final result = await _searchWord(dictRule, word);
+      // 调用 DictRule.search 方法（对应原项目 Line 28）
+      final result = await dictRule.search(word);
       state = state.copyWith(dictResult: result, isLoading: false);
     } catch (e) {
-      state = state.copyWith(
-        dictResult: 'ERROR: ${e.toString()}',
-        isLoading: false,
-      );
+      final errorMsg = e.toString();
+      state = state.copyWith(dictResult: 'ERROR: $errorMsg', isLoading: false);
+      final msg = '查词失败\n$errorMsg';
+      Debug.log(msg: msg, print: false);
     }
-  }
-
-  /// 搜索单词（TODO: 需要实现完整的搜索逻辑）
-  Future<String> _searchWord(DictRule dictRule, String word) async {
-    // TODO: 实现基于规则的词典搜索
-    // 1. 根据 urlRule 构建请求 URL
-    // 2. 发送 HTTP 请求
-    // 3. 根据 showRule 解析结果
-    // 4. 返回 HTML 或文本结果
-
-    // 临时返回占位符
-    await Future.delayed(const Duration(seconds: 1));
-    return '<html><body><h1>$word</h1><p>词典: ${dictRule.name}</p><p>TODO: 实现搜索功能</p></body></html>';
   }
 }
 

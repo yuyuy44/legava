@@ -4,6 +4,8 @@ library;
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:legado_flutter/res/values/app_strings.dart';
 import 'handle_file_contract.dart';
 import 'file_picker_dialog.dart';
@@ -150,21 +152,18 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
   Future<void> _handleSelection(SelectItem item) async {
     switch (item.value) {
       case HandleFileContract.dir:
-        // 系统目录选择器
-        // TODO: 实现系统目录选择器
-        print('TODO: 实现系统目录选择器');
+        // 系统目录选择器（对应原项目 Line 104-114）
+        await _showSystemDirectoryPicker();
         break;
 
       case HandleFileContract.file:
-        // 系统文件选择器
-        // TODO: 实现系统文件选择器
-        print('TODO: 实现系统文件选择器');
+        // 系统文件选择器（对应原项目 Line 116-127）
+        await _showSystemFilePicker();
         break;
 
       case HandleFileContract.image:
-        // 系统图片选择器
-        // TODO: 实现系统图片选择器
-        print('TODO: 实现系统图片选择器');
+        // 系统图片选择器（对应原项目 Line 129-131）
+        await _showSystemImagePicker();
         break;
 
       case 10:
@@ -215,6 +214,106 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
         callback: FilePickerCallbackImpl((path) => _returnResult(path ?? '')),
       ),
     );
+  }
+
+  /// 显示系统目录选择器（对应原项目 Line 104-114）
+  Future<void> _showSystemDirectoryPicker() async {
+    try {
+      // 使用 file_selector 的 getDirectoryPath（跨平台）
+      final String? path = await getDirectoryPath();
+
+      if (!mounted) return;
+
+      if (path != null) {
+        _returnResult(path);
+      } else {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('打开系统目录选择器失败: $e')));
+      Navigator.pop(context);
+    }
+  }
+
+  /// 显示系统文件选择器（对应原项目 Line 116-127）
+  Future<void> _showSystemFilePicker() async {
+    try {
+      // 构建允许的文件类型（对应原项目 typesOfExtensions）
+      final List<XTypeGroup> typeGroups = _buildTypeGroups();
+
+      // 使用 file_selector 的 openFile（跨平台）
+      final XFile? file = await openFile(acceptedTypeGroups: typeGroups);
+
+      if (!mounted) return;
+
+      if (file != null) {
+        _returnResult(file.path);
+      } else {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('打开系统文件选择器失败: $e')));
+      Navigator.pop(context);
+    }
+  }
+
+  /// 显示系统图片选择器（对应原项目 Line 129-131）
+  Future<void> _showSystemImagePicker() async {
+    try {
+      // 使用 image_picker 从图库选择图片
+      final ImagePicker picker = ImagePicker();
+      final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+
+      if (!mounted) return;
+
+      if (image != null) {
+        _returnResult(image.path);
+      } else {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('打开系统图片选择器失败: $e')));
+      Navigator.pop(context);
+    }
+  }
+
+  /// 构建文件类型组（对应原项目 Line 291-310）
+  List<XTypeGroup> _buildTypeGroups() {
+    final extensions = widget.allowExtensions;
+
+    if (extensions == null || extensions.isEmpty) {
+      // 允许所有文件类型
+      return [const XTypeGroup(label: 'all files', extensions: <String>[])];
+    }
+
+    // 根据扩展名构建 MIME 类型组
+    final typeGroups = <XTypeGroup>[];
+
+    for (final ext in extensions) {
+      if (ext == '*') {
+        // 通配符：允许所有类型
+        typeGroups.add(
+          const XTypeGroup(label: 'all files', extensions: <String>[]),
+        );
+      } else if (ext == 'txt' || ext == 'xml') {
+        // 文本类型（使用具体扩展名）
+        typeGroups.add(XTypeGroup(label: ext, extensions: [ext]));
+      } else {
+        // 其他类型，使用具体扩展名
+        typeGroups.add(XTypeGroup(label: ext, extensions: [ext]));
+      }
+    }
+
+    return typeGroups;
   }
 
   /// 上传文件

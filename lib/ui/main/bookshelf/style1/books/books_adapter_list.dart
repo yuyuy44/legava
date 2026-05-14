@@ -6,10 +6,13 @@ import 'base_books_adapter.dart';
 
 /// 样式1列表书籍适配器
 class BooksAdapterList extends BaseBooksAdapter {
+  final ScrollController? scrollController;
+
   const BooksAdapterList({
     super.key,
     required super.books,
     required super.callback,
+    this.scrollController,
   });
 
   @override
@@ -20,6 +23,7 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
+      controller: widget.scrollController,
       itemCount: widget.books.length,
       itemBuilder: (context, index) {
         final book = widget.books[index];

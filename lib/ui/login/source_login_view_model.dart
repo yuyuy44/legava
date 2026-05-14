@@ -3,10 +3,11 @@ library;
 
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/base_source.dart'; // BaseSource
 
 /// 书源登录状态
 class SourceLoginState {
-  final dynamic source; // TODO: 使用 BaseSource 类型（需要创建该实体）
+  final BaseSource? source; // 使用 BaseSource 类型（BookSource/RssSource/HttpTTS）
   final Map<String, String> headerMap;
   final bool isLoading;
   final String? error;
@@ -19,7 +20,7 @@ class SourceLoginState {
   });
 
   SourceLoginState copyWith({
-    dynamic source, // TODO: 使用 BaseSource 类型
+    BaseSource? source, // 使用 BaseSource 类型
     Map<String, String>? headerMap,
     bool? isLoading,
     String? error,
@@ -44,7 +45,7 @@ class SourceLoginViewModel extends StateNotifier<SourceLoginState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      dynamic source; // TODO: 使用 BaseSource 类型
+      BaseSource? source; // 使用 BaseSource 类型
 
       // 根据类型获取对应的书源
       switch (type) {
@@ -69,9 +70,10 @@ class SourceLoginViewModel extends StateNotifier<SourceLoginState> {
         return;
       }
 
-      // TODO: 实现 runScriptWithContext 获取 headerMap
-      // 原项目使用 Rhino JS 引擎执行书源的 getHeaderMap(true)
-      final headerMap = <String, String>{};
+      // 获取 headerMap（对应原项目 Line 27-29）
+      // 原项目: headerMap = runScriptWithContext { source?.getHeaderMap(true) ?: emptyMap() }
+      // Flutter 实现: 直接调用 getHeaderMap(hasLoginHeader: true)
+      final headerMap = source.getHeaderMap(hasLoginHeader: true);
 
       state = state.copyWith(
         source: source,

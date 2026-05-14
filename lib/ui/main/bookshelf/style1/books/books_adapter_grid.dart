@@ -6,10 +6,13 @@ import 'base_books_adapter.dart';
 
 /// 样式1网格书籍适配器
 class BooksAdapterGrid extends BaseBooksAdapter {
+  final ScrollController? scrollController;
+
   const BooksAdapterGrid({
     super.key,
     required super.books,
     required super.callback,
+    this.scrollController,
   });
 
   @override
@@ -20,6 +23,7 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
   @override
   Widget build(BuildContext context) {
     return GridView.builder(
+      controller: widget.scrollController,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3, // 3列网格
         childAspectRatio: 0.75, // 宽高比

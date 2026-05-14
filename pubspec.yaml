@@ -58,6 +58,8 @@ dependencies:
   path_provider: ^2.1.5                # 路径提供者
   share_plus: ^13.1.0                  # 文件分享
   archive: ^4.0.9                      # 压缩/解压
+  async: ^2.13.1                       # 异步工具（CancelableOperation）
+  semaphore: ^1.0.1                    # 并发控制（LocalSemaphore）
   permission_handler: ^12.0.1          # 权限管理
   android_intent_plus: ^6.0.0         # Android Intent（APK 安装）
   home_widget: ^0.9.1                  # iOS/Android 桌面小组件和快捷方式
@@ -69,7 +71,6 @@ dependencies:
   # ==================== 本地存储 ====================
   shared_preferences: ^2.5.5           # 偏好设置存储
   flutter_cache_manager: ^3.4.1        # 缓存管理
-  # internet_file: ^1.3.0
 
   # ==================== UI组件 ====================
   # 基础组件
@@ -146,7 +147,6 @@ dependencies:
   # 电子书格式
   epub_plus: ^5.1.0                    # EPUB解析（活跃维护，替代epubx）
   pdfrx: ^2.2.24                       # PDF渲染（跨平台，基于PDFium）
-  flutter_read: ^1.0.6                 # 阅读辅助
   
   # ==================== JS引擎（书源规则）====================
   flutter_js: ^0.8.7                   # JavaScript引擎（支持Flutter）

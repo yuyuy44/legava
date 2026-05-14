@@ -1,30 +1,37 @@
 /// 样式1书架 Fragment - 对应原 Android 项目的 style1/BookshelfFragment1.kt
+///
+/// **原项目架构**: class BookshelfFragment1 : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
+/// **Flutter 实现**: class BookshelfFragment1 with BaseBookshelfFragmentMixin
+///
+/// Style1 特点：
+/// - 使用 TabLayout + ViewPager 实现分组标签页
+/// - 每个 tab 是一个 BooksFragment
+/// - 支持长按编辑分组
 library;
 
 import 'package:flutter/material.dart';
-import 'books/books_fragment.dart';
-import 'books/base_books_adapter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'; // ConsumerState, ref
+import 'dart:io'; // File
+import 'package:file_selector/file_selector.dart'; // XFile, getSaveLocation
+import 'package:legado_flutter/data/entities/book.dart'; // Book
+import 'package:legado_flutter/data/app_database.dart'; // appDb
+import 'package:legado_flutter/ui/main/bookshelf/base_bookshelf_fragment.dart'; // BaseBookshelfFragmentMixin
+import 'package:legado_flutter/ui/main/main_view_model.dart'; // MainViewModel
+import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart'; // bookshelfProvider
+import 'package:legado_flutter/ui/book/import/remote/remote_book_activity.dart'; // RemoteBookActivity
+import 'package:legado_flutter/ui/book/search/book_search_activity.dart'; // SearchScreen
+import 'package:legado_flutter/ui/book/import/local/import_local_activity.dart'; // ImportBookScreen
+import 'package:legado_flutter/ui/book/manage/bookshelf_activity.dart'; // BookshelfActivity
+import 'package:legado_flutter/ui/book/cache/cache_activity.dart'; // CacheActivity
+import 'package:legado_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
+import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart'; // GroupManageDialog
+import 'books/books_fragment.dart' as books_frag;
 
-/// 样式1书架 Fragment 回调接口
-abstract class BookshelfFragment1Callback {
-  /// 点击书籍
-  void clickBook(BookItem book);
-
-  /// 长按书籍
-  void longClickBook(BookItem book);
-
-  /// 搜索
-  void search();
-
-  /// 分组编辑
-  void editGroup();
-}
-
-/// 样式1书架 Fragment
-class BookshelfFragment1 extends StatefulWidget {
+/// 样式1书架 Fragment（对应原项目 BookshelfFragment1.kt）
+class BookshelfFragment1 extends ConsumerStatefulWidget {
   final List<BookItem> books;
-  final BookshelfStyle style;
-  final BookshelfFragment1Callback callback;
+  final books_frag.BookshelfStyle style;
+  final BaseBookshelfFragmentCallback callback;
 
   const BookshelfFragment1({
     super.key,
@@ -34,10 +41,33 @@ class BookshelfFragment1 extends StatefulWidget {
   });
 
   @override
-  State<BookshelfFragment1> createState() => _BookshelfFragment1State();
+  ConsumerState<BookshelfFragment1> createState() => _BookshelfFragment1State();
 }
 
-class _BookshelfFragment1State extends State<BookshelfFragment1> {
+class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
+    with BaseBookshelfFragmentMixin<BookshelfFragment1> {
+  /// BooksFragment 的 GlobalKey，用于调用 gotoTop 方法
+  final GlobalKey<books_frag.BooksFragmentState> _booksFragmentKey =
+      GlobalKey<books_frag.BooksFragmentState>();
+
+  @override
+  void initState() {
+    super.initState();
+    // 初始化 groupId 和 books
+    groupId = 0; // 对应原项目 Line 52: selectedGroup?.groupId ?: 0
+    books = widget.books;
+
+    // 初始化分组数据（对应原项目 Line 124-131）
+    initBookGroupData();
+  }
+
+  @override
+  void dispose() {
+    // 清理分组数据订阅（对应原项目 removeObservers）
+    disposeBookGroupData();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -49,30 +79,316 @@ class _BookshelfFragment1State extends State<BookshelfFragment1> {
             icon: const Icon(Icons.search),
             onPressed: widget.callback.search,
           ),
-          // 更多菜单
+          // 更多菜单（对应原项目 Line 89-122: onCompatCreateOptionsMenu + onCompatOptionsItemSelected）
           PopupMenuButton<String>(
-            onSelected: (value) {
+            onSelected: (value) async {
               switch (value) {
-                case 'edit_group':
-                  widget.callback.editGroup();
+                case 'remote':
+                  // 远程书籍（对应原项目 Line 96）
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const RemoteBookActivity(),
+                    ),
+                  );
                   break;
-                case 'change_style':
-                  // TODO: 切换展示样式
+                case 'search':
+                  // 搜索（对应原项目 Line 97）
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SearchScreen()),
+                  );
+                  break;
+                case 'update_toc':
+                  // 更新目录（对应原项目 Line 98）
+                  // 原项目: activityViewModel.upToc(books)
+                  final mainVm = ref.read(mainViewModelProvider.notifier);
+                  // 提前捕获 ScaffoldMessenger，避免跨 await 使用 BuildContext
+                  final messenger = ScaffoldMessenger.of(context);
+
+                  // 从数据库获取完整的 Book 实体
+                  final bookList = <Book>[];
+                  for (final item in widget.books) {
+                    final book = await appDb.bookDao.getByUrl(item.bookUrl);
+                    if (book != null) {
+                      bookList.add(book);
+                    }
+                  }
+                  await mainVm.upToc(bookList);
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    const SnackBar(content: Text('开始更新目录')),
+                  );
+                  break;
+                case 'layout':
+                  // 配置书架（对应原项目 Line 99）
+                  configBookshelf();
+                  break;
+                case 'group_manage':
+                  // 分组管理（对应原项目 Line 100）
+                  showDialog(
+                    context: context,
+                    builder: (_) => const GroupManageDialog(),
+                  );
+                  break;
+                case 'add_local':
+                  // 添加本地书籍（对应原项目 Line 101）
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ImportBookScreen()),
+                  );
+                  break;
+                case 'add_url':
+                  // 添加URL书籍（对应原项目 Line 102）
+                  showAddBookByUrlAlert();
+                  break;
+                case 'manage':
+                  // 书架管理（对应原项目 Line 103-105）
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const BookshelfActivity(),
+                    ),
+                  );
+                  break;
+                case 'download':
+                  // 下载管理（对应原项目 Line 107-109）
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => CacheActivity(groupId: groupId),
+                    ),
+                  );
+                  break;
+                case 'export':
+                  // 导出书架（对应原项目 Line 111-117）
+                  // 原项目: viewModel.exportBookshelf(books) { file -> exportResult.launch {...} }
+                  final bookshelfVm = ref.read(bookshelfProvider.notifier);
+
+                  // 从数据库获取完整的 Book 实体
+                  final bookList = <Book>[];
+                  for (final item in widget.books) {
+                    final book = await appDb.bookDao.getByUrl(item.bookUrl);
+                    if (book != null) {
+                      bookList.add(book);
+                    }
+                  }
+
+                  // 调用 exportBookshelf 导出书籍为 JSON 文件
+                  await bookshelfVm.exportBookshelf(bookList, (filePath) async {
+                    // 启动文件选择器，让用户选择保存位置（对应原项目 Line 112-116）
+                    // 使用 file_selector 包实现文件保存对话框
+
+                    // 提前捕获 ScaffoldMessenger，避免跨 await 使用 BuildContext
+                    final messenger = ScaffoldMessenger.of(context);
+
+                    try {
+                      // 获取保存位置
+                      final suggestedName = 'bookshelf.json';
+                      final location = await getSaveLocation(
+                        suggestedName: suggestedName,
+                        acceptedTypeGroups: [
+                          const XTypeGroup(
+                            label: 'JSON files',
+                            extensions: <String>['json'],
+                          ),
+                        ],
+                      );
+
+                      if (location == null) {
+                        // 用户取消了选择
+                        return;
+                      }
+
+                      // 复制文件到用户选择的位置
+                      final sourceFile = File(filePath);
+                      final destFile = File(location.path);
+                      await sourceFile.copy(destFile.path);
+
+                      if (!mounted) return;
+                      messenger.showSnackBar(
+                        SnackBar(content: Text('导出成功: ${destFile.path}')),
+                      );
+                    } catch (e) {
+                      if (!mounted) return;
+                      messenger.showSnackBar(
+                        SnackBar(content: Text('导出失败: $e')),
+                      );
+                    }
+                  });
+                  break;
+                case 'import':
+                  // 导入书架（对应原项目 Line 119）
+                  importBookshelfAlert(groupId);
+                  break;
+                case 'log':
+                  // 日志查看（对应原项目 Line 120）
+                  showDialog(
+                    context: context,
+                    builder: (_) => const AppLogDialog(),
+                  );
                   break;
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(value: 'edit_group', child: Text('编辑分组')),
-              const PopupMenuItem(value: 'change_style', child: Text('切换样式')),
+              const PopupMenuItem(
+                value: 'remote',
+                child: Row(
+                  children: [
+                    Icon(Icons.cloud_download),
+                    SizedBox(width: 8),
+                    Text('远程书籍'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'search',
+                child: Row(
+                  children: [
+                    Icon(Icons.search),
+                    SizedBox(width: 8),
+                    Text('搜索'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'update_toc',
+                child: Row(
+                  children: [
+                    Icon(Icons.refresh),
+                    SizedBox(width: 8),
+                    Text('更新目录'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'layout',
+                child: Row(
+                  children: [
+                    Icon(Icons.view_quilt),
+                    SizedBox(width: 8),
+                    Text('书架布局'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'group_manage',
+                child: Row(
+                  children: [
+                    Icon(Icons.groups),
+                    SizedBox(width: 8),
+                    Text('分组管理'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'add_local',
+                child: Row(
+                  children: [
+                    Icon(Icons.add),
+                    SizedBox(width: 8),
+                    Text('添加本地书籍'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'add_url',
+                child: Row(
+                  children: [
+                    Icon(Icons.link),
+                    SizedBox(width: 8),
+                    Text('添加URL书籍'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'manage',
+                child: Row(
+                  children: [
+                    Icon(Icons.manage_search),
+                    SizedBox(width: 8),
+                    Text('书架管理'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'download',
+                child: Row(
+                  children: [
+                    Icon(Icons.download),
+                    SizedBox(width: 8),
+                    Text('下载管理'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'export',
+                child: Row(
+                  children: [
+                    Icon(Icons.upload),
+                    SizedBox(width: 8),
+                    Text('导出书架'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'import',
+                child: Row(
+                  children: [
+                    Icon(Icons.download_for_offline),
+                    SizedBox(width: 8),
+                    Text('导入书架'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'log',
+                child: Row(
+                  children: [
+                    Icon(Icons.info),
+                    SizedBox(width: 8),
+                    Text('日志查看'),
+                  ],
+                ),
+              ),
             ],
           ),
         ],
       ),
-      body: BooksFragment(
+      body: books_frag.BooksFragment(
+        key: _booksFragmentKey,
         books: widget.books,
         style: widget.style,
         callback: widget.callback,
       ),
     );
+  }
+
+  @override
+  void gotoTop() {
+    // 对应原项目 Line 134-136: fragmentMap[groupId]?.gotoTop()
+    // 通过 GlobalKey 调用 BooksFragmentState 的 gotoTop 方法
+    _booksFragmentKey.currentState?.gotoTop();
+  }
+
+  @override
+  void upGroup(List<dynamic> data) {
+    // 对应原项目 Line 89-106: upGroup
+    // 原项目逻辑：
+    // 1. 如果数据为空，启用全部分组
+    // 2. 如果数据变化，更新 bookGroups 列表
+    // 3. 调用 adapter.notifyDataSetChanged()
+    // 4. 选择最后一个 tab
+    // 5. 为每个 tab 设置长按监听器
+
+    // Flutter 实现：由于当前是单页面实现，没有 TabLayout
+    // 这里只需要触发 UI 重建即可
+    setState(() {
+      // 触发重建，应用新的分组数据
+    });
+  }
+
+  @override
+  void upSort() {
+    // 对应原项目 Line 108-110: adapter.notifyDataSetChanged()
+    // 触发 UI 重建以应用新的排序
+    setState(() {
+      // 触发重建，应用新的排序
+    });
   }
 }

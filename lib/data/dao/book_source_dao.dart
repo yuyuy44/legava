@@ -244,7 +244,21 @@ class BookSourceDao {
     return _mapsToBookSourceParts(maps);
   }
 
-  /// 获取已启用发现的书源（部分信息）
+  /// 根据 baseUrl 获取已启用的书源（完整信息）
+  /// 对应原项目 Line 181-182: @Query("select * from book_sources where enabled = 1 and bookSourceUrl = :baseUrl")
+  Future<BookSource?> getBookSourceAddBook(String baseUrl) async {
+    final db = await _dbHelper.database;
+    final List<Map<String, dynamic>> maps = await db.query(
+      'book_sources',
+      where: 'enabled = ? AND bookSourceUrl = ?',
+      whereArgs: [1, baseUrl],
+    );
+    if (maps.isEmpty) return null;
+    return BookSource.fromJson(maps.first);
+  }
+
+  /// 获取有 bookUrlPattern 的书源（部分信息）
+  /// 对应原项目 Line 184-192: val hasBookUrlPattern: List<BookSourcePart>
   Future<List<BookSourcePart>> flowEnabledExplore() async {
     final db = await _dbHelper.database;
     final List<Map<String, dynamic>> maps = await db.query(
@@ -483,19 +497,6 @@ class BookSourceDao {
       [type],
     );
     return maps.map((map) => BookSource.fromJson(map)).toList();
-  }
-
-  /// 获取可添加书籍的书源
-  Future<BookSource?> getBookSourceAddBook(String baseUrl) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      where: 'enabled = 1 AND bookSourceUrl = ?',
-      whereArgs: [baseUrl],
-      limit: 1,
-    );
-    if (maps.isEmpty) return null;
-    return BookSource.fromJson(maps.first);
   }
 
   /// 获取有 bookUrlPattern 的书源（部分信息）

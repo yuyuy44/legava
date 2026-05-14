@@ -1,4 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
+import 'package:legado_flutter/models/analyze_rule/analyze_url.dart';
+import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
 
 part 'dict_rule.g.dart';
 
@@ -61,5 +63,24 @@ class DictRule {
       enabled: enabled ?? this.enabled,
       sortNumber: sortNumber ?? this.sortNumber,
     );
+  }
+
+  /// 搜索字典（对应原项目 Line 40-48）
+  Future<String> search(String word) async {
+    // 1. 构建 AnalyzeUrl（对应原项目 Line 41）
+    final analyzeUrl = AnalyzeUrl(mUrl: urlRule, key: word);
+
+    // 2. 发送请求获取响应（对应原项目 Line 42）
+    final response = await analyzeUrl.getStrResponseAwait();
+    final body = response.body;
+
+    // 3. 如果 showRule 为空，直接返回原始内容（对应原项目 Line 43-45）
+    if (showRule.isEmpty) {
+      return body ?? '';
+    }
+
+    // 4. 使用 AnalyzeRule 解析结果（对应原项目 Line 46-47）
+    final analyzeRule = AnalyzeRule();
+    return analyzeRule.getString(showRule, mContent: body);
   }
 }

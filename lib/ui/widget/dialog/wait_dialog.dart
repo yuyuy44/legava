@@ -30,12 +30,27 @@ class WaitDialog extends StatelessWidget {
 Future<void> showWaitDialog(
   BuildContext context, {
   String message = '加载中...',
+  VoidCallback? onCancel, // 取消回调（对应原项目 setOnCancelListener）
 }) async {
   showDialog(
     context: context,
-    barrierDismissible: false,
-    builder: (context) => WaitDialog(message: message),
-  );
+    barrierDismissible: true, // 允许点击背景关闭，触发取消回调
+    builder: (dialogContext) => PopScope(
+      canPop: true, // 允许关闭对话框
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) {
+          // 用户点击返回键时触发取消回调
+          onCancel?.call();
+        }
+      },
+      child: WaitDialog(message: message),
+    ),
+  ).then((_) {
+    // 对话框关闭时触发取消回调（包括点击背景关闭）
+    if (onCancel != null) {
+      onCancel();
+    }
+  });
 }
 
 /// 隐藏等待对话框

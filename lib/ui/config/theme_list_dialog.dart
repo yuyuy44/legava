@@ -3,25 +3,10 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-/// 主题配置数据模型
-class ThemeConfig {
-  final String themeName;
-  final Map<String, dynamic> config;
-
-  ThemeConfig({required this.themeName, required this.config});
-
-  factory ThemeConfig.fromJson(Map<String, dynamic> json) {
-    return ThemeConfig(
-      themeName: json['themeName'] as String,
-      config: json['config'] as Map<String, dynamic>,
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {'themeName': themeName, 'config': config};
-  }
-}
+import 'package:flutter/services.dart';
+import 'dart:convert';
+import 'package:legado_flutter/helpers/config/theme_config.dart'
+    as theme_config_helper;
 
 /// 主题列表对话框
 class ThemeListDialog extends ConsumerStatefulWidget {
@@ -32,7 +17,7 @@ class ThemeListDialog extends ConsumerStatefulWidget {
 }
 
 class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
-  List<ThemeConfig> _themeList = [];
+  List<theme_config_helper.Config> _themeList = [];
 
   @override
   void initState() {
@@ -40,57 +25,79 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
     _loadThemes();
   }
 
-  /// 加载主题列表
+  /// 加载主题列表（对应原项目 Line 54-56）
   Future<void> _loadThemes() async {
-    // TODO: 实现 ThemeConfig.configList
-    // 从本地存储或数据库加载主题配置列表
-    print('TODO: 加载主题列表');
-
+    // 从 ThemeConfig.configList 加载主题配置列表
     setState(() {
-      _themeList = [
-        // 示例数据
-        ThemeConfig(themeName: '默认主题', config: {}),
-        ThemeConfig(themeName: '深色主题', config: {}),
-      ];
+      _themeList = List.from(theme_config_helper.ThemeConfig.configList);
     });
   }
 
-  /// 导入主题
+  /// 导入主题（对应原项目 Line 60-68）
   Future<void> _importTheme() async {
-    // TODO: 实现从剪贴板导入主题
-    // 1. 获取剪贴板文本
-    // 2. 解析 JSON
-    // 3. 调用 ThemeConfig.addConfig()
-    // 4. 刷新列表
-    print('TODO: 导入主题配置');
+    try {
+      // 1. 获取剪贴板文本
+      final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
+      if (clipboardData == null || clipboardData.text == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('剪贴板为空')));
+        return;
+      }
 
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('请粘贴主题配置 JSON')));
+      // 2. 解析 JSON 并添加配置
+      final success = theme_config_helper.ThemeConfig.addConfigFromJson(
+        clipboardData.text!,
+      );
+
+      if (!mounted) return;
+
+      if (success) {
+        // 3. 刷新列表
+        await _loadThemes();
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('主题导入成功')));
+      } else {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('格式不对，添加失败')));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('导入失败: $e')));
+    }
   }
 
-  /// 删除主题
+  /// 删除主题（对应原项目 Line 73-81）
   void _deleteTheme(int index) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('删除主题'),
         content: const Text('确定要删除这个主题吗？'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('取消'),
           ),
           TextButton(
-            onPressed: () {
-              // TODO: 实现 ThemeConfig.delConfig(index)
-              print('TODO: 删除主题索引: $index');
+            onPressed: () async {
+              // 在 async 操作前捕获 Navigator
+              final navigator = Navigator.of(dialogContext);
 
-              setState(() {
-                _themeList.removeAt(index);
-              });
+              // 删除主题配置
+              theme_config_helper.ThemeConfig.delConfig(index);
 
-              Navigator.pop(context);
+              // 刷新列表
+              await _loadThemes();
+
+              if (!mounted) return;
+              navigator.pop();
             },
             child: const Text('删除'),
           ),
@@ -99,31 +106,28 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
     );
   }
 
-  /// 分享主题
+  /// 分享主题（对应原项目 Line 83-86）
   void _shareTheme(int index) {
-    // TODO: 实现主题分享
     // 1. 将主题配置转换为 JSON
-    // 2. 调用系统分享功能
-    final theme = _themeList[index];
-    final json = theme.toJson();
-    print('TODO: 分享主题: $json');
+    final theme = theme_config_helper.ThemeConfig.configList[index];
+    final json = jsonEncode(theme.toJson());
 
+    // 2. 复制到剪贴板
+    Clipboard.setData(ClipboardData(text: json));
+
+    if (!mounted) return;
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('主题已复制到剪贴板')));
   }
 
-  /// 应用主题
+  /// 应用主题（对应原项目 Line 108-110）
   void _applyTheme(int index) {
-    // TODO: 实现 ThemeConfig.applyConfig()
     // 应用选中的主题配置
-    final theme = _themeList[index];
-    print('TODO: 应用主题: ${theme.themeName}');
+    final theme = theme_config_helper.ThemeConfig.configList[index];
+    theme_config_helper.ThemeConfig.applyConfig(context, theme);
 
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('已应用主题: ${theme.themeName}')));
-
+    if (!mounted) return;
     Navigator.pop(context);
   }
 

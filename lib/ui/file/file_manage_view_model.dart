@@ -8,12 +8,14 @@ import 'package:path_provider/path_provider.dart';
 /// 文件管理状态
 class FileManageState {
   final Directory? rootDoc;
+  final List<Directory> subDocs; // 目录导航历史（对应原项目 Line 12）
   final List<FileSystemEntity> files;
   final bool isLoading;
   final String? error;
 
   const FileManageState({
     this.rootDoc,
+    this.subDocs = const [],
     this.files = const [],
     this.isLoading = false,
     this.error,
@@ -21,12 +23,14 @@ class FileManageState {
 
   FileManageState copyWith({
     Directory? rootDoc,
+    List<Directory>? subDocs,
     List<FileSystemEntity>? files,
     bool? isLoading,
     String? error,
   }) {
     return FileManageState(
       rootDoc: rootDoc ?? this.rootDoc,
+      subDocs: subDocs ?? this.subDocs,
       files: files ?? this.files,
       isLoading: isLoading ?? this.isLoading,
       error: error,
@@ -59,13 +63,13 @@ class FileManageViewModel extends StateNotifier<FileManageState> {
     }
   }
 
-  /// 获取最后访问的目录
+  /// 获取最后访问的目录（对应原项目 Line 15）
   Directory? get lastDir {
-    // TODO: 实现 subDocs 跟踪
-    return state.rootDoc;
+    // subDocs.lastOrNull() ?: rootDoc
+    return state.subDocs.isNotEmpty ? state.subDocs.last : state.rootDoc;
   }
 
-  /// 更新文件列表
+  /// 更新文件列表（对应原项目 Line 17-40）
   Future<void> upFiles(Directory? parentFile) async {
     if (parentFile == null) {
       state = state.copyWith(files: []);
@@ -77,7 +81,7 @@ class FileManageViewModel extends StateNotifier<FileManageState> {
     try {
       final entities = await parentFile.list().toList();
 
-      // 排序：文件夹在前，文件在后，按名称排序
+      // 排序：文件夹在前，文件在后，按名称排序（对应原项目 Line 21-28）
       entities.sort((a, b) {
         final aIsDir = a is Directory;
         final bIsDir = b is Directory;
@@ -94,16 +98,32 @@ class FileManageViewModel extends StateNotifier<FileManageState> {
     }
   }
 
-  /// 删除文件
+  /// 添加子目录到导航历史（对应原项目 subDocs.add）
+  void addSubDoc(Directory dir) {
+    final newSubDocs = List<Directory>.from(state.subDocs)..add(dir);
+    state = state.copyWith(subDocs: newSubDocs);
+  }
+
+  /// 清除子目录导航历史（对应原项目 subDocs.clear）
+  void clearSubDocs() {
+    state = state.copyWith(subDocs: []);
+  }
+
+  /// 设置子目录导航历史（对应原项目 subDocs = ...）
+  void setSubDocs(List<Directory> subDocs) {
+    state = state.copyWith(subDocs: subDocs);
+  }
+
+  /// 删除文件（对应原项目 Line 42-50）
   Future<void> delFile(FileSystemEntity file) async {
     try {
       await file.delete(recursive: true);
 
-      // 刷新文件列表
+      // 刷新文件列表（对应原项目 Line 46）
       await upFiles(lastDir);
     } catch (e) {
+      // 错误信息通过 state.error 传递给 UI 层显示
       state = state.copyWith(error: e.toString());
-      // TODO: 显示错误提示
     }
   }
 }

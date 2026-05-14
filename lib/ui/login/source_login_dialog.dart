@@ -3,7 +3,12 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:legado_flutter/res/values/app_strings.dart';
+import 'package:legado_flutter/data/entities/rule/row_ui.dart';
+import 'package:legado_flutter/ui/about/app_log_dialog.dart';
+import 'package:legado_flutter/utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import 'source_login_view_model.dart';
 
 /// 书源登录对话框
@@ -34,9 +39,9 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       return const SizedBox.shrink();
     }
 
-    // TODO: 实现 loginUi 动态表单
-    // 原项目根据 source.loginUi JSON 配置动态生成表单
-    // 包括 text、password、button 等类型
+    // 解析 loginUi 配置（对应原项目 Line 58）
+    final loginUi = source.parseLoginUi();
+    final loginInfo = source.getLoginInfoMap();
 
     return Dialog.fullscreen(
       child: Scaffold(
@@ -45,7 +50,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
           actions: [
             IconButton(
               icon: const Icon(Icons.check),
-              onPressed: _onLogin,
+              onPressed: () => _onLogin(loginUi),
               tooltip: AppStrings.confirm,
             ),
             PopupMenuButton<String>(
@@ -68,39 +73,265 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
           padding: const EdgeInsets.all(16.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // TODO: 根据 loginUi 配置动态生成表单项
-              const Text('TODO: 实现动态登录表单'),
-              const SizedBox(height: 16),
-              const Text('原项目支持以下 UI 元素：'),
-              const Text('- text: 文本输入框'),
-              const Text('- password: 密码输入框'),
-              const Text('- button: 按钮（可执行 JavaScript 或打开 URL）'),
-            ],
+            children: _buildLoginFormItems(loginUi, loginInfo),
           ),
         ),
       ),
     );
   }
 
-  /// 处理登录
-  Future<void> _onLogin() async {
+  /// 构建登录表单项（对应原项目 Line 60-101）
+  List<Widget> _buildLoginFormItems(
+    List<RowUi>? loginUi,
+    Map<String, String>? loginInfo,
+  ) {
+    if (loginUi == null || loginUi.isEmpty) {
+      return [const Text('无登录配置')];
+    }
+
+    final widgets = <Widget>[];
+
+    try {
+      for (var index = 0; index < loginUi.length; index++) {
+        final rowUi = loginUi[index];
+
+        switch (rowUi.type) {
+          case RowUiType.text:
+            // 文本输入框（对应原项目 Line 62-71）
+            final controller = TextEditingController(
+              text: loginInfo?[rowUi.name] ?? '',
+            );
+            _controllers[rowUi.name] = controller;
+
+            widgets.add(
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8.0),
+                child: TextField(
+                  controller: controller,
+                  decoration: InputDecoration(
+                    labelText: rowUi.name,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ),
+            );
+            break;
+
+          case RowUiType.password:
+            // 密码输入框（对应原项目 Line 73-84）
+            final controller = TextEditingController(
+              text: loginInfo?[rowUi.name] ?? '',
+            );
+            _controllers[rowUi.name] = controller;
+
+            widgets.add(
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8.0),
+                child: TextField(
+                  controller: controller,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: rowUi.name,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ),
+            );
+            break;
+
+          case RowUiType.button:
+            // 按钮（对应原项目 Line 86-99）
+            widgets.add(
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8.0),
+                child: ElevatedButton(
+                  onPressed: () => _handleButtonClick(rowUi, loginUi),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                  child: Text(rowUi.name),
+                ),
+              ),
+            );
+            break;
+        }
+      }
+    } catch (e) {
+      print('登录UI JSON 数据错误: $e');
+      widgets.add(Text('登录UI JSON 数据错误: $e'));
+    }
+
+    return widgets;
+  }
+
+  /// 处理按钮点击（对应原项目 Line 131-151）
+  Future<void> _handleButtonClick(RowUi rowUi, List<RowUi> loginUi) async {
     final state = ref.read(sourceLoginViewModelProvider);
     final source = state.source;
 
     if (source == null) return;
 
-    // TODO: 收集表单数据并执行登录
+    // 检查 action 是否为 URL（对应原项目 Line 133-134）
+    if (rowUi.action != null && rowUi.action!.startsWith('http')) {
+      // 打开 URL
+      try {
+        final uri = Uri.parse(rowUi.action!);
+        if (await canLaunchUrl(uri)) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('打开URL失败: $e')));
+        }
+      }
+    } else if (rowUi.action != null) {
+      // JavaScript 代码（对应原项目 Line 136-149）
+      await _executeButtonJavaScript(rowUi, loginUi, source);
+    }
+  }
+
+  /// 执行按钮的 JavaScript 代码（对应原项目 Line 136-149）
+  Future<void> _executeButtonJavaScript(
+    RowUi rowUi,
+    List<RowUi> loginUi,
+    dynamic source,
+  ) async {
+    try {
+      final buttonFunctionJS = rowUi.action;
+      final loginJS = source.getLoginJs();
+
+      if (loginJS == null || loginJS.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('未配置登录JS')));
+        }
+        return;
+      }
+
+      // 获取登录数据（对应原项目 Line 142）
+      final loginData = _getLoginData(loginUi);
+
+      // 创建 JS 引擎（对应原项目 Line 140）
+      final manager = JsEngineManager.createSync();
+      final engine = manager.createEngine('SourceLogin', source: source);
+
+      // 注入登录数据到 JS 上下文
+      // 对应原项目: put("result", getLoginData(loginUi))
+      final jsonData = _mapToJsonString(loginData);
+      engine.evaluate('var result = $jsonData;');
+
+      // 执行 JS 代码（对应原项目 Line 141）
+      final jsCode = '$loginJS\n$buttonFunctionJS';
+      engine.evaluate(jsCode);
+
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('按钮 ${rowUi.name} 执行成功')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('按钮 ${rowUi.name} 执行失败: $e')));
+      }
+      print('LoginUI Button ${rowUi.name} JavaScript error: $e');
+    }
+  }
+
+  /// 将 Map 转换为 JSON 字符串
+  String _mapToJsonString(Map<String, String> map) {
+    final entries = map.entries.map((e) => '"${e.key}":"${e.value}"').join(',');
+    return '{$entries}';
+  }
+
+  /// 收集登录数据（对应原项目 Line 153-166）
+  Map<String, String> _getLoginData(List<RowUi>? loginUi) {
+    final loginData = <String, String>{};
+
+    if (loginUi == null) return loginData;
+
+    for (final rowUi in loginUi) {
+      if (rowUi.type == RowUiType.text || rowUi.type == RowUiType.password) {
+        final controller = _controllers[rowUi.name];
+        if (controller != null) {
+          loginData[rowUi.name] = controller.text;
+        }
+      }
+    }
+
+    return loginData;
+  }
+
+  /// 处理登录（对应原项目 Line 168-191）
+  Future<void> _onLogin(List<RowUi>? loginUi) async {
+    final state = ref.read(sourceLoginViewModelProvider);
+    final source = state.source;
+
+    if (source == null) return;
+
     // 1. 收集所有输入框的数据
-    // 2. 调用 source.putLoginInfo() 保存登录信息
-    // 3. 执行 source.login() JS 脚本
-    // 4. 显示成功/失败提示
-    // 5. 关闭对话框
+    final loginData = _getLoginData(loginUi);
 
-    print('TODO: 实现登录逻辑');
+    // 2. 如果没有数据，删除登录信息
+    if (loginData.isEmpty) {
+      source.removeLoginInfo();
+      if (mounted) {
+        Navigator.pop(context);
+      }
+      return;
+    }
 
-    if (mounted) {
-      Navigator.pop(context);
+    // 3. 保存登录信息
+    final loginDataJson = _mapToJsonString(loginData);
+    if (!source.putLoginInfo(loginDataJson)) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('保存登录信息失败')));
+      }
+      return;
+    }
+
+    // 4. 执行登录 JS 脚本（对应原项目 Line 177-179）
+    try {
+      final loginJS = source.getLoginJs();
+
+      if (loginJS != null && loginJS.isNotEmpty) {
+        // 创建 JS 引擎
+        final manager = JsEngineManager.createSync();
+        final engine = manager.createEngine('SourceLogin', source: source);
+
+        // 执行 login() 函数（对应原项目 BaseSource.login()）
+        engine.evaluate(loginJS);
+        engine.evaluate('''
+if(typeof login=='function'){
+    login.apply(this);
+} else {
+    throw('Function login not implements!!!')
+}
+''');
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('登录成功')));
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('登录出错: $e')));
+      }
+      print('登录出错: $e');
     }
   }
 
@@ -114,20 +345,22 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         _deleteLoginHeader();
         break;
       case 'log':
-        // TODO: 显示日志对话框
-        print('TODO: 显示 AppLogDialog');
+        // 显示日志对话框（对应原项目 Line 125）
+        showDialog(
+          context: context,
+          builder: (context) => const AppLogDialog(),
+        );
         break;
     }
   }
 
-  /// 显示登录 Header
+  /// 显示登录 Header（对应原项目 Line 114-122）
   void _showLoginHeader() {
     final state = ref.read(sourceLoginViewModelProvider);
     final source = state.source;
 
     if (source == null) return;
 
-    // TODO: 获取并显示登录 Header
     final loginHeader = source.getLoginHeader();
 
     showDialog(
@@ -138,7 +371,10 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         actions: [
           TextButton(
             onPressed: () {
-              // TODO: 复制到剪贴板
+              // 复制到剪贴板（对应原项目 Line 119）
+              if (loginHeader != null) {
+                Clipboard.setData(ClipboardData(text: loginHeader));
+              }
               Navigator.pop(context);
             },
             child: Text(AppStrings.copyText),
@@ -148,15 +384,20 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     );
   }
 
-  /// 删除登录 Header
+  /// 删除登录 Header（对应原项目 Line 124）
   void _deleteLoginHeader() {
     final state = ref.read(sourceLoginViewModelProvider);
     final source = state.source;
 
     if (source == null) return;
 
-    // TODO: 删除登录 Header
-    // source.removeLoginHeader();
-    print('TODO: 删除登录 Header');
+    // 删除登录 Header
+    source.removeLoginHeader();
+
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已删除登录 Header')));
+    }
   }
 }

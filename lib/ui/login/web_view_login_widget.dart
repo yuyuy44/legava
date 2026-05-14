@@ -4,7 +4,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:url_launcher/url_launcher.dart'; // url_launcher
 import 'package:legado_flutter/res/values/app_strings.dart';
+import 'package:legado_flutter/helpers/http/cookie_store.dart'; // cookieStore
 import 'source_login_view_model.dart';
 
 /// WebView 登录组件
@@ -47,7 +49,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
           // WebView
           InAppWebView(
             initialUrlRequest: URLRequest(
-              url: WebUri(source.getLoginUrl() ?? ''),
+              url: WebUri(source.loginUrl ?? ''),
               headers: state.headerMap,
             ),
             initialSettings: InAppWebViewSettings(
@@ -69,21 +71,29 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
                 _progress = 0;
               });
 
-              // TODO: 获取 Cookie 并保存到 CookieStore
-              // 对应原项目: CookieStore.setCookie(source.getKey(), cookie)
+              // 获取 Cookie 并保存到 CookieStore（对应原项目 Line 84-85）
+              // 原项目: val cookie = cookieManager.getCookie(url); CookieStore.setCookie(source.getKey(), cookie)
+              if (url != null) {
+                await _saveCookies(url.toString(), source);
+              }
             },
             onLoadStop: (controller, url) async {
+              // 提前捕获 Navigator，避免异步安全问题
+              final navigator = Navigator.of(context);
+
               setState(() {
                 _isLoading = false;
               });
 
-              // TODO: 获取 Cookie 并保存到 CookieStore
+              // 获取 Cookie 并保存到 CookieStore（对应原项目 Line 90-91）
+              // 原项目: val cookie = cookieManager.getCookie(url); CookieStore.setCookie(source.getKey(), cookie)
+              if (url != null) {
+                await _saveCookies(url.toString(), source);
+              }
 
               // 如果正在检查登录状态，关闭页面
-              if (_checking) {
-                if (mounted) {
-                  Navigator.pop(context);
-                }
+              if (_checking && mounted) {
+                navigator.pop();
               }
             },
             onProgressChanged: (controller, progress) {
@@ -99,8 +109,28 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
 
                 // 只允许 http 和 https
                 if (scheme != 'http' && scheme != 'https') {
-                  // TODO: 显示 Snackbar 提示跳转到其他应用
-                  print('TODO: 跳转到外部应用: $uri');
+                  // 显示 Snackbar 提示跳转到其他应用（对应原项目 Line 117-119）
+                  // 原项目: binding.root.longSnackbar(R.string.jump_to_another_app, R.string.confirm) { context?.openUrl(url) }
+                  final scaffoldMessenger = ScaffoldMessenger.of(context);
+
+                  scaffoldMessenger.showSnackBar(
+                    SnackBar(
+                      content: const Text('跳转到其他应用'),
+                      action: SnackBarAction(
+                        label: '确认',
+                        onPressed: () {
+                          // 关闭 SnackBar
+                          scaffoldMessenger.hideCurrentSnackBar();
+
+                          // 打开外部 URL（对应原项目 context?.openUrl(url)）
+                          // Flutter 中使用 url_launcher 包
+                          _openExternalUrl(uri.toString());
+                        },
+                      ),
+                      duration: const Duration(seconds: 5),
+                    ),
+                  );
+
                   return NavigationActionPolicy.CANCEL;
                 }
               }
@@ -137,9 +167,9 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
 
     // 显示提示
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppStrings.checkHostCookie ?? '正在检查主机 Cookie')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(AppStrings.checkHostCookie)));
     }
 
     // 重新加载页面以触发 Cookie 检查
@@ -147,7 +177,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
     final source = state.source;
 
     if (source != null && _webViewController != null) {
-      final loginUrl = source.getLoginUrl();
+      final loginUrl = source.loginUrl;
       if (loginUrl != null) {
         await _webViewController!.loadUrl(
           urlRequest: URLRequest(
@@ -155,6 +185,59 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
             headers: state.headerMap,
           ),
         );
+      }
+    }
+  }
+
+  /// 保存 Cookie 到 CookieStore（对应原项目 Line 84-85, 90-91）
+  ///
+  /// [url] 当前页面的 URL
+  /// [source] 书源对象
+  Future<void> _saveCookies(String url, dynamic source) async {
+    try {
+      // 使用 flutter_inappwebview 的 CookieManager 获取 Cookie
+      // 对应原项目: val cookie = cookieManager.getCookie(url)
+      final cookieManager = CookieManager.instance();
+      final cookies = await cookieManager.getCookies(url: WebUri(url));
+
+      if (cookies.isEmpty) return;
+
+      // 将 Cookie 列表转换为字符串
+      // 对应原项目: CookieStore.setCookie(source.getKey(), cookie)
+      final cookieString = cookies
+          .map((cookie) => '${cookie.name}=${cookie.value}')
+          .join('; ');
+
+      // 保存到 CookieStore（使用 replaceCookie 合并新旧 Cookie）
+      cookieStore.replaceCookie(source.getKey(), cookieString);
+    } catch (e) {
+      print('获取 Cookie 失败: $e');
+    }
+  }
+
+  /// 打开外部 URL（对应原项目 context?.openUrl(url)）
+  ///
+  /// [url] 要打开的 URL
+  Future<void> _openExternalUrl(String url) async {
+    try {
+      final uri = Uri.parse(url);
+
+      // 检查是否可以启动
+      if (await canLaunchUrl(uri)) {
+        // 启动 URL（对应原项目 context?.openUrl(url)）
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('无法打开此链接')));
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('打开链接失败: $e')));
       }
     }
   }

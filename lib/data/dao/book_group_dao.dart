@@ -61,6 +61,88 @@ class BookGroupDao {
     }
   }
 
+  /// 流式获取显示的分组（对应原项目 Line 56: val show: LiveData< List< BookGroup > >）
+  ///
+  /// SQL 查询逻辑（对齐原项目 Line 29-54）：
+  /// - show > 0（只显示启用的分组）
+  /// - groupId >= 0 且有书籍关联
+  /// - groupId = -1（全部）
+  /// - groupId = -2（本地书籍）
+  /// - groupId = -3（音频书籍）
+  /// - groupId = -11（更新错误）
+  /// - groupId = -4（未分组在线书籍）
+  /// - groupId = -5（未分组本地书籍）
+  Stream<List<BookGroup>> flowShow() async* {
+    while (true) {
+      try {
+        final db = await _dbHelper.database;
+
+        // 获取 sumGroupId（对应原项目 const.sumGroupId）
+        final sumResult = await db.rawQuery(
+          'SELECT SUM(groupId) as sum FROM bookGroups WHERE groupId >= 0',
+        );
+        final sumGroupId = Sqflite.firstIntValue(sumResult) ?? 0;
+
+        // 执行复杂的查询（对齐原项目 SQL）
+        final List<Map<String, dynamic>> maps = await db.rawQuery(
+          '''
+          SELECT * FROM bookGroups
+          WHERE show > 0
+          AND (
+            (groupId >= 0 AND EXISTS (
+              SELECT 1 FROM books WHERE books.`group` & bookGroups.groupId > 0
+            ))
+            OR groupId = -1
+            OR (groupId = -2 AND EXISTS (
+              SELECT 1 FROM books WHERE books.type & ? > 0
+            ))
+            OR (groupId = -3 AND EXISTS (
+              SELECT 1 FROM books WHERE books.type & ? > 0
+            ))
+            OR (groupId = -11 AND EXISTS (
+              SELECT 1 FROM books WHERE books.type & ? > 0
+            ))
+            OR (groupId = -4 AND EXISTS (
+              SELECT 1 FROM books
+              WHERE books.type & ? = 0
+              AND books.type & ? = 0
+              AND ? & books.`group` = 0
+            ))
+            OR (groupId = -5 AND EXISTS (
+              SELECT 1 FROM books
+              WHERE books.type & ? = 0
+              AND books.type & ? > 0
+              AND ? & books.`group` = 0
+            ))
+          )
+          ORDER BY `order`
+        ''',
+          [
+            0x08, // BookType.local
+            0x10, // BookType.audio
+            0x20, // BookType.updateError
+            0x10, // BookType.audio
+            0x08, // BookType.local
+            sumGroupId,
+            0x10, // BookType.audio
+            0x08, // BookType.local
+            sumGroupId,
+          ],
+        );
+
+        final groups = List.generate(
+          maps.length,
+          (i) => BookGroup.fromJson(maps[i]),
+        );
+        yield groups;
+      } catch (e) {
+        // 忽略错误，继续下一次轮询
+      }
+      // 每秒轮询一次
+      await Future.delayed(const Duration(seconds: 1));
+    }
+  }
+
   /// 获取可选的分组（groupId >= 0）
   Future<List<BookGroup>> getSelectable() async {
     final db = await _dbHelper.database;

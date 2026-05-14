@@ -11,6 +11,7 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
+import 'dart:async'; // Completer
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart';

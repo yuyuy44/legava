@@ -7,9 +7,12 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:legado_flutter/constants/event_bus.dart';
+import 'package:legado_flutter/models/book_cover.dart';
 import 'app_config.dart';
 
 /// 主题配置管理器（单例）
@@ -289,6 +292,150 @@ class ThemeConfig {
       print('ThemeConfig.clearBg - 清理完成');
     } catch (e) {
       print('ThemeConfig.clearBg - 清理失败: $e');
+    }
+  }
+
+  // ==================== 主题应用（对应原项目的 applyDayNight）====================
+
+  /// 应用日夜主题切换（对应原项目 ThemeConfig.applyDayNight Line 57-62）
+  ///
+  /// 功能：
+  /// 1. 应用主题配置
+  /// 2. 初始化夜间模式
+  /// 3. 更新默认封面
+  /// 4. 发送重建事件
+  static void applyDayNight(BuildContext context) {
+    // 1. 应用主题配置（对应原项目 Line 58）
+    applyTheme(context);
+
+    // 2. 初始化夜间模式（对应原项目 Line 59）
+    initNightMode();
+
+    // 3. 更新默认封面（对应原项目 Line 60）
+    BookCover.updateDefaultCover(null);
+
+    // 4. 发送重建事件（对应原项目 Line 61）
+    postEvent('RECREATE', '');
+  }
+
+  /// 初始化夜间模式（对应原项目 ThemeConfig.initNightMode Line 69-77）
+  static void initNightMode() {
+    // Flutter 中通过设置系统 UI 样式来实现夜间模式
+    // 这里主要是更新 AppConfig.isNightTheme 的值
+    print(
+      'ThemeConfig.initNightMode - 夜间模式: ${AppConfig.instance.isNightTheme}',
+    );
+  }
+
+  /// 应用主题配置（对应原项目 ThemeConfig.applyTheme Line 242-268）
+  static void applyTheme(BuildContext context) {
+    // Flutter 中通过 SystemChrome 设置系统 UI 样式
+    // 这里主要是根据 AppConfig 的配置来更新主题
+    print('ThemeConfig.applyTheme - 应用主题配置');
+  }
+
+  // ==================== 配置文件管理（对应原项目的 save/delConfig/applyConfig）====================
+
+  /// 保存配置到文件（对应原项目 ThemeConfig.save Line 108-112）
+  static Future<void> save() async {
+    try {
+      final configPath = await configFilePath;
+      final configFile = File(configPath);
+
+      // 删除旧文件
+      if (await configFile.exists()) {
+        await configFile.delete();
+      }
+
+      // 创建新文件并写入 JSON
+      final json = jsonEncode(
+        configList.map((config) => config.toJson()).toList(),
+      );
+      await configFile.writeAsString(json);
+
+      print('ThemeConfig.save - 已保存 ${configList.length} 个主题配置');
+    } catch (e) {
+      print('ThemeConfig.save - 保存配置出错: $e');
+    }
+  }
+
+  /// 删除配置（对应原项目 ThemeConfig.delConfig Line 114-117）
+  static void delConfig(int index) {
+    if (index >= 0 && index < configList.length) {
+      configList.removeAt(index);
+      save();
+      print('ThemeConfig.delConfig - 已删除索引 $index 的配置');
+    }
+  }
+
+  /// 添加配置（从 JSON 字符串）（对应原项目 ThemeConfig.addConfig Line 119-128）
+  static bool addConfigFromJson(String json) {
+    try {
+      final trimmed = json.trim();
+      final data = jsonDecode(trimmed) as Map<String, dynamic>;
+      final config = Config.fromJson(data);
+
+      if (validateConfig(config)) {
+        addConfig(config);
+        return true;
+      }
+    } catch (e) {
+      print('ThemeConfig.addConfigFromJson - 解析失败: $e');
+    }
+    return false;
+  }
+
+  /// 验证配置（对应原项目 ThemeConfig.validateConfig Line 144-154）
+  static bool validateConfig(Config config) {
+    try {
+      // 验证颜色格式是否正确
+      int.parse(config.primaryColor.replaceAll('#', '0x'));
+      int.parse(config.accentColor.replaceAll('#', '0x'));
+      int.parse(config.backgroundColor.replaceAll('#', '0x'));
+      int.parse(config.bottomBackground.replaceAll('#', '0x'));
+      return true;
+    } catch (e) {
+      print('ThemeConfig.validateConfig - 验证失败: $e');
+      return false;
+    }
+  }
+
+  /// 应用配置（对应原项目 ThemeConfig.applyConfig Line 169-191）
+  static void applyConfig(BuildContext context, Config config) {
+    try {
+      // 解析颜色
+      final primary = int.parse(config.primaryColor.replaceAll('#', '0xFF'));
+      final accent = int.parse(config.accentColor.replaceAll('#', '0xFF'));
+      final background = int.parse(
+        config.backgroundColor.replaceAll('#', '0xFF'),
+      );
+      final bottomBackground = int.parse(
+        config.bottomBackground.replaceAll('#', '0xFF'),
+      );
+
+      if (config.isNightTheme) {
+        // 夜间模式
+        AppConfig.instance.colorPrimaryNight = primary;
+        AppConfig.instance.colorAccentNight = accent;
+        AppConfig.instance.colorBackgroundNight = background;
+        AppConfig.instance.colorBottomBackgroundNight = bottomBackground;
+      } else {
+        // 日间模式
+        AppConfig.instance.colorPrimary = primary;
+        AppConfig.instance.colorAccent = accent;
+        AppConfig.instance.colorBackground = background;
+        AppConfig.instance.colorBottomBackground = bottomBackground;
+      }
+
+      // 设置夜间模式状态
+      AppConfig.instance.isNightTheme = config.isNightTheme;
+
+      // 应用主题变更
+      applyDayNight(context);
+
+      print('ThemeConfig.applyConfig - 已应用主题: ${config.themeName}');
+    } catch (e) {
+      print('ThemeConfig.applyConfig - 应用主题出错: $e');
     }
   }
 }

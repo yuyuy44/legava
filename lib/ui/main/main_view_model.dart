@@ -100,14 +100,21 @@ class MainViewModel extends StateNotifier<MainState> {
     }
   }
 
-  /// 更新指定书籍目录
+  /// 更新指定书籍目录（对应原项目 Line 96-104: upToc）
   Future<void> upToc(List<dynamic> books) async {
     try {
-      // TODO: 过滤本地书籍和不可更新的书籍
-      // 对应原项目: books.filter { !it.isLocal && it.canUpdate }
-      print('TODO: 更新指定书籍目录，数量: ${books.length}');
+      // 过滤本地书籍和不可更新的书籍（对应原项目 Line 98-100）
+      final filteredBooks = books.where((book) {
+        return !book.isLocal && book.canUpdate;
+      }).toList();
 
-      // addToWaitUp(filteredBooks);
+      if (filteredBooks.isEmpty) {
+        print('没有需要更新的书籍');
+        return;
+      }
+
+      // 添加到等待更新队列（对应原项目 Line 101）
+      addToWaitUp(filteredBooks);
     } catch (e) {
       state = state.copyWith(error: e.toString());
       print('更新书籍目录失败: $e');

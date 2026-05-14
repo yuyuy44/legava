@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/utils/json_utils.dart';
+import 'package:legado_flutter/helpers/direct_link_upload.dart'; // DirectLinkUpload
 
 /// 文件处理状态
 class HandleFileState {
@@ -31,7 +32,7 @@ class HandleFileState {
 class HandleFileViewModel extends StateNotifier<HandleFileState> {
   HandleFileViewModel() : super(const HandleFileState());
 
-  /// 上传文件到直链
+  /// 上传文件到直链（对应原项目 Line 18-33）
   ///
   /// 对应原项目: DirectLinkUpload.upLoad(fileName, file, contentType)
   Future<String?> upload({
@@ -42,20 +43,13 @@ class HandleFileViewModel extends StateNotifier<HandleFileState> {
     state = state.copyWith(isUploading: true, error: null);
 
     try {
-      // TODO: 实现 DirectLinkUpload 上传功能
-      // 原项目使用 DirectLinkUpload 服务上传文件
-      print('TODO: 实现文件上传功能');
-      print('文件名: $fileName, 类型: $contentType');
-
-      // 模拟上传成功，返回示例 URL
-      await Future.delayed(const Duration(seconds: 1));
-      final url = 'https://example.com/$fileName';
+      // 调用 DirectLinkUpload.upload()（对应原项目 Line 25）
+      final url = await DirectLinkUpload.upload(fileName, file, contentType);
 
       state = state.copyWith(isUploading: false);
       return url;
     } catch (e) {
       state = state.copyWith(isUploading: false, error: e.toString());
-      print('上传文件失败: $e');
       return null;
     }
   }

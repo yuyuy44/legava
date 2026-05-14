@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/models/book_cover.dart';
 
 /// 封面规则配置对话框
 class CoverRuleConfigDialog extends ConsumerStatefulWidget {
@@ -32,17 +33,30 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
     super.dispose();
   }
 
-  /// 加载封面规则
+  /// 加载封面规则（对应原项目 Line 56-66）
   Future<void> _loadCoverRule() async {
-    // TODO: 实现 BookCover.getCoverRule()
-    // 从本地存储或数据库加载封面规则配置
-    print('TODO: 加载封面规则配置');
+    try {
+      // 获取封面规则（对应原项目 Line 58-60）
+      final rule = await BookCover.getCoverRule();
 
-    setState(() {
-      _enable = false; // 默认值
-      _searchUrlController.text = ''; // 默认值
-      _coverRuleController.text = ''; // 默认值
-    });
+      if (!mounted) return;
+
+      setState(() {
+        _enable = rule.enable;
+        _searchUrlController.text = rule.searchUrl;
+        _coverRuleController.text = rule.coverRule;
+      });
+    } catch (e) {
+      print('加载封面规则失败: $e');
+      if (!mounted) return;
+
+      // 加载失败时使用默认值
+      setState(() {
+        _enable = false;
+        _searchUrlController.text = '';
+        _coverRuleController.text = '';
+      });
+    }
   }
 
   @override
@@ -101,12 +115,12 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
     );
   }
 
-  /// 保存封面规则
+  /// 保存封面规则（对应原项目 Line 37-48）
   void _saveCoverRule() {
     final searchUrl = _searchUrlController.text.trim();
     final coverRule = _coverRuleController.text.trim();
 
-    // 验证输入
+    // 验证输入（对应原项目 Line 41-43）
     if (searchUrl.isEmpty || coverRule.isEmpty) {
       ScaffoldMessenger.of(
         context,
@@ -114,21 +128,21 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
       return;
     }
 
-    // TODO: 实现 BookCover.saveCoverRule()
-    // 保存封面规则配置到本地存储或数据库
-    print('TODO: 保存封面规则配置');
-    print('启用: $_enable');
-    print('搜索 URL: $searchUrl');
-    print('封面规则: $coverRule');
+    // 创建 CoverRule 对象并保存（对应原项目 Line 44-46）
+    final config = CoverRule(
+      enable: _enable,
+      searchUrl: searchUrl,
+      coverRule: coverRule,
+    );
+    BookCover.saveCoverRuleObj(config);
 
     Navigator.pop(context);
   }
 
-  /// 删除封面规则
+  /// 删除封面规则（对应原项目 Line 50-53）
   void _deleteCoverRule() {
-    // TODO: 实现 BookCover.delCoverRule()
-    // 删除封面规则配置
-    print('TODO: 删除封面规则配置');
+    // 删除封面规则配置（对应原项目 Line 51）
+    BookCover.delCoverRule();
 
     Navigator.pop(context);
   }

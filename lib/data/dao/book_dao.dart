@@ -157,6 +157,17 @@ class BookDao {
     return Sqflite.firstIntValue(result) ?? 0;
   }
 
+  /// 检查书籍是否存在（对应原项目 Line 137: fun has(name: String, author: String): Boolean）
+  Future<bool> has(String name, String author) async {
+    final db = await _dbHelper.database;
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) as count FROM books WHERE name = ? AND author = ?',
+      [name, author],
+    );
+    final count = Sqflite.firstIntValue(result) ?? 0;
+    return count > 0;
+  }
+
   /// 获取最大排序值
   Future<int> getMaxOrder() async {
     final db = await _dbHelper.database;
@@ -212,6 +223,26 @@ class BookDao {
     );
     final value = result.first['exists'];
     return value == 1 || value == true;
+  }
+
+  /// 获取最小 order 值（对应原项目 Line 127-128: val minOrder: Int）
+  Future<int> get minOrder async {
+    final db = await _dbHelper.database;
+    final result = await db.rawQuery(
+      'SELECT MIN(`order`) as minOrder FROM books',
+    );
+    final value = result.first['minOrder'];
+    return value as int? ?? 0;
+  }
+
+  /// 获取最大 order 值（对应原项目 Line 130-131: val maxOrder: Int）
+  Future<int> get maxOrder async {
+    final db = await _dbHelper.database;
+    final result = await db.rawQuery(
+      'SELECT MAX(`order`) as maxOrder FROM books',
+    );
+    final value = result.first['maxOrder'];
+    return value as int? ?? 0;
   }
 
   /// 插入书籍

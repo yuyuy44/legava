@@ -98,7 +98,7 @@ packages:
     source: hosted
     version: "1.6.5"
   async:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: async
       sha256: e2eb0491ba5ddb6177742d2da23904574082139b07c1e33b8503b9f46f3e1a37
@@ -819,14 +819,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "2.0.34"
-  flutter_read:
-    dependency: "direct main"
-    description:
-      name: flutter_read
-      sha256: "1d0a7fbeda6fda013e12271cd9e82e704d542fd044e5a7f52026baab27eda470"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.0.6"
   flutter_riverpod:
     dependency: "direct main"
     description:
@@ -1837,6 +1829,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "2.1.1"
+  semaphore:
+    dependency: "direct main"
+    description:
+      name: semaphore
+      sha256: "4080d67aa3f264904d3c8ad0acbeaa8266d5ec854bf8f27948620aba383915d0"
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "1.0.1"
   share_plus:
     dependency: "direct main"
     description:

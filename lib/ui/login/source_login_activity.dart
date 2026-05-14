@@ -56,7 +56,7 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
 
     // 根据 loginUi 是否为空决定显示哪种 UI
     // 对应原项目: if (source.loginUi.isNullOrEmpty())
-    final hasLoginUi = source.getLoginUi()?.isNotEmpty ?? false;
+    final hasLoginUi = source.loginUi?.isNotEmpty ?? false;
 
     if (hasLoginUi) {
       // 有自定义登录 UI，显示对话框
@@ -98,7 +98,7 @@ class _SourceLoginActivityState extends ConsumerState<SourceLoginActivity> {
     }
 
     // 根据是否有 loginUi 决定显示哪种 UI
-    final hasLoginUi = source.getLoginUi()?.isNotEmpty ?? false;
+    final hasLoginUi = source.loginUi?.isNotEmpty ?? false;
 
     if (hasLoginUi) {
       // 有自定义登录 UI，显示空白页面（对话框会覆盖）

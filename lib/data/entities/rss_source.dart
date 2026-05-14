@@ -1,12 +1,17 @@
 import 'package:json_annotation/json_annotation.dart';
+import '../../helpers/js_extensions.dart'; // JsExtensions
+import 'base_source.dart'; // BaseSource
 
 part 'rss_source.g.dart';
 
 /// RSS源实体类 - 对应原 Android 项目的 RssSource.kt
-/// 
+///
+/// **原项目架构**: RssSource implements BaseSource (interface extends JsExtensions)
+/// **Flutter 实现**: RssSource with JsExtensions, BaseSource (mixin 组合,模拟多重继承)
+///
 /// 用于管理RSS订阅源配置
 @JsonSerializable()
-class RssSource {
+class RssSource with JsExtensions, BaseSource {
   // 主键：源URL
   @JsonKey(name: 'source_url', defaultValue: '')
   String sourceUrl;
@@ -36,26 +41,32 @@ class RssSource {
   String? variableComment;
 
   // js库
+  @override
   @JsonKey(name: 'js_lib')
   String? jsLib;
 
   // 启用okhttp CookieJar 自动保存每次请求的cookie
+  @override
   @JsonKey(name: 'enabled_cookie_jar', defaultValue: true)
   bool enabledCookieJar;
 
   // 并发率
+  @override
   @JsonKey(name: 'concurrent_rate')
   String? concurrentRate;
 
   // 请求头
+  @override
   @JsonKey(name: 'header')
   String? header;
 
   // 登录地址
+  @override
   @JsonKey(name: 'login_url')
   String? loginUrl;
 
   // 登录Ui
+  @override
   @JsonKey(name: 'login_ui')
   String? loginUi;
 
@@ -185,14 +196,17 @@ class RssSource {
     this.customOrder = 0,
   });
 
-  factory RssSource.fromJson(Map<String, dynamic> json) => _$RssSourceFromJson(json);
+  factory RssSource.fromJson(Map<String, dynamic> json) =>
+      _$RssSourceFromJson(json);
 
   Map<String, dynamic> toJson() => _$RssSourceToJson(this);
 
   /// 获取标签（名称）
+  @override
   String getTag() => sourceName;
 
   /// 获取键（URL）
+  @override
   String getKey() => sourceUrl;
 
   @override
@@ -251,7 +265,10 @@ class RssSource {
   /// 添加分组
   RssSource addGroup(String groups) {
     if (sourceGroup != null && sourceGroup!.isNotEmpty) {
-      final groupSet = sourceGroup!.split(',').where((g) => g.isNotEmpty).toSet();
+      final groupSet = sourceGroup!
+          .split(',')
+          .where((g) => g.isNotEmpty)
+          .toSet();
       final newGroups = groups.split(',').where((g) => g.isNotEmpty);
       groupSet.addAll(newGroups);
       sourceGroup = groupSet.join(',');
@@ -264,7 +281,10 @@ class RssSource {
   /// 移除分组
   RssSource removeGroup(String groups) {
     if (sourceGroup != null && sourceGroup!.isNotEmpty) {
-      final groupSet = sourceGroup!.split(',').where((g) => g.isNotEmpty).toSet();
+      final groupSet = sourceGroup!
+          .split(',')
+          .where((g) => g.isNotEmpty)
+          .toSet();
       final removeGroups = groups.split(',').where((g) => g.isNotEmpty).toSet();
       groupSet.removeAll(removeGroups);
       sourceGroup = groupSet.join(',');
@@ -347,7 +367,8 @@ class RssSource {
       ruleContent: ruleContent ?? this.ruleContent,
       contentWhitelist: contentWhitelist ?? this.contentWhitelist,
       contentBlacklist: contentBlacklist ?? this.contentBlacklist,
-      shouldOverrideUrlLoading: shouldOverrideUrlLoading ?? this.shouldOverrideUrlLoading,
+      shouldOverrideUrlLoading:
+          shouldOverrideUrlLoading ?? this.shouldOverrideUrlLoading,
       style: style ?? this.style,
       enableJs: enableJs ?? this.enableJs,
       loadWithBaseUrl: loadWithBaseUrl ?? this.loadWithBaseUrl,

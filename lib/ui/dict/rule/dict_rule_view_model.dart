@@ -4,6 +4,8 @@ library;
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/dict_rule.dart';
+import 'package:legado_flutter/models/debug.dart'; // Debug
+import 'package:legado_flutter/helpers/default_data.dart'; // DefaultData
 
 /// 词典规则状态
 class DictRuleState {
@@ -36,13 +38,13 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
     }
   }
 
-  /// 更新词典规则
+  /// 更新词典规则（对应原项目 Line 14-22）
   Future<void> update(DictRule dictRule) async {
     try {
       await appDb.dictRuleDao.update(dictRule);
     } catch (e) {
-      print('更新字典规则出错: $e');
-      // TODO: 显示错误提示
+      final msg = '更新字典规则出错\n$e';
+      Debug.log(msg: msg, print: false);
     }
   }
 
@@ -53,18 +55,18 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
         await appDb.dictRuleDao.update(rule);
       }
     } catch (e) {
-      print('批量更新字典规则出错: $e');
-      // TODO: 显示错误提示
+      final msg = '批量更新字典规则出错\n$e';
+      Debug.log(msg: msg, print: false);
     }
   }
 
-  /// 删除词典规则
+  /// 删除词典规则（对应原项目 Line 24-32）
   Future<void> delete(DictRule dictRule) async {
     try {
       await appDb.dictRuleDao.delete(dictRule.name);
     } catch (e) {
-      print('删除字典规则出错: $e');
-      // TODO: 显示错误提示
+      final msg = '删除字典规则出错\n$e';
+      Debug.log(msg: msg, print: false);
     }
   }
 
@@ -75,12 +77,12 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
         await appDb.dictRuleDao.delete(rule.name);
       }
     } catch (e) {
-      print('批量删除字典规则出错: $e');
-      // TODO: 显示错误提示
+      final msg = '批量删除字典规则出错\n$e';
+      Debug.log(msg: msg, print: false);
     }
   }
 
-  /// 更新排序号
+  /// 更新排序号（对应原项目 Line 34-42）
   Future<void> upSortNumber() async {
     try {
       final rules = await appDb.dictRuleDao.getAll();
@@ -89,12 +91,12 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
       }
       await appDb.dictRuleDao.insertAll(rules);
     } catch (e) {
-      print('更新排序号出错: $e');
-      // TODO: 显示错误提示
+      final msg = '更新排序号出错\n$e';
+      Debug.log(msg: msg, print: false);
     }
   }
 
-  /// 启用选中的规则
+  /// 启用选中的规则（对应原项目 Line 44-49）
   Future<void> enableSelection(List<DictRule> rules) async {
     try {
       final updatedRules = rules.map((rule) {
@@ -102,12 +104,12 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
       }).toList();
       await appDb.dictRuleDao.insertAll(updatedRules);
     } catch (e) {
-      print('启用规则出错: $e');
-      // TODO: 显示错误提示
+      final msg = '启用规则出错\n$e';
+      Debug.log(msg: msg, print: false);
     }
   }
 
-  /// 禁用选中的规则
+  /// 禁用选中的规则（对应原项目 Line 51-56）
   Future<void> disableSelection(List<DictRule> rules) async {
     try {
       final updatedRules = rules.map((rule) {
@@ -115,20 +117,19 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
       }).toList();
       await appDb.dictRuleDao.insertAll(updatedRules);
     } catch (e) {
-      print('禁用规则出错: $e');
-      // TODO: 显示错误提示
+      final msg = '禁用规则出错\n$e';
+      Debug.log(msg: msg, print: false);
     }
   }
 
-  /// 导入默认词典规则
+  /// 导入默认词典规则（对应原项目 Line 58-62）
   Future<void> importDefault() async {
     try {
-      // TODO: 实现 DefaultData.importDefaultDictRules()
-      print('TODO: 导入默认词典规则');
-      // 这里需要实现导入默认数据的逻辑
+      // 调用 DefaultData.importDefaultDictRules()
+      await DefaultData.importDefaultDictRules();
     } catch (e) {
-      print('导入默认规则出错: $e');
-      // TODO: 显示错误提示
+      final msg = '导入默认规则出错\n$e';
+      Debug.log(msg: msg, print: false);
     }
   }
 }

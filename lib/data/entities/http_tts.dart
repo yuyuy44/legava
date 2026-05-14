@@ -1,10 +1,15 @@
 import 'package:json_annotation/json_annotation.dart';
+import '../../helpers/js_extensions.dart'; // JsExtensions
+import 'base_source.dart'; // BaseSource
 
 part 'http_tts.g.dart';
 
 /// HTTP TTS配置实体类 - 对应原 Android 项目的 HttpTTS.kt
+///
+/// **原项目架构**: HttpTTS implements BaseSource (interface extends JsExtensions)
+/// **Flutter 实现**: HttpTTS with JsExtensions, BaseSource (mixin 组合,模拟多重继承)
 @JsonSerializable()
-class HttpTTS {
+class HttpTTS with JsExtensions, BaseSource {
   // ID（主键）
   @JsonKey(name: 'id')
   int id;
@@ -22,28 +27,34 @@ class HttpTTS {
   String? contentType;
 
   // 并发率
+  @override
   @JsonKey(name: 'concurrentRate', defaultValue: '0')
   String? concurrentRate;
 
   // 登录URL
+  @override
   @JsonKey(name: 'loginUrl')
   String? loginUrl;
 
   // 登录UI
+  @override
   @JsonKey(name: 'loginUi')
   String? loginUi;
 
   // 请求头
+  @override
   @JsonKey(name: 'header')
   String? header;
 
   // JS库
+  @override
   @JsonKey(name: 'jsLib')
   String? jsLib;
 
   // 启用Cookie Jar
+  @override
   @JsonKey(name: 'enabledCookieJar', defaultValue: false)
-  bool? enabledCookieJar;
+  bool enabledCookieJar;
 
   // 登录检查JS
   @JsonKey(name: 'loginCheckJs')
@@ -75,11 +86,13 @@ class HttpTTS {
   Map<String, dynamic> toJson() => _$HttpTTSToJson(this);
 
   /// 获取标签（对应原项目 getTag）
+  @override
   String getTag() {
     return name;
   }
 
   /// 获取键（对应原项目 getKey）
+  @override
   String getKey() {
     return 'httpTts:$id';
   }
