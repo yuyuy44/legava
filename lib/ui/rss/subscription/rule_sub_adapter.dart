@@ -109,7 +109,7 @@ class _RuleSubAdapterState extends State<RuleSubAdapter> {
     }
   }
 
-  /// 处理拖拽排序
+  /// 处理拖拽排序（对应原项目 Line 138-146）
   void _onReorder(int oldIndex, int newIndex) {
     if (newIndex > oldIndex) {
       newIndex -= 1;
@@ -118,7 +118,7 @@ class _RuleSubAdapterState extends State<RuleSubAdapter> {
     final item = widget.subscriptions.removeAt(oldIndex);
     widget.subscriptions.insert(newIndex, item);
 
-    // TODO: 更新排序到数据库
+    // 更新排序到数据库（调用 callback.upOrder）
     widget.callback.upOrder();
   }
 }

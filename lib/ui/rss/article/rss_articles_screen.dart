@@ -9,8 +9,8 @@ import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/ui/rss/article/base_rss_articles_adapter.dart';
 import 'package:legado_flutter/ui/rss/article/rss_articles_adapter.dart';
 import 'package:legado_flutter/ui/rss/article/rss_articles_view_model.dart';
-// TODO: 实现 ReadRssActivity
-// import 'package:legado_flutter/ui/rss/read/read_rss_activity.dart';
+import 'package:legado_flutter/ui/rss/article/rss_sort_view_model.dart';
+import 'package:legado_flutter/ui/rss/read/read_rss_activity.dart';
 
 /// RSS 文章列表页面
 class RssArticlesScreen extends ConsumerStatefulWidget {
@@ -123,7 +123,8 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
           IconButton(
             icon: Icon(widget.isGridLayout ? Icons.view_list : Icons.grid_view),
             onPressed: () {
-              // TODO: 切换布局模式
+              // 切换布局模式（对应原项目 RssSortViewModel.switchLayout Line 37-48）
+              ref.read(rssSortViewModelProvider.notifier).switchLayout();
             },
           ),
         ],
@@ -142,25 +143,21 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
 
   @override
   void readRss(RssArticle rssArticle) {
-    // 标记为已读
-    rssArticle.read = true;
-    appDb.rssArticleDao.update(rssArticle);
+    // 记录阅读历史（对应原项目 RssSortViewModel.read Line 50-59）
+    ref
+        .read(rssSortViewModelProvider.notifier)
+        .readArticle(link: rssArticle.link, title: rssArticle.title);
 
-    // TODO: 跳转到阅读页面
-    // Navigator.of(context).push(
-    //   MaterialPageRoute(
-    //     builder: (context) => ReadRssActivity(
-    //       title: rssArticle.title ?? '',
-    //       origin: rssArticle.origin ?? '',
-    //       link: rssArticle.link ?? '',
-    //     ),
-    //   ),
-    // );
-
-    // 临时提示
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('阅读: ${rssArticle.title}')));
+    // 跳转到阅读页面（对应原项目 startActivity<ReadRssActivity> Line 152-156）
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => ReadRssActivity(
+          title: rssArticle.title,
+          origin: rssArticle.origin,
+          link: rssArticle.link,
+        ),
+      ),
+    );
   }
 
   @override

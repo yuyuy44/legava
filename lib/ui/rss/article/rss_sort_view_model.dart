@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rss_read_record.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
+import 'package:legado_flutter/helpers/source/rss_source_extensions.dart';
 import 'package:legado_flutter/models/debug.dart';
 
 /// RSS 排序状态
@@ -116,13 +117,14 @@ class RssSortViewModel extends StateNotifier<RssSortState> {
     }
   }
 
-  /// 清除排序缓存
+  /// 清除排序缓存（对应原项目 Line 72-78）
   Future<void> clearSortCache() async {
     try {
       final rssSource = state.rssSource;
       if (rssSource == null) return;
 
-      // TODO: 实现 removeSortCache 逻辑
+      // 调用 RssSourceExtensions.removeSortCache（对应原项目 Line 74）
+      await RssSourceExtensions.removeSortCache(rssSource);
       Debug.log(msg: '清除排序缓存', print: false);
     } catch (e) {
       Debug.log(msg: '清除排序缓存失败: $e', print: false);

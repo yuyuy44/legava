@@ -80,8 +80,18 @@ class _MainActivityState extends ConsumerState<MainActivity> {
       floatingActionButton: state.upBooksCount > 0
           ? FloatingActionButton(
               onPressed: () {
-                // TODO: 显示更新进度或手动触发更新
+                // 触发批量更新（对应原项目 Line 133: viewModel.upAllBookToc()）
                 ref.read(mainViewModelProvider.notifier).upAllBookToc();
+
+                // 显示提示（Flutter 优化：提供用户反馈）
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('开始更新 ${state.upBooksCount} 本书籍'),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                }
               },
               child: Text('${state.upBooksCount}'),
             )

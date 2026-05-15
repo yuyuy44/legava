@@ -3,6 +3,20 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'package:file_selector/file_selector.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/rss_source.dart';
+import 'package:legado_flutter/ui/association/import_rss_source_dialog.dart';
+import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
+import 'package:legado_flutter/ui/rss/source/edit/rss_source_edit_activity.dart';
+import 'package:legado_flutter/ui/rss/source/manage/group_manage_dialog.dart';
+import 'package:legado_flutter/ui/rss/source/manage/rss_source_adapter.dart';
+import 'package:legado_flutter/ui/rss/source/manage/rss_source_view_model.dart';
+import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 /// RSS 源管理主页面
 class RssSourceActivity extends ConsumerStatefulWidget {
@@ -12,33 +26,819 @@ class RssSourceActivity extends ConsumerStatefulWidget {
   ConsumerState<RssSourceActivity> createState() => _RssSourceActivityState();
 }
 
-class _RssSourceActivityState extends ConsumerState<RssSourceActivity> {
+class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
+    implements RssSourceCallback {
+  final _searchController = TextEditingController();
+  List<RssSource> _sources = [];
+  Set<int> _selectedIndices = {}; // 选中的索引集合
+  bool _isSelectionMode = false; // 是否在选择模式
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSources();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// 加载源列表（对应原项目 Line 301-340）
+  Future<void> _loadSources({String? searchKey}) async {
+    try {
+      List<RssSource> sources;
+
+      if (searchKey == null || searchKey.isEmpty) {
+        // 加载所有源
+        sources = await appDb.rssSourceDao.all;
+      } else if (searchKey == 'enabled') {
+        // 加载启用的源
+        sources = await appDb.rssSourceDao.flowEnabled();
+      } else if (searchKey == 'disabled') {
+        // 加载禁用的源
+        sources = await appDb.rssSourceDao.flowDisabled();
+      } else if (searchKey == 'need_login') {
+        // 加载需要登录的源
+        sources = await appDb.rssSourceDao.flowLogin();
+      } else if (searchKey == 'no_group') {
+        // 加载无分组的源
+        sources = await appDb.rssSourceDao.flowNoGroup();
+      } else if (searchKey.startsWith('group:')) {
+        // 按分组搜索
+        final group = searchKey.substring(6);
+        sources = await appDb.rssSourceDao.flowGroupSearch(group);
+      } else {
+        // 普通搜索
+        sources = await appDb.rssSourceDao.flowSearch(searchKey);
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _sources = sources;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('加载失败: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('RSS 源管理'),
         actions: [
-          // TODO: 实现菜单功能
+          // 添加按钮（对应原项目 Line 120）
+          IconButton(
+            icon: const Icon(Icons.add),
+            tooltip: '添加',
+            onPressed: () {
+              _navigateToEdit(null);
+            },
+          ),
+          // 更多菜单
           PopupMenuButton<String>(
             itemBuilder: (context) => [
-              const PopupMenuItem(value: 'import', child: Text('导入')),
+              const PopupMenuItem(value: 'import_local', child: Text('本地导入')),
+              const PopupMenuItem(value: 'import_online', child: Text('在线导入')),
+              const PopupMenuItem(value: 'import_qr', child: Text('二维码导入')),
               const PopupMenuItem(value: 'export', child: Text('导出')),
               const PopupMenuItem(value: 'group_manage', child: Text('分组管理')),
+              const PopupMenuItem(value: 'import_default', child: Text('导入默认')),
+              const PopupMenuItem(value: 'enabled_group', child: Text('已启用')),
+              const PopupMenuItem(value: 'disabled_group', child: Text('已禁用')),
+              const PopupMenuItem(value: 'group_login', child: Text('需要登录')),
+              const PopupMenuItem(value: 'group_null', child: Text('无分组')),
+              const PopupMenuItem(value: 'help', child: Text('帮助')),
             ],
-            onSelected: (value) {
-              // TODO: 实现菜单项逻辑
-            },
+            onSelected: _onMenuSelected,
           ),
         ],
       ),
-      body: const Center(child: Text('RSS 源管理功能待实现')),
+      body: Column(
+        children: [
+          // 搜索框（对应原项目 Line 195-212）
+          Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: TextField(
+              controller: _searchController,
+              decoration: InputDecoration(
+                hintText: '搜索RSS源',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchController.clear();
+                          _loadSources();
+                        },
+                      )
+                    : null,
+              ),
+              onChanged: (value) {
+                _loadSources(searchKey: value.isEmpty ? null : value);
+              },
+            ),
+          ),
+          // 源列表（对应原项目 Line 180-193）
+          Expanded(
+            child: _sources.isEmpty
+                ? const Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.rss_feed, size: 64, color: Colors.grey),
+                        SizedBox(height: 16),
+                        Text(
+                          '暂无RSS源',
+                          style: TextStyle(fontSize: 18, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: _sources.length,
+                    itemBuilder: (context, index) {
+                      final source = _sources[index];
+                      final isSelected = _selectedIndices.contains(index);
+
+                      return Dismissible(
+                        key: Key(source.sourceUrl),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          color: Colors.red,
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 16),
+                          child: const Icon(Icons.delete, color: Colors.white),
+                        ),
+                        confirmDismiss: (direction) async {
+                          return await _confirmDelete(source);
+                        },
+                        onDismissed: (direction) {
+                          _deleteSource(source);
+                        },
+                        child: ListTile(
+                          selected: isSelected,
+                          title: Text(source.sourceName),
+                          subtitle: Text(source.sourceUrl),
+                          trailing: Switch(
+                            value: source.enabled,
+                            onChanged: (value) {
+                              _toggleEnabled(source, value);
+                            },
+                          ),
+                          onTap: () {
+                            if (_isSelectionMode) {
+                              _toggleSelection(index);
+                            } else {
+                              _navigateToEdit(source.sourceUrl);
+                            }
+                          },
+                          onLongPress: () {
+                            _toggleSelectionMode();
+                            _toggleSelection(index);
+                          },
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          // 选择操作栏（对应原项目 Line 214-219）
+          if (_isSelectionMode) _buildSelectActionBar(),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          // TODO: 跳转到编辑页面添加新源
+          // 跳转到编辑页面添加新源（对应原项目 Line 120）
+          _navigateToEdit(null);
         },
         child: const Icon(Icons.add),
       ),
     );
+  }
+
+  /// 构建选择操作栏
+  Widget _buildSelectActionBar() {
+    return Container(
+      color: Theme.of(context).primaryColor,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          Text(
+            '已选中 ${_selectedIndices.length} 项',
+            style: const TextStyle(color: Colors.white),
+          ),
+          const Spacer(),
+          IconButton(
+            icon: const Icon(Icons.check, color: Colors.white),
+            tooltip: '全选',
+            onPressed: _selectAll,
+          ),
+          IconButton(
+            icon: const Icon(Icons.swap_horiz, color: Colors.white),
+            tooltip: '反选',
+            onPressed: _revertSelection,
+          ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert, color: Colors.white),
+            onSelected: _onSelectionMenuSelected,
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'enable', child: Text('启用选中')),
+              const PopupMenuItem(value: 'disable', child: Text('禁用选中')),
+              const PopupMenuItem(value: 'add_group', child: Text('添加到分组')),
+              const PopupMenuItem(value: 'remove_group', child: Text('从分组移除')),
+              const PopupMenuItem(value: 'top', child: Text('置顶')),
+              const PopupMenuItem(value: 'bottom', child: Text('置底')),
+              const PopupMenuItem(value: 'export', child: Text('导出选中')),
+              const PopupMenuItem(value: 'share', child: Text('分享选中')),
+            ],
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete, color: Colors.white),
+            tooltip: '删除',
+            onPressed: _deleteSelected,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 菜单选择处理（对应原项目 Line 118-152）
+  Future<void> _onMenuSelected(String value) async {
+    switch (value) {
+      case 'import_local':
+        // 本地导入（对应原项目 Line 121-124）
+        await _importLocalFile();
+        break;
+
+      case 'import_online':
+        // 在线导入（对应原项目 Line 126, 350-380）
+        _showImportOnlineDialog();
+        break;
+
+      case 'import_qr':
+        // 二维码导入（对应原项目 Line 127）
+        final result = await QrCodeResult.launch(context);
+        if (!mounted) return;
+        if (result != null && result.isNotEmpty) {
+          showDialog(
+            context: context,
+            builder: (context) => ImportRssSourceDialog(source: result),
+          );
+        }
+        break;
+
+      case 'export':
+        // 导出（对应原项目 Line 162-169）
+        await _exportSources(_sources);
+        break;
+
+      case 'group_manage':
+        // 分组管理（对应原项目 Line 128）
+        showDialog(
+          context: context,
+          builder: (context) => const GroupManageDialog(),
+        );
+        break;
+
+      case 'import_default':
+        // 导入默认（对应原项目 Line 129）
+        await _importDefaultSources();
+        break;
+
+      case 'enabled_group':
+        // 显示已启用（对应原项目 Line 130-132）
+        _searchController.text = 'enabled';
+        _loadSources(searchKey: 'enabled');
+        break;
+
+      case 'disabled_group':
+        // 显示已禁用（对应原项目 Line 134-136）
+        _searchController.text = 'disabled';
+        _loadSources(searchKey: 'disabled');
+        break;
+
+      case 'group_login':
+        // 显示需要登录（对应原项目 Line 138-140）
+        _searchController.text = 'need_login';
+        _loadSources(searchKey: 'need_login');
+        break;
+
+      case 'group_null':
+        // 显示无分组（对应原项目 Line 142-144）
+        _searchController.text = 'no_group';
+        _loadSources(searchKey: 'no_group');
+        break;
+
+      case 'help':
+        // 显示帮助（对应原项目 Line 146）
+        try {
+          final mdText = await DefaultAssetBundle.of(
+            context,
+          ).loadString('assets/web/help/md/SourceMRssHelp.md');
+          if (!mounted) return;
+          showDialog(
+            context: context,
+            builder: (context) => TextDialog(
+              title: '帮助',
+              content: mdText,
+              mode: TextDialogMode.md,
+            ),
+          );
+        } catch (e) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
+        }
+        break;
+    }
+  }
+
+  /// 显示在线导入对话框（对应原项目 Line 350-380）
+  void _showImportOnlineDialog() {
+    final controller = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('在线导入'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: '输入URL',
+            prefixIcon: Icon(Icons.link),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('取消'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final url = controller.text.trim();
+              if (url.isNotEmpty) {
+                Navigator.of(context).pop();
+                showDialog(
+                  context: context,
+                  builder: (context) => ImportRssSourceDialog(source: url),
+                );
+              }
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 选择菜单处理（对应原项目 Line 154-178）
+  Future<void> _onSelectionMenuSelected(String value) async {
+    final selectedSources = _getSelectedSources();
+    if (selectedSources.isEmpty) return;
+
+    switch (value) {
+      case 'enable':
+        // 启用选中（对应原项目 Line 156）
+        await ref
+            .read(rssSourceViewModelProvider.notifier)
+            .enableSelection(selectedSources);
+        _loadSources();
+        break;
+
+      case 'disable':
+        // 禁用选中（对应原项目 Line 157）
+        await ref
+            .read(rssSourceViewModelProvider.notifier)
+            .disableSelection(selectedSources);
+        _loadSources();
+        break;
+
+      case 'add_group':
+        // 添加到分组（对应原项目 Line 158）
+        final selectedSources = _getSelectedSources();
+        if (selectedSources.isEmpty) return;
+
+        // 显示添加分组对话框
+        final controller = TextEditingController();
+        final navigator = Navigator.of(context);
+        final messenger = ScaffoldMessenger.of(context);
+
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('添加到分组'),
+            content: TextField(
+              controller: controller,
+              decoration: const InputDecoration(hintText: '输入分组名称'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => navigator.pop(),
+                child: const Text('取消'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  final group = controller.text.trim();
+                  if (group.isNotEmpty) {
+                    navigator.pop();
+                    await ref
+                        .read(rssSourceViewModelProvider.notifier)
+                        .selectionAddToGroups(selectedSources, group);
+                    if (!mounted) return;
+                    _loadSources();
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('已添加到分组')),
+                    );
+                  }
+                },
+                child: const Text('确定'),
+              ),
+            ],
+          ),
+        );
+        break;
+
+      case 'remove_group':
+        // 从分组移除（对应原项目 Line 159）
+        final selectedSources = _getSelectedSources();
+        if (selectedSources.isEmpty) return;
+
+        // 显示移除分组对话框
+        final controller = TextEditingController();
+        final navigator = Navigator.of(context);
+        final messenger = ScaffoldMessenger.of(context);
+
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('从分组移除'),
+            content: TextField(
+              controller: controller,
+              decoration: const InputDecoration(hintText: '输入分组名称'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => navigator.pop(),
+                child: const Text('取消'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  final group = controller.text.trim();
+                  if (group.isNotEmpty) {
+                    navigator.pop();
+                    await ref
+                        .read(rssSourceViewModelProvider.notifier)
+                        .selectionRemoveFromGroups(selectedSources, group);
+                    if (!mounted) return;
+                    _loadSources();
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('已从分组移除')),
+                    );
+                  }
+                },
+                child: const Text('确定'),
+              ),
+            ],
+          ),
+        );
+        break;
+
+      case 'top':
+        // 置顶（对应原项目 Line 160）
+        await ref
+            .read(rssSourceViewModelProvider.notifier)
+            .topSource(selectedSources);
+        _loadSources();
+        break;
+
+      case 'bottom':
+        // 置底（对应原项目 Line 161）
+        await ref
+            .read(rssSourceViewModelProvider.notifier)
+            .bottomSource(selectedSources);
+        _loadSources();
+        break;
+
+      case 'export':
+        // 导出选中（对应原项目 Line 162-169）
+        await _exportSources(selectedSources);
+        break;
+
+      case 'share':
+        // 分享选中（对应原项目 Line 171-173）
+        await _shareSources(selectedSources);
+        break;
+    }
+  }
+
+  /// 获取选中的源列表
+  List<RssSource> _getSelectedSources() {
+    return _selectedIndices.map((index) => _sources[index]).toList();
+  }
+
+  /// 切换选择模式
+  void _toggleSelectionMode() {
+    setState(() {
+      _isSelectionMode = !_isSelectionMode;
+      if (!_isSelectionMode) {
+        _selectedIndices.clear();
+      }
+    });
+  }
+
+  /// 切换选中状态
+  void _toggleSelection(int index) {
+    setState(() {
+      if (_selectedIndices.contains(index)) {
+        _selectedIndices.remove(index);
+      } else {
+        _selectedIndices.add(index);
+      }
+
+      // 如果没有选中项，退出选择模式
+      if (_selectedIndices.isEmpty) {
+        _isSelectionMode = false;
+      }
+    });
+  }
+
+  /// 全选
+  void _selectAll() {
+    setState(() {
+      _selectedIndices.clear();
+      for (var i = 0; i < _sources.length; i++) {
+        _selectedIndices.add(i);
+      }
+    });
+  }
+
+  /// 反选
+  void _revertSelection() {
+    setState(() {
+      final newSelection = <int>{};
+      for (var i = 0; i < _sources.length; i++) {
+        if (!_selectedIndices.contains(i)) {
+          newSelection.add(i);
+        }
+      }
+      _selectedIndices = newSelection;
+    });
+  }
+
+  /// 删除选中
+  Future<void> _deleteSelected() async {
+    final selectedSources = _getSelectedSources();
+    if (selectedSources.isEmpty) return;
+
+    final confirmed = await _showDeleteConfirmDialog(selectedSources.length);
+    if (!confirmed || !mounted) return;
+
+    await ref.read(rssSourceViewModelProvider.notifier).del(selectedSources);
+    setState(() {
+      _selectedIndices.clear();
+      _isSelectionMode = false;
+    });
+    _loadSources();
+  }
+
+  /// 显示删除确认对话框
+  Future<bool> _showDeleteConfirmDialog(int count) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('删除'),
+            content: Text('确定要删除选中的 $count 个源吗？'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('取消'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('确定'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  /// 确认删除（对应原项目 Line 382-390）
+  Future<bool> _confirmDelete(RssSource source) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('删除'),
+            content: Text('确定要删除 "${source.sourceName}" 吗？'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('取消'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('确定'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  /// 删除源
+  Future<void> _deleteSource(RssSource source) async {
+    await ref.read(rssSourceViewModelProvider.notifier).del([source]);
+    _loadSources();
+  }
+
+  /// 切换启用状态
+  Future<void> _toggleEnabled(RssSource source, bool enabled) async {
+    source.enabled = enabled;
+    await appDb.rssSourceDao.update(source);
+    _loadSources();
+  }
+
+  /// 跳转到编辑页面（对应原项目 Line 392-396）
+  Future<void> _navigateToEdit(String? sourceUrl) async {
+    final result = await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => RssSourceEditActivity(sourceUrl: sourceUrl),
+      ),
+    );
+
+    if (result == true && mounted) {
+      // 刷新列表
+      _loadSources();
+    }
+  }
+
+  // ==================== RssSourceCallback 实现 ====================
+
+  @override
+  void onEdit(RssSource source) {
+    _navigateToEdit(source.sourceUrl);
+  }
+
+  @override
+  void onDelete(RssSource source) {
+    _deleteSource(source);
+  }
+
+  @override
+  void onToggleEnabled(RssSource source) {
+    _toggleEnabled(source, !source.enabled);
+  }
+
+  // ==================== 辅助方法 ====================
+
+  /// 本地导入文件（对应原项目 Line 121-124）
+  Future<void> _importLocalFile() async {
+    // 定义允许的文件类型
+    const XTypeGroup typeGroup = XTypeGroup(
+      label: 'RSS源文件',
+      extensions: ['txt', 'json'],
+    );
+
+    try {
+      // 打开文件选择器
+      final XFile? file = await openFile(acceptedTypeGroups: [typeGroup]);
+
+      if (!mounted) return;
+
+      if (file != null) {
+        // 获取文件路径并显示导入对话框
+        final uri = file.path;
+        showDialog(
+          context: context,
+          builder: (context) => ImportRssSourceDialog(source: uri),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('文件选择失败: $e')));
+    }
+  }
+
+  /// 导出功能（对应原项目 Line 162-169）
+  Future<void> _exportSources(List<RssSource> sources) async {
+    if (sources.isEmpty) return;
+
+    try {
+      // 将 sources 转换为 JSON（对应原项目 GSON.toJson(sources)）
+      final jsonList = sources.map((source) => source.toJson()).toList();
+      final jsonString = const JsonEncoder.withIndent('  ').convert(jsonList);
+
+      // 保存到临时文件（对应原项目 Line 85-89）
+      final tempDir = await getTemporaryDirectory();
+      final file = File('${tempDir.path}/exportRssSource.json');
+      await file.writeAsString(jsonString);
+
+      if (!mounted) return;
+
+      // 显示保存对话框（对应原项目 exportResult.launch）
+      final messenger = ScaffoldMessenger.of(context);
+
+      // 使用 file_selector 让用户选择保存位置
+      const XTypeGroup typeGroup = XTypeGroup(
+        label: 'JSON文件',
+        extensions: ['json'],
+      );
+
+      final outputFile = await getSaveLocation(
+        acceptedTypeGroups: [typeGroup],
+        suggestedName: 'exportRssSource.json',
+      );
+
+      if (!mounted) return;
+
+      if (outputFile != null) {
+        // 复制文件到用户选择的位置
+        final bytes = await file.readAsBytes();
+        // FileSaveLocation 有 path 属性，需要创建 File 对象
+        final destFile = File(outputFile.path);
+        await destFile.writeAsBytes(bytes);
+
+        messenger.showSnackBar(const SnackBar(content: Text('导出成功')));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
+    }
+  }
+
+  /// 分享源（对应原项目 Line 171-173）
+  Future<void> _shareSources(List<RssSource> sources) async {
+    if (sources.isEmpty) return;
+
+    try {
+      // 将 sources 转换为 JSON（对应原项目 GSON.toJson(sources)）
+      final jsonList = sources.map((source) => source.toJson()).toList();
+      final jsonString = const JsonEncoder.withIndent('  ').convert(jsonList);
+
+      // 保存到临时文件（对应原项目 Line 85-89）
+      final tempDir = await getTemporaryDirectory();
+      final file = File('${tempDir.path}/shareRssSource.json');
+      await file.writeAsString(jsonString);
+
+      if (!mounted) return;
+
+      // 分享文件（对应原项目 share(it)）
+      await SharePlus.instance.share(
+        ShareParams(files: [XFile(file.path)], subject: 'RSS源'),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('分享失败: $e')));
+    }
+  }
+
+  /// 导入默认源（对应原项目 RssSourceViewModel.importDefault）
+  Future<void> _importDefaultSources() async {
+    try {
+      // 读取默认源数据文件（对应原项目 Line 82-86）
+      final jsonString = await DefaultAssetBundle.of(
+        context,
+      ).loadString('assets/defaultData/rssSources.json');
+
+      if (!mounted) return;
+
+      // 解析 JSON（对应原项目 GSON.fromJsonArray）
+      final List<dynamic> jsonList = jsonDecode(jsonString);
+      final defaultSources = jsonList
+          .map((json) => RssSource.fromJson(json as Map<String, dynamic>))
+          .toList();
+
+      // 删除旧的默认源（对应原项目 Line 124）
+      await appDb.rssSourceDao.deleteDefault();
+
+      // 插入新的默认源（对应原项目 Line 125）
+      await appDb.rssSourceDao.insertBatch(defaultSources);
+
+      if (!mounted) return;
+
+      // 刷新列表
+      _loadSources();
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已导入默认源')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('导入默认源失败: $e')));
+    }
   }
 }

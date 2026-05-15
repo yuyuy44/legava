@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:pdfrx/pdfrx.dart';
 import 'package:video_player_media_kit/video_player_media_kit.dart';
 import 'package:talker_riverpod_logger/talker_riverpod_logger.dart'; // Talker Riverpod 日志
 import 'ui/app_router.dart'; // 路由配置
@@ -34,10 +32,6 @@ void main() async {
     iOS: true,
     windows: true,
   );
-
-  // 配置 pdfrx 缓存目录（Windows/Linux/macOS 必需）
-  final cacheDir = await getTemporaryDirectory();
-  Pdfrx.getCacheDirectory = () async => cacheDir.path;
 
   // 初始化配置管理
   await AppConfig.instance.init();
@@ -192,6 +186,9 @@ void _initMediaButtonCallbacks() {
 
   // 设置 ReadBookNotifier 引用到 HttpReadAloudService（用于预下载和加载下一章）
   HttpReadAloudService.setReadBookNotifier(readBookNotifier);
+
+  // 设置 ReadBookNotifier 全局实例（用于在其他模块中调用）
+  ReadBookNotifier.setInstance(readBookNotifier);
 
   print('MediaButtonReceiver 回调注入完成');
   print('已将 ReadBookNotifier 注入到 LegadoAudioHandler');

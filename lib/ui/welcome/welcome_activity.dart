@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:legado_flutter/constants/prefer_key.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/ui/book/read/read_activity.dart';
 import 'package:legado_flutter/ui/main/main_activity.dart';
 
 /// 欢迎页（启动页）
@@ -96,10 +97,10 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
     if (defaultToRead) {
       final lastBook = await appDb.bookDao.getLastReadBook();
       if (lastBook != null && mounted) {
-        // TODO: 实现 ReadBookActivity
-        // Navigator.of(context).push(
-        //   MaterialPageRoute(builder: (_) => ReadBookActivity(book: lastBook)),
-        // );
+        // 跳转到阅读页面（对应原项目 Line 82-84）
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => TextReaderActivity(book: lastBook)),
+        );
       }
     }
   }

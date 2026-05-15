@@ -4,92 +4,131 @@ library;
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
+import 'package:legado_flutter/models/debug.dart';
+
+/// 调试日志项
+class DebugLogItem {
+  final int state; // 状态码（1=正常，-1=错误，1000=完成）
+  final String msg; // 日志消息
+
+  const DebugLogItem({required this.state, required this.msg});
+}
 
 /// RSS 源调试状态
 class RssSourceDebugState {
-  final List<String> logs;
-  final String? listSrc;
-  final String? contentSrc;
+  final RssSource? rssSource;
+  final List<DebugLogItem> logs;
   final bool isLoading;
+  final String? listSrc; // 列表页源码
+  final String? contentSrc; // 内容页源码
 
   const RssSourceDebugState({
+    this.rssSource,
     this.logs = const [],
+    this.isLoading = false,
     this.listSrc,
     this.contentSrc,
-    this.isLoading = false,
   });
 
   RssSourceDebugState copyWith({
-    List<String>? logs,
+    RssSource? rssSource,
+    List<DebugLogItem>? logs,
+    bool? isLoading,
     String? listSrc,
     String? contentSrc,
-    bool? isLoading,
   }) {
     return RssSourceDebugState(
+      rssSource: rssSource ?? this.rssSource,
       logs: logs ?? this.logs,
+      isLoading: isLoading ?? this.isLoading,
       listSrc: listSrc ?? this.listSrc,
       contentSrc: contentSrc ?? this.contentSrc,
-      isLoading: isLoading ?? this.isLoading,
     );
   }
 }
 
 /// RSS 源调试 ViewModel
 class RssSourceDebugViewModel extends StateNotifier<RssSourceDebugState> {
-  RssSource? rssSource;
-
   RssSourceDebugViewModel() : super(const RssSourceDebugState());
 
-  /// 初始化数据
+  /// 初始化数据（对应原项目 Line 16-24）
   Future<void> initData(String? sourceUrl) async {
-    if (sourceUrl != null) {
-      rssSource = await appDb.rssSourceDao.getByKey(sourceUrl);
+    if (sourceUrl == null || sourceUrl.isEmpty) return;
+
+    state = state.copyWith(isLoading: true);
+
+    try {
+      // 从数据库获取 RSS 源
+      final rssSource = await appDb.rssSourceDao.getByKey(sourceUrl);
+
+      if (rssSource != null) {
+        state = state.copyWith(rssSource: rssSource);
+      }
+    } finally {
+      state = state.copyWith(isLoading: false);
     }
   }
 
-  /// 开始调试
+  /// 开始调试（对应原项目 Line 30-35）
   Future<void> startDebug() async {
-    final source = rssSource;
+    final source = state.rssSource;
     if (source == null) return;
 
-    state = state.copyWith(isLoading: true, logs: []);
+    // 清空日志
+    state = state.copyWith(logs: [], isLoading: true);
 
-    // TODO: 实现 Debug.startDebug
-    // Debug.callback = this;
-    // await Debug.startDebug(source);
+    // 设置 Debug 回调
+    Debug.callback = _DebugCallbackImpl(this);
 
-    // 临时实现：添加模拟日志
-    await Future.delayed(const Duration(seconds: 1));
-    state = state.copyWith(
-      isLoading: false,
-      logs: [
-        '开始调试 RSS 源...',
-        '源名称: ${source.sourceName}',
-        '源URL: ${source.sourceUrl}',
-        '调试完成',
-      ],
-    );
+    // 开始调试 RSS 源
+    await Debug.startDebugRss(source);
   }
 
-  /// 添加日志
-  void addLog(String log) {
-    state = state.copyWith(logs: [...state.logs, log]);
+  /// 添加日志项
+  void addLog(int stateCode, String msg) {
+    final newLogs = [...state.logs, DebugLogItem(state: stateCode, msg: msg)];
+    state = state.copyWith(logs: newLogs);
+
+    // 更新源码（对应原项目 Line 38-42）
+    if (stateCode == 10) {
+      state = state.copyWith(listSrc: msg);
+    } else if (stateCode == 20) {
+      state = state.copyWith(contentSrc: msg);
+    }
+
+    // 如果状态是 -1 或 1000，隐藏加载动画
+    if (stateCode == -1 || stateCode == 1000) {
+      state = state.copyWith(isLoading: false);
+    }
   }
 
-  /// 取消调试
-  void cancelDebug() {
-    // TODO: 实现 Debug.cancelDebug
-    state = state.copyWith(isLoading: false);
+  /// 清除所有日志
+  void clearLogs() {
+    state = state.copyWith(logs: []);
   }
 
   @override
   void dispose() {
-    cancelDebug();
+    // 取消调试（对应原项目 Line 45-48）
+    Debug.cancelDebug(destroy: true);
     super.dispose();
   }
 }
 
+/// Debug 回调实现
+class _DebugCallbackImpl implements Callback {
+  final RssSourceDebugViewModel viewModel;
+
+  _DebugCallbackImpl(this.viewModel);
+
+  @override
+  void printLog(int state, String msg) {
+    viewModel.addLog(state, msg);
+  }
+}
+
+/// RSS 源调试 ViewModel Provider
 final rssSourceDebugViewModelProvider =
-    StateNotifierProvider<RssSourceDebugViewModel, RssSourceDebugState>((ref) {
-      return RssSourceDebugViewModel();
-    });
+    StateNotifierProvider<RssSourceDebugViewModel, RssSourceDebugState>(
+      (ref) => RssSourceDebugViewModel(),
+    );

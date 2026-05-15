@@ -403,7 +403,7 @@ class WebBook {
 
     // 执行 preUpdateJs（如果需要）（对应原项目 Line 202-204）
     if (runPreJs) {
-      await _runPreUpdateJs(bookSource, book);
+      await runPreUpdateJs(bookSource, book);
     }
 
     // 如果 bookUrl == tocUrl 且已有 tocHtml，直接解析（对应原项目 Line 206-208）
@@ -537,7 +537,10 @@ class WebBook {
   }
 
   /// 执行 preUpdateJs（对应原项目 runPreUpdateJs Line 211-223）
-  static Future<void> _runPreUpdateJs(BookSource bookSource, Book book) async {
+  /// 执行预更新 JS（对应原项目 WebBook.kt Line 211-223: runPreUpdateJs）
+  ///
+  /// 在更新目录前执行书源的 preUpdateJs 规则
+  static Future<void> runPreUpdateJs(BookSource bookSource, Book book) async {
     final preUpdateJs = bookSource.ruleToc?.preUpdateJs;
     if (preUpdateJs != null && preUpdateJs.isNotEmpty) {
       try {

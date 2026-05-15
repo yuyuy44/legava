@@ -121,6 +121,17 @@ class BookDao {
     return List.generate(maps.length, (i) => Book.fromJson(maps[i]));
   }
 
+  /// 获取需要更新的书籍（非本地且可以更新）
+  ///
+  /// 对应原项目: BookDao.kt Line 109-110 (hasUpdateBooks)
+  Future<List<Book>> getHasUpdateBooks() async {
+    final db = await _dbHelper.database;
+    final List<Map<String, dynamic>> maps = await db.rawQuery(
+      'SELECT * FROM books WHERE type & ${BookType.local} = 0 AND canUpdate = 1',
+    );
+    return List.generate(maps.length, (i) => Book.fromJson(maps[i]));
+  }
+
   /// 获取最后阅读的书籍
   Future<Book?> getLastReadBook() async {
     final db = await _dbHelper.database;

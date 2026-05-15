@@ -25,6 +25,7 @@ import '../data/entities/replace_rule.dart';
 import '../helpers/cache_manager.dart';
 import '../helpers/config/app_config.dart'; // AppConfig
 import '../helpers/book/book_help.dart'; // BookHelp
+import '../helpers/source/source_help.dart'; // SourceHelp
 import '../models/debug.dart';
 import '../models/local_book/local_book.dart'; // LocalBookUtils
 import '../models/web_book/web_book.dart'; // WebBook
@@ -827,7 +828,8 @@ class WebService {
       final data = jsonDecode(body);
       final book = Book.fromJson(data);
 
-      await appDb.bookDao.insert(book);
+      // 使用 book.save() 方法（对应原项目 Line 232: book.save()）
+      await book.save();
 
       return _jsonResponse({'isSuccess': true, 'data': book.toJson()});
     } catch (e) {
@@ -851,8 +853,8 @@ class WebService {
         return _jsonResponse({'isSuccess': false, 'errorMsg': '书籍不存在'});
       }
 
-      // 使用 delete 方法删除（对应记忆：BookDao删除书籍需使用delete方法）
-      await appDb.bookDao.delete(book);
+      // 使用 book.delete() 方法删除（对应原项目 Line 244: book.delete()）
+      await book.delete();
 
       return _jsonResponse({
         'isSuccess': true,
@@ -1265,18 +1267,23 @@ class WebService {
       final bookSourceUrls =
           (data['bookSourceUrls'] as List?)?.cast<String>() ?? [];
 
-      var deletedCount = 0;
+      // 获取完整的 BookSource 列表（对应原项目 Line 72: GSON.fromJsonArray<BookSource>(postData)）
+      final bookSources = <BookSource>[];
       for (final url in bookSourceUrls) {
         final bookSource = await appDb.bookSourceDao.getBookSource(url);
         if (bookSource != null) {
-          await appDb.bookSourceDao.delete(bookSource);
-          deletedCount++;
+          bookSources.add(bookSource);
         }
+      }
+
+      // 使用 SourceHelp.deleteBookSources 统一删除（对应原项目 Line 73: SourceHelp.deleteBookSources(it)）
+      if (bookSources.isNotEmpty) {
+        await SourceHelp.deleteBookSources(bookSources);
       }
 
       return _jsonResponse({
         'isSuccess': true,
-        'data': {'deleted': deletedCount},
+        'data': {'deleted': bookSources.length},
       });
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});

@@ -1,6 +1,7 @@
 /// 编辑替换规则 ViewModel - 对应原 Android 项目的 ReplaceEditViewModel.kt
 library;
 
+import 'dart:convert';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/replace_rule.dart';
@@ -61,19 +62,20 @@ class ReplaceEditViewModel extends StateNotifier<ReplaceEditState> {
     }
   }
 
-  /// 从剪贴板粘贴规则
+  /// 从剪贴板粘贴规则（对应原项目 ReplaceEditViewModel.pasteRule Line 39-53）
   Future<void> pasteRule(String clipboardText) async {
     try {
-      // TODO: 实现 JSON 解析
-      // final rule = GSON.fromJsonObject<ReplaceRule>(clipboardText);
-
       if (clipboardText.isEmpty) {
         state = state.copyWith(error: '剪贴板为空');
         return;
       }
 
-      // 临时方案：显示提示
-      state = state.copyWith(error: 'TODO: 实现 JSON 解析功能');
+      // 解析 JSON（对应原项目 Line 45）
+      final jsonMap = jsonDecode(clipboardText) as Map<String, dynamic>;
+      final rule = ReplaceRule.fromJson(jsonMap);
+
+      // 更新状态
+      state = state.copyWith(rule: rule, error: null);
     } catch (e) {
       state = state.copyWith(error: '格式不对: $e');
     }

@@ -12,6 +12,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/prefer_key.dart';
+import '../../utils/bitmap_utils.dart';
 import '../../utils/zip_utils.dart';
 import 'app_config.dart';
 
@@ -85,18 +86,16 @@ class ReadBookConfig {
 
   /// 更新背景颜色（对应原项目 ReadBookConfig.upBg Line 107-117）
   ///
-  /// Flutter 简化实现：
-  /// - 从当前配置获取背景颜色
-  /// - 如果是图片路径，计算平均颜色
-  /// - 如果是纯色，直接使用
-  static void upBg({int width = 0, int height = 0}) {
-    // TODO: 需要实现完整的背景图片加载和平均颜色计算
-    // 当前简化实现：直接使用配置的纯色背景
+  /// Flutter 实现：
+  /// - 从当前配置获取背景类型和背景字符串
+  /// - 如果是纯色背景（bgType == 0），直接解析颜色值
+  /// - 如果是图片背景（bgType == 2），加载图片并计算平均颜色
+  static Future<void> upBg({int width = 0, int height = 0}) async {
     final bgType = durConfig.curBgType();
     final bgStr = durConfig.curBgStr();
 
     if (bgType == 0) {
-      // 纯色背景，直接解析颜色值
+      // 纯色背景，直接解析颜色值（对应原项目 Line 111-113）
       try {
         // 移除 # 前缀并解析
         final colorStr = bgStr.startsWith('#') ? bgStr.substring(1) : bgStr;
@@ -105,10 +104,29 @@ class ReadBookConfig {
         // 解析失败，使用默认黑色
         bgMeanColor = 0xFF000000;
       }
+    } else if (bgType == 2) {
+      // 图片背景，需要加载图片并计算平均颜色（对应原项目 Line 108-110）
+      try {
+        final imageFile = File(bgStr);
+        if (await imageFile.exists()) {
+          final imageData = await imageFile.readAsBytes();
+          final dominantColor = BitmapUtils.getDominantColor(imageData);
+          if (dominantColor != null) {
+            bgMeanColor = dominantColor;
+          } else {
+            // 计算失败，使用默认黑色
+            bgMeanColor = 0xFF000000;
+          }
+        } else {
+          // 文件不存在，使用默认黑色
+          bgMeanColor = 0xFF000000;
+        }
+      } catch (e) {
+        print('ReadBookConfig.upBg - 计算图片平均颜色失败: $e');
+        bgMeanColor = 0xFF000000;
+      }
     } else {
-      // 图片背景，需要加载图片并计算平均颜色
-      // TODO: 需要实现图片加载和 BitmapUtils.getDominantColor() 调用
-      // 当前暂时使用默认值
+      // 其他类型（如 assets 图片），使用默认黑色
       bgMeanColor = 0xFF000000;
     }
   }

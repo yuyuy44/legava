@@ -1,34 +1,186 @@
 /// RSS 源编辑 ViewModel - 对应原项目的 RssSourceEditViewModel.kt
 library;
 
+import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
+import 'package:legado_flutter/helpers/http/cookie_store.dart';
+import 'package:legado_flutter/helpers/source/rss_source_extensions.dart';
+import 'package:legado_flutter/helpers/source/source_help.dart';
+import 'package:legado_flutter/models/shared_js_scope.dart';
+
+/// RSS 源编辑状态
+class RssSourceEditState {
+  final RssSource? rssSource;
+  final bool autoComplete;
+  final String? error;
+
+  const RssSourceEditState({
+    this.rssSource,
+    this.autoComplete = false,
+    this.error,
+  });
+
+  RssSourceEditState copyWith({
+    RssSource? rssSource,
+    bool? autoComplete,
+    String? error,
+  }) {
+    return RssSourceEditState(
+      rssSource: rssSource ?? this.rssSource,
+      autoComplete: autoComplete ?? this.autoComplete,
+      error: error,
+    );
+  }
+}
 
 /// RSS 源编辑 ViewModel
-class RssSourceEditViewModel extends StateNotifier<void> {
-  RssSource? editingSource;
+class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
+  RssSourceEditViewModel() : super(const RssSourceEditState());
 
-  RssSourceEditViewModel() : super(null);
-
-  /// 加载源进行编辑
-  Future<void> loadSource(String sourceUrl) async {
-    editingSource = await appDb.rssSourceDao.getByKey(sourceUrl);
+  /// 初始化数据（对应原项目 Line 28-39）
+  Future<void> initData(String? sourceUrl) async {
+    try {
+      if (sourceUrl != null && sourceUrl.isNotEmpty) {
+        final source = await appDb.rssSourceDao.getByKey(sourceUrl);
+        state = state.copyWith(rssSource: source);
+      } else {
+        // 新建模式
+        state = state.copyWith(rssSource: RssSource());
+      }
+    } catch (e) {
+      state = state.copyWith(error: '加载失败: $e');
+    }
   }
 
-  /// 保存源
-  Future<void> saveSource(RssSource source) async {
-    await appDb.rssSourceDao.insert(source);
+  /// 保存源（对应原项目 Line 41-75）
+  Future<bool> save(RssSource source) async {
+    try {
+      // 验证必填字段（对应原项目 Line 43-45）
+      if (source.sourceUrl.isEmpty || source.sourceName.isEmpty) {
+        state = state.copyWith(error: '源名称和URL不能为空');
+        return false;
+      }
+
+      final oldSource = state.rssSource ?? RssSource();
+
+      // 如果源有变化，更新时间戳（对应原项目 Line 47-54）
+      if (!_sourcesEqual(source, oldSource)) {
+        source.lastUpdateTime = DateTime.now().millisecondsSinceEpoch;
+
+        // 如果 sortUrl 变化，清除缓存（对应原项目 Line 49-51）
+        if (oldSource.sortUrl != source.sortUrl) {
+          await RssSourceExtensions.removeSortCache(oldSource);
+        }
+
+        // 如果 jsLib 变化，清除 JS 作用域（对应原项目 Line 52-54）
+        if (oldSource.jsLib != source.jsLib) {
+          await SharedJsScope.remove(oldSource.jsLib);
+        }
+      }
+
+      // 删除旧源（对应原项目 Line 56-65）
+      final existingSource = state.rssSource;
+      if (existingSource != null && existingSource.sourceUrl.isNotEmpty) {
+        await appDb.rssSourceDao.delete(existingSource);
+
+        // 如果 URL 变化，更新相关数据（对应原项目 Line 58-64）
+        if (existingSource.sourceUrl != source.sourceUrl) {
+          // 更新收藏的源地址
+          await appDb.rssStarDao.updateOrigin(
+            source.sourceUrl,
+            existingSource.sourceUrl,
+          );
+          // 更新文章的源地址
+          await appDb.rssArticleDao.updateOrigin(
+            source.sourceUrl,
+            existingSource.sourceUrl,
+          );
+          // 删除源变量缓存
+          await appDb.cacheDao.deleteSourceVariables(existingSource.sourceUrl);
+          // 清除内存中的源变量缓存
+          await AppCacheManager.clearSourceVariables();
+        }
+      }
+
+      // 插入新源（对应原项目 Line 66-67）
+      await appDb.rssSourceDao.insert(source);
+      state = state.copyWith(rssSource: source, error: null);
+      return true;
+    } catch (e) {
+      state = state.copyWith(error: '保存失败: $e');
+      return false;
+    }
   }
 
-  /// 测试源
-  Future<bool> testSource(RssSource source) async {
-    // TODO: 实现测试逻辑
-    return true;
+  /// 从剪贴板粘贴源（对应原项目 Line 77-93）
+  Future<void> pasteSource() async {
+    try {
+      final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
+      final json = clipboardData?.text?.trim();
+
+      if (json == null || json.isEmpty) {
+        state = state.copyWith(error: '剪贴板为空');
+        return;
+      }
+
+      // 解析 JSON（对应原项目 Line 81）
+      final jsonMap = jsonDecode(json) as Map<String, dynamic>;
+      final source = RssSource.fromJson(jsonMap);
+
+      state = state.copyWith(rssSource: source, error: null);
+    } catch (e) {
+      state = state.copyWith(error: '格式不对: $e');
+    }
+  }
+
+  /// 导入源（对应原项目 Line 95-105）
+  Future<void> importSource(String text) async {
+    try {
+      final trimmedText = text.trim();
+      final jsonMap = jsonDecode(trimmedText) as Map<String, dynamic>;
+      final source = RssSource.fromJson(jsonMap);
+
+      state = state.copyWith(rssSource: source, error: null);
+    } catch (e) {
+      state = state.copyWith(error: '导入失败: $e');
+    }
+  }
+
+  /// 清除 Cookie（对应原项目 Line 106-110）
+  Future<void> clearCookie(String sourceUrl) async {
+    try {
+      // 清除指定 URL 的 Cookie（对应原项目 CookieStore.removeCookie）
+      cookieStore.removeCookie(sourceUrl);
+      state = state.copyWith(error: null);
+    } catch (e) {
+      state = state.copyWith(error: '清除 Cookie 失败: $e');
+    }
+  }
+
+  /// 切换自动补全（对应原项目 Line 148）
+  void toggleAutoComplete() {
+    state = state.copyWith(autoComplete: !state.autoComplete);
+  }
+
+  /// 比较两个源是否相等
+  bool _sourcesEqual(RssSource a, RssSource b) {
+    return a.sourceUrl == b.sourceUrl &&
+        a.sourceName == b.sourceName &&
+        a.sourceIcon == b.sourceIcon &&
+        a.sourceGroup == b.sourceGroup &&
+        a.sourceComment == b.sourceComment &&
+        a.sortUrl == b.sortUrl &&
+        a.loginUrl == b.loginUrl &&
+        a.header == b.header &&
+        a.enabled == b.enabled &&
+        a.singleUrl == b.singleUrl;
   }
 }
 
 final rssSourceEditViewModelProvider =
-    StateNotifierProvider<RssSourceEditViewModel, void>((ref) {
+    StateNotifierProvider<RssSourceEditViewModel, RssSourceEditState>((ref) {
       return RssSourceEditViewModel();
     });

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rss_star.dart';
 import 'package:legado_flutter/ui/rss/favorites/rss_favorites_adapter.dart';
+import 'package:legado_flutter/ui/rss/read/read_rss_activity.dart';
 
 /// RSS 收藏列表页面
 class RssFavoritesScreen extends ConsumerStatefulWidget {
@@ -43,10 +44,16 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
 
   @override
   void readRss(RssStar rssStar) {
-    // TODO: 跳转到阅读页面（ReadRssActivity 待实现）
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('阅读: ${rssStar.title}')));
+    // 跳转到阅读页面（对应原项目 Line 71-75）
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => ReadRssActivity(
+          origin: rssStar.origin,
+          link: rssStar.link,
+          title: rssStar.title,
+        ),
+      ),
+    );
   }
 
   @override

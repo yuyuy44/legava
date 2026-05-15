@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:legado_flutter/utils/qrcode_utils.dart'; // QRCodeUtils
 import 'qrcode_fragment.dart';
 import 'scan_result_callback.dart';
 
@@ -48,15 +49,20 @@ class _QrCodeActivityState extends State<QrCodeActivity>
 
       if (image == null) return;
 
-      // TODO: 实现图片二维码解析功能
-      // 需要集成 QRCodeUtils.parseCodeResult
-      // 当前标记为待实现
+      // 解析图片中的二维码（对应原项目 HandleFileContract.IMAGE + QRCodeUtils.parseCodeResult）
+      final result = await QRCodeUtils.parseCodeFromFile(image.path);
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('TODO: 实现图片二维码解析功能')));
+      if (result != null && result.isNotEmpty) {
+        // 成功解析，返回结果
+        Navigator.of(context).pop(result);
+      } else {
+        // 未识别到二维码
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('未识别到二维码')));
+      }
     } catch (e) {
       if (!mounted) return;
 

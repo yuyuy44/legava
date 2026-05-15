@@ -3,6 +3,8 @@ library;
 
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/rss_source.dart'; // RssSource
+import 'package:legado_flutter/helpers/source/source_help.dart'; // SourceHelp
 
 /// RSS 状态
 class RssState {
@@ -27,10 +29,10 @@ class RssViewModel extends StateNotifier<RssState> {
     try {
       state = state.copyWith(isLoading: true);
 
-      // 按 customOrder 排序
+      // 按 customOrder 排序（对应原项目 Line 15）
       sources.sort((a, b) => a.customOrder.compareTo(b.customOrder));
 
-      // 获取最小 order
+      // 获取最小 order（对应原项目 Line 16）
       final minOrder = await appDb.rssSourceDao.minOrder;
 
       if (minOrder == null) {
@@ -40,12 +42,15 @@ class RssViewModel extends StateNotifier<RssState> {
 
       final baseOrder = minOrder - 1;
 
-      // 更新每个源的 order
+      // 创建更新列表（对应原项目 Line 17-19）
+      final updatedSources = <RssSource>[];
       for (int i = 0; i < sources.length; i++) {
-        sources[i].customOrder = baseOrder - i;
-        // TODO: 逐个更新（因为没有 updateAll 方法）
-        await appDb.rssSourceDao.update(sources[i]);
+        final source = sources[i] as RssSource;
+        updatedSources.add(source.copyWith(customOrder: baseOrder - i));
       }
+
+      // 批量更新（对应原项目 Line 20: appDb.rssSourceDao.update(*array)）
+      await appDb.rssSourceDao.updateBatch(updatedSources);
     } catch (e) {
       state = state.copyWith(error: e.toString());
       print('置顶 RSS 源失败: $e');
@@ -61,10 +66,10 @@ class RssViewModel extends StateNotifier<RssState> {
     try {
       state = state.copyWith(isLoading: true);
 
-      // 按 customOrder 排序
+      // 按 customOrder 排序（对应原项目 Line 26）
       sources.sort((a, b) => a.customOrder.compareTo(b.customOrder));
 
-      // 获取最大 order
+      // 获取最大 order（对应原项目 Line 27）
       final maxOrder = await appDb.rssSourceDao.maxOrder;
 
       if (maxOrder == null) {
@@ -74,12 +79,15 @@ class RssViewModel extends StateNotifier<RssState> {
 
       final baseOrder = maxOrder + 1;
 
-      // 更新每个源的 order
+      // 创建更新列表（对应原项目 Line 28-30）
+      final updatedSources = <RssSource>[];
       for (int i = 0; i < sources.length; i++) {
-        sources[i].customOrder = baseOrder + i;
-        // TODO: 逐个更新（因为没有 updateAll 方法）
-        await appDb.rssSourceDao.update(sources[i]);
+        final source = sources[i] as RssSource;
+        updatedSources.add(source.copyWith(customOrder: baseOrder + i));
       }
+
+      // 批量更新（对应原项目 Line 31: appDb.rssSourceDao.update(*array)）
+      await appDb.rssSourceDao.updateBatch(updatedSources);
     } catch (e) {
       state = state.copyWith(error: e.toString());
       print('置底 RSS 源失败: $e');
@@ -95,10 +103,8 @@ class RssViewModel extends StateNotifier<RssState> {
     try {
       state = state.copyWith(isLoading: true);
 
-      // TODO: 实现 SourceHelp.deleteRssSources
-      // 对应原项目: SourceHelp.deleteRssSources(rssSource.toList())
-
-      print('TODO: 删除 RSS 源，数量: ${rssSources.length}');
+      // 使用 SourceHelp.deleteRssSources 统一删除（对应原项目 Line 37）
+      await SourceHelp.deleteRssSources(rssSources.cast());
     } catch (e) {
       state = state.copyWith(error: e.toString());
       print('删除 RSS 源失败: $e');
@@ -135,21 +141,22 @@ class RssViewModel extends StateNotifier<RssState> {
       var sortUrl = rssSource.sortUrl;
 
       if (sortUrl != null && sortUrl.isNotEmpty) {
-        // 检查是否为 JavaScript 代码
+        // 检查是否为 JavaScript 代码（对应原项目 Line 52-54）
         if (sortUrl.startsWith('<js>', false) ||
             sortUrl.startsWith('@js:', false)) {
           final jsStr = sortUrl.startsWith('@')
               ? sortUrl.substring(4)
               : sortUrl.substring(4, sortUrl.lastIndexOf('<'));
 
-          // TODO: 执行 JavaScript 代码
-          // 对应原项目: runScriptWithContext { rssSource.evalJS(jsStr)?.toString() }
-          print('TODO: 执行 JS 代码: $jsStr');
-
-          // final result = ...;
-          // if (result != null && result.isNotEmpty) {
-          //   sortUrl = result;
-          // }
+          // 执行 JavaScript 代码（对应原项目 Line 60-62）
+          try {
+            final result = rssSource.evalJS(jsStr)?.toString();
+            if (result != null && result.isNotEmpty) {
+              sortUrl = result;
+            }
+          } catch (e) {
+            print('执行 JS 代码失败: $e');
+          }
         }
 
         // 解析 URL（处理 :: 分隔符）

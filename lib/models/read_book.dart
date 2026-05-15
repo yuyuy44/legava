@@ -143,6 +143,9 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   // 全局音频服务处理器引用
   static LegadoAudioHandler? _audioHandler;
 
+  // 全局 ReadBookNotifier 引用（用于在其他模块中调用）
+  static ReadBookNotifier? _instance;
+
   // 阅读时间统计（对应原项目 ReadBook.readStartTime, readRecord）
   DateTime? _readStartTime; // 阅读开始时间
   ReadRecord? _currentReadRecord; // 当前阅读记录
@@ -151,6 +154,14 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   static void setAudioHandler(LegadoAudioHandler handler) {
     _audioHandler = handler;
   }
+
+  /// 设置 ReadBookNotifier 实例（在 main.dart 初始化后调用）
+  static void setInstance(ReadBookNotifier notifier) {
+    _instance = notifier;
+  }
+
+  /// 获取 ReadBookNotifier 实例
+  static ReadBookNotifier? get instance => _instance;
 
   ReadBookNotifier() : super(const ReadBookState());
 
@@ -632,6 +643,53 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   void _upToc() {
     // 调用完整的目录更新逻辑
     upToc();
+  }
+
+  /// 章节列表更新后的回调（对应原项目 ReadBook.kt Line 966-981: onChapterListUpdated）
+  ///
+  /// 当书籍目录更新后，通知阅读器更新状态
+  ///
+  /// @param newBook 更新后的书籍信息
+  /// @param loadContent 是否重新加载内容（默认 true）
+  void onChapterListUpdated(Book newBook, {bool loadContent = true}) {
+    final currentBook = state.book;
+
+    // 检查新书籍是否与当前书籍同名同作者（对应原项目 Line 967: isSameNameAuthor）
+    if (currentBook == null || !_isSameNameAuthor(currentBook, newBook)) {
+      return;
+    }
+
+    // 更新书籍信息（对应原项目 Line 968）
+    state = state.copyWith(book: newBook);
+
+    // 更新章节数量（对应原项目 Line 969-970）
+    final chapterSize = newBook.totalChapterNum;
+    final simulatedChapterSize = newBook.simulatedTotalChapterNum();
+
+    // 如果章节索引超出范围，调整 durChapterIndex（对应原项目 Line 971-973）
+    int newChapterIndex = state.durChapterIndex;
+    if (simulatedChapterSize > 0 &&
+        newChapterIndex > simulatedChapterSize - 1) {
+      newChapterIndex = simulatedChapterSize - 1;
+    }
+
+    // TODO: 调用 callBack?.upMenuView()（Flutter 中使用 Riverpod，无需回调）
+
+    // 如果没有正在阅读，清除文本章节；否则加载内容（对应原项目 Line 975-979）
+    // Flutter 中始终加载内容，因为使用 Riverpod 管理状态
+    if (loadContent) {
+      loadChapterContent(newChapterIndex);
+    }
+
+    // 更新章节索引
+    if (newChapterIndex != state.durChapterIndex) {
+      state = state.copyWith(durChapterIndex: newChapterIndex);
+    }
+  }
+
+  /// 检查两本书是否同名同作者（对应原项目 Book.isSameNameAuthor）
+  bool _isSameNameAuthor(Book book1, Book book2) {
+    return book1.name == book2.name && book1.author == book2.author;
   }
 
   /// 保存阅读进度

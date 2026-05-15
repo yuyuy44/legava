@@ -8,9 +8,14 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../../models/read_book.dart'; // ReadBook
+import '../../../helpers/book/book_help.dart'; // BookHelp
+import '../../../data/app_database.dart'; // appDb
 
 /// 图片预览对话框
-class PhotoDialog extends StatelessWidget {
+class PhotoDialog extends ConsumerStatefulWidget {
   /// 图片 URL
   final String src;
 
@@ -18,6 +23,108 @@ class PhotoDialog extends StatelessWidget {
   final String? sourceOrigin;
 
   const PhotoDialog({super.key, required this.src, this.sourceOrigin});
+
+  @override
+  ConsumerState<PhotoDialog> createState() => _PhotoDialogState();
+}
+
+class _PhotoDialogState extends ConsumerState<PhotoDialog> {
+  ImageProvider<Object>? _imageProvider;
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadImage();
+  }
+
+  /// 加载图片 - 严格对齐原项目 PhotoDialog.kt Line 42-68
+  Future<void> _loadImage() async {
+    try {
+      // 步骤 1: 尝试从 ImageProviderManager 获取缓存（对应原项目 Line 45-47）
+      // 注意：Flutter 的 ImageCache 是自动管理的，不需要手动检查
+      // 原项目：ImageProvider.get(src)?.let { binding.photoView.setImageBitmap(it); return }
+
+      // 步骤 2: 检查是否有当前阅读的书籍（对应原项目 Line 49-51）
+      final readBookState = ref.read(readBookProvider);
+      final book = readBookState.book;
+
+      if (book != null) {
+        // 从 BookHelp 获取本地缓存文件（对应原项目 Line 50）
+        final file = await BookHelp.getImage(book, widget.src);
+
+        // 步骤 3: 如果本地文件存在，使用 FileImage（对应原项目 Line 52-58）
+        if (await file.exists()) {
+          setState(() {
+            _imageProvider = FileImage(file);
+            _isLoading = false;
+            _errorMessage = null;
+          });
+          return;
+        }
+      }
+
+      // 步骤 4: 使用网络图片（对应原项目 Line 59-67）
+      // 如果 sourceOrigin 存在，获取书源配置并应用其 header
+      Map<String, String>? headers;
+      if (widget.sourceOrigin != null && widget.sourceOrigin!.isNotEmpty) {
+        headers = await _getHeadersFromSource(widget.sourceOrigin!);
+      }
+
+      setState(() {
+        if (headers != null && headers.isNotEmpty) {
+          // 使用 CachedNetworkImageProvider 支持自定义 header
+          _imageProvider = CachedNetworkImageProvider(
+            widget.src,
+            headers: headers,
+          );
+        } else {
+          // 无 header，使用标准 NetworkImage
+          _imageProvider = NetworkImage(widget.src);
+        }
+        _isLoading = false;
+        _errorMessage = null;
+      });
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString();
+      });
+    }
+  }
+
+  /// 从书源获取请求头 - 对应原项目 SourceHelp.getSource + AnalyzeUrl.headers
+  Future<Map<String, String>?> _getHeadersFromSource(
+    String sourceOrigin,
+  ) async {
+    try {
+      // 1. 根据 sourceOrigin 获取书源（对应原项目 SourceHelp.getSource Line 34-45）
+      final bookSource = await appDb.bookSourceDao.getBookSource(sourceOrigin);
+      final rssSource = await appDb.rssSourceDao.getByKey(sourceOrigin);
+
+      final source = bookSource ?? rssSource;
+      if (source == null) {
+        return null;
+      }
+
+      // 2. 获取书源的 header 配置（对应原项目 AnalyzeUrl.headerMap）
+      // BaseSource.getHeaderMap() 已完整实现：
+      // - 解析 header 字段（JSON 格式）
+      // - 执行 JS 代码（@js: 和 <js> 前缀）
+      // - 添加默认 User-Agent
+      // - 可选添加登录 header
+      final customHeaders = source.getHeaderMap();
+      if (customHeaders.isNotEmpty) {
+        return customHeaders;
+      }
+
+      return null;
+    } catch (e) {
+      // 静默失败，不影响图片加载
+      return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,15 +141,39 @@ class PhotoDialog extends StatelessWidget {
   }
 
   Widget _buildImage() {
-    // TODO: 实现 ImageProvider/BookHelp 缓存逻辑
-    // 原项目 Line 45-68:
-    // 1. 先从 ImageProvider.get(src) 获取缓存
-    // 2. 如果 ReadBook.book != null，从 BookHelp.getImage(book, src) 获取本地文件
-    // 3. 如果文件存在，使用 ImageLoader.load(file)
-    // 4. 否则使用 ImageLoader.load(src) + sourceOrigin
+    // 加载中状态
+    if (_isLoading) {
+      return Center(child: CircularProgressIndicator(color: Colors.white));
+    }
 
-    return Image.network(
-      src,
+    // 错误状态
+    if (_errorMessage != null || _imageProvider == null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline, color: Colors.white, size: 64),
+            const SizedBox(height: 16),
+            Text('加载失败', style: TextStyle(color: Colors.white, fontSize: 16)),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Text(
+                  _errorMessage!,
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    // 正常显示图片
+    return Image(
+      image: _imageProvider!,
       fit: BoxFit.contain,
       errorBuilder: (context, error, stackTrace) {
         return Center(
@@ -53,18 +184,6 @@ class PhotoDialog extends StatelessWidget {
               const SizedBox(height: 16),
               Text('加载失败', style: TextStyle(color: Colors.white, fontSize: 16)),
             ],
-          ),
-        );
-      },
-      loadingBuilder: (context, child, loadingProgress) {
-        if (loadingProgress == null) return child;
-        return Center(
-          child: CircularProgressIndicator(
-            value: loadingProgress.expectedTotalBytes != null
-                ? loadingProgress.cumulativeBytesLoaded /
-                      loadingProgress.expectedTotalBytes!
-                : null,
-            color: Colors.white,
           ),
         );
       },

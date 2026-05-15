@@ -4,7 +4,7 @@ publish_to: "none"
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.11.4
+  sdk: ^3.11.5
 
 dependencies:
   # ==================== Flutter SDK ====================
@@ -151,6 +151,10 @@ dependencies:
   # ==================== JS引擎（书源规则）====================
   flutter_js: ^0.8.7                   # JavaScript引擎（支持Flutter）
 
+  # ==================== 代码编辑器 ====================
+  code_forge: ^9.10.0                  # 高级代码编辑器（语法高亮、LSP、自动缩进）
+  re_highlight: ^0.0.3                 # 语法高亮库（code_forge 依赖，显式声明消除警告）
+
   # ==================== 通知 ====================
   flutter_local_notifications: ^21.0.0 # 本地通知
   timezone: ^0.11.0                    # 时区支持
@@ -158,7 +162,7 @@ dependencies:
 
   # ==================== 扫码/二维码 ====================
   mobile_scanner: ^7.2.0               # 条形码/二维码扫描
-  qr_flutter: ^4.1.0                   # 二维码生成
+  pretty_qr_code: ^3.6.0               # 二维码生成（高度可定制，活跃维护）
 
   # ==================== 远程同步 ====================
   webdav_client_plus: ^1.0.2           # WebDAV客户端

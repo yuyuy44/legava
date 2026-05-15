@@ -6,7 +6,7 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
-import '../../data/app_database.dart';
+import '../../helpers/source/source_help.dart'; // SourceHelp
 
 /// 验证码对话框状态
 class VerificationCodeState {
@@ -68,13 +68,12 @@ class VerificationCodeViewModel extends StateNotifier<VerificationCodeState> {
   /// 对应原项目: VerificationCodeViewModel.disableSource() L21-27
   Future<void> disableSource() async {
     try {
-      if (state.sourceType == 1) {
-        // 书籍书源
-        await appDb.bookSourceDao.enable(state.sourceOrigin, false);
-      } else if (state.sourceType == 2) {
-        // RSS 书源
-        await appDb.rssSourceDao.enable(state.sourceOrigin, false);
-      }
+      // 使用 SourceHelp.enableSource 统一禁用（对应原项目 SourceHelp.enableSource）
+      await SourceHelp.enableSource(
+        state.sourceOrigin,
+        isBookSource: state.sourceType == 1,
+        enable: false,
+      );
     } catch (e) {
       rethrow;
     }
@@ -85,13 +84,8 @@ class VerificationCodeViewModel extends StateNotifier<VerificationCodeState> {
   /// 对应原项目: VerificationCodeViewModel.deleteSource() L29-35
   Future<void> deleteSource() async {
     try {
-      if (state.sourceType == 1) {
-        // 书籍书源
-        await appDb.bookSourceDao.deleteByKey(state.sourceOrigin);
-      } else if (state.sourceType == 2) {
-        // RSS 书源
-        await appDb.rssSourceDao.deleteByUrl(state.sourceOrigin);
-      }
+      // 使用 SourceHelp.deleteSource 统一删除（对应原项目 Line 31: SourceHelp.deleteSource(sourceOrigin, sourceType)）
+      await SourceHelp.deleteSource(state.sourceOrigin, state.sourceType);
     } catch (e) {
       rethrow;
     }

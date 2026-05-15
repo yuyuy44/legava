@@ -1,7 +1,9 @@
 /// 编辑替换规则页面 - 对应原 Android 项目的 ReplaceEditActivity.kt
 library;
 
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/entities/replace_rule.dart';
 import 'replace_edit_view_model.dart';
@@ -98,9 +100,14 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity> {
           PopupMenuButton<String>(
             onSelected: _onMenuSelected,
             itemBuilder: (context) => [
-              const PopupMenuItem(value: 'copy', child: Text('复制规则')),
-              const PopupMenuItem(value: 'paste', child: Text('粘贴规则')),
-              const PopupMenuItem(value: 'help', child: Text('帮助')),
+              const PopupMenuItem(
+                value: 'copy',
+                child: Text('复制规则'),
+              ), // 对应原项目 menu_copy_rule
+              const PopupMenuItem(
+                value: 'paste',
+                child: Text('粘贴规则'),
+              ), // 对应原项目 menu_paste_rule
             ],
           ),
         ],
@@ -260,26 +267,62 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity> {
     }
   }
 
-  /// 菜单选择处理
-  void _onMenuSelected(String value) {
+  /// 菜单选择处理（对应原项目 ReplaceEditActivity.onCompatOptionsItemSelected Line 70-83）
+  Future<void> _onMenuSelected(String value) async {
     switch (value) {
       case 'copy':
-        // TODO: 实现复制到剪贴板
+        // 复制规则到剪贴板（对应原项目 Line 77）
+        final rule = ref.read(replaceEditViewModelProvider).rule;
+        if (rule == null) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('没有可复制的规则')));
+          return;
+        }
+
+        // 序列化为 JSON（对应原项目 GSON.toJson）
+        final jsonStr = jsonEncode(rule.toJson());
+        await Clipboard.setData(ClipboardData(text: jsonStr));
+
+        if (!mounted) return;
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('TODO: 实现复制功能')));
+        ).showSnackBar(const SnackBar(content: Text('复制成功')));
         break;
+
       case 'paste':
-        // TODO: 实现从剪贴板粘贴
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('TODO: 实现粘贴功能')));
-        break;
-      case 'help':
-        // TODO: 显示帮助
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('TODO: 实现帮助功能')));
+        // 从剪贴板粘贴规则（对应原项目 Line 78-80）
+        final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
+        final clipboardText = clipboardData?.text?.trim();
+
+        if (!mounted) return;
+
+        if (clipboardText == null || clipboardText.isEmpty) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('剪贴板为空')));
+          return;
+        }
+
+        // 调用 ViewModel 的 pasteRule 方法
+        await ref
+            .read(replaceEditViewModelProvider.notifier)
+            .pasteRule(clipboardText);
+
+        if (!mounted) return;
+
+        // 检查是否成功
+        final state = ref.read(replaceEditViewModelProvider);
+        if (state.error != null) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(state.error!)));
+        } else {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('粘贴成功')));
+        }
         break;
     }
   }

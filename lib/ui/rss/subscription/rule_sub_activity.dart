@@ -4,6 +4,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rule_sub.dart';
+import 'package:legado_flutter/ui/association/import_book_source_dialog.dart';
+import 'package:legado_flutter/ui/association/import_replace_rule_dialog.dart';
+import 'package:legado_flutter/ui/association/import_rss_source_dialog.dart';
 import 'package:legado_flutter/ui/rss/subscription/rule_sub_adapter.dart';
 
 /// 规则订阅主页面
@@ -123,28 +126,30 @@ class _RuleSubActivityState extends State<RuleSubActivity>
     _loadData();
   }
 
-  /// 打开订阅（导入）
+  /// 打开订阅（导入）（对应原项目 Line 80-92）
   void _openSubscription(RuleSub ruleSub) {
-    // TODO: 实现导入功能
     // 根据类型显示不同的导入对话框
     switch (ruleSub.type) {
       case 0:
-        // ImportBookSourceDialog
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('TODO: 导入书源')));
+        // 导入书源（对应原项目 Line 82-84）
+        showDialog(
+          context: context,
+          builder: (context) => ImportBookSourceDialog(source: ruleSub.url),
+        );
         break;
       case 1:
-        // ImportRssSourceDialog
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('TODO: 导入RSS源')));
+        // 导入RSS源（对应原项目 Line 85-87）
+        showDialog(
+          context: context,
+          builder: (context) => ImportRssSourceDialog(source: ruleSub.url),
+        );
         break;
       case 2:
-        // ImportReplaceRuleDialog
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('TODO: 导入替换规则')));
+        // 导入替换规则（对应原项目 Line 88-90）
+        showDialog(
+          context: context,
+          builder: (context) => ImportReplaceRuleDialog(source: ruleSub.url),
+        );
         break;
     }
   }

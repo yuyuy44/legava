@@ -2,11 +2,14 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:html/parser.dart' as html_parser;
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rss_article.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/data/entities/rss_star.dart';
 import 'package:legado_flutter/models/debug.dart';
+import 'package:legado_flutter/models/rss/rss.dart'; // 添加 Rss 模块
+import 'package:legado_flutter/services/tts_read_aloud_service.dart';
 
 /// RSS 阅读状态
 class ReadRssState {
@@ -43,6 +46,9 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
   RssArticle? rssArticle;
   RssStar? rssStar;
   Map<String, String> headerMap = {};
+
+  // TTS 实例（对应原项目 Line 85）
+  final TtsReadAloudService _ttsService = TtsReadAloudService();
 
   ReadRssViewModel() : super(const ReadRssState());
 
@@ -111,29 +117,26 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
       final source = rssSource;
       if (source == null) return;
 
-      // TODO: 实现 Rss.getContent
-      // final result = await Rss.getContent(
-      //   article: article,
-      //   ruleContent: ruleContent,
-      //   source: source,
-      // );
+      // 调用 Rss.getContentAwait（对应原项目 Line 66-89）
+      final result = await RssNotifier.getContentAwait(
+        article,
+        ruleContent,
+        source,
+      );
 
-      // 临时实现：直接使用链接
-      state = state.copyWith(url: article.link);
-
-      /*
-      if (result != null) {
+      if (result.isNotEmpty) {
+        // 保存文章内容到数据库
         article.description = result;
         await appDb.rssArticleDao.insert(article);
-        
-        rssStar?.let((star) async {
-          star.description = result;
-          await appDb.rssStarDao.insert(star);
-        });
+
+        // 如果已收藏，同步更新收藏的描述
+        if (rssStar != null) {
+          rssStar!.description = result;
+          await appDb.rssStarDao.update(rssStar!);
+        }
 
         state = state.copyWith(content: result);
       }
-      */
     } catch (e) {
       state = state.copyWith(content: '加载正文失败\n$e');
       Debug.log(msg: '加载内容失败: $e', print: false);
@@ -245,6 +248,104 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
       ''';
     }
   }
+
+  /// 朗读（对应原项目 Line 345-361）
+  Future<void> readAloud(String text) async {
+    try {
+      // 初始化 TTS（如果尚未初始化）
+      await _ttsService.initialize();
+
+      // 如果正在朗读，则停止
+      if (_ttsService.isSpeaking) {
+        await _ttsService.stop();
+        state = state.copyWith(isTtsPlaying: false);
+        return;
+      }
+
+      // 将文本分割成段落（对应原项目 Jsoup.parse(html).textArray()）
+      final paragraphs = _splitIntoParagraphs(text);
+
+      // 开始朗读
+      await _ttsService.play(contentList: paragraphs);
+      state = state.copyWith(isTtsPlaying: true);
+    } catch (e) {
+      Debug.log(msg: 'TTS 朗读失败: $e', print: false);
+      state = state.copyWith(isTtsPlaying: false);
+    }
+  }
+
+  /// 将文本分割成段落（对应原项目 Jsoup.parse(html).textArray()）
+  List<String> _splitIntoParagraphs(String text) {
+    // 清理 HTML 标签
+    final cleanText = _removeHtmlTags(text);
+
+    // 按换行符分割
+    final lines = cleanText.split('\n');
+
+    // 过滤空行并合并短行
+    final paragraphs = <String>[];
+    StringBuffer? currentParagraph;
+
+    for (final line in lines) {
+      final trimmedLine = line.trim();
+      if (trimmedLine.isEmpty) {
+        // 空行表示段落结束
+        if (currentParagraph != null && currentParagraph.isNotEmpty) {
+          paragraphs.add(currentParagraph.toString().trim());
+          currentParagraph = null;
+        }
+      } else {
+        // 非空行，添加到当前段落
+        if (currentParagraph == null) {
+          currentParagraph = StringBuffer();
+        } else {
+          currentParagraph.write(' ');
+        }
+        currentParagraph.write(trimmedLine);
+      }
+    }
+
+    // 添加最后一个段落
+    if (currentParagraph != null && currentParagraph.isNotEmpty) {
+      paragraphs.add(currentParagraph.toString().trim());
+    }
+
+    return paragraphs.where((p) => p.isNotEmpty).toList();
+  }
+
+  /// 移除 HTML 标签（对应原项目 Jsoup.parse(html).text()）
+  String _removeHtmlTags(String html) {
+    try {
+      // 使用 html 包解析 HTML 并提取文本
+      final document = html_parser.parse(html);
+      return document.body?.text ?? '';
+    } catch (e) {
+      // 如果解析失败，使用正则表达式作为后备方案
+      Debug.log(msg: 'HTML 解析失败: $e', print: false);
+      return html.replaceAll(RegExp(r'<[^>]*>'), '');
+    }
+  }
+
+  /// 停止朗读
+  Future<void> stopReadAloud() async {
+    await _ttsService.stop();
+    state = state.copyWith(isTtsPlaying: false);
+  }
+
+  /// 暂停朗读
+  Future<void> pauseReadAloud() async {
+    await _ttsService.pause();
+    state = state.copyWith(isTtsPlaying: false);
+  }
+
+  /// 继续朗读
+  Future<void> resumeReadAloud() async {
+    await _ttsService.resume();
+    state = state.copyWith(isTtsPlaying: true);
+  }
+
+  /// 获取 TTS 状态
+  bool get isTtsSpeaking => _ttsService.isSpeaking;
 }
 
 final readRssViewModelProvider =
