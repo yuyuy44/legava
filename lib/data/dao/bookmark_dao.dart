@@ -101,4 +101,33 @@ class BookmarkDao {
     }
     await batch.commit(noResult: true);
   }
+
+  /// 流式获取所有书签（对应原项目 flowAll）
+  /// 注意：sqflite 不支持原生流，这里使用轮询方式模拟
+  Stream<List<Bookmark>> watchAll() async* {
+    while (true) {
+      try {
+        final bookmarks = await getAll();
+        yield bookmarks;
+      } catch (e) {
+        // 忽略错误，继续下一次轮询
+      }
+      // 每秒轮询一次
+      await Future.delayed(const Duration(seconds: 1));
+    }
+  }
+
+  /// 流式获取指定书籍的书签（对应原项目 flowByBook）
+  Stream<List<Bookmark>> flowByBook(String bookName, String bookAuthor) async* {
+    while (true) {
+      try {
+        final bookmarks = await getByBook(bookName, bookAuthor);
+        yield bookmarks;
+      } catch (e) {
+        // 忽略错误，继续下一次轮询
+      }
+      // 每秒轮询一次
+      await Future.delayed(const Duration(seconds: 1));
+    }
+  }
 }

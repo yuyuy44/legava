@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
-import 'package:legado_flutter/res/values/app_strings.dart';
 
 /// 发现页列表项 - 对应原 Android 项目的 item_search.xml
 class ExploreAdapter extends StatelessWidget {
@@ -115,7 +115,9 @@ class ExploreAdapter extends StatelessWidget {
 
                   // 作者
                   Text(
-                    AppStrings.authorShow.replaceAll("%s", searchBook.author),
+                    'author_show'
+                        .getString(context)
+                        .replaceAll("%s", searchBook.author),
                     style: Theme.of(context).textTheme.bodySmall,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -127,10 +129,9 @@ class ExploreAdapter extends StatelessWidget {
                   if (searchBook.latestChapterTitle != null &&
                       searchBook.latestChapterTitle!.isNotEmpty)
                     Text(
-                      AppStrings.lastedShow.replaceAll(
-                        '%s',
-                        searchBook.latestChapterTitle!,
-                      ),
+                      'lasted_show'
+                          .getString(context)
+                          .replaceAll('%s', searchBook.latestChapterTitle!),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Colors.grey.shade600,
                       ),

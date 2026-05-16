@@ -2,10 +2,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart'; // url_launcher
-import 'package:legado_flutter/res/values/app_strings.dart';
+// AppStrings
 import 'package:legado_flutter/helpers/http/cookie_store.dart'; // cookieStore
 import 'source_login_view_model.dart';
 
@@ -35,12 +36,12 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('${AppStrings.loginSource} ${source.getTag()}'),
+        title: Text('${'login_source'.getString(context)} ${source.getTag()}'),
         actions: [
           IconButton(
             icon: const Icon(Icons.check),
             onPressed: _checking ? null : _onCheckLogin,
-            tooltip: AppStrings.checkHostCookie,
+            tooltip: 'check_host_cookie'.getString(context),
           ),
         ],
       ),
@@ -167,9 +168,9 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
 
     // 显示提示
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppStrings.checkHostCookie)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('check_host_cookie'.getString(context))),
+      );
     }
 
     // 重新加载页面以触发 Cookie 检查

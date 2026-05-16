@@ -3,10 +3,11 @@ library;
 
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:legado_flutter/res/values/app_strings.dart';
+// AppStrings
 import 'handle_file_contract.dart';
 import 'file_picker_dialog.dart';
 import 'handle_file_view_model.dart';
@@ -61,10 +62,16 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
       case HandleFileContract.file:
         return _getFileActions();
       case HandleFileContract.export:
-        return [SelectItem(AppStrings.uploadUrl, 111), ..._getDirActions()];
+        return [
+          SelectItem('upload_url'.getString(context), 111),
+          ..._getDirActions(),
+        ];
       case HandleFileContract.image:
         return [
-          SelectItem(AppStrings.sysImagePicker, HandleFileContract.image),
+          SelectItem(
+            'sys_image_picker'.getString(context),
+            HandleFileContract.image,
+          ),
           ..._getFileActions(),
         ];
       default:
@@ -78,13 +85,13 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
 
     switch (widget.mode) {
       case HandleFileContract.export:
-        return AppStrings.export;
+        return 'export'.getString(context);
       case HandleFileContract.dir:
-        return AppStrings.selectFolder;
+        return 'select_folder'.getString(context);
       case HandleFileContract.image:
-        return AppStrings.selectImage;
+        return 'select_image'.getString(context);
       default:
-        return AppStrings.selectFile;
+        return 'select_file'.getString(context);
     }
   }
 
@@ -92,23 +99,29 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
   List<SelectItem> _getDirActions({bool onlySys = false}) {
     if (onlySys) {
       return [
-        SelectItem(AppStrings.sysFolderPicker, HandleFileContract.dir),
-        SelectItem(AppStrings.manualInput, 112),
+        SelectItem(
+          'sys_folder_picker'.getString(context),
+          HandleFileContract.dir,
+        ),
+        SelectItem('manual_input'.getString(context), 112),
       ];
     }
 
     return [
-      SelectItem(AppStrings.sysFolderPicker, HandleFileContract.dir),
-      SelectItem(AppStrings.appFolderPicker, 10),
-      SelectItem(AppStrings.manualInput, 112),
+      SelectItem(
+        'sys_folder_picker'.getString(context),
+        HandleFileContract.dir,
+      ),
+      SelectItem('app_folder_picker'.getString(context), 10),
+      SelectItem('manual_input'.getString(context), 112),
     ];
   }
 
   /// 获取文件操作选项
   List<SelectItem> _getFileActions() {
     return [
-      SelectItem(AppStrings.sysFilePicker, HandleFileContract.file),
-      SelectItem(AppStrings.appFilePicker, 11),
+      SelectItem('sys_file_picker'.getString(context), HandleFileContract.file),
+      SelectItem('app_file_picker'.getString(context), 11),
     ];
   }
 
@@ -135,7 +148,7 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(AppStrings.cancel),
+            child: Text('cancel'.getString(context)),
           ),
         ],
       ),
@@ -345,20 +358,22 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(AppStrings.manualInput),
+        title: Text('manual_input'.getString(context)),
         content: TextField(
           controller: controller,
-          decoration: InputDecoration(hintText: AppStrings.enterDirectoryPath),
+          decoration: InputDecoration(
+            hintText: 'enter_directory_path'.getString(context),
+          ),
           autofocus: true,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(AppStrings.cancel),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, controller.text),
-            child: Text(AppStrings.confirm),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -374,9 +389,9 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
         _returnResult(file.path);
       } else {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(AppStrings.invalidDirectory)));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('invalid_directory'.getString(context))),
+          );
         }
       }
     }

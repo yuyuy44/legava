@@ -13,12 +13,14 @@ library;
 import 'dart:async'; // StreamSubscription
 import 'dart:io'; // File
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // ProviderScope, BuildContextX
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/book_group.dart'; // BookGroup
 import 'package:legado_flutter/data/entities/book.dart'; // Book
-import 'package:legado_flutter/res/values/app_strings.dart'; // AppStrings
+import 'package:legado_flutter/ui/localization_config.dart'; // AppStrings
 import 'package:legado_flutter/res/values/app_arrays.dart'; // AppArrays
 import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook
 import 'package:legado_flutter/data/entities/book_source.dart'; // BookSource
@@ -85,7 +87,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
     _groupsSubscription?.cancel();
 
     // 监听分组数据流（对应原项目 Line 126-130）
-    _groupsSubscription = appDb.bookGroupDao.flowShow().listen(
+    _groupsSubscription = appDb.bookGroupDao.watchShow().listen(
       (data) {
         upGroup(data); // 调用抽象方法更新 UI
       },
@@ -137,7 +139,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
         final controller = TextEditingController();
 
         return AlertDialog(
-          title: Text(AppStrings.addBookUrl), // "添加书籍 URL"
+          title: Text('add_book_url'.getString(context)), // "添加书籍 URL"
           content: TextField(
             controller: controller,
             decoration: const InputDecoration(
@@ -149,7 +151,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(AppStrings.cancel), // "取消"
+              child: Text('cancel'.getString(context)), // "取消"
             ),
             TextButton(
               onPressed: () async {
@@ -184,7 +186,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                 if (!context.mounted) return;
                 hideWaitDialog(context);
               },
-              child: Text(AppStrings.ok), // "确定"
+              child: Text('ok'.getString(context)), // "确定"
             ),
           ],
         );
@@ -293,12 +295,14 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(successCount > 0 ? AppStrings.success : '添加网址失败'),
+          content: Text(
+            successCount > 0 ? 'success'.getString(context) : '添加网址失败',
+          ),
         ),
       );
     } catch (e) {
       // 错误处理（对应原项目 Line 95-96）
-      debugPrint('添加网址出错: $e');
+      AppLog().put('添加网址出错\n$e', error: e, toast: true);
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -329,7 +333,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
         return StatefulBuilder(
           builder: (context, setState) {
             return AlertDialog(
-              title: Text(AppStrings.bookshelfLayout), // "书架布局"
+              title: Text('bookshelf_layout'.getString(context)), // "书架布局"
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -337,7 +341,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                   children: [
                     // 布局样式选择（对应原项目 Line 189）
                     Text(
-                      AppStrings.view, // "视图"
+                      'view'.getString(context), // "视图"
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -356,15 +360,21 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                         children: [
                           ListTile(
                             leading: Radio<int>(value: 0),
-                            title: Text(AppStrings.layoutList), // "列表"
+                            title: Text(
+                              'layout_list'.getString(context),
+                            ), // "列表"
                           ),
                           ListTile(
                             leading: Radio<int>(value: 1),
-                            title: Text(AppStrings.layoutGrid3), // "网格(3列)"
+                            title: Text(
+                              'layout_grid3'.getString(context),
+                            ), // "网格(3列)"
                           ),
                           ListTile(
                             leading: Radio<int>(value: 2),
-                            title: Text(AppStrings.layoutGrid4), // "网格(4列)"
+                            title: Text(
+                              'layout_grid4'.getString(context),
+                            ), // "网格(4列)"
                           ),
                         ],
                       ),
@@ -372,7 +382,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                     const Divider(),
                     // 排序方式选择（对应原项目 Line 190）
                     Text(
-                      AppStrings.sort, // "排序"
+                      'sort'.getString(context), // "排序"
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -391,15 +401,21 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                         children: [
                           ListTile(
                             leading: Radio<int>(value: 0),
-                            title: Text(AppStrings.bookshelfPx0), // "最近阅读"
+                            title: Text(
+                              'bookshelf_px0'.getString(context),
+                            ), // "最近阅读"
                           ),
                           ListTile(
                             leading: Radio<int>(value: 1),
-                            title: Text(AppStrings.bookshelfPx1), // "更新时间"
+                            title: Text(
+                              'bookshelf_px1'.getString(context),
+                            ), // "更新时间"
                           ),
                           ListTile(
                             leading: Radio<int>(value: 2),
-                            title: Text(AppStrings.bookshelfPx2), // "书名"
+                            title: Text(
+                              'bookshelf_px2'.getString(context),
+                            ), // "书名"
                           ),
                         ],
                       ),
@@ -407,7 +423,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                     const Divider(),
                     // 分组样式选择（对应原项目 Line 184）
                     Text(
-                      AppStrings.groupStyle, // "分组样式"
+                      'group_style'.getString(context), // "分组样式"
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -441,7 +457,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                     const Divider(),
                     // 显示未读章节数（对应原项目 Line 185）
                     SwitchListTile(
-                      title: Text(AppStrings.showUnread), // "显示未读标记"
+                      title: Text('show_unread'.getString(context)), // "显示未读标记"
                       value: showUnread,
                       onChanged: (value) {
                         setState(() {
@@ -451,7 +467,9 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                     ),
                     // 显示最后更新时间（对应原项目 Line 186）
                     SwitchListTile(
-                      title: Text(AppStrings.showLastUpdateTime), // "显示最后更新时间"
+                      title: Text(
+                        'show_last_update_time'.getString(context),
+                      ), // "显示最后更新时间"
                       value: showLastUpdateTime,
                       onChanged: (value) {
                         setState(() {
@@ -461,7 +479,9 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                     ),
                     // 显示等待更新数（对应原项目 Line 187）
                     SwitchListTile(
-                      title: Text(AppStrings.showWaitUpCount), // "显示等待更新数"
+                      title: Text(
+                        'show_wait_up_count'.getString(context),
+                      ), // "显示等待更新数"
                       value: showWaitUpCount,
                       onChanged: (value) {
                         setState(() {
@@ -472,7 +492,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                     // 显示书架快速滚动条（对应原项目 Line 188）
                     SwitchListTile(
                       title: Text(
-                        AppStrings.showBookshelfFastScroller,
+                        'show_bookshelf_fast_scroller'.getString(context),
                       ), // "显示快速滚动条"
                       value: showBookshelfFastScroller,
                       onChanged: (value) {
@@ -487,7 +507,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: Text(AppStrings.cancel), // "取消"
+                  child: Text('cancel'.getString(context)), // "取消"
                 ),
                 TextButton(
                   onPressed: () {
@@ -556,7 +576,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
 
                     Navigator.of(dialogContext).pop();
                   },
-                  child: Text(AppStrings.ok), // "确定"
+                  child: Text('ok'.getString(context)), // "确定"
                 ),
               ],
             );
@@ -581,7 +601,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
 
             return AlertDialog(
               title: Text(
-                AppStrings.importBookshelf,
+                'import_bookshelf'.getString(context),
               ), // "Import the list of books"
               content: TextField(
                 controller: controller,

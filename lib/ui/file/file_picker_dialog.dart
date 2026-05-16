@@ -3,8 +3,9 @@ library;
 
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/res/values/app_strings.dart';
+// AppStrings
 import 'file_picker_view_model.dart';
 import 'handle_file_contract.dart';
 import 'utils/file_picker_icon.dart';
@@ -63,8 +64,8 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
     if (widget.title != null) return widget.title!;
 
     return widget.mode == HandleFileContract.dir
-        ? AppStrings.folderChooser
-        : AppStrings.fileChooser;
+        ? 'folder_chooser'.getString(context)
+        : 'file_chooser'.getString(context);
   }
 
   /// 确认选择
@@ -100,7 +101,7 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(AppStrings.createFolder),
+        title: Text('create_folder'.getString(context)),
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(hintText: '文件夹名'),
@@ -109,11 +110,11 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(AppStrings.cancel),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, controller.text),
-            child: Text(AppStrings.confirm),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),
@@ -151,7 +152,7 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
                 IconButton(
                   icon: const Icon(Icons.create_new_folder),
                   onPressed: _createFolder,
-                  tooltip: AppStrings.createFolder,
+                  tooltip: 'create_folder'.getString(context),
                 ),
               ],
             ),
@@ -180,12 +181,12 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: Text(AppStrings.cancel),
+                    child: Text('cancel'.getString(context)),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton(
                     onPressed: _onConfirm,
-                    child: Text(AppStrings.confirm),
+                    child: Text('confirm'.getString(context)),
                   ),
                 ],
               ),

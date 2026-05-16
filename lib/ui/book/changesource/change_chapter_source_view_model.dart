@@ -3,7 +3,6 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
-import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/models/web_book/web_book.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
 
@@ -137,10 +136,7 @@ class ChangeChapterSourceViewModel
             searchResults: List.from(searchResults),
           );
         } catch (e) {
-          print(
-            'ChangeChapterSource: 搜索书源失败 - ${source.bookSourceName}',
-            error: e,
-          );
+          print('ChangeChapterSource: 搜索书源失败 - ${source.bookSourceName} - $e');
           completedCount++;
         }
       }

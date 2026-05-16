@@ -3,9 +3,10 @@ library;
 
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_file/open_file.dart';
-import 'package:legado_flutter/res/values/app_strings.dart';
+// AppStrings
 import 'file_manage_view_model.dart';
 import 'utils/file_picker_icon.dart';
 
@@ -80,7 +81,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(AppStrings.fileManage),
+        title: Text('file_manage'.getString(context)),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () {
@@ -227,7 +228,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
           children: [
             ListTile(
               leading: const Icon(Icons.delete),
-              title: Text(AppStrings.delete),
+              title: Text('delete'.getString(context)),
               onTap: () {
                 Navigator.pop(context);
                 _deleteFile(file);
@@ -249,11 +250,11 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(AppStrings.cancel),
+            child: Text('cancel'.getString(context)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(AppStrings.confirm),
+            child: Text('confirm'.getString(context)),
           ),
         ],
       ),

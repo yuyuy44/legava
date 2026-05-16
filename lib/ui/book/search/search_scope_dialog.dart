@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/book_source_part.dart'; // BookSourcePart
-import 'package:legado_flutter/res/values/app_strings.dart'; // AppStrings
+// AppStrings
 import 'search_scope.dart';
 
 /// 搜索范围对话框 - 对应原 Android 项目的 SearchScopeDialog.kt
@@ -166,7 +167,7 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
             widget.onConfirm(SearchScope(''));
             Navigator.pop(context);
           },
-          child: Text(AppStrings.allSource),
+          child: Text('all_source'.getString(context)),
         ),
         // 确定
         ElevatedButton(

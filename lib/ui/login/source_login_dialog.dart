@@ -2,10 +2,12 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:legado_flutter/res/values/app_strings.dart';
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
+import 'package:legado_flutter/ui/localization_config.dart'; // AppStrings
 import 'package:legado_flutter/data/entities/rule/row_ui.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'package:legado_flutter/utils/js_engine/js_engine_manager.dart'; // JsEngineManager
@@ -46,25 +48,30 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     return Dialog.fullscreen(
       child: Scaffold(
         appBar: AppBar(
-          title: Text('${AppStrings.loginSource} ${source.getTag()}'),
+          title: Text(
+            '${'login_source'.getString(context)} ${source.getTag()}',
+          ),
           actions: [
             IconButton(
               icon: const Icon(Icons.check),
               onPressed: () => _onLogin(loginUi),
-              tooltip: AppStrings.confirm,
+              tooltip: 'confirm'.getString(context),
             ),
             PopupMenuButton<String>(
               onSelected: _onMenuSelected,
               itemBuilder: (context) => [
                 PopupMenuItem(
                   value: 'show_header',
-                  child: Text(AppStrings.loginHeader),
+                  child: Text('login_header'.getString(context)),
                 ),
                 PopupMenuItem(
                   value: 'del_header',
-                  child: Text(AppStrings.delLoginHeader),
+                  child: Text('del_login_header'.getString(context)),
                 ),
-                PopupMenuItem(value: 'log', child: Text(AppStrings.log)),
+                PopupMenuItem(
+                  value: 'log',
+                  child: Text('log'.getString(context)),
+                ),
               ],
             ),
           ],
@@ -160,7 +167,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         }
       }
     } catch (e) {
-      print('登录UI JSON 数据错误: $e');
+      AppLog().put('登录UI JSON 数据错误\n$e', error: e, toast: true);
       widgets.add(Text('登录UI JSON 数据错误: $e'));
     }
 
@@ -241,7 +248,10 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
           context,
         ).showSnackBar(SnackBar(content: Text('按钮 ${rowUi.name} 执行失败: $e')));
       }
-      print('LoginUI Button ${rowUi.name} JavaScript error: $e');
+      AppLog().put(
+        'LoginUI Button ${rowUi.name} JavaScript error\n$e',
+        error: e,
+      );
     }
   }
 
@@ -331,7 +341,7 @@ if(typeof login=='function'){
           context,
         ).showSnackBar(SnackBar(content: Text('登录出错: $e')));
       }
-      print('登录出错: $e');
+      AppLog().put('登录出错\n$e', error: e);
     }
   }
 
@@ -366,7 +376,7 @@ if(typeof login=='function'){
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(AppStrings.loginHeader),
+        title: Text('login_header'.getString(context)),
         content: SelectableText(loginHeader ?? '无'),
         actions: [
           TextButton(
@@ -377,7 +387,7 @@ if(typeof login=='function'){
               }
               Navigator.pop(context);
             },
-            child: Text(AppStrings.copyText),
+            child: Text('copy_text'.getString(context)),
           ),
         ],
       ),

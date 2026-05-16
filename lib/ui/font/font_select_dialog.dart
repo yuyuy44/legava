@@ -3,11 +3,12 @@ library;
 
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/res/values/app_strings.dart';
+// AppStrings
 import 'font_adapter.dart';
 
 /// 字体选择对话框回调接口
@@ -208,7 +209,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
     final selected = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(AppStrings.systemTypeface),
+        title: Text('system_typeface'.getString(context)),
         content: SizedBox(
           width: double.maxFinite,
           child: ListView.builder(
@@ -258,18 +259,18 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
           children: [
             // 标题栏
             AppBar(
-              title: Text(AppStrings.selectFont),
+              title: Text('select_font'.getString(context)),
               automaticallyImplyLeading: false,
               actions: [
                 IconButton(
                   icon: const Icon(Icons.font_download),
                   onPressed: _showSystemTypefaceMenu,
-                  tooltip: AppStrings.systemTypeface,
+                  tooltip: 'system_typeface'.getString(context),
                 ),
                 IconButton(
                   icon: const Icon(Icons.folder_open),
                   onPressed: _openFolder,
-                  tooltip: AppStrings.other,
+                  tooltip: 'other'.getString(context),
                 ),
               ],
             ),
