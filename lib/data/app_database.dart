@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
+import 'dart:async';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:path/path.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -58,6 +59,43 @@ class AppDatabase {
 
   // 数据库版本（与原项目完全对齐）
   static const int dbVersion = 75;
+
+  // ==================== 数据库监听器（对应原项目 Room Flow）====================
+  /// 表监听器映射表
+  static final Map<String, StreamController<void>> _tableWatchers = {};
+
+  /// 监听指定表的变化
+  ///
+  /// 使用方式：
+  /// ```dart
+  /// await for (final _ in AppDatabase.watchTable('books')) {
+  ///   final books = await bookDao.getAll();
+  ///   // 更新 UI
+  /// }
+  /// ```
+  static Stream<void> watchTable(String tableName) {
+    if (!_tableWatchers.containsKey(tableName)) {
+      _tableWatchers[tableName] = StreamController<void>.broadcast();
+    }
+    return _tableWatchers[tableName]!.stream;
+  }
+
+  /// 通知指定表已变化
+  ///
+  /// 在所有 insert/update/delete 操作后调用
+  static void notifyTableChanged(String tableName) {
+    if (_tableWatchers.containsKey(tableName)) {
+      _tableWatchers[tableName]!.add(null);
+    }
+  }
+
+  /// 关闭所有监听器（应用退出时调用）
+  static void disposeWatchers() {
+    for (final controller in _tableWatchers.values) {
+      controller.close();
+    }
+    _tableWatchers.clear();
+  }
 
   AppDatabase._init();
 

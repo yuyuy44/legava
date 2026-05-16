@@ -47,17 +47,16 @@ class BookGroupDao {
   }
 
   /// 流式获取所有分组（对应原项目 flowAll）
-  /// 注意：sqflite 不支持原生流，这里使用轮询方式模拟
-  Stream<List<BookGroup>> flowAll() async* {
-    while (true) {
-      try {
-        final groups = await getAll();
-        yield groups;
-      } catch (e) {
-        // 忽略错误，继续下一次轮询
-      }
-      // 每秒轮询一次
-      await Future.delayed(const Duration(seconds: 1));
+  Stream<List<BookGroup>> watchAll() {
+    return _watchAllStream ??= _createWatchAllStream();
+  }
+
+  Stream<List<BookGroup>>? _watchAllStream;
+
+  Stream<List<BookGroup>> _createWatchAllStream() async* {
+    yield await getAll(); // 首次立即推送
+    await for (final _ in AppDatabase.watchTable('bookGroups')) {
+      yield await getAll(); // 监听变化
     }
   }
 
@@ -72,75 +71,80 @@ class BookGroupDao {
   /// - groupId = -11（更新错误）
   /// - groupId = -4（未分组在线书籍）
   /// - groupId = -5（未分组本地书籍）
-  Stream<List<BookGroup>> flowShow() async* {
-    while (true) {
-      try {
-        final db = await _dbHelper.database;
+  Stream<List<BookGroup>> watchShow() {
+    return _watchShowStream ??= _createWatchShowStream();
+  }
 
-        // 获取 sumGroupId（对应原项目 const.sumGroupId）
-        final sumResult = await db.rawQuery(
-          'SELECT SUM(groupId) as sum FROM bookGroups WHERE groupId >= 0',
-        );
-        final sumGroupId = Sqflite.firstIntValue(sumResult) ?? 0;
+  Stream<List<BookGroup>>? _watchShowStream;
 
-        // 执行复杂的查询（对齐原项目 SQL）
-        final List<Map<String, dynamic>> maps = await db.rawQuery(
-          '''
-          SELECT * FROM bookGroups
-          WHERE show > 0
-          AND (
-            (groupId >= 0 AND EXISTS (
-              SELECT 1 FROM books WHERE books.`group` & bookGroups.groupId > 0
-            ))
-            OR groupId = -1
-            OR (groupId = -2 AND EXISTS (
-              SELECT 1 FROM books WHERE books.type & ? > 0
-            ))
-            OR (groupId = -3 AND EXISTS (
-              SELECT 1 FROM books WHERE books.type & ? > 0
-            ))
-            OR (groupId = -11 AND EXISTS (
-              SELECT 1 FROM books WHERE books.type & ? > 0
-            ))
-            OR (groupId = -4 AND EXISTS (
-              SELECT 1 FROM books
-              WHERE books.type & ? = 0
-              AND books.type & ? = 0
-              AND ? & books.`group` = 0
-            ))
-            OR (groupId = -5 AND EXISTS (
-              SELECT 1 FROM books
-              WHERE books.type & ? = 0
-              AND books.type & ? > 0
-              AND ? & books.`group` = 0
-            ))
-          )
-          ORDER BY `order`
-        ''',
-          [
-            0x08, // BookType.local
-            0x10, // BookType.audio
-            0x20, // BookType.updateError
-            0x10, // BookType.audio
-            0x08, // BookType.local
-            sumGroupId,
-            0x10, // BookType.audio
-            0x08, // BookType.local
-            sumGroupId,
-          ],
-        );
-
-        final groups = List.generate(
-          maps.length,
-          (i) => BookGroup.fromJson(maps[i]),
-        );
-        yield groups;
-      } catch (e) {
-        // 忽略错误，继续下一次轮询
-      }
-      // 每秒轮询一次
-      await Future.delayed(const Duration(seconds: 1));
+  Stream<List<BookGroup>> _createWatchShowStream() async* {
+    yield await _getShowGroups(); // 首次立即推送
+    await for (final _ in AppDatabase.watchTable('bookGroups')) {
+      yield await _getShowGroups(); // 监听变化
     }
+  }
+
+  /// 获取显示的分组列表
+  Future<List<BookGroup>> _getShowGroups() async {
+    final db = await _dbHelper.database;
+
+    // 获取 sumGroupId（对应原项目 const.sumGroupId）
+    final sumResult = await db.rawQuery(
+      'SELECT SUM(groupId) as sum FROM bookGroups WHERE groupId >= 0',
+    );
+    final sumGroupId = Sqflite.firstIntValue(sumResult) ?? 0;
+
+    // 执行复杂的查询（对齐原项目 SQL）
+    final List<Map<String, dynamic>> maps = await db.rawQuery(
+      '''
+      SELECT * FROM bookGroups
+      WHERE show > 0
+      AND (
+        (groupId >= 0 AND EXISTS (
+          SELECT 1 FROM books WHERE books.`group` & bookGroups.groupId > 0
+        ))
+        OR groupId = -1
+        OR (groupId = -2 AND EXISTS (
+          SELECT 1 FROM books WHERE books.type & ? > 0
+        ))
+        OR (groupId = -3 AND EXISTS (
+          SELECT 1 FROM books WHERE books.type & ? > 0
+        ))
+        OR (groupId = -11 AND EXISTS (
+          SELECT 1 FROM books WHERE books.type & ? > 0
+        ))
+        OR (groupId = -4 AND EXISTS (
+          SELECT 1 FROM books
+          WHERE books.type & ? = 0
+          AND books.type & ? = 0
+          AND ? & books.`group` = 0
+        ))
+        OR (groupId = -5 AND EXISTS (
+          SELECT 1 FROM books
+          WHERE books.type & ? = 0
+          AND books.type & ? > 0
+          AND ? & books.`group` = 0
+        ))
+      )
+      ORDER BY `order`
+    ''',
+      [
+        0x08, // BookType.local
+        0x10, // BookType.audio
+        0x20, // BookType.updateError
+        0x10, // BookType.audio
+        0x08, // BookType.local
+        sumGroupId,
+        0x10, // BookType.audio
+        0x08, // BookType.local
+        sumGroupId,
+      ],
+    );
+
+    return List.generate(
+      maps.length,
+      (i) => BookGroup.fromJson(maps[i]),
+    );
   }
 
   /// 获取可选的分组（groupId >= 0）
@@ -293,7 +297,4 @@ class BookGroupDao {
     }
     return id;
   }
-
-  /// watchShow 别名（对应原项目 watchShow）
-  Stream<List<BookGroup>> watchShow() => flowShow();
 }

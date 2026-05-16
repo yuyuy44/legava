@@ -14,7 +14,8 @@ class BookmarkDao {
     final db = await _dbHelper.database;
     final List<Map<String, dynamic>> maps = await db.query(
       'bookmarks',
-      orderBy: 'bookName COLLATE LOCALIZED, bookAuthor COLLATE LOCALIZED, chapterIndex, chapterPos',
+      orderBy:
+          'bookName COLLATE LOCALIZED, bookAuthor COLLATE LOCALIZED, chapterIndex, chapterPos',
     );
     return List.generate(maps.length, (i) => Bookmark.fromJson(maps[i]));
   }
@@ -32,11 +33,16 @@ class BookmarkDao {
   }
 
   /// 搜索书签
-  Future<List<Bookmark>> search(String bookName, String bookAuthor, String key) async {
+  Future<List<Bookmark>> search(
+    String bookName,
+    String bookAuthor,
+    String key,
+  ) async {
     final db = await _dbHelper.database;
     final List<Map<String, dynamic>> maps = await db.query(
       'bookmarks',
-      where: 'bookName = ? AND bookAuthor = ? AND (chapterName LIKE ? OR content LIKE ?)',
+      where:
+          'bookName = ? AND bookAuthor = ? AND (chapterName LIKE ? OR content LIKE ?)',
       whereArgs: [bookName, bookAuthor, '%$key%', '%$key%'],
       orderBy: 'chapterIndex',
     );
@@ -81,11 +87,7 @@ class BookmarkDao {
   /// 删除书签
   Future<void> delete(Bookmark bookmark) async {
     final db = await _dbHelper.database;
-    await db.delete(
-      'bookmarks',
-      where: 'time = ?',
-      whereArgs: [bookmark.time],
-    );
+    await db.delete('bookmarks', where: 'time = ?', whereArgs: [bookmark.time]);
   }
 
   /// 批量删除书签
@@ -93,11 +95,7 @@ class BookmarkDao {
     final db = await _dbHelper.database;
     final batch = db.batch();
     for (final bookmark in bookmarks) {
-      batch.delete(
-        'bookmarks',
-        where: 'time = ?',
-        whereArgs: [bookmark.time],
-      );
+      batch.delete('bookmarks', where: 'time = ?', whereArgs: [bookmark.time]);
     }
     await batch.commit(noResult: true);
   }

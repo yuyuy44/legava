@@ -33,8 +33,8 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
   /// 加载分组列表（使用 Flow 实时监听）
   Future<void> _loadGroups() async {
     try {
-      // 使用 flowAll 流式监听（对应原项目 Line 78-84）
-      _subscription = appDb.bookGroupDao.flowAll().listen(
+      // 使用 watchAll 流式监听（对应原项目 Line 78-84）
+      _subscription = appDb.bookGroupDao.watchAll().listen(
         (groups) {
           if (mounted) {
             setState(() {
