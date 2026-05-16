@@ -10,10 +10,9 @@
 library;
 
 import 'package:flutter/material.dart';
-// TODO: 导入 Riverpod 和数据库
-// import 'package:flutter_riverpod/flutter_riverpod.dart';
-// import 'package:legado_flutter/data/app_db.dart';
-// import 'package:legado_flutter/data/entities/keyboard_assist.dart';
+import 'package:legado_flutter/data/app_database.dart'; // appDb
+import 'package:legado_flutter/data/entities/keyboard_assist.dart'; // KeyboardAssist
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 
 import 'keyboard_assists_config.dart';
 
@@ -91,26 +90,26 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
       _isLoading = true;
     });
 
-    // TODO: 从数据库加载 type=0 的辅助按键
-    // scope.launch {
-    //   appDb.keyboardAssistsDao.flowByType(0).catch {
-    //     AppLog.put("键盘帮助浮窗获取数据失败\n${it.localizedMessage}", it)
-    //   }.flowOn(IO).collect {
-    //     adapter.setItems(it)
-    //   }
-    // }
+    try {
+      // 从数据库加载 type=0 的辅助按键（对应原项目 Line 108-112）
+      final assists = await appDb.keyboardAssistsDao.flowByType(0);
 
-    await Future.delayed(const Duration(milliseconds: 300));
-    setState(() {
-      _assists = [
-        KeyboardAssist(key: '@js:', value: '@js:'),
-        KeyboardAssist(key: '@css:', value: '@css:'),
-        KeyboardAssist(key: '@json:', value: '@json:'),
-        KeyboardAssist(key: '||', value: '||'),
-        KeyboardAssist(key: '&&', value: '&&'),
-      ];
-      _isLoading = false;
-    });
+      if (!mounted) return;
+
+      setState(() {
+        _assists = assists;
+        _isLoading = false;
+      });
+    } catch (e) {
+      // 对齐原项目 Line 109: AppLog.put("键盘帮助浮窗获取数据失败\n${it.localizedMessage}", it)
+      print('键盘帮助浮窗获取数据失败\n$e');
+
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+      });
+    }
   }
 
   /// 显示帮助菜单（对齐原项目 Line 116-127）

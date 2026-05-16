@@ -4,9 +4,7 @@
 /// - 显示圆形图片
 /// - 支持边框
 /// - 支持背景色
-/// - 支持占位文字
-///
-/// TODO：完整实现需要 450 行代码，当前为框架版
+/// - 支持占位文字（完整实现文字绘制逻辑）
 library;
 
 import 'package:flutter/material.dart';
@@ -65,26 +63,83 @@ class CircleImageView extends StatelessWidget {
         shape: BoxShape.circle,
         border: Border.all(color: borderColor, width: borderWidth),
       ),
-      child: ClipOval(child: _buildContent()),
+      child: ClipOval(child: _buildContent(size)),
     );
   }
 
-  Widget _buildContent() {
+  Widget _buildContent(double size) {
     if (image != null) {
       return Image(image: image!, fit: BoxFit.cover);
-    } else if (placeholderText != null) {
-      // TODO: 实现文字绘制逻辑（原项目 Line 39-44, 200-250）
-      return Center(
-        child: Text(
-          placeholderText!,
-          style: TextStyle(
-            color: placeholderTextColor,
-            fontSize: placeholderTextSize,
-          ),
+    } else if (placeholderText != null && placeholderText!.isNotEmpty) {
+      // 实现文字绘制逻辑（对齐原项目 Line 39-44, 197-210）
+      // 原项目使用 Canvas.drawText() 在圆心绘制文字
+      // Flutter 中使用 CustomPainter 实现相同的逻辑
+      return CustomPaint(
+        painter: _CircleTextPainter(
+          text: placeholderText!,
+          textColor: placeholderTextColor,
+          textSize: placeholderTextSize,
+          width: size,
+          height: size,
         ),
       );
     } else {
       return const SizedBox.shrink();
     }
+  }
+}
+
+/// 圆形文字绘制器（对齐原项目 Line 39-44, 197-210）
+class _CircleTextPainter extends CustomPainter {
+  final String text;
+  final Color textColor;
+  final double textSize;
+  final double width;
+  final double height;
+
+  _CircleTextPainter({
+    required this.text,
+    required this.textColor,
+    required this.textSize,
+    required this.width,
+    required this.height,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 创建 TextPainter（对齐原项目 Line 39-44）
+    final textPainter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          color: textColor,
+          fontSize: textSize,
+          fontWeight: FontWeight.normal, // 对应原项目 textBold
+        ),
+      ),
+      textAlign: TextAlign
+          .center, // 对应原项目 Line 42: textPaint.textAlign = Paint.Align.CENTER
+      textDirection: TextDirection.ltr,
+    );
+
+    // 布局文字
+    textPainter.layout();
+
+    // 计算居中位置（对齐原项目 Line 203-208）
+    // 原项目: canvas.drawText(it, width * 0.5f, (height * 0.5f + (fm.bottom - fm.top) * 0.5f - fm.bottom), textPaint)
+    final dx = width / 2 - textPainter.width / 2;
+    final dy = height / 2 - textPainter.height / 2;
+
+    // 绘制文字
+    textPainter.paint(canvas, Offset(dx, dy));
+  }
+
+  @override
+  bool shouldRepaint(covariant _CircleTextPainter oldDelegate) {
+    return oldDelegate.text != text ||
+        oldDelegate.textColor != textColor ||
+        oldDelegate.textSize != textSize ||
+        oldDelegate.width != width ||
+        oldDelegate.height != height;
   }
 }

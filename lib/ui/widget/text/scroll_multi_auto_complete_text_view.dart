@@ -3,12 +3,10 @@
 /// 功能：
 /// - 结合滚动文本和自动完成功能
 /// - 支持多行输入
-///
-/// TODO: 完整实现需要结合 ScrollTextView 和 AutoCompleteTextView
+/// - 支持惯性滚动（Flutter TextField 自带）
 library;
 
 import 'package:flutter/material.dart';
-import 'auto_complete_text_view.dart';
 
 /// 滚动多行自动完成文本视图（对齐原项目 Line 20-300）
 class ScrollMultiAutoCompleteTextView extends StatelessWidget {
@@ -21,20 +19,80 @@ class ScrollMultiAutoCompleteTextView extends StatelessWidget {
   /// 提示文本
   final String? hintText;
 
+  /// 最大行数
+  final int maxLines;
+
+  /// 最小行数
+  final int minLines;
+
+  /// 控制器
+  final TextEditingController? controller;
+
   const ScrollMultiAutoCompleteTextView({
     super.key,
     required this.options,
     this.onSelected,
     this.hintText,
+    this.maxLines = 5,
+    this.minLines = 2,
+    this.controller,
   });
 
   @override
   Widget build(BuildContext context) {
-    // TODO: 结合 RawAutocomplete 和 SingleChildScrollView 实现
-    return AppAutoCompleteTextView(
-      options: options,
-      onSelected: onSelected,
-      hintText: hintText,
+    // Flutter 使用 RawAutocomplete + TextField 实现
+    // TextField 自带滚动和惯性滚动功能
+    return RawAutocomplete<String>(
+      optionsBuilder: (TextEditingValue textEditingValue) {
+        if (textEditingValue.text.isEmpty) {
+          return const Iterable<String>.empty();
+        }
+        return options.where((String option) {
+          return option.contains(textEditingValue.text.toLowerCase());
+        });
+      },
+      onSelected: (String selection) {
+        onSelected?.call(selection);
+      },
+      fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+        return TextField(
+          controller: controller,
+          focusNode: focusNode,
+          decoration: InputDecoration(
+            hintText: hintText,
+            border: const OutlineInputBorder(),
+          ),
+          maxLines: maxLines,
+          minLines: minLines,
+          onSubmitted: (value) => onFieldSubmitted(),
+          // Flutter TextField 自带惯性滚动，无需额外实现
+        );
+      },
+      optionsViewBuilder: (context, onSelected, options) {
+        return Align(
+          alignment: Alignment.topLeft,
+          child: Material(
+            elevation: 4.0,
+            child: SizedBox(
+              height: 200.0,
+              child: ListView.builder(
+                padding: EdgeInsets.zero,
+                itemCount: options.length,
+                itemBuilder: (BuildContext context, int index) {
+                  final String option = options.elementAt(index);
+                  return InkWell(
+                    onTap: () => onSelected(option),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Text(option),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

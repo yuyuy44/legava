@@ -64,7 +64,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
       );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '初始化失败: $e');
-      AppLog().put('AudioPlay: 初始化失败', error: e);
+      print('AudioPlay: 初始化失败');
     }
   }
 
@@ -77,7 +77,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
         AudioPlayNotifier.instance.setBookSource(bookSource);
       }
     } catch (e) {
-      AppLog().put('AudioPlay: 更新书源失败', error: e);
+      print('AudioPlay: 更新书源失败');
     }
   }
 
@@ -109,7 +109,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
       // 插入章节
       await _bookChapterDao.insertAll(toc);
     } catch (e) {
-      AppLog().put('AudioPlay: 换源失败', error: e);
+      print('AudioPlay: 换源失败');
     }
   }
 
@@ -121,7 +121,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
         await _bookDao.delete(book);
       }
     } catch (e) {
-      AppLog().put('AudioPlay: 从书架移除失败', error: e);
+      print('AudioPlay: 从书架移除失败');
     }
   }
 
@@ -134,7 +134,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
       await WebBook.getBookInfoAwait(bookSource, book);
       return true;
     } catch (e) {
-      AppLog().put('AudioPlay: 加载书籍信息失败', error: e);
+      print('AudioPlay: 加载书籍信息失败');
       return false;
     }
   }
@@ -176,7 +176,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
 
       return true;
     } catch (e) {
-      AppLog().put('AudioPlay: 加载章节列表失败', error: e);
+      print('AudioPlay: 加载章节列表失败');
       return false;
     }
   }

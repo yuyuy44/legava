@@ -20,12 +20,17 @@ dependencies:
   go_router: ^17.2.3                   # 声明式路由（支持 deep links）
   
   # ==================== 国际化 ====================
-  flutter_localizations:               # Flutter 国际化支持
+  flutter_localizations:               # Flutter SDK 国际化支持（系统组件翻译）
     sdk: flutter
+  flutter_localization: ^0.4.0         # 第三方国际化包（自定义字符串多语言管理）
 
   # ==================== 数据库 ====================
   sqflite: ^2.4.2                      # SQLite数据库
   sqflite_common_ffi: ^2.4.0+2         # SQLite FFI支持（桌面端）
+  
+  # Drift（备用方案 - 类型安全的 SQLite ORM）
+  # drift: ^2.33.0                       # 类型安全的数据库层
+  # sqlite3_flutter_libs: ^0.6.0+eol         # SQLite 原生库（移动端）
 
   # ==================== 网络请求 ====================
   shelf: ^1.4.2
@@ -89,7 +94,6 @@ dependencies:
   # ==================== 工具类 ====================
   uuid: ^4.5.3                         # UUID生成
   intl: ^0.20.2                        # 国际化/日期格式化
-  flutter_localization: ^0.4.0         # 国际化支持（替代 flutter_localizations）
   collection: ^1.19.1                  # 集合工具
   characters: ^1.4.1                   # Unicode 字符处理（文本选择边界检测）
   charset: ^2.0.1                      # 字符编码（GBK等）
@@ -180,6 +184,7 @@ dev_dependencies:
   build_runner: ^2.14.1                # 代码生成器
   json_serializable: ^6.13.0           # JSON序列化生成
   riverpod_generator: ^4.0.3           # Riverpod代码生成
+  # drift_dev: ^2.31.0                   # Drift 代码生成器
 
 flutter:
   uses-material-design: true
@@ -206,3 +211,5 @@ flutter:
     - assets/defaultData/txtTocRule.json
     # Web UI 静态资源（AssetsWeb 服务）
     - assets/web/
+    # 国际化多语言文件（flutter_localization JSON Asset）
+    - assets/i18n/

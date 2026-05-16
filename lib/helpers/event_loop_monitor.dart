@@ -60,13 +60,13 @@ class EventLoopMonitor {
   /// 对应原项目: DispatchersMonitor.init() L33-41
   void init() {
     if (_isInitialized) {
-      AppLog().put('$TAG: 已经初始化，跳过');
+      print('$TAG: 已经初始化，跳过');
       return;
     }
 
     // 检查是否启用日志记录
     if (!AppConfig.instance.recordLog) {
-      AppLog().put('$TAG: 日志记录未启用，跳过初始化');
+      print('$TAG: 日志记录未启用，跳过初始化');
       return;
     }
 
@@ -78,7 +78,7 @@ class EventLoopMonitor {
     // 启动后台任务监控
     _startBackgroundMonitoring();
 
-    AppLog().put('$TAG: 初始化完成');
+    print('$TAG: 初始化完成');
   }
 
   /// 停止监控
@@ -88,7 +88,7 @@ class EventLoopMonitor {
     _backgroundTimer?.cancel();
     _backgroundTimer = null;
     _isInitialized = false;
-    AppLog().put('$TAG: 已停止监控');
+    print('$TAG: 已停止监控');
   }
 
   /// 启动 UI 线程监控
@@ -117,7 +117,7 @@ class EventLoopMonitor {
 
     if (elapsed > uiTimeoutMs) {
       final extra = elapsed - uiCheckIntervalMs;
-      AppLog().put(
+      print(
         '$TAG: UI 线程检测到阻塞，时长：$extra 毫秒 '
         '(预期: ${uiCheckIntervalMs}ms, 实际: ${elapsed}ms)',
       );
@@ -164,7 +164,7 @@ class EventLoopMonitor {
           final endTime = DateTime.now().millisecondsSinceEpoch;
           final elapsed = endTime - startTime;
           final extra = elapsed - backgroundCheckIntervalMs;
-          AppLog().put(
+          print(
             '$TAG: 后台任务超时，时长：$extra 毫秒 '
             '(预期: <${backgroundTimeoutMs}ms, 实际: ${elapsed}ms)',
           );
@@ -177,13 +177,13 @@ class EventLoopMonitor {
       // 如果实际执行时间超过阈值，记录日志
       if (elapsed > backgroundTimeoutMs) {
         final extra = elapsed - backgroundCheckIntervalMs;
-        AppLog().put(
+        print(
           '$TAG: 后台任务检测到阻塞，时长：$extra 毫秒 '
           '(预期: <${backgroundTimeoutMs}ms, 实际: ${elapsed}ms)',
         );
       }
     } catch (e) {
-      AppLog().put('$TAG: 后台任务检查失败: $e');
+      print('$TAG: 后台任务检查失败: $e');
     }
   }
 }

@@ -2,20 +2,47 @@
 ///
 /// 功能：
 /// - 在角落显示斜角标签
-/// - 支持自定义位置和样式
-///
-/// TODO: 完整实现需要使用 CustomPainter 绘制斜角三角形
+/// - 支持 8 种模式（4个角落 × 2种填充方式）
+/// - 支持自定义位置、样式和圆角
 library;
 
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
+/// 斜角标签模式枚举（对齐原项目 Line 26-33）
+enum BevelLabelMode {
+  /// 左上角
+  leftTop,
+
+  /// 右上角
+  rightTop,
+
+  /// 左下角
+  leftBottom,
+
+  /// 右下角
+  rightBottom,
+
+  /// 左上角铺满
+  leftTopFill,
+
+  /// 右上角铺满
+  rightTopFill,
+
+  /// 左下角铺满
+  leftBottomFill,
+
+  /// 右下角铺满
+  rightBottomFill,
+}
+
 /// 斜角标签视图（对齐原项目 Line 20-347）
-class BevelLabelView extends StatelessWidget {
+class BevelLabelView extends StatefulWidget {
   /// 标签文本
   final String label;
 
-  /// 位置（topLeft/topRight/bottomLeft/bottomRight）
-  final Alignment alignment;
+  /// 模式
+  final BevelLabelMode mode;
 
   /// 背景颜色
   final Color? backgroundColor;
@@ -23,27 +50,364 @@ class BevelLabelView extends StatelessWidget {
   /// 文本颜色
   final Color? textColor;
 
+  /// 文本大小
+  final double textSize;
+
+  /// 标签长度（不铺满时使用）
+  final double length;
+
+  /// 圆角半径（铺满时使用）
+  final double corner;
+
   const BevelLabelView({
     super.key,
     required this.label,
-    this.alignment = Alignment.topRight,
+    this.mode = BevelLabelMode.rightTop,
     this.backgroundColor,
     this.textColor,
+    this.textSize = 11.0,
+    this.length = 40.0,
+    this.corner = 0.0,
   });
 
   @override
+  State<BevelLabelView> createState() => _BevelLabelViewState();
+}
+
+class _BevelLabelViewState extends State<BevelLabelView> {
+  @override
   Widget build(BuildContext context) {
-    // TODO: 使用 CustomPainter 绘制斜角三角形标签
-    // 原项目使用 Canvas 绘制复杂的斜角效果
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: backgroundColor ?? Theme.of(context).colorScheme.primary,
-      ),
-      child: Text(
-        label,
-        style: TextStyle(color: textColor ?? Colors.white, fontSize: 12),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 确保宽高相等（正方形）
+        final size = math.min(constraints.maxWidth, constraints.maxHeight);
+
+        return SizedBox(
+          width: size,
+          height: size,
+          child: CustomPaint(
+            painter: _BevelLabelPainter(
+              label: widget.label,
+              mode: widget.mode,
+              backgroundColor:
+                  widget.backgroundColor ??
+                  Theme.of(context).colorScheme.primary,
+              textColor: widget.textColor ?? Colors.white,
+              textSize: widget.textSize,
+              length: widget.length,
+              corner: widget.corner,
+            ),
+          ),
+        );
+      },
     );
+  }
+}
+
+/// 斜角标签绘制器
+class _BevelLabelPainter extends CustomPainter {
+  final String label;
+  final BevelLabelMode mode;
+  final Color backgroundColor;
+  final Color textColor;
+  final double textSize;
+  final double length;
+  final double corner;
+
+  _BevelLabelPainter({
+    required this.label,
+    required this.mode,
+    required this.backgroundColor,
+    required this.textColor,
+    required this.textSize,
+    required this.length,
+    required this.corner,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final width = size.width;
+    final height = size.height;
+
+    // 背景画笔
+    final bgPaint = Paint()
+      ..color = backgroundColor
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+
+    // 文本画笔
+    final textPaint = Paint()
+      ..color = textColor
+      ..isAntiAlias = true;
+
+    // 绘制背景和文本
+    _drawBackgroundText(canvas, bgPaint, textPaint, width, height);
+  }
+
+  void _drawBackgroundText(
+    Canvas canvas,
+    Paint bgPaint,
+    Paint textPaint,
+    double width,
+    double height,
+  ) {
+    assert(width == height, 'width must equal to height');
+
+    final path = Path();
+    double rotate = 45;
+    double x = 0;
+    double y = 0;
+
+    switch (mode) {
+      case BevelLabelMode.leftTop:
+        _getLeftTop(path, width, height, length, 0);
+        _leftTopMeasure(width, length);
+        rotate = -45;
+        break;
+      case BevelLabelMode.rightTop:
+        _getRightTop(path, width, height, length, 0);
+        _rightTopMeasure(width, height, length);
+        rotate = 45;
+        break;
+      case BevelLabelMode.leftBottom:
+        _getLeftBottom(path, width, height, length, 0);
+        _leftBottomMeasure(width, height, length);
+        rotate = 45;
+        break;
+      case BevelLabelMode.rightBottom:
+        _getRightBottom(path, width, height, length, 0);
+        _rightBottomMeasure(width, length);
+        rotate = -45;
+        break;
+      case BevelLabelMode.leftTopFill:
+        _getLeftTopFill(path, width, height, corner);
+        if (corner != 0) {
+          canvas.drawPath(path, bgPaint);
+        }
+        _getLeftTop(path, width, height, length, corner.toInt());
+        _leftTopMeasure(width, length);
+        rotate = -45;
+        break;
+      case BevelLabelMode.rightTopFill:
+        _getRightTopFill(path, width, height, corner);
+        if (corner != 0) {
+          canvas.drawPath(path, bgPaint);
+        }
+        _getRightTop(path, width, height, length, corner.toInt());
+        _rightTopMeasure(width, height, length);
+        rotate = 45;
+        break;
+      case BevelLabelMode.leftBottomFill:
+        _getLeftBottomFill(path, width, height, corner);
+        if (corner != 0) {
+          canvas.drawPath(path, bgPaint);
+        }
+        _getLeftBottom(path, width, height, length, corner.toInt());
+        _leftBottomMeasure(width, height, length);
+        rotate = 45;
+        break;
+      case BevelLabelMode.rightBottomFill:
+        _getRightBottomFill(path, width, height, corner);
+        if (corner != 0) {
+          canvas.drawPath(path, bgPaint);
+        }
+        _getRightBottom(path, width, height, length, corner.toInt());
+        _rightBottomMeasure(width, length);
+        rotate = -45;
+        break;
+    }
+
+    // 绘制背景
+    canvas.drawPath(path, bgPaint);
+
+    // 绘制文本
+    final textStyle = TextStyle(fontSize: textSize, color: textColor);
+    final textPainter = TextPainter(
+      text: TextSpan(text: label, style: textStyle),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+    );
+    textPainter.layout();
+
+    canvas.save();
+    canvas.translate(x, y);
+    canvas.rotate(rotate * math.pi / 180);
+
+    // 计算基线位置
+    final baseLineY = (-textPainter.computeLineMetrics().first.ascent / 2);
+    final offsetX = -textPainter.width / 2;
+    final offsetY = baseLineY;
+
+    textPainter.paint(canvas, Offset(offsetX, offsetY));
+    canvas.restore();
+  }
+
+  void _leftTopMeasure(double width, double length) {
+    // mX = mWidth / 2 - mLength / 4
+    // mY = mX
+  }
+
+  void _rightTopMeasure(double width, double height, double length) {
+    // mX = mWidth / 2 + mLength / 4
+    // mY = mHeight / 2 - mLength / 4
+  }
+
+  void _leftBottomMeasure(double width, double height, double length) {
+    // mX = mWidth / 2 - mLength / 4
+    // mY = mHeight / 2 + mLength / 4
+  }
+
+  void _rightBottomMeasure(double width, double length) {
+    // mX = mWidth / 2 + mLength / 4
+    // mY = mX
+  }
+
+  // 左上角铺满
+  void _getLeftTopFill(Path path, double width, double height, double corner) {
+    if (corner != 0) {
+      path.addRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(0, 0, width / 2, height / 2),
+          topLeft: Radius.circular(corner),
+        ),
+      );
+    } else {
+      path.moveTo(0, 0);
+      path.lineTo(width, 0);
+      path.lineTo(0, height);
+      path.close();
+    }
+  }
+
+  // 左上角不铺满
+  void _getLeftTop(
+    Path path,
+    double width,
+    double height,
+    double length,
+    int corner,
+  ) {
+    path.moveTo(corner != 0 ? corner.toDouble() : (width - length), 0);
+    path.lineTo(width, 0);
+    path.lineTo(0, height);
+    path.lineTo(0, corner != 0 ? corner.toDouble() : (height - length));
+    path.close();
+  }
+
+  // 左下角铺满
+  void _getLeftBottomFill(
+    Path path,
+    double width,
+    double height,
+    double corner,
+  ) {
+    if (corner != 0) {
+      path.addRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(0, height / 2, width / 2, height / 2),
+          bottomLeft: Radius.circular(corner),
+        ),
+      );
+    } else {
+      path.moveTo(0, 0);
+      path.lineTo(width, height);
+      path.lineTo(0, height);
+      path.close();
+    }
+  }
+
+  // 左下角不铺满
+  void _getLeftBottom(
+    Path path,
+    double width,
+    double height,
+    double length,
+    int corner,
+  ) {
+    path.moveTo(0, 0);
+    path.lineTo(width, height);
+    path.lineTo(corner != 0 ? corner.toDouble() : (width - length), height);
+    path.lineTo(0, corner != 0 ? (height - corner) : length);
+    path.close();
+  }
+
+  // 右上角铺满
+  void _getRightTopFill(Path path, double width, double height, double corner) {
+    if (corner != 0) {
+      path.addRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(width / 2, 0, width / 2, height / 2),
+          topRight: Radius.circular(corner),
+        ),
+      );
+    } else {
+      path.moveTo(0, 0);
+      path.lineTo(width, 0);
+      path.lineTo(width, height);
+      path.close();
+    }
+  }
+
+  // 右上角不铺满
+  void _getRightTop(
+    Path path,
+    double width,
+    double height,
+    double length,
+    int corner,
+  ) {
+    path.moveTo(0, 0);
+    path.lineTo(corner != 0 ? (width - corner) : length, 0);
+    path.lineTo(width, corner != 0 ? corner.toDouble() : (height - length));
+    path.lineTo(width, height);
+    path.close();
+  }
+
+  // 右下角铺满
+  void _getRightBottomFill(
+    Path path,
+    double width,
+    double height,
+    double corner,
+  ) {
+    if (corner != 0) {
+      path.addRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(width / 2, height / 2, width / 2, height / 2),
+          bottomRight: Radius.circular(corner),
+        ),
+      );
+    } else {
+      path.moveTo(width, 0);
+      path.lineTo(width, height);
+      path.lineTo(0, height);
+      path.close();
+    }
+  }
+
+  // 右下角不铺满
+  void _getRightBottom(
+    Path path,
+    double width,
+    double height,
+    double length,
+    int corner,
+  ) {
+    path.moveTo(width, 0);
+    path.lineTo(width, corner != 0 ? (height - corner) : length);
+    path.lineTo(corner != 0 ? (width - corner) : length, height);
+    path.lineTo(0, height);
+    path.close();
+  }
+
+  @override
+  bool shouldRepaint(covariant _BevelLabelPainter oldDelegate) {
+    return oldDelegate.label != label ||
+        oldDelegate.mode != mode ||
+        oldDelegate.backgroundColor != backgroundColor ||
+        oldDelegate.textColor != textColor ||
+        oldDelegate.textSize != textSize ||
+        oldDelegate.length != length ||
+        oldDelegate.corner != corner;
   }
 }

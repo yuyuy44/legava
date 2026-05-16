@@ -71,7 +71,7 @@ class CacheViewModel extends StateNotifier<CacheState> {
       await loadCacheFiles(books);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载失败: $e');
-      AppLog().put('Cache: 加载书籍异常', error: e);
+      print('Cache: 加载书籍异常');
     }
   }
 
@@ -111,7 +111,7 @@ class CacheViewModel extends StateNotifier<CacheState> {
           cacheChapters[book.bookUrl] = {};
         }
       } catch (e) {
-        AppLog().put('Cache: 加载缓存文件失败 - ${book.name}', error: e);
+        print('Cache: 加载缓存文件失败 - ${book.name}');
         cacheChapters[book.bookUrl] = {};
       }
     }
@@ -137,9 +137,9 @@ class CacheViewModel extends StateNotifier<CacheState> {
 
       state = state.copyWith(cacheChapters: cacheChapters);
 
-      AppLog().put('Cache: 已删除书籍缓存 - ${book.name}');
+      print('Cache: 已删除书籍缓存 - ${book.name}');
     } catch (e) {
-      AppLog().put('Cache: 删除缓存失败 - ${book.name}', error: e);
+      print('Cache: 删除缓存失败 - ${book.name}');
       rethrow;
     }
   }
@@ -155,9 +155,9 @@ class CacheViewModel extends StateNotifier<CacheState> {
       // 清空缓存映射
       state = state.copyWith(cacheChapters: {});
 
-      AppLog().put('Cache: 已删除所有缓存');
+      print('Cache: 已删除所有缓存');
     } catch (e) {
-      AppLog().put('Cache: 删除所有缓存失败', error: e);
+      print('Cache: 删除所有缓存失败');
       rethrow;
     }
   }
@@ -169,7 +169,7 @@ class CacheViewModel extends StateNotifier<CacheState> {
     String exportType,
   ) async {
     try {
-      AppLog().put('Cache: 开始导出书籍 - ${book.name} ($exportType)');
+      print('Cache: 开始导出书籍 - ${book.name} ($exportType)');
 
       // 确定导出格式
       final format = exportType.toLowerCase() == 'epub'
@@ -180,10 +180,10 @@ class CacheViewModel extends StateNotifier<CacheState> {
       final service = ExportBookService();
       final outputPath = await service.exportBook(book, format, exportPath);
 
-      AppLog().put('Cache: 书籍导出成功 - $outputPath');
+      print('Cache: 书籍导出成功 - $outputPath');
       return outputPath;
     } catch (e) {
-      AppLog().put('Cache: 导出书籍失败 - ${book.name}', error: e);
+      print('Cache: 导出书籍失败 - ${book.name}');
       return null;
     }
   }

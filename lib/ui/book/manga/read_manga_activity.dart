@@ -233,7 +233,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
 
     if (result != null) {
       // 用户选择了新书源，更新书籍信息
-      AppLog().put('ReadMangaActivity: 换源成功 - ${result.name}');
+      print('ReadMangaActivity: 换源成功 - ${result.name}');
 
       // 重新初始化数据（对应原项目换源后的刷新逻辑）
       final notifier = ref.read(readMangaProvider.notifier);

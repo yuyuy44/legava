@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player_media_kit/video_player_media_kit.dart';
 import 'package:talker_riverpod_logger/talker_riverpod_logger.dart'; // Talker Riverpod 日志
+import 'package:flutter_localization/flutter_localization.dart'; // flutter_localization
 import 'ui/app_router.dart'; // 路由配置
 import 'ui/theme_adapter.dart'; // 主题适配器
 import 'ui/localization_config.dart'; // 国际化配置
@@ -26,12 +27,18 @@ void main() async {
   // 确保Flutter绑定初始化
   WidgetsFlutterBinding.ensureInitialized();
 
+  // 初始化 flutter_localization（必须在 runApp 之前）
+  await FlutterLocalization.instance.ensureInitialized();
+
   // 初始化video_player_media_kit（必须在其他操作之前）
   VideoPlayerMediaKit.ensureInitialized(
     android: true,
     iOS: true,
     windows: true,
   );
+
+  // 初始化国际化配置
+  AppLocalizationsConfig.init();
 
   // 初始化配置管理
   await AppConfig.instance.init();
@@ -341,8 +348,29 @@ void _cleanupTempDirsOnStartup() {
   });
 }
 
-class LegadoApp extends StatelessWidget {
+class LegadoApp extends StatefulWidget {
   const LegadoApp({super.key});
+
+  @override
+  State<LegadoApp> createState() => _LegadoAppState();
+}
+
+class _LegadoAppState extends State<LegadoApp> {
+  final FlutterLocalization localization = FlutterLocalization.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    // 设置语言切换回调（对应原项目语言变更后的重启逻辑）
+    // 当调用 translate() 切换语言时，会触发此回调
+    // 必须调用 setState() 重建 Widget 树，才能看到新的翻译
+    localization.onTranslatedLanguage = _onTranslatedLanguage;
+  }
+
+  /// 语言切换回调
+  void _onTranslatedLanguage(Locale? locale) {
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -354,10 +382,10 @@ class LegadoApp extends StatelessWidget {
       theme: ThemeAdapter.lightTheme,
       darkTheme: ThemeAdapter.darkTheme,
       themeMode: ThemeAdapter.themeMode,
-      // 国际化配置
-      localizationsDelegates: AppLocalizationsConfig.localizationsDelegates,
-      supportedLocales: AppLocalizationsConfig.supportedLocales,
-      locale: AppLocalizationsConfig.defaultLocale,
+      // 国际化配置（使用 flutter_localization 提供的配置）
+      localizationsDelegates: localization.localizationsDelegates,
+      supportedLocales: localization.supportedLocales,
+      locale: localization.currentLocale,
     );
   }
 }

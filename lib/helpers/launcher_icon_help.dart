@@ -66,19 +66,19 @@ class LauncherIconHelp {
   Future<bool> changeIcon(String? icon) async {
     // 检查参数
     if (icon == null || icon.isEmpty) {
-      AppLog().put('$TAG: 恢复默认图标');
+      print('$TAG: 恢复默认图标');
       icon = 'default';
     }
 
     // 检查图标是否有效
     if (!availableIcons.contains(icon)) {
-      AppLog().put('$TAG: 无效的图标名称: $icon');
+      print('$TAG: 无效的图标名称: $icon');
       return false;
     }
 
     // 平台检查（Android 和 iOS 都支持）
     if (!Platform.isAndroid && !Platform.isIOS) {
-      AppLog().put('$TAG: 当前平台 (${Platform.operatingSystem}) 不支持动态更换图标');
+      print('$TAG: 当前平台 (${Platform.operatingSystem}) 不支持动态更换图标');
       return false;
     }
 
@@ -88,21 +88,21 @@ class LauncherIconHelp {
           await DynamicAppIconFlutterPlus.supportsAlternateIcons;
 
       if (!isSupported) {
-        AppLog().put('$TAG: 当前设备不支持动态更换图标');
+        print('$TAG: 当前设备不支持动态更换图标');
         return false;
       }
 
       // 使用 dynamic_app_icon_flutter_plus 库更换图标
       if (icon == 'default') {
         await DynamicAppIconFlutterPlus.setAlternateIconName(null);
-        AppLog().put('$TAG: 已恢复默认图标');
+        print('$TAG: 已恢复默认图标');
       } else {
         await DynamicAppIconFlutterPlus.setAlternateIconName(icon);
-        AppLog().put('$TAG: 图标更换成功: $icon');
+        print('$TAG: 图标更换成功: $icon');
       }
       return true;
     } catch (e) {
-      AppLog().put('$TAG: 图标更换异常: $e');
+      print('$TAG: 图标更换异常: $e');
       return false;
     }
   }
@@ -122,10 +122,10 @@ class LauncherIconHelp {
     try {
       final currentIcon =
           await DynamicAppIconFlutterPlus.getAlternateIconName();
-      AppLog().put('$TAG: 当前图标: $currentIcon');
+      print('$TAG: 当前图标: $currentIcon');
       return currentIcon;
     } catch (e) {
-      AppLog().put('$TAG: 获取当前图标失败: $e');
+      print('$TAG: 获取当前图标失败: $e');
       return null;
     }
   }

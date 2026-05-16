@@ -48,9 +48,9 @@ class GlobalDataStore {
   String put(String key, dynamic data) {
     if (data != null) {
       _dataStore[key] = data;
-      AppLog().put('$TAG: 存储数据 [key=$key, type=${data.runtimeType}]');
+      print('$TAG: 存储数据 [key=$key);
     } else {
-      AppLog().put('$TAG: 尝试存储 null 数据 [key=$key]，已忽略');
+      print('$TAG: 尝试存储 null 数据 [key=$key]，已忽略');
     }
     return key;
   }
@@ -71,9 +71,9 @@ class GlobalDataStore {
 
     if (data != null) {
       _dataStore[key] = data;
-      AppLog().put('$TAG: 存储数据 [key=$key, type=${data.runtimeType}]');
+      print('$TAG: 存储数据 [key=$key);
     } else {
-      AppLog().put('$TAG: 尝试存储 null 数据 [key=$key]，已忽略');
+      print('$TAG: 尝试存储 null 数据 [key=$key]，已忽略');
     }
 
     return key;
@@ -94,7 +94,7 @@ class GlobalDataStore {
   /// ```
   T? get<T>(String? key) {
     if (key == null) {
-      AppLog().put('$TAG: 尝试使用 null key 获取数据，返回 null');
+      print('$TAG: 尝试使用 null key 获取数据，返回 null');
       return null;
     }
 
@@ -103,19 +103,19 @@ class GlobalDataStore {
     if (data != null) {
       // 读取后自动删除（对齐原项目 bigData.remove(key)）
       _dataStore.remove(key);
-      AppLog().put('$TAG: 获取并删除数据 [key=$key, type=${data.runtimeType}]');
+      print('$TAG: 获取并删除数据 [key=$key);
 
       // 类型检查
       if (data is T) {
         return data;
       } else {
-        AppLog().put(
+        print(
           '$TAG: 类型不匹配 [key=$key, expected=$T, actual=${data.runtimeType}]',
         );
         return null;
       }
     } else {
-      AppLog().put('$TAG: 未找到数据 [key=$key]');
+      print('$TAG: 未找到数据 [key=$key]');
       return null;
     }
   }
@@ -137,12 +137,12 @@ class GlobalDataStore {
     final data = _dataStore[key];
 
     if (data != null) {
-      AppLog().put('$TAG: 查看数据（不删除）[key=$key, type=${data.runtimeType}]');
+      print('$TAG: 查看数据（不删除）[key=$key);
 
       if (data is T) {
         return data;
       } else {
-        AppLog().put(
+        print(
           '$TAG: 类型不匹配 [key=$key, expected=$T, actual=${data.runtimeType}]',
         );
         return null;
@@ -163,7 +163,7 @@ class GlobalDataStore {
   void remove(String key) {
     final removed = _dataStore.remove(key);
     if (removed != null) {
-      AppLog().put('$TAG: 手动删除数据 [key=$key]');
+      print('$TAG: 手动删除数据 [key=$key]');
     }
   }
 
@@ -178,7 +178,7 @@ class GlobalDataStore {
   void clear() {
     final count = _dataStore.length;
     _dataStore.clear();
-    AppLog().put('$TAG: 清空所有数据 [count=$count]');
+    print('$TAG: 清空所有数据 [count=$count]');
   }
 
   /// 获取存储的数据数量

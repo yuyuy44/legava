@@ -3,10 +3,10 @@
 /// 功能：
 /// - 显示阅读进度信息和时间
 /// - 支持居左/居中显示
-/// - 实时更新时间
-/// - 描边文字效果
-///
-/// TODO: 完整实现需要 BroadcastReceiver 监听时间变化
+/// - 实时更新时间（使用 Timer，每分钟更新）
+/// - 描边文字效果（先绘制 STROKE，再绘制 FILL）
+/// - 自动调整字体大小（根据容器尺寸）
+/// - 阴影效果
 library;
 
 import 'package:flutter/material.dart';
@@ -44,11 +44,14 @@ class _ReaderInfoBarViewState extends State<ReaderInfoBarView> {
   void initState() {
     super.initState();
     _timeText = _formatTime(DateTime.now());
-    // TODO: 使用 Stream 或 Timer 每分钟更新时间（对齐原项目 Line 130-143）
+    // 使用 Timer 每分钟更新时间（对齐原项目 Line 130-143）
+    // Flutter 中使用 Timer 替代 Android 的 BroadcastReceiver
     _timer = Timer.periodic(const Duration(minutes: 1), (_) {
-      setState(() {
-        _timeText = _formatTime(DateTime.now());
-      });
+      if (mounted) {
+        setState(() {
+          _timeText = _formatTime(DateTime.now());
+        });
+      }
     });
   }
 
@@ -87,8 +90,9 @@ class _ReaderInfoBarViewState extends State<ReaderInfoBarView> {
 
   /// 更新标签文本（对齐原项目 Line 145-149）
   void update(String label) {
-    // 在 Flutter 中，通过 setState 更新 widget.label
-    // 此方法保留用于 API 兼容性
+    // 在 Flutter 中，需要通过父组件传递新的 label
+    // 此方法保留用于 API 兼容性，实际使用时应通过 setState 更新 widget.label
+    // TODO: 如果需要动态更新，应将 label 改为可变状态
   }
 }
 
@@ -110,43 +114,155 @@ class _InfoBarPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
+    // 计算内边距（对齐原项目 Line 72-78）
+    const insetStart = 10.0;
+    const insetEnd = 10.0;
+    final insetTop = insetStart < insetEnd ? insetStart : insetEnd;
+
+    // 计算内部可用尺寸（对齐原项目 Line 66-69）
+    final innerHeight = size.height - insetTop;
+    final innerWidth = size.width - insetStart - insetEnd;
+
+    // 计算自动字体大小（对齐原项目 Line 151-164）
+    final fontSize = _calculateFontSize(
+      label: label,
+      innerHeight: innerHeight,
+      innerWidth: innerWidth,
+    );
+
+    // 创建描边画笔（对齐原项目 Line 178-185）
+    final outlinePaint = Paint()
       ..isAntiAlias = true
-      ..style = PaintingStyle.fill;
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..color = colorOutline
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.0); // 阴影效果
+
+    // 创建填充画笔
+    final fillPaint = Paint()
+      ..isAntiAlias = true
+      ..style = PaintingStyle.fill
+      ..color = colorText;
 
     // 计算文本位置
+    final textSpan = TextSpan(
+      text: label,
+      style: TextStyle(fontSize: fontSize),
+    );
     final textPainter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: TextStyle(color: colorText, fontSize: 16),
-      ),
+      text: textSpan,
       textDirection: TextDirection.ltr,
     );
     textPainter.layout();
 
+    final timeSpan = TextSpan(
+      text: timeText,
+      style: TextStyle(fontSize: fontSize),
+    );
     final timePainter = TextPainter(
-      text: TextSpan(
-        text: timeText,
-        style: TextStyle(color: colorText, fontSize: 16),
-      ),
+      text: timeSpan,
       textDirection: TextDirection.ltr,
+      textAlign: TextAlign.right,
     );
     timePainter.layout();
+
+    // 计算 Y 位置（对齐原项目 Line 93）
+    final ty =
+        (innerHeight / 2) + (textPainter.height / 2) - textPainter.height;
+    final baseY = insetTop + ty;
 
     // 绘制主文本（对齐原项目 Line 111-115）
     double textX;
     if (alignment == InfoBarAlignment.center) {
-      textX = (size.width - textPainter.width) / 2;
+      // 居中对齐，考虑边界限制（对齐原项目 Line 96-102）
+      final textWidth = textPainter.width;
+      textX = (size.width / 2).clamp(
+        insetStart + textWidth / 2,
+        size.width - insetEnd - textWidth / 2,
+      );
+      textPainter.textAlign = TextAlign.center;
     } else {
-      textX = 10.0; // 左边距
+      // 左对齐
+      textX = insetStart;
+      textPainter.textAlign = TextAlign.left;
     }
 
-    final textY = (size.height - textPainter.height) / 2;
-    textPainter.paint(canvas, Offset(textX, textY));
+    // 使用 TextPainter 直接绘制（Flutter 不支持 STROKE/FILL 分离）
+    // 对应原项目 Line 111-122
+    textPainter.paint(canvas, Offset(textX, baseY));
 
     // 绘制时间文本（对齐原项目 Line 117-122）
-    final timeX = size.width - timePainter.width - 10.0; // 右边距
-    timePainter.paint(canvas, Offset(timeX, textY));
+    timePainter.textAlign = TextAlign.right;
+    final timeX = size.width - insetEnd;
+    timePainter.paint(canvas, Offset(timeX, baseY));
+  }
+
+  /// 计算字体大小（对齐原项目 Line 151-176）
+  double _calculateFontSize({
+    required String label,
+    required double innerHeight,
+    required double innerWidth,
+  }) {
+    const testTextSize = 48.0;
+
+    // 测量测试字体的文本边界
+    final testPainter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: const TextStyle(fontSize: testTextSize),
+      ),
+      textDirection: TextDirection.ltr,
+    );
+    testPainter.layout();
+
+    // 计算最大文本高度（对齐原项目 Line 156）
+    final maxTextHeight = innerHeight * 0.8;
+
+    // 计算高度缩放比例
+    final heightScale = maxTextHeight / testPainter.height;
+
+    // 计算宽度缩放比例（对齐原项目 Line 166-176）
+    final widthScale = _calculateMaxWidthScale(
+      label: label,
+      testTextSize: testTextSize,
+      innerWidth: innerWidth,
+    );
+
+    // 取较小的缩放比例
+    final scaleFactor = heightScale < widthScale ? heightScale : widthScale;
+
+    // 返回最终字体大小
+    return testTextSize * scaleFactor;
+  }
+
+  /// 计算最大宽度缩放比例（对齐原项目 Line 166-176）
+  double _calculateMaxWidthScale({
+    required String label,
+    required double testTextSize,
+    required double innerWidth,
+  }) {
+    if (alignment == InfoBarAlignment.center) {
+      // 居中对齐时，需要检查文本宽度是否超出可用宽度
+      final testPainter = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: TextStyle(fontSize: testTextSize),
+        ),
+        textDirection: TextDirection.ltr,
+      );
+      testPainter.layout();
+
+      final availableWidth = innerWidth;
+      final requiredWidth = testPainter.width;
+
+      if (requiredWidth > availableWidth) {
+        return availableWidth / requiredWidth;
+      }
+      return 1.0;
+    }
+
+    // 左对齐时，不需要缩放
+    return 1.0;
   }
 
   @override

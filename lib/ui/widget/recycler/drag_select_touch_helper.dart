@@ -5,13 +5,10 @@
 /// - 支持滑动多选
 /// - 支持自动滚动
 /// - 支持网格和列表布局
-///
-/// 使用 flutter_multi_select_items: ^0.4.3 实现（替代老旧的 multi_select_flutter）
 library;
 
+import 'dart:async'; // Timer
 import 'package:flutter/material.dart';
-// TODO: 使用 flutter_multi_select_items 实现完整多选功能
-// import 'package:flutter_multi_select_items/flutter_multi_select_items.dart';
 
 /// 拖拽选择模式枚举（对齐原项目 Line 69-72）
 enum SelectMode {
@@ -127,6 +124,9 @@ class _DragSelectListViewState extends State<DragSelectListView> {
   late ScrollController _controller;
   bool _isSelecting = false;
   int? _lastSelectedIndex;
+  final GlobalKey _listKey = GlobalKey(); // 用于获取 ListView 的位置
+  Timer? _autoScrollTimer; // 自动滚动定时器
+  double _scrollVelocity = 0.0; // 滚动速度
 
   @override
   void initState() {
@@ -136,8 +136,114 @@ class _DragSelectListViewState extends State<DragSelectListView> {
 
   @override
   void dispose() {
+    _autoScrollTimer?.cancel(); // 取消自动滚动定时器
     _controller.dispose();
     super.dispose();
+  }
+
+  /// 检测是否在滑动区域内（对应原项目 Line 322-340）
+  bool _isInSlideArea(Offset globalPosition) {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    if (renderBox == null) return false;
+
+    final localPosition = renderBox.globalToLocal(globalPosition);
+    final slideAreaLeft = widget.config.slideAreaLeft;
+    final slideAreaRight = widget.config.slideAreaRight > 0
+        ? widget.config.slideAreaRight
+        : renderBox.size.width;
+
+    return localPosition.dx >= slideAreaLeft &&
+        localPosition.dx <= slideAreaRight;
+  }
+
+  /// 根据位置计算索引（对应原项目 Line 342-380）
+  int? _getIndexFromPosition(Offset globalPosition) {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    if (renderBox == null) return null;
+
+    final localPosition = renderBox.globalToLocal(globalPosition);
+    final scrollOffset = _controller.offset;
+    final itemHeight = _getItemHeight();
+
+    if (itemHeight <= 0) return null;
+
+    // 计算索引：(滚动偏移 + 本地 Y 坐标) / 项高度
+    final index = ((scrollOffset + localPosition.dy) / itemHeight).floor();
+
+    // 确保索引在有效范围内
+    if (index < 0 || index >= widget.children.length) return null;
+
+    return index;
+  }
+
+  /// 获取项高度（假设所有项高度相同）
+  double _getItemHeight() {
+    // 这里简化实现，实际应该通过 RenderBox 获取
+    // 对于 ListView，可以通过第一个 child 的高度来计算
+    return 56.0; // 默认 ListTile 高度
+  }
+
+  /// 处理自动滚动（对应原项目 Line 452-550）
+  void _handleAutoScroll(Offset globalPosition) {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    if (renderBox == null) return;
+
+    final localPosition = renderBox.globalToLocal(globalPosition);
+    final viewportHeight = renderBox.size.height;
+
+    // 计算热点区域高度
+    final hotspotHeight =
+        widget.config.hotspotHeight ??
+        viewportHeight * widget.config.hotspotHeightRatio;
+
+    // 顶部热点区域
+    if (localPosition.dy < hotspotHeight) {
+      // 向上滚动
+      _startAutoScroll(-widget.config.maxScrollVelocity.toDouble());
+    }
+    // 底部热点区域
+    else if (localPosition.dy > viewportHeight - hotspotHeight) {
+      // 向下滚动
+      _startAutoScroll(widget.config.maxScrollVelocity.toDouble());
+    } else {
+      // 不在热点区域，停止滚动
+      _stopAutoScroll();
+    }
+  }
+
+  /// 开始自动滚动
+  void _startAutoScroll(double velocity) {
+    _scrollVelocity = velocity;
+
+    // 如果已经在滚动，不重复启动
+    if (_autoScrollTimer?.isActive ?? false) return;
+
+    _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 16), (_) {
+      if (!_controller.hasClients) {
+        _stopAutoScroll();
+        return;
+      }
+
+      final newPosition = _controller.offset + _scrollVelocity;
+      final clampedPosition = newPosition.clamp(
+        _controller.position.minScrollExtent,
+        _controller.position.maxScrollExtent,
+      );
+
+      _controller.jumpTo(clampedPosition);
+
+      // 如果到达边界，停止滚动
+      if (clampedPosition == newPosition) {
+        _stopAutoScroll();
+      }
+    });
+  }
+
+  /// 停止自动滚动
+  void _stopAutoScroll() {
+    _autoScrollTimer?.cancel();
+    _autoScrollTimer = null;
+    _scrollVelocity = 0.0;
   }
 
   /// 激活拖拽选择（对齐原项目 Line 282-295）
@@ -203,26 +309,22 @@ class _DragSelectListViewState extends State<DragSelectListView> {
   Widget build(BuildContext context) {
     return GestureDetector(
       onVerticalDragStart: (details) {
-        // TODO: 检测是否在滑动区域内
-        // if (_isInSlideArea(details.globalPosition)) {
-        //   activeSlideSelect();
-        // }
+        // 检测是否在滑动区域内（对应原项目 Line 322-340）
+        if (_isInSlideArea(details.globalPosition)) {
+          activeSlideSelect();
+        }
       },
       onVerticalDragUpdate: (details) {
         if (!_isSelecting) return;
 
         // 计算当前触摸位置对应的 item 索引
-        // TODO: 需要根据实际布局计算索引
-        // final index = _getIndexFromPosition(details.globalPosition);
-        // if (index != null) {
-        //   _updateSelectionRange(index);
-        // }
+        final index = _getIndexFromPosition(details.globalPosition);
+        if (index != null) {
+          _updateSelectionRange(index);
+        }
 
-        // 示例：假设能获取到索引，调用更新方法
-        // _updateSelectionRange(index);
-
-        // TODO: 自动滚动逻辑（顶部/底部热点区域）
-        // _handleAutoScroll(details.globalPosition);
+        // 自动滚动逻辑（顶部/底部热点区域）
+        _handleAutoScroll(details.globalPosition);
       },
       onVerticalDragEnd: (details) {
         inactiveSelect();
@@ -247,9 +349,4 @@ class _DragSelectListViewState extends State<DragSelectListView> {
       ),
     );
   }
-
-  // TODO: 实现以下辅助方法
-  // bool _isInSlideArea(Offset position) { ... }
-  // int? _getIndexFromPosition(Offset position) { ... }
-  // void _handleAutoScroll(Offset position) { ... }
 }

@@ -135,7 +135,7 @@ class ContentProcessor {
       removeSameTitleCache.clear();
       removeSameTitleCache.addAll(files.where((file) => file.endsWith('nr')));
     } catch (e) {
-      AppLog().put('$TAG: 更新去除重复标题缓存失败: $e');
+      print('$TAG: 更新去除重复标题缓存失败: $e');
     }
   }
 
@@ -281,8 +281,8 @@ class ContentProcessor {
               mContent = '${item.name}\n${e.toString()}';
             } else {
               // 其他异常，记录日志
-              AppLog().put('$TAG: 替换净化: 规则 ${item.name} 替换出错.\n$mContent');
-              AppLog().put('$TAG: 错误: ${e.toString()}');
+              print('$TAG: 替换净化: 规则 ${item.name} 替换出错.\n$mContent');
+              print('$TAG: 错误: ${e.toString()}');
             }
           }
         }
@@ -399,7 +399,7 @@ class ContentProcessor {
         // 使用 appDb 全局变量（对齐原项目）
         await appDb.replaceRuleDao.update(rule);
       } catch (e) {
-        AppLog().put('$TAG: 更新替换规则失败: $e');
+        print('$TAG: 更新替换规则失败: $e');
       }
     });
   }

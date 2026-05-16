@@ -74,7 +74,7 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
         _isLoading = false;
       });
 
-      AppLog().put('SourcePicker: 加载书源失败', error: e);
+      print('SourcePicker: 加载书源失败');
     }
   }
 

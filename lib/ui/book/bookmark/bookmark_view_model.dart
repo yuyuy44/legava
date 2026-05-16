@@ -50,7 +50,7 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
       state = state.copyWith(bookmarkList: bookmarkList, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载失败: $e');
-      AppLog().put('Bookmark: 加载所有书签异常', error: e);
+      print('Bookmark: 加载所有书签异常');
     }
   }
 
@@ -66,7 +66,7 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
             .toList(),
       );
     } catch (e) {
-      AppLog().put('Bookmark: 删除书签失败', error: e);
+      print('Bookmark: 删除书签失败');
       rethrow;
     }
   }
@@ -83,7 +83,7 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
 
       state = state.copyWith(bookmarkList: updatedList);
     } catch (e) {
-      AppLog().put('Bookmark: 更新书签失败', error: e);
+      print('Bookmark: 更新书签失败');
       rethrow;
     }
   }
@@ -117,7 +117,7 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
         context,
       ).showSnackBar(SnackBar(content: Text('已导出到: ${file.path}')));
     } catch (e) {
-      AppLog().put('Bookmark: 导出书签失败', error: e);
+      print('Bookmark: 导出书签失败');
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -168,7 +168,7 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
         context,
       ).showSnackBar(SnackBar(content: Text('已导出到: ${file.path}')));
     } catch (e) {
-      AppLog().put('Bookmark: 导出 Markdown 失败', error: e);
+      print('Bookmark: 导出 Markdown 失败');
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,

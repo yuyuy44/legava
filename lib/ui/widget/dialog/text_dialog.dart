@@ -9,6 +9,8 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:html/parser.dart' as html_parser;
 
 /// 文本模式枚举（对齐原项目 Line 30-32）
 enum TextDialogMode {
@@ -84,6 +86,11 @@ class _TextDialogState extends State<TextDialog> {
 
   void _startTimer() {
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+
       setState(() {
         _remainingTime -= 1000;
         if (_remainingTime <= 0) {
@@ -92,8 +99,7 @@ class _TextDialogState extends State<TextDialog> {
           if (widget.autoClose) {
             Navigator.of(context).pop();
           } else {
-            // 允许关闭对话框
-            // TODO: Flutter Dialog 默认就是可关闭的
+            // 允许关闭对话框（Flutter Dialog 默认就是可关闭的）
           }
         }
       });
@@ -143,23 +149,25 @@ class _TextDialogState extends State<TextDialog> {
 
     switch (widget.mode) {
       case TextDialogMode.md:
-        // TODO: 实现 Markdown 渲染
-        // 原项目 Line 74-88: 使用 Markwon + GlideImagesPlugin + HtmlPlugin + TablePlugin
-        return SelectableText(
-          content,
-          style: const TextStyle(fontFamily: 'monospace'),
+        // Markdown 模式（对应原项目 Line 74-88）
+        // 原项目使用 Markwon + GlideImagesPlugin + HtmlPlugin + TablePlugin
+        // Flutter 使用 flutter_markdown_plus，内置支持图片、HTML、表格
+        return MarkdownBody(
+          data: content,
+          selectable: true,
+          styleSheet: MarkdownStyleSheet.fromTheme(
+            Theme.of(context),
+          ).copyWith(p: const TextStyle(fontFamily: 'monospace')),
         );
 
       case TextDialogMode.html:
-        // TODO: 实现 HTML 渲染
-        // 原项目 Line 90: binding.textView.setHtml(content)
-        return SelectableText(
-          content,
-          style: const TextStyle(fontFamily: 'monospace'),
-        );
+        // HTML 模式（对应原项目 Line 90）
+        // 原项目使用 binding.textView.setHtml(content)
+        // Flutter 解析 HTML 并转换为 RichText
+        return _buildHtmlContent(content);
 
       case TextDialogMode.text:
-        // 纯文本模式（对齐原项目 Line 92-98）
+        // 纯文本模式（对应原项目 Line 92-98）
         if (content.length >= 32 * 1024) {
           final truncatedContent =
               '${content.substring(0, 32 * 1024)}\n\n数据太大，无法全部显示…';
@@ -173,6 +181,28 @@ class _TextDialogState extends State<TextDialog> {
             style: const TextStyle(fontFamily: 'monospace'),
           );
         }
+    }
+  }
+
+  /// 构建 HTML 内容 - 对应原项目 setHtml
+  Widget _buildHtmlContent(String htmlContent) {
+    try {
+      // 解析 HTML
+      final document = html_parser.parse(htmlContent);
+
+      // 提取文本内容（简化处理，保留基本格式）
+      final textContent = document.body?.text ?? htmlContent;
+
+      return SelectableText(
+        textContent,
+        style: const TextStyle(fontFamily: 'monospace'),
+      );
+    } catch (e) {
+      // 如果解析失败，直接显示原始 HTML
+      return SelectableText(
+        htmlContent,
+        style: const TextStyle(fontFamily: 'monospace'),
+      );
     }
   }
 }

@@ -6,7 +6,10 @@
 /// - 支持 useWebView 开关
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/constants/app_const.dart'; // AppConst
 
 /// URL 选项回调接口
 abstract class UrlOptionCallback {
@@ -19,10 +22,7 @@ class UrlOptionDialog extends StatefulWidget {
   /// 回调接口
   final UrlOptionCallback? callback;
 
-  const UrlOptionDialog({
-    super.key,
-    this.callback,
-  });
+  const UrlOptionDialog({super.key, this.callback});
 
   @override
   State<UrlOptionDialog> createState() => _UrlOptionDialogState();
@@ -42,12 +42,8 @@ class _UrlOptionDialogState extends State<UrlOptionDialog> {
 
   // 过滤器值（对齐原项目 Line 29-30）
   final List<String> _methodFilters = ['POST', 'GET'];
-  final List<String> _charsetFilters = [
-    'UTF-8',
-    'GBK',
-    'GB2312',
-    'ISO-8859-1',
-  ]; // TODO: 从 AppConst.charsets 获取
+  final List<String> _charsetFilters =
+      AppConst.charsets; // 对应原项目 AppConst.charsets
 
   @override
   Widget build(BuildContext context) {
@@ -102,70 +98,92 @@ class _UrlOptionDialogState extends State<UrlOptionDialog> {
                     const Divider(),
 
                     // method
-                    _buildDropdownField(
-                      'Method',
-                      _method,
-                      _methodFilters,
-                      (value) {
-                        setState(() {
-                          _method = value ?? 'GET';
-                        });
-                      },
-                    ),
+                    _buildDropdownField('Method', _method, _methodFilters, (
+                      value,
+                    ) {
+                      setState(() {
+                        _method = value ?? 'GET';
+                      });
+                    }),
 
                     // charset
-                    _buildDropdownField(
-                      'Charset',
-                      _charset,
-                      _charsetFilters,
-                      (value) {
+                    _buildDropdownField('Charset', _charset, _charsetFilters, (
+                      value,
+                    ) {
+                      setState(() {
+                        _charset = value ?? '';
+                      });
+                    }),
+
+                    // headers
+                    _buildTextField(
+                      'Headers',
+                      _headers,
+                      maxLines: 3,
+                      onChanged: (value) {
                         setState(() {
-                          _charset = value ?? '';
+                          _headers = value;
                         });
                       },
                     ),
 
-                    // headers
-                    _buildTextField('Headers', _headers, maxLines: 3, onChanged: (value) {
-                      setState(() {
-                        _headers = value;
-                      });
-                    }),
-
                     // body
-                    _buildTextField('Body', _body, maxLines: 5, onChanged: (value) {
-                      setState(() {
-                        _body = value;
-                      });
-                    }),
+                    _buildTextField(
+                      'Body',
+                      _body,
+                      maxLines: 5,
+                      onChanged: (value) {
+                        setState(() {
+                          _body = value;
+                        });
+                      },
+                    ),
 
                     // retry
-                    _buildTextField('Retry', _retry, onChanged: (value) {
-                      setState(() {
-                        _retry = value;
-                      });
-                    }),
+                    _buildTextField(
+                      'Retry',
+                      _retry,
+                      onChanged: (value) {
+                        setState(() {
+                          _retry = value;
+                        });
+                      },
+                    ),
 
                     // type
-                    _buildTextField('Type', _type, onChanged: (value) {
-                      setState(() {
-                        _type = value;
-                      });
-                    }),
+                    _buildTextField(
+                      'Type',
+                      _type,
+                      onChanged: (value) {
+                        setState(() {
+                          _type = value;
+                        });
+                      },
+                    ),
 
                     // webJs
-                    _buildTextField('WebJs', _webJs, maxLines: 3, onChanged: (value) {
-                      setState(() {
-                        _webJs = value;
-                      });
-                    }),
+                    _buildTextField(
+                      'WebJs',
+                      _webJs,
+                      maxLines: 3,
+                      onChanged: (value) {
+                        setState(() {
+                          _webJs = value;
+                        });
+                      },
+                    ),
 
                     // js
-                    _buildTextField('Js', _js, maxLines: 3, onChanged: (value) {
-                      setState(() {
-                        _js = value;
-                      });
-                    }),
+                    _buildTextField(
+                      'Js',
+                      _js,
+                      maxLines: 3,
+                      onChanged: (value) {
+                        setState(() {
+                          _js = value;
+                        });
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -219,9 +237,8 @@ class _UrlOptionDialogState extends State<UrlOptionDialog> {
   }
 
   void _saveOptions() {
-    // TODO: 实现 GSON.toJson(getUrlOption())
-    // 原项目 Line 32: success.invoke(GSON.toJson(getUrlOption()))
-    final options = {
+    // 构建 URL 选项对象（对应原项目 Line 37-48: getUrlOption()）
+    final urlOption = {
       'useWebView': _useWebView,
       'method': _method,
       'charset': _charset,
@@ -233,9 +250,8 @@ class _UrlOptionDialogState extends State<UrlOptionDialog> {
       'js': _js,
     };
 
-    // 转换为 JSON 字符串
-    // TODO: 使用 dart:convert 或第三方库
-    final jsonOptions = options.toString();
+    // 转换为 JSON 字符串（对应原项目 Line 32: GSON.toJson(getUrlOption())）
+    final jsonOptions = jsonEncode(urlOption);
 
     widget.callback?.onSuccess(jsonOptions);
     Navigator.of(context).pop();

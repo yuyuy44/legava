@@ -22,12 +22,12 @@ class LogSaveHelper {
     try {
       final backupPath = AppConfig.instance.backupPath;
       if (backupPath == null || backupPath.isEmpty) {
-        AppLog().put('LogSaveHelper: 未设置备份目录');
+        print('LogSaveHelper: 未设置备份目录');
         return;
       }
 
       if (!AppConfig.instance.recordLog) {
-        AppLog().put('LogSaveHelper: 未开启日志记录，请去其他设置里打开记录日志');
+        print('LogSaveHelper: 未开启日志记录，请去其他设置里打开记录日志');
         // 等待 3 秒让用户看到提示
         await Future.delayed(const Duration(seconds: 3));
       }
@@ -35,7 +35,7 @@ class LogSaveHelper {
       // TODO: Android SAF 支持 - 如果 backupPath 是 URI
       if (backupPath.startsWith('content://') ||
           backupPath.startsWith('file://')) {
-        AppLog().put('LogSaveHelper: TODO: 备份路径为 URI，需要 Android SAF 支持');
+        print('LogSaveHelper: TODO: 备份路径为 URI，需要 Android SAF 支持');
         return;
       }
 
@@ -50,9 +50,9 @@ class LogSaveHelper {
       // 复制堆转储文件
       await _copyHeapDump(backupDir);
 
-      AppLog().put('LogSaveHelper: 已保存至备份目录');
+      print('LogSaveHelper: 已保存至备份目录');
     } catch (e) {
-      AppLog().put('LogSaveHelper: 保存日志出错\n$e', error: e);
+      print('LogSaveHelper: 保存日志出错\n$e');
     }
   }
 
@@ -63,17 +63,17 @@ class LogSaveHelper {
     try {
       final backupPath = AppConfig.instance.backupPath;
       if (backupPath == null || backupPath.isEmpty) {
-        AppLog().put('LogSaveHelper: 未设置备份目录');
+        print('LogSaveHelper: 未设置备份目录');
         return;
       }
 
       if (!AppConfig.instance.recordHeapDump) {
-        AppLog().put('LogSaveHelper: 未开启堆转储记录，请去其他设置里打开记录堆转储');
+        print('LogSaveHelper: 未开启堆转储记录，请去其他设置里打开记录堆转储');
         // 等待 3 秒让用户看到提示
         await Future.delayed(const Duration(seconds: 3));
       }
 
-      AppLog().put('LogSaveHelper: 开始创建堆转储');
+      print('LogSaveHelper: 开始创建堆转储');
 
       // 触发 GC
       // Dart 没有直接的 System.gc()，但可以通过以下方式提示 GC
@@ -85,7 +85,7 @@ class LogSaveHelper {
       // TODO: Android SAF 支持
       if (backupPath.startsWith('content://') ||
           backupPath.startsWith('file://')) {
-        AppLog().put('LogSaveHelper: TODO: 备份路径为 URI，需要 Android SAF 支持');
+        print('LogSaveHelper: TODO: 备份路径为 URI，需要 Android SAF 支持');
         return;
       }
 
@@ -96,12 +96,12 @@ class LogSaveHelper {
 
       final success = await _copyHeapDump(backupDir);
       if (!success) {
-        AppLog().put('LogSaveHelper: 未找到堆转储文件');
+        print('LogSaveHelper: 未找到堆转储文件');
       } else {
-        AppLog().put('LogSaveHelper: 已保存至备份目录');
+        print('LogSaveHelper: 已保存至备份目录');
       }
     } catch (e) {
-      AppLog().put('LogSaveHelper: 保存堆转储失败\n$e', error: e);
+      print('LogSaveHelper: 保存堆转储失败\n$e');
     }
   }
 
@@ -145,7 +145,7 @@ class LogSaveHelper {
         await zipFile.delete();
       }
     } catch (e) {
-      AppLog().put('LogSaveHelper: 复制日志文件失败: $e', error: e);
+      print('LogSaveHelper: 复制日志文件失败: $e');
     }
   }
 
@@ -189,7 +189,7 @@ class LogSaveHelper {
 
       return true;
     } catch (e) {
-      AppLog().put('LogSaveHelper: 复制堆转储文件失败: $e', error: e);
+      print('LogSaveHelper: 复制堆转储文件失败: $e');
       return false;
     }
   }
@@ -208,7 +208,7 @@ class LogSaveHelper {
         await logcatFile.writeAsString('Logcat 仅在 Android 平台可用\n');
       }
     } catch (e) {
-      AppLog().put('LogSaveHelper: 保存 Logcat 失败\n$e', error: e);
+      print('LogSaveHelper: 保存 Logcat 失败\n$e');
     }
   }
 }

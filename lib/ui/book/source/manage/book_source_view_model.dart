@@ -90,7 +90,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       if (!mounted) return;
 
       state = state.copyWith(isLoading: false, error: '加载书源失败: $e');
-      AppLog().put('BookSourceManage: 加载书源失败', error: e);
+      print('BookSourceManage: 加载书源失败');
     }
   }
 
@@ -121,7 +121,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       // 重新加载列表
       await _loadSources();
     } catch (e) {
-      AppLog().put('BookSourceManage: 置顶书源失败', error: e);
+      print('BookSourceManage: 置顶书源失败');
     }
   }
 
@@ -141,7 +141,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       // 重新加载列表
       await _loadSources();
     } catch (e) {
-      AppLog().put('BookSourceManage: 置底书源失败', error: e);
+      print('BookSourceManage: 置底书源失败');
     }
   }
 
@@ -154,7 +154,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       // 重新加载列表
       await _loadSources();
     } catch (e) {
-      AppLog().put('BookSourceManage: 删除书源失败', error: e);
+      print('BookSourceManage: 删除书源失败');
     }
   }
 
@@ -164,7 +164,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       await _bookSourceDao.update(source);
       await _loadSources();
     } catch (e) {
-      AppLog().put('BookSourceManage: 更新书源失败', error: e);
+      print('BookSourceManage: 更新书源失败');
     }
   }
 
@@ -177,7 +177,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       // 重新加载列表
       await _loadSources();
     } catch (e) {
-      AppLog().put('BookSourceManage: 启用/禁用书源失败', error: e);
+      print('BookSourceManage: 启用/禁用书源失败');
     }
   }
 
@@ -203,7 +203,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       // 重新加载列表
       await _loadSources();
     } catch (e) {
-      AppLog().put('BookSourceManage: 启用/禁用发现失败', error: e);
+      print('BookSourceManage: 启用/禁用发现失败');
     }
   }
 
@@ -230,7 +230,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       // 重新加载列表
       await _loadSources();
     } catch (e) {
-      AppLog().put('BookSourceManage: 添加到分组失败', error: e);
+      print('BookSourceManage: 添加到分组失败');
     }
   }
 
@@ -258,7 +258,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       // 重新加载列表
       await _loadSources();
     } catch (e) {
-      AppLog().put('BookSourceManage: 从分组移除失败', error: e);
+      print('BookSourceManage: 从分组移除失败');
     }
   }
 
@@ -271,7 +271,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
 
       return jsonString;
     } catch (e) {
-      AppLog().put('BookSourceManage: 导出书源失败', error: e);
+      print('BookSourceManage: 导出书源失败');
       return null;
     }
   }
@@ -341,7 +341,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       // 重新加载列表
       await _loadSources();
     } catch (e) {
-      AppLog().put('BookSourceManage: 添加分组失败', error: e);
+      print('BookSourceManage: 添加分组失败');
     }
   }
 
@@ -369,7 +369,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       // 重新加载列表
       await _loadSources();
     } catch (e) {
-      AppLog().put('BookSourceManage: 删除分组失败', error: e);
+      print('BookSourceManage: 删除分组失败');
     }
   }
 
@@ -397,7 +397,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       // 重新加载列表
       await _loadSources();
     } catch (e) {
-      AppLog().put('BookSourceManage: 重命名分组失败', error: e);
+      print('BookSourceManage: 重命名分组失败');
     }
   }
 

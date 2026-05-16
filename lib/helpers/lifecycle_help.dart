@@ -61,7 +61,7 @@ class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
       if (route is MaterialPageRoute) {
         // 尝试通过 Navigator 关闭
         Navigator.of(context).maybePop();
-        AppLog().put('$TAG: 关闭页面 ${_getRouteTypeName(route)}');
+        print('$TAG: 关闭页面 ${_getRouteTypeName(route)}');
       }
     }
   }
@@ -76,7 +76,7 @@ class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
   /// 当所有页面关闭时触发
   void _onAppFinished() {
     if (_routes.isEmpty) {
-      AppLog().put('$TAG: 应用退出（所有页面已关闭）');
+      print('$TAG: 应用退出（所有页面已关闭）');
       _appFinishedListener?.call();
     }
   }
@@ -89,24 +89,24 @@ class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
     switch (state) {
       case AppLifecycleState.detached:
         // 应用即将退出（Flutter 3.16+）
-        AppLog().put('$TAG: 应用状态: detached（即将退出）');
+        print('$TAG: 应用状态: detached（即将退出）');
         _onAppFinished();
         break;
       case AppLifecycleState.paused:
         // 应用进入后台（用户按 Home 键或切换到其他应用）
-        AppLog().put('$TAG: 应用状态: paused（进入后台）');
+        print('$TAG: 应用状态: paused（进入后台）');
         break;
       case AppLifecycleState.resumed:
         // 应用回到前台
-        AppLog().put('$TAG: 应用状态: resumed（回到前台）');
+        print('$TAG: 应用状态: resumed（回到前台）');
         break;
       case AppLifecycleState.inactive:
         // 应用处于非活动状态（如来电、分屏）
-        AppLog().put('$TAG: 应用状态: inactive（非活动）');
+        print('$TAG: 应用状态: inactive（非活动）');
         break;
       case AppLifecycleState.hidden:
         // 应用隐藏（Flutter 3.19+）
-        AppLog().put('$TAG: 应用状态: hidden（隐藏）');
+        print('$TAG: 应用状态: hidden（隐藏）');
         break;
     }
   }
@@ -116,7 +116,7 @@ class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPush(route, previousRoute);
     _routes.add(route);
-    AppLog().put(
+    print(
       '$TAG: 页面入栈 ${_getRouteTypeName(route)} (当前: ${_routes.length})',
     );
   }
@@ -126,7 +126,7 @@ class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPop(route, previousRoute);
     _routes.remove(route);
-    AppLog().put(
+    print(
       '$TAG: 页面出栈 ${_getRouteTypeName(route)} (当前: ${_routes.length})',
     );
     _onAppFinished();
@@ -138,11 +138,11 @@ class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
     super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
     if (oldRoute != null) {
       _routes.remove(oldRoute);
-      AppLog().put('$TAG: 页面替换（移除旧页面） ${_getRouteTypeName(oldRoute)}');
+      print('$TAG: 页面替换（移除旧页面） ${_getRouteTypeName(oldRoute)}');
     }
     if (newRoute != null) {
       _routes.add(newRoute);
-      AppLog().put(
+      print(
         '$TAG: 页面替换（添加新页面） ${_getRouteTypeName(newRoute)} (当前: ${_routes.length})',
       );
     }
@@ -153,7 +153,7 @@ class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didRemove(route, previousRoute);
     _routes.remove(route);
-    AppLog().put(
+    print(
       '$TAG: 页面移除 ${_getRouteTypeName(route)} (当前: ${_routes.length})',
     );
     _onAppFinished();
@@ -166,14 +166,14 @@ class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
     Route<dynamic>? previousRoute,
   ) {
     super.didStartUserGesture(route, previousRoute);
-    AppLog().put('$TAG: 开始用户手势 ${_getRouteTypeName(route)}');
+    print('$TAG: 开始用户手势 ${_getRouteTypeName(route)}');
   }
 
   /// NavigatorObserver 方法：用户操作结束
   @override
   void didStopUserGesture() {
     super.didStopUserGesture();
-    AppLog().put('$TAG: 用户手势结束');
+    print('$TAG: 用户手势结束');
   }
 
   /// 获取路由类型

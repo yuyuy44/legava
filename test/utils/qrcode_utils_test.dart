@@ -1,5 +1,6 @@
 /// 二维码生成测试 - 验证 QRCodeUtils.createQRCode 方法
-import 'dart:io';
+library;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legado_flutter/utils/qrcode_utils.dart';
 

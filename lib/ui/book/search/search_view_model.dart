@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
 import 'package:legado_flutter/data/entities/search_keyword.dart';
-import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/models/web_book/search_model.dart'; // SearchModelNotifier, searchModelProvider
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'search_scope.dart'; // SearchScope
@@ -102,7 +101,7 @@ class SearchViewModel extends StateNotifier<SearchState> {
 
       state = state.copyWith(bookshelf: bookshelf);
     } catch (e) {
-      AppLog().put('Search: 加载书架数据失败', error: e);
+      print('Search: 加载书架数据失败');
     }
   }
 
@@ -112,7 +111,7 @@ class SearchViewModel extends StateNotifier<SearchState> {
       final keywords = await _searchKeywordDao.flowByUsage();
       state = state.copyWith(searchHistory: keywords);
     } catch (e) {
-      AppLog().put('Search: 加载搜索历史失败', error: e);
+      print('Search: 加载搜索历史失败');
     }
   }
 
@@ -149,7 +148,7 @@ class SearchViewModel extends StateNotifier<SearchState> {
       await _saveSearchKey(key);
     } catch (e) {
       state = state.copyWith(isSearching: false, error: '搜索失败: $e');
-      AppLog().put('Search: 搜索失败', error: e);
+      print('Search: 搜索失败');
     }
   }
 
@@ -187,7 +186,7 @@ class SearchViewModel extends StateNotifier<SearchState> {
       // 重新加载搜索历史
       await _loadSearchHistory();
     } catch (e) {
-      AppLog().put('Search: 保存搜索关键字失败', error: e);
+      print('Search: 保存搜索关键字失败');
     }
   }
 
@@ -197,7 +196,7 @@ class SearchViewModel extends StateNotifier<SearchState> {
       await _searchKeywordDao.clearAll();
       state = state.copyWith(searchHistory: []);
     } catch (e) {
-      AppLog().put('Search: 清除搜索历史失败', error: e);
+      print('Search: 清除搜索历史失败');
     }
   }
 
@@ -207,7 +206,7 @@ class SearchViewModel extends StateNotifier<SearchState> {
       await _searchKeywordDao.delete(keyword);
       await _loadSearchHistory();
     } catch (e) {
-      AppLog().put('Search: 删除搜索历史失败', error: e);
+      print('Search: 删除搜索历史失败');
     }
   }
 }

@@ -4,11 +4,12 @@
 library;
 
 import 'package:flutter/foundation.dart'; // ValueNotifier
+import 'package:legado_flutter/i18n/i18n_extension.dart';
 import '../../data/entities/book_source_part.dart';
 import '../../data/app_database.dart'; // appDb
 import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../utils/string_extensions.dart'; // splitNotBlank
-import '../../res/res.dart'; // AppStrings
+import '../../ui/localization_config.dart'; // AppStrings
 
 /// 搜索范围类
 class SearchScope {
@@ -72,7 +73,7 @@ class SearchScope {
       return _scope.substringBefore('::');
     }
     if (_scope.isEmpty) {
-      return AppStrings.allSource; // 对应原项目 R.string.all_source
+      return getI18n('all_source'); // 对应原项目 R.string.all_source
     }
     return _scope;
   }

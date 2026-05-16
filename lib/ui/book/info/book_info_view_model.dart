@@ -94,12 +94,12 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 
       // 3. 未找到书籍
       state = state.copyWith(isLoading: false, error: '未找到书籍');
-      AppLog().put(
+      print(
         'BookInfo: 未找到书籍 - bookUrl: $bookUrl, name: $name, author: $author',
       );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载书籍失败: $e');
-      AppLog().put('BookInfo: 加载书籍异常', error: e);
+      print('BookInfo: 加载书籍异常');
     }
   }
 
@@ -140,7 +140,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       }
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载书籍信息失败: $e');
-      AppLog().put('BookInfo: 加载书籍信息异常', error: e);
+      print('BookInfo: 加载书籍信息异常');
     }
   }
 
@@ -160,7 +160,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
           }
         }
       } catch (e) {
-        AppLog().put('BookInfoViewModel._upCoverByRule - 封面搜索失败', error: e);
+        print('BookInfoViewModel._upCoverByRule - 封面搜索失败');
       }
     }
   }
@@ -194,7 +194,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       await loadBookInfo(book, canReName: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '刷新书籍失败: $e');
-      AppLog().put('BookInfo: 刷新书籍异常', error: e);
+      print('BookInfo: 刷新书籍异常');
     }
   }
 
@@ -260,7 +260,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       }
     } catch (e) {
       state = state.copyWith(error: '获取书籍信息失败: $e');
-      AppLog().put('BookInfo: 获取书籍信息异常', error: e);
+      print('BookInfo: 获取书籍信息异常');
     }
   }
 
@@ -319,7 +319,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       }
     } catch (e) {
       state = state.copyWith(chapterList: [], error: '获取目录失败: $e');
-      AppLog().put('BookInfo: 获取目录异常', error: e);
+      print('BookInfo: 获取目录异常');
     }
   }
 
@@ -397,7 +397,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
         chapterList: [],
         error: '刷新目录失败: $e',
       );
-      AppLog().put('BookInfo: 刷新目录异常', error: e);
+      print('BookInfo: 刷新目录异常');
     }
   }
 
@@ -433,7 +433,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       state = state.copyWith(inBookshelf: true);
     } catch (e) {
       state = state.copyWith(error: '添加到书架失败: $e');
-      AppLog().put('BookInfo: 添加到书架异常', error: e);
+      print('BookInfo: 添加到书架异常');
     }
   }
 
@@ -453,7 +453,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       state = state.copyWith(book: null, chapterList: [], inBookshelf: false);
     } catch (e) {
       state = state.copyWith(error: '删除书籍失败: $e');
-      AppLog().put('BookInfo: 删除书籍异常', error: e);
+      print('BookInfo: 删除书籍异常');
     }
   }
 
@@ -470,7 +470,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       state = state.copyWith(book: book);
     } catch (e) {
       state = state.copyWith(error: '置顶失败: $e');
-      AppLog().put('BookInfo: 置顶异常', error: e);
+      print('BookInfo: 置顶异常');
     }
   }
 
@@ -491,7 +491,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       // ReadManga 暂未实现
     } catch (e) {
       state = state.copyWith(error: '清理缓存失败: $e');
-      AppLog().put('BookInfo: 清理缓存异常', error: e);
+      print('BookInfo: 清理缓存异常');
     }
   }
 
@@ -515,7 +515,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       state = state.copyWith(book: book);
     } catch (e) {
       state = state.copyWith(error: '保存书籍失败: $e');
-      AppLog().put('BookInfo: 保存书籍异常', error: e);
+      print('BookInfo: 保存书籍异常');
     }
   }
 
@@ -552,7 +552,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       postEvent(EventBus.sourceChanged, book.bookUrl);
     } catch (e) {
       state = state.copyWith(error: '换源失败: $e');
-      AppLog().put('BookInfo: 换源异常', error: e);
+      print('BookInfo: 换源异常');
     }
   }
 
@@ -568,7 +568,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       }
     } catch (e) {
       state = state.copyWith(error: '更新书籍失败: $e');
-      AppLog().put('BookInfo: 更新书籍异常', error: e);
+      print('BookInfo: 更新书籍异常');
     }
   }
 
@@ -585,10 +585,10 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       // 更新状态
       state = state.copyWith(book: updatedBook);
 
-      AppLog().put('BookInfo: 封面已更新 - $coverUrl');
+      print('BookInfo: 封面已更新 - $coverUrl');
     } catch (e) {
       state = state.copyWith(error: '更新封面失败: $e');
-      AppLog().put('BookInfo: 更新封面异常', error: e);
+      print('BookInfo: 更新封面异常');
     }
   }
 }

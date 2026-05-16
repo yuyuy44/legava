@@ -7,8 +7,8 @@
 library;
 
 import 'package:flutter/material.dart';
-// TODO: 导入字符串资源
-// import 'package:legado_flutter/res/strings.dart';
+import 'package:legado_flutter/i18n/i18n_extension.dart'; // I18n
+// AppStrings
 
 /// 加载更多状态枚举
 enum LoadMoreState {
@@ -97,7 +97,7 @@ class _LoadMoreViewState extends State<LoadMoreView> {
       case LoadMoreState.noMore:
         // 无更多（对齐原项目 Line 63-73）
         return Text(
-          widget.noMoreText ?? '到底了', // TODO: Res.strings.bottomLine
+          widget.noMoreText ?? context.i18n('bottom_line'),
           style: TextStyle(
             color:
                 widget.textColor ??
@@ -108,8 +108,7 @@ class _LoadMoreViewState extends State<LoadMoreView> {
       case LoadMoreState.error:
         // 错误（对齐原项目 Line 75-82）
         return Text(
-          widget.errorText ??
-              '加载失败，点击查看详情', // TODO: '${Res.strings.errorLoadMsg}点击查看详情'
+          widget.errorText ?? '${context.i18n('error_load_msg')}点击查看详情',
           style: TextStyle(
             color:
                 widget.textColor ??
@@ -123,7 +122,7 @@ class _LoadMoreViewState extends State<LoadMoreView> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('错误'), // TODO: Res.strings.error
+        title: Text(context.i18n('error')),
         content: Text(widget.errorMsg ?? ''),
         actions: [
           TextButton(
@@ -131,7 +130,7 @@ class _LoadMoreViewState extends State<LoadMoreView> {
               Navigator.of(context).pop();
               widget.onTap?.call(); // 重试
             },
-            child: const Text('重试'), // TODO: Res.strings.retry
+            child: Text(context.i18n('retry')),
           ),
         ],
       ),

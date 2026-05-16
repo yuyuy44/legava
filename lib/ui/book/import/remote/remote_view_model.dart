@@ -4,7 +4,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/app_webdav.dart'; // AppWebDav
 import 'package:legado_flutter/models/remote/remote_book.dart';
 import 'package:legado_flutter/models/remote/remote_book_webdav.dart';
-import 'package:legado_flutter/constants/app_log.dart';
+
 import 'package:legado_flutter/models/local_book/local_book.dart'; // LocalBookUtils
 import 'remote_book_sort.dart';
 
@@ -162,7 +162,7 @@ class RemoteBookNotifier extends StateNotifier<RemoteBookState> {
           await LocalBookUtils.importFile(downloadBookUri);
           remoteBook.isOnBookShelf = true;
         } catch (e) {
-          AppLog().put('导入远程书籍失败: ${remoteBook.filename}', error: e);
+          print('导入远程书籍失败: ${remoteBook.filename}');
           remoteBook.isOnBookShelf = false;
         }
       }

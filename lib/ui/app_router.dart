@@ -33,6 +33,13 @@ import '../ui/association/open_url_confirm_dialog.dart';
 import '../ui/association/verification_code_dialog.dart';
 import '../ui/browser/web_view_activity.dart'; // WebView 验证页面
 import 'book/read/chapter_web_view_page.dart'; // 章节 WebView 页面
+import 'config/config_activity.dart'; // 配置/设置页面
+import 'about/about_activity.dart'; // 关于页面
+import 'replace/replace_rule_activity.dart'; // 替换规则页面
+import 'file/file_manage_activity.dart'; // 文件管理页面
+import 'login/source_login_activity.dart'; // 登录页面
+import 'qrcode/qrcode_activity.dart'; // 二维码页面
+import 'welcome/welcome_activity.dart'; // 欢迎页面
 
 /// 全局 Router 实例（用于 Helper/Service 层导航）
 ///
@@ -198,21 +205,64 @@ final GoRouter appRouter = GoRouter(
       },
     ),
 
-    // TODO: 添加更多路由
-    // /settings - 设置
-    // /about - 关于
-    // /config - 配置
-    // /replace - 替换规则
-    // /rss - RSS
-    // /file - 文件管理
-    // /font - 字体管理
-    // /login - 登录
-    // /qrcode - 二维码
-    // /browser - 浏览器
-    // /dict - 字典
-    // /welcome - 欢迎页
-    // /association/* - 关联功能
-    // /widgets/* - 小部件
+    // 配置/设置页面
+    GoRoute(
+      path: '/config',
+      name: 'config',
+      builder: (context, state) {
+        final configTag = state.uri.queryParameters['tag'] ?? 'otherConfig';
+        return ConfigActivity(configTag: configTag);
+      },
+    ),
+
+    // 关于页面
+    GoRoute(
+      path: '/about',
+      name: 'about',
+      builder: (context, state) => const AboutActivity(),
+    ),
+
+    // 替换规则页面
+    GoRoute(
+      path: '/replace',
+      name: 'replace',
+      builder: (context, state) => const ReplaceRuleActivity(),
+    ),
+
+    // 文件管理页面
+    GoRoute(
+      path: '/file',
+      name: 'file',
+      builder: (context, state) => const FileManageActivity(),
+    ),
+
+    // 登录页面
+    GoRoute(
+      path: '/login',
+      name: 'login',
+      builder: (context, state) {
+        final sourceKey = state.uri.queryParameters['sourceKey'] ?? '';
+        final sourceType = state.uri.queryParameters['sourceType'] ?? '0';
+        return SourceLoginActivity(
+          sourceKey: sourceKey,
+          sourceType: sourceType,
+        );
+      },
+    ),
+
+    // 二维码页面
+    GoRoute(
+      path: '/qrcode',
+      name: 'qrcode',
+      builder: (context, state) => const QrCodeActivity(),
+    ),
+
+    // 欢迎页面
+    GoRoute(
+      path: '/welcome',
+      name: 'welcome',
+      builder: (context, state) => const WelcomeActivity(),
+    ),
   ],
 
   // 错误页面
@@ -292,5 +342,38 @@ extension RouterExtension on BuildContext {
     go(uri.toString());
   }
 
-  // TODO: 添加更多导航方法
+  /// 导航到配置/设置页面
+  ///
+  /// [configTag] 配置标签（otherConfig, themeConfig, backupConfig, coverConfig, welcomeConfig）
+  void goToConfig({String configTag = 'otherConfig'}) {
+    final uri = Uri(path: '/config', queryParameters: {'tag': configTag});
+    go(uri.toString());
+  }
+
+  /// 导航到关于页面
+  void goToAbout() => go('/about');
+
+  /// 导航到替换规则页面
+  void goToReplace() => go('/replace');
+
+  /// 导航到文件管理页面
+  void goToFile() => go('/file');
+
+  /// 导航到登录页面
+  ///
+  /// [sourceKey] 书源标识
+  /// [sourceType] 书源类型
+  void goToLogin({required String sourceKey, String sourceType = '0'}) {
+    final uri = Uri(
+      path: '/login',
+      queryParameters: {'sourceKey': sourceKey, 'sourceType': sourceType},
+    );
+    go(uri.toString());
+  }
+
+  /// 导航到二维码页面
+  void goToQrCode() => go('/qrcode');
+
+  /// 导航到欢迎页面
+  void goToWelcome() => go('/welcome');
 }

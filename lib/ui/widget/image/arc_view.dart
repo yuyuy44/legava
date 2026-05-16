@@ -60,13 +60,6 @@ class _ArcViewState extends State<ArcView> {
       },
     );
   }
-
-  /// 设置背景颜色（对齐原项目 Line 83-86）
-  void setBgColor(Color color) {
-    setState(() {
-      // TODO: Flutter 中通常通过 widget 参数更新
-    });
-  }
 }
 
 /// 弧形绘制器

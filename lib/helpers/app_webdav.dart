@@ -149,7 +149,7 @@ class AppWebDav {
         _authorization = auth;
       }
     } catch (e) {
-      AppLog().put('AppWebDav.upConfig 失败', error: e);
+      print('AppWebDav.upConfig 失败');
     }
   }
 
@@ -208,7 +208,7 @@ class AppWebDav {
       return true;
     } catch (e) {
       // 记录日志（对应原项目 AppLog.put）
-      AppLog().put('上传进度失败\n$e', error: e, toast: toast);
+      print('上传进度失败\n$e');
       return false;
     }
   }
@@ -240,7 +240,7 @@ class AppWebDav {
       }
     } catch (e) {
       // 记录日志（对应原项目 AppLog.put）
-      AppLog().put('获取书籍进度失败\n$e', error: e);
+      print('获取书籍进度失败\n$e');
     }
 
     return null;
@@ -279,7 +279,7 @@ class AppWebDav {
       await WebDav(putUrl, auth).uploadFile(bytes, contentType: 'text/plain');
     } catch (e) {
       // 记录日志（对应原项目 AppLog.put）
-      AppLog().put('WebDav导出失败\n$e', error: e);
+      print('WebDav导出失败\n$e');
     }
   }
 
@@ -310,7 +310,7 @@ class AppWebDav {
       await WebDav(putUrl, auth).uploadFile(bytes, contentType: 'text/plain');
     } catch (e) {
       // 记录日志（对应原项目 AppLog.put）
-      AppLog().put('WebDav导出失败\n$e', error: e);
+      print('WebDav导出失败\n$e');
     }
   }
 
@@ -336,7 +336,7 @@ class AppWebDav {
       await file.writeAsBytes(bytes);
     } catch (e) {
       // 记录日志
-      AppLog().put('下载导出文件失败\n$e', error: e);
+      print('下载导出文件失败\n$e');
     }
   }
 
@@ -393,7 +393,7 @@ class AppWebDav {
       print('AppWebDav.lastBackUp - 未找到备份文件');
       return null;
     } catch (e) {
-      AppLog().put('获取最新备份文件失败\n$e', error: e);
+      print('获取最新备份文件失败\n$e');
       return null;
     }
   }
@@ -434,11 +434,11 @@ class AppWebDav {
 
         print('AppWebDav.backup - 备份成功: $backupFileName');
       } else {
-        AppLog().put('备份文件不存在: $zipFilePath');
+        print('备份文件不存在: $zipFilePath');
       }
     } catch (e) {
       // 记录日志
-      AppLog().put('备份失败\n$e', error: e);
+      print('备份失败\n$e');
     }
   }
 
@@ -498,7 +498,7 @@ class AppWebDav {
       print('AppWebDav.restore - 恢复成功');
     } catch (e) {
       // 记录日志
-      AppLog().put('恢复失败\n$e', error: e);
+      print('恢复失败\n$e');
     }
   }
 
@@ -538,7 +538,7 @@ class AppWebDav {
       await WebDav(url, auth).delete();
     } catch (e) {
       // 记录日志
-      AppLog().put('删除文件失败\n$e', error: e);
+      print('删除文件失败\n$e');
     }
   }
 
@@ -579,7 +579,7 @@ class AppWebDav {
 
       print('AppWebDav.upBgs - 背景图片上传完成');
     } catch (e) {
-      AppLog().put('上传背景图片失败\n$e', error: e);
+      print('上传背景图片失败\n$e');
     }
   }
 
@@ -641,7 +641,7 @@ class AppWebDav {
         }
       }
     } catch (e) {
-      AppLog().put('AppWebDav: 下载所有进度失败: $e');
+      print('AppWebDav: 下载所有进度失败: $e');
     }
   }
 
@@ -688,9 +688,9 @@ class AppWebDav {
       // 调用成功回调
       onSuccess?.call();
 
-      AppLog().put('AppWebDav: 上传进度成功: ${bookProgress.name}');
+      print('AppWebDav: 上传进度成功: ${bookProgress.name}');
     } catch (e) {
-      AppLog().put('AppWebDav: 上传进度失败: $e');
+      print('AppWebDav: 上传进度失败: $e');
     }
   }
 
@@ -720,7 +720,7 @@ class AppWebDav {
 
       return bookProgress;
     } catch (e) {
-      AppLog().put('AppWebDav: 下载进度失败: $e');
+      print('AppWebDav: 下载进度失败: $e');
       return null;
     }
   }

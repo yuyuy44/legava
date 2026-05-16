@@ -367,7 +367,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       }
       // 其他格式暂不支持元数据解析
     } catch (e) {
-      AppLog().put('ImportLocal: 解析文件元数据失败', error: e);
+      print('ImportLocal: 解析文件元数据失败');
     }
 
     // 创建 Book 对象

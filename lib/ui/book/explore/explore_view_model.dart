@@ -79,7 +79,7 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
 
       state = state.copyWith(bookshelf: bookshelf);
     } catch (e) {
-      AppLog().put('Explore: 加载书架数据失败', error: e);
+      print('Explore: 加载书架数据失败');
     }
   }
 
@@ -148,10 +148,10 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
       // 页码递增（对应原项目 Line 79）
       state = state.copyWith(page: state.page + 1);
 
-      AppLog().put('Explore: 发现搜索成功，找到 ${searchBooks.length} 个结果');
+      print('Explore: 发现搜索成功，找到 ${searchBooks.length} 个结果');
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '发现搜索失败: $e');
-      AppLog().put('Explore: 发现搜索异常', error: e);
+      print('Explore: 发现搜索异常');
     }
   }
 

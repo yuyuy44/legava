@@ -8,24 +8,12 @@
 library;
 
 import 'package:flutter/material.dart';
-// TODO: 导入 Riverpod 和数据库
-// import 'package:flutter_riverpod/flutter_riverpod.dart';
-// import 'package:legado_flutter/data/app_db.dart';
-// import 'package:legado_flutter/data/entities/keyboard_assist.dart';
+import 'package:legado_flutter/data/app_database.dart'; // appDb
+import 'package:legado_flutter/data/entities/keyboard_assist.dart'; // KeyboardAssist
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 
 /// 辅助按键实体（对齐原项目 KeyboardAssist）
-class KeyboardAssist {
-  /// 键名
-  final String key;
-
-  /// 键值
-  final String value;
-
-  /// 序号（用于排序）
-  int serialNo;
-
-  KeyboardAssist({required this.key, required this.value, this.serialNo = 0});
-}
+/// 注意：这里使用简化的实体，实际应使用 data/entities/keyboard_assist.dart
 
 /// 辅助按键配置对话框
 class KeyboardAssistsConfig extends StatefulWidget {
@@ -51,25 +39,29 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
       _isLoading = true;
     });
 
-    // TODO: 从数据库加载
-    // lifecycleScope.launch {
-    //   appDb.keyboardAssistsDao.flowAll.catch {
-    //     AppLog.put("辅助按键配置获取数据失败\n${it.localizedMessage}", it)
-    //   }.flowOn(IO).collect {
-    //     adapter.setItems(it)
-    //   }
-    // }
-
-    // 临时模拟数据
-    await Future.delayed(const Duration(milliseconds: 500));
-    setState(() {
-      _assists = [
-        KeyboardAssist(key: '@js:', value: '@js:'),
-        KeyboardAssist(key: '@css:', value: '@css:'),
-        KeyboardAssist(key: '@json:', value: '@json:'),
-      ];
-      _isLoading = false;
-    });
+    try {
+      // 从数据库加载（对应原项目 Line 78-84）
+      // lifecycleScope.launch {
+      //   appDb.keyboardAssistsDao.flowAll.catch {
+      //     AppLog.put("辅助按键配置获取数据失败\n${it.localizedMessage}", it)
+      //   }.flowOn(IO).collect {
+      //     adapter.setItems(it)
+      //   }
+      // }
+      final assists = await appDb.keyboardAssistsDao.all;
+      if (!mounted) return;
+      setState(() {
+        _assists = assists;
+        _isLoading = false;
+      });
+    } catch (e) {
+      // 记录错误日志（对齐原项目 Line 80）
+      print('辅助按键配置获取数据失败\n$e');
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+    }
   }
 
   /// 编辑按键（对齐原项目 Line 94-123）
@@ -102,24 +94,33 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
           ),
           TextButton(
             onPressed: () async {
+              // 提前捕获 Navigator，避免 BuildContext 跨 await 使用
+              final navigator = Navigator.of(context);
+
               final newAssist = KeyboardAssist(
+                type: 0, // 默认类型
                 key: keyController.text,
                 value: valueController.text,
               );
 
               if (assist == null) {
                 // 新增（对齐原项目 Line 112-114）
-                newAssist.serialNo = _assists.length + 1;
-                // TODO: appDb.keyboardAssistsDao.insert(newAssist)
+                // newKeyboardAssist.serialNo = appDb.keyboardAssistsDao.maxSerialNo + 1
+                final maxSerialNo =
+                    await appDb.keyboardAssistsDao.maxSerialNo ?? 0;
+                newAssist.serialNo = maxSerialNo + 1;
+                await appDb.keyboardAssistsDao.insert(newAssist);
               } else {
                 // 更新（对齐原项目 Line 115-119）
                 newAssist.serialNo = assist.serialNo;
-                // TODO: appDb.keyboardAssistsDao.delete(assist)
-                // TODO: appDb.keyboardAssistsDao.insert(newAssist)
+                // appDb.keyboardAssistsDao.delete(keyboardAssist)
+                // appDb.keyboardAssistsDao.insert(newKeyboardAssist)
+                await appDb.keyboardAssistsDao.delete(assist);
+                await appDb.keyboardAssistsDao.insert(newAssist);
               }
 
               if (!mounted) return;
-              Navigator.of(context).pop();
+              navigator.pop();
               _loadData();
             },
             child: const Text('确定'),
@@ -131,7 +132,8 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
 
   /// 删除按键（对齐原项目 Line 154-160）
   Future<void> _deleteKey(KeyboardAssist assist) async {
-    // TODO: appDb.keyboardAssistsDao.delete(assist)
+    // appDb.keyboardAssistsDao.delete(keyboardAssist)
+    await appDb.keyboardAssistsDao.delete(assist);
     await _loadData();
   }
 
@@ -150,10 +152,17 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
       }
     });
 
-    // TODO: 保存到数据库
+    // 保存到数据库（对应原项目 Line 174-176）
     // lifecycleScope.launch(IO) {
     //   appDb.keyboardAssistsDao.update(*getItems().toTypedArray())
     // }
+    _saveReorderedData();
+  }
+
+  /// 保存重排序后的数据（对齐原项目 Line 174-176）
+  Future<void> _saveReorderedData() async {
+    // appDb.keyboardAssistsDao.update(*getItems().toTypedArray())
+    await appDb.keyboardAssistsDao.updateBatch(_assists);
   }
 
   @override

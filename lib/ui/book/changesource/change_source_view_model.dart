@@ -62,7 +62,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       final book = await bookDao.getByUrl(bookUrl);
       if (book == null) {
         state = state.copyWith(isLoading: false, error: '未找到书籍');
-        AppLog().put('ChangeSource: 未找到书籍 - bookUrl: $bookUrl');
+        print('ChangeSource: 未找到书籍 - bookUrl: $bookUrl');
         return;
       }
 
@@ -72,7 +72,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       await searchOtherSources(book);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '初始化失败: $e');
-      AppLog().put('ChangeSource: 初始化异常', error: e);
+      print('ChangeSource: 初始化异常');
     }
   }
 
@@ -109,7 +109,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
         await _parallelSearch(otherSources, bookName, bookAuthor);
       } catch (e) {
         if (e is Exception && e.toString().contains('Cancelled')) {
-          AppLog().put('ChangeSource: 搜索已取消');
+          print('ChangeSource: 搜索已取消');
           state = state.copyWith(isLoading: false, progressText: '已取消');
         } else {
           rethrow;
@@ -119,7 +119,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       }
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '搜索失败: $e');
-      AppLog().put('ChangeSource: 搜索异常', error: e);
+      print('ChangeSource: 搜索异常');
     }
   }
 
@@ -157,10 +157,10 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       // 5. 更新状态
       state = state.copyWith(book: newBook, isLoading: false);
 
-      AppLog().put('ChangeSource: 成功切换到书源 - ${searchBook.origin}');
+      print('ChangeSource: 成功切换到书源 - ${searchBook.origin}');
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '切换失败: $e');
-      AppLog().put('ChangeSource: 切换书源异常', error: e);
+      print('ChangeSource: 切换书源异常');
       rethrow;
     }
   }
@@ -260,7 +260,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       if (e.toString().contains('Cancelled')) {
         rethrow; // 重新抛出取消异常
       }
-      AppLog().put('ChangeSource: 搜索书源失败 - ${source.bookSourceName}', error: e);
+      print('ChangeSource: 搜索书源失败 - ${source.bookSourceName}');
     }
   }
 

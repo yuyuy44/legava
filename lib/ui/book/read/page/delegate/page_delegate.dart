@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/i18n/i18n_extension.dart';
 import '../entities/page_direction.dart';
 import '../read_view_state_interface.dart';
-import 'package:legado_flutter/res/values/app_strings.dart'; // 字符串资源
+import 'package:legado_flutter/ui/localization_config.dart'; // AppStrings
 
 /// 翻页代理抽象类 - 对应原 Android 项目的 PageDelegate.kt
 abstract class PageDelegate {
@@ -159,7 +160,7 @@ abstract class PageDelegate {
     final hasPrev = readView.pageFactory.hasPrev();
     if (!hasPrev) {
       // 对应原项目 Line 163-166: 显示 Snackbar
-      readView.showSnackBar(AppStrings.noPrevPage);
+      readView.showSnackBar(getI18n('no_prev_page'));
     }
     return hasPrev;
   }
@@ -175,7 +176,7 @@ abstract class PageDelegate {
       // 实际使用时，ReadView 应该在检测到 hasNext() 返回 false 时调用 callBack.autoPageStop()
 
       // 对应原项目 Line 178-181: 显示 Snackbar
-      readView.showSnackBar(AppStrings.noNextPage);
+      readView.showSnackBar(getI18n('no_next_page'));
     }
     return hasNext;
   }

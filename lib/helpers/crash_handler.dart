@@ -19,6 +19,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter/material.dart'
     show BuildContext, Navigator, MaterialPageRoute;
 import 'package:path_provider/path_provider.dart';
@@ -65,7 +66,8 @@ class CrashHandler {
   /// 对应原项目: CrashHandler constructor L42-45
   void init() {
     if (_isInitialized) {
-      AppLog().put('$TAG: 已经初始化，跳过');
+      // 对齐原项目：无日志记录
+      print('$TAG: 已经初始化，跳过');
       return;
     }
 
@@ -108,8 +110,9 @@ class CrashHandler {
 
     // 检查是否应该吸收异常
     if (_shouldAbsorb(exception)) {
+      // 对齐原项目 Line 52：只记录一次 AppLog
       talker.warning('$TAG: 发生未捕获的异常\n$exception');
-      AppLog().put('$TAG: 发生未捕获的异常\n$exception');
+      print('发生未捕获的异常\n$exception');
       // 继续事件循环（不崩溃）
       return;
     }
@@ -127,8 +130,9 @@ class CrashHandler {
   void _handlePlatformError(Object error, StackTrace stackTrace) {
     // 检查是否应该吸收异常
     if (_shouldAbsorb(error)) {
+      // 对齐原项目 Line 52：只记录一次 AppLog
       talker.warning('$TAG: 发生未捕获的异常\n$error');
-      AppLog().put('$TAG: 发生未捕获的异常\n$error');
+      print('发生未捕获的异常\n$error');
       return;
     }
 
@@ -173,20 +177,23 @@ class CrashHandler {
       if ((exception is OutOfMemoryError ||
           exception.toString().contains('OutOfMemoryError'))) {
         // TODO: Android 平台特定 - 堆转储
+        // 对齐原项目 Line 173-186：doHeapDump() 没有 AppLog
         talker.error('$TAG: TODO: 堆转储功能需要 Android Platform Channel 实现');
-        AppLog().put('$TAG: TODO: 堆转储功能需要 Android Platform Channel 实现');
-        AppLog().put('$TAG: 参考原项目: doHeapDump() L173-186');
+        print('$TAG: TODO: 堆转储功能需要 Android Platform Channel 实现');
+        print('$TAG: 参考原项目: doHeapDump() L173-186');
       }
 
       // 显示错误提示（简化版，原项目使用 longToastOnUiLegacy）
+      // 对齐原项目 Line 84：longToastOnUiLegacy 没有 AppLog
       talker.error('$TAG: 崩溃信息:\n$exception\n${stackTrace ?? ""}');
-      AppLog().put('$TAG: 崩溃信息:\n$exception\n${stackTrace ?? ""}');
+      print('$TAG: 崩溃信息:\n$exception\n${stackTrace ?? ""}');
 
       // 等待 3 秒（原项目 Thread.sleep(3000)）
       await Future.delayed(const Duration(seconds: 3));
     } catch (e) {
+      // 对齐原项目：handleException 没有 try-catch，所以这里也不应该有 AppLog
       talker.error('$TAG: 处理异常时出错', e);
-      AppLog().put('$TAG: 处理异常时出错: $e');
+      print('$TAG: 处理异常时出错: $e');
     }
   }
 
@@ -226,7 +233,8 @@ class CrashHandler {
       // 清理旧日志
       await _cleanupOldLogs();
     } catch (e) {
-      AppLog().put('$TAG: 保存崩溃日志失败: $e');
+      // 对齐原项目 Line 154-155, 156-167：静默失败，无 AppLog
+      print('$TAG: 保存崩溃日志失败: $e');
     }
   }
 
@@ -329,10 +337,11 @@ class CrashHandler {
       // Flutter 需要 MethodChannel 调用 Android 原生代码
       if (Platform.isAndroid) {
         talker.warning('$TAG: TODO: 备份路径保存需要 Android SAF 支持');
-        AppLog().put('$TAG: TODO: 备份路径保存需要 SAF 支持');
+        // 对齐原项目 Line 148-155：静默失败，无 AppLog
+        print('$TAG: TODO: 备份路径保存需要 SAF 支持');
       }
     } catch (e) {
-      // 静默失败
+      // 对齐原项目 Line 154-155：静默失败
     }
   }
 
@@ -353,7 +362,8 @@ class CrashHandler {
       final rootPath = cacheDirs.first.path;
       await _writeCrashLog(rootPath, crashLog, fileName);
     } catch (e) {
-      AppLog().put('$TAG: 保存到缓存目录失败: $e');
+      // 对齐原项目 Line 156-167：runCatching，静默失败
+      print('$TAG: 保存到缓存目录失败: $e');
     }
   }
 
@@ -371,8 +381,9 @@ class CrashHandler {
     final file = File(path.join(crashDir.path, fileName));
     await file.writeAsString(crashLog);
 
+    // 对齐原项目：saveCrashInfo2File 没有 AppLog
     talker.info('$TAG: 崩溃日志已保存: ${file.path}');
-    AppLog().put('$TAG: 崩溃日志已保存: ${file.path}');
+    print('$TAG: 崩溃日志已保存: ${file.path}');
   }
 
   /// 清理旧日志
@@ -397,14 +408,15 @@ class CrashHandler {
           final stat = await entity.stat();
           if (stat.modified.millisecondsSinceEpoch < exceedTimeMillis) {
             await entity.delete();
+            // 对齐原项目 Line 158-163：清理旧日志没有 AppLog
             talker.info('$TAG: 已删除旧日志: ${entity.path}');
-            AppLog().put('$TAG: 已删除旧日志: ${entity.path}');
+            print('$TAG: 已删除旧日志: ${entity.path}');
           }
         }
       }
     } catch (e) {
-      talker.error('$TAG: 清理旧日志失败', e);
-      AppLog().put('$TAG: 清理旧日志失败: $e');
+      // 对齐原项目 Line 156-167：runCatching，静默失败
+      print('$TAG: 清理旧日志失败: $e');
     }
   }
 
@@ -415,7 +427,8 @@ class CrashHandler {
   /// TODO: Android 平台特定 - 需要 MethodChannel 实现
   static Future<void> doHeapDump({bool manually = false}) async {
     if (!Platform.isAndroid) {
-      AppLog().put('$TAG: 堆转储仅支持 Android 平台');
+      // 对齐原项目 Line 173-186：doHeapDump 没有 AppLog
+      print('$TAG: 堆转储仅支持 Android 平台');
       return;
     }
 
@@ -425,8 +438,9 @@ class CrashHandler {
     // 1. 在 android/app/src/main/kotlin/ 创建 CrashHandlerPlugin.kt
     // 2. 实现 heapDump 方法调用 Debug.dumpHprofData()
     // 3. 在 Dart 侧通过 MethodChannel 调用
-    AppLog().put('$TAG: TODO: 堆转储功能需要 Android Platform Channel 实现');
-    AppLog().put('$TAG: 参考原项目: doHeapDump() L173-186');
+    // 对齐原项目 Line 173-186：doHeapDump 没有 AppLog
+    print('$TAG: TODO: 堆转储功能需要 Android Platform Channel 实现');
+    print('$TAG: 参考原项目: doHeapDump() L173-186');
   }
 
   /// 显示 TalkerScreen（日志查看界面）

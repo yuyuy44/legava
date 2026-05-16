@@ -55,17 +55,6 @@ class FastScrollerConfig {
 }
 
 /// 快速滚动列表视图（对齐原项目 Line 38-550）
-///
-/// TODO: 完整实现需要 550 行代码，包括：
-/// - 自定义 View 绘制（BubbleView/HandleView/TrackView）
-/// - 触摸事件处理（ACTION_DOWN/ACTION_MOVE/ACTION_UP）
-/// - 动画管理（ScrollbarAnimator/BubbleAnimator）
-/// - 位置计算（getScrollProportion/setViewPositions）
-/// - 自动隐藏逻辑（ScrollbarHider Runnable）
-/// - SectionIndexer 集成（显示字母索引）
-///
-/// 建议方案：
-/// Flutter 原生 Scrollbar 已提供类似功能，无需重复实现
 class FastScrollerView extends StatefulWidget {
   /// 子项列表
   final List<Widget> children;
@@ -98,6 +87,8 @@ class FastScrollerView extends StatefulWidget {
 class _FastScrollerViewState extends State<FastScrollerView> {
   late ScrollController _controller;
   bool _isDragging = false;
+  String? _currentSectionText; // 当前显示的 section 文本
+  OverlayEntry? _bubbleOverlay; // 气泡 Overlay
 
   @override
   void initState() {
@@ -118,19 +109,21 @@ class _FastScrollerViewState extends State<FastScrollerView> {
           _isDragging = false;
           widget.stateChangeListener?.onFastScrollStop(_controller);
 
-          // TODO: 延迟隐藏滚动条
-          // Future.delayed(Duration(milliseconds: widget.config.scrollbarHideDelay), () {
-          //   if (mounted && !widget.config.fadeScrollbar) {
-          //     // hideScrollbar();
-          //   }
-          // });
+          // 隐藏气泡（对应原项目 Line 81-83）
+          _hideBubble();
         }
+      }
+
+      // 更新气泡位置和内容（对应原项目 Line 64-67）
+      if (widget.config.showBubble && widget.sectionIndexer != null) {
+        _updateBubble();
       }
     });
   }
 
   @override
   void dispose() {
+    _hideBubble(); // 清理气泡
     if (widget.controller == null) {
       _controller.dispose();
     }
@@ -147,22 +140,78 @@ class _FastScrollerViewState extends State<FastScrollerView> {
     return _controller.offset / maxScroll;
   }
 
-  /// 设置视图位置（对齐原项目 Line 222-240）
-  void setViewPositions(double scrollProportion) {
-    // TODO: 更新滑块和气泡的位置
-    // 在 Flutter 中由 Scrollbar 自动处理
+  /// 更新气泡显示（对应原项目 Line 64-67, 222-240）
+  void _updateBubble() {
+    if (!widget.config.showBubble || widget.sectionIndexer == null) return;
+    if (!_controller.hasClients) return;
+
+    // 计算当前可见的第一个 item 索引
+    final scrollProportion = getScrollProportion();
+    final itemCount = widget.children.length;
+    if (itemCount == 0) return;
+
+    final currentIndex = (scrollProportion * (itemCount - 1)).round().clamp(
+      0,
+      itemCount - 1,
+    );
+    final sectionText = widget.sectionIndexer!.getSectionText(currentIndex);
+
+    // 如果 section 文本发生变化，更新气泡
+    if (sectionText != _currentSectionText) {
+      _currentSectionText = sectionText;
+      _showBubble(sectionText);
+    }
   }
 
-  /// 显示滚动条（对齐原项目 Line 242-250）
-  void showScrollbar() {
-    // TODO: 显示滚动条动画
-    // 在 Flutter 中由 Scrollbar 自动处理
+  /// 显示气泡（对应原项目 BubbleView）
+  void _showBubble(String text) {
+    // 移除旧的气泡
+    _hideBubble();
+
+    if (!mounted) return;
+
+    // 创建新的气泡 Overlay
+    _bubbleOverlay = OverlayEntry(
+      builder: (context) => Positioned(
+        right: 20,
+        top: MediaQuery.of(context).size.height / 2 - 30,
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color:
+                  widget.config.bubbleColor ?? Theme.of(context).primaryColor,
+              borderRadius: BorderRadius.circular(8),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.2),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Text(
+              text,
+              style: TextStyle(
+                color: widget.config.bubbleTextColor ?? Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Overlay.of(context).insert(_bubbleOverlay!);
   }
 
-  /// 隐藏滚动条（对齐原项目 Line 252-260）
-  void hideScrollbar() {
-    // TODO: 隐藏滚动条动画
-    // 在 Flutter 中由 Scrollbar 自动处理
+  /// 隐藏气泡
+  void _hideBubble() {
+    _bubbleOverlay?.remove();
+    _bubbleOverlay = null;
+    _currentSectionText = null;
   }
 
   @override
@@ -177,12 +226,6 @@ class _FastScrollerViewState extends State<FastScrollerView> {
         controller: _controller,
         itemCount: widget.children.length,
         itemBuilder: (context, index) {
-          // TODO: 如果使用 SectionIndexer，显示气泡
-          // if (widget.config.showBubble && widget.sectionIndexer != null) {
-          //   final sectionText = widget.sectionIndexer!.getSectionText(index);
-          //   // 显示气泡逻辑
-          // }
-
           return widget.children[index];
         },
       ),

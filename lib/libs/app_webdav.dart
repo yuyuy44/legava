@@ -84,10 +84,10 @@ class AppWebDav {
         await bookProgressWebDav.makeAsDir();
 
         _authorization = authorization;
-        AppLog().put('AppWebDav: WebDAV 配置已更新');
+        print('AppWebDav: WebDAV 配置已更新');
       }
     } catch (e) {
-      AppLog().put('AppWebDav: 配置更新失败: $e');
+      print('AppWebDav: 配置更新失败: $e');
       rethrow;
     }
   }
@@ -155,9 +155,9 @@ class AppWebDav {
       // 调用成功回调（对应原项目 Line 256）
       onSuccess?.call();
 
-      AppLog().put('AppWebDav: 上传进度成功: ${book.name}');
+      print('AppWebDav: 上传进度成功: ${book.name}');
     } catch (e) {
-      AppLog().put('AppWebDav: 上传进度失败: $e');
+      print('AppWebDav: 上传进度失败: $e');
       if (toast) {
         // 显示 Toast 提示
         toastification.show(
@@ -214,9 +214,9 @@ class AppWebDav {
       // 调用成功回调（对应原项目 Line 271）
       onSuccess?.call();
 
-      AppLog().put('AppWebDav: 上传进度成功: ${bookProgress.name}');
+      print('AppWebDav: 上传进度成功: ${bookProgress.name}');
     } catch (e) {
-      AppLog().put('AppWebDav: 上传进度失败: $e');
+      print('AppWebDav: 上传进度失败: $e');
     }
   }
 
@@ -247,7 +247,7 @@ class AppWebDav {
 
       return bookProgress;
     } catch (e) {
-      AppLog().put('AppWebDav: 下载进度失败: $e');
+      print('AppWebDav: 下载进度失败: $e');
       return null;
     }
   }
@@ -306,7 +306,7 @@ class AppWebDav {
         }
       }
     } catch (e) {
-      AppLog().put('AppWebDav: 下载所有进度失败: $e');
+      print('AppWebDav: 下载所有进度失败: $e');
     }
   }
 
@@ -329,7 +329,7 @@ class AppWebDav {
       }
       return true;
     } catch (e) {
-      AppLog().put('AppWebDav: 同步书籍失败: $e');
+      print('AppWebDav: 同步书籍失败: $e');
       return false;
     }
   }

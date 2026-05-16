@@ -217,7 +217,7 @@ class _ChangeChapterSourceDialogState
       }
       return null;
     } catch (e) {
-      AppLog().put('ChangeChapterSource: 获取下一章失败', error: e);
+      print('ChangeChapterSource: 获取下一章失败');
       return null;
     }
   }

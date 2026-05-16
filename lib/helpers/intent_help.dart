@@ -42,11 +42,11 @@ class IntentHelp {
         );
         return true;
       } else {
-        AppLog().put('无法打开 URL: $url');
+        print('无法打开 URL: $url');
         return false;
       }
     } catch (e) {
-      AppLog().put('打开浏览器失败: $e');
+      print('打开浏览器失败: $e');
       return false;
     }
   }
@@ -65,7 +65,7 @@ class IntentHelp {
   /// 返回: 是否成功打开
   static Future<bool> openTtsSetting() async {
     if (!Platform.isAndroid) {
-      AppLog().put('当前平台不支持打开 TTS 设置');
+      print('当前平台不支持打开 TTS 设置');
       return false;
     }
 
@@ -74,7 +74,7 @@ class IntentHelp {
       await intent.launch();
       return true;
     } catch (e) {
-      AppLog().put('无法打开 TTS 设置: $e', toast: true);
+      print('无法打开 TTS 设置: $e');
       return false;
     }
   }
@@ -93,7 +93,7 @@ class IntentHelp {
   /// 返回: 是否成功打开
   static Future<bool> openInstallUnknownSetting() async {
     if (!Platform.isAndroid) {
-      AppLog().put('当前平台不支持打开未知来源设置');
+      print('当前平台不支持打开未知来源设置');
       return false;
     }
 
@@ -104,7 +104,7 @@ class IntentHelp {
       await intent.launch();
       return true;
     } catch (e) {
-      AppLog().put('无法打开未知来源设置: $e', toast: true);
+      print('无法打开未知来源设置: $e');
       return false;
     }
   }

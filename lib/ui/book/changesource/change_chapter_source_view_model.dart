@@ -90,7 +90,7 @@ class ChangeChapterSourceViewModel
       await _searchOtherSources(book);
     } catch (e) {
       state = state.copyWith(error: '初始化失败: $e');
-      AppLog().put('ChangeChapterSource: 初始化失败', error: e);
+      print('ChangeChapterSource: 初始化失败');
     }
   }
 
@@ -137,7 +137,7 @@ class ChangeChapterSourceViewModel
             searchResults: List.from(searchResults),
           );
         } catch (e) {
-          AppLog().put(
+          print(
             'ChangeChapterSource: 搜索书源失败 - ${source.bookSourceName}',
             error: e,
           );
@@ -152,7 +152,7 @@ class ChangeChapterSourceViewModel
       );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '搜索失败: $e');
-      AppLog().put('ChangeChapterSource: 搜索异常', error: e);
+      print('ChangeChapterSource: 搜索异常');
     }
   }
 
@@ -187,7 +187,7 @@ class ChangeChapterSourceViewModel
 
       return content;
     } catch (e) {
-      AppLog().put('ChangeChapterSource: 获取章节内容失败', error: e);
+      print('ChangeChapterSource: 获取章节内容失败');
       rethrow;
     }
   }
@@ -220,10 +220,10 @@ class ChangeChapterSourceViewModel
 
       state = state.copyWith(isLoading: false, error: null);
 
-      AppLog().put('ChangeChapterSource: 章节内容替换成功');
+      print('ChangeChapterSource: 章节内容替换成功');
     } catch (e) {
       state = state.copyWith(error: '替换内容失败: $e');
-      AppLog().put('ChangeChapterSource: 替换内容失败', error: e);
+      print('ChangeChapterSource: 替换内容失败');
     }
   }
 }

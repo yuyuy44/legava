@@ -68,7 +68,7 @@ class TocNotifier extends StateNotifier<TocState> {
       final book = await _bookDao.getByUrl(bookUrl);
       if (book == null) {
         state = state.copyWith(isLoading: false, error: '未找到书籍');
-        AppLog().put('Toc: 未找到书籍 - bookUrl: $bookUrl');
+        print('Toc: 未找到书籍 - bookUrl: $bookUrl');
         return;
       }
 
@@ -92,7 +92,7 @@ class TocNotifier extends StateNotifier<TocState> {
       );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载失败: $e');
-      AppLog().put('Toc: 加载异常', error: e);
+      print('Toc: 加载异常');
     }
   }
 
@@ -108,11 +108,11 @@ class TocNotifier extends StateNotifier<TocState> {
 
       if (book.isLocal) {
         // 本地书籍：重新解析文件获取章节列表（对应原项目 Line 41）
-        AppLog().put('Toc: 刷新本地书籍目录 - ${book.name}');
+        print('Toc: 刷新本地书籍目录 - ${book.name}');
         newChapterList = await LocalBookUtils.getChapterList(book);
       } else {
         // 在线书籍：从书源获取章节列表（对应原项目 BookInfoViewModel Line 233-260）
-        AppLog().put('Toc: 刷新在线书籍目录 - ${book.name}');
+        print('Toc: 刷新在线书籍目录 - ${book.name}');
 
         // 获取书源
         final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
@@ -149,10 +149,10 @@ class TocNotifier extends StateNotifier<TocState> {
       // 更新状态
       state = state.copyWith(chapterList: newChapterList, isLoading: false);
 
-      AppLog().put('Toc: 目录刷新成功 - ${newChapterList.length} 章');
+      print('Toc: 目录刷新成功 - ${newChapterList.length} 章');
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '刷新失败: $e');
-      AppLog().put('Toc: 刷新目录异常', error: e);
+      print('Toc: 刷新目录异常');
     }
   }
 
@@ -195,7 +195,7 @@ class TocNotifier extends StateNotifier<TocState> {
       state = state.copyWith(chapterList: chapterList, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '搜索失败: $e');
-      AppLog().put('Toc: 搜索章节异常', error: e);
+      print('Toc: 搜索章节异常');
     }
   }
 
@@ -220,7 +220,7 @@ class TocNotifier extends StateNotifier<TocState> {
       state = state.copyWith(bookmarkList: bookmarkList, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '搜索失败: $e');
-      AppLog().put('Toc: 搜索书签异常', error: e);
+      print('Toc: 搜索书签异常');
     }
   }
 
@@ -308,9 +308,9 @@ class TocNotifier extends StateNotifier<TocState> {
         context,
       ).showSnackBar(const SnackBar(content: Text('导出成功')));
 
-      AppLog().put('Toc: 导出书签成功 - $fileName');
+      print('Toc: 导出书签成功 - $fileName');
     } catch (e) {
-      AppLog().put('Toc: 导出书签失败', error: e);
+      print('Toc: 导出书签失败');
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -345,7 +345,7 @@ class TocNotifier extends StateNotifier<TocState> {
       final bookmarkList = await _bookmarkDao.getByBook(book.name, book.author);
       state = state.copyWith(bookmarkList: bookmarkList);
     } catch (e) {
-      AppLog().put('Toc: 添加书签失败', error: e);
+      print('Toc: 添加书签失败');
       rethrow;
     }
   }
@@ -362,7 +362,7 @@ class TocNotifier extends StateNotifier<TocState> {
         bookmarkList: state.bookmarkList.where((b) => b.time != time).toList(),
       );
     } catch (e) {
-      AppLog().put('Toc: 删除书签失败', error: e);
+      print('Toc: 删除书签失败');
       rethrow;
     }
   }

@@ -1,30 +1,41 @@
 /// 描边文本视图 - 对应原项目的 StrokeTextView.kt (3.9KB)
 ///
 /// 功能：
-/// - 显示带描边的文本
-/// - 支持自定义描边宽度和颜色
-///
-/// TODO: 完整实现需要使用 CustomPainter 绘制描边效果
+/// - 显示带边框的文本
+/// - 支持自定义边框宽度、颜色和圆角
+/// - 支持选中/禁用状态的颜色变化
 library;
 
 import 'package:flutter/material.dart';
 
 /// 描边文本视图（对齐原项目 Line 14-120）
-class StrokeTextView extends StatelessWidget {
+class StrokeTextView extends StatefulWidget {
   /// 文本内容
   final String text;
 
-  /// 描边宽度
+  /// 边框宽度
   final double strokeWidth;
 
-  /// 描边颜色
+  /// 边框颜色
   final Color? strokeColor;
 
   /// 文本颜色
   final Color? textColor;
 
+  /// 圆角半径
+  final double radius;
+
+  /// 是否使用底部背景色
+  final bool isBottomBackground;
+
   /// 文本样式
   final TextStyle? style;
+
+  /// 是否选中
+  final bool isSelected;
+
+  /// 是否禁用
+  final bool isDisabled;
 
   const StrokeTextView({
     super.key,
@@ -32,22 +43,97 @@ class StrokeTextView extends StatelessWidget {
     this.strokeWidth = 1.0,
     this.strokeColor,
     this.textColor,
+    this.radius = 4.0,
+    this.isBottomBackground = false,
     this.style,
+    this.isSelected = false,
+    this.isDisabled = false,
   });
 
   @override
+  State<StrokeTextView> createState() => _StrokeTextViewState();
+}
+
+class _StrokeTextViewState extends State<StrokeTextView> {
+  bool _isPressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    // TODO: 使用 CustomPainter 或 Stack + Text 实现描边效果
-    // 原项目使用 Canvas.drawText 绘制描边
-    return Text(
-      text,
-      style:
-          style?.copyWith(
-            color: textColor ?? Theme.of(context).textTheme.bodyLarge?.color,
-          ) ??
-          TextStyle(
-            color: textColor ?? Theme.of(context).textTheme.bodyLarge?.color,
-          ),
+    // 计算边框颜色
+    final borderColor = _getBorderColor(context);
+
+    // 计算文本颜色
+    final textColor = _getTextColor(context);
+
+    return GestureDetector(
+      onTapDown: (_) {
+        setState(() {
+          _isPressed = true;
+        });
+      },
+      onTapUp: (_) {
+        setState(() {
+          _isPressed = false;
+        });
+      },
+      onTapCancel: () {
+        setState(() {
+          _isPressed = false;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          border: Border.all(color: borderColor, width: widget.strokeWidth),
+          borderRadius: BorderRadius.circular(widget.radius),
+          // 按下时显示半透明背景（对齐原项目 Line 42, 60, 77）
+          color: _isPressed
+              ? Colors.black.withValues(alpha: 0.3)
+              : Colors.transparent,
+        ),
+        child: Text(
+          widget.text,
+          style:
+              widget.style?.copyWith(color: textColor) ??
+              TextStyle(color: textColor),
+        ),
+      ),
     );
+  }
+
+  /// 获取边框颜色（对齐原项目 Line 34-87）
+  Color _getBorderColor(BuildContext context) {
+    if (widget.isDisabled) {
+      // 禁用状态：灰色
+      return widget.strokeColor ?? Colors.grey.shade500;
+    }
+
+    if (widget.isSelected) {
+      // 选中状态：主题色
+      return widget.strokeColor ?? Theme.of(context).colorScheme.primary;
+    }
+
+    // 默认状态：次要文本颜色
+    return widget.strokeColor ??
+        Theme.of(context).textTheme.bodyMedium?.color ??
+        Colors.grey.shade600;
+  }
+
+  /// 获取文本颜色（对齐原项目 Line 44-84）
+  Color _getTextColor(BuildContext context) {
+    if (widget.isDisabled) {
+      // 禁用状态：灰色
+      return widget.textColor ?? Colors.grey.shade500;
+    }
+
+    if (widget.isSelected) {
+      // 选中状态：主题色
+      return widget.textColor ?? Theme.of(context).colorScheme.primary;
+    }
+
+    // 默认状态：次要文本颜色
+    return widget.textColor ??
+        Theme.of(context).textTheme.bodyMedium?.color ??
+        Colors.grey.shade600;
   }
 }

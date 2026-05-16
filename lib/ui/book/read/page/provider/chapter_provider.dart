@@ -249,7 +249,7 @@ class ChapterProvider {
     visibleBottom = paddingTop + visibleHeight;
 
     if (paddingLeft >= visibleRight || paddingTop >= visibleBottom) {
-      AppLog().put("边距设置过大，请重新设置");
+      print("边距设置过大，请重新设置");
       setFallbackLayout();
     }
   }

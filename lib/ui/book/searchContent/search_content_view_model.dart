@@ -69,7 +69,7 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
       state = state.copyWith(book: book, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '初始化失败: $e');
-      AppLog().put('SearchContent: 初始化失败', error: e);
+      print('SearchContent: 初始化失败');
     }
   }
 
@@ -133,7 +133,7 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
 
       return results;
     } catch (e) {
-      AppLog().put('SearchContent: 搜索章节失败', error: e);
+      print('SearchContent: 搜索章节失败');
       return [];
     }
   }
@@ -206,7 +206,7 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
       );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '搜索失败: $e');
-      AppLog().put('SearchContent: 全文搜索失败', error: e);
+      print('SearchContent: 全文搜索失败');
     }
   }
 }

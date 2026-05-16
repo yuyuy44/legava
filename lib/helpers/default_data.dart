@@ -60,7 +60,7 @@ class DefaultData {
 
       return _httpTtsCache!;
     } catch (e) {
-      AppLog().put('DefaultData.httpTts 加载失败: $e');
+      print('DefaultData.httpTts 加载失败: $e');
       return [];
     }
   }
@@ -83,7 +83,7 @@ class DefaultData {
 
       return _readConfigsCache!;
     } catch (e) {
-      AppLog().put('DefaultData.readConfigs 加载失败: $e');
+      print('DefaultData.readConfigs 加载失败: $e');
       return [];
     }
   }
@@ -104,7 +104,7 @@ class DefaultData {
 
       return _txtTocRulesCache!;
     } catch (e) {
-      AppLog().put('DefaultData.txtTocRules 加载失败: $e');
+      print('DefaultData.txtTocRules 加载失败: $e');
       return [];
     }
   }
@@ -127,7 +127,7 @@ class DefaultData {
 
       return _themeConfigsCache!;
     } catch (e) {
-      AppLog().put('DefaultData.themeConfigs 加载失败: $e');
+      print('DefaultData.themeConfigs 加载失败: $e');
       return [];
     }
   }
@@ -148,7 +148,7 @@ class DefaultData {
 
       return _rssSourcesCache!;
     } catch (e) {
-      AppLog().put('DefaultData.rssSources 加载失败: $e');
+      print('DefaultData.rssSources 加载失败: $e');
       return [];
     }
   }
@@ -169,7 +169,7 @@ class DefaultData {
 
       return _coverRuleCache!;
     } catch (e) {
-      AppLog().put('DefaultData.coverRule 加载失败: $e');
+      print('DefaultData.coverRule 加载失败: $e');
       rethrow;
     }
   }
@@ -190,7 +190,7 @@ class DefaultData {
 
       return _dictRulesCache!;
     } catch (e) {
-      AppLog().put('DefaultData.dictRules 加载失败: $e');
+      print('DefaultData.dictRules 加载失败: $e');
       rethrow;
     }
   }
@@ -213,7 +213,7 @@ class DefaultData {
 
       return _keyboardAssistsCache!;
     } catch (e) {
-      AppLog().put('DefaultData.keyboardAssists 加载失败: $e');
+      print('DefaultData.keyboardAssists 加载失败: $e');
       rethrow;
     }
   }
@@ -231,38 +231,38 @@ class DefaultData {
       final savedVersion = LocalConfig.versionCode;
 
       if (savedVersion < currentVersion) {
-        AppLog().put('检测到版本升级: $savedVersion -> $currentVersion');
+        print('检测到版本升级: $savedVersion -> $currentVersion');
 
         // 更新 HTTP TTS
         if (LocalConfig.needUpHttpTTS) {
-          AppLog().put('更新默认 HTTP TTS...');
+          print('更新默认 HTTP TTS...');
           await importDefaultHttpTts();
         }
 
         // 更新 TXT 目录规则
         if (LocalConfig.needUpTxtTocRule) {
-          AppLog().put('更新默认 TXT 目录规则...');
+          print('更新默认 TXT 目录规则...');
           await importDefaultTocRules();
         }
 
         // 更新 RSS 源
         if (LocalConfig.needUpRssSources) {
-          AppLog().put('更新默认 RSS 源...');
+          print('更新默认 RSS 源...');
           await importDefaultRssSources();
         }
 
         // 更新词典规则
         if (LocalConfig.needUpDictRule) {
-          AppLog().put('更新默认词典规则...');
+          print('更新默认词典规则...');
           await importDefaultDictRules();
         }
 
         // 更新版本号
         LocalConfig.versionCode = currentVersion;
-        AppLog().put('版本升级完成');
+        print('版本升级完成');
       }
     } catch (e) {
-      AppLog().put('DefaultData.upVersion 错误: $e');
+      print('DefaultData.upVersion 错误: $e');
     }
   }
 
@@ -282,9 +282,9 @@ class DefaultData {
         await appDb.httpTTSDao.insert(item);
       }
 
-      AppLog().put('已导入 ${data.length} 条默认 HTTP TTS');
+      print('已导入 ${data.length} 条默认 HTTP TTS');
     } catch (e) {
-      AppLog().put('导入默认 HTTP TTS 失败: $e');
+      print('导入默认 HTTP TTS 失败: $e');
     }
   }
 
@@ -302,9 +302,9 @@ class DefaultData {
         await appDb.txtTocRuleDao.insert(item);
       }
 
-      AppLog().put('已导入 ${data.length} 条默认 TXT 目录规则');
+      print('已导入 ${data.length} 条默认 TXT 目录规则');
     } catch (e) {
-      AppLog().put('导入默认 TXT 目录规则失败: $e');
+      print('导入默认 TXT 目录规则失败: $e');
     }
   }
 
@@ -322,9 +322,9 @@ class DefaultData {
         await appDb.rssSourceDao.insert(item);
       }
 
-      AppLog().put('已导入 ${data.length} 条默认 RSS 源');
+      print('已导入 ${data.length} 条默认 RSS 源');
     } catch (e) {
-      AppLog().put('导入默认 RSS 源失败: $e');
+      print('导入默认 RSS 源失败: $e');
     }
   }
 
@@ -339,9 +339,9 @@ class DefaultData {
         await appDb.dictRuleDao.insert(item);
       }
 
-      AppLog().put('已导入 ${data.length} 条默认词典规则');
+      print('已导入 ${data.length} 条默认词典规则');
     } catch (e) {
-      AppLog().put('导入默认词典规则失败: $e');
+      print('导入默认词典规则失败: $e');
     }
   }
 }

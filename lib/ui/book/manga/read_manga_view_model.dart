@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
-import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
 import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
@@ -70,7 +69,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
       final book = await _bookDao.getByUrl(bookUrl);
       if (book == null) {
         state = state.copyWith(isLoading: false, error: '书籍不存在');
-        AppLog().put('未找到漫画书籍\nbookUrl:$bookUrl');
+        print('未找到漫画书籍\nbookUrl:$bookUrl');
         return;
       }
 
@@ -78,7 +77,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
       await _initManga(book, inBookshelf: inBookshelf);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '初始化失败: $e');
-      AppLog().put('初始化数据失败\n${e.toString()}', error: e);
+      print('初始化数据失败\n${e.toString()}');
     }
   }
 
@@ -186,10 +185,10 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
       // 更新状态
       state = state.copyWith(chapters: chapterList);
 
-      AppLog().put('加载章节列表成功: ${chapterList.length} 章');
+      print('加载章节列表成功: ${chapterList.length} 章');
       return true;
     } catch (e) {
-      AppLog().put('加载章节出错', error: e);
+      print('加载章节出错');
       return false;
     }
   }
@@ -204,10 +203,10 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
       // 调用 WebBook.getBookInfoAwait（对应原项目 Line 148）
       await WebBook.getBookInfoAwait(bookSource, book, canReName: false);
 
-      AppLog().put('加载详情页成功');
+      print('加载详情页成功');
       return true;
     } catch (e) {
-      AppLog().put('详情页出错: ${e.toString()}', error: e);
+      print('详情页出错: ${e.toString()}');
       return false;
     }
   }
@@ -218,7 +217,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
     if (!AppConfig().autoChangeSource) return;
 
     try {
-      AppLog().put('开始自动换源: $name - $author');
+      print('开始自动换源: $name - $author');
 
       // 1. 获取所有启用的书源（对应原项目 Line 163）
       final sources = await appDb.bookSourceDao.allTextEnabledPart;
@@ -226,7 +225,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
         throw Exception('没有启用的书源');
       }
 
-      AppLog().put('找到 ${sources.length} 个启用的书源');
+      print('找到 ${sources.length} 个启用的书源');
 
       // 2. 并发搜索书籍（对应原项目 Line 164-191）
       // 使用简单的循环代替 Flow + mapParallelSafe
@@ -237,12 +236,12 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
           );
           if (source == null) continue;
 
-          AppLog().put('测试书源: ${source.bookSourceName}');
+          print('测试书源: ${source.bookSourceName}');
 
           // 2.1 精确搜索书籍（对应原项目 Line 174）
           final book = await WebBook.preciseSearchAwait(source, name, author);
           if (book == null) {
-            AppLog().put('书源 ${source.bookSourceName} 搜索失败');
+            print('书源 ${source.bookSourceName} 搜索失败');
             continue;
           }
 
@@ -254,7 +253,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
           // 2.3 获取章节列表（对应原项目 Line 178）
           final toc = await WebBook.getChapterListAwait(source, book);
           if (toc.isEmpty) {
-            AppLog().put('书源 ${source.bookSourceName} 章节列表为空');
+            print('书源 ${source.bookSourceName} 章节列表为空');
             continue;
           }
 
@@ -273,16 +272,16 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
           );
 
           if (content.isEmpty) {
-            AppLog().put('书源 ${source.bookSourceName} 内容为空');
+            print('书源 ${source.bookSourceName} 内容为空');
             continue;
           }
 
           // 3. 换源成功，调用 changeTo（对应原项目 Line 192-193）
-          AppLog().put('自动换源成功: ${source.bookSourceName}');
+          print('自动换源成功: ${source.bookSourceName}');
           await changeTo(book, toc);
           return; // 找到第一个成功的书源就返回
         } catch (e) {
-          AppLog().put('书源测试失败: $e');
+          print('书源测试失败: $e');
           continue;
         }
       }
@@ -290,7 +289,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
       // 4. 没有找到合适的书源（对应原项目 Line 194-195）
       throw Exception('没有合适书源');
     } catch (e) {
-      AppLog().put('自动换源失败\n${e.toString()}', error: e);
+      print('自动换源失败\n${e.toString()}');
       rethrow;
     }
   }
@@ -298,7 +297,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
   /// 换源（对应原项目 changeTo Line 238-254）
   Future<void> changeTo(Book book, List<BookChapter> toc) async {
     try {
-      AppLog().put('开始换源: ${book.name}');
+      print('开始换源: ${book.name}');
 
       // 1. 迁移书籍数据（对应原项目 Line 239）
       final oldBook = state.book;
@@ -332,9 +331,9 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
       final mangaNotifier = ReadMangaNotifier();
       await mangaNotifier.loadContent(book.durChapterIndex);
 
-      AppLog().put('换源成功');
+      print('换源成功');
     } catch (e) {
-      AppLog().put('换源失败\n$e', error: e);
+      print('换源失败\n$e');
       rethrow;
     }
   }
@@ -364,9 +363,9 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
       // 2. 加载内容
       await mangaNotifier.loadContent(state.durChapterIndex);
 
-      AppLog().put('保存进度并加载内容成功');
+      print('保存进度并加载内容成功');
     } catch (e) {
-      AppLog().put('保存进度并加载内容失败', error: e);
+      print('保存进度并加载内容失败');
     }
   }
 
@@ -378,7 +377,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
         await book.delete();
         state = state.copyWith(book: null, chapters: []);
       } catch (e) {
-        AppLog().put('从书架移除失败', error: e);
+        print('从书架移除失败');
       }
     }
   }
@@ -401,7 +400,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
           );
         }
       } catch (e) {
-        AppLog().put('刷新章节内容失败', error: e);
+        print('刷新章节内容失败');
       }
     }
   }
@@ -412,11 +411,11 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
       final file = File(book.bookUrl);
       final exists = await file.exists();
       if (!exists) {
-        AppLog().put('本地书籍文件不存在: ${book.bookUrl}');
+        print('本地书籍文件不存在: ${book.bookUrl}');
       }
       return exists;
     } catch (e) {
-      AppLog().put('检查本地书籍文件失败', error: e);
+      print('检查本地书籍文件失败');
       return false;
     }
   }
@@ -424,13 +423,13 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
   /// 显示加载动画（对应原项目 Callback.showLoading Line 418-422）
   void showLoading() {
     state = state.copyWith(isContentLoading: true);
-    AppLog().put('ReadMangaViewModel: 显示加载动画');
+    print('ReadMangaViewModel: 显示加载动画');
   }
 
   /// 隐藏加载动画并刷新内容（对应原项目 Callback.upContent Line 254-290）
   void upContent() {
     state = state.copyWith(isContentLoading: false);
-    AppLog().put('ReadMangaViewModel: 更新内容');
+    print('ReadMangaViewModel: 更新内容');
   }
 }
 

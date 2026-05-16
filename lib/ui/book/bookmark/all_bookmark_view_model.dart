@@ -47,7 +47,7 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
       state = state.copyWith(bookmarks: bookmarks, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载书签失败: $e');
-      AppLog().put('AllBookmark: 加载书签失败', error: e);
+      print('AllBookmark: 加载书签失败');
     }
   }
 
@@ -62,7 +62,7 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
           .toList();
       state = state.copyWith(bookmarks: newBookmarks);
     } catch (e) {
-      AppLog().put('AllBookmark: 删除书签失败', error: e);
+      print('AllBookmark: 删除书签失败');
     }
   }
 
@@ -77,7 +77,7 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
       }).toList();
       state = state.copyWith(bookmarks: newBookmarks);
     } catch (e) {
-      AppLog().put('AllBookmark: 更新书签失败', error: e);
+      print('AllBookmark: 更新书签失败');
       rethrow;
     }
   }
@@ -100,9 +100,9 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
       final file = File(filePath);
       await file.writeAsString(jsonString);
 
-      AppLog().put('书签导出成功: $filePath');
+      print('书签导出成功: $filePath');
     } catch (e) {
-      AppLog().put('AllBookmark: 导出书签失败', error: e);
+      print('AllBookmark: 导出书签失败');
       rethrow;
     }
   }
@@ -145,9 +145,9 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
       final file = File(filePath);
       await file.writeAsString(buffer.toString());
 
-      AppLog().put('书签导出成功: $filePath');
+      print('书签导出成功: $filePath');
     } catch (e) {
-      AppLog().put('AllBookmark: 导出书签失败', error: e);
+      print('AllBookmark: 导出书签失败');
       rethrow;
     }
   }

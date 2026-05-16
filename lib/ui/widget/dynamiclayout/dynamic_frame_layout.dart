@@ -116,21 +116,6 @@ class _DynamicFrameLayoutState extends State<DynamicFrameLayout>
     _dispatchVisibilityChanged(ViewVisibility.contentView);
   }
 
-  /// 设置可见性变化监听器（对齐原项目 Line 133-135）
-  void setOnVisibilityChangeListener(OnVisibilityChangeListener listener) {
-    // TODO: Flutter 中通常通过 widget 参数传递，这里保留 API 兼容性
-  }
-
-  /// 设置错误动作（对齐原项目 Line 137-139）
-  void setErrorAction(DynamicAction action) {
-    // TODO: Flutter 中通常通过 widget 参数传递，这里保留 API 兼容性
-  }
-
-  /// 设置空状态动作（对齐原项目 Line 141-143）
-  void setEmptyAction(DynamicAction action) {
-    // TODO: Flutter 中通常通过 widget 参数传递，这里保留 API 兼容性
-  }
-
   /// 分发可见性变化事件（对齐原项目 Line 174-176）
   void _dispatchVisibilityChanged(ViewVisibility visibility) {
     widget.onVisibilityChangeListener?.onVisibilityChanged(visibility);
