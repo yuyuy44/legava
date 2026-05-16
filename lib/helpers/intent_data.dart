@@ -48,7 +48,7 @@ class GlobalDataStore {
   String put(String key, dynamic data) {
     if (data != null) {
       _dataStore[key] = data;
-      print('$TAG: 存储数据 [key=$key);
+      print('$TAG: 存储数据 [key=$key]');
     } else {
       print('$TAG: 尝试存储 null 数据 [key=$key]，已忽略');
     }
