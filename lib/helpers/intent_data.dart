@@ -14,8 +14,6 @@
 /// - Flutter: 页面路由大数据传递
 library;
 
-import '../constants/app_log.dart';
-
 /// 全局数据存储器（单例）
 ///
 /// 对应原项目: object IntentData
@@ -71,7 +69,7 @@ class GlobalDataStore {
 
     if (data != null) {
       _dataStore[key] = data;
-      print('$TAG: 存储数据 [key=$key);
+      print('$TAG: 存储数据 [key=$key]');
     } else {
       print('$TAG: 尝试存储 null 数据 [key=$key]，已忽略');
     }
@@ -103,7 +101,7 @@ class GlobalDataStore {
     if (data != null) {
       // 读取后自动删除（对齐原项目 bigData.remove(key)）
       _dataStore.remove(key);
-      print('$TAG: 获取并删除数据 [key=$key);
+      print('$TAG: 获取并删除数据 [key=$key]');
 
       // 类型检查
       if (data is T) {
@@ -137,7 +135,7 @@ class GlobalDataStore {
     final data = _dataStore[key];
 
     if (data != null) {
-      print('$TAG: 查看数据（不删除）[key=$key);
+      print('$TAG: 查看数据（不删除）[key=$key]');
 
       if (data is T) {
         return data;
