@@ -141,10 +141,7 @@ class BookGroupDao {
       ],
     );
 
-    return List.generate(
-      maps.length,
-      (i) => BookGroup.fromJson(maps[i]),
-    );
+    return List.generate(maps.length, (i) => BookGroup.fromJson(maps[i]));
   }
 
   /// 获取可选的分组（groupId >= 0）
