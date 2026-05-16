@@ -293,4 +293,7 @@ class BookGroupDao {
     }
     return id;
   }
+
+  /// watchShow 别名（对应原项目 watchShow）
+  Stream<List<BookGroup>> watchShow() => flowShow();
 }
