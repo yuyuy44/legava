@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart'; // ChangeNotifier
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/book_source_part.dart'; // BookSourcePart
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/ui/localization_config.dart'; // AppStrings
 
 /// 搜索范围 - 对应原 Android 项目的 SearchScope.kt
 class SearchScope extends ChangeNotifier {
@@ -51,20 +50,6 @@ class SearchScope extends ChangeNotifier {
   /// 是否为书源类型（包含 ::）
   bool isSource() {
     return _scope.contains('::');
-  }
-
-  /// 显示名称（对应原项目 display Line 56-65）
-  /// 
-  /// 注意：此方法返回原始字符串，翻译应在 Widget 层进行
-  /// 例如：Text(scope.isEmpty ? 'all_source'.getString(context) : scope.display)
-  String get display {
-    if (_scope.contains('::')) {
-      return _scope.substringBefore('::');
-    }
-    if (_scope.isEmpty) {
-      return ''; // 返回空字符串，由 Widget 层决定显示什么
-    }
-    return _scope;
   }
 
   /// 显示名称列表（对应原项目 displayNames Line 70-81）

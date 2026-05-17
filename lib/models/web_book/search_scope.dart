@@ -8,7 +8,7 @@ import '../../data/entities/book_source_part.dart';
 import '../../data/app_database.dart'; // appDb
 import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../utils/string_extensions.dart'; // splitNotBlank
-import '../../ui/localization_config.dart'; // AppStrings
+// AppStrings
 
 /// 搜索范围类
 class SearchScope {
@@ -64,20 +64,6 @@ class SearchScope {
   /// 是否为单个书源
   bool isSource() {
     return _scope.contains('::');
-  }
-
-  /// 显示名称（用于 UI 展示）
-  /// 
-  /// 注意：此方法返回原始字符串，翻译应在 Widget 层进行
-  /// 例如：Text(scope.isEmpty ? 'all_source'.getString(context) : scope.display)
-  String get display {
-    if (_scope.contains('::')) {
-      return _scope.substringBefore('::');
-    }
-    if (_scope.isEmpty) {
-      return ''; // 返回空字符串，由 Widget 层决定显示什么
-    }
-    return _scope;
   }
 
   /// 显示名称列表

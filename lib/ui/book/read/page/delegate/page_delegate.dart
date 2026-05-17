@@ -154,7 +154,7 @@ abstract class PageDelegate {
   }
 
   /// 判断是否有上一页（对应原项目 Line 160-169）
-  /// 
+  ///
   /// 注意：移除了 SnackBar 显示逻辑，由调用处（Widget 层）负责显示提示
   bool hasPrev() {
     // 对应原项目 Line 161: readView.pageFactory.hasPrev()
@@ -162,7 +162,7 @@ abstract class PageDelegate {
   }
 
   /// 判断是否有下一页（对应原项目 Line 174-184）
-  /// 
+  ///
   /// 注意：移除了 SnackBar 显示逻辑，由调用处（Widget 层）负责显示提示
   bool hasNext() {
     // 对应原项目 Line 175: readView.pageFactory.hasNext()

@@ -8,7 +8,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // getString 扩展方法
-// AppStrings
 
 /// 加载更多状态枚举
 enum LoadMoreState {
