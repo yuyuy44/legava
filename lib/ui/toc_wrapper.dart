@@ -1,12 +1,19 @@
 /// 目录页包装器 - 使用 Riverpod 加载 Book 对象
 ///
-/// TODO: 完整实现需要集成章节列表和跳转逻辑
+/// 对应原项目：TocActivity.kt
+///
+/// 功能：
+/// - 根据 bookUrl 加载 Book 对象
+/// - 显示加载状态和错误处理
+/// - 集成 TocScreen 显示目录页
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import '../models/read_book.dart'; // ReadBook Model
 import '../data/entities/book.dart'; // Book
+import 'book/toc/toc_activity.dart'; // TocScreen
 
 /// 目录页包装器
 class TocWrapper extends ConsumerStatefulWidget {
@@ -82,25 +89,10 @@ class _TocWrapperState extends ConsumerState<TocWrapper> {
       );
     }
 
-    // 显示目录页（TODO: 集成真实的 TocActivity）
+    // 显示目录页（集成 TocScreen）
     if (_book != null) {
-      return Scaffold(
-        appBar: AppBar(title: Text('${_book!.name} - 目录')),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.list, size: 64),
-              const SizedBox(height: 16),
-              Text('书籍: ${_book!.name}'),
-              const SizedBox(height: 8),
-              Text('作者: ${_book!.author}'),
-              const SizedBox(height: 16),
-              const Text('TODO: 集成 TocActivity 和章节列表'),
-            ],
-          ),
-        ),
-      );
+      AppLog().put('TocWrapper: 加载书籍成功: ${_book!.name}');
+      return TocScreen(bookUrl: widget.bookUrl);
     }
 
     // 默认状态
