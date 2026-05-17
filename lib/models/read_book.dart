@@ -673,7 +673,8 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       newChapterIndex = simulatedChapterSize - 1;
     }
 
-    // TODO: 调用 callBack?.upMenuView()（Flutter 中使用 Riverpod，无需回调）
+    // 通知 UI 更新菜单视图（对应原项目 Line 974: callBack?.upMenuView()）
+    eventBus.emit(event_bus.EventBus.updateReadActionBar);
 
     // 如果没有正在阅读，清除文本章节；否则加载内容（对应原项目 Line 975-979）
     // Flutter 中始终加载内容，因为使用 Riverpod 管理状态
