@@ -8,7 +8,7 @@ import 'dart:io';
 import '../../data/entities/search_book.dart'; // SearchBook
 import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../models/web_book/search_model.dart'; // SearchModel, SearchModelNotifier
-import '../../models/web_book/search_scope.dart'; // SearchScope
+import '../../ui/book/search/search_scope.dart'; // SearchScope
 
 class BookSearchWebSocket {
   final WebSocket webSocket;
