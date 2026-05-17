@@ -365,7 +365,7 @@ class _LegadoAppState extends State<LegadoApp> {
     // 当调用 translate() 切换语言时，会触发此回调
     // 必须调用 setState() 重建 Widget 树，才能看到新的翻译
     localization.onTranslatedLanguage = _onTranslatedLanguage;
-    
+
     // 初始化 flutter_localization（配置 JSON 资源路径）
     AppLocalizationsConfig.init(
       defaultLocale: const Locale('zh'), // 默认使用简体中文
