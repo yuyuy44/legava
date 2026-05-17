@@ -37,12 +37,14 @@ class ReaderInfoBarView extends StatefulWidget {
 }
 
 class _ReaderInfoBarViewState extends State<ReaderInfoBarView> {
+  late String _label; // 可变状态，对应原项目 Line 65: private var text: String = ""
   late String _timeText;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
+    _label = widget.label; // 初始化 label
     _timeText = _formatTime(DateTime.now());
     // 使用 Timer 每分钟更新时间（对齐原项目 Line 130-143）
     // Flutter 中使用 Timer 替代 Android 的 BroadcastReceiver
@@ -65,7 +67,7 @@ class _ReaderInfoBarViewState extends State<ReaderInfoBarView> {
   Widget build(BuildContext context) {
     return CustomPaint(
       painter: _InfoBarPainter(
-        label: widget.label,
+        label: _label, // 使用可变状态 _label，而非 widget.label
         timeText: _timeText,
         alignment: widget.textInfoAlignment,
         colorText: Theme.of(
@@ -90,9 +92,12 @@ class _ReaderInfoBarViewState extends State<ReaderInfoBarView> {
 
   /// 更新标签文本（对齐原项目 Line 145-149）
   void update(String label) {
-    // 在 Flutter 中，需要通过父组件传递新的 label
-    // 此方法保留用于 API 兼容性，实际使用时应通过 setState 更新 widget.label
-    // TODO: 如果需要动态更新，应将 label 改为可变状态
+    if (!mounted) return;
+    setState(() {
+      _label = label; // 对应原项目 Line 146: text = label
+    });
+    // Flutter 中 setState 会自动触发重绘，无需手动调用 invalidate()
+    // 对应原项目 Line 147-148: updateTextSize() 和 invalidate()
   }
 }
 
