@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../entities/page_direction.dart';
 import '../read_view_state_interface.dart';
-import 'package:legado_flutter/ui/localization_config.dart'; // AppStrings
+// AppStrings
 
 /// 翻页代理抽象类 - 对应原 Android 项目的 PageDelegate.kt
 abstract class PageDelegate {

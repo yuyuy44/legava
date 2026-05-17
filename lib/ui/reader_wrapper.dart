@@ -1,12 +1,19 @@
 /// 阅读器包装器 - 使用 Riverpod 加载 Book 对象
 ///
-/// TODO: 完整实现需要集成 ReadBook Model 和章节加载逻辑
+/// 对应原项目：ReadBookActivity.kt
+///
+/// 功能：
+/// - 根据 bookUrl 加载 Book 对象
+/// - 显示加载状态和错误处理
+/// - 集成 TextReaderActivity 显示阅读器
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import '../models/read_book.dart'; // ReadBook Model
 import '../data/entities/book.dart'; // Book
+import 'book/read/read_activity.dart'; // TextReaderActivity
 
 /// 阅读器包装器
 class ReaderWrapper extends ConsumerStatefulWidget {
@@ -82,24 +89,12 @@ class _ReaderWrapperState extends ConsumerState<ReaderWrapper> {
       );
     }
 
-    // 显示阅读器（TODO: 集成真实的 TextReaderActivity）
+    // 显示阅读器（集成 TextReaderActivity）
     if (_book != null) {
-      return Scaffold(
-        appBar: AppBar(title: Text(_book!.name)),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.menu_book, size: 64),
-              const SizedBox(height: 16),
-              Text('书籍: ${_book!.name}'),
-              const SizedBox(height: 8),
-              Text('作者: ${_book!.author}'),
-              const SizedBox(height: 16),
-              const Text('TODO: 集成 TextReaderActivity'),
-            ],
-          ),
-        ),
+      AppLog().put('ReaderWrapper: 加载书籍成功: ${_book!.name}');
+      return TextReaderActivity(
+        book: _book!,
+        initialChapterIndex: _book!.durChapterIndex,
       );
     }
 
