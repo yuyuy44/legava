@@ -7,7 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/i18n/i18n_extension.dart'; // I18n
+import 'package:flutter_localization/flutter_localization.dart'; // getString 扩展方法
 // AppStrings
 
 /// 加载更多状态枚举
@@ -97,7 +97,7 @@ class _LoadMoreViewState extends State<LoadMoreView> {
       case LoadMoreState.noMore:
         // 无更多（对齐原项目 Line 63-73）
         return Text(
-          widget.noMoreText ?? context.i18n('bottom_line'),
+          widget.noMoreText ?? 'bottom_line'.getString(context),
           style: TextStyle(
             color:
                 widget.textColor ??
@@ -108,7 +108,7 @@ class _LoadMoreViewState extends State<LoadMoreView> {
       case LoadMoreState.error:
         // 错误（对齐原项目 Line 75-82）
         return Text(
-          widget.errorText ?? '${context.i18n('error_load_msg')}点击查看详情',
+          widget.errorText ?? '${'error_load_msg'.getString(context)}点击查看详情',
           style: TextStyle(
             color:
                 widget.textColor ??
@@ -122,7 +122,7 @@ class _LoadMoreViewState extends State<LoadMoreView> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(context.i18n('error')),
+        title: Text('error'.getString(context)),
         content: Text(widget.errorMsg ?? ''),
         actions: [
           TextButton(
@@ -130,7 +130,7 @@ class _LoadMoreViewState extends State<LoadMoreView> {
               Navigator.of(context).pop();
               widget.onTap?.call(); // 重试
             },
-            child: Text(context.i18n('retry')),
+            child: Text('retry'.getString(context)),
           ),
         ],
       ),

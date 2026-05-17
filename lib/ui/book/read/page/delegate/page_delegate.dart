@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/i18n/i18n_extension.dart';
 import '../entities/page_direction.dart';
 import '../read_view_state_interface.dart';
 import 'package:legado_flutter/ui/localization_config.dart'; // AppStrings
@@ -160,7 +159,8 @@ abstract class PageDelegate {
     final hasPrev = readView.pageFactory.hasPrev();
     if (!hasPrev) {
       // 对应原项目 Line 163-166: 显示 Snackbar
-      readView.showSnackBar(getI18n('no_prev_page'));
+      // TODO: 在非 Widget 环境中无法获取翻译，暂时使用硬编码文本
+      readView.showSnackBar('没有上一页');
     }
     return hasPrev;
   }
@@ -176,7 +176,8 @@ abstract class PageDelegate {
       // 实际使用时，ReadView 应该在检测到 hasNext() 返回 false 时调用 callBack.autoPageStop()
 
       // 对应原项目 Line 178-181: 显示 Snackbar
-      readView.showSnackBar(getI18n('no_next_page'));
+      // TODO: 在非 Widget 环境中无法获取翻译，暂时使用硬编码文本
+      readView.showSnackBar('没有下一页');
     }
     return hasNext;
   }

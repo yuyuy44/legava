@@ -4,7 +4,6 @@
 library;
 
 import 'package:flutter/foundation.dart'; // ValueNotifier
-import 'package:legado_flutter/i18n/i18n_extension.dart';
 import '../../data/entities/book_source_part.dart';
 import '../../data/app_database.dart'; // appDb
 import '../../helpers/config/app_config.dart'; // AppConfig
@@ -73,7 +72,7 @@ class SearchScope {
       return _scope.substringBefore('::');
     }
     if (_scope.isEmpty) {
-      return getI18n('all_source'); // 对应原项目 R.string.all_source
+      return 'all_source'; // TODO: 在非 Widget 环境中无法获取翻译，暂时返回 key
     }
     return _scope;
   }

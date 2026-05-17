@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart'; // ChangeNotifier
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/book_source_part.dart'; // BookSourcePart
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/i18n/i18n_extension.dart';
 import 'package:legado_flutter/ui/localization_config.dart'; // AppStrings
 
 /// 搜索范围 - 对应原 Android 项目的 SearchScope.kt
@@ -60,7 +59,7 @@ class SearchScope extends ChangeNotifier {
       return _scope.substringBefore('::');
     }
     if (_scope.isEmpty) {
-      return getI18n('all_source');
+      return 'all_source'; // TODO: 在非 Widget 环境中无法获取翻译，暂时返回 key
     }
     return _scope;
   }
