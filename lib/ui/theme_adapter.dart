@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../helpers/config/app_config.dart'; // AppConfig
 import '../helpers/config/theme_config.dart';
 
 /// 主题适配器
@@ -73,15 +74,25 @@ class ThemeAdapter {
     );
   }
 
-  /// 获取主题模式（对应原项目的 themeMode）
+  /// 获取主题模式（对应原项目 AppConfig.themeMode Line 39 + isNightTheme Line 100-115）
   ///
   /// 返回值：
-  /// - ThemeMode.light: 亮色模式
-  /// - ThemeMode.dark: 暗色模式
-  /// - ThemeMode.system: 跟随系统
+  /// - ThemeMode.light: 浅色模式（"1"）或墨水屏（"3"）
+  /// - ThemeMode.dark: 深色模式（"2"）
+  /// - ThemeMode.system: 跟随系统（"0"）
   static ThemeMode get themeMode {
-    // TODO: 根据 ThemeConfig.themeMode 返回对应的 ThemeMode
-    // 当前 ThemeConfig 可能没有 themeMode 字段，需要检查
-    return ThemeMode.system;
+    final mode = AppConfig.instance.themeMode;
+    switch (mode) {
+      case '0':
+        return ThemeMode.system; // 跟随系统
+      case '1':
+        return ThemeMode.light; // 浅色模式
+      case '2':
+        return ThemeMode.dark; // 深色模式
+      case '3':
+        return ThemeMode.light; // 墨水屏（使用浅色背景）
+      default:
+        return ThemeMode.system; // 默认跟随系统
+    }
   }
 }
