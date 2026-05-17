@@ -67,12 +67,15 @@ class SearchScope {
   }
 
   /// 显示名称（用于 UI 展示）
+  /// 
+  /// 注意：此方法返回原始字符串，翻译应在 Widget 层进行
+  /// 例如：Text(scope.isEmpty ? 'all_source'.getString(context) : scope.display)
   String get display {
     if (_scope.contains('::')) {
       return _scope.substringBefore('::');
     }
     if (_scope.isEmpty) {
-      return 'all_source'; // TODO: 在非 Widget 环境中无法获取翻译，暂时返回 key
+      return ''; // 返回空字符串，由 Widget 层决定显示什么
     }
     return _scope;
   }

@@ -154,18 +154,16 @@ abstract class PageDelegate {
   }
 
   /// 判断是否有上一页（对应原项目 Line 160-169）
+  /// 
+  /// 注意：移除了 SnackBar 显示逻辑，由调用处（Widget 层）负责显示提示
   bool hasPrev() {
     // 对应原项目 Line 161: readView.pageFactory.hasPrev()
-    final hasPrev = readView.pageFactory.hasPrev();
-    if (!hasPrev) {
-      // 对应原项目 Line 163-166: 显示 Snackbar
-      // TODO: 在非 Widget 环境中无法获取翻译，暂时使用硬编码文本
-      readView.showSnackBar('没有上一页');
-    }
-    return hasPrev;
+    return readView.pageFactory.hasPrev();
   }
 
   /// 判断是否有下一页（对应原项目 Line 174-184）
+  /// 
+  /// 注意：移除了 SnackBar 显示逻辑，由调用处（Widget 层）负责显示提示
   bool hasNext() {
     // 对应原项目 Line 175: readView.pageFactory.hasNext()
     final hasNext = readView.pageFactory.hasNext();
@@ -174,10 +172,6 @@ abstract class PageDelegate {
       // 注意：callBack 由外部传入，需要确保已实现 autoPageStop()
       // 这里无法直接调用，因为 PageDelegate 没有访问 callBack 的途径
       // 实际使用时，ReadView 应该在检测到 hasNext() 返回 false 时调用 callBack.autoPageStop()
-
-      // 对应原项目 Line 178-181: 显示 Snackbar
-      // TODO: 在非 Widget 环境中无法获取翻译，暂时使用硬编码文本
-      readView.showSnackBar('没有下一页');
     }
     return hasNext;
   }
