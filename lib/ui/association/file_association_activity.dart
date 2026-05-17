@@ -12,11 +12,19 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:legado_flutter/ui/association/import_book_source_dialog.dart';
+import 'package:legado_flutter/ui/association/import_dict_rule_dialog.dart';
+import 'package:legado_flutter/ui/association/import_http_tts_dialog.dart';
+import 'package:legado_flutter/ui/association/import_replace_rule_dialog.dart';
+import 'package:legado_flutter/ui/association/import_rss_source_dialog.dart';
+import 'package:legado_flutter/ui/association/import_theme_dialog.dart';
+import 'package:legado_flutter/ui/association/import_txt_toc_rule_dialog.dart';
+import 'package:legado_flutter/ui/association/on_line_import_activity.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../constants/prefer_key.dart';
 import '../../helpers/config/app_config.dart';
 import '../../models/local_book/local_book.dart';
-import 'association.dart';
+import 'file_association_view_model.dart';
 
 /// 文件关联 Screen
 class FileAssociationActivity extends ConsumerStatefulWidget {
