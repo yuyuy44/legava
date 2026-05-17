@@ -23,6 +23,7 @@ import '../../data/entities/book_chapter.dart';
 import '../../data/entities/http_tts.dart';
 import '../../models/analyze_rule/analyze_url.dart';
 import '../../models/web_book/web_book.dart';
+import '../../helpers/http/str_response.dart'; // StrResponse
 import '../../utils/md5_utils.dart';
 import '../../constants/app_pattern.dart';
 
@@ -569,17 +570,24 @@ class HttpReadAloudService {
         );
 
         // 获取响应（下载音频字节数据）
-        final response = await analyzeUrl.getStrResponseAwait();
+        var response = await analyzeUrl.getStrResponseAwait();
 
         // 执行 JS 规则（对应原项目 Line 340-343）
         final checkJs = _httpTts!.loginCheckJs;
         if (checkJs != null && checkJs.isNotEmpty) {
           print('执行登录检查 JS: $checkJs');
           try {
-            // TODO: 实现 JS 执行逻辑（需要集成 js_engine）
             // 使用 AnalyzeUrl 的 evalJS 方法执行 JS
-            // final jsResult = analyzeUrl.evalJS(checkJs, response);
-            print('JS 规则已跳过（待实现 js_engine 集成）');
+            // 对应原项目: response = analyzeUrl.evalJS(checkJs, response) as Response
+            final jsResult = analyzeUrl.evalJS(checkJs, result: response);
+            
+            // 如果 JS 返回 StrResponse，更新 response
+            if (jsResult is StrResponse) {
+              response = jsResult;
+              print('JS 规则执行成功，更新了响应');
+            } else {
+              print('JS 规则执行完成，返回值类型: ${jsResult.runtimeType}');
+            }
           } catch (e) {
             print('JS 执行错误: $e');
             // JS 错误不中断流程，继续处理
