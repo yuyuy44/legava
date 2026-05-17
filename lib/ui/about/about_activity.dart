@@ -663,8 +663,13 @@ class _AboutActivityState extends State<AboutActivity> {
       }
 
       // TODO: Android SAF 支持 - 如果 backupPath 是 URI
-      // 这是 Android Storage Access Framework 的路径格式
-      // Flutter 跨平台方案：仅支持普通文件路径
+      // 这是 Android Storage Access Framework (SAF) 的路径格式
+      // 原项目使用 FileDoc 统一处理普通文件和 SAF URI
+      // Flutter 跨平台限制：
+      //   - Android: 可使用 file_selector 选择目录，但持久访问需要特殊处理
+      //   - iOS: 沙盒限制，只能访问应用内目录
+      //   - Windows/Linux/macOS: 无 SAF 概念，直接访问文件系统
+      // 当前方案：仅支持普通文件路径，拒绝 content:// 和 file:// URI
       if (backupPath.startsWith('content://') ||
           backupPath.startsWith('file://')) {
         AppLog().put('不支持 URI 路径: $backupPath');
@@ -681,7 +686,7 @@ class _AboutActivityState extends State<AboutActivity> {
 
       // 复制堆转储文件
       await _copyHeapDump(backupDir);
-      
+
       AppLog().put('日志已保存到备份目录');
     } catch (e) {
       AppLog().put('保存日志出错\n$e', error: e, toast: true);
@@ -706,7 +711,7 @@ class _AboutActivityState extends State<AboutActivity> {
       }
 
       AppLog().put('开始创建堆转储');
-      
+
       // 触发 GC（对应原项目 System.gc()）
       // Dart 中无法直接调用 GC，但可以创建大量对象后释放以提示 GC
       final dummy = List.filled(1000, 0);
@@ -716,8 +721,13 @@ class _AboutActivityState extends State<AboutActivity> {
       await CrashHandler.doHeapDump(manually: true);
 
       // TODO: Android SAF 支持
-      // 这是 Android Storage Access Framework 的路径格式
-      // Flutter 跨平台方案：仅支持普通文件路径
+      // 这是 Android Storage Access Framework (SAF) 的路径格式
+      // 原项目使用 FileDoc 统一处理普通文件和 SAF URI
+      // Flutter 跨平台限制：
+      //   - Android: 可使用 file_selector 选择目录，但持久访问需要特殊处理
+      //   - iOS: 沙盒限制，只能访问应用内目录
+      //   - Windows/Linux/macOS: 无 SAF 概念，直接访问文件系统
+      // 当前方案：仅支持普通文件路径，拒绝 content:// 和 file:// URI
       if (backupPath.startsWith('content://') ||
           backupPath.startsWith('file://')) {
         AppLog().put('不支持 URI 路径: $backupPath');
