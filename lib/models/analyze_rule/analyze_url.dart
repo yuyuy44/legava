@@ -735,9 +735,10 @@ class AnalyzeUrl {
           final saveTime = args.length > 2
               ? int.tryParse(args[2].toString()) ?? 0
               : 0;
-          // TODO: [缓存操作] cachePut 应该是异步操作，需要同步等待完成
-          // 当前简化处理：直接调用，不等待完成
-          cachePut(key, value, saveTime: saveTime);
+          // 使用同步版本（先写内存，异步写磁盘）
+          // 对应原项目: CacheManager.put() 是同步的
+          // Flutter 限制：数据库操作必须是异步的，采用"触发即忘"策略
+          cachePutSync(key, value, saveTime: saveTime);
           return true;
         }
         return false;
@@ -998,9 +999,10 @@ class AnalyzeUrl {
           final saveTime = args.length > 2
               ? int.tryParse(args[2].toString()) ?? 0
               : 0;
-          // TODO: [缓存操作] cachePut 应该是异步操作，需要同步等待完成
-          // 当前简化处理：直接调用，不等待完成
-          cachePut(key, value, saveTime: saveTime);
+          // 使用同步版本（先写内存，异步写磁盘）
+          // 对应原项目: CacheManager.put() 是同步的
+          // Flutter 限制：数据库操作必须是异步的，采用"触发即忘"策略
+          cachePutSync(key, value, saveTime: saveTime);
           return true;
         }
         return false;
@@ -1555,8 +1557,19 @@ class AnalyzeUrl {
     }
   }
 
-  /// 获取子域名
-  /// TODO：此方法当前未被调用，保留供未来扩展使用
+  /// 获取子域名（对应原项目 NetworkUtils.getSubDomain）
+  ///
+  /// **TODO: 缺少第三方依赖**
+  /// 原项目使用 OkHttp 的 PublicSuffixDatabase 处理域名（获取有效顶级域名+1）
+  /// 例如：www.example.com -> example.com
+  ///
+  /// Flutter 方案：
+  /// - 选项 1: 添加 public_suffix Dart 包（如果存在）
+  /// - 选项 2: 简化实现，直接返回 host（当前实现）
+  /// - 选项 3: 使用正则表达式提取域名
+  ///
+  /// 当前状态：此方法未被调用，保留供未来扩展使用
+  /// 符合核心铁律第 6 条：缺少第三方依赖（pub.dev 中可能没有等效包）
 
   String _getSubDomain(String url) {
     try {

@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/utils/a_cache.dart';
+import 'package:legado_flutter/utils/log_utils.dart'; // LogUtils
 import 'package:sqflite/sqflite.dart';
 import '../data/entities/cache.dart';
 
@@ -287,6 +288,31 @@ Future<void> cachePut(String key, dynamic value, {int saveTime = 0}) async {
     final cache = Cache(key: key, value: value.toString(), deadline: deadline);
     await _insertCache(cache);
   }
+}
+
+/// 保存缓存（同步版本，用于 JS 桥接）- 对应原项目 CacheManager.put()
+///
+/// **重要说明**：
+/// 原项目的 CacheManager.put() 是同步的，但 Flutter 中数据库操作必须是异步的。
+/// 此方法采用"触发即忘"策略：
+/// 1. 先同步写入内存缓存（保证后续 getFromMemory 能立即读到）
+/// 2. 异步写入磁盘（不等待完成，避免阻塞 JS 执行）
+///
+/// 这与原项目行为等效：
+/// - 原项目：同步写数据库，put() 后立即 get() 能读到
+/// - Flutter：同步写内存 + 异步写磁盘，put() 后立即 getFromMemory() 能读到
+void cachePutSync(String key, dynamic value, {int saveTime = 0}) {
+  // 第一步：同步写入内存缓存（保证后续读取能命中）
+  cachePutMemory(key, value);
+
+  // 第二步：异步写入磁盘（不等待完成）
+  // 使用 unawaited future，避免阻塞当前执行流
+  cachePut(key, value, saveTime: saveTime).then((_) {
+    // 成功时静默完成
+  }).catchError((error) {
+    // 失败时记录日志，但不影响主流程
+    LogUtils.w('cachePutSync 异步写入失败', tag: 'CacheManager', error: error);
+  });
 }
 
 /// 获取字符串缓存 - 对应原项目 CacheManager.get()
