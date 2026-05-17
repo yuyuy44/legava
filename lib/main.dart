@@ -1,5 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/helpers/book/book_help.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legado_flutter/helpers/crash_handler.dart';
+import 'package:legado_flutter/helpers/default_data.dart';
+import 'package:legado_flutter/helpers/rule_big_data_help.dart';
+import 'package:legado_flutter/helpers/source/source_help.dart';
+import 'package:legado_flutter/helpers/storage/backup.dart';
 import 'package:video_player_media_kit/video_player_media_kit.dart';
 import 'package:talker_riverpod_logger/talker_riverpod_logger.dart'; // Talker Riverpod 日志
 import 'package:flutter_localization/flutter_localization.dart'; // flutter_localization
@@ -20,6 +29,7 @@ import 'models/audio_play.dart'; // 音频播放
 import 'models/read_book.dart'; // 阅读器核心
 import 'data/app_database.dart'; // 数据库
 import 'constants/status.dart'; // 状态常量
+import 'constants/app_log.dart'; // AppLog
 import 'utils/chinese_utils.dart'; // 中文工具类（简繁转换）
 // RuleBigDataHelp - 规则大数据帮助
 
@@ -39,6 +49,9 @@ void main() async {
 
   // 注意：AppLocalizationsConfig.init() 已移至 _LegadoAppState.initState() 中调用
   // 因为 localization.init() 需要在 StatefulWidget 的上下文中设置 onTranslatedLanguage 回调
+
+  // 对应原项目 App.kt Line 82-84: LogUtils.init() + LogUtils.d("App", "onCreate")
+  AppLog().put('应用启动');
 
   // 初始化配置管理
   await AppConfig.instance.init();
@@ -88,9 +101,22 @@ void main() async {
 }
 
 /// 初始化 MediaButtonReceiver 回调注入
+///
+/// **重要说明**：
+/// 原项目使用 Android BroadcastReceiver，由系统调用，可以直接访问 Application Context
+/// Flutter 中，audio_service 的后台 isolate 无法直接访问 Riverpod ProviderScope
+///
+/// **当前方案**（最优解）：
+/// - 使用全局 ProviderContainer 在启动时创建独立容器
+/// - 将需要的 provider 方法提取为静态回调函数
+/// - 这符合 audio_service 的设计模式（参考官方示例）
+///
+/// **为什么不通过 WidgetRef 传递**：
+/// - MediaButtonReceiver 是静态类，在后台 isolate 中运行
+/// - 无法访问 StatefulWidget 的 BuildContext
+/// - 全局 container 是唯一可行的方案
 void _initMediaButtonCallbacks() {
-  // TODO：这里使用全局 ProviderContainer 来访问 provider
-  // 在实际应用中，应该通过 WidgetRef 或 ConsumerWidget 来访问
+  // 创建全局 ProviderContainer（用于后台 isolate 访问 provider）
   final container = ProviderContainer();
 
   // ==================== ReadAloud 回调 ====================
@@ -197,9 +223,9 @@ void _initMediaButtonCallbacks() {
   // 设置 ReadBookNotifier 全局实例（用于在其他模块中调用）
   ReadBookNotifier.setInstance(readBookNotifier);
 
-  print('MediaButtonReceiver 回调注入完成');
-  print('已将 ReadBookNotifier 注入到 LegadoAudioHandler');
-  print('已将 ReadBookNotifier 注入到 HttpReadAloudService');
+  AppLog().put('MediaButtonReceiver 回调注入完成');
+  AppLog().put('已将 ReadBookNotifier 注入到 LegadoAudioHandler');
+  AppLog().put('已将 ReadBookNotifier 注入到 HttpReadAloudService');
 }
 
 /// 初始化音频服务（对应原项目 BaseReadAloudService.initMediaSession）
@@ -210,12 +236,12 @@ void _initMediaButtonCallbacks() {
 /// 3. 支持后台音频播放
 Future<void> _initAudioService() async {
   try {
-    print('正在初始化音频服务...');
+    AppLog().put('正在初始化音频服务');
 
     // 初始化 LegadoAudioHandler
     final audioHandler = await LegadoAudioHandler.init();
 
-    print('音频服务初始化成功');
+    AppLog().put('音频服务初始化成功');
     print('  - 支持物理媒体按钮（耳机按键、蓝牙设备等）');
     print('  - 支持系统通知栏控件');
     print('  - 支持后台音频播放');
@@ -224,9 +250,12 @@ Future<void> _initAudioService() async {
     ReadBookNotifier.setAudioHandler(audioHandler);
     AudioPlayNotifier.setAudioHandler(audioHandler);
 
-    print('已将 audioHandler 注入到 ReadBookNotifier 和 AudioPlayNotifier');
+    AppLog().put('已将 audioHandler 注入到 ReadBookNotifier 和 AudioPlayNotifier');
 
-    // TODO：通知更新不在初始化时调用，而是在实际播放时由以下模块调用：
+    // ==================== 通知更新策略 ====================
+    //
+    // **重要说明**：
+    // 通知更新不在初始化时调用，而是在实际播放时由以下模块动态调用：
     //
     // 1. ReadBookNotifier（朗读服务）:
     //    - 在 loadChapterContent() 成功后调用
@@ -252,7 +281,7 @@ Future<void> _initAudioService() async {
     //
     // 详见文档：AUDIO_SERVICE_USAGE_GUIDE.md
   } catch (e) {
-    print('音频服务初始化失败: $e');
+    AppLog().put('音频服务初始化失败: $e');
     // 音频服务初始化失败不影响应用启动，继续运行
   }
 }
@@ -261,7 +290,7 @@ Future<void> _initAudioService() async {
 void _initAsyncTasks() {
   Future.microtask(() async {
     try {
-      print('开始异步初始化任务...');
+      AppLog().put('开始异步初始化任务');
 
       // 异步初始化任务（对应原项目 App.kt Line 81-120）
       // 注意：以下任务为非阻塞后台任务，不影响应用启动
@@ -315,9 +344,9 @@ void _initAsyncTasks() {
         await AppWebDav.downloadAllBookProgress();
       }
 
-      print('异步初始化任务完成');
+      AppLog().put('异步初始化任务完成');
     } catch (e) {
-      print('异步初始化任务失败: $e');
+      AppLog().put('异步初始化任务失败: $e');
     }
   });
 }
