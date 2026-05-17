@@ -50,9 +50,11 @@ class AppLocalizationsConfig {
   /// 获取默认语言
   static Locale get defaultLocale => const Locale('en');
 
-  /// 初始化 flutter_localization
+  /// 初始化 flutter_localization（必须在 StatefulWidget 的 initState 中调用）
   ///
   /// [defaultLocale] 默认语言
+  ///
+  /// 注意：此方法会立即配置语言源，JSON 资源会按需加载
   static void init({Locale defaultLocale = const Locale('en')}) {
     final localization = FlutterLocalization.instance;
 

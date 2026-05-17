@@ -37,8 +37,8 @@ void main() async {
     windows: true,
   );
 
-  // 初始化国际化配置
-  AppLocalizationsConfig.init();
+  // 注意：AppLocalizationsConfig.init() 已移至 _LegadoAppState.initState() 中调用
+  // 因为 localization.init() 需要在 StatefulWidget 的上下文中设置 onTranslatedLanguage 回调
 
   // 初始化配置管理
   await AppConfig.instance.init();
@@ -365,6 +365,11 @@ class _LegadoAppState extends State<LegadoApp> {
     // 当调用 translate() 切换语言时，会触发此回调
     // 必须调用 setState() 重建 Widget 树，才能看到新的翻译
     localization.onTranslatedLanguage = _onTranslatedLanguage;
+    
+    // 初始化 flutter_localization（配置 JSON 资源路径）
+    AppLocalizationsConfig.init(
+      defaultLocale: const Locale('zh'), // 默认使用简体中文
+    );
   }
 
   /// 语言切换回调
