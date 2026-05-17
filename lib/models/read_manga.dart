@@ -620,8 +620,8 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     // 设置当前页面位置（对应原项目 Line 422）
     state = state.copyWith(durChapterPos: index);
 
-    // TODO: 需要实现 upContent 回调通知 UI 更新内容
-    // 当前简化实现：直接更新状态
+    // 通知 UI 更新内容（对应原项目 mCallback?.upContent()）
+    eventBus.emit(event_bus.EventBus.upContent);
 
     // 保存阅读进度（对应原项目 Line 427）
     saveProgress();
