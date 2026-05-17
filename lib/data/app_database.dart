@@ -427,7 +427,7 @@ class AppDatabase {
       CREATE TABLE replaceRules (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT DEFAULT '',
-        group TEXT,
+        `group` TEXT,
         pattern TEXT DEFAULT '',
         replacement TEXT DEFAULT '',
         scope TEXT,
@@ -481,7 +481,7 @@ class AppDatabase {
         type INTEGER DEFAULT 0,
         customOrder INTEGER DEFAULT 0,
         autoUpdate INTEGER DEFAULT 0,
-        update INTEGER DEFAULT 0
+        `update` INTEGER DEFAULT 0
       )
     ''');
 

@@ -146,8 +146,6 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     } catch (e) {
       // 错误回调（对应原项目 Line 95-96）
       print('添加网址出错\n$e');
-    } finally {
-      // 最终回调（对应原项目 Line 97-98）
       updateAddBookProgress(-1);
       addBookJob = null;
     }
