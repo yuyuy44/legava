@@ -307,12 +307,14 @@ void cachePutSync(String key, dynamic value, {int saveTime = 0}) {
 
   // 第二步：异步写入磁盘（不等待完成）
   // 使用 unawaited future，避免阻塞当前执行流
-  cachePut(key, value, saveTime: saveTime).then((_) {
-    // 成功时静默完成
-  }).catchError((error) {
-    // 失败时记录日志，但不影响主流程
-    LogUtils.w('cachePutSync 异步写入失败', tag: 'CacheManager', error: error);
-  });
+  cachePut(key, value, saveTime: saveTime)
+      .then((_) {
+        // 成功时静默完成
+      })
+      .catchError((error) {
+        // 失败时记录日志，但不影响主流程
+        LogUtils.w('cachePutSync 异步写入失败', tag: 'CacheManager', error: error);
+      });
 }
 
 /// 获取字符串缓存 - 对应原项目 CacheManager.get()
