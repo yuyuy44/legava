@@ -9,7 +9,10 @@
 /// - 贡献者链接
 /// - 加入 QQ 群
 ///
-/// **注意**：部分 Android 特定功能（堆转储、日志保存的 SAF 支持）标记为 TODO
+/// **跨平台适配**：
+/// - 堆转储：仅支持 Android 平台（使用 CrashHandler.doHeapDump）
+/// - Logcat 日志：仅支持 Android 平台，其他平台写入提示信息
+/// - Android SAF 支持：标记为 TODO，Flutter 跨平台方案仅支持普通文件路径
 library;
 
 import 'dart:io';
@@ -24,6 +27,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../helpers/config/app_config.dart';
 import '../../helpers/crash_handler.dart';
+import '../../constants/app_log.dart'; // AppLog
 import '../../utils/zip_utils.dart';
 import 'app_log_dialog.dart';
 import 'crash_logs_dialog.dart';
@@ -612,8 +616,8 @@ class _AboutActivityState extends State<AboutActivity> {
   /// 对应原项目: AboutFragment.joinQQGroup() L109-122
   Future<void> _joinQQGroup(BuildContext context) async {
     // QQ 群链接格式：mqqopensdkapi://bizAgent/qm/qr?url=http%3A%2F%2Fqm.qq.com%2Fcgi-bin%2Fqm%2Fqr%3Ffrom%3Dapp%26p%3Dandroid%26k%3D{key}
-    // 这里使用一个示例 key，实际使用时需要替换为真实的 QQ 群 key
-    const qqGroupKey = 'YOUR_QQ_GROUP_KEY'; // TODO: 替换为实际的 QQ 群 key
+    // TODO: 从配置文件或常量中读取真实的 QQ 群 key
+    const qqGroupKey = 'YOUR_QQ_GROUP_KEY'; // 替换为实际的 QQ 群 key
 
     try {
       // 构造 QQ 群链接
@@ -632,6 +636,7 @@ class _AboutActivityState extends State<AboutActivity> {
         }
       }
     } catch (e) {
+      AppLog().put('加入 QQ 群失败: $e', error: e);
       if (context.mounted) {
         _showToast(context, '加入 QQ 群失败: $e');
       }
@@ -647,17 +652,22 @@ class _AboutActivityState extends State<AboutActivity> {
     try {
       final backupPath = AppConfig.instance.backupPath;
       if (backupPath == null || backupPath.isEmpty) {
+        AppLog().put('未设置备份目录');
         return;
       }
 
       if (!AppConfig.instance.recordLog) {
+        AppLog().put('未开启日志记录，请去其他设置里打开记录日志');
         // 等待 3 秒让用户看到提示
         await Future.delayed(const Duration(seconds: 3));
       }
 
       // TODO: Android SAF 支持 - 如果 backupPath 是 URI
+      // 这是 Android Storage Access Framework 的路径格式
+      // Flutter 跨平台方案：仅支持普通文件路径
       if (backupPath.startsWith('content://') ||
           backupPath.startsWith('file://')) {
+        AppLog().put('不支持 URI 路径: $backupPath');
         return;
       }
 
@@ -671,8 +681,10 @@ class _AboutActivityState extends State<AboutActivity> {
 
       // 复制堆转储文件
       await _copyHeapDump(backupDir);
+      
+      AppLog().put('日志已保存到备份目录');
     } catch (e) {
-      print('保存日志出错: $e');
+      AppLog().put('保存日志出错\n$e', error: e, toast: true);
     }
   }
 
@@ -683,24 +695,32 @@ class _AboutActivityState extends State<AboutActivity> {
     try {
       final backupPath = AppConfig.instance.backupPath;
       if (backupPath == null || backupPath.isEmpty) {
+        AppLog().put('未设置备份目录');
         return;
       }
 
       if (!AppConfig.instance.recordHeapDump) {
+        AppLog().put('未开启堆转储记录，请去其他设置里打开记录堆转储');
         // 等待 3 秒让用户看到提示
         await Future.delayed(const Duration(seconds: 3));
       }
 
+      AppLog().put('开始创建堆转储');
+      
       // 触发 GC（对应原项目 System.gc()）
-      // ignore: unused_local_variable
+      // Dart 中无法直接调用 GC，但可以创建大量对象后释放以提示 GC
       final dummy = List.filled(1000, 0);
+      dummy.clear();
 
       // 调用 CrashHandler.doHeapDump
       await CrashHandler.doHeapDump(manually: true);
 
       // TODO: Android SAF 支持
+      // 这是 Android Storage Access Framework 的路径格式
+      // Flutter 跨平台方案：仅支持普通文件路径
       if (backupPath.startsWith('content://') ||
           backupPath.startsWith('file://')) {
+        AppLog().put('不支持 URI 路径: $backupPath');
         return;
       }
 
@@ -711,10 +731,12 @@ class _AboutActivityState extends State<AboutActivity> {
 
       final success = await _copyHeapDump(backupDir);
       if (!success) {
-        // 未找到堆转储文件
+        AppLog().put('未找到堆转储文件');
+      } else {
+        AppLog().put('堆转储已保存到备份目录');
       }
     } catch (e) {
-      print('保存堆转储失败: $e');
+      AppLog().put('保存堆转储失败\n$e', error: e);
     }
   }
 
@@ -817,11 +839,11 @@ class _AboutActivityState extends State<AboutActivity> {
         final result = await Process.run('logcat', ['-d']);
         await logcatFile.writeAsString(result.stdout as String);
       } else {
-        // 其他平台：创建空文件或写入提示信息
+        // 其他平台：创建空文件或写入提示信息（跨平台兼容）
         await logcatFile.writeAsString('Logcat 仅在 Android 平台可用\n');
       }
     } catch (e) {
-      print('保存 Logcat 失败: $e');
+      AppLog().put('保存 Logcat 失败\n$e', error: e);
     }
   }
 }
