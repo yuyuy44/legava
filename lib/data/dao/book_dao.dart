@@ -1,6 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 import '../app_database.dart';
-import 'package:legado_flutter/constants/constants.dart';
+import '../../constants/book_type.dart';
 import '../entities/book.dart';
 
 /// 书籍数据访问对象 - 对应原 Android 项目的 BookDao.kt

@@ -6,7 +6,7 @@ import 'package:flutter_localization/flutter_localization.dart'; // flutter_loca
 import 'ui/app_router.dart'; // 路由配置
 import 'ui/theme_adapter.dart'; // 主题适配器
 import 'ui/localization_config.dart'; // 国际化配置
-import 'helpers/helpers.dart'; // 包含 AppWebDav
+import 'helpers/app_webdav.dart'; // AppWebDav
 import 'models/local_book/local_book.dart'; // 本地书籍服务
 import 'models/check_source.dart'; // 书源校验配置
 import 'models/book_cover.dart'; // 书籍封面管理
