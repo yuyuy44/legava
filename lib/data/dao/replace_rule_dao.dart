@@ -1,254 +1,442 @@
-import 'package:sqflite/sqflite.dart';
-import '../app_database.dart';
-import '../entities/replace_rule.dart';
+/// ReplaceRuleDao - 使用 Drift ORM 实现
+///
+/// 对应原项目的 ReplaceRuleDao.kt
+library;
 
-/// 替换规则数据访问对象 - 对应原 Android 项目的 ReplaceRuleDao.kt
-class ReplaceRuleDao {
-  static final ReplaceRuleDao instance = ReplaceRuleDao._();
-  ReplaceRuleDao._();
+import 'package:drift/drift.dart';
+import '../app_database_schema.dart';
+import '../entities/replace_rule.dart' as entity;
+import '../../utils/string_extensions.dart'; // cnCompare 扩展方法
 
-  final AppDatabase _dbHelper = AppDatabase.instance;
+part 'replace_rule_dao.g.dart';
 
-  /// 获取所有替换规则（按排序）
-  Future<List<ReplaceRule>> getAll() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'replaceRules',
-      orderBy: 'sortOrder ASC',
-    );
-    return List.generate(maps.length, (i) => ReplaceRule.fromJson(maps[i]));
+/// ReplaceRuleDao 使用 Drift 实现
+@DriftAccessor(tables: [ReplaceRules])
+class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
+    with _$ReplaceRuleDaoMixin {
+  ReplaceRuleDao(super.db);
+
+  // ==================== 流式查询方法（使用 Drift watch()）====================
+
+  /// 流式获取所有替换规则（对应原项目 flowAll）
+  Stream<List<entity.ReplaceRule>> flowAll() {
+    // 对应原项目 ReplaceRuleDao.kt Line 22-23
+    // SELECT * FROM replace_rules ORDER BY sortOrder ASC
+    return (select(replaceRules)
+          ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToReplaceRule(row)).toList());
   }
 
-  /// 获取最大排序号（对应原项目 Line 41: val maxOrder: Int）
-  Future<int> getMaxOrder() async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery('SELECT MAX(sortOrder) FROM replaceRules');
-    return Sqflite.firstIntValue(result) ?? 0;
+  /// 流式搜索替换规则（对应原项目 flowSearch）
+  Stream<List<entity.ReplaceRule>> flowSearch(String key) {
+    // 对应原项目 ReplaceRuleDao.kt Line 25-26
+    // SELECT * FROM replace_rules where `group` like :key or name like :key ORDER BY sortOrder ASC
+    return (select(replaceRules)
+          ..where((t) => t.group.like('%$key%') | t.name.like('%$key%'))
+          ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToReplaceRule(row)).toList());
   }
 
-  /// 获取最小排序号（对应原项目 Line 38: val minOrder: Int）
-  Future<int> getMinOrder() async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery('SELECT MIN(sortOrder) FROM replaceRules');
-    return Sqflite.firstIntValue(result) ?? 0;
+  /// 流式按分组搜索替换规则（对应原项目 flowGroupSearch）
+  Stream<List<entity.ReplaceRule>> flowGroupSearch(String key) {
+    // 对应原项目 ReplaceRuleDao.kt Line 28-29
+    // SELECT * FROM replace_rules where `group` like :key ORDER BY sortOrder ASC
+    return (select(replaceRules)
+          ..where((t) => t.group.like('%$key%'))
+          ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToReplaceRule(row)).toList());
   }
 
-  /// 搜索替换规则
-  Future<List<ReplaceRule>> search(String key) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'replaceRules',
-      where: '`group` LIKE ? OR name LIKE ?',
-      whereArgs: ['%$key%', '%$key%'],
-      orderBy: 'sortOrder ASC',
-    );
-    return List.generate(maps.length, (i) => ReplaceRule.fromJson(maps[i]));
+  // ==================== 普通查询方法 ====================
+
+  /// 获取所有替换规则（对应原项目 all）
+  Future<List<entity.ReplaceRule>> getAll() async {
+    // 对应原项目 ReplaceRuleDao.kt Line 43-44
+    // SELECT * FROM replace_rules ORDER BY sortOrder ASC
+    final rows = await (select(
+      replaceRules,
+    )..orderBy([(t) => OrderingTerm.asc(t.sortOrder)])).get();
+    return rows.map((row) => _mapToReplaceRule(row)).toList();
   }
 
-  /// 根据分组搜索
-  Future<List<ReplaceRule>> searchByGroup(String key) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'replaceRules',
-      where: '`group` LIKE ?',
-      whereArgs: ['%$key%'],
-      orderBy: 'sortOrder ASC',
-    );
-    return List.generate(maps.length, (i) => ReplaceRule.fromJson(maps[i]));
+  /// 获取所有启用的替换规则（对应原项目 allEnabled）
+  Future<List<entity.ReplaceRule>> getAllEnabled() async {
+    // 对应原项目 ReplaceRuleDao.kt Line 49-50
+    // SELECT * FROM replace_rules WHERE isEnabled = 1 ORDER BY sortOrder ASC
+    final rows =
+        await (select(replaceRules)
+              ..where((t) => t.isEnabled.equals(1))
+              ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+            .get();
+    return rows.map((row) => _mapToReplaceRule(row)).toList();
   }
 
-  /// 获取所有分组
+  /// 根据 ID 查找替换规则（对应原项目 findById）
+  Future<entity.ReplaceRule?> findById(int id) async {
+    // 对应原项目 ReplaceRuleDao.kt Line 52-53
+    // SELECT * FROM replace_rules WHERE id = :id
+    final row = await (select(
+      replaceRules,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    return row != null ? _mapToReplaceRule(row) : null;
+  }
+
+  /// 根据 ID 列表查找替换规则（对应原项目 findByIds）
+  Future<List<entity.ReplaceRule>> findByIds(List<int> ids) async {
+    // 对应原项目 ReplaceRuleDao.kt Line 55-56
+    // SELECT * FROM replace_rules WHERE id in (:ids)
+    if (ids.isEmpty) return [];
+
+    final rows = await (select(
+      replaceRules,
+    )..where((t) => t.id.isIn(ids))).get();
+    return rows.map((row) => _mapToReplaceRule(row)).toList();
+  }
+
+  /// 根据内容作用域查找启用的替换规则（对应原项目 findEnabledByContentScope）
+  Future<List<entity.ReplaceRule>> findEnabledByContentScope(
+    String name,
+    String origin,
+  ) async {
+    // 对应原项目 ReplaceRuleDao.kt Line 58-64
+    // SELECT * FROM replace_rules WHERE isEnabled = 1 and scopeContent = 1
+    // AND (scope LIKE '%' || :name || '%' or scope LIKE '%' || :origin || '%' or scope is null or scope = '')
+    // and (excludeScope is null or (excludeScope not LIKE '%' || :name || '%' and excludeScope not LIKE '%' || :origin || '%'))
+    // order by sortOrder
+    final rows =
+        await (select(replaceRules)
+              ..where(
+                (t) =>
+                    t.isEnabled.equals(1) &
+                    t.scopeContent.equals(1) &
+                    (t.scope.like('%$name%') |
+                        t.scope.like('%$origin%') |
+                        t.scope.isNull() |
+                        t.scope.equals('')) &
+                    (t.excludeScope.isNull() |
+                        (t.excludeScope.like('%$name%').not() &
+                            t.excludeScope.like('%$origin%').not())),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+            .get();
+    return rows.map((row) => _mapToReplaceRule(row)).toList();
+  }
+
+  /// 根据标题作用域查找启用的替换规则（对应原项目 findEnabledByTitleScope）
+  Future<List<entity.ReplaceRule>> findEnabledByTitleScope(
+    String name,
+    String origin,
+  ) async {
+    // 对应原项目 ReplaceRuleDao.kt Line 66-72
+    // SELECT * FROM replace_rules WHERE isEnabled = 1 and scopeTitle = 1
+    // AND (scope LIKE '%' || :name || '%' or scope LIKE '%' || :origin || '%' or scope is null or scope = '')
+    // and (excludeScope is null or (excludeScope not LIKE '%' || :name || '%' and excludeScope not LIKE '%' || :origin || '%'))
+    // order by sortOrder
+    final rows =
+        await (select(replaceRules)
+              ..where(
+                (t) =>
+                    t.isEnabled.equals(1) &
+                    t.scopeTitle.equals(1) &
+                    (t.scope.like('%$name%') |
+                        t.scope.like('%$origin%') |
+                        t.scope.isNull() |
+                        t.scope.equals('')) &
+                    (t.excludeScope.isNull() |
+                        (t.excludeScope.like('%$name%').not() &
+                            t.excludeScope.like('%$origin%').not())),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+            .get();
+    return rows.map((row) => _mapToReplaceRule(row)).toList();
+  }
+
+  /// 根据分组获取替换规则（对应原项目 getByGroup）
+  Future<List<entity.ReplaceRule>> getByGroup(String group) async {
+    // 对应原项目 ReplaceRuleDao.kt Line 74-75
+    // select * from replace_rules where `group` like '%' || :group || '%'
+    final rows = await (select(
+      replaceRules,
+    )..where((t) => t.group.like('%$group%'))).get();
+    return rows.map((row) => _mapToReplaceRule(row)).toList();
+  }
+
+  /// 获取未分组的替换规则（对应原项目 noGroup）
+  Future<List<entity.ReplaceRule>> getNoGroup() async {
+    // 对应原项目 ReplaceRuleDao.kt Line 77-78
+    // select * from replace_rules where `group` is null or `group` = ''
+    final rows = await (select(
+      replaceRules,
+    )..where((t) => t.group.isNull() | t.group.equals(''))).get();
+    return rows.map((row) => _mapToReplaceRule(row)).toList();
+  }
+
+  /// 流式获取未分组的替换规则（对应原项目 flowNoGroup）
+  Stream<List<entity.ReplaceRule>> flowNoGroup() {
+    // 对应原项目 ReplaceRuleDao.kt Line 34-35
+    // select * from replace_rules where `group` is null or trim(`group`) = '' or trim(`group`) like '%未分组%'
+    return (select(replaceRules)..where(
+          (t) => t.group.isNull() | t.group.equals('') | t.group.like('%未分组%'),
+        ))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToReplaceRule(row)).toList());
+  }
+
+  /// 获取所有未处理的分组列表（对应原项目 allGroupsUnProcessed）
+  Future<List<String>> getAllGroupsUnProcessed() async {
+    // 对应原项目 ReplaceRuleDao.kt Line 46-47
+    // select distinct `group` from replace_rules where trim(`group`) <> ''
+    final rows =
+        await (select(replaceRules)
+              ..where((t) => t.group.isNotNull() & t.group.equals('').not()))
+            .map((t) => t.group)
+            .get();
+
+    // 去重并过滤空字符串
+    final groups = rows
+        .whereType<String>()
+        .where((g) => g.isNotEmpty)
+        .toSet()
+        .toList();
+    return groups;
+  }
+
+  /// 流式获取未处理的分组列表（对应原项目 flowGroupsUnProcessed）
+  Stream<List<String>> flowGroupsUnProcessed() {
+    // 对应原项目 ReplaceRuleDao.kt Line 31-32
+    // select `group` from replace_rules where `group` is not null and `group` <> ''
+    return (select(replaceRules)
+          ..where((t) => t.group.isNotNull() & t.group.equals('').not()))
+        .map((t) => t.group)
+        .watch()
+        .map(
+          (groups) =>
+              groups.whereType<String>().where((g) => g.isNotEmpty).toList(),
+        );
+  }
+
+  // ==================== 属性方法 ====================
+
+  /// 获取最小排序序号（对应原项目 minOrder）
+  Future<int?> getMinOrder() async {
+    // 对应原项目 ReplaceRuleDao.kt Line 37-38
+    // SELECT MIN(sortOrder) FROM replace_rules
+    final result = await customSelect(
+      'SELECT MIN(sortOrder) as result FROM replace_rules',
+      readsFrom: {replaceRules},
+    ).getSingleOrNull();
+
+    return result?.data['result'] as int?;
+  }
+
+  /// 获取最大排序序号（对应原项目 maxOrder）
+  Future<int?> getMaxOrder() async {
+    // 对应原项目 ReplaceRuleDao.kt Line 40-41
+    // SELECT MAX(sortOrder) FROM replace_rules
+    final result = await customSelect(
+      'SELECT MAX(sortOrder) as result FROM replace_rules',
+      readsFrom: {replaceRules},
+    ).getSingleOrNull();
+
+    return result?.data['result'] as int?;
+  }
+
+  /// 获取摘要统计（对应原项目 summary）
+  Future<int> getSummary() async {
+    // 对应原项目 ReplaceRuleDao.kt Line 80-81
+    // SELECT COUNT(*) - SUM(isEnabled) FROM replace_rules
+    final result = await customSelect(
+      'SELECT COUNT(*) - SUM(isEnabled) as result FROM replace_rules',
+      readsFrom: {replaceRules},
+    ).getSingleOrNull();
+
+    return result?.data['result'] as int? ?? 0;
+  }
+
+  // ==================== 插入/更新/删除方法 ====================
+
+  /// 插入替换规则（对应原项目 insert）
+  ///
+  /// 支持单个插入和批量插入：
+  /// - 单个插入：insertReplaceRule(replaceRule: rule1)
+  /// - 批量插入：insertReplaceRule(replaceRulesList: [rule1, rule2])
+  /// - 同时传入：insertReplaceRule(replaceRule: r1, replaceRulesList: [r2, r3]) - 都执行
+  Future<void> insertReplaceRule({
+    entity.ReplaceRule? replaceRule,
+    List<entity.ReplaceRule>? replaceRulesList,
+  }) async {
+    // 使用 transaction 确保原子性（对应原项目 @Insert + vararg）
+    await transaction(() async {
+      if (replaceRule != null) {
+        await into(replaceRules).insert(
+          _replaceRuleToCompanion(replaceRule),
+          mode: InsertMode.insertOrReplace,
+        );
+      }
+
+      if (replaceRulesList != null && replaceRulesList.isNotEmpty) {
+        for (final rule in replaceRulesList) {
+          await into(replaceRules).insert(
+            _replaceRuleToCompanion(rule),
+            mode: InsertMode.insertOrReplace,
+          );
+        }
+      }
+    });
+  }
+
+  /// 更新替换规则（对应原项目 update）
+  ///
+  /// 支持单个更新和批量更新：
+  /// - 单个更新：updateReplaceRule(replaceRule: rule1)
+  /// - 批量更新：updateReplaceRule(replaceRulesList: [rule1, rule2])
+  /// - 同时传入：updateReplaceRule(replaceRule: r1, replaceRulesList: [r2, r3]) - 都执行
+  Future<void> updateReplaceRule({
+    entity.ReplaceRule? replaceRule,
+    List<entity.ReplaceRule>? replaceRulesList,
+  }) async {
+    // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
+    await transaction(() async {
+      if (replaceRule != null) {
+        await (update(replaceRules)
+              ..where((tbl) => tbl.id.equals(replaceRule.id)))
+            .write(_replaceRuleToCompanion(replaceRule));
+      }
+
+      if (replaceRulesList != null && replaceRulesList.isNotEmpty) {
+        for (final rule in replaceRulesList) {
+          await (update(replaceRules)..where((tbl) => tbl.id.equals(rule.id)))
+              .write(_replaceRuleToCompanion(rule));
+        }
+      }
+    });
+  }
+
+  /// 删除替换规则（对应原项目 delete）
+  ///
+  /// 支持单个删除和批量删除：
+  /// - 单个删除：deleteReplaceRule(replaceRule: rule1)
+  /// - 批量删除：deleteReplaceRule(replaceRulesList: [rule1, rule2])
+  /// - 同时传入：deleteReplaceRule(replaceRule: r1, replaceRulesList: [r2, r3]) - 都执行
+  Future<void> deleteReplaceRule({
+    entity.ReplaceRule? replaceRule,
+    List<entity.ReplaceRule>? replaceRulesList,
+  }) async {
+    // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
+    await transaction(() async {
+      if (replaceRule != null) {
+        await (delete(
+          replaceRules,
+        )..where((tbl) => tbl.id.equals(replaceRule.id))).go();
+      }
+
+      if (replaceRulesList != null && replaceRulesList.isNotEmpty) {
+        for (final rule in replaceRulesList) {
+          await (delete(
+            replaceRules,
+          )..where((tbl) => tbl.id.equals(rule.id))).go();
+        }
+      }
+    });
+  }
+
+  // ==================== 更新方法 ====================
+
+  /// 启用/禁用所有替换规则（对应原项目 enableAll）
+  Future<void> enableAll(bool enable) async {
+    // 对应原项目 ReplaceRuleDao.kt Line 83-84
+    // UPDATE replace_rules SET isEnabled = :enable
+    await (update(
+      replaceRules,
+    )).write(ReplaceRulesCompanion(isEnabled: Value(enable ? 1 : 0)));
+  }
+
+  /// 获取所有分组列表（对应原项目 allGroups）
   Future<List<String>> getAllGroups() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'replaceRules',
-      columns: ['`group`'],
-      where: '`group` IS NOT NULL AND `group` <> \'\'',
-    );
-    final groups = <String>{};
-    for (final map in maps) {
-      final group = map['group'] as String?;
-      if (group != null && group.isNotEmpty) {
-        groups.add(group);
+    // 对应原项目 ReplaceRuleDao.kt Line 107
+    // fun allGroups(): List<String> = dealGroups(allGroupsUnProcessed)
+    final rawGroups = await getAllGroupsUnProcessed();
+    return _dealGroups(rawGroups);
+  }
+
+  /// 流式获取所有分组列表（对应原项目 flowGroups）
+  Stream<List<String>> flowGroups() {
+    // 对应原项目 ReplaceRuleDao.kt Line 109-113
+    // fun flowGroups(): Flow<List<String>> {
+    //     return flowGroupsUnProcessed().map { list ->
+    //         dealGroups(list)
+    //     }.flowOn(IO)
+    // }
+    return flowGroupsUnProcessed().map((list) => _dealGroups(list));
+  }
+
+  /// 处理分组列表（对应原项目 dealGroups）
+  ///
+  /// 功能：
+  /// 1. 分割分组字符串（支持逗号、分号、中文逗号、中文分号）
+  /// 2. 去重并保持插入顺序
+  /// 3. 中文排序
+  List<String> _dealGroups(List<String> groups) {
+    // 对应原项目 ReplaceRuleDao.kt Line 95-105
+    final result = <String>{};
+
+    for (final group in groups) {
+      // 使用正则 [,;，；] 分割分组字符串
+      final parts = group.split(RegExp(r'[,;，；]'));
+      for (final part in parts) {
+        final trimmed = part.trim();
+        if (trimmed.isNotEmpty) {
+          result.add(trimmed);
+        }
       }
     }
-    return groups.toList()..sort();
+
+    // 转换为列表并中文排序
+    return result.toList()..sort((a, b) => a.cnCompare(b));
   }
 
-  /// 获取未分组的规则
-  Future<List<ReplaceRule>> getNoGroup() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'replaceRules',
-      where: '`group` IS NULL OR `group` = \'\'',
-    );
-    return List.generate(maps.length, (i) => ReplaceRule.fromJson(maps[i]));
-  }
+  // ==================== 数据映射方法 ====================
 
-  /// 获取所有启用的规则
-  Future<List<ReplaceRule>> getAllEnabled() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'replaceRules',
-      where: 'isEnabled = 1',
-      orderBy: 'sortOrder ASC',
-    );
-    return List.generate(maps.length, (i) => ReplaceRule.fromJson(maps[i]));
-  }
-
-  /// 根据ID查找
-  Future<ReplaceRule?> findById(int id) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'replaceRules',
-      where: 'id = ?',
-      whereArgs: [id],
-      limit: 1,
-    );
-    if (maps.isEmpty) return null;
-    return ReplaceRule.fromJson(maps.first);
-  }
-
-  /// 根据多个ID查找
-  Future<List<ReplaceRule>> findByIds(List<int> ids) async {
-    if (ids.isEmpty) return [];
-    final db = await _dbHelper.database;
-    final placeholders = List.filled(ids.length, '?').join(',');
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      'SELECT * FROM replaceRules WHERE id IN ($placeholders)',
-      ids.cast<Object>().toList(),
-    );
-    return List.generate(maps.length, (i) => ReplaceRule.fromJson(maps[i]));
-  }
-
-  /// 根据内容作用域查找启用的规则
-  Future<List<ReplaceRule>> findEnabledByContentScope(
-    String name,
-    String origin,
-  ) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT * FROM replaceRules 
-      WHERE isEnabled = 1 AND scopeContent = 1
-      AND (scope LIKE ? OR scope LIKE ? OR scope IS NULL OR scope = '')
-      AND (excludeScope IS NULL OR (excludeScope NOT LIKE ? AND excludeScope NOT LIKE ?))
-      ORDER BY sortOrder
-      ''',
-      ['%$name%', '%$origin%', '%$name%', '%$origin%'],
-    );
-    return List.generate(maps.length, (i) => ReplaceRule.fromJson(maps[i]));
-  }
-
-  /// 根据标题作用域查找启用的规则
-  Future<List<ReplaceRule>> findEnabledByTitleScope(
-    String name,
-    String origin,
-  ) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT * FROM replaceRules 
-      WHERE isEnabled = 1 AND scopeTitle = 1
-      AND (scope LIKE ? OR scope LIKE ? OR scope IS NULL OR scope = '')
-      AND (excludeScope IS NULL OR (excludeScope NOT LIKE ? AND excludeScope NOT LIKE ?))
-      ORDER BY sortOrder
-      ''',
-      ['%$name%', '%$origin%', '%$name%', '%$origin%'],
-    );
-    return List.generate(maps.length, (i) => ReplaceRule.fromJson(maps[i]));
-  }
-
-  /// 根据分组获取规则
-  Future<List<ReplaceRule>> getByGroup(String group) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'replaceRules',
-      where: '`group` LIKE ?',
-      whereArgs: ['%$group%'],
-    );
-    return List.generate(maps.length, (i) => ReplaceRule.fromJson(maps[i]));
-  }
-
-  /// 获取统计信息（总数 - 启用数 = 禁用数）
-  Future<int> getSummary() async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery(
-      'SELECT COUNT(*) - SUM(isEnabled) as summary FROM replaceRules',
-    );
-    return Sqflite.firstIntValue(result) ?? 0;
-  }
-
-  /// 启用/禁用所有规则
-  Future<void> enableAll(bool enable) async {
-    final db = await _dbHelper.database;
-    await db.update('replaceRules', {'isEnabled': enable ? 1 : 0});
-  }
-
-  /// 插入替换规则
-  Future<void> insert(ReplaceRule rule) async {
-    final db = await _dbHelper.database;
-    await db.insert(
-      'replaceRules',
-      rule.toJson(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
+  /// 将 Drift 行数据映射到 ReplaceRule 实体
+  entity.ReplaceRule _mapToReplaceRule(dynamic row) {
+    return entity.ReplaceRule(
+      id: row.id as int,
+      name: row.name as String,
+      group: row.group as String?,
+      pattern: row.pattern as String,
+      replacement: row.replacement as String,
+      scope: row.scope as String?,
+      excludeScope: row.excludeScope as String?,
+      isEnabled: (row.isEnabled as int) == 1,
+      isRegex: (row.isRegex as int) == 1,
+      timeoutMillisecond: row.timeoutMs as int? ?? 3000,
+      order: row.sortOrder as int,
+      scopeTitle: (row.scopeTitle as int?) == 1,
+      scopeContent: (row.scopeContent as int?) == 1,
     );
   }
 
-  /// 批量插入替换规则
-  Future<List<int>> insertAll(List<ReplaceRule> rules) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final rule in rules) {
-      batch.insert(
-        'replaceRules',
-        rule.toJson(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
-    final results = await batch.commit();
-    return results.whereType<int>().toList();
-  }
-
-  /// 更新替换规则
-  Future<void> update(ReplaceRule rule) async {
-    final db = await _dbHelper.database;
-    await db.update(
-      'replaceRules',
-      rule.toJson(),
-      where: 'id = ?',
-      whereArgs: [rule.id],
+  /// 将 ReplaceRule 实体转换为 Drift Companion
+  ReplaceRulesCompanion _replaceRuleToCompanion(
+    entity.ReplaceRule replaceRule,
+  ) {
+    return ReplaceRulesCompanion(
+      id: Value(replaceRule.id),
+      name: Value(replaceRule.name),
+      group: Value(replaceRule.group),
+      pattern: Value(replaceRule.pattern),
+      replacement: Value(replaceRule.replacement),
+      scope: Value(replaceRule.scope),
+      excludeScope: Value(replaceRule.excludeScope),
+      isEnabled: Value(replaceRule.isEnabled ? 1 : 0),
+      isRegex: Value(replaceRule.isRegex ? 1 : 0),
+      sortOrder: Value(replaceRule.order),
+      scopeTitle: Value(replaceRule.scopeTitle ? 1 : 0),
+      scopeContent: Value(replaceRule.scopeContent ? 1 : 0),
+      timeoutMillisecond: Value(replaceRule.timeoutMillisecond),
     );
-  }
-
-  /// 批量更新替换规则
-  Future<void> updateAll(List<ReplaceRule> rules) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final rule in rules) {
-      batch.update(
-        'replaceRules',
-        rule.toJson(),
-        where: 'id = ?',
-        whereArgs: [rule.id],
-      );
-    }
-    await batch.commit(noResult: true);
-  }
-
-  /// 删除替换规则
-  Future<void> delete(ReplaceRule rule) async {
-    final db = await _dbHelper.database;
-    await db.delete('replaceRules', where: 'id = ?', whereArgs: [rule.id]);
-  }
-
-  /// 批量删除替换规则
-  Future<void> deleteAll(List<ReplaceRule> rules) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final rule in rules) {
-      batch.delete('replaceRules', where: 'id = ?', whereArgs: [rule.id]);
-    }
-    await batch.commit(noResult: true);
   }
 }

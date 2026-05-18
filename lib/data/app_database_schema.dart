@@ -1,0 +1,545 @@
+/// Legado 数据库定义 - 对应原项目的 AppDatabase (version 75)
+///
+/// 使用 Drift ORM 实现类型安全的 SQLite 数据库访问
+library;
+
+import 'package:drift/drift.dart';
+
+part 'app_database_schema.g.dart';
+
+// ==================== 1. Books Table ====================
+
+/// 书籍表 - 存储用户添加的书籍信息
+class Books extends Table {
+  TextColumn get bookUrl => text()(); // 书籍 URL（主键）
+  TextColumn get tocUrl => text().withDefault(const Constant(''))(); // 目录 URL
+  TextColumn get origin =>
+      text().withDefault(const Constant('loc_book'))(); // 来源
+  TextColumn get originName => text().withDefault(const Constant(''))(); // 来源名称
+  TextColumn get name => text().withDefault(const Constant(''))(); // 书名
+  TextColumn get author => text().withDefault(const Constant(''))(); // 作者
+  TextColumn? get kind => text().nullable()(); // 分类
+  TextColumn? get customTag => text().nullable()(); // 自定义标签
+  TextColumn? get coverUrl => text().nullable()(); // 封面 URL
+  TextColumn? get customCoverUrl => text().nullable()(); // 自定义封面 URL
+  TextColumn? get intro => text().nullable()(); // 简介
+  TextColumn? get customIntro => text().nullable()(); // 自定义简介
+  TextColumn? get charset => text().nullable()(); // 编码
+  IntColumn get type => integer().withDefault(const Constant(0))(); // 类型
+  IntColumn get group => integer().withDefault(const Constant(0))(); // 分组
+  TextColumn? get latestChapterTitle => text().nullable()(); // 最新章节标题
+  IntColumn get latestChapterTime =>
+      integer().withDefault(const Constant(0))(); // 最新章节时间
+  IntColumn get lastCheckTime =>
+      integer().withDefault(const Constant(0))(); // 最后检查时间
+  IntColumn get lastCheckCount =>
+      integer().withDefault(const Constant(0))(); // 最后检查计数
+  IntColumn get totalChapterNum =>
+      integer().withDefault(const Constant(0))(); // 总章节数
+  TextColumn? get durChapterTitle => text().nullable()(); // 当前章节标题
+  IntColumn get durChapterIndex =>
+      integer().withDefault(const Constant(0))(); // 当前章节索引
+  IntColumn get durChapterPos =>
+      integer().withDefault(const Constant(0))(); // 当前章节位置
+  IntColumn get durChapterTime =>
+      integer().withDefault(const Constant(0))(); // 当前章节时间
+  TextColumn? get wordCount => text().nullable()(); // 字数
+  IntColumn get canUpdate =>
+      integer().withDefault(const Constant(1))(); // 是否可更新
+  IntColumn get order => integer().withDefault(const Constant(0))(); // 排序
+  IntColumn get originOrder =>
+      integer().withDefault(const Constant(0))(); // 来源排序
+  TextColumn? get variable => text().nullable()(); // 变量
+  TextColumn? get readConfig => text().nullable()(); // 阅读配置
+  IntColumn get syncTime => integer().withDefault(const Constant(0))(); // 同步时间
+
+  @override
+  Set<Column> get primaryKey => {bookUrl};
+
+  // TODO: 添加索引 - Index 构造函数需要列引用，暂时注释
+  // @override
+  // List<Index> get indexes => [
+  //       Index([name, author], unique: true, name: 'index_books_name_author'),
+  //     ];
+}
+
+// ==================== 2. Book Groups Table ====================
+
+/// 书籍分组表
+class BookGroups extends Table {
+  IntColumn get groupId => integer()(); // 分组 ID（主键）
+  TextColumn get groupName => text()(); // 分组名称
+  TextColumn? get cover => text().nullable()(); // 封面
+  IntColumn get order => integer()(); // 排序
+  IntColumn get enableRefresh =>
+      integer().withDefault(const Constant(1))(); // 是否启用刷新
+  IntColumn get show => integer().withDefault(const Constant(1))(); // 是否显示
+  IntColumn get bookSort => integer().withDefault(const Constant(-1))(); // 书籍排序
+
+  @override
+  Set<Column> get primaryKey => {groupId};
+}
+
+// ==================== 3. Book Sources Table ====================
+
+/// 书源表
+class BookSources extends Table {
+  TextColumn get bookSourceUrl => text()(); // 书源 URL（主键）
+  TextColumn get bookSourceName => text()(); // 书源名称
+  TextColumn? get bookSourceGroup => text().nullable()(); // 书源分组
+  IntColumn get bookSourceType => integer()(); // 书源类型
+  TextColumn? get bookUrlPattern => text().nullable()(); // 书籍 URL 模式
+  IntColumn get customOrder =>
+      integer().withDefault(const Constant(0))(); // 自定义排序
+  IntColumn get enabled => integer().withDefault(const Constant(1))(); // 是否启用
+  IntColumn get enabledExplore =>
+      integer().withDefault(const Constant(1))(); // 是否启用发现
+  TextColumn? get jsLib => text().nullable()(); // JS 库
+  IntColumn? get enabledCookieJar =>
+      integer().nullable().withDefault(const Constant(0))(); // 是否启用 Cookie Jar
+  TextColumn? get concurrentRate => text().nullable()(); // 并发率
+  TextColumn? get header => text().nullable()(); // 请求头
+  TextColumn? get loginUrl => text().nullable()(); // 登录 URL
+  TextColumn? get loginUi => text().nullable()(); // 登录 UI
+  TextColumn? get loginCheckJs => text().nullable()(); // 登录检查 JS
+  TextColumn? get coverDecodeJs => text().nullable()(); // 封面解码 JS
+  TextColumn? get bookSourceComment => text().nullable()(); // 书源注释
+  TextColumn? get variableComment => text().nullable()(); // 变量注释
+  IntColumn get lastUpdateTime => integer()(); // 最后更新时间
+  IntColumn get respondTime => integer()(); // 响应时间
+  IntColumn get weight => integer()(); // 权重
+  TextColumn? get exploreUrl => text().nullable()(); // 发现 URL
+  TextColumn? get exploreScreen => text().nullable()(); // 发现页面
+  TextColumn? get ruleExplore => text().nullable()(); // 发现规则
+  TextColumn? get searchUrl => text().nullable()(); // 搜索 URL
+  TextColumn? get ruleSearch => text().nullable()(); // 搜索规则
+  TextColumn? get ruleBookInfo => text().nullable()(); // 书籍信息规则
+  TextColumn? get ruleToc => text().nullable()(); // 目录规则
+  TextColumn? get ruleContent => text().nullable()(); // 内容规则
+  TextColumn? get ruleReview => text().nullable()(); // 评论规则
+
+  @override
+  Set<Column> get primaryKey => {bookSourceUrl};
+
+  // TODO: 添加索引 - Index 构造函数需要列引用，暂时注释
+  // @override
+  // List<Index> get indexes => [
+  //       Index([bookSourceUrl], name: 'index_book_sources_bookSourceUrl'),
+  //     ];
+}
+
+// ==================== 3.1. Book Sources Part View ====================
+// 注意：Drift 视图不支持复杂的 SQL 表达式（如 CASE WHEN）
+// 因此，BookSourcePart 相关方法在 BookSourceDao 中使用 customSelect 实现
+// 详见 book_source_dao.dart 中的 getBookSourcePart() 方法
+
+// ==================== 4. Chapters Table ====================
+
+/// 章节表
+class Chapters extends Table {
+  TextColumn get url => text()(); // 章节 URL
+  TextColumn get title => text()(); // 章节标题
+  IntColumn get isVolume => integer()(); // 是否卷
+  TextColumn get baseUrl => text()(); // 基础 URL
+  TextColumn get bookUrl => text()(); // 书籍 URL（外键）
+  IntColumn get index => integer()(); // 索引
+  IntColumn get isVip => integer()(); // 是否 VIP
+  IntColumn get isPay => integer()(); // 是否付费
+  TextColumn? get resourceUrl => text().nullable()(); // 资源 URL
+  TextColumn? get tag => text().nullable()(); // 标签
+  TextColumn? get wordCount => text().nullable()(); // 字数
+  IntColumn? get start => integer().nullable()(); // 开始位置
+  IntColumn? get end => integer().nullable()(); // 结束位置
+  TextColumn? get startFragmentId => text().nullable()(); // 开始片段 ID
+  TextColumn? get endFragmentId => text().nullable()(); // 结束片段 ID
+  TextColumn? get variable => text().nullable()(); // 变量
+
+  @override
+  Set<Column> get primaryKey => {url, bookUrl};
+
+  // TODO: 添加索引和外键 - 暂时注释
+  // @override
+  // List<Index> get indexes => [
+  //       Index([bookUrl], name: 'index_chapters_bookUrl'),
+  //       Index([bookUrl, index], unique: true, name: 'index_chapters_bookUrl_index'),
+  //     ];
+
+  // @override
+  // List<Reference> get foreignKeys => [
+  //       Reference(
+  //         () => Books,
+  //         #bookUrl,
+  //         onDelete: KeyAction.cascade,
+  //       ),
+  //     ];
+}
+
+// ==================== 5. Replace Rules Table ====================
+
+/// 替换规则表
+class ReplaceRules extends Table {
+  IntColumn get id => integer()(); // ID（主键）
+  TextColumn get name => text().withDefault(const Constant(''))(); // 名称
+  TextColumn? get group => text().nullable()(); // 分组
+  TextColumn get pattern => text().withDefault(const Constant(''))(); // 匹配模式
+  TextColumn get replacement =>
+      text().withDefault(const Constant(''))(); // 替换内容
+  TextColumn? get scope => text().nullable()(); // 作用域
+  IntColumn get scopeTitle =>
+      integer().withDefault(const Constant(0))(); // 作用域标题
+  IntColumn get scopeContent =>
+      integer().withDefault(const Constant(1))(); // 作用域内容
+  TextColumn? get excludeScope => text().nullable()(); // 排除作用域
+  IntColumn get isEnabled => integer().withDefault(const Constant(1))(); // 是否启用
+  IntColumn get isRegex => integer().withDefault(const Constant(1))(); // 是否正则
+  IntColumn get timeoutMillisecond =>
+      integer().withDefault(const Constant(3000))(); // 超时毫秒
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))(); // 排序
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  // TODO: 添加索引 - Index API 需要修正后再启用
+}
+
+// ==================== 6. Search Books Table ====================
+
+/// 搜索书籍表
+class SearchBooks extends Table {
+  TextColumn get bookUrl => text()(); // 书籍 URL（主键）
+  TextColumn get origin => text()(); // 来源（外键）
+  TextColumn get originName => text()(); // 来源名称
+  IntColumn get type => integer()(); // 类型
+  TextColumn get name => text()(); // 书名
+  TextColumn get author => text()(); // 作者
+  TextColumn? get kind => text().nullable()(); // 分类
+  TextColumn? get coverUrl => text().nullable()(); // 封面 URL
+  TextColumn? get intro => text().nullable()(); // 简介
+  TextColumn? get wordCount => text().nullable()(); // 字数
+  TextColumn? get latestChapterTitle => text().nullable()(); // 最新章节标题
+  TextColumn get tocUrl => text()(); // 目录 URL
+  IntColumn get time => integer()(); // 时间
+  TextColumn? get variable => text().nullable()(); // 变量
+  IntColumn get originOrder => integer()(); // 来源排序
+  TextColumn? get chapterWordCountText => text().nullable()(); // 章节字数文本
+  IntColumn get chapterWordCount =>
+      integer().withDefault(const Constant(-1))(); // 章节字数
+  IntColumn get respondTime =>
+      integer().withDefault(const Constant(-1))(); // 响应时间
+
+  @override
+  Set<Column> get primaryKey => {bookUrl};
+
+  // TODO: 添加索引和外键 - Index/Reference API 需要修正后再启用
+}
+
+// ==================== 7. Search Keywords Table ====================
+
+/// 搜索关键词表
+class SearchKeywords extends Table {
+  TextColumn get word => text()(); // 关键词（主键）
+  IntColumn get usage => integer()(); // 使用次数
+  IntColumn get lastUseTime => integer()(); // 最后使用时间
+
+  @override
+  Set<Column> get primaryKey => {word};
+
+  // TODO: 添加索引 - Index API 需要修正后再启用
+}
+
+// ==================== 8. Cookies Table ====================
+
+/// Cookie 表
+class Cookies extends Table {
+  TextColumn get url => text()(); // URL（主键）
+  TextColumn get cookie => text()(); // Cookie
+
+  @override
+  Set<Column> get primaryKey => {url};
+
+  // TODO: 添加索引 - Index API 需要修正后再启用
+}
+
+// ==================== 9. RSS Sources Table ====================
+
+/// RSS 源表
+class RssSources extends Table {
+  TextColumn get sourceUrl => text()(); // 源 URL（主键）
+  TextColumn get sourceName => text()(); // 源名称
+  TextColumn get sourceIcon => text()(); // 源图标
+  TextColumn? get sourceGroup => text().nullable()(); // 源分组
+  TextColumn? get sourceComment => text().nullable()(); // 源注释
+  IntColumn get enabled => integer()(); // 是否启用
+  TextColumn? get variableComment => text().nullable()(); // 变量注释
+  TextColumn? get jsLib => text().nullable()(); // JS 库
+  IntColumn? get enabledCookieJar =>
+      integer().nullable().withDefault(const Constant(0))(); // 是否启用 Cookie Jar
+  TextColumn? get concurrentRate => text().nullable()(); // 并发率
+  TextColumn? get header => text().nullable()(); // 请求头
+  TextColumn? get loginUrl => text().nullable()(); // 登录 URL
+  TextColumn? get loginUi => text().nullable()(); // 登录 UI
+  TextColumn? get loginCheckJs => text().nullable()(); // 登录检查 JS
+  TextColumn? get coverDecodeJs => text().nullable()(); // 封面解码 JS
+  TextColumn? get sortUrl => text().nullable()(); // 排序 URL
+  IntColumn get singleUrl => integer()(); // 是否单 URL
+  IntColumn get articleStyle =>
+      integer().withDefault(const Constant(0))(); // 文章样式
+  TextColumn? get ruleArticles => text().nullable()(); // 文章规则
+  TextColumn? get ruleNextPage => text().nullable()(); // 下一页规则
+  TextColumn? get ruleTitle => text().nullable()(); // 标题规则
+  TextColumn? get rulePubDate => text().nullable()(); // 发布日期规则
+  TextColumn? get ruleDescription => text().nullable()(); // 描述规则
+  TextColumn? get ruleImage => text().nullable()(); // 图片规则
+  TextColumn? get ruleLink => text().nullable()(); // 链接规则
+  TextColumn? get ruleContent => text().nullable()(); // 内容规则
+  TextColumn? get contentWhitelist => text().nullable()(); // 内容白名单
+  TextColumn? get contentBlacklist => text().nullable()(); // 内容黑名单
+  TextColumn? get shouldOverrideUrlLoading => text().nullable()(); // URL 加载覆盖
+  TextColumn? get style => text().nullable()(); // 样式
+  IntColumn get enableJs =>
+      integer().withDefault(const Constant(1))(); // 是否启用 JS
+  IntColumn get loadWithBaseUrl =>
+      integer().withDefault(const Constant(1))(); // 是否使用基础 URL 加载
+  TextColumn? get injectJs => text().nullable()(); // 注入 JS
+  IntColumn get lastUpdateTime =>
+      integer().withDefault(const Constant(0))(); // 最后更新时间
+  IntColumn get customOrder =>
+      integer().withDefault(const Constant(0))(); // 自定义排序
+
+  @override
+  Set<Column> get primaryKey => {sourceUrl};
+
+  // TODO: 添加索引 - Index API 需要修正后再启用
+}
+
+// ==================== 10. Bookmarks Table ====================
+
+/// 书签表
+class Bookmarks extends Table {
+  IntColumn get time => integer()(); // 时间（主键）
+  TextColumn get bookName => text()(); // 书名
+  TextColumn get bookAuthor => text()(); // 作者
+  IntColumn get chapterIndex => integer()(); // 章节索引
+  IntColumn get chapterPos => integer()(); // 章节位置
+  TextColumn get chapterName => text()(); // 章节名称
+  TextColumn get bookText => text()(); // 书籍文本
+  TextColumn get content => text()(); // 内容
+
+  @override
+  Set<Column> get primaryKey => {time};
+
+  // TODO: 添加索引 - Index API 需要修正后再启用
+}
+
+// ==================== 11. RSS Articles Table ====================
+
+/// RSS 文章表
+class RssArticles extends Table {
+  TextColumn get origin => text()(); // 来源
+  TextColumn get sort => text()(); // 分类
+  TextColumn get title => text()(); // 标题
+  IntColumn get order => integer()(); // 排序
+  TextColumn get link => text()(); // 链接
+  TextColumn? get pubDate => text().nullable()(); // 发布日期
+  TextColumn? get description => text().nullable()(); // 描述
+  TextColumn? get content => text().nullable()(); // 内容
+  TextColumn? get image => text().nullable()(); // 图片
+  TextColumn get group => text().withDefault(const Constant('默认分组'))(); // 分组
+  IntColumn get read => integer()(); // 是否已读
+  TextColumn? get variable => text().nullable()(); // 变量
+
+  @override
+  Set<Column> get primaryKey => {origin, link};
+}
+
+// ==================== 12. RSS Read Records Table ====================
+
+/// RSS 阅读记录表
+class RssReadRecords extends Table {
+  TextColumn get record => text()(); // 记录（主键）
+  TextColumn? get title => text().nullable()(); // 标题
+  IntColumn? get readTime => integer().nullable()(); // 阅读时间
+  IntColumn get read => integer()(); // 是否已读
+
+  @override
+  Set<Column> get primaryKey => {record};
+}
+
+// ==================== 13. RSS Stars Table ====================
+
+/// RSS 收藏表
+class RssStars extends Table {
+  TextColumn get origin => text()(); // 来源
+  TextColumn get sort => text()(); // 分类
+  TextColumn get title => text()(); // 标题
+  IntColumn get starTime => integer()(); // 收藏时间
+  TextColumn get link => text()(); // 链接
+  TextColumn? get pubDate => text().nullable()(); // 发布日期
+  TextColumn? get description => text().nullable()(); // 描述
+  TextColumn? get content => text().nullable()(); // 内容
+  TextColumn? get image => text().nullable()(); // 图片
+  TextColumn get group => text().withDefault(const Constant('默认分组'))(); // 分组
+  TextColumn? get variable => text().nullable()(); // 变量
+
+  @override
+  Set<Column> get primaryKey => {origin, link};
+}
+
+// ==================== 14. TXT TOC Rules Table ====================
+
+/// TXT 目录规则表
+class TxtTocRules extends Table {
+  IntColumn get id => integer()(); // ID（主键）
+  TextColumn get name => text()(); // 名称
+  TextColumn get rule => text()(); // 规则
+  TextColumn? get example => text().nullable()(); // 示例
+  IntColumn get serialNumber => integer()(); // 序号
+  IntColumn get enable => integer()(); // 是否启用
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+// ==================== 15. Read Records Table ====================
+
+/// 阅读记录表
+class ReadRecords extends Table {
+  TextColumn get deviceId => text()(); // 设备 ID
+  TextColumn get bookName => text()(); // 书名
+  IntColumn get readTime => integer().withDefault(const Constant(0))(); // 阅读时间
+  IntColumn get lastRead =>
+      integer().withDefault(const Constant(0))(); // 最后阅读时间
+
+  @override
+  Set<Column> get primaryKey => {deviceId, bookName};
+}
+
+// ==================== 16. HTTP TTS Table ====================
+
+/// HTTP TTS 表
+class HttpTts extends Table {
+  IntColumn get id => integer()(); // ID（主键）
+  TextColumn get name => text()(); // 名称
+  TextColumn get url => text()(); // URL
+  TextColumn? get contentType => text().nullable()(); // 内容类型
+  TextColumn? get concurrentRate =>
+      text().nullable().withDefault(const Constant('0'))(); // 并发率
+  TextColumn? get loginUrl => text().nullable()(); // 登录 URL
+  TextColumn? get loginUi => text().nullable()(); // 登录 UI
+  TextColumn? get header => text().nullable()(); // 请求头
+  TextColumn? get jsLib => text().nullable()(); // JS 库
+  IntColumn? get enabledCookieJar =>
+      integer().nullable().withDefault(const Constant(0))(); // 是否启用 Cookie Jar
+  TextColumn? get loginCheckJs => text().nullable()(); // 登录检查 JS
+  IntColumn get lastUpdateTime =>
+      integer().withDefault(const Constant(0))(); // 最后更新时间
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+// ==================== 17. Caches Table ====================
+
+/// 缓存表
+class Caches extends Table {
+  TextColumn get key => text()(); // 键（主键）
+  TextColumn? get value => text().nullable()(); // 值
+  IntColumn get deadline => integer()(); // 过期时间
+
+  @override
+  Set<Column> get primaryKey => {key};
+
+  // TODO: 添加索引 - Index API 需要修正后再启用
+}
+
+// ==================== 18. Rule Subs Table ====================
+
+/// 规则订阅表
+class RuleSubs extends Table {
+  IntColumn get id => integer()(); // ID（主键）
+  TextColumn get name => text()(); // 名称
+  TextColumn get url => text()(); // URL
+  IntColumn get type => integer()(); // 类型
+  IntColumn get customOrder => integer()(); // 自定义排序
+  IntColumn get autoUpdate => integer()(); // 是否自动更新
+  IntColumn get update => integer()(); // 更新
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+// ==================== 19. Dict Rules Table ====================
+
+/// 字典规则表
+class DictRules extends Table {
+  TextColumn get name => text()(); // 名称（主键）
+  TextColumn get urlRule => text()(); // URL 规则
+  TextColumn get showRule => text()(); // 显示规则
+  IntColumn get enabled => integer().withDefault(const Constant(1))(); // 是否启用
+  IntColumn get sortNumber => integer().withDefault(const Constant(0))(); // 排序号
+
+  @override
+  Set<Column> get primaryKey => {name};
+}
+
+// ==================== 20. Keyboard Assists Table ====================
+
+/// 键盘辅助表
+class KeyboardAssists extends Table {
+  IntColumn get type => integer().withDefault(const Constant(0))(); // 类型
+  TextColumn get key => text().withDefault(const Constant(''))(); // 键
+  TextColumn get value => text().withDefault(const Constant(''))(); // 值
+  IntColumn get serialNo => integer().withDefault(const Constant(0))(); // 序号
+
+  @override
+  Set<Column> get primaryKey => {type, key};
+}
+
+// ==================== 21. Servers Table ====================
+
+/// 服务器表
+class Servers extends Table {
+  IntColumn get id => integer()(); // ID（主键）
+  TextColumn get name => text()(); // 名称
+  TextColumn get type => text()(); // 类型
+  TextColumn? get config => text().nullable()(); // 配置
+  IntColumn get sortNumber => integer()(); // 排序号
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+// ==================== Database Class ====================
+
+/// Legado 数据库类
+@DriftDatabase(
+  tables: [
+    Books,
+    BookGroups,
+    BookSources,
+    Chapters,
+    ReplaceRules,
+    SearchBooks,
+    SearchKeywords,
+    Cookies,
+    RssSources,
+    Bookmarks,
+    RssArticles,
+    RssReadRecords,
+    RssStars,
+    TxtTocRules,
+    ReadRecords,
+    HttpTts,
+    Caches,
+    RuleSubs,
+    DictRules,
+    KeyboardAssists,
+    Servers,
+  ],
+)
+class AppDatabase extends _$AppDatabase {
+  AppDatabase(super.e);
+
+  @override
+  int get schemaVersion => 75; // 对应原项目 version 75
+}
