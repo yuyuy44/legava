@@ -1,106 +1,94 @@
-import 'package:sqflite/sqflite.dart';
-import '../app_database.dart';
-import '../entities/cache.dart';
+/// CacheDao - 使用 Drift ORM 实现
+///
+/// 对应原项目的 CacheDao.kt
+library;
 
-/// 缓存数据访问对象 - 对应原 Android 项目的 CacheDao.kt
-class CacheDao {
-  static final CacheDao instance = CacheDao._();
-  CacheDao._();
+import 'package:drift/drift.dart';
+import '../app_database_schema.dart';
 
-  final AppDatabase _dbHelper = AppDatabase.instance;
+part 'cache_dao.g.dart';
 
-  /// 获取缓存
-  Future<Cache?> get(String key) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'caches',
-      where: '`key` = ?',
-      whereArgs: [key],
-      limit: 1,
-    );
-    if (maps.isEmpty) return null;
-    return Cache.fromJson(maps.first);
-  }
+/// CacheDao 使用 Drift 实现
+@DriftAccessor(tables: [Caches])
+class CacheDao extends DatabaseAccessor<AppDatabase> with _$CacheDaoMixin {
+  CacheDao(super.db);
 
-  /// 获取未过期的缓存值
-  Future<String?> getUnexpired(String key) async {
-    final db = await _dbHelper.database;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'caches',
-      columns: ['value'],
-      where: '`key` = ? AND (deadline = 0 OR deadline > ?)',
-      whereArgs: [key, now],
-      limit: 1,
-    );
-    if (maps.isEmpty) return null;
-    return maps.first['value'] as String?;
-  }
+  /// 根据 key 获取缓存
+  Future<CachesCompanion?> get(String key) async {
+    final result =
+        await (select(caches)
+              ..where((t) => t.key.equals(key))
+              ..limit(1))
+            .getSingleOrNull();
 
-  /// 插入缓存
-  Future<void> insert(Cache cache) async {
-    final db = await _dbHelper.database;
-    await db.insert(
-      'caches',
-      cache.toJson(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
+    if (result == null) return null;
+
+    return CachesCompanion(
+      key: Value(result.key),
+      value: Value(result.value),
+      deadline: Value(result.deadline),
     );
   }
 
-  /// 批量插入缓存
-  Future<void> insertAll(List<Cache> caches) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final cache in caches) {
-      batch.insert(
-        'caches',
-        cache.toJson(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
-    await batch.commit(noResult: true);
+  /// 根据 key 和当前时间获取缓存值（未过期）
+  Future<String?> getWithDeadline(String key, int now) async {
+    final result =
+        await (select(caches)
+              ..where(
+                (t) =>
+                    t.key.equals(key) &
+                    (t.deadline.equals(0) | t.deadline.isBiggerThanValue(now)),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+
+    return result?.value;
+  }
+
+  /// 插入或更新缓存
+  Future<void> insert(CachesCompanion cache) async {
+    await into(caches).insertOnConflictUpdate(cache);
+  }
+
+  /// 批量插入缓存（对应原项目 @Transaction）
+  Future<void> insertBatch(List<CachesCompanion> cachesList) async {
+    // 使用 transaction 确保原子性（对应原项目 @Transaction）
+    await transaction(() async {
+      for (final cache in cachesList) {
+        await into(caches).insertOnConflictUpdate(cache);
+      }
+    });
   }
 
   /// 删除缓存
-  Future<void> delete(String key) async {
-    final db = await _dbHelper.database;
-    await db.delete('caches', where: '`key` = ?', whereArgs: [key]);
+  Future<void> deleteByKey(String key) async {
+    await (delete(caches)..where((t) => t.key.equals(key))).go();
   }
 
-  /// 删除书源相关变量
+  /// 删除书源相关变量缓存
   Future<void> deleteSourceVariables(String key) async {
-    final db = await _dbHelper.database;
-    await db.delete(
-      'caches',
-      where:
-          "`key` LIKE 'v_' || ? || '_%' OR `key` = 'userInfo_' || ? OR `key` = 'loginHeader_' || ? OR `key` = 'sourceVariable_' || ?",
-      whereArgs: [key, key, key, key],
-    );
+    // 删除匹配以下模式的缓存：
+    // - v_{key}_*
+    // - userInfo_{key}
+    // - loginHeader_{key}
+    // - sourceVariable_{key}
+    await (delete(caches)..where(
+          (t) =>
+              t.key.like('v_${key}_%') |
+              t.key.equals('userInfo_$key') |
+              t.key.equals('loginHeader_$key') |
+              t.key.equals('sourceVariable_$key'),
+        ))
+        .go();
   }
 
-  /// 清理过期缓存（对应原项目 Line 85-93）
-  Future<void> clearExpired() async {
-    final db = await _dbHelper.database;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    await db.delete(
-      'caches',
-      where: 'deadline > 0 AND deadline < ?',
-      whereArgs: [now],
-    );
-  }
-
-  /// 清除过期缓存（对应原项目 CacheDao.clearDeadline(now) Line 32-33）
-  ///
-  /// **参数**：
-  /// - `now`: 当前时间戳（毫秒）
-  ///
-  /// **SQL**：`delete from caches where deadline > 0 and deadline < :now`
+  /// 清除过期缓存
   Future<void> clearDeadline(int now) async {
-    final db = await _dbHelper.database;
-    await db.delete(
-      'caches',
-      where: 'deadline > 0 AND deadline < ?',
-      whereArgs: [now],
-    );
+    await (delete(caches)..where(
+          (t) =>
+              t.deadline.isBiggerThanValue(0) &
+              t.deadline.isSmallerThanValue(now),
+        ))
+        .go();
   }
 }

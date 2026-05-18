@@ -1,374 +1,623 @@
-import 'package:sqflite/sqflite.dart';
-import '../app_database.dart';
+/// BookDao - 使用 Drift ORM 实现
+///
+/// 对应原项目的 BookDao.kt
+library;
+
+import 'package:drift/drift.dart';
+import '../app_database_schema.dart';
 import '../../constants/book_type.dart';
-import '../entities/book.dart';
+import '../entities/book.dart' as entity;
 
-/// 书籍数据访问对象 - 对应原 Android 项目的 BookDao.kt
-class BookDao {
-  static final BookDao instance = BookDao._();
-  BookDao._();
+part 'book_dao.g.dart';
 
-  final AppDatabase _dbHelper = AppDatabase.instance;
+/// BookDao 使用 Drift 实现
+@DriftAccessor(tables: [Books])
+class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
+  BookDao(super.db);
 
-  /// 获取所有书籍（按阅读时间倒序）
-  Future<List<Book>> getAll() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'books',
-      orderBy: 'durChapterTime DESC',
-    );
-    return List.generate(maps.length, (i) => Book.fromJson(maps[i]));
+  // ==================== 核心方法（已实现）====================
+
+  /// 获取最后阅读的书籍（对应原项目 lastReadBook）
+  Future<entity.Book?> getLastReadBook() async {
+    final row =
+        await (select(books)
+              ..where((t) => t.type.equals(BookType.text))
+              ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)])
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null ? _mapToBook(row) : null;
   }
 
-  /// 根据 URL 获取书籍
-  Future<Book?> getByUrl(String bookUrl) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'books',
-      where: 'bookUrl = ?',
-      whereArgs: [bookUrl],
-      limit: 1,
-    );
-    if (maps.isEmpty) return null;
-    return Book.fromJson(maps.first);
+  /// 获取所有书籍列表（按阅读时间倒序）（对应原项目 all）
+  Future<List<entity.Book>> getAll() async {
+    final rows = await (select(
+      books,
+    )..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)])).get();
+    return rows.map((row) => _mapToBook(row)).toList();
   }
 
-  /// 根据书名和作者获取书籍
-  Future<Book?> getByNameAuthor(String name, String author) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'books',
-      where: 'name = ? AND author = ?',
-      whereArgs: [name, author],
-      limit: 1,
-    );
-    if (maps.isEmpty) return null;
-    return Book.fromJson(maps.first);
+  /// 根据 URL 获取书籍（对应原项目 getBook）
+  Future<entity.Book?> getBook(String bookUrl) async {
+    final row =
+        await (select(books)
+              ..where((t) => t.bookUrl.equals(bookUrl))
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null ? _mapToBook(row) : null;
   }
 
-  /// 根据文件名获取书籍
-  Future<Book?> getByFileName(String fileName) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'books',
-      where: 'originName = ?',
-      whereArgs: [fileName],
-      limit: 1,
-    );
-    if (maps.isEmpty) return null;
-    return Book.fromJson(maps.first);
+  /// 插入书籍（对应原项目 insert）
+  Future<void> insertBook(entity.Book book) async {
+    await into(
+      books,
+    ).insert(_bookToCompanion(book), mode: InsertMode.insertOrReplace);
   }
 
-  /// 根据书名和来源获取书籍（对应原项目 getBookByOrigin）
-  Future<Book?> getBookByOrigin(String name, String origin) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'books',
-      where: 'name = ? AND origin = ?',
-      whereArgs: [name, origin],
-      limit: 1,
-    );
-    if (maps.isEmpty) return null;
-    return Book.fromJson(maps.first);
+  /// 批量插入书籍（对应原项目 @Transaction）
+  Future<void> insertBatch(List<entity.Book> booksList) async {
+    // 使用 transaction 确保原子性（对应原项目 @Transaction）
+    await transaction(() async {
+      for (final book in booksList) {
+        await insertBook(book);
+      }
+    });
   }
 
-  /// 根据书名列表查找
-  Future<List<Book>> findByName(List<String> names) async {
-    if (names.isEmpty) return [];
-    final db = await _dbHelper.database;
-    final placeholders = List.filled(names.length, '?').join(',');
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      'SELECT * FROM books WHERE name IN ($placeholders)',
-      names.cast<Object>().toList(),
-    );
-    return List.generate(maps.length, (i) => Book.fromJson(maps[i]));
+  /// 更新书籍（对应原项目 update）
+  Future<int> updateBook(entity.Book book) async {
+    return await (update(books)
+          ..where((tbl) => tbl.bookUrl.equals(book.bookUrl)))
+        .write(_bookToCompanion(book));
   }
 
-  /// 根据分组获取书籍
-  Future<List<Book>> getByGroup(int group) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      'SELECT * FROM books WHERE (`group` & ?) > 0',
-      [group],
-    );
-    return List.generate(maps.length, (i) => Book.fromJson(maps[i]));
+  /// 删除书籍（对应原项目 delete）
+  Future<void> deleteBook(entity.Book book) async {
+    await (delete(
+      books,
+    )..where((tbl) => tbl.bookUrl.equals(book.bookUrl))).go();
   }
 
-  /// 获取网络书籍（非本地）
-  Future<List<Book>> getWebBooks() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      'SELECT * FROM books WHERE type & ${BookType.local} = 0',
-    );
-    return List.generate(maps.length, (i) => Book.fromJson(maps[i]));
+  /// 替换书籍（对应原项目 replace）
+  Future<void> replaceBook(entity.Book oldBook, entity.Book newBook) async {
+    await deleteBook(oldBook);
+    await insertBook(newBook);
   }
 
-  /// 获取有声书籍
-  Future<List<Book>> getAudioBooks() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      'SELECT * FROM books WHERE type & ${BookType.audio} > 0',
+  // ==================== 待实现方法（需要位运算支持）====================
+
+  /// 根据分组获取书籍流（对应原项目 flowByGroup）
+  Stream<List<entity.Book>> flowByGroup(int groupId) {
+    // 对应原项目 BookDao.kt Line 21-34
+    // 根据不同的 groupId 调用不同的流式查询
+    // 注意：原项目有 .map { list -> list.filterNot { it.isNotShelf } }
+    Stream<List<entity.Book>> baseStream;
+
+    switch (groupId) {
+      case 0: // BookGroup.IdRoot
+        baseStream = flowRoot();
+        break;
+      case -1: // BookGroup.IdAll
+        baseStream = flowAll();
+        break;
+      case -2: // BookGroup.IdLocal
+        baseStream = flowLocal();
+        break;
+      case -3: // BookGroup.IdAudio
+        baseStream = flowAudio();
+        break;
+      case -4: // BookGroup.IdNetNone
+        baseStream = flowNetNoGroup();
+        break;
+      case -5: // BookGroup.IdLocalNone
+        baseStream = flowLocalNoGroup();
+        break;
+      case -6: // BookGroup.IdError
+        baseStream = flowUpdateError();
+        break;
+      default:
+        baseStream = flowByUserGroup(groupId);
+    }
+
+    // 过滤掉不在书架的书籍（对应原项目 Line 32: list.filterNot { it.isNotShelf }）
+    return baseStream.map(
+      (list) => list.where((book) => !book.isNotShelf).toList(),
     );
-    return List.generate(maps.length, (i) => Book.fromJson(maps[i]));
   }
 
-  /// 获取本地书籍
-  Future<List<Book>> getLocalBooks() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      'SELECT * FROM books WHERE type & ${BookType.local} > 0',
-    );
-    return List.generate(maps.length, (i) => Book.fromJson(maps[i]));
-  }
-
-  /// 获取需要更新的书籍（非本地且可以更新）
+  /// 获取根目录书籍流（对应原项目 flowRoot）
   ///
-  /// 对应原项目: BookDao.kt Line 109-110 (hasUpdateBooks)
-  Future<List<Book>> getHasUpdateBooks() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      'SELECT * FROM books WHERE type & ${BookType.local} = 0 AND canUpdate = 1',
-    );
-    return List.generate(maps.length, (i) => Book.fromJson(maps[i]));
-  }
-
-  /// 获取最后阅读的书籍
-  Future<Book?> getLastReadBook() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      'SELECT * FROM books WHERE type & ${BookType.text} > 0 ORDER BY durChapterTime DESC LIMIT 1',
-    );
-    if (maps.isEmpty) return null;
-    return Book.fromJson(maps.first);
-  }
-
-  /// 获取所有书籍URL
-  Future<List<String>> getAllBookUrls() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'books',
-      columns: ['bookUrl'],
-    );
-    return maps.map((m) => m['bookUrl'] as String).toList();
-  }
-
-  /// 获取书籍总数
-  Future<int> getAllBookCount() async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery('SELECT COUNT(*) as count FROM books');
-    return Sqflite.firstIntValue(result) ?? 0;
-  }
-
-  /// 获取最小排序值
-  Future<int> getMinOrder() async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery(
-      'SELECT MIN(`order`) as minOrder FROM books',
-    );
-    return Sqflite.firstIntValue(result) ?? 0;
-  }
-
-  /// 检查书籍是否存在（对应原项目 Line 137: fun has(name: String, author: String): Boolean）
-  Future<bool> has(String name, String author) async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery(
-      'SELECT COUNT(*) as count FROM books WHERE name = ? AND author = ?',
-      [name, author],
-    );
-    final count = Sqflite.firstIntValue(result) ?? 0;
-    return count > 0;
-  }
-
-  /// 获取最大排序值
-  Future<int> getMaxOrder() async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery(
-      'SELECT MAX(`order`) as maxOrder FROM books',
-    );
-    return Sqflite.firstIntValue(result) ?? 0;
-  }
-
-  /// 搜索书籍
-  Future<List<Book>> search(String key) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'books',
-      where: 'name LIKE ? OR author LIKE ?',
-      whereArgs: ['%$key%', '%$key%'],
-    );
-    return List.generate(maps.length, (i) => Book.fromJson(maps[i]));
-  }
-
-  /// 检查书籍是否存在（通过URL）
-  Future<bool> hasByUrl(String bookUrl) async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery(
-      'SELECT EXISTS(SELECT 1 FROM books WHERE bookUrl = ?) as exists',
-      [bookUrl],
-    );
-    final value = result.first['exists'];
-    return value == 1 || value == true;
-  }
-
-  /// 检查书籍是否存在（通过书名和作者）
-  Future<bool> hasByNameAuthor(String name, String author) async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery(
-      'SELECT EXISTS(SELECT 1 FROM books WHERE name = ? AND author = ?) as exists',
-      [name, author],
-    );
-    final value = result.first['exists'];
-    return value == 1 || value == true;
-  }
-
-  /// 检查文件是否存在
-  Future<bool> hasFile(String fileName) async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery(
+  /// 使用自定义 SQL 实现位运算和子查询
+  Stream<List<entity.Book>> flowRoot() {
+    // 对应原项目 BookDao.kt Line 36-44
+    // select * from books where type & ${BookType.text} > 0
+    // and type & ${BookType.local} = 0
+    // and ((SELECT sum(groupId) FROM book_groups where groupId > 0) & `group`) = 0
+    // and (select show from book_groups where groupId = ${BookGroup.IdNetNone}) != 1
+    final query = customSelect(
       '''
-      SELECT EXISTS(SELECT 1 FROM books 
-        WHERE type & 2 > 0 
-        AND (originName = ? OR (origin != 'local:' AND origin LIKE ?))) as exists
+      SELECT * FROM books 
+      WHERE type & ? > 0 
+      AND type & ? = 0 
+      AND ((SELECT COALESCE(SUM(groupId), 0) FROM book_groups WHERE groupId > 0) & `group`) = 0 
+      AND (SELECT show FROM book_groups WHERE groupId = ?) != 1
+      ORDER BY durChapterTime DESC
       ''',
-      [fileName, '%$fileName%'],
+      variables: [
+        Variable.withInt(BookType.text),
+        Variable.withInt(BookType.local),
+        Variable.withInt(-4), // BookGroup.IdNetNone
+      ],
+      readsFrom: {books},
     );
-    final value = result.first['exists'];
-    return value == 1 || value == true;
-  }
 
-  /// 获取最小 order 值（对应原项目 Line 127-128: val minOrder: Int）
-  Future<int> get minOrder async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery(
-      'SELECT MIN(`order`) as minOrder FROM books',
-    );
-    final value = result.first['minOrder'];
-    return value as int? ?? 0;
-  }
-
-  /// 获取最大 order 值（对应原项目 Line 130-131: val maxOrder: Int）
-  Future<int> get maxOrder async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery(
-      'SELECT MAX(`order`) as maxOrder FROM books',
-    );
-    final value = result.first['maxOrder'];
-    return value as int? ?? 0;
-  }
-
-  /// 插入书籍
-  Future<void> insert(Book book) async {
-    final db = await _dbHelper.database;
-    await db.insert(
-      'books',
-      book.toJson(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
+    return query.watch().map(
+      (rows) => rows.map((row) => _mapToBook(row)).toList(),
     );
   }
 
-  /// 批量插入书籍
-  Future<void> insertAll(List<Book> books) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final book in books) {
-      batch.insert(
-        'books',
-        book.toJson(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+  /// 获取所有书籍流（按阅读时间倒序）（对应原项目 flowAll）
+  Stream<List<entity.Book>> flowAll() {
+    // 对应原项目 BookDao.kt Line 46-47
+    // SELECT * FROM books order by durChapterTime desc
+    return (select(books)
+          ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToBook(row)).toList());
+  }
+
+  /// 获取音频书籍流（对应原项目 flowAudio）
+  Stream<List<entity.Book>> flowAudio() {
+    // 对应原项目 BookDao.kt Line 49-50
+    // SELECT * FROM books WHERE type & ${BookType.audio} > 0
+    // 使用 Drift 原生 API: bitwiseAnd()
+    return (select(books)
+          ..where(
+            (t) => t.type
+                .bitwiseAnd(Constant(BookType.audio))
+                .isBiggerThanValue(0),
+          )
+          ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToBook(row)).toList());
+  }
+
+  /// 获取本地书籍流（对应原项目 flowLocal）
+  Stream<List<entity.Book>> flowLocal() {
+    // 对应原项目 BookDao.kt Line 52-53
+    // SELECT * FROM books WHERE type & ${BookType.local} > 0
+    // 使用 Drift 原生 API: bitwiseAnd()
+    return (select(books)
+          ..where(
+            (t) => t.type
+                .bitwiseAnd(Constant(BookType.local))
+                .isBiggerThanValue(0),
+          )
+          ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToBook(row)).toList());
+  }
+
+  /// 获取未分组网络书籍流（对应原项目 flowNetNoGroup）
+  Stream<List<entity.Book>> flowNetNoGroup() {
+    // 对应原项目 BookDao.kt Line 55-61
+    // select * from books where type & ${BookType.audio} = 0 and type & ${BookType.local} = 0
+    // and ((SELECT sum(groupId) FROM book_groups where groupId > 0) & `group`) = 0
+    final query = customSelect(
+      '''
+      SELECT * FROM books 
+      WHERE type & ? = 0 
+      AND type & ? = 0 
+      AND ((SELECT COALESCE(SUM(groupId), 0) FROM book_groups WHERE groupId > 0) & `group`) = 0
+      ORDER BY durChapterTime DESC
+      ''',
+      variables: [
+        Variable.withInt(BookType.audio),
+        Variable.withInt(BookType.local),
+      ],
+      readsFrom: {books},
+    );
+
+    return query.watch().map(
+      (rows) => rows.map((row) => _mapToBook(row)).toList(),
+    );
+  }
+
+  /// 获取未分组本地书籍流（对应原项目 flowLocalNoGroup）
+  Stream<List<entity.Book>> flowLocalNoGroup() {
+    // 对应原项目 BookDao.kt Line 63-69
+    // select * from books where type & ${BookType.local} > 0
+    // and ((SELECT sum(groupId) FROM book_groups where groupId > 0) & `group`) = 0
+    final query = customSelect(
+      '''
+      SELECT * FROM books 
+      WHERE type & ? > 0 
+      AND ((SELECT COALESCE(SUM(groupId), 0) FROM book_groups WHERE groupId > 0) & `group`) = 0
+      ORDER BY durChapterTime DESC
+      ''',
+      variables: [Variable.withInt(BookType.local)],
+      readsFrom: {books},
+    );
+
+    return query.watch().map(
+      (rows) => rows.map((row) => _mapToBook(row)).toList(),
+    );
+  }
+
+  /// 根据用户分组获取书籍流（对应原项目 flowByUserGroup）
+  Stream<List<entity.Book>> flowByUserGroup(int group) {
+    // 对应原项目 BookDao.kt Line 71-72
+    // SELECT * FROM books WHERE (`group` & :group) > 0
+    // 使用 Drift 原生 API: bitwiseAnd()
+    return (select(books)
+          ..where(
+            (t) => t.group.bitwiseAnd(Constant(group)).isBiggerThanValue(0),
+          )
+          ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToBook(row)).toList());
+  }
+
+  /// 搜索书籍流（对应原项目 flowSearch）
+  Stream<List<entity.Book>> flowSearch(String key) {
+    // 对应原项目 BookDao.kt Line 74-75
+    // SELECT * FROM books WHERE name like '%'||:key||'%' or author like '%'||:key||'%'
+    // 使用 Drift 原生 API: like()
+    return (select(books)
+          ..where((t) => t.name.like('%$key%') | t.author.like('%$key%'))
+          ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToBook(row)).toList());
+  }
+
+  /// 获取更新错误书籍流（对应原项目 flowUpdateError）
+  Stream<List<entity.Book>> flowUpdateError() {
+    // 对应原项目 BookDao.kt Line 77-78
+    // SELECT * FROM books where type & ${BookType.updateError} > 0 order by durChapterTime desc
+    // 使用 Drift 原生 API: bitwiseAnd()
+    return (select(books)
+          ..where(
+            (t) => t.type
+                .bitwiseAnd(Constant(BookType.updateError))
+                .isBiggerThanValue(0),
+          )
+          ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToBook(row)).toList());
+  }
+
+  /// 根据分组获取书籍列表（对应原项目 getBooksByGroup）
+  Future<List<entity.Book>> getBooksByGroup(int group) async {
+    // 对应原项目 BookDao.kt Line 80-81
+    // SELECT * FROM books WHERE (`group` & :group) > 0
+    // 使用 Drift 原生 API: bitwiseAnd()
+    final rows =
+        await (select(books)
+              ..where(
+                (t) => t.group.bitwiseAnd(Constant(group)).isBiggerThanValue(0),
+              )
+              ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+            .get();
+    return rows.map((row) => _mapToBook(row)).toList();
+  }
+
+  /// 根据名称查找书籍（对应原项目 findByName）
+  Future<List<entity.Book>> findByName(List<String> names) async {
+    // 对应原项目 BookDao.kt Line 83-84
+    // SELECT * FROM books WHERE `name` in (:names)
+    if (names.isEmpty) {
+      return [];
     }
-    await batch.commit(noResult: true);
+
+    // 使用 Drift 原生 API: isIn()
+    final rows = await (select(books)..where((t) => t.name.isIn(names))).get();
+    return rows.map((row) => _mapToBook(row)).toList();
   }
 
-  /// 更新书籍
-  Future<void> update(Book book) async {
-    final db = await _dbHelper.database;
-    await db.update(
-      'books',
-      book.toJson(),
-      where: 'bookUrl = ?',
-      whereArgs: [book.bookUrl],
+  /// 根据文件名获取书籍（对应原项目 getBookByFileName）
+  Future<entity.Book?> getBookByFileName(String fileName) async {
+    final row =
+        await (select(books)
+              ..where((t) => t.originName.equals(fileName))
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null ? _mapToBook(row) : null;
+  }
+
+  /// 根据名称和作者获取书籍（对应原项目 getBook(name, author)）
+  Future<entity.Book?> getBookByNameAndAuthor(
+    String name,
+    String author,
+  ) async {
+    final row =
+        await (select(books)
+              ..where((t) => t.name.equals(name) & t.author.equals(author))
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null ? _mapToBook(row) : null;
+  }
+
+  /// 获取所有使用的书源（对应原项目 getAllUseBookSource）
+  Future<List<Map<String, dynamic>>> getAllUseBookSource() async {
+    // 对应原项目 BookDao.kt Line 95-98
+    // select distinct bs.* from books, book_sources bs
+    // where origin == bookSourceUrl and origin not like '${BookType.localTag}%'
+    // and origin not like '${BookType.webDavTag}%'
+    final query = customSelect(
+      '''
+      SELECT DISTINCT bs.* 
+      FROM books, book_sources bs 
+      WHERE origin = bs.bookSourceUrl 
+      AND origin NOT LIKE ? 
+      AND origin NOT LIKE ?
+      ''',
+      variables: [
+        Variable.withString('${BookType.localTag}%'),
+        Variable.withString('${BookType.webDavTag}%'),
+      ],
+      readsFrom: {books},
+    );
+
+    final rows = await query.get();
+    return rows.map((row) => row.data).toList();
+  }
+
+  /// 根据来源获取书籍（对应原项目 getBookByOrigin）
+  Future<entity.Book?> getBookByOrigin(String name, String origin) async {
+    final row =
+        await (select(books)
+              ..where((t) => t.name.equals(name) & t.origin.equals(origin))
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null ? _mapToBook(row) : null;
+  }
+
+  /// 获取无分组书籍数量（对应原项目 noGroupSize）
+  Future<int> getNoGroupSize() async {
+    // 对应原项目 BookDao.kt Line 103-104
+    // select count(bookUrl) from books where (SELECT sum(groupId) FROM book_groups)
+    final query = customSelect(
+      'SELECT COUNT(bookUrl) as count FROM books WHERE (SELECT COALESCE(SUM(groupId), 0) FROM book_groups) = 0',
+      variables: [],
+      readsFrom: {books},
+    );
+
+    final result = await query.getSingleOrNull();
+    return result?.read<int>('count') ?? 0;
+  }
+
+  /// 获取网络书籍列表（对应原项目 webBooks）
+  Future<List<entity.Book>> getWebBooks() async {
+    // 对应原项目 BookDao.kt Line 106-107
+    // SELECT * FROM books where type & ${BookType.local} = 0
+    // 使用 Drift 原生 API: bitwiseAnd()
+    final rows =
+        await (select(books)
+              ..where(
+                (t) => t.type.bitwiseAnd(Constant(BookType.local)).equals(0),
+              )
+              ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+            .get();
+    return rows.map((row) => _mapToBook(row)).toList();
+  }
+
+  /// 获取可更新书籍列表（对应原项目 hasUpdateBooks）
+  Future<List<entity.Book>> getHasUpdateBooks() async {
+    // 对应原项目 BookDao.kt Line 109-110
+    // SELECT * FROM books where type & ${BookType.local} = 0 and canUpdate = 1
+    // 使用 Drift 原生 API: bitwiseAnd()
+    final rows =
+        await (select(books)
+              ..where(
+                (t) =>
+                    t.type.bitwiseAnd(Constant(BookType.local)).equals(0) &
+                    t.canUpdate.equals(1),
+              )
+              ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+            .get();
+    return rows.map((row) => _mapToBook(row)).toList();
+  }
+
+  /// 根据类型获取在线书籍（对应原项目 getByTypeOnLine）
+  Future<List<entity.Book>> getByTypeOnLine(int type) async {
+    // 对应原项目 BookDao.kt Line 115-116
+    // SELECT * FROM books where type & :type > 0 and type & ${BookType.local} = 0
+    // 使用 Drift 原生 API: bitwiseAnd()
+    final rows =
+        await (select(books)
+              ..where(
+                (t) =>
+                    t.type.bitwiseAnd(Constant(type)).isBiggerThanValue(0) &
+                    t.type.bitwiseAnd(Constant(BookType.local)).equals(0),
+              )
+              ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+            .get();
+    return rows.map((row) => _mapToBook(row)).toList();
+  }
+
+  /// 获取所有书籍 URL（对应原项目 allBookUrls）
+  Future<List<String>> getAllBookUrls() async {
+    final rows = await select(books).get();
+    return rows.map((r) => r.bookUrl).toList();
+  }
+
+  /// 获取所有书籍数量（对应原项目 allBookCount）
+  Future<int> getAllBookCount() async {
+    return await (select(books)).get().then((list) => list.length);
+  }
+
+  /// 获取最小排序号（对应原项目 minOrder）
+  Future<int?> getMinOrder() async {
+    final result = await (selectOnly(
+      books,
+    )..addColumns([books.order.min()])).getSingleOrNull();
+    return result?.read(books.order.min());
+  }
+
+  /// 获取最大排序号（对应原项目 maxOrder）
+  Future<int?> getMaxOrder() async {
+    final result = await (selectOnly(
+      books,
+    )..addColumns([books.order.max()])).getSingleOrNull();
+    return result?.read(books.order.max());
+  }
+
+  /// 检查书籍是否存在（对应原项目 has(bookUrl)）
+  Future<bool> has(String bookUrl) async {
+    final count =
+        await (selectOnly(books)
+              ..addColumns([const Constant(1)])
+              ..where(books.bookUrl.equals(bookUrl)))
+            .getSingleOrNull();
+    return count != null;
+  }
+
+  /// 检查书籍是否存在（对应原项目 has(name, author)）
+  Future<bool> hasByNameAndAuthor(String name, String author) async {
+    final count =
+        await (selectOnly(books)
+              ..addColumns([const Constant(1)])
+              ..where(books.name.equals(name) & books.author.equals(author)))
+            .getSingleOrNull();
+    return count != null;
+  }
+
+  /// 检查文件是否存在（对应原项目 hasFile）
+  Future<bool> hasFile(String fileName) async {
+    // 对应原项目 BookDao.kt Line 139-143
+    // select exists(select 1 from books where type & ${BookType.local} > 0
+    // and (originName = :fileName or (origin != '${BookType.localTag}' and origin like '%' || :fileName)))
+    final query = customSelect(
+      '''
+      SELECT EXISTS(
+        SELECT 1 FROM books 
+        WHERE type & ? > 0 
+        AND (originName = ? OR (origin != ? AND origin LIKE ?))
+      ) as exists
+      ''',
+      variables: [
+        Variable.withInt(BookType.local),
+        Variable.withString(fileName),
+        Variable.withString(BookType.localTag),
+        Variable.withString('%$fileName'),
+      ],
+      readsFrom: {books},
+    );
+
+    final result = await query.getSingleOrNull();
+    return (result?.read<int>('exists') ?? 0) == 1;
+  }
+
+  /// 更新阅读进度（对应原项目 upProgress）
+  Future<void> upProgress(String bookUrl, int pos) async {
+    await (update(books)..where((tbl) => tbl.bookUrl.equals(bookUrl))).write(
+      BooksCompanion(durChapterPos: Value(pos)),
     );
   }
 
-  /// 批量更新书籍
-  Future<void> updateAll(List<Book> books) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final book in books) {
-      batch.update(
-        'books',
-        book.toJson(),
-        where: 'bookUrl = ?',
-        whereArgs: [book.bookUrl],
-      );
-    }
-    await batch.commit(noResult: true);
-  }
-
-  /// 删除书籍
-  Future<void> delete(Book book) async {
-    final db = await _dbHelper.database;
-    await db.delete('books', where: 'bookUrl = ?', whereArgs: [book.bookUrl]);
-  }
-
-  /// 批量删除书籍
-  Future<void> deleteAll(List<Book> books) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final book in books) {
-      batch.delete('books', where: 'bookUrl = ?', whereArgs: [book.bookUrl]);
-    }
-    await batch.commit(noResult: true);
-  }
-
-  /// 替换书籍（删除旧书，插入新书）
-  Future<void> replace(Book oldBook, Book newBook) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    batch.delete('books', where: 'bookUrl = ?', whereArgs: [oldBook.bookUrl]);
-    batch.insert(
-      'books',
-      newBook.toJson(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-    await batch.commit(noResult: true);
-  }
-
-  /// 更新阅读进度
-  Future<void> updateProgress(String bookUrl, int pos) async {
-    final db = await _dbHelper.database;
-    await db.update(
-      'books',
-      {'durChapterPos': pos},
-      where: 'bookUrl = ?',
-      whereArgs: [bookUrl],
+  /// 更新分组（对应原项目 upGroup）
+  Future<void> upGroup(int oldGroupId, int newGroupId) async {
+    await (update(books)..where((tbl) => tbl.group.equals(oldGroupId))).write(
+      BooksCompanion(group: Value(newGroupId)),
     );
   }
 
-  /// 更新分组
-  Future<void> updateGroup(int oldGroupId, int newGroupId) async {
-    final db = await _dbHelper.database;
-    await db.rawUpdate('UPDATE books SET `group` = ? WHERE `group` = ?', [
-      newGroupId,
-      oldGroupId,
-    ]);
-  }
-
-  /// 移除分组
+  /// 移除分组（对应原项目 removeGroup）
   Future<void> removeGroup(int group) async {
-    final db = await _dbHelper.database;
-    await db.rawUpdate(
-      'UPDATE books SET `group` = `group` - ? WHERE `group` & ? > 0',
-      [group, group],
+    // 对应原项目 BookDao.kt Line 166-167
+    // update books set `group` = `group` - :group where `group` & :group > 0
+    // 使用 Drift 原生 API: bitwiseAnd() + customUpdate
+    await (update(books)..where(
+          (t) => t.group.bitwiseAnd(Constant(group)).isBiggerThanValue(0),
+        ))
+        .write(BooksCompanion.custom(group: books.group - Constant(group)));
+  }
+
+  /// 删除不在书架的书籍（对应原项目 deleteNotShelfBook）
+  Future<void> deleteNotShelfBook() async {
+    // 对应原项目 BookDao.kt Line 169-170
+    // delete from books where type & ${BookType.notShelf} > 0
+    // 使用 Drift 原生 API: bitwiseAnd()
+    await (delete(books)..where(
+          (t) => t.type
+              .bitwiseAnd(Constant(BookType.notShelf))
+              .isBiggerThanValue(0),
+        ))
+        .go();
+  }
+
+  // ==================== 私有方法 ====================
+
+  /// 将 Drift 行数据映射到 Book 实体
+  entity.Book _mapToBook(dynamic row) {
+    return entity.Book(
+      bookUrl: row.bookUrl as String,
+      tocUrl: row.tocUrl as String,
+      origin: row.origin as String,
+      originName: row.originName as String,
+      name: row.name as String,
+      author: row.author as String,
+      kind: row.kind as String?,
+      customTag: row.customTag as String?,
+      coverUrl: row.coverUrl as String?,
+      customCoverUrl: row.customCoverUrl as String?,
+      intro: row.intro as String?,
+      customIntro: row.customIntro as String?,
+      charset: row.charset as String?,
+      type: row.type as int,
+      group: row.group as int,
+      latestChapterTitle: row.latestChapterTitle as String?,
+      latestChapterTime: row.latestChapterTime as int,
+      lastCheckTime: row.lastCheckTime as int,
+      lastCheckCount: row.lastCheckCount as int,
+      totalChapterNum: row.totalChapterNum as int,
+      durChapterTitle: row.durChapterTitle as String?,
+      durChapterIndex: row.durChapterIndex as int,
+      durChapterPos: row.durChapterPos as int,
+      durChapterTime: row.durChapterTime as int,
+      wordCount: row.wordCount as String?,
+      canUpdate: (row.canUpdate as int) == 1,
+      order: row.order as int,
+      originOrder: row.originOrder as int,
+      variable: row.variable as String?,
+      readConfig: entity.Book.stringToReadConfig(row.readConfig as String?),
+      syncTime: row.syncTime as int,
     );
   }
 
-  /// 删除不在书架的书籍
-  Future<void> deleteNotShelfBook() async {
-    final db = await _dbHelper.database;
-    await db.rawDelete(
-      'DELETE FROM books WHERE type & ${BookType.notShelf} > 0',
+  /// 将 Book 实体转换为 Drift Companion
+  BooksCompanion _bookToCompanion(entity.Book book) {
+    return BooksCompanion(
+      bookUrl: Value(book.bookUrl),
+      tocUrl: Value(book.tocUrl),
+      origin: Value(book.origin),
+      originName: Value(book.originName),
+      name: Value(book.name),
+      author: Value(book.author),
+      kind: Value(book.kind),
+      customTag: Value(book.customTag),
+      coverUrl: Value(book.coverUrl),
+      customCoverUrl: Value(book.customCoverUrl),
+      intro: Value(book.intro),
+      customIntro: Value(book.customIntro),
+      charset: Value(book.charset),
+      type: Value(book.type),
+      group: Value(book.group),
+      latestChapterTitle: Value(book.latestChapterTitle),
+      latestChapterTime: Value(book.latestChapterTime),
+      lastCheckTime: Value(book.lastCheckTime),
+      lastCheckCount: Value(book.lastCheckCount),
+      totalChapterNum: Value(book.totalChapterNum),
+      durChapterTitle: Value(book.durChapterTitle),
+      durChapterIndex: Value(book.durChapterIndex),
+      durChapterPos: Value(book.durChapterPos),
+      durChapterTime: Value(book.durChapterTime),
+      wordCount: Value(book.wordCount),
+      canUpdate: Value(book.canUpdate ? 1 : 0),
+      order: Value(book.order),
+      originOrder: Value(book.originOrder),
+      variable: Value(book.variable),
+      readConfig: Value(entity.Book.readConfigToString(book.readConfig)),
+      syncTime: Value(book.syncTime),
     );
   }
 }

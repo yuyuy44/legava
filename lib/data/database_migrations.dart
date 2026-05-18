@@ -1,5 +1,3 @@
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-
 /// 数据库迁移类 - 完整对应原 Android 项目的 DatabaseMigrations.kt
 ///
 /// 包含：

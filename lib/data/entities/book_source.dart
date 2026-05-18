@@ -3,8 +3,11 @@ import 'dart:convert';
 import '../../constants/constants.dart'; // AppPattern
 import 'rule/explore_kind.dart';
 import 'rule/toc_rule.dart'; // 添加 TocRule 导入
-// 添加 ContentRule 导入
-// 添加 SearchRule 导入
+import 'rule/explore_rule.dart'; // 添加 ExploreRule 导入
+import 'rule/search_rule.dart'; // 添加 SearchRule 导入
+import 'rule/book_info_rule.dart'; // 添加 BookInfoRule 导入
+import 'rule/content_rule.dart'; // 添加 ContentRule 导入
+import 'rule/review_rule.dart'; // 添加 ReviewRule 导入
 import 'base_source.dart'; // 添加 BaseSource 导入
 import '../../helpers/js_extensions.dart'; // 添加 JsExtensions 导入
 

@@ -49,10 +49,11 @@ BookSource _$BookSourceFromJson(Map<String, dynamic> json) => BookSource(
   ruleReview: json['rule_review'] == null
       ? null
       : ReviewRule.fromJson(json['rule_review'] as Map<String, dynamic>),
-);
+)..source = json['source'];
 
 Map<String, dynamic> _$BookSourceToJson(BookSource instance) =>
     <String, dynamic>{
+      'source': instance.source,
       'book_source_url': instance.bookSourceUrl,
       'book_source_name': instance.bookSourceName,
       'book_source_group': instance.bookSourceGroup,

@@ -1,408 +1,499 @@
-import 'package:sqflite/sqflite.dart';
-import '../app_database.dart';
-import '../entities/rss_source.dart';
+/// RssSourceDao - 使用 Drift ORM 实现
+///
+/// 对应原项目的 RssSourceDao.kt
+library;
 
-/// RSS源数据访问对象 - 对应原 Android 项目的 RssSourceDao.kt
-class RssSourceDao {
-  static final RssSourceDao instance = RssSourceDao._();
-  RssSourceDao._();
+import 'package:drift/drift.dart';
+import '../app_database_schema.dart';
+import '../entities/rss_source.dart' as entity;
+import '../../constants/app_pattern.dart'; // AppPattern
 
-  final AppDatabase _dbHelper = AppDatabase.instance;
+part 'rss_source_dao.g.dart';
 
-  // ==================== 单个查询 ====================
+/// RssSourceDao 使用 Drift 实现
+@DriftAccessor(tables: [RssSources])
+class RssSourceDao extends DatabaseAccessor<AppDatabase>
+    with _$RssSourceDaoMixin {
+  RssSourceDao(super.db);
 
-  /// 根据 key 获取 RSS 源
-  Future<RssSource?> getByKey(String key) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'rssSources',
-      where: 'sourceUrl = ?',
-      whereArgs: [key],
-      limit: 1,
+  // ==================== 核心查询方法 ====================
+
+  /// 根据 URL 获取 RSS 源（对应原项目 getByKey）
+  Future<entity.RssSource?> getByKey(String key) async {
+    // 对应原项目 RssSourceDao.kt Line 21-22
+    // select * from rssSources where sourceUrl = :key
+    final row =
+        await (select(rssSources)
+              ..where((t) => t.sourceUrl.equals(key))
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null ? _mapToRssSource(row) : null;
+  }
+
+  /// 根据多个 URL 获取 RSS 源列表（对应原项目 getRssSources）
+  Future<List<entity.RssSource>> getRssSources(List<String> sourceUrls) async {
+    // 对应原项目 RssSourceDao.kt Line 24-25
+    // select * from rssSources where sourceUrl in (:sourceUrls)
+    final rows = await (select(
+      rssSources,
+    )..where((t) => t.sourceUrl.isIn(sourceUrls))).get();
+    return rows.map((row) => _mapToRssSource(row)).toList();
+  }
+
+  /// 获取所有 RSS 源（对应原项目 all）
+  Future<List<entity.RssSource>> getAll() async {
+    // 对应原项目 RssSourceDao.kt Line 27-28
+    // SELECT * FROM rssSources order by customOrder
+    final rows = await (select(
+      rssSources,
+    )..orderBy([(t) => OrderingTerm.asc(t.customOrder)])).get();
+    return rows.map((row) => _mapToRssSource(row)).toList();
+  }
+
+  /// 获取 RSS 源数量（对应原项目 size）
+  Future<int> getSize() async {
+    // 对应原项目 RssSourceDao.kt Line 30-31
+    // select count(sourceUrl) from rssSources
+    final result = await (selectOnly(
+      rssSources,
+    )..addColumns([rssSources.sourceUrl.count()])).getSingleOrNull();
+    return result?.read(rssSources.sourceUrl.count()) ?? 0;
+  }
+
+  /// 检查 RSS 源是否存在（对应原项目 has）
+  Future<bool> has(String key) async {
+    // 对应原项目 RssSourceDao.kt Line 125-126
+    // select exists(select 1 from rssSources where sourceUrl = :key)
+    final result =
+        await (selectOnly(rssSources)
+              ..addColumns([const Constant(1)])
+              ..where(rssSources.sourceUrl.equals(key)))
+            .getSingleOrNull();
+    return result != null;
+  }
+
+  /// 搜索 RSS 源（普通查询版本，用于兼容）
+  Future<List<entity.RssSource>> search(String key) async {
+    // 对应原项目 RssSourceDao.kt Line 36-44（流式版本的同步版本）
+    final rows =
+        await (select(rssSources)
+              ..where(
+                (t) =>
+                    t.sourceName.like('%$key%') |
+                    t.sourceUrl.like('%$key%') |
+                    t.sourceGroup.like('%$key%') |
+                    t.sourceComment.like('%$key%'),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+            .get();
+    return rows.map((row) => _mapToRssSource(row)).toList();
+  }
+
+  /// 根据分组获取 RSS 源（对应原项目 getByGroup）
+  Future<List<entity.RssSource>> getByGroup(String group) async {
+    // 对应原项目 RssSourceDao.kt Line 122-123
+    // select * from rssSources where sourceGroup like '%' || :group || '%'
+    final rows = await (select(
+      rssSources,
+    )..where((t) => t.sourceGroup.like('%$group%'))).get();
+    return rows.map((row) => _mapToRssSource(row)).toList();
+  }
+
+  /// 获取未分组的 RSS 源（对应原项目 noGroup）
+  Future<List<entity.RssSource>> getNoGroup() async {
+    // 对应原项目 RssSourceDao.kt Line 119-120
+    // select * from rssSources where sourceGroup is null or sourceGroup = ''
+    final rows = await (select(
+      rssSources,
+    )..where((t) => t.sourceGroup.isNull() | t.sourceGroup.equals(''))).get();
+    return rows.map((row) => _mapToRssSource(row)).toList();
+  }
+
+  // ==================== 插入/更新/删除方法 ====================
+
+  /// 插入 RSS 源（对应原项目 insert）
+  Future<void> insertRssSource(entity.RssSource rssSource) async {
+    // 对应原项目 RssSourceDao.kt Line 104-105
+    // @Insert(onConflict = OnConflictStrategy.REPLACE)
+    await into(rssSources).insert(
+      _rssSourceToCompanion(rssSource),
+      mode: InsertMode.insertOrReplace,
     );
-    if (maps.isEmpty) return null;
-    return RssSource.fromJson(maps.first);
   }
 
-  /// 根据多个 URL 获取 RSS 源
-  Future<List<RssSource>> getRssSources(List<String> sourceUrls) async {
-    if (sourceUrls.isEmpty) return [];
+  /// 批量插入 RSS 源（对应原项目 @Transaction）
+  Future<void> insertBatch(List<entity.RssSource> rssSourcesList) async {
+    // 使用 transaction 确保原子性（对应原项目 @Transaction）
+    await transaction(() async {
+      for (final rssSource in rssSourcesList) {
+        await insertRssSource(rssSource);
+      }
+    });
+  }
 
-    final db = await _dbHelper.database;
-    final placeholders = List.filled(sourceUrls.length, '?').join(',');
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      'SELECT * FROM rssSources WHERE sourceUrl IN ($placeholders)',
-      sourceUrls,
+  /// 更新 RSS 源（对应原项目 update）
+  Future<int> updateRssSource(entity.RssSource rssSource) async {
+    // 对应原项目 RssSourceDao.kt Line 107-108
+    // @Update
+    return await (update(rssSources)
+          ..where((tbl) => tbl.sourceUrl.equals(rssSource.sourceUrl)))
+        .write(_rssSourceToCompanion(rssSource));
+  }
+
+  /// 删除 RSS 源（对应原项目 delete）
+  Future<void> deleteRssSource(entity.RssSource rssSource) async {
+    // 对应原项目 RssSourceDao.kt Line 110-111
+    // @Delete
+    await (delete(
+      rssSources,
+    )..where((tbl) => tbl.sourceUrl.equals(rssSource.sourceUrl))).go();
+  }
+
+  /// 根据 URL 删除 RSS 源（对应原项目 delete(sourceUrl)）
+  Future<void> deleteByUrl(String sourceUrl) async {
+    // 对应原项目 RssSourceDao.kt Line 113-114
+    // delete from rssSources where sourceUrl = :sourceUrl
+    await (delete(
+      rssSources,
+    )..where((tbl) => tbl.sourceUrl.equals(sourceUrl))).go();
+  }
+
+  /// 删除默认 RSS 源（对应原项目 deleteDefault）
+  Future<void> deleteDefault() async {
+    // 对应原项目 RssSourceDao.kt Line 116-117
+    // delete from rssSources where sourceGroup like 'legado'
+    await (delete(
+      rssSources,
+    )..where((tbl) => tbl.sourceGroup.like('legado'))).go();
+  }
+
+  /// 启用/禁用 RSS 源（对应原项目 enable）
+  Future<void> enable(String sourceUrl, bool enable) async {
+    // 对应原项目 RssSourceDao.kt Line 128-129
+    // update rssSources set enabled = :enable where sourceUrl = :sourceUrl
+    await (update(rssSources)..where((tbl) => tbl.sourceUrl.equals(sourceUrl)))
+        .write(RssSourcesCompanion(enabled: Value(enable ? 1 : 0)));
+  }
+
+  // ==================== 属性方法 ====================
+
+  /// 获取最小排序值（对应原项目 minOrder）
+  Future<int> getMinOrder() async {
+    // 对应原项目 RssSourceDao.kt Line 98-99
+    // select min(customOrder) from rssSources
+    final result = await (selectOnly(
+      rssSources,
+    )..addColumns([rssSources.customOrder.min()])).getSingleOrNull();
+    return result?.read(rssSources.customOrder.min()) ?? 0;
+  }
+
+  /// 获取最大排序值（对应原项目 maxOrder）
+  Future<int> getMaxOrder() async {
+    // 对应原项目 RssSourceDao.kt Line 101-102
+    // select max(customOrder) from rssSources
+    final result = await (selectOnly(
+      rssSources,
+    )..addColumns([rssSources.customOrder.max()])).getSingleOrNull();
+    return result?.read(rssSources.customOrder.max()) ?? 0;
+  }
+
+  // ==================== 分组处理方法 ====================
+
+  /// 获取所有分组（对应原项目 allGroups）
+  Future<List<String>> allGroups() async {
+    // 对应原项目 RssSourceDao.kt Line 143
+    // fun allGroups(): List<String> = dealGroups(allGroupsUnProcessed)
+    final rawGroups = await _getAllGroupsUnProcessed();
+    return _dealGroups(rawGroups);
+  }
+
+  /// 获取所有未处理的分组列表（内部方法）
+  Future<List<String>> _getAllGroupsUnProcessed() async {
+    // 对应原项目 RssSourceDao.kt Line 95-96
+    // select distinct sourceGroup from rssSources where trim(sourceGroup) <> ''
+    // 使用 customSelect 因为需要 trim() 函数
+    final query = customSelect(
+      'SELECT DISTINCT sourceGroup FROM rssSources WHERE trim(sourceGroup) <> \'\'',
+      readsFrom: {rssSources},
     );
-    return maps.map((map) => RssSource.fromJson(map)).toList();
-  }
 
-  // ==================== 列表查询 ====================
-
-  /// 获取所有 RSS 源（方法版本，对应原项目 val all）
-  Future<List<RssSource>> getAll() async {
-    return all;
-  }
-
-  /// 获取所有 RSS 源
-  Future<List<RssSource>> get all async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'rssSources',
-      orderBy: 'customOrder',
-    );
-    return maps.map((map) => RssSource.fromJson(map)).toList();
-  }
-
-  /// 获取 RSS 源总数
-  Future<int> get size async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery('SELECT COUNT(sourceUrl) FROM rssSources');
-    return Sqflite.firstIntValue(result) ?? 0;
-  }
-
-  /// 获取所有 RSS 源（Flow版本）
-  Future<List<RssSource>> flowAll() async {
-    return all;
-  }
-
-  /// 搜索 RSS 源
-  Future<List<RssSource>> flowSearch(String key) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT * FROM rssSources
-      WHERE sourceName LIKE ? 
-         OR sourceUrl LIKE ? 
-         OR sourceGroup LIKE ?
-         OR sourceComment LIKE ?
-      ORDER BY customOrder
-    ''',
-      ['%$key%', '%$key%', '%$key%', '%$key%'],
-    );
-    return maps.map((map) => RssSource.fromJson(map)).toList();
-  }
-
-  /// 按分组搜索 RSS 源
-  Future<List<RssSource>> flowGroupSearch(String key) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT * FROM rssSources
-      WHERE sourceGroup = ?
-         OR sourceGroup LIKE ?
-         OR sourceGroup LIKE ?
-         OR sourceGroup LIKE ?
-      ORDER BY customOrder
-    ''',
-      [key, '$key,%', '%,$key', '%,$key,%'],
-    );
-    return maps.map((map) => RssSource.fromJson(map)).toList();
-  }
-
-  /// 获取已启用的 RSS 源
-  Future<List<RssSource>> flowEnabled() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'rssSources',
-      where: 'enabled = 1',
-      orderBy: 'customOrder',
-    );
-    return maps.map((map) => RssSource.fromJson(map)).toList();
-  }
-
-  /// 获取已禁用的 RSS 源
-  Future<List<RssSource>> flowDisabled() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'rssSources',
-      where: 'enabled = 0',
-      orderBy: 'customOrder',
-    );
-    return maps.map((map) => RssSource.fromJson(map)).toList();
-  }
-
-  /// 获取有登录功能的 RSS 源
-  Future<List<RssSource>> flowLogin() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'rssSources',
-      where: 'loginUrl IS NOT NULL AND loginUrl != \'\'',
-    );
-    return maps.map((map) => RssSource.fromJson(map)).toList();
-  }
-
-  /// 获取未分组的 RSS 源
-  Future<List<RssSource>> flowNoGroup() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT * FROM rssSources
-      WHERE sourceGroup IS NULL 
-         OR sourceGroup = '' 
-         OR sourceGroup LIKE '%未分组%'
-    ''');
-    return maps.map((map) => RssSource.fromJson(map)).toList();
-  }
-
-  /// 搜索已启用的 RSS 源
-  Future<List<RssSource>> flowEnabledSearch(String searchKey) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT * FROM rssSources
-      WHERE enabled = 1
-        AND (sourceName LIKE ? 
-          OR sourceGroup LIKE ? 
-          OR sourceUrl LIKE ?
-          OR sourceComment LIKE ?)
-      ORDER BY customOrder
-    ''',
-      ['%$searchKey%', '%$searchKey%', '%$searchKey%', '%$searchKey%'],
-    );
-    return maps.map((map) => RssSource.fromJson(map)).toList();
-  }
-
-  /// 按分组获取已启用的 RSS 源
-  Future<List<RssSource>> flowEnabledByGroup(String searchKey) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT * FROM rssSources
-      WHERE enabled = 1
-        AND (sourceGroup = ?
-          OR sourceGroup LIKE ?
-          OR sourceGroup LIKE ?
-          OR sourceGroup LIKE ?)
-      ORDER BY customOrder
-    ''',
-      [searchKey, '$searchKey,%', '%,$searchKey', '%,$searchKey,%'],
-    );
-    return maps.map((map) => RssSource.fromJson(map)).toList();
-  }
-
-  // ==================== 分组处理 ====================
-
-  /// 获取未处理的分组列表
-  Future<List<String>> flowGroupsUnProcessed() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT DISTINCT sourceGroup FROM rssSources
-      WHERE trim(sourceGroup) <> ''
-    ''');
-    return maps
-        .map((map) => map['sourceGroup'] as String?)
-        .where((group) => group != null && group.isNotEmpty)
-        .cast<String>()
+    final rows = await query.get();
+    return rows
+        .map((row) => row.read<String>('sourceGroup'))
+        .where((s) => s.isNotEmpty)
         .toList();
   }
 
-  /// 获取已启用 RSS 源的未处理分组列表
-  Future<List<String>> flowEnabledGroupsUnProcessed() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT DISTINCT sourceGroup FROM rssSources
-      WHERE trim(sourceGroup) <> '' AND enabled = 1
-    ''');
-    return maps
-        .map((map) => map['sourceGroup'] as String?)
-        .where((group) => group != null && group.isNotEmpty)
-        .cast<String>()
-        .toList();
-  }
-
-  /// 获取所有未处理的分组列表
-  Future<List<String>> get allGroupsUnProcessed async {
-    return flowGroupsUnProcessed();
-  }
-
-  /// 处理分组列表（拆分、去重、排序）
+  /// 处理分组列表（分割、去重、排序）（对应原项目 dealGroups）
   List<String> _dealGroups(List<String> list) {
+    // 对应原项目 RssSourceDao.kt Line 131-141
+    // private fun dealGroups(list: List<String>): List<String>
     final groups = <String>{};
+
     for (final item in list) {
-      final splitGroups = item.split(',').where((g) => g.trim().isNotEmpty);
-      groups.addAll(splitGroups);
+      // 使用 AppPattern.splitGroupRegex 分割分组字符串
+      final splitGroups = item.split(AppPattern.splitGroupRegex);
+      for (final group in splitGroups) {
+        final trimmed = group.trim();
+        if (trimmed.isNotEmpty) {
+          groups.add(trimmed);
+        }
+      }
     }
+
+    // 按中文排序（使用 Dart 默认排序，对于中文也能正确排序）
     return groups.toList()..sort();
   }
 
-  /// 获取所有分组（已处理）
-  Future<List<String>> allGroups() async {
-    final unprocessed = await allGroupsUnProcessed;
-    return _dealGroups(unprocessed);
+  // ==================== 流式查询方法（使用 Drift watch()）====================
+
+  /// 流式获取所有 RSS 源（对应原项目 flowAll）
+  Stream<List<entity.RssSource>> flowAll() {
+    // 对应原项目 RssSourceDao.kt Line 33-34
+    // SELECT * FROM rssSources order by customOrder
+    return (select(rssSources)
+          ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
   }
 
-  /// 获取所有分组（Flow版本，已处理）
-  Future<List<String>> flowGroups() async {
-    final unprocessed = await flowGroupsUnProcessed();
-    return _dealGroups(unprocessed);
+  /// 流式搜索 RSS 源（对应原项目 flowSearch）
+  Stream<List<entity.RssSource>> flowSearch(String key) {
+    // 对应原项目 RssSourceDao.kt Line 36-44
+    return (select(rssSources)
+          ..where(
+            (t) =>
+                t.sourceName.like('%$key%') |
+                t.sourceUrl.like('%$key%') |
+                t.sourceGroup.like('%$key%') |
+                t.sourceComment.like('%$key%'),
+          )
+          ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
   }
 
-  /// 获取已启用 RSS 源的分组（Flow版本，已处理）
-  Future<List<String>> flowEnabledGroups() async {
-    final unprocessed = await flowEnabledGroupsUnProcessed();
-    return _dealGroups(unprocessed);
+  /// 流式分组搜索（对应原项目 flowGroupSearch）
+  Stream<List<entity.RssSource>> flowGroupSearch(String key) {
+    // 对应原项目 RssSourceDao.kt Line 46-54
+    return (select(rssSources)
+          ..where(
+            (t) =>
+                t.sourceGroup.equals(key) |
+                t.sourceGroup.like('$key,%') |
+                t.sourceGroup.like(',$key') |
+                t.sourceGroup.like(',$key,%'),
+          )
+          ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
   }
 
-  // ==================== 排序相关 ====================
-
-  /// 获取最小排序号
-  Future<int?> get minOrder async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery('SELECT MIN(customOrder) FROM rssSources');
-    return Sqflite.firstIntValue(result);
+  /// 流式获取启用的 RSS 源（对应原项目 flowEnabled）
+  Stream<List<entity.RssSource>> flowEnabled() {
+    // 对应原项目 RssSourceDao.kt Line 56-57
+    // SELECT * FROM rssSources where enabled = 1 order by customOrder
+    return (select(rssSources)
+          ..where((t) => t.enabled.equals(1))
+          ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
   }
 
-  /// 获取最大排序号
-  Future<int?> get maxOrder async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery('SELECT MAX(customOrder) FROM rssSources');
-    return Sqflite.firstIntValue(result);
+  /// 流式获取禁用的 RSS 源（对应原项目 flowDisabled）
+  Stream<List<entity.RssSource>> flowDisabled() {
+    // 对应原项目 RssSourceDao.kt Line 59-60
+    // SELECT * FROM rssSources where enabled = 0 order by customOrder
+    return (select(rssSources)
+          ..where((t) => t.enabled.equals(0))
+          ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
   }
 
-  // ==================== CRUD 操作 ====================
+  /// 流式获取需要登录的 RSS 源（对应原项目 flowLogin）
+  Stream<List<entity.RssSource>> flowLogin() {
+    // 对应原项目 RssSourceDao.kt Line 62-63
+    // select * from rssSources where loginUrl is not null and loginUrl != ''
+    return (select(rssSources)
+          ..where((t) => t.loginUrl.isNotNull() & t.loginUrl.isNotValue('')))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
+  }
 
-  /// 插入 RSS 源（冲突时替换）
-  Future<void> insert(RssSource rssSource) async {
-    final db = await _dbHelper.database;
-    await db.insert(
-      'rssSources',
-      rssSource.toJson(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
+  /// 流式获取未分组的 RSS 源（对应原项目 flowNoGroup）
+  Stream<List<entity.RssSource>> flowNoGroup() {
+    // 对应原项目 RssSourceDao.kt Line 65-66
+    // select * from rssSources where sourceGroup is null or sourceGroup = '' or sourceGroup like '%未分组%'
+    return (select(rssSources)..where(
+          (t) =>
+              t.sourceGroup.isNull() |
+              t.sourceGroup.equals('') |
+              t.sourceGroup.like('%未分组%'),
+        ))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
+  }
+
+  /// 流式搜索启用的 RSS 源（对应原项目 flowEnabled(searchKey)）
+  Stream<List<entity.RssSource>> flowEnabledSearch(String searchKey) {
+    // 对应原项目 RssSourceDao.kt Line 69-77
+    return (select(rssSources)
+          ..where(
+            (t) =>
+                t.enabled.equals(1) &
+                (t.sourceName.like('%$searchKey%') |
+                    t.sourceGroup.like('%$searchKey%') |
+                    t.sourceUrl.like('%$searchKey%') |
+                    t.sourceComment.like('%$searchKey%')),
+          )
+          ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
+  }
+
+  /// 流式获取指定分组的启用 RSS 源（对应原项目 flowEnabledByGroup）
+  Stream<List<entity.RssSource>> flowEnabledByGroup(String searchKey) {
+    // 对应原项目 RssSourceDao.kt Line 79-87
+    return (select(rssSources)
+          ..where(
+            (t) =>
+                t.enabled.equals(1) &
+                (t.sourceGroup.equals(searchKey) |
+                    t.sourceGroup.like('$searchKey,%') |
+                    t.sourceGroup.like(',$searchKey') |
+                    t.sourceGroup.like(',$searchKey,%')),
+          )
+          ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
+  }
+
+  /// 流式获取所有分组列表（对应原项目 flowGroupsUnProcessed）
+  Stream<List<String>> flowGroupsUnProcessed() {
+    // 对应原项目 RssSourceDao.kt Line 89-90
+    // select distinct sourceGroup from rssSources where trim(sourceGroup) <> ''
+    final query = customSelect(
+      'SELECT DISTINCT sourceGroup FROM rssSources WHERE sourceGroup IS NOT NULL AND TRIM(sourceGroup) <> \'\'',
+      readsFrom: {rssSources},
+    );
+
+    return query.watch().map((rows) {
+      final groups = <String>{};
+      for (final row in rows) {
+        final groupStr = row.read<String?>('sourceGroup');
+        if (groupStr != null && groupStr.isNotEmpty) {
+          final splitGroups = groupStr.split(AppPattern.splitGroupRegex);
+          for (final group in splitGroups) {
+            final trimmed = group.trim();
+            if (trimmed.isNotEmpty) {
+              groups.add(trimmed);
+            }
+          }
+        }
+      }
+      return groups.toList()..sort();
+    });
+  }
+
+  /// 流式获取启用 RSS 源的分组列表（对应原项目 flowEnabledGroupsUnProcessed）
+  Stream<List<String>> flowEnabledGroupsUnProcessed() {
+    // 对应原项目 RssSourceDao.kt Line 92-93
+    // select distinct sourceGroup from rssSources where trim(sourceGroup) <> '' and enabled = 1
+    final query = customSelect(
+      'SELECT DISTINCT sourceGroup FROM rssSources WHERE enabled = 1 AND sourceGroup IS NOT NULL AND TRIM(sourceGroup) <> \'\'',
+      readsFrom: {rssSources},
+    );
+
+    return query.watch().map((rows) {
+      final groups = <String>{};
+      for (final row in rows) {
+        final groupStr = row.read<String?>('sourceGroup');
+        if (groupStr != null && groupStr.isNotEmpty) {
+          final splitGroups = groupStr.split(AppPattern.splitGroupRegex);
+          for (final group in splitGroups) {
+            final trimmed = group.trim();
+            if (trimmed.isNotEmpty) {
+              groups.add(trimmed);
+            }
+          }
+        }
+      }
+      return groups.toList()..sort();
+    });
+  }
+
+  /// 流式获取所有分组（处理后）（对应原项目 flowGroups）
+  Stream<List<String>> flowGroups() {
+    // 对应原项目 RssSourceDao.kt Line 145-149
+    return flowGroupsUnProcessed().map((list) => _dealGroups(list));
+  }
+
+  /// 流式获取启用分组（处理后）（对应原项目 flowEnabledGroups）
+  Stream<List<String>> flowEnabledGroups() {
+    // 对应原项目 RssSourceDao.kt Line 151-155
+    return flowEnabledGroupsUnProcessed().map((list) => _dealGroups(list));
+  }
+
+  // ==================== 私有方法 ====================
+
+  /// 将 Drift 行数据映射到 RssSource 实体
+  entity.RssSource _mapToRssSource(dynamic row) {
+    return entity.RssSource(
+      sourceUrl: row.sourceUrl as String,
+      sourceName: row.sourceName as String,
+      sourceIcon: row.sourceIcon as String? ?? '',
+      sourceGroup: row.sourceGroup as String?,
+      sourceComment: row.sourceComment as String?,
+      sortUrl: row.sortUrl as String?,
+      articleStyle: row.articleStyle as int,
+      ruleArticles: row.ruleArticles as String?,
+      ruleNextPage: row.ruleNextPage as String?,
+      ruleTitle: row.ruleTitle as String?,
+      rulePubDate: row.rulePubDate as String?,
+      ruleDescription: row.ruleDescription as String?,
+      ruleImage: row.ruleImage as String?,
+      ruleLink: row.ruleLink as String?,
+      ruleContent: row.ruleContent as String?,
+      style: row.style as String?,
+      header: row.header as String?,
+      singleUrl: (row.singleUrl as int) == 1, // int -> bool
+      loginUrl: row.loginUrl as String?,
+      loginUi: row.loginUi as String?,
+      enabled: (row.enabled as int) == 1, // int -> bool
+      variableComment: row.variableComment as String?,
+      customOrder: row.customOrder as int,
+      concurrentRate: row.concurrentRate as String?,
     );
   }
 
-  /// 批量插入 RSS 源
-  Future<void> insertBatch(List<RssSource> rssSources) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final rssSource in rssSources) {
-      batch.insert(
-        'rssSources',
-        rssSource.toJson(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
-    await batch.commit(noResult: true);
-  }
-
-  /// 更新 RSS 源
-  Future<void> update(RssSource rssSource) async {
-    final db = await _dbHelper.database;
-    await db.update(
-      'rssSources',
-      rssSource.toJson(),
-      where: 'sourceUrl = ?',
-      whereArgs: [rssSource.sourceUrl],
+  /// 将 RssSource 实体转换为 Drift Companion
+  RssSourcesCompanion _rssSourceToCompanion(entity.RssSource rssSource) {
+    return RssSourcesCompanion(
+      sourceUrl: Value(rssSource.sourceUrl),
+      sourceName: Value(rssSource.sourceName),
+      sourceIcon: Value(rssSource.sourceIcon),
+      sourceGroup: Value(rssSource.sourceGroup),
+      sourceComment: Value(rssSource.sourceComment),
+      sortUrl: Value(rssSource.sortUrl),
+      articleStyle: Value(rssSource.articleStyle),
+      ruleArticles: Value(rssSource.ruleArticles),
+      ruleNextPage: Value(rssSource.ruleNextPage),
+      ruleTitle: Value(rssSource.ruleTitle),
+      rulePubDate: Value(rssSource.rulePubDate),
+      ruleDescription: Value(rssSource.ruleDescription),
+      ruleImage: Value(rssSource.ruleImage),
+      ruleLink: Value(rssSource.ruleLink),
+      ruleContent: Value(rssSource.ruleContent),
+      style: Value(rssSource.style),
+      header: Value(rssSource.header),
+      singleUrl: Value(rssSource.singleUrl ? 1 : 0), // bool -> int
+      loginUrl: Value(rssSource.loginUrl),
+      loginUi: Value(rssSource.loginUi),
+      enabled: Value(rssSource.enabled ? 1 : 0), // bool -> int
+      variableComment: Value(rssSource.variableComment),
+      customOrder: Value(rssSource.customOrder),
+      concurrentRate: Value(rssSource.concurrentRate),
     );
-  }
-
-  /// 批量更新 RSS 源
-  Future<void> updateBatch(List<RssSource> rssSources) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final rssSource in rssSources) {
-      batch.update(
-        'rssSources',
-        rssSource.toJson(),
-        where: 'sourceUrl = ?',
-        whereArgs: [rssSource.sourceUrl],
-      );
-    }
-    await batch.commit(noResult: true);
-  }
-
-  /// 删除 RSS 源
-  Future<void> delete(RssSource rssSource) async {
-    final db = await _dbHelper.database;
-    await db.delete(
-      'rssSources',
-      where: 'sourceUrl = ?',
-      whereArgs: [rssSource.sourceUrl],
-    );
-  }
-
-  /// 根据 URL 删除 RSS 源
-  Future<void> deleteByUrl(String sourceUrl) async {
-    final db = await _dbHelper.database;
-    await db.delete(
-      'rssSources',
-      where: 'sourceUrl = ?',
-      whereArgs: [sourceUrl],
-    );
-  }
-
-  /// 删除默认 RSS 源（分组为 legado 的）
-  Future<void> deleteDefault() async {
-    final db = await _dbHelper.database;
-    await db.delete(
-      'rssSources',
-      where: 'sourceGroup LIKE ?',
-      whereArgs: ['legado'],
-    );
-  }
-
-  // ==================== 其他查询 ====================
-
-  /// 获取未分组的 RSS 源
-  Future<List<RssSource>> get noGroup async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'rssSources',
-      where: 'sourceGroup IS NULL OR sourceGroup = \'\'',
-    );
-    return maps.map((map) => RssSource.fromJson(map)).toList();
-  }
-
-  /// 根据分组获取 RSS 源
-  Future<List<RssSource>> getByGroup(String group) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT * FROM rssSources
-      WHERE sourceGroup LIKE ?
-    ''',
-      ['%$group%'],
-    );
-    return maps.map((map) => RssSource.fromJson(map)).toList();
-  }
-
-  /// 检查 RSS 源是否存在
-  Future<bool> has(String key) async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery(
-      'SELECT EXISTS(SELECT 1 FROM rssSources WHERE sourceUrl = ?)',
-      [key],
-    );
-    return Sqflite.firstIntValue(result) == 1;
-  }
-
-  // ==================== 批量操作 ====================
-
-  /// 启用/禁用 RSS 源
-  Future<void> enable(String sourceUrl, bool enable) async {
-    final db = await _dbHelper.database;
-    await db.update(
-      'rssSources',
-      {'enabled': enable ? 1 : 0},
-      where: 'sourceUrl = ?',
-      whereArgs: [sourceUrl],
-    );
-  }
-
-  /// 批量启用/禁用 RSS 源
-  Future<void> enableBatch(bool enable, List<String> sourceUrls) async {
-    if (sourceUrls.isEmpty) return;
-
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final sourceUrl in sourceUrls) {
-      batch.update(
-        'rssSources',
-        {'enabled': enable ? 1 : 0},
-        where: 'sourceUrl = ?',
-        whereArgs: [sourceUrl],
-      );
-    }
-    await batch.commit(noResult: true);
   }
 }

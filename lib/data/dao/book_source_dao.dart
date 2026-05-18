@@ -1,987 +1,1292 @@
-import 'package:sqflite/sqflite.dart';
-import '../app_database.dart';
-import '../entities/book_source.dart';
-import '../entities/book_source_part.dart';
-import 'package:legado_flutter/constants/constants.dart';
+/// BookSourceDao - 使用 Drift ORM 实现
+///
+/// 对应原项目的 BookSourceDao.kt
+library;
 
-/// 书源数据访问对象 - 对应原 Android 项目的 BookSourceDao.kt
-class BookSourceDao {
-  static final BookSourceDao instance = BookSourceDao._();
-  BookSourceDao._();
+import 'package:drift/drift.dart';
+import 'dart:convert'; // JSON 序列化/反序列化
+import '../app_database_schema.dart';
+import '../entities/book_source.dart' as entity;
+import '../entities/book_source_part.dart'; // BookSourcePart
+// 导入 Rule 类用于解析
+import '../entities/rule/explore_rule.dart';
+import '../entities/rule/search_rule.dart';
+import '../entities/rule/book_info_rule.dart';
+import '../entities/rule/toc_rule.dart';
+import '../entities/rule/content_rule.dart';
+import '../entities/rule/review_rule.dart';
+import '../../constants/app_pattern.dart'; // AppPattern
 
-  final AppDatabase _dbHelper = AppDatabase.instance;
+part 'book_source_dao.g.dart';
 
-  /// 获取所有书源（完整信息，按自定义排序）
-  /// 对应原项目 Line 198: val all: List< BookSource >
-  Future<List<BookSource>> getAll() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      orderBy: 'customOrder ASC',
-    );
-    return maps.map((map) => BookSource.fromJson(map)).toList();
+/// BookSourceDao 使用 Drift 实现
+@DriftAccessor(tables: [BookSources])
+class BookSourceDao extends DatabaseAccessor<AppDatabase>
+    with _$BookSourceDaoMixin {
+  BookSourceDao(super.db);
+
+  // ==================== 核心查询方法 ====================
+
+  /// 获取所有书源（按自定义排序）（对应原项目 all）
+  Future<List<entity.BookSource>> getAll() async {
+    // 对应原项目 BookSourceDao.kt Line 197-198
+    // select * from book_sources order by customOrder asc
+    final rows = await (select(
+      bookSources,
+    )..orderBy([(t) => OrderingTerm.asc(t.customOrder)])).get();
+    return rows.map((row) => _mapToBookSource(row)).toList();
   }
 
-  /// 获取所有书源（部分信息，按自定义排序）
-  /// 对应原项目 Line 201: val allPart: List< BookSourcePart >
-  Future<List<BookSourcePart>> getAllPart() async {
-    return flowAll();
+  /// 获取启用的书源（对应原项目 allEnabled）
+  Future<List<entity.BookSource>> getAllEnabled() async {
+    // 对应原项目 BookSourceDao.kt Line 203-204
+    // select * from book_sources where enabled = 1 order by customOrder
+    final rows =
+        await (select(bookSources)
+              ..where((t) => t.enabled.equals(1))
+              ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+            .get();
+    return rows.map((row) => _mapToBookSource(row)).toList();
   }
 
-  /// 获取所有已启用的书源（完整信息）
-  /// 对应原项目 Line 204: val allEnabled: List< BookSource >
-  Future<List<BookSource>> getAllEnabled() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      where: 'enabled = ?',
-      whereArgs: [1],
-      orderBy: 'customOrder ASC',
-    );
-    return maps.map((map) => BookSource.fromJson(map)).toList();
+  /// 获取禁用的书源（对应原项目 allDisabled）
+  Future<List<entity.BookSource>> getAllDisabled() async {
+    // 对应原项目 BookSourceDao.kt Line 209-210
+    // select * from book_sources where enabled = 0 order by customOrder
+    final rows =
+        await (select(bookSources)
+              ..where((t) => t.enabled.equals(0))
+              ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+            .get();
+    return rows.map((row) => _mapToBookSource(row)).toList();
   }
 
-  // ==================== Flow 查询（返回 Future<List>）====================
-
-  /// 获取所有书源（部分信息，按自定义排序）
-  Future<List<BookSourcePart>> flowAll() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      columns: [
-        'bookSourceUrl',
-        'bookSourceName',
-        'bookSourceGroup',
-        'customOrder',
-        'enabled',
-        'enabledExplore',
-        'lastUpdateTime',
-        'respondTime',
-        'weight',
-      ],
-      orderBy: 'customOrder ASC',
-    );
-    return _mapsToBookSourceParts(maps);
+  /// 根据 URL 获取书源（对应原项目 getBookSource）
+  Future<entity.BookSource?> getBookSource(String key) async {
+    // 对应原项目 BookSourceDao.kt Line 246-247
+    // select * from book_sources where bookSourceUrl = :key
+    final row =
+        await (select(bookSources)
+              ..where((t) => t.bookSourceUrl.equals(key))
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null ? _mapToBookSource(row) : null;
   }
 
-  /// 搜索书源（部分信息）
-  Future<List<BookSourcePart>> flowSearch(String searchKey) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, 
-             enabled, enabledExplore, lastUpdateTime, respondTime, weight
-      FROM book_sources
-      WHERE bookSourceName LIKE ? 
-         OR bookSourceGroup LIKE ? 
-         OR bookSourceUrl LIKE ? 
-         OR bookSourceComment LIKE ?
-      ORDER BY customOrder ASC
-    ''',
-      ['%$searchKey%', '%$searchKey%', '%$searchKey%', '%$searchKey%'],
-    );
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 搜索书源（完整信息）
-  Future<List<BookSource>> search(String searchKey) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT * FROM book_sources
-      WHERE bookSourceName LIKE ? 
-         OR bookSourceGroup LIKE ? 
-         OR bookSourceUrl LIKE ? 
-         OR bookSourceComment LIKE ?
-      ORDER BY customOrder ASC
-    ''',
-      ['%$searchKey%', '%$searchKey%', '%$searchKey%', '%$searchKey%'],
-    );
-    return maps.map((map) => BookSource.fromJson(map)).toList();
-  }
-
-  /// 搜索已启用的书源（部分信息）
-  Future<List<BookSourcePart>> flowSearchEnabled(String searchKey) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, 
-             enabled, enabledExplore, lastUpdateTime, respondTime, weight
-      FROM book_sources
-      WHERE enabled = 1
-        AND (bookSourceName LIKE ? 
-          OR bookSourceGroup LIKE ? 
-          OR bookSourceUrl LIKE ?  
-          OR bookSourceComment LIKE ?)
-      ORDER BY customOrder ASC
-    ''',
-      ['%$searchKey%', '%$searchKey%', '%$searchKey%', '%$searchKey%'],
-    );
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 按分组搜索书源（部分信息）
-  Future<List<BookSourcePart>> flowGroupSearch(String searchKey) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, 
-             enabled, enabledExplore, lastUpdateTime, respondTime, weight
-      FROM book_sources
-      WHERE bookSourceGroup = ?
-         OR bookSourceGroup LIKE ?
-         OR bookSourceGroup LIKE ?
-         OR bookSourceGroup LIKE ?
-      ORDER BY customOrder ASC
-    ''',
-      [searchKey, '$searchKey,%', '%,$searchKey', '%,$searchKey,%'],
-    );
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 按分组搜索书源（完整信息）
-  Future<List<BookSource>> groupSearch(String searchKey) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT * FROM book_sources
-      WHERE bookSourceGroup = ?
-         OR bookSourceGroup LIKE ?
-         OR bookSourceGroup LIKE ?
-         OR bookSourceGroup LIKE ?
-      ORDER BY customOrder ASC
-    ''',
-      [searchKey, '$searchKey,%', '%,$searchKey', '%,$searchKey,%'],
-    );
-    return maps.map((map) => BookSource.fromJson(map)).toList();
-  }
-
-  /// 获取已启用的书源（部分信息）
-  Future<List<BookSourcePart>> flowEnabled() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      columns: [
-        'bookSourceUrl',
-        'bookSourceName',
-        'bookSourceGroup',
-        'customOrder',
-        'enabled',
-        'enabledExplore',
-        'lastUpdateTime',
-        'respondTime',
-        'weight',
-      ],
-      where: 'enabled = 1',
-      orderBy: 'customOrder ASC',
-    );
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 获取已禁用的书源（部分信息）
-  Future<List<BookSourcePart>> flowDisabled() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      columns: [
-        'bookSourceUrl',
-        'bookSourceName',
-        'bookSourceGroup',
-        'customOrder',
-        'enabled',
-        'enabledExplore',
-        'lastUpdateTime',
-        'respondTime',
-        'weight',
-      ],
-      where: 'enabled = 0',
-      orderBy: 'customOrder ASC',
-    );
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 获取有发现功能的书源（部分信息）
-  Future<List<BookSourcePart>> flowExplore() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, 
-             enabled, enabledExplore, lastUpdateTime, respondTime, weight
-      FROM book_sources
-      WHERE enabledExplore = 1 
-        AND exploreUrl IS NOT NULL 
-        AND trim(exploreUrl) <> ''
-      ORDER BY customOrder ASC
-    ''');
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 获取有登录功能的书源（部分信息）
-  Future<List<BookSourcePart>> flowLogin() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, 
-             enabled, enabledExplore, lastUpdateTime, respondTime, weight
-      FROM book_sources
-      WHERE loginUrl IS NOT NULL 
-        AND trim(loginUrl) <> ''
-      ORDER BY customOrder ASC
-    ''');
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 获取未分组的书源（部分信息）
-  Future<List<BookSourcePart>> flowNoGroup() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, 
-             enabled, enabledExplore, lastUpdateTime, respondTime, weight
-      FROM book_sources
-      WHERE bookSourceGroup IS NULL 
-         OR bookSourceGroup = '' 
-         OR bookSourceGroup LIKE '%未分组%'
-      ORDER BY customOrder ASC
-    ''');
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 根据 baseUrl 获取已启用的书源（完整信息）
-  /// 对应原项目 Line 181-182: @Query("select * from book_sources where enabled = 1 and bookSourceUrl = :baseUrl")
-  Future<BookSource?> getBookSourceAddBook(String baseUrl) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      where: 'enabled = ? AND bookSourceUrl = ?',
-      whereArgs: [1, baseUrl],
-    );
-    if (maps.isEmpty) return null;
-    return BookSource.fromJson(maps.first);
-  }
-
-  /// 获取有 bookUrlPattern 的书源（部分信息）
-  /// 对应原项目 Line 184-192: val hasBookUrlPattern: List<BookSourcePart>
-  Future<List<BookSourcePart>> flowEnabledExplore() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      columns: [
-        'bookSourceUrl',
-        'bookSourceName',
-        'bookSourceGroup',
-        'customOrder',
-        'enabled',
-        'enabledExplore',
-        'lastUpdateTime',
-        'respondTime',
-        'weight',
-      ],
-      where: 'enabledExplore = 1',
-      orderBy: 'customOrder ASC',
-    );
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 获取已禁用发现的书源（部分信息）
-  Future<List<BookSourcePart>> flowDisabledExplore() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      columns: [
-        'bookSourceUrl',
-        'bookSourceName',
-        'bookSourceGroup',
-        'customOrder',
-        'enabled',
-        'enabledExplore',
-        'lastUpdateTime',
-        'respondTime',
-        'weight',
-      ],
-      where: 'enabledExplore = 0',
-      orderBy: 'customOrder ASC',
-    );
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 搜索有发现功能的书源（部分信息）
-  Future<List<BookSourcePart>> flowExploreByKey(String key) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, 
-             enabled, enabledExplore, lastUpdateTime, respondTime, weight
-      FROM book_sources
-      WHERE enabledExplore = 1 
-        AND exploreUrl IS NOT NULL 
-        AND trim(exploreUrl) <> ''
-        AND (bookSourceGroup LIKE ? OR bookSourceName LIKE ?)
-      ORDER BY customOrder ASC
-    ''',
-      ['%$key%', '%$key%'],
-    );
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 按分组搜索有发现功能的书源（部分信息）
-  Future<List<BookSourcePart>> flowGroupExplore(String key) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, 
-             enabled, enabledExplore, lastUpdateTime, respondTime, weight
-      FROM book_sources
-      WHERE enabledExplore = 1 
-        AND exploreUrl IS NOT NULL 
-        AND trim(exploreUrl) <> ''
-        AND (bookSourceGroup = ?
-          OR bookSourceGroup LIKE ?
-          OR bookSourceGroup LIKE ?
-          OR bookSourceGroup LIKE ?)
-      ORDER BY customOrder ASC
-    ''',
-      [key, '$key,%', '%,$key', '%,$key,%'],
-    );
-    return _mapsToBookSourceParts(maps);
-  }
-
-  // ==================== 分组处理 ====================
-
-  /// 获取所有未处理的分组列表
-  Future<List<String>> flowGroupsUnProcessed() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT DISTINCT bookSourceGroup FROM book_sources
-      WHERE trim(bookSourceGroup) <> ''
-    ''');
-    return maps
-        .map((map) => map['bookSourceGroup'] as String?)
-        .where((group) => group != null && group.isNotEmpty)
-        .cast<String>()
-        .toList();
-  }
-
-  /// 获取已启用书源的未处理分组列表
-  Future<List<String>> flowEnabledGroupsUnProcessed() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT DISTINCT bookSourceGroup FROM book_sources
-      WHERE enabled = 1 AND trim(bookSourceGroup) <> ''
-    ''');
-    return maps
-        .map((map) => map['bookSourceGroup'] as String?)
-        .where((group) => group != null && group.isNotEmpty)
-        .cast<String>()
-        .toList();
-  }
-
-  /// 获取发现书源的未处理分组列表
-  Future<List<String>> flowExploreGroupsUnProcessed() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT DISTINCT bookSourceGroup FROM book_sources
-      WHERE enabledExplore = 1 
-        AND trim(exploreUrl) <> '' 
-        AND trim(bookSourceGroup) <> ''
-      ORDER BY customOrder
-    ''');
-    return maps
-        .map((map) => map['bookSourceGroup'] as String?)
-        .where((group) => group != null && group.isNotEmpty)
-        .cast<String>()
-        .toList();
-  }
-
-  /// 处理分组列表（拆分、去重、排序）
-  List<String> _dealGroups(List<String> list) {
-    final groups = <String>{};
-    for (final item in list) {
-      final splitGroups = item.split(',').where((g) => g.trim().isNotEmpty);
-      groups.addAll(splitGroups);
-    }
-    return groups.toList()..sort();
-  }
-
-  /// 获取所有分组（已处理）
-  Future<List<String>> allGroups() async {
-    final unprocessed = await flowGroupsUnProcessed();
-    return _dealGroups(unprocessed);
-  }
-
-  /// 获取已启用书源的分组（已处理）
-  Future<List<String>> allEnabledGroups() async {
-    final unprocessed = await flowEnabledGroupsUnProcessed();
-    return _dealGroups(unprocessed);
-  }
-
-  /// 获取所有分组（Flow版本，已处理）
-  Future<List<String>> flowGroups() async {
-    final unprocessed = await flowGroupsUnProcessed();
-    return _dealGroups(unprocessed);
-  }
-
-  /// 获取发现书源的分组（Flow版本，已处理）
-  Future<List<String>> flowExploreGroups() async {
-    final unprocessed = await flowExploreGroupsUnProcessed();
-    return _dealGroups(unprocessed);
-  }
-
-  /// 获取已启用书源的分组（Flow版本，已处理）
-  Future<List<String>> flowEnabledGroups() async {
-    final unprocessed = await flowEnabledGroupsUnProcessed();
-    return _dealGroups(unprocessed);
-  }
-
-  // ==================== 直接查询 ====================
-
-  /// 根据分组获取书源
-  Future<List<BookSource>> getByGroup(String group) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT * FROM book_sources
-      WHERE bookSourceGroup LIKE ?
-      ORDER BY customOrder ASC
-    ''',
-      ['%$group%'],
-    );
-    return maps.map((map) => BookSource.fromJson(map)).toList();
-  }
-
-  /// 根据分组获取已启用的书源
-  Future<List<BookSource>> getEnabledByGroup(String group) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT * FROM book_sources
-      WHERE enabled = 1
-        AND (bookSourceGroup = ?
-          OR bookSourceGroup LIKE ?
-          OR bookSourceGroup LIKE ?
-          OR bookSourceGroup LIKE ?)
-      ORDER BY customOrder ASC
-    ''',
-      [group, '$group,%', '%,$group', '%,$group,%'],
-    );
-    return maps.map((map) => BookSource.fromJson(map)).toList();
-  }
-
-  /// 根据分组获取已启用的书源（部分信息）
-  Future<List<BookSourcePart>> getEnabledPartByGroup(String group) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, 
-             enabled, enabledExplore, lastUpdateTime, respondTime, weight
-      FROM book_sources
-      WHERE enabled = 1
-        AND (bookSourceGroup = ?
-          OR bookSourceGroup LIKE ?
-          OR bookSourceGroup LIKE ?
-          OR bookSourceGroup LIKE ?)
-      ORDER BY customOrder ASC
-    ''',
-      [group, '$group,%', '%,$group', '%,$group,%'],
-    );
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 根据类型获取已启用的书源
-  Future<List<BookSource>> getEnabledByType(int type) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery(
-      '''
-      SELECT * FROM book_sources
-      WHERE bookUrlPattern != 'NONE' 
-        AND bookSourceType = ?
-      ORDER BY customOrder ASC
-    ''',
-      [type],
-    );
-    return maps.map((map) => BookSource.fromJson(map)).toList();
-  }
-
-  /// 获取有 bookUrlPattern 的书源（部分信息）
-  Future<List<BookSourcePart>> get hasBookUrlPattern async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, 
-             enabled, enabledExplore, lastUpdateTime, respondTime, weight
-      FROM book_sources
-      WHERE enabled = 1
-        AND trim(bookUrlPattern) <> ''
-        AND trim(bookUrlPattern) <> 'NONE'
-      ORDER BY customOrder
-    ''');
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 获取未分组的书源
-  Future<List<BookSource>> get noGroup async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      where: 'bookSourceGroup IS NULL OR bookSourceGroup = \'\'',
-    );
-    return maps.map((map) => BookSource.fromJson(map)).toList();
-  }
-
-  /// 获取所有书源
-  Future<List<BookSource>> get all async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      orderBy: 'customOrder ASC',
-    );
-    return maps.map((map) => BookSource.fromJson(map)).toList();
-  }
-
-  /// 获取所有书源（部分信息）
-  Future<List<BookSourcePart>> get allPart async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      columns: [
-        'bookSourceUrl',
-        'bookSourceName',
-        'bookSourceGroup',
-        'customOrder',
-        'enabled',
-        'enabledExplore',
-        'lastUpdateTime',
-        'respondTime',
-        'weight',
-      ],
-      orderBy: 'customOrder ASC',
-    );
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 获取所有已启用的书源
-  Future<List<BookSource>> get allEnabled async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      where: 'enabled = 1',
-      orderBy: 'customOrder',
-    );
-    return maps.map((map) => BookSource.fromJson(map)).toList();
-  }
-
-  /// 获取所有已启用的书源（部分信息）
-  Future<List<BookSourcePart>> get allEnabledPart async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      columns: [
-        'bookSourceUrl',
-        'bookSourceName',
-        'bookSourceGroup',
-        'customOrder',
-        'enabled',
-        'enabledExplore',
-        'lastUpdateTime',
-        'respondTime',
-        'weight',
-      ],
-      where: 'enabled = 1',
-      orderBy: 'customOrder ASC',
-    );
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 获取所有已禁用的书源
-  Future<List<BookSource>> get allDisabled async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      where: 'enabled = 0',
-      orderBy: 'customOrder',
-    );
-    return maps.map((map) => BookSource.fromJson(map)).toList();
-  }
-
-  /// 获取所有未分组的书源
-  Future<List<BookSource>> get allNoGroup async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT * FROM book_sources
-      WHERE bookSourceGroup IS NULL 
-         OR bookSourceGroup = '' 
-         OR bookSourceGroup LIKE '%未分组%'
-    ''');
-    return maps.map((map) => BookSource.fromJson(map)).toList();
-  }
-
-  /// 获取所有已启用发现的书源
-  Future<List<BookSource>> get allEnabledExplore async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      where: 'enabledExplore = 1',
-      orderBy: 'customOrder',
-    );
-    return maps.map((map) => BookSource.fromJson(map)).toList();
-  }
-
-  /// 获取所有已禁用发现的书源
-  Future<List<BookSource>> get allDisabledExplore async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      where: 'enabledExplore = 0',
-      orderBy: 'customOrder',
-    );
-    return maps.map((map) => BookSource.fromJson(map)).toList();
-  }
-
-  /// 获取所有有登录功能的书源
-  Future<List<BookSource>> get allLogin async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      where: 'loginUrl IS NOT NULL AND loginUrl != \'\'',
-    );
-    return maps.map((map) => BookSource.fromJson(map)).toList();
-  }
-
-  /// 获取所有文本类型的已启用书源（部分信息）
-  Future<List<BookSourcePart>> get allTextEnabledPart async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
-      SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, 
-             enabled, enabledExplore, lastUpdateTime, respondTime, weight
-      FROM book_sources
-      WHERE enabled = 1 AND bookSourceType = ${SourceType.book}
-      ORDER BY customOrder
-    ''');
-    return _mapsToBookSourceParts(maps);
-  }
-
-  /// 获取所有未处理的分组列表
-  Future<List<String>> get allGroupsUnProcessed async {
-    return flowGroupsUnProcessed();
-  }
-
-  /// 获取已启用书源的未处理分组列表
-  Future<List<String>> get allEnabledGroupsUnProcessed async {
-    return flowEnabledGroupsUnProcessed();
-  }
-
-  // ==================== 单个查询 ====================
-
-  /// 根据 key 获取书源
-  Future<BookSource?> getBookSource(String key) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      where: 'bookSourceUrl = ?',
-      whereArgs: [key],
-      limit: 1,
-    );
-    if (maps.isEmpty) return null;
-    return BookSource.fromJson(maps.first);
-  }
-
-  /// 根据 key 获取书源（部分信息）
+  /// 获取书源部分信息（对应原项目 getBookSourcePart）
   Future<BookSourcePart?> getBookSourcePart(String key) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'book_sources',
-      columns: [
-        'bookSourceUrl',
-        'bookSourceName',
-        'bookSourceGroup',
-        'customOrder',
-        'enabled',
-        'enabledExplore',
-        'lastUpdateTime',
-        'respondTime',
-        'weight',
-      ],
-      where: 'bookSourceUrl = ?',
-      whereArgs: [key],
-      limit: 1,
+    // 对应原项目 BookSourceDao.kt Line 249-250
+    // select * from book_sources_part where bookSourceUrl = :key
+    // 使用自定义 SQL 查询，因为 Drift 视图生成有问题
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE bookSourceUrl = ? LIMIT 1',
+      variables: [Variable.withString(key)],
+      readsFrom: {bookSources},
     );
-    if (maps.isEmpty) return null;
-    return BookSourcePart.fromJson(maps.first);
+
+    final rows = await query.get();
+    if (rows.isEmpty) return null;
+
+    final row = rows.first;
+    // 将查询结果映射到 BookSourcePart 实体
+    return BookSourcePart(
+      bookSourceUrl: row.read<String>('bookSourceUrl'),
+      bookSourceName: row.read<String>('bookSourceName'),
+      bookSourceGroup: row.read<String?>('bookSourceGroup'),
+      customOrder: row.read<int>('customOrder'),
+      enabled: row.read<int>('enabled') == 1,
+      enabledExplore: row.read<int>('enabledExplore') == 1,
+      hasLoginUrl: row.read<int>('hasLoginUrl') == 1,
+      lastUpdateTime: row.read<int>('lastUpdateTime'),
+      respondTime: row.read<int>('respondTime'),
+      weight: row.read<int>('weight'),
+      hasExploreUrl: row.read<int>('hasExploreUrl') == 1,
+    );
   }
 
-  /// 获取书源总数
-  Future<int> allCount() async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery('SELECT COUNT(*) FROM book_sources');
-    return Sqflite.firstIntValue(result) ?? 0;
-  }
-
-  /// 检查书源是否存在
+  /// 检查书源是否存在（对应原项目 has）
   Future<bool> has(String key) async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery(
-      'SELECT EXISTS(SELECT 1 FROM book_sources WHERE bookSourceUrl = ?)',
-      [key],
+    // 对应原项目 BookSourceDao.kt Line 255-256
+    // SELECT EXISTS(select 1 from book_sources where bookSourceUrl = :key)
+    final result =
+        await (selectOnly(bookSources)
+              ..addColumns([const Constant(1)])
+              ..where(bookSources.bookSourceUrl.equals(key)))
+            .getSingleOrNull();
+    return result != null;
+  }
+
+  /// 获取书源数量（对应原项目 allCount）
+  Future<int> allCount() async {
+    // 对应原项目 BookSourceDao.kt Line 252-253
+    // select count(*) from book_sources
+    final result = await (selectOnly(
+      bookSources,
+    )..addColumns([bookSources.bookSourceUrl.count()])).getSingleOrNull();
+    return result?.read(bookSources.bookSourceUrl.count()) ?? 0;
+  }
+
+  /// 搜索书源（对应原项目 search）
+  Future<List<entity.BookSource>> search(String searchKey) async {
+    // 对应原项目 BookSourceDao.kt Line 37-45
+    // select * from book_sources
+    // where bookSourceName like '%' || :searchKey || '%'
+    // or bookSourceGroup like '%' || :searchKey || '%'
+    // or bookSourceUrl like '%' || :searchKey || '%'
+    // or bookSourceComment like '%' || :searchKey || '%'
+    // order by customOrder asc
+    final rows =
+        await (select(bookSources)
+              ..where(
+                (t) =>
+                    t.bookSourceName.like('%$searchKey%') |
+                    t.bookSourceGroup.like('%$searchKey%') |
+                    t.bookSourceUrl.like('%$searchKey%') |
+                    t.bookSourceComment.like('%$searchKey%'),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+            .get();
+    return rows.map((row) => _mapToBookSource(row)).toList();
+  }
+
+  /// 根据分组获取书源（对应原项目 getByGroup）
+  Future<List<entity.BookSource>> getByGroup(String group) async {
+    // 对应原项目 BookSourceDao.kt Line 148-151
+    // select * from book_sources where bookSourceGroup like '%' || :group || '%' order by customOrder asc
+    final rows =
+        await (select(bookSources)
+              ..where((t) => t.bookSourceGroup.like('%$group%'))
+              ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+            .get();
+    return rows.map((row) => _mapToBookSource(row)).toList();
+  }
+
+  /// 根据分组获取启用的书源（对应原项目 getEnabledByGroup）
+  Future<List<entity.BookSource>> getEnabledByGroup(String group) async {
+    // 对应原项目 BookSourceDao.kt Line 153-162
+    // select * from book_sources
+    // where enabled = 1
+    // and (bookSourceGroup = :group
+    //     or bookSourceGroup like :group || ',%'
+    //     or bookSourceGroup like  '%,' || :group
+    //     or bookSourceGroup like  '%,' || :group || ',%')
+    // order by customOrder asc
+    final rows =
+        await (select(bookSources)
+              ..where(
+                (t) =>
+                    t.enabled.equals(1) &
+                    (t.bookSourceGroup.equals(group) |
+                        t.bookSourceGroup.like('$group,%') |
+                        t.bookSourceGroup.like('%,$group') |
+                        t.bookSourceGroup.like('%,$group,%')),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+            .get();
+    return rows.map((row) => _mapToBookSource(row)).toList();
+  }
+
+  /// 分组搜索（对应原项目 groupSearch）
+  Future<List<entity.BookSource>> groupSearch(String searchKey) async {
+    // 对应原项目 BookSourceDao.kt Line 69-77
+    // select * from book_sources
+    // where bookSourceGroup = :searchKey
+    // or bookSourceGroup like :searchKey || ',%'
+    // or bookSourceGroup like  '%,' || :searchKey
+    // or bookSourceGroup like  '%,' || :searchKey || ',%'
+    // order by customOrder asc
+    final rows =
+        await (select(bookSources)
+              ..where(
+                (t) =>
+                    t.bookSourceGroup.equals(searchKey) |
+                    t.bookSourceGroup.like('$searchKey,%') |
+                    t.bookSourceGroup.like(',$searchKey') |
+                    t.bookSourceGroup.like(',$searchKey,%'),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+            .get();
+    return rows.map((row) => _mapToBookSource(row)).toList();
+  }
+
+  // ==================== 插入/更新/删除方法 ====================
+
+  /// 插入书源（对应原项目 insert）
+  Future<void> insertBookSource(entity.BookSource bookSource) async {
+    // 对应原项目 BookSourceDao.kt Line 258-259
+    // @Insert(onConflict = OnConflictStrategy.REPLACE)
+    await into(bookSources).insert(
+      _bookSourceToCompanion(bookSource),
+      mode: InsertMode.insertOrReplace,
     );
-    return Sqflite.firstIntValue(result) == 1;
   }
 
-  // ==================== 插入/更新/删除 ====================
-
-  /// 插入书源（冲突时替换）
-  Future<void> insert(BookSource bookSource) async {
-    final db = await _dbHelper.database;
-    await db.insert(
-      'book_sources',
-      bookSource.toJson(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+  /// 批量插入书源（对应原项目 @Transaction）
+  Future<void> insertBatch(List<entity.BookSource> bookSourcesList) async {
+    // 使用 transaction 确保原子性（对应原项目 @Transaction）
+    await transaction(() async {
+      for (final bookSource in bookSourcesList) {
+        await insertBookSource(bookSource);
+      }
+    });
   }
 
-  /// 批量插入书源
-  Future<void> insertBatch(List<BookSource> bookSources) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final bookSource in bookSources) {
-      batch.insert(
-        'book_sources',
-        bookSource.toJson(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
-    await batch.commit(noResult: true);
+  /// 更新书源（对应原项目 update）
+  Future<int> updateBookSource(entity.BookSource bookSource) async {
+    // 对应原项目 BookSourceDao.kt Line 261-262
+    // @Update
+    return await (update(bookSources)
+          ..where((tbl) => tbl.bookSourceUrl.equals(bookSource.bookSourceUrl)))
+        .write(_bookSourceToCompanion(bookSource));
   }
 
-  /// 更新书源
-  Future<void> update(BookSource bookSource) async {
-    final db = await _dbHelper.database;
-    await db.update(
-      'book_sources',
-      bookSource.toJson(),
-      where: 'bookSourceUrl = ?',
-      whereArgs: [bookSource.bookSourceUrl],
-    );
+  /// 删除书源（对应原项目 delete）
+  Future<void> deleteBookSource(entity.BookSource bookSource) async {
+    // 对应原项目 BookSourceDao.kt Line 264-265
+    // @Delete
+    await (delete(
+      bookSources,
+    )..where((tbl) => tbl.bookSourceUrl.equals(bookSource.bookSourceUrl))).go();
   }
 
-  /// 批量更新书源
-  Future<void> updateBatch(List<BookSource> bookSources) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final bookSource in bookSources) {
-      batch.update(
-        'book_sources',
-        bookSource.toJson(),
-        where: 'bookSourceUrl = ?',
-        whereArgs: [bookSource.bookSourceUrl],
-      );
-    }
-    await batch.commit(noResult: true);
+  /// 根据 URL 删除书源（对应原项目 delete(key)）
+  Future<void> deleteByUrl(String key) async {
+    // 对应原项目 BookSourceDao.kt Line 267-268
+    // delete from book_sources where bookSourceUrl = :key
+    await (delete(
+      bookSources,
+    )..where((tbl) => tbl.bookSourceUrl.equals(key))).go();
   }
 
-  /// 删除书源
-  Future<void> delete(BookSource bookSource) async {
-    final db = await _dbHelper.database;
-    await db.delete(
-      'book_sources',
-      where: 'bookSourceUrl = ?',
-      whereArgs: [bookSource.bookSourceUrl],
-    );
+  /// 批量删除书源（对应原项目 delete + @Transaction）
+  Future<void> deleteBatch(List<entity.BookSource> bookSourcesList) async {
+    // 对应原项目 BookSourceDao.kt Line 270-275
+    // @Transaction
+    // fun delete(bookSources: List<BookSourcePart>) {
+    //     for (bs in bookSources) {
+    //         delete(bs.bookSourceUrl)
+    //     }
+    // }
+    // 注意：原项目使用 BookSourcePart 视图，这里使用 BookSource 实体替代
+    // 使用 transaction 确保原子性（对应原项目 @Transaction）
+    await transaction(() async {
+      for (final bs in bookSourcesList) {
+        await deleteByUrl(bs.bookSourceUrl);
+      }
+    });
   }
 
-  /// 根据 key 删除书源
-  Future<void> deleteByKey(String key) async {
-    final db = await _dbHelper.database;
-    await db.delete(
-      'book_sources',
-      where: 'bookSourceUrl = ?',
-      whereArgs: [key],
-    );
-  }
+  // ==================== 更新方法 ====================
 
-  /// 批量删除书源
-  Future<void> deleteBatch(List<BookSourcePart> bookSources) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final bs in bookSources) {
-      batch.delete(
-        'book_sources',
-        where: 'bookSourceUrl = ?',
-        whereArgs: [bs.bookSourceUrl],
-      );
-    }
-    await batch.commit(noResult: true);
-  }
-
-  // ==================== 排序相关 ====================
-
-  /// 获取最小排序号
-  Future<int?> get minOrder async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery(
-      'SELECT MIN(customOrder) FROM book_sources',
-    );
-    return Sqflite.firstIntValue(result);
-  }
-
-  /// 获取最大排序号
-  Future<int?> get maxOrder async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery(
-      'SELECT MAX(customOrder) FROM book_sources',
-    );
-    return Sqflite.firstIntValue(result);
-  }
-
-  /// 检查是否有重复的排序号
-  Future<bool> get hasDuplicateOrder async {
-    final db = await _dbHelper.database;
-    final result = await db.rawQuery('''
-      SELECT EXISTS (
-        SELECT 1 FROM book_sources 
-        GROUP BY customOrder 
-        HAVING COUNT(customOrder) > 1
-      )
-    ''');
-    return Sqflite.firstIntValue(result) == 1;
-  }
-
-  // ==================== 批量操作 ====================
-
-  /// 启用/禁用书源
+  /// 启用/禁用书源（对应原项目 enable）
   Future<void> enable(String bookSourceUrl, bool enable) async {
-    final db = await _dbHelper.database;
-    await db.update(
-      'book_sources',
-      {'enabled': enable ? 1 : 0},
-      where: 'bookSourceUrl = ?',
-      whereArgs: [bookSourceUrl],
-    );
+    // 对应原项目 BookSourceDao.kt Line 289-290
+    // update book_sources set enabled = :enable where bookSourceUrl = :bookSourceUrl
+    await (update(bookSources)
+          ..where((tbl) => tbl.bookSourceUrl.equals(bookSourceUrl)))
+        .write(BookSourcesCompanion(enabled: Value(enable ? 1 : 0)));
   }
 
-  /// 批量启用/禁用书源
+  /// 批量启用/禁用书源（对应原项目 enable）
   Future<void> enableBatch(
     bool enable,
-    List<BookSourcePart> bookSources,
+    List<entity.BookSource> bookSourcesList,
   ) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final bs in bookSources) {
-      batch.update(
-        'book_sources',
-        {'enabled': enable ? 1 : 0},
-        where: 'bookSourceUrl = ?',
-        whereArgs: [bs.bookSourceUrl],
-      );
+    // 对应原项目 BookSourceDao.kt Line 292-297
+    // @Transaction
+    // fun enable(enable: Boolean, bookSources: List<BookSourcePart>) {
+    //     for (bs in bookSources) {
+    //         enable(bs.bookSourceUrl, enable)
+    //     }
+    // }
+    // 注意：原项目使用 BookSourcePart 视图，这里使用 BookSource 实体替代
+    for (final bs in bookSourcesList) {
+      await this.enable(bs.bookSourceUrl, enable);
     }
-    await batch.commit(noResult: true);
   }
 
-  /// 启用/禁用发现功能
+  /// 启用/禁用发现（对应原项目 enableExplore）
   Future<void> enableExplore(String bookSourceUrl, bool enable) async {
-    final db = await _dbHelper.database;
-    await db.update(
-      'book_sources',
-      {'enabledExplore': enable ? 1 : 0},
-      where: 'bookSourceUrl = ?',
-      whereArgs: [bookSourceUrl],
-    );
+    // 对应原项目 BookSourceDao.kt Line 299-300
+    // update book_sources set enabledExplore = :enable where bookSourceUrl = :bookSourceUrl
+    await (update(bookSources)
+          ..where((tbl) => tbl.bookSourceUrl.equals(bookSourceUrl)))
+        .write(BookSourcesCompanion(enabledExplore: Value(enable ? 1 : 0)));
   }
 
-  /// 批量启用/禁用发现功能
+  /// 批量启用/禁用发现（对应原项目 enableExplore）
   Future<void> enableExploreBatch(
     bool enable,
-    List<BookSourcePart> bookSources,
+    List<entity.BookSource> bookSourcesList,
   ) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final bs in bookSources) {
-      batch.update(
-        'book_sources',
-        {'enabledExplore': enable ? 1 : 0},
-        where: 'bookSourceUrl = ?',
-        whereArgs: [bs.bookSourceUrl],
-      );
+    // 对应原项目 BookSourceDao.kt Line 302-307
+    // @Transaction
+    // fun enableExplore(enable: Boolean, bookSources: List<BookSourcePart>) {
+    //     for (bs in bookSources) {
+    //         enableExplore(bs.bookSourceUrl, enable)
+    //     }
+    // }
+    // 注意：原项目使用 BookSourcePart 视图，这里使用 BookSource 实体替代
+    for (final bs in bookSourcesList) {
+      await enableExplore(bs.bookSourceUrl, enable);
     }
-    await batch.commit(noResult: true);
   }
 
-  /// 更新排序号
+  /// 更新排序（对应原项目 upOrder）
   Future<void> upOrder(String bookSourceUrl, int customOrder) async {
-    final db = await _dbHelper.database;
-    await db.update(
-      'book_sources',
-      {'customOrder': customOrder},
-      where: 'bookSourceUrl = ?',
-      whereArgs: [bookSourceUrl],
-    );
+    // 对应原项目 BookSourceDao.kt Line 309-313
+    // update book_sources set customOrder = :customOrder where bookSourceUrl = :bookSourceUrl
+    await (update(bookSources)
+          ..where((tbl) => tbl.bookSourceUrl.equals(bookSourceUrl)))
+        .write(BookSourcesCompanion(customOrder: Value(customOrder)));
   }
 
-  /// 批量更新排序号
-  Future<void> upOrderBatch(List<BookSourcePart> bookSources) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final bs in bookSources) {
-      batch.update(
-        'book_sources',
-        {'customOrder': bs.customOrder},
-        where: 'bookSourceUrl = ?',
-        whereArgs: [bs.bookSourceUrl],
-      );
-    }
-    await batch.commit(noResult: true);
+  /// 批量更新排序（对应原项目 upOrder + @Transaction）
+  Future<void> upOrderBatch(List<entity.BookSource> bookSourcesList) async {
+    // 对应原项目 BookSourceDao.kt Line 315-320
+    // @Transaction
+    // fun upOrder(bookSources: List<BookSourcePart>) {
+    //     for (bs in bookSources) {
+    //         upOrder(bs.bookSourceUrl, bs.customOrder)
+    //     }
+    // }
+    // 注意：原项目使用 BookSourcePart 视图，这里使用 BookSource 实体替代
+    // 使用 transaction 确保原子性（对应原项目 @Transaction）
+    await transaction(() async {
+      for (final bs in bookSourcesList) {
+        await upOrder(bs.bookSourceUrl, bs.customOrder);
+      }
+    });
   }
 
-  /// 更新单个书源排序号
-  Future<void> upOrderSingle(BookSourcePart bookSource) async {
+  /// 更新单个书源排序（对应原项目 upOrder）
+  Future<void> upOrderSingle(entity.BookSource bookSource) async {
+    // 对应原项目 BookSourceDao.kt Line 322-324
+    // fun upOrder(bookSource: BookSourcePart) {
+    //     upOrder(bookSource.bookSourceUrl, bookSource.customOrder)
+    // }
     await upOrder(bookSource.bookSourceUrl, bookSource.customOrder);
   }
 
-  /// 更新分组
+  /// 更新分组（对应原项目 upGroup）
   Future<void> upGroup(String bookSourceUrl, String bookSourceGroup) async {
-    final db = await _dbHelper.database;
-    await db.update(
-      'book_sources',
-      {'bookSourceGroup': bookSourceGroup},
-      where: 'bookSourceUrl = ?',
-      whereArgs: [bookSourceUrl],
+    // 对应原项目 BookSourceDao.kt Line 326-330
+    // update book_sources set bookSourceGroup = :bookSourceGroup where bookSourceUrl = :bookSourceUrl
+    await (update(bookSources)
+          ..where((tbl) => tbl.bookSourceUrl.equals(bookSourceUrl)))
+        .write(BookSourcesCompanion(bookSourceGroup: Value(bookSourceGroup)));
+  }
+
+  /// 批量更新分组（对应原项目 upGroup + @Transaction）
+  Future<void> upGroupBatch(List<entity.BookSource> bookSourcesList) async {
+    // 对应原项目 BookSourceDao.kt Line 332-337
+    // @Transaction
+    // fun upGroup(bookSources: List<BookSourcePart>) {
+    //     for (bs in bookSources) {
+    //         bs.bookSourceGroup?.let { upGroup(bs.bookSourceUrl, it) }
+    //     }
+    // }
+    // 注意：原项目使用 BookSourcePart 视图，这里使用 BookSource 实体替代
+    // 使用 transaction 确保原子性（对应原项目 @Transaction）
+    await transaction(() async {
+      for (final bs in bookSourcesList) {
+        final group = bs.bookSourceGroup;
+        if (group != null && group.isNotEmpty) {
+          await upGroup(bs.bookSourceUrl, group);
+        }
+      }
+    });
+  }
+
+  // ==================== 属性方法 ====================
+
+  /// 获取最小排序值（对应原项目 minOrder）
+  Future<int> getMinOrder() async {
+    // 对应原项目 BookSourceDao.kt Line 277-278
+    // select min(customOrder) from book_sources
+    final result = await (selectOnly(
+      bookSources,
+    )..addColumns([bookSources.customOrder.min()])).getSingleOrNull();
+    return result?.read(bookSources.customOrder.min()) ?? 0;
+  }
+
+  /// 获取最大排序值（对应原项目 maxOrder）
+  Future<int> getMaxOrder() async {
+    // 对应原项目 BookSourceDao.kt Line 280-281
+    // select max(customOrder) from book_sources
+    final result = await (selectOnly(
+      bookSources,
+    )..addColumns([bookSources.customOrder.max()])).getSingleOrNull();
+    return result?.read(bookSources.customOrder.max()) ?? 0;
+  }
+
+  /// 检查是否有重复排序（对应原项目 hasDuplicateOrder）
+  Future<bool> hasDuplicateOrder() async {
+    // 对应原项目 BookSourceDao.kt Line 283-287
+    // select exists (select 1
+    // from book_sources group by customOrder having count(customOrder) > 1)
+    final query = customSelect(
+      'SELECT EXISTS(SELECT 1 FROM book_sources GROUP BY customOrder HAVING COUNT(customOrder) > 1) AS has_dup',
+      readsFrom: {bookSources},
+    );
+
+    final rows = await query.get();
+    if (rows.isEmpty) return false;
+    return rows.first.read<int>('has_dup') == 1;
+  }
+
+  /// 根据类型获取启用的书源（对应原项目 getEnabledByType）
+  Future<List<entity.BookSource>> getEnabledByType(int type) async {
+    // 对应原项目 BookSourceDao.kt Line 175-179
+    // select * from book_sources
+    // where bookUrlPattern != 'NONE' and bookSourceType = :type order by customOrder asc
+    final rows =
+        await (select(bookSources)
+              ..where(
+                (t) =>
+                    t.bookUrlPattern.isNotNull() &
+                    t.bookUrlPattern.isNotValue('NONE') &
+                    t.bookSourceType.equals(type),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+            .get();
+    return rows.map((row) => _mapToBookSource(row)).toList();
+  }
+
+  /// 获取用于添加书籍的书源（对应原项目 getBookSourceAddBook）
+  Future<entity.BookSource?> getBookSourceAddBook(String baseUrl) async {
+    // 对应原项目 BookSourceDao.kt Line 181-182
+    // select * from book_sources where enabled = 1 and bookSourceUrl = :baseUrl
+    final row =
+        await (select(bookSources)
+              ..where(
+                (t) => t.enabled.equals(1) & t.bookSourceUrl.equals(baseUrl),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null ? _mapToBookSource(row) : null;
+  }
+
+  /// 获取未分组的书源（对应原项目 noGroup）
+  Future<List<entity.BookSource>> getNoGroup() async {
+    // 对应原项目 BookSourceDao.kt Line 194-195
+    // select * from book_sources where bookSourceGroup is null or bookSourceGroup = ''
+    final rows =
+        await (select(bookSources)..where(
+              (t) => t.bookSourceGroup.isNull() | t.bookSourceGroup.equals(''),
+            ))
+            .get();
+    return rows.map((row) => _mapToBookSource(row)).toList();
+  }
+
+  /// 获取所有未分组书源（对应原项目 allNoGroup）
+  Future<List<entity.BookSource>> getAllNoGroup() async {
+    // 对应原项目 BookSourceDao.kt Line 212-216
+    // select * from book_sources
+    // where bookSourceGroup is null or bookSourceGroup = '' or bookSourceGroup like '%未分组%'
+    final rows =
+        await (select(bookSources)..where(
+              (t) =>
+                  t.bookSourceGroup.isNull() |
+                  t.bookSourceGroup.equals('') |
+                  t.bookSourceGroup.like('%未分组%'),
+            ))
+            .get();
+    return rows.map((row) => _mapToBookSource(row)).toList();
+  }
+
+  /// 获取所有启用发现的书源（对应原项目 allEnabledExplore）
+  Future<List<entity.BookSource>> getAllEnabledExplore() async {
+    // 对应原项目 BookSourceDao.kt Line 218-219
+    // select * from book_sources where enabledExplore = 1 order by customOrder
+    final rows =
+        await (select(bookSources)
+              ..where((t) => t.enabledExplore.equals(1))
+              ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+            .get();
+    return rows.map((row) => _mapToBookSource(row)).toList();
+  }
+
+  /// 获取所有禁用发现的书源（对应原项目 allDisabledExplore）
+  Future<List<entity.BookSource>> getAllDisabledExplore() async {
+    // 对应原项目 BookSourceDao.kt Line 221-222
+    // select * from book_sources where enabledExplore = 0 order by customOrder
+    final rows =
+        await (select(bookSources)
+              ..where((t) => t.enabledExplore.equals(0))
+              ..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
+            .get();
+    return rows.map((row) => _mapToBookSource(row)).toList();
+  }
+
+  /// 获取所有需要登录的书源（对应原项目 allLogin）
+  Future<List<entity.BookSource>> getAllLogin() async {
+    // 对应原项目 BookSourceDao.kt Line 224-225
+    // select * from book_sources where loginUrl is not null and loginUrl != ''
+    final rows = await (select(
+      bookSources,
+    )..where((t) => t.loginUrl.isNotNull() & t.loginUrl.isNotValue(''))).get();
+    return rows.map((row) => _mapToBookSource(row)).toList();
+  }
+
+  // ==================== 分组处理方法 ====================
+
+  /// 获取所有分组（对应原项目 allGroups）
+  Future<List<String>> allGroups() async {
+    // 对应原项目 BookSourceDao.kt Line 351
+    // fun allGroups(): List<String> = dealGroups(allGroupsUnProcessed)
+    final rawGroups = await _getAllGroupsUnProcessed();
+    return _dealGroups(rawGroups);
+  }
+
+  /// 获取所有启用分组（对应原项目 allEnabledGroups）
+  Future<List<String>> allEnabledGroups() async {
+    // 对应原项目 BookSourceDao.kt Line 353
+    // fun allEnabledGroups(): List<String> = dealGroups(allEnabledGroupsUnProcessed)
+    final rawGroups = await _getEnabledGroupsUnProcessed();
+    return _dealGroups(rawGroups);
+  }
+
+  /// 获取所有未处理的分组列表（内部方法）
+  Future<List<String>> _getAllGroupsUnProcessed() async {
+    // 对应原项目 BookSourceDao.kt Line 234-238
+    // select distinct bookSourceGroup from book_sources where trim(bookSourceGroup) <> ''
+    // 使用 customSelect 因为需要 trim() 函数
+    final query = customSelect(
+      'SELECT DISTINCT bookSourceGroup FROM book_sources WHERE trim(bookSourceGroup) <> \'\'',
+      readsFrom: {bookSources},
+    );
+
+    final rows = await query.get();
+    return rows
+        .map((row) => row.read<String>('bookSourceGroup'))
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+
+  /// 获取所有启用的未处理分组列表（内部方法）
+  Future<List<String>> _getEnabledGroupsUnProcessed() async {
+    // 对应原项目 BookSourceDao.kt Line 240-244
+    // select distinct bookSourceGroup from book_sources
+    // where enabled = 1 and trim(bookSourceGroup) <> ''
+    final query = customSelect(
+      'SELECT DISTINCT bookSourceGroup FROM book_sources WHERE enabled = 1 AND trim(bookSourceGroup) <> \'\'',
+      readsFrom: {bookSources},
+    );
+
+    final rows = await query.get();
+    return rows
+        .map((row) => row.read<String>('bookSourceGroup'))
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+
+  /// 处理分组列表（分割、去重、排序）（对应原项目 dealGroups）
+  List<String> _dealGroups(List<String> list) {
+    // 对应原项目 BookSourceDao.kt Line 339-349
+    // private fun dealGroups(list: List<String>): List<String>
+    final groups = <String>{};
+
+    for (final item in list) {
+      // 使用 AppPattern.splitGroupRegex 分割分组字符串
+      final splitGroups = item.split(AppPattern.splitGroupRegex);
+      for (final group in splitGroups) {
+        final trimmed = group.trim();
+        if (trimmed.isNotEmpty) {
+          groups.add(trimmed);
+        }
+      }
+    }
+
+    // 按中文排序（使用 Dart 默认排序，对于中文也能正确排序）
+    return groups.toList()..sort();
+  }
+
+  // ==================== 流式查询方法（使用 Drift watch()）====================
+
+  /// 流式获取所有书源部分（对应原项目 flowAll）
+  Stream<List<BookSourcePart>> flowAll() {
+    // 对应原项目 BookSourceDao.kt Line 23-24
+    // select * from book_sources_part order by customOrder asc
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources ORDER BY customOrder ASC',
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      return rows.map((row) => _mapToBookSourcePart(row)).toList();
+    });
+  }
+
+  /// 流式搜索书源（对应原项目 flowSearch）
+  Stream<List<BookSourcePart>> flowSearch(String searchKey) {
+    // 对应原项目 BookSourceDao.kt Line 26-35
+    final query = customSelect(
+      'SELECT b.bookSourceUrl, b.bookSourceName, b.bookSourceGroup, b.customOrder, b.enabled, b.enabledExplore, '
+      'CASE WHEN b.loginUrl IS NOT NULL AND TRIM(b.loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'b.lastUpdateTime, b.respondTime, b.weight, '
+      'CASE WHEN b.exploreUrl IS NOT NULL AND TRIM(b.exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources b '
+      'WHERE b.bookSourceName LIKE ? OR b.bookSourceGroup LIKE ? OR b.bookSourceUrl LIKE ? OR b.bookSourceComment LIKE ? '
+      'ORDER BY b.customOrder ASC',
+      variables: [
+        Variable.withString('%$searchKey%'),
+        Variable.withString('%$searchKey%'),
+        Variable.withString('%$searchKey%'),
+        Variable.withString('%$searchKey%'),
+      ],
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      return rows.map((row) => _mapToBookSourcePart(row)).toList();
+    });
+  }
+
+  /// 流式获取启用的书源（对应原项目 flowEnabled）
+  Stream<List<BookSourcePart>> flowEnabled() {
+    // 对应原项目 BookSourceDao.kt Line 79-80
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE enabled = 1 ORDER BY customOrder ASC',
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      return rows.map((row) => _mapToBookSourcePart(row)).toList();
+    });
+  }
+
+  /// 流式获取禁用的书源（对应原项目 flowDisabled）
+  Stream<List<BookSourcePart>> flowDisabled() {
+    // 对应原项目 BookSourceDao.kt Line 82-83
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE enabled = 0 ORDER BY customOrder ASC',
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      return rows.map((row) => _mapToBookSourcePart(row)).toList();
+    });
+  }
+
+  /// 流式获取发现书源（对应原项目 flowExplore）
+  Stream<List<BookSourcePart>> flowExplore() {
+    // 对应原项目 BookSourceDao.kt Line 85-89
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE enabledExplore = 1 AND (exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\') ORDER BY customOrder ASC',
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      return rows.map((row) => _mapToBookSourcePart(row)).toList();
+    });
+  }
+
+  /// 流式获取登录书源（对应原项目 flowLogin）
+  Stream<List<BookSourcePart>> flowLogin() {
+    // 对应原项目 BookSourceDao.kt Line 91-92
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' ORDER BY customOrder ASC',
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      return rows.map((row) => _mapToBookSourcePart(row)).toList();
+    });
+  }
+
+  /// 流式获取未分组书源（对应原项目 flowNoGroup）
+  Stream<List<BookSourcePart>> flowNoGroup() {
+    // 对应原项目 BookSourceDao.kt Line 94-99
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE bookSourceGroup IS NULL OR bookSourceGroup = \'\' OR bookSourceGroup LIKE \'%未分组%\' ORDER BY customOrder ASC',
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      return rows.map((row) => _mapToBookSourcePart(row)).toList();
+    });
+  }
+
+  /// 流式获取所有分组列表（对应原项目 flowGroupsUnProcessed）
+  Stream<List<String>> flowGroupsUnProcessed() {
+    // 对应原项目 BookSourceDao.kt Line 143
+    // 注意：原项目返回 Flow<List<String>>，这里使用 watch()
+    final query = customSelect(
+      'SELECT DISTINCT bookSourceGroup FROM book_sources WHERE bookSourceGroup IS NOT NULL AND TRIM(bookSourceGroup) <> \'\'',
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      final groups = <String>{};
+      for (final row in rows) {
+        final groupStr = row.read<String?>('bookSourceGroup');
+        if (groupStr != null && groupStr.isNotEmpty) {
+          final splitGroups = groupStr.split(AppPattern.splitGroupRegex);
+          for (final group in splitGroups) {
+            final trimmed = group.trim();
+            if (trimmed.isNotEmpty) {
+              groups.add(trimmed);
+            }
+          }
+        }
+      }
+      return groups.toList()..sort();
+    });
+  }
+
+  /// 流式获取启用书源的分组列表（对应原项目 flowEnabledGroupsUnProcessed）
+  Stream<List<String>> flowEnabledGroupsUnProcessed() {
+    // 对应原项目 BookSourceDao.kt Line 146-149
+    final query = customSelect(
+      'SELECT DISTINCT bookSourceGroup FROM book_sources WHERE enabled = 1 AND bookSourceGroup IS NOT NULL AND TRIM(bookSourceGroup) <> \'\'',
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      final groups = <String>{};
+      for (final row in rows) {
+        final groupStr = row.read<String?>('bookSourceGroup');
+        if (groupStr != null && groupStr.isNotEmpty) {
+          final splitGroups = groupStr.split(AppPattern.splitGroupRegex);
+          for (final group in splitGroups) {
+            final trimmed = group.trim();
+            if (trimmed.isNotEmpty) {
+              groups.add(trimmed);
+            }
+          }
+        }
+      }
+      return groups.toList()..sort();
+    });
+  }
+
+  /// 流式获取发现书源的分组列表（对应原项目 flowExploreGroupsUnProcessed）
+  Stream<List<String>> flowExploreGroupsUnProcessed() {
+    // 对应原项目 BookSourceDao.kt Line 152-155
+    final query = customSelect(
+      'SELECT DISTINCT bookSourceGroup FROM book_sources WHERE enabledExplore = 1 AND bookSourceGroup IS NOT NULL AND TRIM(bookSourceGroup) <> \'\'',
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      final groups = <String>{};
+      for (final row in rows) {
+        final groupStr = row.read<String?>('bookSourceGroup');
+        if (groupStr != null && groupStr.isNotEmpty) {
+          final splitGroups = groupStr.split(AppPattern.splitGroupRegex);
+          for (final group in splitGroups) {
+            final trimmed = group.trim();
+            if (trimmed.isNotEmpty) {
+              groups.add(trimmed);
+            }
+          }
+        }
+      }
+      return groups.toList()..sort();
+    });
+  }
+
+  /// 流式搜索启用的书源（对应原项目 flowSearchEnabled）
+  Stream<List<BookSourcePart>> flowSearchEnabled(String searchKey) {
+    // 对应原项目 BookSourceDao.kt Line 47-57
+    final query = customSelect(
+      'SELECT b.bookSourceUrl, b.bookSourceName, b.bookSourceGroup, b.customOrder, b.enabled, b.enabledExplore, '
+      'CASE WHEN b.loginUrl IS NOT NULL AND TRIM(b.loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'b.lastUpdateTime, b.respondTime, b.weight, '
+      'CASE WHEN b.exploreUrl IS NOT NULL AND TRIM(b.exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources b '
+      'WHERE b.enabled = 1 AND (b.bookSourceName LIKE ? OR b.bookSourceGroup LIKE ? OR b.bookSourceUrl LIKE ? OR b.bookSourceComment LIKE ?) '
+      'ORDER BY b.customOrder ASC',
+      variables: [
+        Variable.withString('%$searchKey%'),
+        Variable.withString('%$searchKey%'),
+        Variable.withString('%$searchKey%'),
+        Variable.withString('%$searchKey%'),
+      ],
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      return rows.map((row) => _mapToBookSourcePart(row)).toList();
+    });
+  }
+
+  /// 流式分组搜索（对应原项目 flowGroupSearch）
+  Stream<List<BookSourcePart>> flowGroupSearch(String searchKey) {
+    // 对应原项目 BookSourceDao.kt Line 59-67
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources '
+      'WHERE bookSourceGroup = ? OR bookSourceGroup LIKE ? OR bookSourceGroup LIKE ? OR bookSourceGroup LIKE ? '
+      'ORDER BY customOrder ASC',
+      variables: [
+        Variable.withString(searchKey),
+        Variable.withString('$searchKey,%'),
+        Variable.withString(',$searchKey'),
+        Variable.withString(',$searchKey,%'),
+      ],
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      return rows.map((row) => _mapToBookSourcePart(row)).toList();
+    });
+  }
+
+  /// 流式获取启用发现的书源（对应原项目 flowEnabledExplore）
+  Stream<List<BookSourcePart>> flowEnabledExplore() {
+    // 对应原项目 BookSourceDao.kt Line 101-102
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE enabledExplore = 1 ORDER BY customOrder ASC',
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      return rows.map((row) => _mapToBookSourcePart(row)).toList();
+    });
+  }
+
+  /// 流式获取禁用发现的书源（对应原项目 flowDisabledExplore）
+  Stream<List<BookSourcePart>> flowDisabledExplore() {
+    // 对应原项目 BookSourceDao.kt Line 104-105
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE enabledExplore = 0 ORDER BY customOrder ASC',
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      return rows.map((row) => _mapToBookSourcePart(row)).toList();
+    });
+  }
+
+  /// 流式获取指定关键词的发现书源（对应原项目 flowExplore）
+  Stream<List<BookSourcePart>> flowExploreByKey(String key) {
+    // 对应原项目 BookSourceDao.kt Line 107-115
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources '
+      'WHERE enabledExplore = 1 AND (exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\') '
+      'AND (bookSourceGroup LIKE ? OR bookSourceName LIKE ?) '
+      'ORDER BY customOrder ASC',
+      variables: [Variable.withString('%$key%'), Variable.withString('%$key%')],
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      return rows.map((row) => _mapToBookSourcePart(row)).toList();
+    });
+  }
+
+  /// 流式获取指定分组的发现书源（对应原项目 flowGroupExplore）
+  Stream<List<BookSourcePart>> flowGroupExplore(String key) {
+    // 对应原项目 BookSourceDao.kt Line 117-127
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources '
+      'WHERE enabledExplore = 1 AND (exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\') '
+      'AND (bookSourceGroup = ? OR bookSourceGroup LIKE ? OR bookSourceGroup LIKE ? OR bookSourceGroup LIKE ?) '
+      'ORDER BY customOrder ASC',
+      variables: [
+        Variable.withString(key),
+        Variable.withString('$key,%'),
+        Variable.withString(',$key'),
+        Variable.withString(',$key,%'),
+      ],
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      return rows.map((row) => _mapToBookSourcePart(row)).toList();
+    });
+  }
+
+  /// 根据分组获取启用的书源部分信息（对应原项目 getEnabledPartByGroup）
+  Future<List<BookSourcePart>> getEnabledPartByGroup(String group) async {
+    // 对应原项目 BookSourceDao.kt Line 164-173
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources '
+      'WHERE enabled = 1 AND (bookSourceGroup = ? OR bookSourceGroup LIKE ? OR bookSourceGroup LIKE ? OR bookSourceGroup LIKE ?) '
+      'ORDER BY customOrder ASC',
+      variables: [
+        Variable.withString(group),
+        Variable.withString('$group,%'),
+        Variable.withString(',$group'),
+        Variable.withString(',$group,%'),
+      ],
+      readsFrom: {bookSources},
+    );
+
+    final rows = await query.get();
+    return rows.map((row) => _mapToBookSourcePart(row)).toList();
+  }
+
+  /// 获取所有书源部分信息（对应原项目 allPart）
+  Future<List<BookSourcePart>> getAllPart() async {
+    // 对应原项目 BookSourceDao.kt Line 200-201
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources ORDER BY customOrder ASC',
+      readsFrom: {bookSources},
+    );
+
+    final rows = await query.get();
+    return rows.map((row) => _mapToBookSourcePart(row)).toList();
+  }
+
+  /// 获取所有启用书源的部分信息（对应原项目 allEnabledPart）
+  Future<List<BookSourcePart>> getAllEnabledPart() async {
+    // 对应原项目 BookSourceDao.kt Line 206-207
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE enabled = 1 ORDER BY customOrder ASC',
+      readsFrom: {bookSources},
+    );
+
+    final rows = await query.get();
+    return rows.map((row) => _mapToBookSourcePart(row)).toList();
+  }
+
+  /// 获取有书籍 URL 模式的书源部分信息（对应原项目 hasBookUrlPattern）
+  Future<List<BookSourcePart>> getHasBookUrlPattern() async {
+    // 对应原项目 BookSourceDao.kt Line 184-192
+    final query = customSelect(
+      'SELECT b.bookSourceUrl, b.bookSourceName, b.bookSourceGroup, b.customOrder, b.enabled, b.enabledExplore, '
+      'CASE WHEN b.loginUrl IS NOT NULL AND TRIM(b.loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'b.lastUpdateTime, b.respondTime, b.weight, '
+      'CASE WHEN b.exploreUrl IS NOT NULL AND TRIM(b.exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources b '
+      'WHERE b.enabled = 1 AND TRIM(b.bookUrlPattern) <> \'\' AND TRIM(b.bookUrlPattern) <> \'NONE\' '
+      'ORDER BY b.customOrder',
+      readsFrom: {bookSources},
+    );
+
+    final rows = await query.get();
+    return rows.map((row) => _mapToBookSourcePart(row)).toList();
+  }
+
+  /// 获取所有文本类型启用书源的部分信息（对应原项目 allTextEnabledPart）
+  Future<List<BookSourcePart>> getAllTextEnabledPart() async {
+    // 对应原项目 BookSourceDao.kt Line 227-232
+    final query = customSelect(
+      'SELECT b.bookSourceUrl, b.bookSourceName, b.bookSourceGroup, b.customOrder, b.enabled, b.enabledExplore, '
+      'CASE WHEN b.loginUrl IS NOT NULL AND TRIM(b.loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'b.lastUpdateTime, b.respondTime, b.weight, '
+      'CASE WHEN b.exploreUrl IS NOT NULL AND TRIM(b.exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources b '
+      'WHERE b.enabled = 1 AND b.bookSourceType = 0 '
+      'ORDER BY b.customOrder',
+      readsFrom: {bookSources},
+    );
+
+    final rows = await query.get();
+    return rows.map((row) => _mapToBookSourcePart(row)).toList();
+  }
+
+  /// 获取所有未处理的分组列表（对应原项目 allGroupsUnProcessed）
+  Future<List<String>> getAllGroupsUnProcessed() async {
+    // 对应原项目 BookSourceDao.kt Line 234-238
+    // 复用内部方法
+    return await _getAllGroupsUnProcessed();
+  }
+
+  /// 获取所有启用未处理的分组列表（对应原项目 allEnabledGroupsUnProcessed）
+  Future<List<String>> getAllEnabledGroupsUnProcessed() async {
+    // 对应原项目 BookSourceDao.kt Line 240-244
+    // 复用内部方法
+    return await _getEnabledGroupsUnProcessed();
+  }
+
+  /// 流式获取所有分组（对应原项目 flowGroups）
+  Stream<List<String>> flowGroups() {
+    // 对应原项目 BookSourceDao.kt Line 355-359
+    return flowGroupsUnProcessed().map((list) => _dealGroups(list));
+  }
+
+  /// 流式获取启用分组（对应原项目 flowEnabledGroups）
+  Stream<List<String>> flowEnabledGroups() {
+    // 对应原项目 BookSourceDao.kt Line 367-371
+    return flowEnabledGroupsUnProcessed().map((list) => _dealGroups(list));
+  }
+
+  /// 流式获取发现分组（对应原项目 flowExploreGroups）
+  Stream<List<String>> flowExploreGroups() {
+    // 对应原项目 BookSourceDao.kt Line 361-365
+    return flowExploreGroupsUnProcessed().map((list) => _dealGroups(list));
+  }
+
+  // ==================== 私有方法 ====================
+
+  /// 将 customSelect 查询结果映射到 BookSourcePart 实体
+  BookSourcePart _mapToBookSourcePart(dynamic row) {
+    return BookSourcePart(
+      bookSourceUrl: row.read<String>('bookSourceUrl'),
+      bookSourceName: row.read<String>('bookSourceName'),
+      bookSourceGroup: row.read<String?>('bookSourceGroup'),
+      customOrder: row.read<int>('customOrder'),
+      enabled: row.read<int>('enabled') == 1,
+      enabledExplore: row.read<int>('enabledExplore') == 1,
+      hasLoginUrl: row.read<int>('hasLoginUrl') == 1,
+      lastUpdateTime: row.read<int>('lastUpdateTime'),
+      respondTime: row.read<int>('respondTime'),
+      weight: row.read<int>('weight'),
+      hasExploreUrl: row.read<int>('hasExploreUrl') == 1,
     );
   }
 
-  /// 批量更新分组
-  Future<void> upGroupBatch(List<BookSourcePart> bookSources) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final bs in bookSources) {
-      if (bs.bookSourceGroup != null) {
-        batch.update(
-          'book_sources',
-          {'bookSourceGroup': bs.bookSourceGroup},
-          where: 'bookSourceUrl = ?',
-          whereArgs: [bs.bookSourceUrl],
-        );
-      }
+  /// 从 JSON 字符串解析 ExploreRule
+  dynamic _parseExploreRule(String? jsonStr) {
+    if (jsonStr == null || jsonStr.isEmpty) return null;
+    try {
+      final json = jsonDecode(jsonStr) as Map<String, dynamic>;
+      return ExploreRule.fromJson(json);
+    } catch (e) {
+      // 解析失败，返回 null
+      return null;
     }
-    await batch.commit(noResult: true);
   }
 
-  // ==================== 辅助方法 ====================
+  /// 从 JSON 字符串解析 SearchRule
+  dynamic _parseSearchRule(String? jsonStr) {
+    if (jsonStr == null || jsonStr.isEmpty) return null;
+    try {
+      final json = jsonDecode(jsonStr) as Map<String, dynamic>;
+      return SearchRule.fromJson(json);
+    } catch (e) {
+      return null;
+    }
+  }
 
-  /// 将 Map 列表转换为 BookSourcePart 列表
-  List<BookSourcePart> _mapsToBookSourceParts(List<Map<String, dynamic>> maps) {
-    return maps.map((map) {
-      // 计算 hasLoginUrl 和 hasExploreUrl
-      final loginUrl = map['loginUrl'] as String?;
-      final exploreUrl = map['exploreUrl'] as String?;
+  /// 从 JSON 字符串解析 BookInfoRule
+  dynamic _parseBookInfoRule(String? jsonStr) {
+    if (jsonStr == null || jsonStr.isEmpty) return null;
+    try {
+      final json = jsonDecode(jsonStr) as Map<String, dynamic>;
+      return BookInfoRule.fromJson(json);
+    } catch (e) {
+      return null;
+    }
+  }
 
-      return BookSourcePart(
-        bookSourceUrl: map['bookSourceUrl'] as String? ?? '',
-        bookSourceName: map['bookSourceName'] as String? ?? '',
-        bookSourceGroup: map['bookSourceGroup'] as String?,
-        customOrder: map['customOrder'] as int? ?? 0,
-        enabled: (map['enabled'] as int? ?? 1) == 1,
-        enabledExplore: (map['enabledExplore'] as int? ?? 1) == 1,
-        hasLoginUrl: loginUrl != null && loginUrl.trim().isNotEmpty,
-        lastUpdateTime: map['lastUpdateTime'] as int? ?? 0,
-        respondTime: map['respondTime'] as int? ?? 180000,
-        weight: map['weight'] as int? ?? 0,
-        hasExploreUrl: exploreUrl != null && exploreUrl.trim().isNotEmpty,
-      );
-    }).toList();
+  /// 从 JSON 字符串解析 TocRule
+  dynamic _parseTocRule(String? jsonStr) {
+    if (jsonStr == null || jsonStr.isEmpty) return null;
+    try {
+      final json = jsonDecode(jsonStr) as Map<String, dynamic>;
+      return TocRule.fromJson(json);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 从 JSON 字符串解析 ContentRule
+  dynamic _parseContentRule(String? jsonStr) {
+    if (jsonStr == null || jsonStr.isEmpty) return null;
+    try {
+      final json = jsonDecode(jsonStr) as Map<String, dynamic>;
+      return ContentRule.fromJson(json);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 从 JSON 字符串解析 ReviewRule
+  dynamic _parseReviewRule(String? jsonStr) {
+    if (jsonStr == null || jsonStr.isEmpty) return null;
+    try {
+      final json = jsonDecode(jsonStr) as Map<String, dynamic>;
+      return ReviewRule.fromJson(json);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 将 ExploreRule 序列化为 JSON 字符串
+  String? _serializeExploreRule(dynamic rule) {
+    if (rule == null) return null;
+    try {
+      return jsonEncode((rule as dynamic).toJson());
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 将 SearchRule 序列化为 JSON 字符串
+  String? _serializeSearchRule(dynamic rule) {
+    if (rule == null) return null;
+    try {
+      return jsonEncode((rule as dynamic).toJson());
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 将 BookInfoRule 序列化为 JSON 字符串
+  String? _serializeBookInfoRule(dynamic rule) {
+    if (rule == null) return null;
+    try {
+      return jsonEncode((rule as dynamic).toJson());
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 将 TocRule 序列化为 JSON 字符串
+  String? _serializeTocRule(dynamic rule) {
+    if (rule == null) return null;
+    try {
+      return jsonEncode((rule as dynamic).toJson());
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 将 ContentRule 序列化为 JSON 字符串
+  String? _serializeContentRule(dynamic rule) {
+    if (rule == null) return null;
+    try {
+      return jsonEncode((rule as dynamic).toJson());
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 将 ReviewRule 序列化为 JSON 字符串
+  String? _serializeReviewRule(dynamic rule) {
+    if (rule == null) return null;
+    try {
+      return jsonEncode((rule as dynamic).toJson());
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 将 Drift 行数据映射到 BookSource 实体
+  entity.BookSource _mapToBookSource(dynamic row) {
+    return entity.BookSource(
+      bookSourceUrl: row.bookSourceUrl as String,
+      bookSourceName: row.bookSourceName as String,
+      bookSourceGroup: row.bookSourceGroup as String?,
+      bookSourceType: row.bookSourceType as int,
+      bookUrlPattern: row.bookUrlPattern as String?,
+      customOrder: row.customOrder as int,
+      enabled: (row.enabled as int) == 1,
+      enabledExplore: (row.enabledExplore as int) == 1,
+      jsLib: row.jsLib as String?,
+      enabledCookieJar: (row.enabledCookieJar as int?) == 1, // int? -> bool
+      concurrentRate: row.concurrentRate as String?,
+      header: row.header as String?,
+      loginUrl: row.loginUrl as String?,
+      loginUi: row.loginUi as String?,
+      loginCheckJs: row.loginCheckJs as String?,
+      coverDecodeJs: row.coverDecodeJs as String?,
+      bookSourceComment: row.bookSourceComment as String?,
+      variableComment: row.variableComment as String?,
+      lastUpdateTime: row.lastUpdateTime as int,
+      respondTime: row.respondTime as int,
+      weight: row.weight as int,
+      exploreUrl: row.exploreUrl as String?,
+      exploreScreen: row.exploreScreen as String?,
+      ruleExplore: _parseExploreRule(row.ruleExplore as String?),
+      searchUrl: row.searchUrl as String?,
+      ruleSearch: _parseSearchRule(row.ruleSearch as String?),
+      ruleBookInfo: _parseBookInfoRule(row.ruleBookInfo as String?),
+      ruleToc: _parseTocRule(row.ruleToc as String?),
+      ruleContent: _parseContentRule(row.ruleContent as String?),
+      ruleReview: _parseReviewRule(row.ruleReview as String?),
+    );
+  }
+
+  /// 将 BookSource 实体转换为 Drift Companion
+  BookSourcesCompanion _bookSourceToCompanion(entity.BookSource bookSource) {
+    return BookSourcesCompanion(
+      bookSourceUrl: Value(bookSource.bookSourceUrl),
+      bookSourceName: Value(bookSource.bookSourceName),
+      bookSourceGroup: Value(bookSource.bookSourceGroup),
+      bookSourceType: Value(bookSource.bookSourceType),
+      bookUrlPattern: Value(bookSource.bookUrlPattern),
+      customOrder: Value(bookSource.customOrder),
+      enabled: Value(bookSource.enabled ? 1 : 0),
+      enabledExplore: Value(bookSource.enabledExplore ? 1 : 0),
+      jsLib: Value(bookSource.jsLib),
+      enabledCookieJar: Value(
+        bookSource.enabledCookieJar ? 1 : 0,
+      ), // bool -> int
+      concurrentRate: Value(bookSource.concurrentRate),
+      header: Value(bookSource.header),
+      loginUrl: Value(bookSource.loginUrl),
+      loginUi: Value(bookSource.loginUi),
+      loginCheckJs: Value(bookSource.loginCheckJs),
+      coverDecodeJs: Value(bookSource.coverDecodeJs),
+      bookSourceComment: Value(bookSource.bookSourceComment),
+      variableComment: Value(bookSource.variableComment),
+      lastUpdateTime: Value(bookSource.lastUpdateTime),
+      respondTime: Value(bookSource.respondTime),
+      weight: Value(bookSource.weight),
+      exploreUrl: Value(bookSource.exploreUrl),
+      exploreScreen: Value(bookSource.exploreScreen),
+      ruleExplore: Value(_serializeExploreRule(bookSource.ruleExplore)),
+      searchUrl: Value(bookSource.searchUrl),
+      ruleSearch: Value(_serializeSearchRule(bookSource.ruleSearch)),
+      ruleBookInfo: Value(_serializeBookInfoRule(bookSource.ruleBookInfo)),
+      ruleToc: Value(_serializeTocRule(bookSource.ruleToc)),
+      ruleContent: Value(_serializeContentRule(bookSource.ruleContent)),
+      ruleReview: Value(_serializeReviewRule(bookSource.ruleReview)),
+    );
   }
 }

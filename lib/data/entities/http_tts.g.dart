@@ -19,9 +19,10 @@ HttpTTS _$HttpTTSFromJson(Map<String, dynamic> json) => HttpTTS(
   enabledCookieJar: json['enabledCookieJar'] as bool? ?? false,
   loginCheckJs: json['loginCheckJs'] as String?,
   lastUpdateTime: (json['lastUpdateTime'] as num?)?.toInt(),
-);
+)..source = json['source'];
 
 Map<String, dynamic> _$HttpTTSToJson(HttpTTS instance) => <String, dynamic>{
+  'source': instance.source,
   'id': instance.id,
   'name': instance.name,
   'url': instance.url,

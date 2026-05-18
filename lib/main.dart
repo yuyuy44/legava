@@ -66,6 +66,10 @@ void main() async {
   // 初始化共享 JS 作用域
   await SharedJsScope.init();
 
+  // 初始化 Drift 数据库
+  await initDriftDatabase();
+  AppLog().put('Drift 数据库初始化完成');
+
   // 启动时清理临时目录（异步执行，不阻塞启动）
   _cleanupTempDirsOnStartup();
 

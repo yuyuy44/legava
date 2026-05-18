@@ -42,9 +42,10 @@ RssSource _$RssSourceFromJson(Map<String, dynamic> json) => RssSource(
   injectJs: json['inject_js'] as String?,
   lastUpdateTime: (json['last_update_time'] as num?)?.toInt() ?? 0,
   customOrder: (json['custom_order'] as num?)?.toInt() ?? 0,
-);
+)..source = json['source'];
 
 Map<String, dynamic> _$RssSourceToJson(RssSource instance) => <String, dynamic>{
+  'source': instance.source,
   'source_url': instance.sourceUrl,
   'source_name': instance.sourceName,
   'source_icon': instance.sourceIcon,

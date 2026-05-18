@@ -1,131 +1,234 @@
-import 'package:sqflite/sqflite.dart';
-import '../app_database.dart';
-import '../entities/bookmark.dart';
+/// BookmarkDao - 使用 Drift ORM 实现
+///
+/// 对应原项目的 BookmarkDao.kt
+library;
 
-/// 书签数据访问对象 - 对应原 Android 项目的 BookmarkDao.kt
-class BookmarkDao {
-  static final BookmarkDao instance = BookmarkDao._();
-  BookmarkDao._();
+import 'package:drift/drift.dart';
+import '../app_database_schema.dart';
+import '../entities/bookmark.dart' as entity;
 
-  final AppDatabase _dbHelper = AppDatabase.instance;
+part 'bookmark_dao.g.dart';
 
-  /// 获取所有书签
-  Future<List<Bookmark>> getAll() async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'bookmarks',
-      orderBy:
-          'bookName COLLATE LOCALIZED, bookAuthor COLLATE LOCALIZED, chapterIndex, chapterPos',
-    );
-    return List.generate(maps.length, (i) => Bookmark.fromJson(maps[i]));
+/// BookmarkDao 使用 Drift 实现
+@DriftAccessor(tables: [Bookmarks])
+class BookmarkDao extends DatabaseAccessor<AppDatabase>
+    with _$BookmarkDaoMixin {
+  BookmarkDao(super.db);
+
+  // ==================== 核心查询方法 ====================
+
+  /// 获取所有书签（对应原项目 all）
+  Future<List<entity.Bookmark>> getAll() async {
+    // 对应原项目 BookmarkDao.kt Line 11-16
+    // select * from bookmarks order by bookName collate localized, bookAuthor collate localized, chapterIndex, chapterPos
+    final rows =
+        await (select(bookmarks)..orderBy([
+              (t) => OrderingTerm.asc(t.bookName),
+              (t) => OrderingTerm.asc(t.bookAuthor),
+              (t) => OrderingTerm.asc(t.chapterIndex),
+              (t) => OrderingTerm.asc(t.chapterPos),
+            ]))
+            .get();
+    return rows.map((row) => _mapToBookmark(row)).toList();
   }
 
-  /// 根据书籍获取书签
-  Future<List<Bookmark>> getByBook(String bookName, String bookAuthor) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'bookmarks',
-      where: 'bookName = ? AND bookAuthor = ?',
-      whereArgs: [bookName, bookAuthor],
-      orderBy: 'chapterIndex',
-    );
-    return List.generate(maps.length, (i) => Bookmark.fromJson(maps[i]));
+  /// 根据书名和作者获取书签列表（对应原项目 getByBook）
+  Future<List<entity.Bookmark>> getByBook(
+    String bookName,
+    String bookAuthor,
+  ) async {
+    // 对应原项目 BookmarkDao.kt Line 36-41
+    // select * from bookmarks where bookName = :bookName and bookAuthor = :bookAuthor order by chapterIndex
+    final rows =
+        await (select(bookmarks)
+              ..where(
+                (t) =>
+                    t.bookName.equals(bookName) &
+                    t.bookAuthor.equals(bookAuthor),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.chapterIndex)]))
+            .get();
+    return rows.map((row) => _mapToBookmark(row)).toList();
   }
 
-  /// 搜索书签
-  Future<List<Bookmark>> search(
+  /// 搜索书签（普通查询版本）（对应原项目 search）
+  Future<List<entity.Bookmark>> search(
     String bookName,
     String bookAuthor,
     String key,
   ) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'bookmarks',
-      where:
-          'bookName = ? AND bookAuthor = ? AND (chapterName LIKE ? OR content LIKE ?)',
-      whereArgs: [bookName, bookAuthor, '%$key%', '%$key%'],
-      orderBy: 'chapterIndex',
-    );
-    return List.generate(maps.length, (i) => Bookmark.fromJson(maps[i]));
+    // 对应原项目 BookmarkDao.kt Line 43-49
+    // SELECT * FROM bookmarks where bookName = :bookName and bookAuthor = :bookAuthor
+    // and chapterName like '%'||:key||'%' or content like '%'||:key||'%'
+    // order by chapterIndex
+    final rows =
+        await (select(bookmarks)
+              ..where(
+                (t) =>
+                    t.bookName.equals(bookName) &
+                    t.bookAuthor.equals(bookAuthor) &
+                    (t.chapterName.like('%$key%') | t.content.like('%$key%')),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.chapterIndex)]))
+            .get();
+    return rows.map((row) => _mapToBookmark(row)).toList();
   }
 
-  /// 插入书签
-  Future<void> insert(Bookmark bookmark) async {
-    final db = await _dbHelper.database;
-    await db.insert(
-      'bookmarks',
-      bookmark.toJson(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+  // ==================== 插入/更新/删除方法 ====================
+
+  /// 插入书签（对应原项目 insert）
+  ///
+  /// 支持单个插入和批量插入：
+  /// - 单个插入：insertBookmark(bookmark: bookmark1)
+  /// - 批量插入：insertBookmark(bookmarks: [bookmark1, bookmark2])
+  /// - 同时传入：insertBookmark(bookmark: b1, bookmarks: [b2, b3]) - 都执行
+  Future<void> insertBookmark({
+    entity.Bookmark? bookmark,
+    List<entity.Bookmark>? bookmarks,
+  }) async {
+    // 使用 transaction 确保原子性（对应原项目 @Transaction）
+    await transaction(() async {
+      if (bookmark != null) {
+        // 单个插入
+        // 对应原项目 BookmarkDao.kt Line 51-52
+        // @Insert(onConflict = OnConflictStrategy.REPLACE)
+        await into(this.bookmarks).insert(
+          _bookmarkToCompanion(bookmark),
+          mode: InsertMode.insertOrReplace,
+        );
+      }
+
+      if (bookmarks != null && bookmarks.isNotEmpty) {
+        // 批量插入
+        for (final b in bookmarks) {
+          await into(
+            this.bookmarks,
+          ).insert(_bookmarkToCompanion(b), mode: InsertMode.insertOrReplace);
+        }
+      }
+    });
   }
 
-  /// 批量插入书签
-  Future<void> insertAll(List<Bookmark> bookmarks) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final bookmark in bookmarks) {
-      batch.insert(
-        'bookmarks',
-        bookmark.toJson(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
-    await batch.commit(noResult: true);
+  /// 更新书签（对应原项目 update）
+  Future<int> updateBookmark(entity.Bookmark bookmark) async {
+    // 对应原项目 BookmarkDao.kt Line 54-55
+    // @Update
+    return await (update(bookmarks)
+          ..where((tbl) => tbl.time.equals(bookmark.time)))
+        .write(_bookmarkToCompanion(bookmark));
   }
 
-  /// 更新书签
-  Future<void> update(Bookmark bookmark) async {
-    final db = await _dbHelper.database;
-    await db.update(
-      'bookmarks',
-      bookmark.toJson(),
-      where: 'time = ?',
-      whereArgs: [bookmark.time],
-    );
+  /// 删除书签（对应原项目 delete）
+  ///
+  /// 支持单个删除和批量删除：
+  /// - 单个删除：deleteBookmark(bookmark: bookmark1)
+  /// - 批量删除：deleteBookmark(bookmarks: [bookmark1, bookmark2])
+  /// - 同时传入：deleteBookmark(bookmark: b1, bookmarks: [b2, b3]) - 都执行
+  Future<void> deleteBookmark({
+    entity.Bookmark? bookmark,
+    List<entity.Bookmark>? bookmarks,
+  }) async {
+    // 使用 transaction 确保原子性（对应原项目 @Transaction）
+    await transaction(() async {
+      if (bookmark != null) {
+        // 单个删除
+        // 对应原项目 BookmarkDao.kt Line 57-58
+        // @Delete
+        await (delete(
+          this.bookmarks,
+        )..where((tbl) => tbl.time.equals(bookmark.time))).go();
+      }
+
+      if (bookmarks != null && bookmarks.isNotEmpty) {
+        // 批量删除
+        for (final b in bookmarks) {
+          await (delete(
+            this.bookmarks,
+          )..where((tbl) => tbl.time.equals(b.time))).go();
+        }
+      }
+    });
   }
 
-  /// 删除书签
-  Future<void> delete(Bookmark bookmark) async {
-    final db = await _dbHelper.database;
-    await db.delete('bookmarks', where: 'time = ?', whereArgs: [bookmark.time]);
-  }
-
-  /// 批量删除书签
-  Future<void> deleteAll(List<Bookmark> bookmarks) async {
-    final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final bookmark in bookmarks) {
-      batch.delete('bookmarks', where: 'time = ?', whereArgs: [bookmark.time]);
-    }
-    await batch.commit(noResult: true);
-  }
+  // ==================== 流式查询方法（使用 Drift watch()）====================
 
   /// 流式获取所有书签（对应原项目 flowAll）
-  /// 注意：sqflite 不支持原生流，这里使用轮询方式模拟
-  Stream<List<Bookmark>> watchAll() async* {
-    while (true) {
-      try {
-        final bookmarks = await getAll();
-        yield bookmarks;
-      } catch (e) {
-        // 忽略错误，继续下一次轮询
-      }
-      // 每秒轮询一次
-      await Future.delayed(const Duration(seconds: 1));
-    }
+  Stream<List<entity.Bookmark>> flowAll() {
+    // 对应原项目 BookmarkDao.kt Line 18-19
+    // select * from bookmarks order by bookName collate localized, bookAuthor collate localized, chapterIndex, chapterPos
+    return (select(bookmarks)..orderBy([
+          (t) => OrderingTerm.asc(t.bookName),
+          (t) => OrderingTerm.asc(t.bookAuthor),
+          (t) => OrderingTerm.asc(t.chapterIndex),
+          (t) => OrderingTerm.asc(t.chapterPos),
+        ]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToBookmark(row)).toList());
   }
 
   /// 流式获取指定书籍的书签（对应原项目 flowByBook）
-  Stream<List<Bookmark>> flowByBook(String bookName, String bookAuthor) async* {
-    while (true) {
-      try {
-        final bookmarks = await getByBook(bookName, bookAuthor);
-        yield bookmarks;
-      } catch (e) {
-        // 忽略错误，继续下一次轮询
-      }
-      // 每秒轮询一次
-      await Future.delayed(const Duration(seconds: 1));
-    }
+  Stream<List<entity.Bookmark>> flowByBook(String bookName, String bookAuthor) {
+    // 对应原项目 BookmarkDao.kt Line 21-26
+    // select * from bookmarks where bookName = :bookName and bookAuthor = :bookAuthor order by chapterIndex
+    return (select(bookmarks)
+          ..where(
+            (t) =>
+                t.bookName.equals(bookName) & t.bookAuthor.equals(bookAuthor),
+          )
+          ..orderBy([(t) => OrderingTerm.asc(t.chapterIndex)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToBookmark(row)).toList());
+  }
+
+  /// 流式搜索书签（对应原项目 flowSearch）
+  Stream<List<entity.Bookmark>> flowSearch(
+    String bookName,
+    String bookAuthor,
+    String key,
+  ) {
+    // 对应原项目 BookmarkDao.kt Line 28-34
+    // SELECT * FROM bookmarks where bookName = :bookName and bookAuthor = :bookAuthor
+    // and chapterName like '%'||:key||'%' or content like '%'||:key||'%'
+    // order by chapterIndex
+    return (select(bookmarks)
+          ..where(
+            (t) =>
+                t.bookName.equals(bookName) &
+                t.bookAuthor.equals(bookAuthor) &
+                (t.chapterName.like('%$key%') | t.content.like('%$key%')),
+          )
+          ..orderBy([(t) => OrderingTerm.asc(t.chapterIndex)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToBookmark(row)).toList());
+  }
+
+  // ==================== 私有方法 ====================
+
+  /// 将 Drift 行数据映射到 Bookmark 实体
+  entity.Bookmark _mapToBookmark(dynamic row) {
+    return entity.Bookmark(
+      time: row.time as int,
+      bookName: row.bookName as String,
+      bookAuthor: row.bookAuthor as String,
+      chapterIndex: row.chapterIndex as int,
+      chapterPos: row.chapterPos as int,
+      chapterName: row.chapterName as String,
+      bookText: row.bookText as String,
+      content: row.content as String,
+    );
+  }
+
+  /// 将 Bookmark 实体转换为 Drift Companion
+  BookmarksCompanion _bookmarkToCompanion(entity.Bookmark bookmark) {
+    return BookmarksCompanion(
+      time: Value(bookmark.time),
+      bookName: Value(bookmark.bookName),
+      bookAuthor: Value(bookmark.bookAuthor),
+      chapterIndex: Value(bookmark.chapterIndex),
+      chapterPos: Value(bookmark.chapterPos),
+      chapterName: Value(bookmark.chapterName),
+      bookText: Value(bookmark.bookText),
+      content: Value(bookmark.content),
+    );
   }
 }
