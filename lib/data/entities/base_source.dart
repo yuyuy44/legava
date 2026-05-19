@@ -67,14 +67,21 @@ mixin BaseSource on JsExtensions {
     }
 
     try {
-      final jsonList = jsonDecode(loginUi!) as List;
-      return jsonList
-          .map((e) => RowUi.fromJson(e as Map<String, dynamic>))
+      final decoded = jsonDecode(loginUi!);
+      if (decoded is! List) {
+        print('BaseSource.parseLoginUi: 解码结果不是 List');
+        return null;
+      }
+      
+      return decoded
+          .whereType<Map<String, dynamic>>()
+          .map((e) => RowUi.fromJson(e))
           .toList();
     } catch (e) {
       print('BaseSource.parseLoginUi 解析失败: $e');
       return null;
     }
+  }
   }
 
   /// 获取登录 JS 代码

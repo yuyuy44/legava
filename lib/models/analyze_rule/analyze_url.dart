@@ -1136,26 +1136,24 @@ class AnalyzeUrl {
 
     // 使用 chapter 的 variable 字段（如果存在）
     if (chapter is BookChapter) {
-      final bookChapter = chapter as BookChapter;
       // 解析现有的 variable JSON
       final variableMap =
-          JsonExtensions.parseJson(bookChapter.variable ?? '{}') ?? {};
+          JsonExtensions.parseJson(chapter.variable ?? '{}') ?? {};
       // 设置新值
       variableMap[key] = value;
       // 序列化回 JSON
-      bookChapter.variable = JsonExtensions.encodeCompact(variableMap);
+      chapter.variable = JsonExtensions.encodeCompact(variableMap);
       return value;
     }
 
     // 使用 ruleData 的 variable 字段（如果存在）
     if (ruleData is Book) {
-      final book = ruleData as Book;
       // 解析现有的 variable JSON
-      final variableMap = JsonExtensions.parseJson(book.variable ?? '{}') ?? {};
+      final variableMap = JsonExtensions.parseJson(ruleData.variable ?? '{}') ?? {};
       // 设置新值
       variableMap[key] = value;
       // 序列化回 JSON
-      book.variable = JsonExtensions.encodeCompact(variableMap);
+      ruleData.variable = JsonExtensions.encodeCompact(variableMap);
       return value;
     }
 
