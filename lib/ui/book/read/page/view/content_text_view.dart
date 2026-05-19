@@ -1,3 +1,4 @@
+import 'dart:math' as math; // math.max, math.min
 import 'package:flutter/material.dart';
 import '../entities/text_line.dart'; // TextLine
 import '../entities/text_pos.dart'; // TextPos
@@ -55,6 +56,10 @@ class _ContentTextViewState extends State<ContentTextView> {
     lineIndex: -1,
     columnIndex: -1,
   );
+
+  // 光标反转标志（对应原项目 ContentTextView Line 42-43）
+  bool reverseStartCursor = false;
+  bool reverseEndCursor = false;
 
   @override
   void initState() {
@@ -312,6 +317,125 @@ class _ContentTextViewState extends State<ContentTextView> {
     });
   }
 
+  /// 开始选择符移动（对应原项目 ContentTextView.selectStartMove Line 275-294）
+  void selectStartMove(double x, double y) {
+    touchRough(x, y, (relativeOffset, textPos, textPage, textLine, column) {
+      if (selectStart.compare(textPos) == 0) {
+        return;
+      }
+      if (textPos.compare(selectEnd) <= 0) {
+        selectStartMoveIndex(textPos);
+      } else {
+        touchRough(x - 2 * cursorWidth, y, (
+          relativeOffset,
+          textPos,
+          textPage,
+          textLine,
+          column,
+        ) {
+          if (textPos.compare(selectEnd) > 0) {
+            reverseStartCursor = true;
+            reverseEndCursor = false;
+            selectEnd.columnIndex++;
+            selectStartMoveIndex(selectEnd);
+            selectEndMoveIndex(textPos);
+          }
+        });
+      }
+    });
+  }
+
+  /// 结束选择符移动（对应原项目 ContentTextView.selectEndMove Line 299-318）
+  void selectEndMove(double x, double y) {
+    touchRough(x, y, (relativeOffset, textPos, textPage, textLine, column) {
+      if (textPos.compare(selectEnd) == 0) {
+        return;
+      }
+      if (textPos.compare(selectStart) >= 0) {
+        selectEndMoveIndex(textPos);
+      } else {
+        touchRough(x + 2 * cursorWidth, y, (
+          relativeOffset,
+          textPos,
+          textPage,
+          textLine,
+          column,
+        ) {
+          if (textPos.compare(selectStart) < 0) {
+            reverseEndCursor = true;
+            reverseStartCursor = false;
+            selectStart.columnIndex--;
+            selectEndMoveIndex(selectStart);
+            selectStartMoveIndex(textPos);
+          }
+        });
+      }
+    });
+  }
+
+  /// 选择开始文字（对应原项目 ContentTextView.selectStartMoveIndex Line 480-500）
+  void selectStartMoveIndex(TextPos textPos) {
+    selectStart.relativePagePos = textPos.relativePagePos;
+    selectStart.lineIndex = textPos.lineIndex;
+    selectStart.columnIndex = math.max(0, textPos.columnIndex);
+
+    final textLine = _relativePage(
+      textPos.relativePagePos,
+    ).getLine(textPos.lineIndex);
+    final textColumn = textLine.getColumn(textPos.columnIndex);
+
+    widget.callBack.upSelectedStart(
+      textPos.columnIndex < textLine.columns.length
+          ? textColumn.start
+          : textColumn.end,
+      textLine.lineBottom + _relativeOffset(textPos.relativePagePos),
+      textLine.lineTop + _relativeOffset(textPos.relativePagePos),
+    );
+    _upSelectChars();
+  }
+
+  /// 选择结束文字（对应原项目 ContentTextView.selectEndMoveIndex Line 505-524）
+  void selectEndMoveIndex(TextPos textPos) {
+    selectEnd.relativePagePos = textPos.relativePagePos;
+    selectEnd.lineIndex = textPos.lineIndex;
+
+    final textLine = _relativePage(
+      textPos.relativePagePos,
+    ).getLine(textPos.lineIndex);
+    selectEnd.columnIndex = math.min(
+      textPos.columnIndex,
+      textLine.columns.length - 1,
+    );
+
+    final textColumn = textLine.getColumn(textPos.columnIndex);
+    widget.callBack.upSelectedEnd(
+      textPos.columnIndex > -1 ? textColumn.end : textColumn.start,
+      textLine.lineBottom + _relativeOffset(textPos.relativePagePos),
+    );
+    _upSelectChars();
+  }
+
+  /// 更新选中字符（对应原项目 ContentTextView.upSelectChars Line 526-548）
+  void _upSelectChars() {
+    if (!selectStart.isSelected() && !selectEnd.isSelected()) {
+      return;
+    }
+
+    final last = widget.callBack.isScroll ? 2 : 0;
+    for (int relativePos = 0; relativePos <= last; relativePos++) {
+      final textPage = _relativePage(relativePos);
+      for (final textLine in textPage.lines) {
+        for (final column in textLine.columns) {
+          if (column is TextColumn) {
+            column.selected = false;
+          }
+        }
+      }
+    }
+
+    // TODO: 实现完整的选中逻辑（需要遍历所有页面和行列）
+  }
+
   /// 单击（对应原项目 Line 233-254）
   bool click(double x, double y) {
     var handled = false;
@@ -521,8 +645,6 @@ class _ContentTextViewState extends State<ContentTextView> {
   }
 
   /// 光标宽度（对应原项目 ContentTextView.cursorWidth Line 702）
-  /// TODO: 用于 selectStartMove/selectEndMove 方法中的光标偏移计算
-  // ignore: unused_field
   static const double cursorWidth = 24.0;
 
   @override
