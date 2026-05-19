@@ -78,7 +78,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 
       // 2. 尝试通过 bookUrl 查找
       if (bookUrl != null && bookUrl.isNotEmpty) {
-        final book = await _bookDao.getByUrl(bookUrl);
+        final book = await _bookDao.getBook(bookUrl);
         if (book != null) {
           await _loadBook(book);
           return;
@@ -270,9 +270,11 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       if (book.isLocal) {
         // 本地书籍：解析文件获取章节
         final chapterList = await LocalBookUtils.getChapterList(book);
-        _bookDao.update(book);
+        await _bookDao.updateBook(book: book);
         await _chapterDao.deleteByBook(book.bookUrl);
-        await _chapterDao.insertAll(chapterList);
+        for (final chapter in chapterList) {
+          await _chapterDao.insertChapter(chapter);
+        }
 
         // 通知 ReadBook 章节列表已更新（对应原项目 Line 289）
         // 注意：需要在 Activity 层通过 ref.read(readBookProvider.notifier) 调用
@@ -336,9 +338,11 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
         await LocalBookUtils.upBookInfo(book);
         final chapterList = await LocalBookUtils.getChapterList(book);
 
-        _bookDao.update(book);
+        await _bookDao.updateBook(book: book);
         await _chapterDao.deleteByBook(book.bookUrl);
-        await _chapterDao.insertAll(chapterList);
+        for (final chapter in chapterList) {
+          await _chapterDao.insertChapter(chapter);
+        }
 
         // 通知 ReadBook 章节列表已更新（对应原项目）
         // 注意：需要在 Activity 层通过 ref.read(readBookProvider.notifier) 调用
@@ -413,11 +417,11 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       // 设置排序
       if (book.order == 0) {
         final minOrder = await _bookDao.getMinOrder();
-        book.order = minOrder - 1;
+        book.order = (minOrder ?? 0) - 1;
       }
 
       // 合并阅读进度
-      final dbBook = await _bookDao.getByNameAuthor(book.name, book.author);
+      final dbBook = await _bookDao.getBookByNameAndAuthor(book.name, book.author);
       if (dbBook != null) {
         book.durChapterIndex = dbBook.durChapterIndex;
         book.durChapterPos = dbBook.durChapterPos;
@@ -466,7 +470,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       final minOrder = await _bookDao.getMinOrder();
       book.order = minOrder - 1;
       book.durChapterTime = DateTime.now().millisecondsSinceEpoch;
-      _bookDao.update(book);
+      await _bookDao.updateBook(book: book);
       state = state.copyWith(book: book);
     } catch (e) {
       state = state.copyWith(error: '置顶失败: $e');
@@ -538,7 +542,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 
         // 删除旧书籍，插入新书籍
         await book.delete();
-        await _bookDao.insert(book);
+        await _bookDao.insertBook(book: book);
         await _chapterDao.insertAll(newToc);
       }
 
@@ -562,7 +566,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
     if (book == null) return;
 
     try {
-      final updatedBook = await _bookDao.getByUrl(book.bookUrl);
+      final updatedBook = await _bookDao.getBook(book.bookUrl);
       if (updatedBook != null) {
         state = state.copyWith(book: updatedBook);
       }
