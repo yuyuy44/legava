@@ -230,7 +230,7 @@ class ImportTxtTocRuleViewModel extends StateNotifier<ImportTxtTocRuleState> {
     try {
       // 批量插入数据库（循环插入）
       for (final rule in selectedRules) {
-        await appDb.txtTocRuleDao.insert(rule);
+        await appDb.txtTocRuleDao.insertTxtTocRule(rule: rule);
       }
 
       state = state.copyWith(error: null, successCount: selectedRules.length);

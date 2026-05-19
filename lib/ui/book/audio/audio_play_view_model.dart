@@ -107,7 +107,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
 
       // 插入章节（使用批量插入）
       for (final chapter in toc) {
-        await _bookChapterDao.insertChapter(chapter);
+        await _bookChapterDao.insertChapter(chapter: chapter);
       }
     } catch (e) {
       print('AudioPlay: 换源失败');
@@ -165,7 +165,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
       // 删除旧章节，插入新章节
       await _bookChapterDao.deleteByBook(book.bookUrl);
       for (final chapter in cList) {
-        await _bookChapterDao.insertChapter(chapter);
+        await _bookChapterDao.insertChapter(chapter: chapter);
       }
 
       // 更新 AudioPlay 的章节数量（对应原项目 Line 78-79）

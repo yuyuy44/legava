@@ -230,7 +230,7 @@ class ImportHttpTtsViewModel extends StateNotifier<ImportHttpTtsState> {
     try {
       // 批量插入数据库（循环插入）
       for (final tts in selectedTts) {
-        await appDb.httpTTSDao.insert(tts);
+        await appDb.httpTTSDao.insertHttpTTS(tts: tts);
       }
 
       state = state.copyWith(error: null, successCount: selectedTts.length);
