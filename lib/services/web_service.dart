@@ -1563,15 +1563,6 @@ Future<void> stopWebService() async {
 
 /// 服务模式（对应原项目 Line 55-59: fun serve()）
 ///
-/// **原项目逻辑**：
-/// ```kotlin
-/// fun serve() {
-///     appCtx.startService<WebService> {
-///         action = "serve"
-///     }
-/// }
-/// ```
-///
 /// **onStartCommand 处理**：
 /// - action="serve" → 如果 useWakeLock=true，获取唤醒锁和 WiFi 锁
 /// - 否则 → 不做任何操作（服务器可能已经在运行）
