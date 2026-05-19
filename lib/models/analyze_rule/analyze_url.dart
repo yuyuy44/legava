@@ -144,7 +144,8 @@ class AnalyzeUrl {
   /// 是否启用 Cookie Jar
   bool enabledCookieJar = false;
 
-  /// 域名
+  /// 域名（对应原项目 Line 112: private val domain: String）
+  /// 用于 Cookie 管理（构建缓存键 ${domain}_cookieJar）
   String domain = '';
 
   /// 请求头
@@ -180,6 +181,9 @@ class AnalyzeUrl {
     // 注意：_init() 中的异步操作将在首次调用时执行
     // 这里先执行同步部分
     _initSync();
+
+    // 初始化 domain（对应原项目 Line 134: domain = NetworkUtils.getSubDomain(...))
+    domain = _getSubDomain(source is BookSource ? (source as BookSource).bookSourceUrl : url);
 
     // 执行异步初始化（立即开始，不等待完成）
     // 这样在访问 url、method、body 等属性时，初始化已经完成
@@ -1149,7 +1153,8 @@ class AnalyzeUrl {
     // 使用 ruleData 的 variable 字段（如果存在）
     if (ruleData is Book) {
       // 解析现有的 variable JSON
-      final variableMap = JsonExtensions.parseJson(ruleData.variable ?? '{}') ?? {};
+      final variableMap =
+          JsonExtensions.parseJson(ruleData.variable ?? '{}') ?? {};
       // 设置新值
       variableMap[key] = value;
       // 序列化回 JSON
@@ -1215,12 +1220,12 @@ class AnalyzeUrl {
     return '';
   }
 
-  /// 设置 Cookie（对应原项目 Line 410: setCookie()）
+  /// 设置 Cookie（对应原项目 Line 608: setCookie()）
   void _setCookie() {
     if (!enabledCookieJar) return;
 
-    // 对应原项目：headerMap.addHeaders(CookieStore.getCookie(url))
-    final cookie = cookieStore.getCookie(url);
+    // 对应原项目 Line 618: CookieStore.getCookie(domain)
+    final cookie = cookieStore.getCookie(domain);
     if (cookie != null && cookie.isNotEmpty) {
       headerMap['Cookie'] = cookie;
     }
