@@ -1,0 +1,256 @@
+/// ReadRecordDao - 使用 Drift ORM 实现
+///
+/// 对应原项目的 ReadRecordDao.kt
+library;
+
+import 'package:drift/drift.dart';
+import '../app_database_schema.dart';
+import '../entities/read_record.dart' as entity;
+import '../entities/read_record_show.dart' as show_entity;
+
+part 'read_record_dao.g.dart';
+
+/// ReadRecordDao 使用 Drift 实现
+@DriftAccessor(tables: [ReadRecords])
+class ReadRecordDao extends DatabaseAccessor<AppDatabase>
+    with _$ReadRecordDaoMixin {
+  ReadRecordDao(super.db);
+
+  // ==================== 查询方法 ====================
+
+  /// 获取所有阅读记录（对应原项目 all）
+  Future<List<entity.ReadRecord>> getAll() async {
+    // 对应原项目 ReadRecordDao.kt Line 10-11
+    // select * from readRecord
+    final rows = await select(readRecords).get();
+    return rows.map((row) => _mapToReadRecord(row)).toList();
+  }
+
+  /// 获取所有阅读记录展示数据（对应原项目 allShow）
+  Future<List<show_entity.ReadRecordShow>> getAllShow() async {
+    // 对应原项目 ReadRecordDao.kt Line 13-20
+    // select bookName, sum(readTime) as readTime, max(lastRead) as lastRead
+    // from readRecord
+    // group by bookName
+    // order by bookName collate localized
+    final result = await customSelect(
+      '''
+      SELECT bookName, SUM(readTime) as readTime, MAX(lastRead) as lastRead
+      FROM readRecords
+      GROUP BY bookName
+      ORDER BY bookName COLLATE NOCASE
+      ''',
+      readsFrom: {readRecords},
+    ).get();
+
+    return result.map((row) {
+      return show_entity.ReadRecordShow(
+        bookName: row.data['bookName'] as String,
+        readTime: row.data['readTime'] as int? ?? 0,
+        lastRead: row.data['lastRead'] as int? ?? 0,
+      );
+    }).toList();
+  }
+
+  /// 获取总阅读时间（对应原项目 allTime）
+  Future<int> getAllTime() async {
+    // 对应原项目 ReadRecordDao.kt Line 22-23
+    // select sum(readTime) from readRecord
+    final result = await customSelect(
+      'SELECT COALESCE(SUM(readTime), 0) as totalTime FROM readRecords',
+      readsFrom: {readRecords},
+    ).getSingle();
+
+    return result.data['totalTime'] as int? ?? 0;
+  }
+
+  /// 搜索阅读记录（对应原项目 search）
+  Future<List<show_entity.ReadRecordShow>> search(String searchKey) async {
+    // 对应原项目 ReadRecordDao.kt Line 25-33
+    // select bookName, sum(readTime) as readTime, max(lastRead) as lastRead
+    // from readRecord
+    // where bookName like '%' || :searchKey || '%'
+    // group by bookName
+    // order by bookName collate localized
+    final result = await customSelect(
+      '''
+      SELECT bookName, SUM(readTime) as readTime, MAX(lastRead) as lastRead
+      FROM readRecords
+      WHERE bookName LIKE ?
+      GROUP BY bookName
+      ORDER BY bookName COLLATE NOCASE
+      ''',
+      variables: [Variable.withString('%$searchKey%')],
+      readsFrom: {readRecords},
+    ).get();
+
+    return result.map((row) {
+      return show_entity.ReadRecordShow(
+        bookName: row.data['bookName'] as String,
+        readTime: row.data['readTime'] as int? ?? 0,
+        lastRead: row.data['lastRead'] as int? ?? 0,
+      );
+    }).toList();
+  }
+
+  /// 获取阅读时间（对应原项目 getReadTime）
+  ///
+  /// 支持两种调用方式：
+  /// - 单参数：getReadTime(bookName: '书名') → 获取总阅读时间（SUM）
+  /// - 双参数：getReadTime(deviceId: '设备ID', bookName: '书名') → 获取单条记录阅读时间
+  Future<int?> getReadTime({required String bookName, String? deviceId}) async {
+    if (deviceId != null) {
+      // 双参数模式：获取单条记录的阅读时间
+      // 对应原项目 ReadRecordDao.kt Line 38-39
+      // select readTime from readRecord where deviceId = :androidId and bookName = :bookName
+      final row =
+          await (select(readRecords)..where(
+                (t) =>
+                    t.deviceId.equals(deviceId) & t.bookName.equals(bookName),
+              ))
+              .getSingleOrNull();
+      return row?.readTime;
+    } else {
+      // 单参数模式：获取总阅读时间
+      // 对应原项目 ReadRecordDao.kt Line 35-36
+      // select sum(readTime) from readRecord where bookName = :bookName
+      final result = await customSelect(
+        'SELECT SUM(readTime) as totalTime FROM readRecords WHERE bookName = ?',
+        variables: [Variable.withString(bookName)],
+        readsFrom: {readRecords},
+      ).getSingleOrNull();
+
+      if (result == null) {
+        return null;
+      }
+
+      final totalTime = result.data['totalTime'];
+      if (totalTime is int) {
+        return totalTime;
+      }
+      return null;
+    }
+  }
+
+  // ==================== 插入/更新/删除方法 ====================
+
+  /// 插入阅读记录（对应原项目 insert）
+  ///
+  /// 支持单个插入和批量插入：
+  /// - 单个插入：insertReadRecord(record: record1)
+  /// - 批量插入：insertReadRecord(recordList: [record1, record2])
+  /// - 同时传入：insertReadRecord(record: r1, recordList: [r2, r3]) - 都执行
+  Future<void> insertReadRecord({
+    entity.ReadRecord? record,
+    List<entity.ReadRecord>? recordList,
+  }) async {
+    // 使用 transaction 确保原子性（对应原项目 @Insert + vararg）
+    await transaction(() async {
+      if (record != null) {
+        await into(readRecords).insert(
+          _readRecordToCompanion(record),
+          mode: InsertMode.insertOrReplace,
+        );
+      }
+
+      if (recordList != null && recordList.isNotEmpty) {
+        for (final item in recordList) {
+          await into(readRecords).insert(
+            _readRecordToCompanion(item),
+            mode: InsertMode.insertOrReplace,
+          );
+        }
+      }
+    });
+  }
+
+  /// 更新阅读记录（对应原项目 update）
+  ///
+  /// 支持单个更新和批量更新：
+  /// - 单个更新：updateReadRecord(record: record1)
+  /// - 批量更新：updateReadRecord(recordList: [record1, record2])
+  /// - 同时传入：updateReadRecord(record: r1, recordList: [r2, r3]) - 都执行
+  Future<void> updateReadRecord({
+    entity.ReadRecord? record,
+    List<entity.ReadRecord>? recordList,
+  }) async {
+    // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
+    await transaction(() async {
+      if (record != null) {
+        await update(readRecords).write(_readRecordToCompanion(record));
+      }
+
+      if (recordList != null && recordList.isNotEmpty) {
+        for (final item in recordList) {
+          await update(readRecords).write(_readRecordToCompanion(item));
+        }
+      }
+    });
+  }
+
+  /// 删除阅读记录（对应原项目 delete）
+  ///
+  /// 支持单个删除和批量删除：
+  /// - 单个删除：deleteReadRecord(record: record1)
+  /// - 批量删除：deleteReadRecord(recordList: [record1, record2])
+  /// - 同时传入：deleteReadRecord(record: r1, recordList: [r2, r3]) - 都执行
+  Future<void> deleteReadRecord({
+    entity.ReadRecord? record,
+    List<entity.ReadRecord>? recordList,
+  }) async {
+    // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
+    await transaction(() async {
+      if (record != null) {
+        await delete(readRecords).delete(_readRecordToCompanion(record));
+      }
+
+      if (recordList != null && recordList.isNotEmpty) {
+        for (final item in recordList) {
+          await delete(readRecords).delete(_readRecordToCompanion(item));
+        }
+      }
+    });
+  }
+
+  /// 清空所有阅读记录（对应原项目 clear）
+  Future<void> clear() async {
+    // 对应原项目 ReadRecordDao.kt Line 50-51
+    // delete from readRecord
+    await delete(readRecords).go();
+  }
+
+  /// 根据书名删除阅读记录（对应原项目 deleteByName）
+  Future<void> deleteByName(String bookName) async {
+    // 对应原项目 ReadRecordDao.kt Line 53-54
+    // delete from readRecord where bookName = :bookName
+    await (delete(readRecords)..where((t) => t.bookName.equals(bookName))).go();
+  }
+
+  // ==================== 辅助方法 ====================
+
+  /// 将 Drift 行数据映射到 ReadRecord 实体
+  entity.ReadRecord _mapToReadRecord(dynamic row) {
+    // 安全提取字段值，避免使用 as 强制转换
+    final deviceId = row.deviceId;
+    final bookName = row.bookName;
+    final readTime = row.readTime;
+    final lastRead = row.lastRead;
+
+    return entity.ReadRecord(
+      deviceId: deviceId is String ? deviceId : '',
+      bookName: bookName is String ? bookName : '',
+      readTime: readTime is int ? readTime : 0,
+      lastRead: lastRead is int ? lastRead : 0,
+    );
+  }
+
+  /// 将 ReadRecord 实体转换为 Drift Companion
+  ReadRecordsCompanion _readRecordToCompanion(entity.ReadRecord record) {
+    return ReadRecordsCompanion(
+      deviceId: Value(record.deviceId),
+      bookName: Value(record.bookName),
+      readTime: Value(record.readTime),
+      lastRead: Value(record.lastRead),
+    );
+  }
+}
