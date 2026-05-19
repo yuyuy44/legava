@@ -1,22 +1,15 @@
 import 'package:drift/drift.dart';
-import 'package:json_annotation/json_annotation.dart';
 import 'package:legado_flutter/data/app_database_schema.dart' as drift;
 
-part 'cache.g.dart';
-
 /// 缓存实体类 - 对应原 Android 项目的 Cache.kt
-@JsonSerializable()
 class Cache {
   // 键（主键）
-  @JsonKey(name: 'key', defaultValue: '')
   String key;
 
   // 值
-  @JsonKey(name: 'value')
   String? value;
 
   // 过期时间（时间戳，0表示永不过期）
-  @JsonKey(name: 'deadline', defaultValue: 0)
   int deadline;
 
   Cache({
@@ -24,11 +17,6 @@ class Cache {
     this.value,
     this.deadline = 0,
   });
-
-  factory Cache.fromJson(Map<String, dynamic> json) =>
-      _$CacheFromJson(json);
-  
-  Map<String, dynamic> toJson() => _$CacheToJson(this);
 
   /// 检查是否已过期
   bool isExpired() {
