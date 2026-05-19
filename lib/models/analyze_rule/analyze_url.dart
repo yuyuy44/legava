@@ -749,11 +749,8 @@ class AnalyzeUrl {
       });
 
       bridge.register('cacheGet', (args) {
-        if (args is List && args.isNotEmpty) {
-          final key = args[0].toString();
-          // 同步版本：返回空字符串（初始化阶段不需要缓存）
-          return '';
-        }
+        // 同步版本：返回空字符串（初始化阶段无法执行异步数据库查询）
+        // 对应原项目 CacheManager.get()，但 Dart 限制无法同步获取
         return '';
       });
 
@@ -1013,11 +1010,8 @@ class AnalyzeUrl {
       });
 
       bridge.register('cacheGet', (args) {
-        if (args is List && args.isNotEmpty) {
-          final key = args[0].toString();
-          // 同步版本：返回空字符串（初始化阶段不需要缓存）
-          return '';
-        }
+        // 同步版本：返回空字符串（初始化阶段无法执行异步数据库查询）
+        // 对应原项目 CacheManager.get()，但 Dart 限制无法同步获取
         return '';
       });
 
