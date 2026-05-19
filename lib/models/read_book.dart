@@ -1012,16 +1012,6 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   /// 获取下载失败的章节集合
   Map<int, int> get downloadFailChapters => _downloadFailChapters;
 
-  /// 获取下载作用域（对应原项目 downloadScope）
-  ///
-  /// 如果作用域未激活，创建新的 Completer
-  Completer<void> _getDownloadScope() {
-    if (!_isDownloadScopeActive) {
-      _downloadScopeCompleter = Completer<void>();
-    }
-    return _downloadScopeCompleter!;
-  }
-
   /// 取消所有下载任务（对应原项目 downloadScope.coroutineContext.cancelChildren）
   void _cancelAllDownloads() {
     if (_isDownloadScopeActive) {
