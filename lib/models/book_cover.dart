@@ -171,7 +171,7 @@ class BookCover {
         key: coverRuleConfigKey,
         value: JsonExtensions.encodeCompact(config),
         deadline: 0,
-      ),
+      ).toCompanion(),
     );
   }
 

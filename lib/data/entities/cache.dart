@@ -1,4 +1,6 @@
+import 'package:drift/drift.dart';
 import 'package:json_annotation/json_annotation.dart';
+import 'package:legado_flutter/data/app_database_schema.dart' as drift;
 
 part 'cache.g.dart';
 
@@ -52,6 +54,17 @@ class Cache {
       key: key ?? this.key,
       value: value ?? this.value,
       deadline: deadline ?? this.deadline,
+    );
+  }
+
+  /// 将 Cache 实体转换为 Drift CachesCompanion
+  ///
+  /// 用于插入数据库时使用
+  drift.CachesCompanion toCompanion() {
+    return drift.CachesCompanion(
+      key: Value(key),
+      value: Value(value),
+      deadline: Value(deadline),
     );
   }
 }

@@ -612,7 +612,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     if (record == null) return;
 
     try {
-      await _readRecordDao.insertReadRecord(record);
+      await _readRecordDao.insertReadRecord(record: record);
     } catch (e) {
       print('ReadBookNotifier._saveReadRecord - 保存失败: $e');
     }
@@ -1411,7 +1411,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         await _chapterDao.deleteByBook(oldBook.bookUrl);
 
         // 7.4 插入新的章节列表（对应原项目 Line 882）
-        await _chapterDao.insertBatch(chaptersList: newChapterList);
+        await _chapterDao.insertBatch(newChapterList);
 
         // 7.5 更新状态中的章节列表（对应原项目 onChapterListUpdated）
         state = state.copyWith(chapterList: newChapterList);
