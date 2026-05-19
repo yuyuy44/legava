@@ -10,7 +10,7 @@ import 'package:drift/drift.dart'; // Value
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/app_database_schema.dart'
-    as drift; // CachesCompanion
+    show CachesCompanion; // Drift generated companion class
 import 'package:legado_flutter/utils/a_cache.dart';
 import 'package:legado_flutter/utils/log_utils.dart'; // LogUtils
 import '../data/entities/cache.dart';
@@ -409,8 +409,8 @@ Future<void> _insertCache(Cache cache) async {
 }
 
 /// 将 Cache 实体转换为 CachesCompanion
-drift.CachesCompanion _cacheToCompanion(Cache cache) {
-  return drift.CachesCompanion(
+CachesCompanion _cacheToCompanion(Cache cache) {
+  return CachesCompanion(
     key: Value(cache.key),
     value: Value(cache.value),
     deadline: Value(cache.deadline),
