@@ -195,7 +195,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
               );
 
               try {
-                await appDb.txtTocRuleDao.update(updatedRule);
+                await appDb.txtTocRuleDao.updateTxtTocRule(rule: updatedRule);
                 if (!context.mounted) return;
                 Navigator.pop(context);
                 // 重新加载列表
@@ -228,7 +228,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
           ElevatedButton(
             onPressed: () async {
               try {
-                await appDb.txtTocRuleDao.delete(rule);
+                await appDb.txtTocRuleDao.deleteTxtTocRule(rule: rule);
                 if (!context.mounted) return;
                 Navigator.pop(context);
                 // 重新加载列表
@@ -306,7 +306,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
               );
 
               try {
-                await appDb.txtTocRuleDao.insert(newRule);
+                await appDb.txtTocRuleDao.insertTxtTocRule(rule: newRule);
                 if (!context.mounted) return;
                 Navigator.pop(context);
                 // 重新加载列表

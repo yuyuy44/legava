@@ -177,10 +177,10 @@ class SearchViewModel extends StateNotifier<SearchState> {
         // 更新使用次数和时间
         existingKeyword.usage += 1;
         existingKeyword.lastUseTime = DateTime.now().millisecondsSinceEpoch;
-        await _searchKeywordDao.insert(existingKeyword); // 使用 insert 代替 update
+        await _searchKeywordDao.insertKeyword(keyword: existingKeyword); // 使用 insert 代替 update
       } else {
         // 插入新关键字
-        await _searchKeywordDao.insert(SearchKeyword(word: key, usage: 1));
+        await _searchKeywordDao.insertKeyword(keyword: SearchKeyword(word: key, usage: 1));
       }
 
       // 重新加载搜索历史
@@ -203,7 +203,7 @@ class SearchViewModel extends StateNotifier<SearchState> {
   /// 删除单个搜索历史（对应原项目 deleteHistory Line 151-155）
   Future<void> deleteHistory(SearchKeyword keyword) async {
     try {
-      await _searchKeywordDao.delete(keyword);
+      await _searchKeywordDao.deleteKeyword(keyword: keyword);
       await _loadSearchHistory();
     } catch (e) {
       print('Search: 删除搜索历史失败');

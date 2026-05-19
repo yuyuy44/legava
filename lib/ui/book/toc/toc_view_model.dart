@@ -128,7 +128,7 @@ class TocNotifier extends StateNotifier<TocState> {
         );
 
         // 更新书籍信息（书源可能会修改 bookUrl）
-        appDb.bookDao.update(book);
+        await appDb.bookDao.updateBook(book: book);
       }
 
       // 删除旧的章节数据（对应原项目 Line 42 / BookInfoViewModel Line 250）
@@ -339,7 +339,7 @@ class TocNotifier extends StateNotifier<TocState> {
         chapterName: chapter.title,
       );
 
-      await _bookmarkDao.insert(bookmark);
+      await _bookmarkDao.insertBookmark(bookmark: bookmark);
 
       // 重新加载书签列表
       final bookmarkList = await _bookmarkDao.getByBook(book.name, book.author);
@@ -355,7 +355,7 @@ class TocNotifier extends StateNotifier<TocState> {
     try {
       // 根据 time 查找书签
       final bookmark = state.bookmarkList.firstWhere((b) => b.time == time);
-      await _bookmarkDao.delete(bookmark);
+      await _bookmarkDao.deleteBookmark(bookmark: bookmark);
 
       // 从列表中移除
       state = state.copyWith(

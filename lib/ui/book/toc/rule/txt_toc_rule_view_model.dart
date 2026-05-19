@@ -72,7 +72,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   /// 保存规则（对应原项目 save 方法，Line 11-15）
   Future<void> save(TxtTocRule rule) async {
     try {
-      await appDb.txtTocRuleDao.insert(rule);
+      await appDb.txtTocRuleDao.insertTxtTocRule(rule: rule);
       await _loadRules();
     } catch (e) {
       // 错误处理
@@ -83,7 +83,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   Future<void> delete(List<TxtTocRule> rules) async {
     try {
       for (final rule in rules) {
-        await appDb.txtTocRuleDao.delete(rule);
+        await appDb.txtTocRuleDao.deleteTxtTocRule(rule: rule);
       }
       await _loadRules();
     } catch (e) {
@@ -95,7 +95,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   Future<void> update(List<TxtTocRule> rules) async {
     try {
       for (final rule in rules) {
-        await appDb.txtTocRuleDao.update(rule);
+        await appDb.txtTocRuleDao.updateTxtTocRule(rule: rule);
       }
       await _loadRules();
     } catch (e) {
@@ -163,7 +163,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
     try {
       for (final rule in rules) {
         final enabledRule = rule.copyWith(enable: true);
-        await appDb.txtTocRuleDao.insert(enabledRule);
+        await appDb.txtTocRuleDao.insertTxtTocRule(rule: enabledRule);
       }
       await _loadRules();
     } catch (e) {
@@ -176,7 +176,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
     try {
       for (final rule in rules) {
         final disabledRule = rule.copyWith(enable: false);
-        await appDb.txtTocRuleDao.insert(disabledRule);
+        await appDb.txtTocRuleDao.insertTxtTocRule(rule: disabledRule);
       }
       await _loadRules();
     } catch (e) {

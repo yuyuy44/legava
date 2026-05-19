@@ -155,7 +155,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                       );
 
                       try {
-                        await appDb.bookmarkDao.insert(updatedBookmark);
+                        await appDb.bookmarkDao.updateBookmark(updatedBookmark);
                         if (!context.mounted) return;
                         Navigator.pop(context);
                         // 重新加载列表
@@ -217,7 +217,7 @@ class _BookmarkFragmentState extends ConsumerState<BookmarkFragment> {
                     ElevatedButton.icon(
                       onPressed: () async {
                         try {
-                          await appDb.bookmarkDao.delete(bookmark);
+                          await appDb.bookmarkDao.deleteBookmark(bookmark: bookmark);
                           if (!context.mounted) return;
                           Navigator.pop(context);
                           // 重新加载列表

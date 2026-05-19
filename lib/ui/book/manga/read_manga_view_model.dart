@@ -172,7 +172,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
 
       // 更新书籍和章节（对应原项目 Line 123-131）
       if (oldBook.bookUrl == book.bookUrl) {
-        _bookDao.update(book);
+        await _bookDao.updateBook(book: book);
       } else {
         await _bookDao.replace(oldBook, book);
         // 更新缓存文件夹名称
@@ -310,13 +310,15 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
 
       // 3. 删除旧书籍（对应原项目 Line 241）
       if (oldBook != null) {
-        _bookDao.delete(oldBook);
+        await _bookDao.deleteBook(book: oldBook);
       }
 
       // 4. 插入新书籍和章节（对应原项目 Line 242-243）
-      await _bookDao.insert(book);
+      await _bookDao.insertBook(book: book);
       await _bookChapterDao.deleteByBook(book.bookUrl);
-      await _bookChapterDao.insertAll(toc);
+      for (final chapter in toc) {
+        await _bookChapterDao.insertChapter(chapter);
+      }
 
       // 5. 重置数据（对应原项目 Line 244-247）
       state = state.copyWith(

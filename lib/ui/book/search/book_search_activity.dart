@@ -153,7 +153,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       if (existingKeyword != null) {
         // 如果已存在，增加使用次数并更新最后使用时间
         existingKeyword.incrementUsage();
-        await appDb.searchKeywordDao.insert(existingKeyword);
+        await appDb.searchKeywordDao.insertKeyword(keyword: existingKeyword);
       } else {
         // 如果不存在，创建新的搜索关键词
         final newKeyword = SearchKeyword(
@@ -161,7 +161,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           usage: 1,
           lastUseTime: DateTime.now().millisecondsSinceEpoch,
         );
-        await appDb.searchKeywordDao.insert(newKeyword);
+        await appDb.searchKeywordDao.insertKeyword(keyword: newKeyword);
       }
 
       // 更新本地列表（最多保留 20 条）
@@ -665,7 +665,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       }
 
       // 5. 保存到数据库（对应原项目 book.save()）
-      await appDb.bookDao.insert(book);
+      await appDb.bookDao.insertBook(book: book);
 
       if (!mounted) return;
       ScaffoldMessenger.of(
