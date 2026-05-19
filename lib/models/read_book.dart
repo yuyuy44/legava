@@ -184,7 +184,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
       // 更新阅读时间
       book.durChapterTime = DateTime.now().millisecondsSinceEpoch;
-      await _bookDao.update(book);
+      await _bookDao.updateBook(book: book);
 
       state = state.copyWith(status: ReadStatus.reading);
     } catch (e) {
@@ -612,7 +612,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     if (record == null) return;
 
     try {
-      await _readRecordDao.insert(record);
+      await _readRecordDao.insertReadRecord(record);
     } catch (e) {
       print('ReadBookNotifier._saveReadRecord - 保存失败: $e');
     }
@@ -703,7 +703,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       book.durChapterPos = state.durPageIndex;
       book.durChapterTime = DateTime.now().millisecondsSinceEpoch;
 
-      await _bookDao.update(book);
+      await _bookDao.updateBook(book: book);
     } catch (e) {
       state = state.copyWith(error: '保存进度失败: $e');
     }
@@ -1405,13 +1405,13 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
         // 7.2 更新书籍的总章节数（对应原项目 Line 876）
         book.totalChapterNum = newChapterList.length;
-        await _bookDao.update(book);
+        _bookDao.updateBook(book: book);
 
         // 7.3 删除旧的章节列表（对应原项目 Line 881）
         await _chapterDao.deleteByBook(oldBook.bookUrl);
 
         // 7.4 插入新的章节列表（对应原项目 Line 882）
-        await _chapterDao.insertAll(newChapterList);
+        await _chapterDao.insertBatch(chaptersList: newChapterList);
 
         // 7.5 更新状态中的章节列表（对应原项目 onChapterListUpdated）
         state = state.copyWith(chapterList: newChapterList);
@@ -1512,7 +1512,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         durChapterTime: DateTime.now().millisecondsSinceEpoch,
       );
 
-      await _bookDao.update(updatedBook);
+      await _bookDao.updateBook(book: updatedBook);
       state = state.copyWith(book: updatedBook);
 
       print('ReadBookNotifier._saveReadProgress - 保存成功');
@@ -1553,7 +1553,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       }
 
       // Step 3: 删除书籍（对应原项目 appDb.bookDao.delete(this)）
-      await _bookDao.delete(book);
+      await _bookDao.deleteBook(book: book);
       print('ReadBookNotifier.deleteBook - 删除成功: ${book.name}');
     } catch (e) {
       print('ReadBookNotifier.deleteBook - 删除失败: $e');
@@ -1567,7 +1567,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   /// 返回 Book 对象，如果不存在则返回 null
   static Future<Book?> loadBookByUrl(String bookUrl) async {
     try {
-      return await appDb.bookDao.getByUrl(bookUrl);
+      return await appDb.bookDao.getBook(bookUrl);
     } catch (e) {
       print('ReadBookNotifier.loadBookByUrl - 加载失败: $e');
       return null;

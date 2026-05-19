@@ -79,7 +79,7 @@ class BookContentParser {
             chapter.titleMD5 = null;
             // 更新数据库中的章节标题（对应原项目 Line 76）
             try {
-              await appDb.bookChapterDao.update(chapter);
+              await appDb.bookChapterDao.updateChapter(chapter);
             } catch (e) {
               print('更新章节标题失败: $e');
             }

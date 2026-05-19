@@ -222,7 +222,7 @@ class LocalBookUtils {
       final updateTime = stat.modified.millisecondsSinceEpoch;
 
       // 2. 检查书籍是否已存在（对应原项目 Line 239）
-      var book = await appDb.bookDao.getByUrl(filePath);
+      var book = await appDb.bookDao.getBook(filePath);
 
       if (book == null) {
         // 3. 新书籍：分析书名和作者（对应原项目 Line 241-250）
@@ -248,7 +248,7 @@ class LocalBookUtils {
         await upBookInfo(book);
 
         // 5. 保存到数据库（对应原项目 Line 252）
-        await appDb.bookDao.insert(book);
+        await appDb.bookDao.insertBook(book: book);
       } else {
         // 6. 已有书籍：删除旧数据并更新（对应原项目 Line 253-260）
         await _deleteBook(book, false);
@@ -263,7 +263,7 @@ class LocalBookUtils {
         await appDb.bookChapterDao.deleteByBook(book.bookUrl);
 
         // 10. 重新插入书籍（对应原项目隐式操作）
-        await appDb.bookDao.insert(book);
+        await appDb.bookDao.insertBook(book: book);
       }
 
       return book;
@@ -421,7 +421,7 @@ class LocalBookUtils {
   /// 删除书籍（对应原项目 Line 208-218: deleteBook）
   static Future<void> _deleteBook(Book book, bool deleteFile) async {
     // 1. 从数据库删除（对应原项目 Line 210-211）
-    await appDb.bookDao.delete(book);
+    await appDb.bookDao.deleteBook(book: book);
 
     // 2. 删除章节（对应原项目 Line 212）
     await appDb.bookChapterDao.deleteByBook(book.bookUrl);

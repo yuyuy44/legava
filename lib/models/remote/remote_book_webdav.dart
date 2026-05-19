@@ -252,7 +252,7 @@ class RemoteBookWebDav implements RemoteBookManager {
       book.origin = webDavOrigin;
 
       // 更新数据库
-      await appDb.bookDao.update(book);
+      await appDb.bookDao.updateBook(book: book);
 
       print('书籍上传成功: ${book.name}');
     } catch (e) {

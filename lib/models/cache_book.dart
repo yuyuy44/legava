@@ -261,7 +261,7 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
   /// 获取或创建缓存任务（对应原项目 getOrCreate Line 50-64）
   Future<CacheTask?> getOrCreateByBookUrl(String bookUrl) async {
     // 1. 获取书籍
-    final book = await appDb.bookDao.getByUrl(bookUrl);
+    final book = await appDb.bookDao.getBook(bookUrl);
     if (book == null) return null;
 
     // 2. 获取书源

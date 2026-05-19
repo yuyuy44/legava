@@ -101,7 +101,7 @@ class WebBookNotifier extends StateNotifier<WebBookState> {
 
     try {
       // 获取所有启用的书源（对应原项目 Line 103）
-      final enabledSources = await _sourceDao.allEnabledPart;
+      final enabledSources = await _sourceDao.getAllEnabledPart();
 
       if (enabledSources.isEmpty) {
         state = state.copyWith(isSearching: false, error: '没有启用的书源');
@@ -126,7 +126,7 @@ class WebBookNotifier extends StateNotifier<WebBookState> {
       });
 
       // 等待所有搜索完成
-      final allResults = await Future.wait(searchFutures);
+      final allResults = await Future.wait<List<SearchBook>>(searchFutures);
 
       // 合并结果
       final mergedResults = allResults.expand((list) => list).toList();

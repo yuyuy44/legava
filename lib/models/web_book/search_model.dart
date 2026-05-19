@@ -219,7 +219,7 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
 
             // 插入数据库（对应原项目 Line 104）
             if (books.isNotEmpty) {
-              await appDb.searchBookDao.insertAll(books);
+              await appDb.searchBookDao.insertSearchBook(searchBookList: books);
             }
 
             // 合并结果（对应原项目 Line 105）

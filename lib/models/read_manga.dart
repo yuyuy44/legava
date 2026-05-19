@@ -600,7 +600,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       }
 
       // 保存到数据库（对应原项目 Line 345）
-      await appDb.bookDao.update(book);
+      await appDb.bookDao.updateBook(book: book);
 
       print('ReadMangaNotifier.saveProgress - 保存进度成功');
     } catch (e) {
@@ -673,7 +673,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
           (progress.durChapterIndex == book.durChapterIndex &&
               progress.durChapterPos < book.durChapterPos)) {
         await AppWebDav.uploadBookProgress(book);
-        await appDb.bookDao.update(book); // 更新同步时间
+        await appDb.bookDao.updateBook(book: book); // 更新同步时间
       } else if (progress.durChapterIndex > book.durChapterIndex ||
           progress.durChapterPos > book.durChapterPos) {
         // 进度比服务器慢，应用服务器进度（对应原项目 Line 525-529）
