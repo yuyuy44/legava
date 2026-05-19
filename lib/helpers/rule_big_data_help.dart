@@ -119,7 +119,7 @@ class RuleBigDataHelp {
         } else {
           // 检查数据库中是否还有这本书
           final bookUrl = bookUrlFile.readAsStringSync();
-          final hasBook = await bookDao.hasByUrl(bookUrl);
+          final hasBook = await appDb.bookDao.has(bookUrl);
           if (!hasBook) {
             // 数据库中不存在，删除整个目录
             entry.deleteSync(recursive: true);

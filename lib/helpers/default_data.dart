@@ -10,7 +10,6 @@ library;
 
 import 'dart:convert';
 import 'package:flutter/services.dart';
-import '../constants/app_log.dart';
 import '../data/app_database.dart'; // AppDatabase, appDb
 import '../data/entities/http_tts.dart';
 import '../data/entities/txt_toc_rule.dart';
@@ -279,7 +278,7 @@ class DefaultData {
       // 插入新数据
       final data = await httpTts;
       for (final item in data) {
-        await appDb.httpTTSDao.insert(item);
+        await appDb.httpTTSDao.insertHttpTTS(tts: item);
       }
 
       print('已导入 ${data.length} 条默认 HTTP TTS');
@@ -299,7 +298,7 @@ class DefaultData {
       // 插入新数据
       final data = await txtTocRules;
       for (final item in data) {
-        await appDb.txtTocRuleDao.insert(item);
+        await appDb.txtTocRuleDao.insertTxtTocRule(rule: item);
       }
 
       print('已导入 ${data.length} 条默认 TXT 目录规则');
@@ -319,7 +318,7 @@ class DefaultData {
       // 插入新数据
       final data = await rssSources;
       for (final item in data) {
-        await appDb.rssSourceDao.insert(item);
+        await appDb.rssSourceDao.insertRssSource(item);
       }
 
       print('已导入 ${data.length} 条默认 RSS 源');
@@ -336,7 +335,7 @@ class DefaultData {
       // 插入新数据（不删除旧的，因为原项目也没有 deleteDefault）
       final data = await dictRules;
       for (final item in data) {
-        await appDb.dictRuleDao.insert(item);
+        await appDb.dictRuleDao.insertDictRule(dictRule: item);
       }
 
       print('已导入 ${data.length} 条默认词典规则');

@@ -158,7 +158,7 @@ class BookHelp {
         bookChapter.wordCount = wordCount;
 
         // 更新数据库（对应原项目 Line 192: appDb.bookChapterDao.upWordCount）
-        await appDb.bookChapterDao.updateWordCount(
+        await appDb.bookChapterDao.upWordCount(
           bookChapter.bookUrl,
           bookChapter.url,
           wordCount,
@@ -943,36 +943,6 @@ class BookHelp {
   /// 2. 删除无效的书籍缓存文件夹
   /// 3. 删除无效的 EPUB 缓存文件
   /// 4. 删除临时文件和共享文件
-  ///
-  /// **原项目实现**：
-  /// ```kotlin
-  /// suspend fun clearInvalidCache() {
-  ///     withContext(IO) {
-  ///         val bookFolderNames = hashSetOf<String>()
-  ///         val originNames = hashSetOf<String>()
-  ///         appDb.bookDao.all.forEach {
-  ///             clearComicCache(it)
-  ///             bookFolderNames.add(it.getFolderName())
-  ///             if (it.isEpub) originNames.add(it.originName)
-  ///         }
-  ///         downloadDir.getFile(cacheFolderName).listFiles()?.forEach { bookFile ->
-  ///             if (!bookFolderNames.contains(bookFile.name)) {
-  ///                 FileUtils.delete(bookFile.absolutePath)
-  ///             }
-  ///         }
-  ///         downloadDir.getFile(cacheEpubFolderName).listFiles()?.forEach { epubFile ->
-  ///             if (!originNames.contains(epubFile.name)) {
-  ///                 FileUtils.delete(epubFile.absolutePath)
-  ///             }
-  ///         }
-  ///         FileUtils.delete(ArchiveUtils.TEMP_PATH)
-  ///         val filesDir = appCtx.filesDir
-  ///         FileUtils.delete("$filesDir/shareBookSource.json")
-  ///         FileUtils.delete("$filesDir/shareRssSource.json")
-  ///         FileUtils.delete("$filesDir/books.json")
-  ///     }
-  /// }
-  /// ```
   static Future<void> clearInvalidCache() async {
     try {
       final appDocDir = await getApplicationDocumentsDirectory();

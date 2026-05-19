@@ -19,7 +19,6 @@ import '../config/read_book_config.dart';
 import 'book_content.dart';
 import 'book_help.dart';
 import 'content_help.dart'; // 导入 ContentHelp
-import '../../constants/app_log.dart';
 
 /// 内容处理器（单例缓存管理）
 class ContentProcessor {
@@ -397,7 +396,7 @@ class ContentProcessor {
     Future.microtask(() async {
       try {
         // 使用 appDb 全局变量（对齐原项目）
-        await appDb.replaceRuleDao.update(rule);
+        await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
       } catch (e) {
         print('$TAG: 更新替换规则失败: $e');
       }

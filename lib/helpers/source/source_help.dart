@@ -171,8 +171,8 @@ class SourceHelp {
 
   /// 内部方法：删除书源
   static Future<void> _deleteBookSourceInternal(String key) async {
-    // 删除书源（使用 deleteByKey）
-    await appDb.bookSourceDao.deleteByKey(key);
+    // 删除书源（使用 deleteByUrl）
+    await appDb.bookSourceDao.deleteByUrl(key);
 
     // 删除缓存变量
     await appDb.cacheDao.deleteSourceVariables(key);
@@ -209,7 +209,7 @@ class SourceHelp {
     await appDb.rssSourceDao.deleteByUrl(key);
 
     // 删除 RSS 文章（对应原项目: appDb.rssArticleDao.delete(origin)）
-    await appDb.rssArticleDao.delete(key);
+    await appDb.rssArticleDao.deleteByOrigin(key);
 
     // 删除缓存变量
     await appDb.cacheDao.deleteSourceVariables(key);
@@ -242,14 +242,14 @@ class SourceHelp {
   static Future<void> adjustSortNumber() async {
     try {
       // 获取排序信息（getter 属性）
-      final maxOrder = await appDb.bookSourceDao.maxOrder;
-      final minOrder = await appDb.bookSourceDao.minOrder;
-      final hasDuplicate = await appDb.bookSourceDao.hasDuplicateOrder;
+      final maxOrder = await appDb.bookSourceDao.getMaxOrder();
+      final minOrder = await appDb.bookSourceDao.getMinOrder();
+      final hasDuplicate = await appDb.bookSourceDao.hasDuplicateOrder();
 
       // 检查是否需要调整
-      if ((maxOrder ?? 0) > 99999 || (minOrder ?? 0) < -99999 || hasDuplicate) {
-        // 获取所有书源（对应原项目: appDb.bookSourceDao.allPart）
-        final sources = await appDb.bookSourceDao.allPart;
+      if (maxOrder > 99999 || minOrder < -99999 || hasDuplicate) {
+        // 获取所有书源（对应原项目: appDb.bookSourceDao.all）
+        final sources = await appDb.bookSourceDao.getAll();
 
         // 重新分配排序序号（对应原项目: bookSource.customOrder = index）
         for (var i = 0; i < sources.length; i++) {

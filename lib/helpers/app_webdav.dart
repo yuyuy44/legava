@@ -24,7 +24,6 @@ import '../libs/webdav/webdav.dart';
 import '../utils/network_utils.dart';
 import '../utils/string_extensions.dart'; // normalizeFileName
 // replaceReservedChar
-import '../constants/app_log.dart'; // AppLog
 import '../helpers/config/app_config.dart'; // AppConfig
 import '../helpers/storage/backup.dart'; // Backup
 import '../helpers/storage/restore.dart'; // Restore
@@ -637,7 +636,7 @@ class AppWebDav {
           book.durChapterTitle = bookProgress.durChapterTitle;
           book.durChapterTime = bookProgress.durChapterTime;
           book.syncTime = DateTime.now().millisecondsSinceEpoch;
-          await appDb.bookDao.update(book);
+          await appDb.bookDao.updateBook(book);
         }
       }
     } catch (e) {
