@@ -6,7 +6,7 @@ library;
 import 'package:drift/drift.dart';
 import 'dart:convert'; // JSON 序列化/反序列化
 import '../app_database_schema.dart';
-import '../entities/book_source.dart' as entity;
+import '../entities/book_source.dart';
 import '../entities/book_source_part.dart'; // BookSourcePart
 // 导入 Rule 类用于解析
 import '../entities/rule/explore_rule.dart';
@@ -28,7 +28,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   // ==================== 核心查询方法 ====================
 
   /// 获取所有书源（按自定义排序）（对应原项目 all）
-  Future<List<entity.BookSource>> getAll() async {
+  Future<List<BookSource>> getAll() async {
     // 对应原项目 BookSourceDao.kt Line 197-198
     // select * from book_sources order by customOrder asc
     final rows = await (select(
@@ -38,7 +38,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取启用的书源（对应原项目 allEnabled）
-  Future<List<entity.BookSource>> getAllEnabled() async {
+  Future<List<BookSource>> getAllEnabled() async {
     // 对应原项目 BookSourceDao.kt Line 203-204
     // select * from book_sources where enabled = 1 order by customOrder
     final rows =
@@ -50,7 +50,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取禁用的书源（对应原项目 allDisabled）
-  Future<List<entity.BookSource>> getAllDisabled() async {
+  Future<List<BookSource>> getAllDisabled() async {
     // 对应原项目 BookSourceDao.kt Line 209-210
     // select * from book_sources where enabled = 0 order by customOrder
     final rows =
@@ -62,7 +62,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据 URL 获取书源（对应原项目 getBookSource）
-  Future<entity.BookSource?> getBookSource(String key) async {
+  Future<BookSource?> getBookSource(String key) async {
     // 对应原项目 BookSourceDao.kt Line 246-247
     // select * from book_sources where bookSourceUrl = :key
     final row =
@@ -131,7 +131,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 搜索书源（对应原项目 search）
-  Future<List<entity.BookSource>> search(String searchKey) async {
+  Future<List<BookSource>> search(String searchKey) async {
     // 对应原项目 BookSourceDao.kt Line 37-45
     // select * from book_sources
     // where bookSourceName like '%' || :searchKey || '%'
@@ -154,7 +154,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据分组获取书源（对应原项目 getByGroup）
-  Future<List<entity.BookSource>> getByGroup(String group) async {
+  Future<List<BookSource>> getByGroup(String group) async {
     // 对应原项目 BookSourceDao.kt Line 148-151
     // select * from book_sources where bookSourceGroup like '%' || :group || '%' order by customOrder asc
     final rows =
@@ -166,7 +166,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据分组获取启用的书源（对应原项目 getEnabledByGroup）
-  Future<List<entity.BookSource>> getEnabledByGroup(String group) async {
+  Future<List<BookSource>> getEnabledByGroup(String group) async {
     // 对应原项目 BookSourceDao.kt Line 153-162
     // select * from book_sources
     // where enabled = 1
@@ -191,7 +191,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 分组搜索（对应原项目 groupSearch）
-  Future<List<entity.BookSource>> groupSearch(String searchKey) async {
+  Future<List<BookSource>> groupSearch(String searchKey) async {
     // 对应原项目 BookSourceDao.kt Line 69-77
     // select * from book_sources
     // where bookSourceGroup = :searchKey
@@ -220,8 +220,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 支持单个或批量插入，使用 @Insert(onConflict = OnConflictStrategy.REPLACE)
   Future<void> insertBookSource({
-    entity.BookSource? bookSource,
-    List<entity.BookSource>? bookSourcesList,
+    BookSource? bookSource,
+    List<BookSource>? bookSourcesList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
@@ -246,7 +246,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 更新书源（对应原项目 update）
-  Future<int> updateBookSource(entity.BookSource bookSource) async {
+  Future<int> updateBookSource(BookSource bookSource) async {
     // 对应原项目 BookSourceDao.kt Line 261-262
     // @Update
     return await (update(bookSources)
@@ -258,9 +258,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 支持按实体、URL 或批量删除
   Future<void> deleteBookSource({
-    entity.BookSource? bookSource,
+    BookSource? bookSource,
     String? url,
-    List<entity.BookSource>? bookSourcesList,
+    List<BookSource>? bookSourcesList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
@@ -298,7 +298,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Future<void> enableBookSource({
     String? bookSourceUrl,
     bool? enable,
-    List<entity.BookSource>? bookSourcesList,
+    List<BookSource>? bookSourcesList,
   }) async {
     if (enable == null) {
       throw ArgumentError('enable 参数不能为空');
@@ -330,7 +330,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Future<void> enableExploreBookSource({
     String? bookSourceUrl,
     bool? enable,
-    List<entity.BookSource>? bookSourcesList,
+    List<BookSource>? bookSourcesList,
   }) async {
     if (enable == null) {
       throw ArgumentError('enable 参数不能为空');
@@ -364,8 +364,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Future<void> upOrderBookSource({
     String? bookSourceUrl,
     int? customOrder,
-    entity.BookSource? bookSource,
-    List<entity.BookSource>? bookSourcesList,
+    BookSource? bookSource,
+    List<BookSource>? bookSourcesList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
@@ -403,7 +403,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Future<void> upGroupBookSource({
     String? bookSourceUrl,
     String? bookSourceGroup,
-    List<entity.BookSource>? bookSourcesList,
+    List<BookSource>? bookSourcesList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
@@ -468,7 +468,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据类型获取启用的书源（对应原项目 getEnabledByType）
-  Future<List<entity.BookSource>> getEnabledByType(int type) async {
+  Future<List<BookSource>> getEnabledByType(int type) async {
     // 对应原项目 BookSourceDao.kt Line 175-179
     // select * from book_sources
     // where bookUrlPattern != 'NONE' and bookSourceType = :type order by customOrder asc
@@ -486,7 +486,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取用于添加书籍的书源（对应原项目 getBookSourceAddBook）
-  Future<entity.BookSource?> getBookSourceAddBook(String baseUrl) async {
+  Future<BookSource?> getBookSourceAddBook(String baseUrl) async {
     // 对应原项目 BookSourceDao.kt Line 181-182
     // select * from book_sources where enabled = 1 and bookSourceUrl = :baseUrl
     final row =
@@ -500,7 +500,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取未分组的书源（对应原项目 noGroup）
-  Future<List<entity.BookSource>> getNoGroup() async {
+  Future<List<BookSource>> getNoGroup() async {
     // 对应原项目 BookSourceDao.kt Line 194-195
     // select * from book_sources where bookSourceGroup is null or bookSourceGroup = ''
     final rows =
@@ -512,7 +512,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取所有未分组书源（对应原项目 allNoGroup）
-  Future<List<entity.BookSource>> getAllNoGroup() async {
+  Future<List<BookSource>> getAllNoGroup() async {
     // 对应原项目 BookSourceDao.kt Line 212-216
     // select * from book_sources
     // where bookSourceGroup is null or bookSourceGroup = '' or bookSourceGroup like '%未分组%'
@@ -528,7 +528,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取所有启用发现的书源（对应原项目 allEnabledExplore）
-  Future<List<entity.BookSource>> getAllEnabledExplore() async {
+  Future<List<BookSource>> getAllEnabledExplore() async {
     // 对应原项目 BookSourceDao.kt Line 218-219
     // select * from book_sources where enabledExplore = 1 order by customOrder
     final rows =
@@ -540,7 +540,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取所有禁用发现的书源（对应原项目 allDisabledExplore）
-  Future<List<entity.BookSource>> getAllDisabledExplore() async {
+  Future<List<BookSource>> getAllDisabledExplore() async {
     // 对应原项目 BookSourceDao.kt Line 221-222
     // select * from book_sources where enabledExplore = 0 order by customOrder
     final rows =
@@ -552,7 +552,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取所有需要登录的书源（对应原项目 allLogin）
-  Future<List<entity.BookSource>> getAllLogin() async {
+  Future<List<BookSource>> getAllLogin() async {
     // 对应原项目 BookSourceDao.kt Line 224-225
     // select * from book_sources where loginUrl is not null and loginUrl != ''
     final rows = await (select(
@@ -1245,8 +1245,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 将 Drift 行数据映射到 BookSource 实体
-  entity.BookSource _mapToBookSource(dynamic row) {
-    return entity.BookSource(
+  BookSource _mapToBookSource(dynamic row) {
+    return BookSource(
       bookSourceUrl: row.bookSourceUrl as String,
       bookSourceName: row.bookSourceName as String,
       bookSourceGroup: row.bookSourceGroup as String?,
@@ -1281,7 +1281,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 将 BookSource 实体转换为 Drift Companion
-  BookSourcesCompanion _bookSourceToCompanion(entity.BookSource bookSource) {
+  BookSourcesCompanion _bookSourceToCompanion(BookSource bookSource) {
     return BookSourcesCompanion(
       bookSourceUrl: Value(bookSource.bookSourceUrl),
       bookSourceName: Value(bookSource.bookSourceName),

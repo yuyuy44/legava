@@ -6,7 +6,7 @@ library;
 import 'dart:async';
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/rule_sub.dart' as entity;
+import '../entities/rule_sub.dart';
 
 part 'rule_sub_dao.g.dart';
 
@@ -18,7 +18,7 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
   // ==================== 查询方法 ====================
 
   /// 获取所有规则订阅（按 customOrder 排序）（对应原项目 all）
-  Future<List<entity.RuleSub>> getAll() async {
+  Future<List<RuleSub>> getAll() async {
     // 对应原项目 RuleSubDao.kt Line 10-11
     // select * from ruleSubs order by customOrder
     final rows = await (select(
@@ -28,7 +28,7 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
   }
 
   /// 流式获取所有规则订阅（按 customOrder 排序）（对应原项目 flowAll）
-  Stream<List<entity.RuleSub>> flowAll() {
+  Stream<List<RuleSub>> flowAll() {
     // 对应原项目 RuleSubDao.kt Line 13-14
     // select * from ruleSubs order by customOrder
     return (select(ruleSubs)..orderBy([(t) => OrderingTerm.asc(t.customOrder)]))
@@ -57,7 +57,7 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
   }
 
   /// 根据 URL 查找规则订阅（对应原项目 findByUrl）
-  Future<entity.RuleSub?> findByUrl(String url) async {
+  Future<RuleSub?> findByUrl(String url) async {
     // 对应原项目 RuleSubDao.kt Line 19-20
     // select * from ruleSubs where url = :url
     final row = await (select(
@@ -80,8 +80,8 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
   /// - 批量插入：insertRuleSub(ruleSubList: [ruleSub1, ruleSub2])
   /// - 同时传入：insertRuleSub(ruleSub: r1, ruleSubList: [r2, r3]) - 都执行
   Future<void> insertRuleSub({
-    entity.RuleSub? ruleSub,
-    List<entity.RuleSub>? ruleSubList,
+    RuleSub? ruleSub,
+    List<RuleSub>? ruleSubList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg + REPLACE）
     await transaction(() async {
@@ -108,8 +108,8 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
   /// - 批量删除：deleteRuleSub(ruleSubList: [ruleSub1, ruleSub2])
   /// - 同时传入：deleteRuleSub(ruleSub: r1, ruleSubList: [r2, r3]) - 都执行
   Future<void> deleteRuleSub({
-    entity.RuleSub? ruleSub,
-    List<entity.RuleSub>? ruleSubList,
+    RuleSub? ruleSub,
+    List<RuleSub>? ruleSubList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
     await transaction(() async {
@@ -132,8 +132,8 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
   /// - 批量更新：updateRuleSub(ruleSubList: [ruleSub1, ruleSub2])
   /// - 同时传入：updateRuleSub(ruleSub: r1, ruleSubList: [r2, r3]) - 都执行
   Future<void> updateRuleSub({
-    entity.RuleSub? ruleSub,
-    List<entity.RuleSub>? ruleSubList,
+    RuleSub? ruleSub,
+    List<RuleSub>? ruleSubList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
@@ -152,7 +152,7 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
   // ==================== 辅助方法 ====================
 
   /// 将 Drift 行数据映射到 RuleSub 实体
-  entity.RuleSub _mapToRuleSub(dynamic row) {
+  RuleSub _mapToRuleSub(dynamic row) {
     // 安全提取字段值，避免使用 as 强制转换
     final id = row.id;
     final name = row.name;
@@ -162,7 +162,7 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
     final autoUpdate = row.autoUpdate;
     final update = row.update;
 
-    return entity.RuleSub(
+    return RuleSub(
       id: id is int ? id : 0,
       name: name is String ? name : '',
       url: url is String ? url : '',
@@ -174,7 +174,7 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
   }
 
   /// 将 RuleSub 实体转换为 Drift Companion
-  RuleSubsCompanion _ruleSubToCompanion(entity.RuleSub ruleSub) {
+  RuleSubsCompanion _ruleSubToCompanion(RuleSub ruleSub) {
     return RuleSubsCompanion(
       id: Value(ruleSub.id),
       name: Value(ruleSub.name),

@@ -5,7 +5,7 @@ library;
 
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/rss_read_record.dart' as entity;
+import '../entities/rss_read_record.dart';
 
 part 'rss_read_record_dao.g.dart';
 
@@ -18,7 +18,7 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
   // ==================== 查询方法 ====================
 
   /// 获取所有 RSS 阅读记录（按 readTime 降序）（对应原项目 getRecords）
-  Future<List<entity.RssReadRecord>> getRecords() async {
+  Future<List<RssReadRecord>> getRecords() async {
     // 对应原项目 RssReadRecordDao.kt Line 12-13
     // select * from rssReadRecords order by readTime desc
     final rows = await (select(
@@ -48,8 +48,8 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
   /// - 批量插入：insertRecord(recordList: [record1, record2])
   /// - 同时传入：insertRecord(record: r1, recordList: [r2, r3]) - 都执行
   Future<void> insertRecord({
-    entity.RssReadRecord? record,
-    List<entity.RssReadRecord>? recordList,
+    RssReadRecord? record,
+    List<RssReadRecord>? recordList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg + IGNORE）
     await transaction(() async {
@@ -81,14 +81,14 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
   // ==================== 辅助方法 ====================
 
   /// 将 Drift 行数据映射到 RssReadRecord 实体
-  entity.RssReadRecord _mapToRssReadRecord(dynamic row) {
+  RssReadRecord _mapToRssReadRecord(dynamic row) {
     // 安全提取字段值，避免使用 as 强制转换
     final record = row.record;
     final title = row.title;
     final readTime = row.readTime;
     final read = row.read;
 
-    return entity.RssReadRecord(
+    return RssReadRecord(
       record: record is String ? record : '',
       title: title is String ? title : null,
       readTime: readTime is int ? readTime : null,
@@ -98,7 +98,7 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
 
   /// 将 RssReadRecord 实体转换为 Drift Companion
   RssReadRecordsCompanion _rssReadRecordToCompanion(
-    entity.RssReadRecord record,
+    RssReadRecord record,
   ) {
     return RssReadRecordsCompanion(
       record: Value(record.record),

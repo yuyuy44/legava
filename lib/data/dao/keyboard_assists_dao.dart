@@ -5,7 +5,7 @@ library;
 
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/keyboard_assist.dart' as entity;
+import '../entities/keyboard_assist.dart';
 
 part 'keyboard_assists_dao.g.dart';
 
@@ -18,7 +18,7 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
   // ==================== 查询方法 ====================
 
   /// 获取所有键盘辅助（对应原项目 all）
-  Future<List<entity.KeyboardAssist>> getAll() async {
+  Future<List<KeyboardAssist>> getAll() async {
     // 对应原项目 KeyboardAssistsDao.kt Line 10-11
     // select * from keyboardAssists order by serialNo
     final rows = await (select(
@@ -28,7 +28,7 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据类型获取键盘辅助（对应原项目 getByType）
-  Future<List<entity.KeyboardAssist>> getByType(int type) async {
+  Future<List<KeyboardAssist>> getByType(int type) async {
     // 对应原项目 KeyboardAssistsDao.kt Line 13-14
     // select * from keyboardAssists where type = :type order by serialNo
     final rows =
@@ -40,7 +40,7 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式获取所有键盘辅助（对应原项目 flowAll）
-  Stream<List<entity.KeyboardAssist>> flowAll() {
+  Stream<List<KeyboardAssist>> flowAll() {
     // 对应原项目 KeyboardAssistsDao.kt Line 16-17
     // select * from keyboardAssists order by serialNo
     return (select(keyboardAssists)
@@ -50,7 +50,7 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式根据类型获取键盘辅助（对应原项目 flowByType）
-  Stream<List<entity.KeyboardAssist>> flowByType(int type) {
+  Stream<List<KeyboardAssist>> flowByType(int type) {
     // 对应原项目 KeyboardAssistsDao.kt Line 19-20
     // select * from keyboardAssists where type = :type order by serialNo
     return (select(keyboardAssists)
@@ -81,8 +81,8 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
   /// - 批量插入：insertKeyboardAssist(assistList: [assist1, assist2])
   /// - 同时传入：insertKeyboardAssist(assist: a1, assistList: [a2, a3]) - 都执行
   Future<void> insertKeyboardAssist({
-    entity.KeyboardAssist? assist,
-    List<entity.KeyboardAssist>? assistList,
+    KeyboardAssist? assist,
+    List<KeyboardAssist>? assistList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg）
     await transaction(() async {
@@ -111,8 +111,8 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
   /// - 批量更新：updateKeyboardAssist(assistList: [assist1, assist2])
   /// - 同时传入：updateKeyboardAssist(assist: a1, assistList: [a2, a3]) - 都执行
   Future<void> updateKeyboardAssist({
-    entity.KeyboardAssist? assist,
-    List<entity.KeyboardAssist>? assistList,
+    KeyboardAssist? assist,
+    List<KeyboardAssist>? assistList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
@@ -142,8 +142,8 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
   /// - 批量删除：deleteKeyboardAssist(assistList: [assist1, assist2])
   /// - 同时传入：deleteKeyboardAssist(assist: a1, assistList: [a2, a3]) - 都执行
   Future<void> deleteKeyboardAssist({
-    entity.KeyboardAssist? assist,
-    List<entity.KeyboardAssist>? assistList,
+    KeyboardAssist? assist,
+    List<KeyboardAssist>? assistList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
     await transaction(() async {
@@ -169,14 +169,14 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
   // ==================== 数据映射方法 ====================
 
   /// 将 Drift 行数据映射到 KeyboardAssist 实体
-  entity.KeyboardAssist _mapToKeyboardAssist(dynamic row) {
+  KeyboardAssist _mapToKeyboardAssist(dynamic row) {
     // 安全提取字段值，避免使用 as 强制转换
     final type = row.type;
     final key = row.key;
     final value = row.value;
     final serialNo = row.serialNo;
 
-    return entity.KeyboardAssist(
+    return KeyboardAssist(
       type: type is int ? type : 0,
       key: key is String ? key : '',
       value: value is String ? value : '',
@@ -186,7 +186,7 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
 
   /// 将 KeyboardAssist 实体转换为 Drift Companion
   KeyboardAssistsCompanion _keyboardAssistToCompanion(
-    entity.KeyboardAssist assist,
+    KeyboardAssist assist,
   ) {
     return KeyboardAssistsCompanion(
       type: Value(assist.type),

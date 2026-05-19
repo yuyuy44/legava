@@ -5,7 +5,7 @@ library;
 
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/cookie.dart' as entity;
+import '../entities/cookie.dart';
 
 part 'cookie_dao.g.dart';
 
@@ -17,7 +17,7 @@ class CookieDao extends DatabaseAccessor<AppDatabase> with _$CookieDaoMixin {
   // ==================== 查询方法 ====================
 
   /// 根据 URL 获取 Cookie（对应原项目 get）
-  Future<entity.Cookie?> get(String url) async {
+  Future<Cookie?> get(String url) async {
     // 对应原项目 CookieDao.kt Line 9-10
     // SELECT * FROM cookies Where url = :url
     final row = await (select(
@@ -29,7 +29,7 @@ class CookieDao extends DatabaseAccessor<AppDatabase> with _$CookieDaoMixin {
   /// 获取 OkHttp Cookies（对应原项目 getOkHttpCookies）
   ///
   /// 查询条件：url 包含 '|' 字符
-  Future<List<entity.Cookie>> getOkHttpCookies() async {
+  Future<List<Cookie>> getOkHttpCookies() async {
     // 对应原项目 CookieDao.kt Line 12-13
     // select * from cookies where url like '%|%'
     final rows = await (select(cookies)..where((t) => t.url.like('%|%'))).get();
@@ -45,8 +45,8 @@ class CookieDao extends DatabaseAccessor<AppDatabase> with _$CookieDaoMixin {
   /// - 批量插入：insertCookie(cookieList: [cookie1, cookie2])
   /// - 同时传入：insertCookie(cookie: c1, cookieList: [c2, c3]) - 都执行
   Future<void> insertCookie({
-    entity.Cookie? cookie,
-    List<entity.Cookie>? cookieList,
+    Cookie? cookie,
+    List<Cookie>? cookieList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg）
     await transaction(() async {
@@ -73,8 +73,8 @@ class CookieDao extends DatabaseAccessor<AppDatabase> with _$CookieDaoMixin {
   /// - 批量更新：updateCookie(cookieList: [cookie1, cookie2])
   /// - 同时传入：updateCookie(cookie: c1, cookieList: [c2, c3]) - 都执行
   Future<void> updateCookie({
-    entity.Cookie? cookie,
-    List<entity.Cookie>? cookieList,
+    Cookie? cookie,
+    List<Cookie>? cookieList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
@@ -112,12 +112,12 @@ class CookieDao extends DatabaseAccessor<AppDatabase> with _$CookieDaoMixin {
   // ==================== 数据映射方法 ====================
 
   /// 将 Drift 行数据映射到 Cookie 实体
-  entity.Cookie _mapToCookie(dynamic row) {
-    return entity.Cookie(url: row.url as String, cookie: row.cookie as String);
+  Cookie _mapToCookie(dynamic row) {
+    return Cookie(url: row.url as String, cookie: row.cookie as String);
   }
 
   /// 将 Cookie 实体转换为 Drift Companion
-  CookiesCompanion _cookieToCompanion(entity.Cookie cookie) {
+  CookiesCompanion _cookieToCompanion(Cookie cookie) {
     return CookiesCompanion(
       url: Value(cookie.url),
       cookie: Value(cookie.cookie),

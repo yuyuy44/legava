@@ -5,7 +5,7 @@ library;
 
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/replace_rule.dart' as entity;
+import '../entities/replace_rule.dart';
 import '../../utils/string_extensions.dart'; // cnCompare 扩展方法
 
 part 'replace_rule_dao.g.dart';
@@ -19,7 +19,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   // ==================== 流式查询方法（使用 Drift watch()）====================
 
   /// 流式获取所有替换规则（对应原项目 flowAll）
-  Stream<List<entity.ReplaceRule>> flowAll() {
+  Stream<List<ReplaceRule>> flowAll() {
     // 对应原项目 ReplaceRuleDao.kt Line 22-23
     // SELECT * FROM replace_rules ORDER BY sortOrder ASC
     return (select(replaceRules)
@@ -29,7 +29,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式搜索替换规则（对应原项目 flowSearch）
-  Stream<List<entity.ReplaceRule>> flowSearch(String key) {
+  Stream<List<ReplaceRule>> flowSearch(String key) {
     // 对应原项目 ReplaceRuleDao.kt Line 25-26
     // SELECT * FROM replace_rules where `group` like :key or name like :key ORDER BY sortOrder ASC
     return (select(replaceRules)
@@ -40,7 +40,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式按分组搜索替换规则（对应原项目 flowGroupSearch）
-  Stream<List<entity.ReplaceRule>> flowGroupSearch(String key) {
+  Stream<List<ReplaceRule>> flowGroupSearch(String key) {
     // 对应原项目 ReplaceRuleDao.kt Line 28-29
     // SELECT * FROM replace_rules where `group` like :key ORDER BY sortOrder ASC
     return (select(replaceRules)
@@ -53,7 +53,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   // ==================== 普通查询方法 ====================
 
   /// 获取所有替换规则（对应原项目 all）
-  Future<List<entity.ReplaceRule>> getAll() async {
+  Future<List<ReplaceRule>> getAll() async {
     // 对应原项目 ReplaceRuleDao.kt Line 43-44
     // SELECT * FROM replace_rules ORDER BY sortOrder ASC
     final rows = await (select(
@@ -63,7 +63,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取所有启用的替换规则（对应原项目 allEnabled）
-  Future<List<entity.ReplaceRule>> getAllEnabled() async {
+  Future<List<ReplaceRule>> getAllEnabled() async {
     // 对应原项目 ReplaceRuleDao.kt Line 49-50
     // SELECT * FROM replace_rules WHERE isEnabled = 1 ORDER BY sortOrder ASC
     final rows =
@@ -75,7 +75,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据 ID 查找替换规则（对应原项目 findById）
-  Future<entity.ReplaceRule?> findById(int id) async {
+  Future<ReplaceRule?> findById(int id) async {
     // 对应原项目 ReplaceRuleDao.kt Line 52-53
     // SELECT * FROM replace_rules WHERE id = :id
     final row = await (select(
@@ -85,7 +85,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据 ID 列表查找替换规则（对应原项目 findByIds）
-  Future<List<entity.ReplaceRule>> findByIds(List<int> ids) async {
+  Future<List<ReplaceRule>> findByIds(List<int> ids) async {
     // 对应原项目 ReplaceRuleDao.kt Line 55-56
     // SELECT * FROM replace_rules WHERE id in (:ids)
     if (ids.isEmpty) return [];
@@ -97,7 +97,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据内容作用域查找启用的替换规则（对应原项目 findEnabledByContentScope）
-  Future<List<entity.ReplaceRule>> findEnabledByContentScope(
+  Future<List<ReplaceRule>> findEnabledByContentScope(
     String name,
     String origin,
   ) async {
@@ -126,7 +126,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据标题作用域查找启用的替换规则（对应原项目 findEnabledByTitleScope）
-  Future<List<entity.ReplaceRule>> findEnabledByTitleScope(
+  Future<List<ReplaceRule>> findEnabledByTitleScope(
     String name,
     String origin,
   ) async {
@@ -155,7 +155,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据分组获取替换规则（对应原项目 getByGroup）
-  Future<List<entity.ReplaceRule>> getByGroup(String group) async {
+  Future<List<ReplaceRule>> getByGroup(String group) async {
     // 对应原项目 ReplaceRuleDao.kt Line 74-75
     // select * from replace_rules where `group` like '%' || :group || '%'
     final rows = await (select(
@@ -165,7 +165,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取未分组的替换规则（对应原项目 noGroup）
-  Future<List<entity.ReplaceRule>> getNoGroup() async {
+  Future<List<ReplaceRule>> getNoGroup() async {
     // 对应原项目 ReplaceRuleDao.kt Line 77-78
     // select * from replace_rules where `group` is null or `group` = ''
     final rows = await (select(
@@ -175,7 +175,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式获取未分组的替换规则（对应原项目 flowNoGroup）
-  Stream<List<entity.ReplaceRule>> flowNoGroup() {
+  Stream<List<ReplaceRule>> flowNoGroup() {
     // 对应原项目 ReplaceRuleDao.kt Line 34-35
     // select * from replace_rules where `group` is null or trim(`group`) = '' or trim(`group`) like '%未分组%'
     return (select(replaceRules)..where(
@@ -265,8 +265,8 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   /// - 批量插入：insertReplaceRule(replaceRulesList: [rule1, rule2])
   /// - 同时传入：insertReplaceRule(replaceRule: r1, replaceRulesList: [r2, r3]) - 都执行
   Future<void> insertReplaceRule({
-    entity.ReplaceRule? replaceRule,
-    List<entity.ReplaceRule>? replaceRulesList,
+    ReplaceRule? replaceRule,
+    List<ReplaceRule>? replaceRulesList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg）
     await transaction(() async {
@@ -295,8 +295,8 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   /// - 批量更新：updateReplaceRule(replaceRulesList: [rule1, rule2])
   /// - 同时传入：updateReplaceRule(replaceRule: r1, replaceRulesList: [r2, r3]) - 都执行
   Future<void> updateReplaceRule({
-    entity.ReplaceRule? replaceRule,
-    List<entity.ReplaceRule>? replaceRulesList,
+    ReplaceRule? replaceRule,
+    List<ReplaceRule>? replaceRulesList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
@@ -322,8 +322,8 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   /// - 批量删除：deleteReplaceRule(replaceRulesList: [rule1, rule2])
   /// - 同时传入：deleteReplaceRule(replaceRule: r1, replaceRulesList: [r2, r3]) - 都执行
   Future<void> deleteReplaceRule({
-    entity.ReplaceRule? replaceRule,
-    List<entity.ReplaceRule>? replaceRulesList,
+    ReplaceRule? replaceRule,
+    List<ReplaceRule>? replaceRulesList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
     await transaction(() async {
@@ -401,8 +401,8 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   // ==================== 数据映射方法 ====================
 
   /// 将 Drift 行数据映射到 ReplaceRule 实体
-  entity.ReplaceRule _mapToReplaceRule(dynamic row) {
-    return entity.ReplaceRule(
+  ReplaceRule _mapToReplaceRule(dynamic row) {
+    return ReplaceRule(
       id: row.id as int,
       name: row.name as String,
       group: row.group as String?,
@@ -421,7 +421,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
 
   /// 将 ReplaceRule 实体转换为 Drift Companion
   ReplaceRulesCompanion _replaceRuleToCompanion(
-    entity.ReplaceRule replaceRule,
+    ReplaceRule replaceRule,
   ) {
     return ReplaceRulesCompanion(
       id: Value(replaceRule.id),

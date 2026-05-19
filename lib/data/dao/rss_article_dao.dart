@@ -6,7 +6,7 @@ library;
 import 'dart:async';
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/rss_article.dart' as entity;
+import '../entities/rss_article.dart';
 
 part 'rss_article_dao.g.dart';
 
@@ -19,7 +19,7 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
   // ==================== 查询方法 ====================
 
   /// 根据 origin 和 link 获取 RSS 文章（对应原项目 get）
-  Future<entity.RssArticle?> get(String origin, String link) async {
+  Future<RssArticle?> get(String origin, String link) async {
     // 对应原项目 RssArticleDao.kt Line 10-11
     // select * from rssArticles where origin = :origin and link = :link
     final row =
@@ -35,7 +35,7 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式获取指定源和分类的 RSS 文章（对应原项目 flowByOriginSort）
-  Stream<List<entity.RssArticle>> flowByOriginSort(String origin, String sort) {
+  Stream<List<RssArticle>> flowByOriginSort(String origin, String sort) {
     // 对应原项目 RssArticleDao.kt Line 13-20
     // select t1.link, t1.sort, t1.origin, t1.`order`, t1.title, t1.content,
     //        t1.description, t1.image, t1.`group`, t1.pubDate, t1.variable,
@@ -60,7 +60,7 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
 
     return query.watch().map((rows) {
       return rows.map((row) {
-        return entity.RssArticle(
+        return RssArticle(
           origin: row.data['origin'] as String? ?? '',
           sort: row.data['sort'] as String? ?? '',
           title: row.data['title'] as String? ?? '',
@@ -87,8 +87,8 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
   /// - 批量插入：insertRssArticle(articleList: [article1, article2])
   /// - 同时传入：insertRssArticle(article: a1, articleList: [a2, a3]) - 都执行
   Future<void> insertRssArticle({
-    entity.RssArticle? article,
-    List<entity.RssArticle>? articleList,
+    RssArticle? article,
+    List<RssArticle>? articleList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg + REPLACE）
     await transaction(() async {
@@ -117,8 +117,8 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
   /// - 批量追加：appendRssArticle(articleList: [article1, article2])
   /// - 同时传入：appendRssArticle(article: a1, articleList: [a2, a3]) - 都执行
   Future<void> appendRssArticle({
-    entity.RssArticle? article,
-    List<entity.RssArticle>? articleList,
+    RssArticle? article,
+    List<RssArticle>? articleList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg + IGNORE）
     await transaction(() async {
@@ -160,8 +160,8 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
   /// - 批量更新：updateRssArticle(articleList: [article1, article2])
   /// - 同时传入：updateRssArticle(article: a1, articleList: [a2, a3]) - 都执行
   Future<void> updateRssArticle({
-    entity.RssArticle? article,
-    List<entity.RssArticle>? articleList,
+    RssArticle? article,
+    List<RssArticle>? articleList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
@@ -196,7 +196,7 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
   // ==================== 辅助方法 ====================
 
   /// 将 Drift 行数据映射到 RssArticle 实体
-  entity.RssArticle _mapToRssArticle(dynamic row) {
+  RssArticle _mapToRssArticle(dynamic row) {
     // 安全提取字段值，避免使用 as 强制转换
     final origin = row.origin;
     final sort = row.sort;
@@ -211,7 +211,7 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
     final read = row.read;
     final variable = row.variable;
 
-    return entity.RssArticle(
+    return RssArticle(
       origin: origin is String ? origin : '',
       sort: sort is String ? sort : '',
       title: title is String ? title : '',
@@ -228,7 +228,7 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 将 RssArticle 实体转换为 Drift Companion
-  RssArticlesCompanion _rssArticleToCompanion(entity.RssArticle article) {
+  RssArticlesCompanion _rssArticleToCompanion(RssArticle article) {
     return RssArticlesCompanion(
       origin: Value(article.origin),
       sort: Value(article.sort),

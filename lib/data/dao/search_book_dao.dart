@@ -6,7 +6,7 @@ library;
 import 'dart:async';
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/search_book.dart' as entity;
+import '../entities/search_book.dart';
 
 part 'search_book_dao.g.dart';
 
@@ -19,7 +19,7 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
   // ==================== 查询方法 ====================
 
   /// 根据 bookUrl 获取搜索书籍（对应原项目 getSearchBook）
-  Future<entity.SearchBook?> getSearchBook(String bookUrl) async {
+  Future<SearchBook?> getSearchBook(String bookUrl) async {
     // 对应原项目 SearchBookDao.kt Line 9-10
     // select * from searchBooks where bookUrl = :bookUrl
     final row = await (select(
@@ -34,7 +34,7 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据书名和作者获取第一个搜索结果（对应原项目 getFirstByNameAuthor）
-  Future<entity.SearchBook?> getFirstByNameAuthor(
+  Future<SearchBook?> getFirstByNameAuthor(
     String name,
     String author,
   ) async {
@@ -61,7 +61,7 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据分组换源（对应原项目 changeSourceByGroup）
-  Future<List<entity.SearchBook>> changeSourceByGroup(
+  Future<List<SearchBook>> changeSourceByGroup(
     String name,
     String author,
     String sourceGroup,
@@ -91,7 +91,7 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 搜索换源（对应原项目 changeSourceSearch）
-  Future<List<entity.SearchBook>> changeSourceSearch(
+  Future<List<SearchBook>> changeSourceSearch(
     String name,
     String author,
     String key,
@@ -126,7 +126,7 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取启用且有封面的搜索结果（对应原项目 getEnableHasCover）
-  Future<List<entity.SearchBook>> getEnableHasCover(
+  Future<List<SearchBook>> getEnableHasCover(
     String name,
     String author,
   ) async {
@@ -160,8 +160,8 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
   /// - 批量插入：insertSearchBook(searchBookList: [book1, book2])
   /// - 同时传入：insertSearchBook(searchBook: b1, searchBookList: [b2, b3]) - 都执行
   Future<void> insertSearchBook({
-    entity.SearchBook? searchBook,
-    List<entity.SearchBook>? searchBookList,
+    SearchBook? searchBook,
+    List<SearchBook>? searchBookList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg + REPLACE）
     await transaction(() async {
@@ -206,8 +206,8 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
   /// - 批量更新：updateSearchBook(searchBookList: [book1, book2])
   /// - 同时传入：updateSearchBook(searchBook: b1, searchBookList: [b2, b3]) - 都执行
   Future<void> updateSearchBook({
-    entity.SearchBook? searchBook,
-    List<entity.SearchBook>? searchBookList,
+    SearchBook? searchBook,
+    List<SearchBook>? searchBookList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
@@ -230,8 +230,8 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
   /// - 批量删除：deleteSearchBook(searchBookList: [book1, book2])
   /// - 同时传入：deleteSearchBook(searchBook: b1, searchBookList: [b2, b3]) - 都执行
   Future<void> deleteSearchBook({
-    entity.SearchBook? searchBook,
-    List<entity.SearchBook>? searchBookList,
+    SearchBook? searchBook,
+    List<SearchBook>? searchBookList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
     await transaction(() async {
@@ -254,7 +254,7 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
   // ==================== 辅助方法 ====================
 
   /// 将 Drift 行数据映射到 SearchBook 实体
-  entity.SearchBook _mapToSearchBook(dynamic row) {
+  SearchBook _mapToSearchBook(dynamic row) {
     // 安全提取字段值，避免使用 as 强制转换
     final bookUrl = row.bookUrl;
     final origin = row.origin;
@@ -275,7 +275,7 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
     final chapterWordCount = row.chapterWordCount;
     final respondTime = row.respondTime;
 
-    return entity.SearchBook(
+    return SearchBook(
       bookUrl: bookUrl is String ? bookUrl : '',
       origin: origin is String ? origin : '',
       originName: originName is String ? originName : '',
@@ -302,10 +302,10 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 将原始 SQL 结果映射到 SearchBook 实体
-  entity.SearchBook _mapToSearchBookFromRaw(dynamic result) {
+  SearchBook _mapToSearchBookFromRaw(dynamic result) {
     final data = result.data;
 
-    return entity.SearchBook(
+    return SearchBook(
       bookUrl: data['bookUrl'] is String ? data['bookUrl'] as String : '',
       origin: data['origin'] is String ? data['origin'] as String : '',
       originName: data['originName'] is String
@@ -338,7 +338,7 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 将 SearchBook 实体转换为 Drift Companion
-  SearchBooksCompanion _searchBookToCompanion(entity.SearchBook searchBook) {
+  SearchBooksCompanion _searchBookToCompanion(SearchBook searchBook) {
     return SearchBooksCompanion(
       bookUrl: Value(searchBook.bookUrl),
       origin: Value(searchBook.origin),

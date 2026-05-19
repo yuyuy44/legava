@@ -6,7 +6,7 @@ library;
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
 import '../../constants/book_type.dart';
-import '../entities/book.dart' as entity;
+import '../entities/book.dart';
 
 part 'book_dao.g.dart';
 
@@ -18,7 +18,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   // ==================== 核心方法（已实现）====================
 
   /// 获取最后阅读的书籍（对应原项目 lastReadBook）
-  Future<entity.Book?> getLastReadBook() async {
+  Future<Book?> getLastReadBook() async {
     final row =
         await (select(books)
               ..where((t) => t.type.equals(BookType.text))
@@ -29,7 +29,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 获取所有书籍列表（按阅读时间倒序）（对应原项目 all）
-  Future<List<entity.Book>> getAll() async {
+  Future<List<Book>> getAll() async {
     final rows = await (select(
       books,
     )..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)])).get();
@@ -37,7 +37,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 根据 URL 获取书籍（对应原项目 getBook）
-  Future<entity.Book?> getBook(String bookUrl) async {
+  Future<Book?> getBook(String bookUrl) async {
     final row =
         await (select(books)
               ..where((t) => t.bookUrl.equals(bookUrl))
@@ -53,8 +53,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   /// - 批量插入：insertBook(booksList: [book1, book2])
   /// - 同时传入：insertBook(book: b1, booksList: [b2, b3]) - 都执行
   Future<void> insertBook({
-    entity.Book? book,
-    List<entity.Book>? booksList,
+    Book? book,
+    List<Book>? booksList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg）
     await transaction(() async {
@@ -81,8 +81,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   /// - 批量更新：updateBook(booksList: [book1, book2])
   /// - 同时传入：updateBook(book: b1, booksList: [b2, b3]) - 都执行
   Future<void> updateBook({
-    entity.Book? book,
-    List<entity.Book>? booksList,
+    Book? book,
+    List<Book>? booksList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
@@ -107,8 +107,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   /// - 批量删除：deleteBook(booksList: [book1, book2])
   /// - 同时传入：deleteBook(book: b1, booksList: [b2, b3]) - 都执行
   Future<void> deleteBook({
-    entity.Book? book,
-    List<entity.Book>? booksList,
+    Book? book,
+    List<Book>? booksList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
     await transaction(() async {
@@ -129,7 +129,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 替换书籍（对应原项目 replace）
-  Future<void> replaceBook(entity.Book oldBook, entity.Book newBook) async {
+  Future<void> replaceBook(Book oldBook, Book newBook) async {
     await deleteBook(book: oldBook);
     await insertBook(book: newBook);
   }
@@ -137,11 +137,11 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   // ==================== 待实现方法（需要位运算支持）====================
 
   /// 根据分组获取书籍流（对应原项目 flowByGroup）
-  Stream<List<entity.Book>> flowByGroup(int groupId) {
+  Stream<List<Book>> flowByGroup(int groupId) {
     // 对应原项目 BookDao.kt Line 21-34
     // 根据不同的 groupId 调用不同的流式查询
     // 注意：原项目有 .map { list -> list.filterNot { it.isNotShelf } }
-    Stream<List<entity.Book>> baseStream;
+    Stream<List<Book>> baseStream;
 
     switch (groupId) {
       case 0: // BookGroup.IdRoot
@@ -178,7 +178,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   /// 获取根目录书籍流（对应原项目 flowRoot）
   ///
   /// 使用自定义 SQL 实现位运算和子查询
-  Stream<List<entity.Book>> flowRoot() {
+  Stream<List<Book>> flowRoot() {
     // 对应原项目 BookDao.kt Line 36-44
     // select * from books where type & ${BookType.text} > 0
     // and type & ${BookType.local} = 0
@@ -207,7 +207,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 获取所有书籍流（按阅读时间倒序）（对应原项目 flowAll）
-  Stream<List<entity.Book>> flowAll() {
+  Stream<List<Book>> flowAll() {
     // 对应原项目 BookDao.kt Line 46-47
     // SELECT * FROM books order by durChapterTime desc
     return (select(books)
@@ -217,7 +217,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 获取音频书籍流（对应原项目 flowAudio）
-  Stream<List<entity.Book>> flowAudio() {
+  Stream<List<Book>> flowAudio() {
     // 对应原项目 BookDao.kt Line 49-50
     // SELECT * FROM books WHERE type & ${BookType.audio} > 0
     // 使用 Drift 原生 API: bitwiseAnd()
@@ -233,7 +233,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 获取本地书籍流（对应原项目 flowLocal）
-  Stream<List<entity.Book>> flowLocal() {
+  Stream<List<Book>> flowLocal() {
     // 对应原项目 BookDao.kt Line 52-53
     // SELECT * FROM books WHERE type & ${BookType.local} > 0
     // 使用 Drift 原生 API: bitwiseAnd()
@@ -249,7 +249,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 获取未分组网络书籍流（对应原项目 flowNetNoGroup）
-  Stream<List<entity.Book>> flowNetNoGroup() {
+  Stream<List<Book>> flowNetNoGroup() {
     // 对应原项目 BookDao.kt Line 55-61
     // select * from books where type & ${BookType.audio} = 0 and type & ${BookType.local} = 0
     // and ((SELECT sum(groupId) FROM book_groups where groupId > 0) & `group`) = 0
@@ -274,7 +274,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 获取未分组本地书籍流（对应原项目 flowLocalNoGroup）
-  Stream<List<entity.Book>> flowLocalNoGroup() {
+  Stream<List<Book>> flowLocalNoGroup() {
     // 对应原项目 BookDao.kt Line 63-69
     // select * from books where type & ${BookType.local} > 0
     // and ((SELECT sum(groupId) FROM book_groups where groupId > 0) & `group`) = 0
@@ -295,7 +295,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 根据用户分组获取书籍流（对应原项目 flowByUserGroup）
-  Stream<List<entity.Book>> flowByUserGroup(int group) {
+  Stream<List<Book>> flowByUserGroup(int group) {
     // 对应原项目 BookDao.kt Line 71-72
     // SELECT * FROM books WHERE (`group` & :group) > 0
     // 使用 Drift 原生 API: bitwiseAnd()
@@ -309,7 +309,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 搜索书籍流（对应原项目 flowSearch）
-  Stream<List<entity.Book>> flowSearch(String key) {
+  Stream<List<Book>> flowSearch(String key) {
     // 对应原项目 BookDao.kt Line 74-75
     // SELECT * FROM books WHERE name like '%'||:key||'%' or author like '%'||:key||'%'
     // 使用 Drift 原生 API: like()
@@ -321,7 +321,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 获取更新错误书籍流（对应原项目 flowUpdateError）
-  Stream<List<entity.Book>> flowUpdateError() {
+  Stream<List<Book>> flowUpdateError() {
     // 对应原项目 BookDao.kt Line 77-78
     // SELECT * FROM books where type & ${BookType.updateError} > 0 order by durChapterTime desc
     // 使用 Drift 原生 API: bitwiseAnd()
@@ -337,7 +337,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 根据分组获取书籍列表（对应原项目 getBooksByGroup）
-  Future<List<entity.Book>> getBooksByGroup(int group) async {
+  Future<List<Book>> getBooksByGroup(int group) async {
     // 对应原项目 BookDao.kt Line 80-81
     // SELECT * FROM books WHERE (`group` & :group) > 0
     // 使用 Drift 原生 API: bitwiseAnd()
@@ -352,7 +352,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 根据名称查找书籍（对应原项目 findByName）
-  Future<List<entity.Book>> findByName(List<String> names) async {
+  Future<List<Book>> findByName(List<String> names) async {
     // 对应原项目 BookDao.kt Line 83-84
     // SELECT * FROM books WHERE `name` in (:names)
     if (names.isEmpty) {
@@ -365,7 +365,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 根据文件名获取书籍（对应原项目 getBookByFileName）
-  Future<entity.Book?> getBookByFileName(String fileName) async {
+  Future<Book?> getBookByFileName(String fileName) async {
     final row =
         await (select(books)
               ..where((t) => t.originName.equals(fileName))
@@ -375,7 +375,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 根据名称和作者获取书籍（对应原项目 getBook(name, author)）
-  Future<entity.Book?> getBookByNameAndAuthor(
+  Future<Book?> getBookByNameAndAuthor(
     String name,
     String author,
   ) async {
@@ -413,7 +413,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 根据来源获取书籍（对应原项目 getBookByOrigin）
-  Future<entity.Book?> getBookByOrigin(String name, String origin) async {
+  Future<Book?> getBookByOrigin(String name, String origin) async {
     final row =
         await (select(books)
               ..where((t) => t.name.equals(name) & t.origin.equals(origin))
@@ -437,7 +437,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 获取网络书籍列表（对应原项目 webBooks）
-  Future<List<entity.Book>> getWebBooks() async {
+  Future<List<Book>> getWebBooks() async {
     // 对应原项目 BookDao.kt Line 106-107
     // SELECT * FROM books where type & ${BookType.local} = 0
     // 使用 Drift 原生 API: bitwiseAnd()
@@ -452,7 +452,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 获取可更新书籍列表（对应原项目 hasUpdateBooks）
-  Future<List<entity.Book>> getHasUpdateBooks() async {
+  Future<List<Book>> getHasUpdateBooks() async {
     // 对应原项目 BookDao.kt Line 109-110
     // SELECT * FROM books where type & ${BookType.local} = 0 and canUpdate = 1
     // 使用 Drift 原生 API: bitwiseAnd()
@@ -469,7 +469,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 根据类型获取在线书籍（对应原项目 getByTypeOnLine）
-  Future<List<entity.Book>> getByTypeOnLine(int type) async {
+  Future<List<Book>> getByTypeOnLine(int type) async {
     // 对应原项目 BookDao.kt Line 115-116
     // SELECT * FROM books where type & :type > 0 and type & ${BookType.local} = 0
     // 使用 Drift 原生 API: bitwiseAnd()
@@ -599,8 +599,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   // ==================== 私有方法 ====================
 
   /// 将 Drift 行数据映射到 Book 实体
-  entity.Book _mapToBook(dynamic row) {
-    return entity.Book(
+  Book _mapToBook(dynamic row) {
+    return Book(
       bookUrl: row.bookUrl as String,
       tocUrl: row.tocUrl as String,
       origin: row.origin as String,
@@ -630,13 +630,13 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       order: row.order as int,
       originOrder: row.originOrder as int,
       variable: row.variable as String?,
-      readConfig: entity.Book.stringToReadConfig(row.readConfig as String?),
+      readConfig: Book.stringToReadConfig(row.readConfig as String?),
       syncTime: row.syncTime as int,
     );
   }
 
   /// 将 Book 实体转换为 Drift Companion
-  BooksCompanion _bookToCompanion(entity.Book book) {
+  BooksCompanion _bookToCompanion(Book book) {
     return BooksCompanion(
       bookUrl: Value(book.bookUrl),
       tocUrl: Value(book.tocUrl),
@@ -667,7 +667,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       order: Value(book.order),
       originOrder: Value(book.originOrder),
       variable: Value(book.variable),
-      readConfig: Value(entity.Book.readConfigToString(book.readConfig)),
+      readConfig: Value(Book.readConfigToString(book.readConfig)),
       syncTime: Value(book.syncTime),
     );
   }

@@ -5,7 +5,7 @@ library;
 
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/rss_source.dart' as entity;
+import '../entities/rss_source.dart';
 import '../../constants/app_pattern.dart'; // AppPattern
 
 part 'rss_source_dao.g.dart';
@@ -19,7 +19,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   // ==================== 核心查询方法 ====================
 
   /// 根据 URL 获取 RSS 源（对应原项目 getByKey）
-  Future<entity.RssSource?> getByKey(String key) async {
+  Future<RssSource?> getByKey(String key) async {
     // 对应原项目 RssSourceDao.kt Line 21-22
     // select * from rssSources where sourceUrl = :key
     final row =
@@ -31,7 +31,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据多个 URL 获取 RSS 源列表（对应原项目 getRssSources）
-  Future<List<entity.RssSource>> getRssSources(List<String> sourceUrls) async {
+  Future<List<RssSource>> getRssSources(List<String> sourceUrls) async {
     // 对应原项目 RssSourceDao.kt Line 24-25
     // select * from rssSources where sourceUrl in (:sourceUrls)
     final rows = await (select(
@@ -41,7 +41,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取所有 RSS 源（对应原项目 all）
-  Future<List<entity.RssSource>> getAll() async {
+  Future<List<RssSource>> getAll() async {
     // 对应原项目 RssSourceDao.kt Line 27-28
     // SELECT * FROM rssSources order by customOrder
     final rows = await (select(
@@ -73,7 +73,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 搜索 RSS 源（普通查询版本，用于兼容）
-  Future<List<entity.RssSource>> search(String key) async {
+  Future<List<RssSource>> search(String key) async {
     // 对应原项目 RssSourceDao.kt Line 36-44（流式版本的同步版本）
     final rows =
         await (select(rssSources)
@@ -90,7 +90,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据分组获取 RSS 源（对应原项目 getByGroup）
-  Future<List<entity.RssSource>> getByGroup(String group) async {
+  Future<List<RssSource>> getByGroup(String group) async {
     // 对应原项目 RssSourceDao.kt Line 122-123
     // select * from rssSources where sourceGroup like '%' || :group || '%'
     final rows = await (select(
@@ -100,7 +100,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取未分组的 RSS 源（对应原项目 noGroup）
-  Future<List<entity.RssSource>> getNoGroup() async {
+  Future<List<RssSource>> getNoGroup() async {
     // 对应原项目 RssSourceDao.kt Line 119-120
     // select * from rssSources where sourceGroup is null or sourceGroup = ''
     final rows = await (select(
@@ -134,8 +134,8 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   /// 对应原项目 RssSourceDao.kt Line 104-105
   /// @Insert(onConflict = OnConflictStrategy.REPLACE)
   Future<void> insertRssSource({
-    entity.RssSource? rssSource,
-    List<entity.RssSource>? rssSourcesList,
+    RssSource? rssSource,
+    List<RssSource>? rssSourcesList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
@@ -162,9 +162,9 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 对应原项目 RssSourceDao.kt Line 110-114
   Future<void> deleteRssSource({
-    entity.RssSource? rssSource,
+    RssSource? rssSource,
     String? url,
-    List<entity.RssSource>? rssSourcesList,
+    List<RssSource>? rssSourcesList,
   }) async {
     await transaction(() async {
       if (rssSource != null) {
@@ -196,8 +196,8 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 对应原项目 RssSourceDao.kt Line 107-108
   Future<void> updateRssSource({
-    entity.RssSource? rssSource,
-    List<entity.RssSource>? rssSourcesList,
+    RssSource? rssSource,
+    List<RssSource>? rssSourcesList,
   }) async {
     await transaction(() async {
       if (rssSource != null) {
@@ -224,7 +224,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   Future<void> enableRssSource({
     String? sourceUrl,
     bool? enable,
-    List<entity.RssSource>? rssSourcesList,
+    List<RssSource>? rssSourcesList,
   }) async {
     if (enable == null) {
       throw ArgumentError('enable 参数不能为空');
@@ -255,8 +255,8 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   Future<void> upOrderRssSource({
     String? sourceUrl,
     int? customOrder,
-    entity.RssSource? rssSource,
-    List<entity.RssSource>? rssSourcesList,
+    RssSource? rssSource,
+    List<RssSource>? rssSourcesList,
   }) async {
     await transaction(() async {
       if (sourceUrl != null && sourceUrl.isNotEmpty && customOrder != null) {
@@ -292,7 +292,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   Future<void> upGroupRssSource({
     String? sourceUrl,
     String? sourceGroup,
-    List<entity.RssSource>? rssSourcesList,
+    List<RssSource>? rssSourcesList,
   }) async {
     await transaction(() async {
       if (sourceUrl != null && sourceUrl.isNotEmpty) {
@@ -402,7 +402,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   // ==================== 流式查询方法（使用 Drift watch()）====================
 
   /// 流式获取所有 RSS 源（对应原项目 flowAll）
-  Stream<List<entity.RssSource>> flowAll() {
+  Stream<List<RssSource>> flowAll() {
     // 对应原项目 RssSourceDao.kt Line 33-34
     // SELECT * FROM rssSources order by customOrder
     return (select(rssSources)
@@ -412,7 +412,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式搜索 RSS 源（对应原项目 flowSearch）
-  Stream<List<entity.RssSource>> flowSearch(String key) {
+  Stream<List<RssSource>> flowSearch(String key) {
     // 对应原项目 RssSourceDao.kt Line 36-44
     return (select(rssSources)
           ..where(
@@ -428,7 +428,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式分组搜索（对应原项目 flowGroupSearch）
-  Stream<List<entity.RssSource>> flowGroupSearch(String key) {
+  Stream<List<RssSource>> flowGroupSearch(String key) {
     // 对应原项目 RssSourceDao.kt Line 46-54
     return (select(rssSources)
           ..where(
@@ -444,7 +444,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式获取启用的 RSS 源（对应原项目 flowEnabled）
-  Stream<List<entity.RssSource>> flowEnabled() {
+  Stream<List<RssSource>> flowEnabled() {
     // 对应原项目 RssSourceDao.kt Line 56-57
     // SELECT * FROM rssSources where enabled = 1 order by customOrder
     return (select(rssSources)
@@ -455,7 +455,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式获取禁用的 RSS 源（对应原项目 flowDisabled）
-  Stream<List<entity.RssSource>> flowDisabled() {
+  Stream<List<RssSource>> flowDisabled() {
     // 对应原项目 RssSourceDao.kt Line 59-60
     // SELECT * FROM rssSources where enabled = 0 order by customOrder
     return (select(rssSources)
@@ -466,7 +466,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式获取需要登录的 RSS 源（对应原项目 flowLogin）
-  Stream<List<entity.RssSource>> flowLogin() {
+  Stream<List<RssSource>> flowLogin() {
     // 对应原项目 RssSourceDao.kt Line 62-63
     // select * from rssSources where loginUrl is not null and loginUrl != ''
     return (select(rssSources)
@@ -476,7 +476,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式获取未分组的 RSS 源（对应原项目 flowNoGroup）
-  Stream<List<entity.RssSource>> flowNoGroup() {
+  Stream<List<RssSource>> flowNoGroup() {
     // 对应原项目 RssSourceDao.kt Line 65-66
     // select * from rssSources where sourceGroup is null or sourceGroup = '' or sourceGroup like '%未分组%'
     return (select(rssSources)..where(
@@ -490,7 +490,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式搜索启用的 RSS 源（对应原项目 flowEnabled(searchKey)）
-  Stream<List<entity.RssSource>> flowEnabledSearch(String searchKey) {
+  Stream<List<RssSource>> flowEnabledSearch(String searchKey) {
     // 对应原项目 RssSourceDao.kt Line 69-77
     return (select(rssSources)
           ..where(
@@ -507,7 +507,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式获取指定分组的启用 RSS 源（对应原项目 flowEnabledByGroup）
-  Stream<List<entity.RssSource>> flowEnabledByGroup(String searchKey) {
+  Stream<List<RssSource>> flowEnabledByGroup(String searchKey) {
     // 对应原项目 RssSourceDao.kt Line 79-87
     return (select(rssSources)
           ..where(
@@ -592,8 +592,8 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   // ==================== 私有方法 ====================
 
   /// 将 Drift 行数据映射到 RssSource 实体
-  entity.RssSource _mapToRssSource(dynamic row) {
-    return entity.RssSource(
+  RssSource _mapToRssSource(dynamic row) {
+    return RssSource(
       sourceUrl: row.sourceUrl as String,
       sourceName: row.sourceName as String,
       sourceIcon: row.sourceIcon as String? ?? '',
@@ -622,7 +622,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 将 RssSource 实体转换为 Drift Companion
-  RssSourcesCompanion _rssSourceToCompanion(entity.RssSource rssSource) {
+  RssSourcesCompanion _rssSourceToCompanion(RssSource rssSource) {
     return RssSourcesCompanion(
       sourceUrl: Value(rssSource.sourceUrl),
       sourceName: Value(rssSource.sourceName),

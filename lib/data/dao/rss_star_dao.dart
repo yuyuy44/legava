@@ -6,7 +6,7 @@ library;
 import 'dart:async';
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/rss_star.dart' as entity;
+import '../entities/rss_star.dart';
 
 part 'rss_star_dao.g.dart';
 
@@ -18,7 +18,7 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
   // ==================== 查询方法 ====================
 
   /// 获取所有 RSS 收藏（按 starTime 降序）（对应原项目 all）
-  Future<List<entity.RssStar>> getAll() async {
+  Future<List<RssStar>> getAll() async {
     // 对应原项目 RssStarDao.kt Line 10-11
     // select * from rssStars order by starTime desc
     final rows = await (select(
@@ -42,7 +42,7 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
   }
 
   /// 流式获取指定分组的 RSS 收藏（对应原项目 flowByGroup）
-  Stream<List<entity.RssStar>> flowByGroup(String group) {
+  Stream<List<RssStar>> flowByGroup(String group) {
     // 对应原项目 RssStarDao.kt Line 16-17
     // select * from rssStars where `group` = :group order by starTime desc
     final query = customSelect(
@@ -57,7 +57,7 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
   }
 
   /// 根据 origin 和 link 获取 RSS 收藏（对应原项目 get）
-  Future<entity.RssStar?> get(String origin, String link) async {
+  Future<RssStar?> get(String origin, String link) async {
     // 对应原项目 RssStarDao.kt Line 19-20
     // select * from rssStars where origin = :origin and link = :link
     final row =
@@ -73,7 +73,7 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
   }
 
   /// 流式获取所有 RSS 收藏（对应原项目 liveAll）
-  Stream<List<entity.RssStar>> liveAll() {
+  Stream<List<RssStar>> liveAll() {
     // 对应原项目 RssStarDao.kt Line 22-23
     // select * from rssStars order by starTime desc
     return (select(rssStars)..orderBy([(t) => OrderingTerm.desc(t.starTime)]))
@@ -90,8 +90,8 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
   /// - 批量插入：insertRssStar(starList: [star1, star2])
   /// - 同时传入：insertRssStar(star: s1, starList: [s2, s3]) - 都执行
   Future<void> insertRssStar({
-    entity.RssStar? star,
-    List<entity.RssStar>? starList,
+    RssStar? star,
+    List<RssStar>? starList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg + REPLACE）
     await transaction(() async {
@@ -118,8 +118,8 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
   /// - 批量更新：updateRssStar(starList: [star1, star2])
   /// - 同时传入：updateRssStar(star: s1, starList: [s2, s3]) - 都执行
   Future<void> updateRssStar({
-    entity.RssStar? star,
-    List<entity.RssStar>? starList,
+    RssStar? star,
+    List<RssStar>? starList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
@@ -185,7 +185,7 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
   // ==================== 辅助方法 ====================
 
   /// 将 Drift 行数据映射到 RssStar 实体
-  entity.RssStar _mapToRssStar(dynamic row) {
+  RssStar _mapToRssStar(dynamic row) {
     // 安全提取字段值，避免使用 as 强制转换
     final origin = row.origin;
     final sort = row.sort;
@@ -199,7 +199,7 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
     final group = row.group;
     final variable = row.variable;
 
-    return entity.RssStar(
+    return RssStar(
       origin: origin is String ? origin : '',
       sort: sort is String ? sort : '',
       title: title is String ? title : '',
@@ -215,8 +215,8 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
   }
 
   /// 将自定义查询行数据映射到 RssStar 实体
-  entity.RssStar _mapRowToRssStar(dynamic row) {
-    return entity.RssStar(
+  RssStar _mapRowToRssStar(dynamic row) {
+    return RssStar(
       origin: row.data['origin'] as String? ?? '',
       sort: row.data['sort'] as String? ?? '',
       title: row.data['title'] as String? ?? '',
@@ -232,7 +232,7 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
   }
 
   /// 将 RssStar 实体转换为 Drift Companion
-  RssStarsCompanion _rssStarToCompanion(entity.RssStar star) {
+  RssStarsCompanion _rssStarToCompanion(RssStar star) {
     return RssStarsCompanion(
       origin: Value(star.origin),
       sort: Value(star.sort),

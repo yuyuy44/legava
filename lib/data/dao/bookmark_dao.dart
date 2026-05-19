@@ -5,7 +5,7 @@ library;
 
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/bookmark.dart' as entity;
+import '../entities/bookmark.dart';
 
 part 'bookmark_dao.g.dart';
 
@@ -18,7 +18,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   // ==================== 核心查询方法 ====================
 
   /// 获取所有书签（对应原项目 all）
-  Future<List<entity.Bookmark>> getAll() async {
+  Future<List<Bookmark>> getAll() async {
     // 对应原项目 BookmarkDao.kt Line 11-16
     // select * from bookmarks order by bookName collate localized, bookAuthor collate localized, chapterIndex, chapterPos
     final rows =
@@ -33,7 +33,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据书名和作者获取书签列表（对应原项目 getByBook）
-  Future<List<entity.Bookmark>> getByBook(
+  Future<List<Bookmark>> getByBook(
     String bookName,
     String bookAuthor,
   ) async {
@@ -52,7 +52,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 搜索书签（普通查询版本）（对应原项目 search）
-  Future<List<entity.Bookmark>> search(
+  Future<List<Bookmark>> search(
     String bookName,
     String bookAuthor,
     String key,
@@ -83,8 +83,8 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   /// - 批量插入：insertBookmark(bookmarks: [bookmark1, bookmark2])
   /// - 同时传入：insertBookmark(bookmark: b1, bookmarks: [b2, b3]) - 都执行
   Future<void> insertBookmark({
-    entity.Bookmark? bookmark,
-    List<entity.Bookmark>? bookmarks,
+    Bookmark? bookmark,
+    List<Bookmark>? bookmarks,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
@@ -110,7 +110,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 更新书签（对应原项目 update）
-  Future<int> updateBookmark(entity.Bookmark bookmark) async {
+  Future<int> updateBookmark(Bookmark bookmark) async {
     // 对应原项目 BookmarkDao.kt Line 54-55
     // @Update
     return await (update(bookmarks)
@@ -125,8 +125,8 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   /// - 批量删除：deleteBookmark(bookmarks: [bookmark1, bookmark2])
   /// - 同时传入：deleteBookmark(bookmark: b1, bookmarks: [b2, b3]) - 都执行
   Future<void> deleteBookmark({
-    entity.Bookmark? bookmark,
-    List<entity.Bookmark>? bookmarks,
+    Bookmark? bookmark,
+    List<Bookmark>? bookmarks,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
@@ -153,7 +153,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   // ==================== 流式查询方法（使用 Drift watch()）====================
 
   /// 流式获取所有书签（对应原项目 flowAll）
-  Stream<List<entity.Bookmark>> flowAll() {
+  Stream<List<Bookmark>> flowAll() {
     // 对应原项目 BookmarkDao.kt Line 18-19
     // select * from bookmarks order by bookName collate localized, bookAuthor collate localized, chapterIndex, chapterPos
     return (select(bookmarks)..orderBy([
@@ -167,7 +167,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式获取指定书籍的书签（对应原项目 flowByBook）
-  Stream<List<entity.Bookmark>> flowByBook(String bookName, String bookAuthor) {
+  Stream<List<Bookmark>> flowByBook(String bookName, String bookAuthor) {
     // 对应原项目 BookmarkDao.kt Line 21-26
     // select * from bookmarks where bookName = :bookName and bookAuthor = :bookAuthor order by chapterIndex
     return (select(bookmarks)
@@ -181,7 +181,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式搜索书签（对应原项目 flowSearch）
-  Stream<List<entity.Bookmark>> flowSearch(
+  Stream<List<Bookmark>> flowSearch(
     String bookName,
     String bookAuthor,
     String key,
@@ -205,8 +205,8 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   // ==================== 私有方法 ====================
 
   /// 将 Drift 行数据映射到 Bookmark 实体
-  entity.Bookmark _mapToBookmark(dynamic row) {
-    return entity.Bookmark(
+  Bookmark _mapToBookmark(dynamic row) {
+    return Bookmark(
       time: row.time as int,
       bookName: row.bookName as String,
       bookAuthor: row.bookAuthor as String,
@@ -219,7 +219,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 将 Bookmark 实体转换为 Drift Companion
-  BookmarksCompanion _bookmarkToCompanion(entity.Bookmark bookmark) {
+  BookmarksCompanion _bookmarkToCompanion(Bookmark bookmark) {
     return BookmarksCompanion(
       time: Value(bookmark.time),
       bookName: Value(bookmark.bookName),

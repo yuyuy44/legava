@@ -86,10 +86,7 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据索引获取章节（对应原项目 getChapter(bookUrl, index)）
-  Future<BookChapter?> getChapterByIndex(
-    String bookUrl,
-    int index,
-  ) async {
+  Future<BookChapter?> getChapterByIndex(String bookUrl, int index) async {
     // 对应原项目 BookChapterDao.kt Line 25-26
     // select * from chapters where bookUrl = :bookUrl and `index` = :index
     final row =
@@ -101,10 +98,7 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据标题获取章节（对应原项目 getChapter(bookUrl, title)）
-  Future<BookChapter?> getChapterByTitle(
-    String bookUrl,
-    String title,
-  ) async {
+  Future<BookChapter?> getChapterByTitle(String bookUrl, String title) async {
     // 对应原项目 BookChapterDao.kt Line 28-29
     // select * from chapters where bookUrl = :bookUrl and `title` = :title
     final row =

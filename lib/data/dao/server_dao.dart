@@ -6,7 +6,7 @@ library;
 import 'dart:async';
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/server.dart' as entity;
+import '../entities/server.dart';
 
 part 'server_dao.g.dart';
 
@@ -18,7 +18,7 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
   // ==================== 查询方法 ====================
 
   /// 流式获取所有服务器配置（按 sortNumber 排序）（对应原项目 observeAll）
-  Stream<List<entity.Server>> observeAll() {
+  Stream<List<Server>> observeAll() {
     // 对应原项目 ServerDao.kt Line 10-11
     // select * from servers order by sortNumber
     return (select(servers)..orderBy([(t) => OrderingTerm.asc(t.sortNumber)]))
@@ -27,7 +27,7 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
   }
 
   /// 获取所有服务器配置（按 sortNumber 排序）（对应原项目 all）
-  Future<List<entity.Server>> getAll() async {
+  Future<List<Server>> getAll() async {
     // 对应原项目 ServerDao.kt Line 13-14
     // select * from servers order by sortNumber
     final rows = await (select(
@@ -37,7 +37,7 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
   }
 
   /// 根据 ID 获取服务器配置（对应原项目 get）
-  Future<entity.Server?> get(int id) async {
+  Future<Server?> get(int id) async {
     // 对应原项目 ServerDao.kt Line 16-17
     // select * from servers where id = :id
     final row = await (select(
@@ -60,8 +60,8 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
   /// - 批量插入：insertServer(serverList: [server1, server2])
   /// - 同时传入：insertServer(server: s1, serverList: [s2, s3]) - 都执行
   Future<void> insertServer({
-    entity.Server? server,
-    List<entity.Server>? serverList,
+    Server? server,
+    List<Server>? serverList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg + REPLACE）
     await transaction(() async {
@@ -88,8 +88,8 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
   /// - 批量更新：updateServer(serverList: [server1, server2])
   /// - 同时传入：updateServer(server: s1, serverList: [s2, s3]) - 都执行
   Future<void> updateServer({
-    entity.Server? server,
-    List<entity.Server>? serverList,
+    Server? server,
+    List<Server>? serverList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg + REPLACE）
     await transaction(() async {
@@ -112,8 +112,8 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
   /// - 批量删除：deleteServer(serverList: [server1, server2])
   /// - 同时传入：deleteServer(server: s1, serverList: [s2, s3]) - 都执行
   Future<void> deleteServer({
-    entity.Server? server,
-    List<entity.Server>? serverList,
+    Server? server,
+    List<Server>? serverList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
     await transaction(() async {
@@ -146,7 +146,7 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
   // ==================== 辅助方法 ====================
 
   /// 将 Drift 行数据映射到 Server 实体
-  entity.Server _mapToServer(dynamic row) {
+  Server _mapToServer(dynamic row) {
     // 安全提取字段值，避免使用 as 强制转换
     final id = row.id;
     final name = row.name;
@@ -154,7 +154,7 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
     final config = row.config;
     final sortNumber = row.sortNumber;
 
-    return entity.Server(
+    return Server(
       id: id is int ? id : DateTime.now().millisecondsSinceEpoch,
       name: name is String ? name : '',
       type: type is String ? int.tryParse(type) ?? 0 : 0,
@@ -164,7 +164,7 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
   }
 
   /// 将 Server 实体转换为 Drift Companion
-  ServersCompanion _serverToCompanion(entity.Server server) {
+  ServersCompanion _serverToCompanion(Server server) {
     return ServersCompanion(
       id: Value(server.id),
       name: Value(server.name),

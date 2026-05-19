@@ -5,7 +5,7 @@ library;
 
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/dict_rule.dart' as entity;
+import '../entities/dict_rule.dart';
 
 part 'dict_rule_dao.g.dart';
 
@@ -18,7 +18,7 @@ class DictRuleDao extends DatabaseAccessor<AppDatabase>
   // ==================== 查询方法 ====================
 
   /// 获取所有字典规则（对应原项目 all）
-  Future<List<entity.DictRule>> getAll() async {
+  Future<List<DictRule>> getAll() async {
     // 对应原项目 DictRuleDao.kt Line 11-12
     // select * from dictRules order by sortNumber
     final rows = await (select(
@@ -28,7 +28,7 @@ class DictRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取启用的字典规则（对应原项目 enabled）
-  Future<List<entity.DictRule>> getEnabled() async {
+  Future<List<DictRule>> getEnabled() async {
     // 对应原项目 DictRuleDao.kt Line 14-15
     // select * from dictRules where enabled = 1 order by sortNumber
     final rows =
@@ -40,7 +40,7 @@ class DictRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式获取所有字典规则（对应原项目 flowAll）
-  Stream<List<entity.DictRule>> flowAll() {
+  Stream<List<DictRule>> flowAll() {
     // 对应原项目 DictRuleDao.kt Line 17-18
     // select * from dictRules order by sortNumber
     return (select(dictRules)..orderBy([(t) => OrderingTerm.asc(t.sortNumber)]))
@@ -49,7 +49,7 @@ class DictRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据名称获取字典规则（对应原项目 getByName）
-  Future<entity.DictRule?> getByName(String name) async {
+  Future<DictRule?> getByName(String name) async {
     // 对应原项目 DictRuleDao.kt Line 20-21
     // select * from dictRules where name = :name
     final row = await (select(
@@ -67,8 +67,8 @@ class DictRuleDao extends DatabaseAccessor<AppDatabase>
   /// - 批量插入：insertDictRule(dictRuleList: [rule1, rule2])
   /// - 同时传入：insertDictRule(dictRule: r1, dictRuleList: [r2, r3]) - 都执行
   Future<void> insertDictRule({
-    entity.DictRule? dictRule,
-    List<entity.DictRule>? dictRuleList,
+    DictRule? dictRule,
+    List<DictRule>? dictRuleList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg）
     await transaction(() async {
@@ -97,8 +97,8 @@ class DictRuleDao extends DatabaseAccessor<AppDatabase>
   /// - 批量更新：updateDictRule(dictRuleList: [rule1, rule2])
   /// - 同时传入：updateDictRule(dictRule: r1, dictRuleList: [r2, r3]) - 都执行
   Future<void> updateDictRule({
-    entity.DictRule? dictRule,
-    List<entity.DictRule>? dictRuleList,
+    DictRule? dictRule,
+    List<DictRule>? dictRuleList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
@@ -124,8 +124,8 @@ class DictRuleDao extends DatabaseAccessor<AppDatabase>
   /// - 批量删除：deleteDictRule(dictRuleList: [rule1, rule2])
   /// - 同时传入：deleteDictRule(dictRule: r1, dictRuleList: [r2, r3]) - 都执行
   Future<void> deleteDictRule({
-    entity.DictRule? dictRule,
-    List<entity.DictRule>? dictRuleList,
+    DictRule? dictRule,
+    List<DictRule>? dictRuleList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
     await transaction(() async {
@@ -148,8 +148,8 @@ class DictRuleDao extends DatabaseAccessor<AppDatabase>
   // ==================== 数据映射方法 ====================
 
   /// 将 Drift 行数据映射到 DictRule 实体
-  entity.DictRule _mapToDictRule(dynamic row) {
-    return entity.DictRule(
+  DictRule _mapToDictRule(dynamic row) {
+    return DictRule(
       name: row.name as String,
       urlRule: row.urlRule as String,
       showRule: row.showRule as String,
@@ -159,7 +159,7 @@ class DictRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 将 DictRule 实体转换为 Drift Companion
-  DictRulesCompanion _dictRuleToCompanion(entity.DictRule dictRule) {
+  DictRulesCompanion _dictRuleToCompanion(DictRule dictRule) {
     return DictRulesCompanion(
       name: Value(dictRule.name),
       urlRule: Value(dictRule.urlRule),

@@ -6,7 +6,7 @@ library;
 import 'dart:async';
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/search_keyword.dart' as entity;
+import '../entities/search_keyword.dart';
 
 part 'search_keyword_dao.g.dart';
 
@@ -19,7 +19,7 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
   // ==================== 查询方法 ====================
 
   /// 获取所有搜索关键词（对应原项目 all）
-  Future<List<entity.SearchKeyword>> getAll() async {
+  Future<List<SearchKeyword>> getAll() async {
     // 对应原项目 SearchKeywordDao.kt Line 11-12
     // SELECT * FROM search_keywords
     final rows = await select(searchKeywords).get();
@@ -27,7 +27,7 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式获取搜索关键词（按使用次数降序）（对应原项目 flowByUsage）
-  Stream<List<entity.SearchKeyword>> flowByUsage() {
+  Stream<List<SearchKeyword>> flowByUsage() {
     // 对应原项目 SearchKeywordDao.kt Line 14-15
     // SELECT * FROM search_keywords ORDER BY usage DESC
     return (select(searchKeywords)
@@ -37,7 +37,7 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式获取搜索关键词（按最后使用时间降序）（对应原项目 flowByTime）
-  Stream<List<entity.SearchKeyword>> flowByTime() {
+  Stream<List<SearchKeyword>> flowByTime() {
     // 对应原项目 SearchKeywordDao.kt Line 17-18
     // SELECT * FROM search_keywords ORDER BY lastUseTime DESC
     return (select(searchKeywords)
@@ -47,7 +47,7 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式搜索关键词（按使用次数降序）（对应原项目 flowSearch）
-  Stream<List<entity.SearchKeyword>> flowSearch(String key) {
+  Stream<List<SearchKeyword>> flowSearch(String key) {
     // 对应原项目 SearchKeywordDao.kt Line 20-21
     // SELECT * FROM search_keywords where word like '%'||:key||'%' ORDER BY usage DESC
     return (select(searchKeywords)
@@ -58,7 +58,7 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据关键词获取搜索记录（对应原项目 get）
-  Future<entity.SearchKeyword?> get(String key) async {
+  Future<SearchKeyword?> get(String key) async {
     // 对应原项目 SearchKeywordDao.kt Line 23-24
     // select * from search_keywords where word = :key
     final row = await (select(
@@ -81,8 +81,8 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
   /// - 批量插入：insertKeyword(keywordList: [keyword1, keyword2])
   /// - 同时传入：insertKeyword(keyword: k1, keywordList: [k2, k3]) - 都执行
   Future<void> insertKeyword({
-    entity.SearchKeyword? keyword,
-    List<entity.SearchKeyword>? keywordList,
+    SearchKeyword? keyword,
+    List<SearchKeyword>? keywordList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg + REPLACE）
     await transaction(() async {
@@ -109,8 +109,8 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
   /// - 批量更新：updateKeyword(keywordList: [keyword1, keyword2])
   /// - 同时传入：updateKeyword(keyword: k1, keywordList: [k2, k3]) - 都执行
   Future<void> updateKeyword({
-    entity.SearchKeyword? keyword,
-    List<entity.SearchKeyword>? keywordList,
+    SearchKeyword? keyword,
+    List<SearchKeyword>? keywordList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
@@ -135,8 +135,8 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
   /// - 批量删除：deleteKeyword(keywordList: [keyword1, keyword2])
   /// - 同时传入：deleteKeyword(keyword: k1, keywordList: [k2, k3]) - 都执行
   Future<void> deleteKeyword({
-    entity.SearchKeyword? keyword,
-    List<entity.SearchKeyword>? keywordList,
+    SearchKeyword? keyword,
+    List<SearchKeyword>? keywordList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
     await transaction(() async {
@@ -166,13 +166,13 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
   // ==================== 辅助方法 ====================
 
   /// 将 Drift 行数据映射到 SearchKeyword 实体
-  entity.SearchKeyword _mapToSearchKeyword(dynamic row) {
+  SearchKeyword _mapToSearchKeyword(dynamic row) {
     // 安全提取字段值，避免使用 as 强制转换
     final word = row.word;
     final usage = row.usage;
     final lastUseTime = row.lastUseTime;
 
-    return entity.SearchKeyword(
+    return SearchKeyword(
       word: word is String ? word : '',
       usage: usage is int ? usage : 1,
       lastUseTime: lastUseTime is int
@@ -183,7 +183,7 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
 
   /// 将 SearchKeyword 实体转换为 Drift Companion
   SearchKeywordsCompanion _searchKeywordToCompanion(
-    entity.SearchKeyword keyword,
+    SearchKeyword keyword,
   ) {
     return SearchKeywordsCompanion(
       word: Value(keyword.word),
