@@ -126,12 +126,12 @@ class BookCover {
   static Future<void> _loadConfig() async {
     final cacheDao = appDb.cacheDao;
     // 从缓存加载配置
-    final configStr = await cacheDao.get(coverRuleConfigKey);
+    final cache = await cacheDao.get(coverRuleConfigKey);
 
-    if (configStr != null && configStr.isNotEmpty) {
+    if (cache != null && cache.value.value != null && cache.value.value!.isNotEmpty) {
       try {
         // 使用 JsonExtensions.parseJson()
-        final config = JsonExtensions.parseJson(configStr);
+        final config = JsonExtensions.parseJson(cache.value.value!);
         if (config != null) {
           drawBookName = JsonExtensions.getBool(
             config,

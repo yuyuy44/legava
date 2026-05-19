@@ -44,35 +44,35 @@ class CheckSource {
     final cacheDao = appDb.cacheDao;
 
     // 加载超时时间
-    final timeoutValue = await cacheDao.get('checkSourceTimeout');
-    if (timeoutValue != null) {
-      timeout = int.tryParse(timeoutValue) ?? 180000;
+    final timeoutCache = await cacheDao.get('checkSourceTimeout');
+    if (timeoutCache != null && timeoutCache.value.value != null) {
+      timeout = int.tryParse(timeoutCache.value.value!) ?? 180000;
     }
 
     // 加载校验项目配置
-    final searchValue = await cacheDao.get('checkSearch');
-    if (searchValue != null) {
-      checkSearch = searchValue.toLowerCase() == 'true';
+    final searchCache = await cacheDao.get('checkSearch');
+    if (searchCache != null && searchCache.value.value != null) {
+      checkSearch = searchCache.value.value!.toLowerCase() == 'true';
     }
 
-    final discoveryValue = await cacheDao.get('checkDiscovery');
-    if (discoveryValue != null) {
-      checkDiscovery = discoveryValue.toLowerCase() == 'true';
+    final discoveryCache = await cacheDao.get('checkDiscovery');
+    if (discoveryCache != null && discoveryCache.value.value != null) {
+      checkDiscovery = discoveryCache.value.value!.toLowerCase() == 'true';
     }
 
-    final infoValue = await cacheDao.get('checkInfo');
-    if (infoValue != null) {
-      checkInfo = infoValue.toLowerCase() == 'true';
+    final infoCache = await cacheDao.get('checkInfo');
+    if (infoCache != null && infoCache.value.value != null) {
+      checkInfo = infoCache.value.value!.toLowerCase() == 'true';
     }
 
-    final categoryValue = await cacheDao.get('checkCategory');
-    if (categoryValue != null) {
-      checkCategory = categoryValue.toLowerCase() == 'true';
+    final categoryCache = await cacheDao.get('checkCategory');
+    if (categoryCache != null && categoryCache.value.value != null) {
+      checkCategory = categoryCache.value.value!.toLowerCase() == 'true';
     }
 
-    final contentValue = await cacheDao.get('checkContent');
-    if (contentValue != null) {
-      checkContent = contentValue.toLowerCase() == 'true';
+    final contentCache = await cacheDao.get('checkContent');
+    if (contentCache != null && contentCache.value.value != null) {
+      checkContent = contentCache.value.value!.toLowerCase() == 'true';
     }
   }
 
