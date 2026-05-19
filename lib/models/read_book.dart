@@ -337,8 +337,8 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         print('  - 书源: ${bookSource.bookSourceName}');
         print('  - 书源URL: ${bookSource.bookSourceUrl}');
 
-        // 1. 获取或创建缓存任务
-        final cacheTask = await _cacheBookNotifier.getOrCreate(
+        // 1. 获取或创建缓存任务（对应原项目 CacheBook 初始化）
+        await _cacheBookNotifier.getOrCreate(
           bookSource,
           book,
         );
@@ -1109,8 +1109,8 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       await _acquireDownloadSlot();
 
       try {
-        // 调用 CacheBook 下载
-        final content = await _cacheBookNotifier.download(
+        // 调用 CacheBook 下载（对应原项目 downloadIndex）
+        await _cacheBookNotifier.download(
           book.bookUrl,
           chapter,
         );
@@ -1208,9 +1208,6 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     print('  - 预下载数量: $preDownloadNum');
 
     try {
-      // 使用 downloadScope 执行预下载任务（对应原项目 Line 936-955）
-      final downloadScope = _getDownloadScope();
-
       // 向前预下载（对应原项目 Line 938-946）
       final forwardTask = _preDownloadForward(preDownloadNum);
 
