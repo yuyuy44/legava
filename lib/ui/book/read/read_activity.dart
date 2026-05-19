@@ -242,7 +242,7 @@ class _TextReaderActivityState extends State<TextReaderActivity> {
       }
 
       // 6. 保存到数据库（对应原项目 Line 918）
-      _bookDao.update(book);
+      await _bookDao.updateBook(book: book);
 
       print('TextReaderActivity - 保存阅读进度成功');
       print('  - 章节索引: ${book.durChapterIndex}');
@@ -511,7 +511,7 @@ class _TextReaderActivityState extends State<TextReaderActivity> {
         },
         onUpdate: (updatedBookmark) async {
           // 保存书签到数据库（对应原项目 appDb.bookmarkDao.insert(bookmark)）
-          await _bookmarkDao.insert(updatedBookmark);
+          await _bookmarkDao.updateBookmark(updatedBookmark);
           if (!context.mounted) return;
           final navigator = Navigator.of(context);
           final messenger = ScaffoldMessenger.of(context);

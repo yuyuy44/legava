@@ -161,7 +161,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   /// 更新书源（对应原项目 update）
   Future<void> updateSource(BookSource source) async {
     try {
-      _bookSourceDao.update(source);
+      await _bookSourceDao.updateBookSource(source);
       await _loadSources();
     } catch (e) {
       print('BookSourceManage: 更新书源失败');

@@ -51,11 +51,11 @@ class ServerConfigViewModel extends StateNotifier<ServerConfigState> {
     try {
       // 删除旧配置
       if (state.server != null) {
-        await appDb.serverDao.delete(state.server!);
+        await appDb.serverDao.deleteServer(server: state.server!);
       }
 
       // 保存新配置
-      await appDb.serverDao.insert(server);
+      await appDb.serverDao.insertServer(server: server);
 
       state = state.copyWith(server: server, isLoading: false);
     } catch (e) {

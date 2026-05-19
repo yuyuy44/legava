@@ -27,7 +27,7 @@ class HttpTtsEditViewModel extends StateNotifier<HttpTTS?> {
   /// 保存 HTTP TTS（对应原项目 Line 36-44）
   Future<void> save(HttpTTS httpTTS, {VoidCallback? onSuccess}) async {
     id = httpTTS.id;
-    await appDb.httpTTSDao.insert(httpTTS);
+    await appDb.httpTTSDao.insertHttpTTS(tts: httpTTS);
 
     // 如果当前使用的是这个 TTS 引擎，需要更新朗读类（对应原项目 ReadAloud.upReadAloudClass）
     final readAloudNotifier = ReadAloudNotifier();

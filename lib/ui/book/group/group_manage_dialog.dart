@@ -188,7 +188,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
   Future<void> _toggleShow(BookGroup group, bool show) async {
     try {
       final updatedGroup = group.copyWith(show: show);
-      await appDb.bookGroupDao.insert(updatedGroup);
+      await appDb.bookGroupDao.insertBookGroup(bookGroup: updatedGroup);
 
       // 更新本地列表
       setState(() {

@@ -20,7 +20,7 @@ class ServersViewModel extends StateNotifier<List<Server>> {
   /// 删除服务器
   Future<void> delete(Server server) async {
     try {
-      await appDb.serverDao.delete(server);
+      await appDb.serverDao.deleteServer(server: server);
       state = state.where((s) => s.id != server.id).toList();
     } catch (e) {
       // 错误处理由调用方负责

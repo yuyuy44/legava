@@ -203,7 +203,7 @@ class ReadViewModel extends StateNotifier<ReadState> {
         durChapterTime: DateTime.now().millisecondsSinceEpoch,
       );
 
-      appDb.bookDao.update(updatedBook);
+      await appDb.bookDao.updateBook(book: updatedBook);
 
       // 更新状态中的书籍对象
       state = state.copyWith(book: updatedBook);

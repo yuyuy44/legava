@@ -69,7 +69,7 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
   /// 更新书籍（对应原项目 updateBook）
   Future<void> updateBook(Book book) async {
     try {
-      await _bookDao.insert(book);
+      await _bookDao.insertBook(book: book);
     } catch (e) {
       print('BookshelfManage: 更新书籍失败');
     }
@@ -92,7 +92,7 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
         await LocalBookUtils.deleteBook(book, deleteFile: deleteOriginal);
       } else {
         // 在线书籍，只删除数据库记录
-        _bookDao.delete(book);
+        await _bookDao.deleteBook(book: book);
         await _bookChapterDao.deleteByBook(book.bookUrl);
       }
     } catch (e) {
@@ -177,7 +177,7 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
           );
 
           // 保存到数据库
-          await _bookDao.insert(updatedBook);
+          await _bookDao.insertBook(book: updatedBook);
 
           print('BookshelfManage: 书籍 ${book.name} 换源成功');
         } else {

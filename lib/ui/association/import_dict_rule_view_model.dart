@@ -19,7 +19,11 @@ class DictRuleAdapter {
   final DictRule? existingRule;
   bool isSelected;
 
-  DictRuleAdapter({required this.rule, this.existingRule, this.isSelected = true});
+  DictRuleAdapter({
+    required this.rule,
+    this.existingRule,
+    this.isSelected = true,
+  });
 
   bool get isNew => existingRule == null;
 }

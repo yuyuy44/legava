@@ -56,7 +56,7 @@ class GroupViewModel extends StateNotifier<GroupState> {
   Future<void> updateGroups(List<BookGroup> groups) async {
     try {
       for (final group in groups) {
-        await _bookGroupDao.update(group);
+        await _bookGroupDao.updateBookGroup(bookGroup: group);
       }
 
       // 重新加载
@@ -90,7 +90,7 @@ class GroupViewModel extends StateNotifier<GroupState> {
         order: maxOrder + 1,
       );
 
-      await _bookGroupDao.insert(bookGroup);
+      await _bookGroupDao.insertBookGroup(bookGroup: bookGroup);
 
       // 重新加载
       await loadGroups();
@@ -103,7 +103,7 @@ class GroupViewModel extends StateNotifier<GroupState> {
   /// 删除分组（对应原项目 delGroup）
   Future<void> deleteGroup(BookGroup bookGroup) async {
     try {
-      await _bookGroupDao.delete(bookGroup);
+      await _bookGroupDao.deleteBookGroup(bookGroup: bookGroup);
 
       // 移除所有书籍的该分组
       await _bookDao.removeGroup(bookGroup.groupId);
@@ -126,7 +126,7 @@ class GroupViewModel extends StateNotifier<GroupState> {
       // 更新每个分组的 order
       for (var i = 0; i < reorderedGroups.length; i++) {
         reorderedGroups[i].order = i + 1;
-        await _bookGroupDao.update(reorderedGroups[i]);
+        await _bookGroupDao.updateBookGroup(bookGroup: reorderedGroups[i]);
       }
 
       state = state.copyWith(groupList: reorderedGroups);

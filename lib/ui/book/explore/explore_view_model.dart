@@ -142,7 +142,9 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
       state = state.copyWith(isLoading: false, books: updatedBooks);
 
       // 保存到数据库（对应原项目 Line 78）
-      await _searchBookDao.insertAll(searchBooks);
+      for (final searchBook in searchBooks) {
+        await _searchBookDao.insertSearchBook(searchBook: searchBook);
+      }
 
       // 页码递增（对应原项目 Line 79）
       state = state.copyWith(page: state.page + 1);
