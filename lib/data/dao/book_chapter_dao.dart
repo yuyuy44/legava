@@ -5,7 +5,7 @@ library;
 
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/book_chapter.dart' as entity;
+import '../entities/book_chapter.dart';
 
 part 'book_chapter_dao.g.dart';
 
@@ -18,7 +18,7 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
   // ==================== 查询方法 ====================
 
   /// 搜索章节（对应原项目 search(bookUrl, key)）
-  Future<List<entity.BookChapter>> search(String bookUrl, String key) async {
+  Future<List<BookChapter>> search(String bookUrl, String key) async {
     // 对应原项目 BookChapterDao.kt Line 13-14
     // SELECT * FROM chapters where bookUrl = :bookUrl and title like '%'||:key||'%' order by `index`
     final rows =
@@ -30,7 +30,7 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 搜索章节（指定范围）（对应原项目 search(bookUrl, key, start, end)）
-  Future<List<entity.BookChapter>> searchWithRange(
+  Future<List<BookChapter>> searchWithRange(
     String bookUrl,
     String key,
     int start,
@@ -53,7 +53,7 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取章节列表（对应原项目 getChapterList(bookUrl)）
-  Future<List<entity.BookChapter>> getChapterList(String bookUrl) async {
+  Future<List<BookChapter>> getChapterList(String bookUrl) async {
     // 对应原项目 BookChapterDao.kt Line 19-20
     // select * from chapters where bookUrl = :bookUrl order by `index`
     final rows =
@@ -65,7 +65,7 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取章节列表（指定范围）（对应原项目 getChapterList(bookUrl, start, end)）
-  Future<List<entity.BookChapter>> getChapterListWithRange(
+  Future<List<BookChapter>> getChapterListWithRange(
     String bookUrl,
     int start,
     int end,
@@ -86,7 +86,7 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据索引获取章节（对应原项目 getChapter(bookUrl, index)）
-  Future<entity.BookChapter?> getChapterByIndex(
+  Future<BookChapter?> getChapterByIndex(
     String bookUrl,
     int index,
   ) async {
@@ -101,7 +101,7 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据标题获取章节（对应原项目 getChapter(bookUrl, title)）
-  Future<entity.BookChapter?> getChapterByTitle(
+  Future<BookChapter?> getChapterByTitle(
     String bookUrl,
     String title,
   ) async {
@@ -134,8 +134,8 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
   /// 对应原项目 BookChapterDao.kt Line 34-35
   /// @Insert(onConflict = OnConflictStrategy.REPLACE)
   Future<void> insertChapter({
-    entity.BookChapter? chapter,
-    List<entity.BookChapter>? chaptersList,
+    BookChapter? chapter,
+    List<BookChapter>? chaptersList,
   }) async {
     await transaction(() async {
       if (chapter != null) {
@@ -149,17 +149,16 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
       if (chaptersList != null && chaptersList.isNotEmpty) {
         // 批量插入
         for (final ch in chaptersList) {
-          await into(chapters).insert(
-            _chapterToCompanion(ch),
-            mode: InsertMode.insertOrReplace,
-          );
+          await into(
+            chapters,
+          ).insert(_chapterToCompanion(ch), mode: InsertMode.insertOrReplace);
         }
       }
     });
   }
 
   /// 更新章节（对应原项目 update）
-  Future<int> updateChapter(entity.BookChapter chapter) async {
+  Future<int> updateChapter(BookChapter chapter) async {
     // 对应原项目 BookChapterDao.kt Line 37-38
     // @Update
     return await (update(chapters)..where((tbl) => tbl.url.equals(chapter.url)))
@@ -189,8 +188,8 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
   // ==================== 私有方法 ====================
 
   /// 将 Drift 行数据映射到 BookChapter 实体
-  entity.BookChapter _mapToBookChapter(dynamic row) {
-    return entity.BookChapter(
+  BookChapter _mapToBookChapter(dynamic row) {
+    return BookChapter(
       url: row.url as String,
       bookUrl: row.bookUrl as String,
       title: row.title as String,
@@ -209,7 +208,7 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 将 BookChapter 实体转换为 Drift Companion
-  ChaptersCompanion _chapterToCompanion(entity.BookChapter chapter) {
+  ChaptersCompanion _chapterToCompanion(BookChapter chapter) {
     return ChaptersCompanion(
       url: Value(chapter.url),
       bookUrl: Value(chapter.bookUrl),
