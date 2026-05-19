@@ -45,7 +45,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Future<void> _loadSearchHistory() async {
     try {
       // 从数据库加载搜索历史，按使用时间排序（对应原项目 Line 394）
-      final keywords = await appDb.searchKeywordDao.flowByTime();
+      final keywords = await appDb.searchKeywordDao.getAll();
 
       if (mounted) {
         setState(() {
@@ -53,7 +53,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         });
       }
     } catch (e) {
-      print('加载搜索历史失败: $e');
+      debugPrint('加载搜索历史失败: $e');
     }
   }
 
@@ -71,7 +71,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
     try {
       // 1. 获取所有启用的书源（对应原项目 SearchScope.getBookSourceParts Line 104-138）
-      final sources = await appDb.bookSourceDao.allEnabledPart;
+      final sources = await appDb.bookSourceDao.getAllEnabledPart();
 
       if (sources.isEmpty) {
         if (!context.mounted) return;
@@ -133,7 +133,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
     try {
       // 从 BookDao 搜索书架中的书籍（对应原项目 appDb.bookDao.flowSearch(key)）
-      final books = await appDb.bookDao.search(keyword);
+      // 注意：flowSearch 返回 Stream，这里使用 first 获取第一个值
+      final books = await appDb.bookDao.flowSearch(keyword).first;
 
       if (mounted) {
         setState(() {
@@ -195,7 +196,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               final navigator = Navigator.of(context);
               try {
                 // 从数据库删除所有搜索历史
-                await appDb.searchKeywordDao.clearAll();
+                await appDb.searchKeywordDao.deleteAll();
 
                 if (mounted) {
                   setState(() {
@@ -645,7 +646,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       book.removeType([BookType.notShelf]);
 
       // 3. 检查是否已在书架中
-      final existingBook = await appDb.bookDao.getByNameAuthor(
+      final existingBook = await appDb.bookDao.getBookByNameAndAuthor(
         book.name,
         book.author,
       );
@@ -661,7 +662,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       // 4. 设置排序（对应原项目 Line 414-417）
       if (book.order == 0) {
         final minOrder = await appDb.bookDao.getMinOrder();
-        book.order = minOrder - 1;
+        book.order = minOrder! - 1;
       }
 
       // 5. 保存到数据库（对应原项目 book.save()）
