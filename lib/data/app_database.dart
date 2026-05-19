@@ -1,63 +1,155 @@
 /// Legado Flutter 数据库访问入口
 ///
 /// 使用 Drift ORM 实现类型安全的 SQLite 数据库访问
+/// 
+/// 对应原项目的 AppDatabase.kt
 library;
 
-import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'dart:io'; // File
 
+import '../constants/app_log.dart'; // AppLog
+
 // 导入 Drift 数据库定义（包含 AppDatabase 类）
 import 'app_database_schema.dart';
 
-// 导入 DAO
+// 导入所有 DAO（共 21 个）
 import 'dao/book_dao.dart';
-import 'dao/cache_dao.dart';
-import 'dao/book_chapter_dao.dart';
+import 'dao/book_group_dao.dart';
 import 'dao/book_source_dao.dart';
+import 'dao/book_chapter_dao.dart';
+import 'dao/replace_rule_dao.dart';
+import 'dao/search_book_dao.dart';
+import 'dao/search_keyword_dao.dart';
+import 'dao/rss_source_dao.dart';
+import 'dao/bookmark_dao.dart';
+import 'dao/rss_article_dao.dart';
+import 'dao/rss_star_dao.dart';
+import 'dao/rss_read_record_dao.dart';
+import 'dao/cookie_dao.dart';
+import 'dao/txt_toc_rule_dao.dart';
+import 'dao/read_record_dao.dart';
+import 'dao/http_tts_dao.dart';
+import 'dao/cache_dao.dart';
+import 'dao/rule_sub_dao.dart';
+import 'dao/dict_rule_dao.dart';
+import 'dao/keyboard_assists_dao.dart';
+import 'dao/server_dao.dart';
 
 /// 全局数据库实例（单例模式）
+/// 对应原项目 AppDatabase.kt Line 60-67: val appDb by lazy { ... }
 late final AppDatabase driftDb;
 
 /// 初始化 Drift 数据库
+/// 
+/// 对应原项目 AppDatabase.kt Line 60-67:
+/// Room.databaseBuilder(appCtx, AppDatabase::class.java, AppDatabase.DATABASE_NAME)
+///     .fallbackToDestructiveMigrationFrom(false, 1, 2, 3, 4, 5, 6, 7, 8, 9)
+///     .addMigrations(*DatabaseMigrations.migrations)
+///     .allowMainThreadQueries()
+///     .addCallback(AppDatabase.dbCallback)
+///     .build()
 Future<void> initDriftDatabase() async {
+  AppLog().put('正在初始化 Drift 数据库');
+
   // 获取应用文档目录
   final dir = await getApplicationDocumentsDirectory();
   final dbFile = File(p.join(dir.path, 'legado.db'));
 
+  AppLog().put('数据库文件路径: ${dbFile.path}');
+
   // 创建 NativeDatabase 连接
+  // 注意：Drift 会自动处理数据库迁移（通过 schemaVersion 和 migrations）
   final database = NativeDatabase(dbFile);
 
   // 初始化 Drift 数据库
   driftDb = AppDatabase(database);
+
+  AppLog().put('Drift 数据库初始化完成');
+  AppLog().put('数据库版本: ${driftDb.schemaVersion}');
 }
 
 /// 关闭 Drift 数据库
 Future<void> closeDriftDatabase() async {
+  AppLog().put('正在关闭 Drift 数据库');
   await driftDb.close();
+  AppLog().put('Drift 数据库已关闭');
 }
 
 /// 全局数据库访问对象 - 对应原项目的 val appDb
+/// 
+/// 提供所有 21 个 DAO 的访问接口
 final AppDb appDb = AppDb();
 
 /// 数据库访问对象 - 封装所有 DAO
+/// 
+/// 对应原项目 AppDatabase.kt Line 115-135:
+/// abstract val bookDao: BookDao
+/// abstract val bookGroupDao: BookGroupDao
+/// ...
 class AppDb {
-  /// 书籍 DAO
+  /// 书籍 DAO（对应原项目 bookDao）
   BookDao get bookDao => BookDao(driftDb);
 
-  /// 缓存 DAO
-  CacheDao get cacheDao => CacheDao(driftDb);
+  /// 书籍分组 DAO（对应原项目 bookGroupDao）
+  BookGroupDao get bookGroupDao => BookGroupDao(driftDb);
 
-  /// 书籍章节 DAO
-  BookChapterDao get bookChapterDao => BookChapterDao(driftDb);
-
-  /// 书源 DAO
+  /// 书源 DAO（对应原项目 bookSourceDao）
   BookSourceDao get bookSourceDao => BookSourceDao(driftDb);
 
-  // /// RSS 源 DAO
-  // RssSourceDao get rssSourceDao => RssSourceDao(driftDb);
+  /// 书籍章节 DAO（对应原项目 bookChapterDao）
+  BookChapterDao get bookChapterDao => BookChapterDao(driftDb);
 
-  // /// 其他 DAO...
+  /// 替换规则 DAO（对应原项目 replaceRuleDao）
+  ReplaceRuleDao get replaceRuleDao => ReplaceRuleDao(driftDb);
+
+  /// 搜索书籍 DAO（对应原项目 searchBookDao）
+  SearchBookDao get searchBookDao => SearchBookDao(driftDb);
+
+  /// 搜索关键词 DAO（对应原项目 searchKeywordDao）
+  SearchKeywordDao get searchKeywordDao => SearchKeywordDao(driftDb);
+
+  /// RSS 源 DAO（对应原项目 rssSourceDao）
+  RssSourceDao get rssSourceDao => RssSourceDao(driftDb);
+
+  /// 书签 DAO（对应原项目 bookmarkDao）
+  BookmarkDao get bookmarkDao => BookmarkDao(driftDb);
+
+  /// RSS 文章 DAO（对应原项目 rssArticleDao）
+  RssArticleDao get rssArticleDao => RssArticleDao(driftDb);
+
+  /// RSS 收藏 DAO（对应原项目 rssStarDao）
+  RssStarDao get rssStarDao => RssStarDao(driftDb);
+
+  /// RSS 阅读记录 DAO（对应原项目 rssReadRecordDao）
+  RssReadRecordDao get rssReadRecordDao => RssReadRecordDao(driftDb);
+
+  /// Cookie DAO（对应原项目 cookieDao）
+  CookieDao get cookieDao => CookieDao(driftDb);
+
+  /// TXT 目录规则 DAO（对应原项目 txtTocRuleDao）
+  TxtTocRuleDao get txtTocRuleDao => TxtTocRuleDao(driftDb);
+
+  /// 阅读记录 DAO（对应原项目 readRecordDao）
+  ReadRecordDao get readRecordDao => ReadRecordDao(driftDb);
+
+  /// HTTP TTS DAO（对应原项目 httpTTSDao）
+  HttpTTSDao get httpTTSDao => HttpTTSDao(driftDb);
+
+  /// 缓存 DAO（对应原项目 cacheDao）
+  CacheDao get cacheDao => CacheDao(driftDb);
+
+  /// 规则订阅 DAO（对应原项目 ruleSubDao）
+  RuleSubDao get ruleSubDao => RuleSubDao(driftDb);
+
+  /// 词典规则 DAO（对应原项目 dictRuleDao）
+  DictRuleDao get dictRuleDao => DictRuleDao(driftDb);
+
+  /// 键盘辅助 DAO（对应原项目 keyboardAssistsDao）
+  KeyboardAssistsDao get keyboardAssistsDao => KeyboardAssistsDao(driftDb);
+
+  /// 服务器配置 DAO（对应原项目 serverDao）
+  ServerDao get serverDao => ServerDao(driftDb);
 }
