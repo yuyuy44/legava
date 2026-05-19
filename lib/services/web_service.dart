@@ -1563,15 +1563,32 @@ Future<void> stopWebService() async {
 
 /// 服务模式（对应原项目 Line 55-59: fun serve()）
 ///
-/// 原项目实现：
-/// appCtx.startService< WebService > {
-///     action = "serve"
+/// **原项目逻辑**：
+/// ```kotlin
+/// fun serve() {
+///     appCtx.startService<WebService> {
+///         action = "serve"
+///     }
 /// }
+/// ```
 ///
-/// Flutter 简化：直接调用 start()
+/// **onStartCommand 处理**：
+/// - action="serve" → 如果 useWakeLock=true，获取唤醒锁和 WiFi 锁
+/// - 否则 → 不做任何操作（服务器可能已经在运行）
+///
+/// **Flutter 实现**：
+/// - 如果服务未运行，启动服务
+/// - 如果服务已运行且启用了唤醒锁，保持活跃状态
+/// - 注意：Flutter 中无法直接获取 Android 的 WakeLock，此功能仅作为占位符
 Future<void> serveWebService() async {
   if (!webService.isRunning) {
+    // 启动 Web 服务（对应原项目的 else -> upWebServer()）
     await webService.start();
+  } else if (webService.config.useWakeLock) {
+    // TODO: 在 Android 平台上获取唤醒锁
+    // 原项目：wakeLock.acquire() + wifiLock?.acquire()
+    // Flutter 需要使用 platform channel 调用原生代码
+    print('⚠️ 唤醒锁功能需要在 Android 平台通过 platform channel 实现');
   }
 }
 
