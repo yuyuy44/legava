@@ -48,7 +48,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final book = await _bookDao.getByUrl(bookUrl);
+      final book = await _bookDao.getBook(bookUrl);
       if (book == null) {
         state = state.copyWith(isLoading: false, error: '书籍不存在');
         return;
@@ -96,18 +96,20 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
 
       // 删除旧书籍
       if (oldBook != null) {
-        _bookDao.delete(oldBook);
+        await _bookDao.deleteBook(book: oldBook);
       }
 
       // 插入新书籍
-      await _bookDao.insert(book);
+      await _bookDao.insertBook(book: book);
 
       // 更新 AudioPlay
       AudioPlayNotifier.instance.setBook(book, toc);
       AudioPlayNotifier.instance.setBookSource(source);
 
-      // 插入章节
-      await _bookChapterDao.insertAll(toc);
+      // 插入章节（使用批量插入）
+      for (final chapter in toc) {
+        await _bookChapterDao.insertChapter(chapter);
+      }
     } catch (e) {
       print('AudioPlay: 换源失败');
     }
@@ -118,7 +120,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
     try {
       final book = AudioPlayNotifier.instance.book;
       if (book != null) {
-        _bookDao.delete(book);
+        await _bookDao.deleteBook(book: book);
       }
     } catch (e) {
       print('AudioPlay: 从书架移除失败');
@@ -154,15 +156,18 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
 
       // 更新书籍
       if (oldBook.bookUrl == book.bookUrl) {
-        _bookDao.update(book);
+        await _bookDao.updateBook(book: book);
       } else {
-        // 调用 BookDao.replace（对应原项目 Line 74）
-        await _bookDao.replace(oldBook, book);
+        // 替换书籍（先删除旧的，再插入新的）
+        await _bookDao.deleteBook(book: oldBook);
+        await _bookDao.insertBook(book: book);
       }
 
       // 删除旧章节，插入新章节
       await _bookChapterDao.deleteByBook(book.bookUrl);
-      await _bookChapterDao.insertAll(cList);
+      for (final chapter in cList) {
+        await _bookChapterDao.insertChapter(chapter);
+      }
 
       // 更新 AudioPlay 的章节数量（对应原项目 Line 78-79）
       final audioNotifier = AudioPlayNotifier.instance;

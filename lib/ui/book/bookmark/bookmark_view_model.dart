@@ -56,7 +56,7 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
   /// 删除书签
   Future<void> deleteBookmark(Bookmark bookmark) async {
     try {
-      await _bookmarkDao.delete(bookmark);
+      await _bookmarkDao.deleteBookmark(bookmark: bookmark);
 
       // 从列表中移除
       state = state.copyWith(
@@ -73,7 +73,7 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
   /// 更新书签内容
   Future<void> updateBookmark(Bookmark bookmark) async {
     try {
-      await _bookmarkDao.update(bookmark);
+      await _bookmarkDao.updateBookmark(bookmark);
 
       // 更新列表中的书签
       final updatedList = state.bookmarkList.map((b) {

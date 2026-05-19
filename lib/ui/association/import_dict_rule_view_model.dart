@@ -222,7 +222,7 @@ class ImportDictRuleViewModel extends StateNotifier<ImportDictRuleState> {
     try {
       // 批量插入数据库（循环插入）
       for (final rule in selectedRules) {
-        await appDb.dictRuleDao.insert(rule);
+        await appDb.dictRuleDao.insertDictRule(dictRule: rule);
       }
 
       state = state.copyWith(error: null, successCount: selectedRules.length);

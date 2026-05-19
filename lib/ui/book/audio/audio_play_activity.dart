@@ -237,7 +237,7 @@ class AudioPlayActivity extends ConsumerWidget {
     if (confirmed == true) {
       final book = audioState.book;
       if (book != null) {
-        appDb.bookDao.delete(book);
+        await appDb.bookDao.deleteBook(book: book);
         if (context.mounted) {
           Navigator.pop(context); // 返回上一页
         }

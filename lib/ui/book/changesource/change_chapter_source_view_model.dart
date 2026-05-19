@@ -67,7 +67,7 @@ class ChangeChapterSourceViewModel
   /// 初始化章节信息（对应原项目 initData Line 18-26）
   Future<void> initChapter(String bookUrl, int chapterIndex) async {
     try {
-      final book = await bookDao.getByUrl(bookUrl);
+      final book = await bookDao.getBook(bookUrl);
       if (book == null) {
         state = state.copyWith(error: '书籍不存在');
         return;
@@ -209,7 +209,7 @@ class ChangeChapterSourceViewModel
       final updatedChapter = chapter.copyWith(
         url: newContent, // 这里 newContent 实际上是新的章节 URL
       );
-      bookChapterDao.update(updatedChapter);
+      await bookChapterDao.updateChapter(updatedChapter);
 
       // 2. 保存新的章节内容到缓存
       await BookHelp.saveContent(bookSource, book, updatedChapter, newContent);

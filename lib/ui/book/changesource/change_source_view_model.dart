@@ -58,7 +58,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final book = await bookDao.getByUrl(bookUrl);
+      final book = await bookDao.getBook(bookUrl);
       if (book == null) {
         state = state.copyWith(isLoading: false, error: '未找到书籍');
         print('ChangeSource: 未找到书籍 - bookUrl: $bookUrl');
@@ -148,10 +148,26 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       });
 
       // 3. 保存新书籍到数据库
-      await bookDao.insert(newBook);
+      await bookDao.insertBook(book: newBook);
 
-      // 4. 删除旧的 SearchBook 记录
-      await searchBookDao.deleteByBook(oldBook.bookUrl);
+      // 4. 删除旧的 SearchBook 记录（根据 bookUrl）
+      final oldSearchBook = SearchBook(
+        name: oldBook.name,
+        author: oldBook.author,
+        kind: '',
+        wordCount: '',
+        latestChapterTitle: '',
+        origin: oldBook.origin,
+        originName: '',
+        coverUrl: oldBook.coverUrl,
+        bookUrl: oldBook.bookUrl,
+        intro: '',
+        tocUrl: '',
+        time: DateTime.now().millisecondsSinceEpoch,
+        respondTime: 0,
+        variable: '{}',
+      );
+      await searchBookDao.deleteSearchBook(searchBook: oldSearchBook);
 
       // 5. 更新状态
       state = state.copyWith(book: newBook, isLoading: false);

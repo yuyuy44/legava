@@ -55,7 +55,7 @@ class CacheViewModel extends StateNotifier<CacheState> {
 
       if (state.selectedGroupId > 0) {
         // 按分组筛选
-        books = await _bookDao.getByGroup(state.selectedGroupId);
+        books = await _bookDao.getBooksByGroup(state.selectedGroupId);
       } else {
         // 加载所有书籍
         books = await _bookDao.getAll();

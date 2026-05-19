@@ -53,7 +53,7 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
   /// 删除书签
   Future<void> deleteBookmark(Bookmark bookmark) async {
     try {
-      await _bookmarkDao.delete(bookmark);
+      await _bookmarkDao.deleteBookmark(bookmark: bookmark);
 
       // 从列表中移除（使用 time 作为唯一标识）
       final newBookmarks = state.bookmarks
@@ -68,7 +68,7 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
   /// 更新书签（对应原项目 BookmarkDialog Line 58-66）
   Future<void> updateBookmark(Bookmark bookmark) async {
     try {
-      await _bookmarkDao.update(bookmark);
+      await _bookmarkDao.updateBookmark(bookmark);
 
       // 更新列表中的书签
       final newBookmarks = state.bookmarks.map((b) {

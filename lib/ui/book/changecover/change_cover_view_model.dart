@@ -202,7 +202,7 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
 
       if (matchedResult != null) {
         // 保存到数据库
-        await _searchBookDao.insert(matchedResult);
+        await _searchBookDao.insertSearchBook(searchBook: matchedResult);
 
         // 添加到结果列表
         newResults.add(matchedResult);

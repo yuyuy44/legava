@@ -73,7 +73,7 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
 
     try {
       // 1. 检查书籍是否已在书架
-      final existingBook = await appDb.bookDao.getByUrl(bookUrl);
+      final existingBook = await appDb.bookDao.getBook(bookUrl);
       if (existingBook != null) {
         throw Exception('${existingBook.name} 已在书架');
       }
@@ -118,7 +118,7 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
 
       // 3.3 在所有启用的书源中使用详情页正则匹配
       if (matchedBook == null) {
-        final sources = await appDb.bookSourceDao.hasBookUrlPattern;
+        final sources = await appDb.bookSourceDao.getHasBookUrlPattern();
         for (final sourcePart in sources) {
           try {
             final bs = await sourcePart.getBookSource();
@@ -182,7 +182,7 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
     try {
       // 转换为 SearchBook 并保存
       final searchBook = book.toSearchBook();
-      await appDb.searchBookDao.insert(searchBook);
+      await appDb.searchBookDao.insertSearchBook(searchBook: searchBook);
 
       if (!mounted) return;
 
