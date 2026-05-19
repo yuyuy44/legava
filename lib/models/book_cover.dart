@@ -169,7 +169,7 @@ class BookCover {
 
     // 使用 JsonExtensions.encodeCompact()
     await cacheDao.insert(
-      Cache(
+      cache: Cache(
         key: coverRuleConfigKey,
         value: JsonExtensions.encodeCompact(config),
         deadline: 0,

@@ -5,7 +5,7 @@ library;
 
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/bookmark.dart';
+import '../entities/bookmark.dart' as b;
 
 part 'bookmark_dao.g.dart';
 
@@ -18,7 +18,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   // ==================== 核心查询方法 ====================
 
   /// 获取所有书签（对应原项目 all）
-  Future<List<Bookmark>> getAll() async {
+  Future<List<b.Bookmark>> getAll() async {
     // 对应原项目 BookmarkDao.kt Line 11-16
     // select * from bookmarks order by bookName collate localized, bookAuthor collate localized, chapterIndex, chapterPos
     final rows =
@@ -33,10 +33,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据书名和作者获取书签列表（对应原项目 getByBook）
-  Future<List<Bookmark>> getByBook(
-    String bookName,
-    String bookAuthor,
-  ) async {
+  Future<List<b.Bookmark>> getByBook(String bookName, String bookAuthor) async {
     // 对应原项目 BookmarkDao.kt Line 36-41
     // select * from bookmarks where bookName = :bookName and bookAuthor = :bookAuthor order by chapterIndex
     final rows =
@@ -52,7 +49,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 搜索书签（普通查询版本）（对应原项目 search）
-  Future<List<Bookmark>> search(
+  Future<List<b.Bookmark>> search(
     String bookName,
     String bookAuthor,
     String key,
@@ -83,8 +80,8 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   /// - 批量插入：insertBookmark(bookmarks: [bookmark1, bookmark2])
   /// - 同时传入：insertBookmark(bookmark: b1, bookmarks: [b2, b3]) - 都执行
   Future<void> insertBookmark({
-    Bookmark? bookmark,
-    List<Bookmark>? bookmarks,
+    b.Bookmark? bookmark,
+    List<b.Bookmark>? bookmarks,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
@@ -110,7 +107,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 更新书签（对应原项目 update）
-  Future<int> updateBookmark(Bookmark bookmark) async {
+  Future<int> updateBookmark(b.Bookmark bookmark) async {
     // 对应原项目 BookmarkDao.kt Line 54-55
     // @Update
     return await (update(bookmarks)
@@ -125,8 +122,8 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   /// - 批量删除：deleteBookmark(bookmarks: [bookmark1, bookmark2])
   /// - 同时传入：deleteBookmark(bookmark: b1, bookmarks: [b2, b3]) - 都执行
   Future<void> deleteBookmark({
-    Bookmark? bookmark,
-    List<Bookmark>? bookmarks,
+    b.Bookmark? bookmark,
+    List<b.Bookmark>? bookmarks,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
@@ -153,7 +150,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   // ==================== 流式查询方法（使用 Drift watch()）====================
 
   /// 流式获取所有书签（对应原项目 flowAll）
-  Stream<List<Bookmark>> flowAll() {
+  Stream<List<b.Bookmark>> flowAll() {
     // 对应原项目 BookmarkDao.kt Line 18-19
     // select * from bookmarks order by bookName collate localized, bookAuthor collate localized, chapterIndex, chapterPos
     return (select(bookmarks)..orderBy([
@@ -167,7 +164,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式获取指定书籍的书签（对应原项目 flowByBook）
-  Stream<List<Bookmark>> flowByBook(String bookName, String bookAuthor) {
+  Stream<List<b.Bookmark>> flowByBook(String bookName, String bookAuthor) {
     // 对应原项目 BookmarkDao.kt Line 21-26
     // select * from bookmarks where bookName = :bookName and bookAuthor = :bookAuthor order by chapterIndex
     return (select(bookmarks)
@@ -181,7 +178,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式搜索书签（对应原项目 flowSearch）
-  Stream<List<Bookmark>> flowSearch(
+  Stream<List<b.Bookmark>> flowSearch(
     String bookName,
     String bookAuthor,
     String key,
@@ -205,8 +202,8 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   // ==================== 私有方法 ====================
 
   /// 将 Drift 行数据映射到 Bookmark 实体
-  Bookmark _mapToBookmark(dynamic row) {
-    return Bookmark(
+  b.Bookmark _mapToBookmark(dynamic row) {
+    return b.Bookmark(
       time: row.time as int,
       bookName: row.bookName as String,
       bookAuthor: row.bookAuthor as String,
@@ -219,7 +216,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 将 Bookmark 实体转换为 Drift Companion
-  BookmarksCompanion _bookmarkToCompanion(Bookmark bookmark) {
+  BookmarksCompanion _bookmarkToCompanion(b.Bookmark bookmark) {
     return BookmarksCompanion(
       time: Value(bookmark.time),
       bookName: Value(bookmark.bookName),

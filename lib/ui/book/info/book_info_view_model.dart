@@ -423,7 +423,10 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       }
 
       // 合并阅读进度
-      final dbBook = await _bookDao.getBookByNameAndAuthor(book.name, book.author);
+      final dbBook = await _bookDao.getBookByNameAndAuthor(
+        book.name,
+        book.author,
+      );
       if (dbBook != null) {
         book.durChapterIndex = dbBook.durChapterIndex;
         book.durChapterPos = dbBook.durChapterPos;

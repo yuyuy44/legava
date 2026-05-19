@@ -6,7 +6,7 @@ library;
 import 'dart:async';
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/txt_toc_rule.dart';
+import '../entities/txt_toc_rule.dart' as ttr;
 
 part 'txt_toc_rule_dao.g.dart';
 
@@ -19,7 +19,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
   // ==================== 查询方法 ====================
 
   /// 流式获取所有 TXT 目录规则（按 serialNumber 排序）（对应原项目 observeAll）
-  Stream<List<TxtTocRule>> observeAll() {
+  Stream<List<ttr.TxtTocRule>> observeAll() {
     // 对应原项目 TxtTocRuleDao.kt Line 10-11
     // select * from txtTocRules order by serialNumber
     return (select(txtTocRules)
@@ -29,7 +29,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取所有 TXT 目录规则（按 serialNumber 排序）（对应原项目 all）
-  Future<List<TxtTocRule>> getAll() async {
+  Future<List<ttr.TxtTocRule>> getAll() async {
     // 对应原项目 TxtTocRuleDao.kt Line 13-14
     // select * from txtTocRules order by serialNumber
     final rows = await (select(
@@ -39,7 +39,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取启用的 TXT 目录规则（按 serialNumber 排序）（对应原项目 enabled）
-  Future<List<TxtTocRule>> getEnabled() async {
+  Future<List<ttr.TxtTocRule>> getEnabled() async {
     // 对应原项目 TxtTocRuleDao.kt Line 16-17
     // select * from txtTocRules where enable = 1 order by serialNumber
     final rows =
@@ -51,7 +51,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取禁用的 TXT 目录规则（按 serialNumber 排序）（对应原项目 disabled）
-  Future<List<TxtTocRule>> getDisabled() async {
+  Future<List<ttr.TxtTocRule>> getDisabled() async {
     // 对应原项目 TxtTocRuleDao.kt Line 19-20
     // select * from txtTocRules where enable != 1 order by serialNumber
     final rows =
@@ -75,7 +75,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据 ID 获取 TXT 目录规则（对应原项目 get）
-  Future<TxtTocRule?> get(int id) async {
+  Future<ttr.TxtTocRule?> get(int id) async {
     // 对应原项目 TxtTocRuleDao.kt Line 25-26
     // select * from txtTocRules where id = :id
     final row = await (select(
@@ -130,8 +130,8 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
   /// - 批量插入：insertTxtTocRule(ruleList: [rule1, rule2])
   /// - 同时传入：insertTxtTocRule(rule: r1, ruleList: [r2, r3]) - 都执行
   Future<void> insertTxtTocRule({
-    TxtTocRule? rule,
-    List<TxtTocRule>? ruleList,
+    ttr.TxtTocRule? rule,
+    List<ttr.TxtTocRule>? ruleList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg + REPLACE）
     await transaction(() async {
@@ -158,8 +158,8 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
   /// - 批量更新：updateTxtTocRule(ruleList: [rule1, rule2])
   /// - 同时传入：updateTxtTocRule(rule: r1, ruleList: [r2, r3]) - 都执行
   Future<void> updateTxtTocRule({
-    TxtTocRule? rule,
-    List<TxtTocRule>? ruleList,
+    ttr.TxtTocRule? rule,
+    List<ttr.TxtTocRule>? ruleList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg + REPLACE）
     await transaction(() async {
@@ -182,8 +182,8 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
   /// - 批量删除：deleteTxtTocRule(ruleList: [rule1, rule2])
   /// - 同时传入：deleteTxtTocRule(rule: r1, ruleList: [r2, r3]) - 都执行
   Future<void> deleteTxtTocRule({
-    TxtTocRule? rule,
-    List<TxtTocRule>? ruleList,
+    ttr.TxtTocRule? rule,
+    List<ttr.TxtTocRule>? ruleList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
     await transaction(() async {
@@ -209,7 +209,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
   // ==================== 辅助方法 ====================
 
   /// 将 Drift 行数据映射到 TxtTocRule 实体
-  TxtTocRule _mapToTxtTocRule(dynamic row) {
+  ttr.TxtTocRule _mapToTxtTocRule(dynamic row) {
     // 安全提取字段值，避免使用 as 强制转换
     final id = row.id;
     final name = row.name;
@@ -218,7 +218,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
     final serialNumber = row.serialNumber;
     final enable = row.enable;
 
-    return TxtTocRule(
+    return ttr.TxtTocRule(
       id: id is int ? id : DateTime.now().millisecondsSinceEpoch,
       name: name is String ? name : '',
       rule: rule is String ? rule : '',
@@ -229,7 +229,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 将 TxtTocRule 实体转换为 Drift Companion
-  TxtTocRulesCompanion _txtTocRuleToCompanion(TxtTocRule rule) {
+  TxtTocRulesCompanion _txtTocRuleToCompanion(ttr.TxtTocRule rule) {
     return TxtTocRulesCompanion(
       id: Value(rule.id),
       name: Value(rule.name),

@@ -183,7 +183,9 @@ class AnalyzeUrl {
     _initSync();
 
     // 初始化 domain（对应原项目 Line 134: domain = NetworkUtils.getSubDomain(...))
-    domain = _getSubDomain(source is BookSource ? (source as BookSource).bookSourceUrl : url);
+    domain = _getSubDomain(
+      source is BookSource ? (source as BookSource).bookSourceUrl : url,
+    );
 
     // 执行异步初始化（立即开始，不等待完成）
     // 这样在访问 url、method、body 等属性时，初始化已经完成

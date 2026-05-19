@@ -108,7 +108,7 @@ class SearchViewModel extends StateNotifier<SearchState> {
   /// 加载搜索历史（对应原项目 saveSearchKey/clearHistory）
   Future<void> _loadSearchHistory() async {
     try {
-      final keywords = await _searchKeywordDao.flowByUsage();
+      final keywords = _searchKeywordDao.flowByUsage();
       state = state.copyWith(searchHistory: keywords);
     } catch (e) {
       print('Search: 加载搜索历史失败');
@@ -177,10 +177,14 @@ class SearchViewModel extends StateNotifier<SearchState> {
         // 更新使用次数和时间
         existingKeyword.usage += 1;
         existingKeyword.lastUseTime = DateTime.now().millisecondsSinceEpoch;
-        await _searchKeywordDao.insertKeyword(keyword: existingKeyword); // 使用 insert 代替 update
+        await _searchKeywordDao.insertKeyword(
+          keyword: existingKeyword,
+        ); // 使用 insert 代替 update
       } else {
         // 插入新关键字
-        await _searchKeywordDao.insertKeyword(keyword: SearchKeyword(word: key, usage: 1));
+        await _searchKeywordDao.insertKeyword(
+          keyword: SearchKeyword(word: key, usage: 1),
+        );
       }
 
       // 重新加载搜索历史

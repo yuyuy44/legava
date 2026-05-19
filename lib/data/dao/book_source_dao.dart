@@ -335,7 +335,11 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 支持单个和批量操作：
   /// - 单个启用：enableExplore(bookSourceUrl: url, enable: true)
   /// - 批量启用：enableExplore(enable: true, bookSourcesList: [s1, s2])
-  Future<void> enableExplore({String? bookSourceUrl, required bool enable, List<bs.BookSource>? bookSourcesList}) async {
+  Future<void> enableExplore({
+    String? bookSourceUrl,
+    required bool enable,
+    List<bs.BookSource>? bookSourcesList,
+  }) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
       // 单个操作
@@ -351,9 +355,11 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       if (bookSourcesList != null && bookSourcesList.isNotEmpty) {
         // 对应原项目 BookSourceDao.kt Line 302-307
         for (final bs in bookSourcesList) {
-          await (update(bookSources)
-                ..where((tbl) => tbl.bookSourceUrl.equals(bs.bookSourceUrl)))
-              .write(BookSourcesCompanion(enabledExplore: Value(enable ? 1 : 0)));
+          await (update(
+            bookSources,
+          )..where((tbl) => tbl.bookSourceUrl.equals(bs.bookSourceUrl))).write(
+            BookSourcesCompanion(enabledExplore: Value(enable ? 1 : 0)),
+          );
         }
       }
     });

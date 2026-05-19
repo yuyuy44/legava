@@ -103,7 +103,9 @@ class SourceHelp {
     // 插入允许的书源
     if (allowedSources.isNotEmpty) {
       // 对应原项目: appDb.bookSourceDao.insert(*sources)
-      await appDb.bookSourceDao.insertBookSource(bookSourcesList: allowedSources);
+      await appDb.bookSourceDao.insertBookSource(
+        bookSourcesList: allowedSources,
+      );
 
       // 异步调整排序序号
       adjustSortNumber();
@@ -172,7 +174,7 @@ class SourceHelp {
   /// 内部方法：删除书源
   static Future<void> _deleteBookSourceInternal(String key) async {
     // 删除书源（使用 deleteByUrl）
-    await appDb.bookSourceDao.deleteBookSource(url: key);
+    await appDb.bookSourceDao.deleteByUrl(key: key);
 
     // 删除缓存变量
     await appDb.cacheDao.deleteSourceVariables(key);
@@ -228,7 +230,7 @@ class SourceHelp {
     required bool enable,
   }) async {
     if (isBookSource) {
-      await appDb.bookSourceDao.enableBookSource(bookSourceUrl: key, enable: enable);
+      await appDb.bookSourceDao.enable(bookSourceUrl: key, enable: enable);
     } else {
       // 使用 RssSourceDao 的统一启用方法
       await appDb.rssSourceDao.enableRssSource(sourceUrl: key, enable: enable);
@@ -258,7 +260,7 @@ class SourceHelp {
         }
 
         // 批量更新排序（对应原项目: appDb.bookSourceDao.upOrder(sources)）
-        await appDb.bookSourceDao.upOrderBookSource(bookSourcesList: sources);
+        await appDb.bookSourceDao.upOrder(bookSourcesList: sources);
       }
     } catch (e) {
       // 调整失败，静默处理

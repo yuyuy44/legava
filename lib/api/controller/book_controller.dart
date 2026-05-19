@@ -162,7 +162,7 @@ class BookController {
 
       // 删除旧目录并插入新目录（对应原项目 Line 178-180）
       await appDb.bookChapterDao.deleteByBook(book.bookUrl);
-      await appDb.bookChapterDao.insertBatch(toc);
+      await appDb.bookChapterDao.insertChapter(chaptersList: toc);
 
       // 更新书籍的目录URL
       if (!book.isLocal && toc.isNotEmpty) {

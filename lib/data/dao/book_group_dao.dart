@@ -5,7 +5,7 @@ library;
 
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/book_group.dart';
+import '../entities/book_group.dart' as bg;
 
 part 'book_group_dao.g.dart';
 
@@ -18,7 +18,7 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   // ==================== 查询方法 ====================
 
   /// 根据 ID 获取分组（对应原项目 getByID）
-  Future<BookGroup?> getByID(int id) async {
+  Future<bg.BookGroup?> getByID(int id) async {
     // 对应原项目 BookGroupDao.kt Line 17-18
     // select * from book_groups where groupId = :id
     final row = await (select(
@@ -28,7 +28,7 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据名称获取分组（对应原项目 getByName）
-  Future<BookGroup?> getByName(String groupName) async {
+  Future<bg.BookGroup?> getByName(String groupName) async {
     // 对应原项目 BookGroupDao.kt Line 20-21
     // select * from book_groups where groupName = :groupName
     final row = await (select(
@@ -38,7 +38,7 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式获取所有分组（对应原项目 flowAll）
-  Stream<List<BookGroup>> flowAll() {
+  Stream<List<bg.BookGroup>> flowAll() {
     // 对应原项目 BookGroupDao.kt Line 23-24
     // SELECT * FROM book_groups ORDER BY `order`
     return (select(bookGroups)..orderBy([(t) => OrderingTerm.asc(t.order)]))
@@ -47,7 +47,7 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 流式获取可选分组（对应原项目 flowSelect）
-  Stream<List<BookGroup>> flowSelect() {
+  Stream<List<bg.BookGroup>> flowSelect() {
     // 对应原项目 BookGroupDao.kt Line 58-59
     // SELECT * FROM book_groups where groupId >= 0 ORDER BY `order`
     return (select(bookGroups)
@@ -58,7 +58,7 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取所有分组（对应原项目 all）
-  Future<List<BookGroup>> getAll() async {
+  Future<List<bg.BookGroup>> getAll() async {
     // 对应原项目 BookGroupDao.kt Line 67-68
     // SELECT * FROM book_groups ORDER BY `order`
     final rows = await (select(
@@ -71,7 +71,7 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 这是一个复杂的查询，涉及多个条件判断和子查询
   /// 对应原项目 BookGroupDao.kt Line 26-56: `val show: LiveData<List<BookGroup>>`
-  Stream<List<BookGroup>> flowShow() {
+  Stream<List<bg.BookGroup>> flowShow() {
     // 由于查询非常复杂，使用 customSelect 实现
     return customSelect(
       '''
@@ -192,8 +192,8 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   /// - 批量插入：insertBookGroup(bookGroupList: [group1, group2])
   /// - 同时传入：insertBookGroup(bookGroup: g1, bookGroupList: [g2, g3]) - 都执行
   Future<void> insertBookGroup({
-    BookGroup? bookGroup,
-    List<BookGroup>? bookGroupList,
+    bg.BookGroup? bookGroup,
+    List<bg.BookGroup>? bookGroupList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg）
     await transaction(() async {
@@ -222,8 +222,8 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   /// - 批量更新：updateBookGroup(bookGroupList: [group1, group2])
   /// - 同时传入：updateBookGroup(bookGroup: g1, bookGroupList: [g2, g3]) - 都执行
   Future<void> updateBookGroup({
-    BookGroup? bookGroup,
-    List<BookGroup>? bookGroupList,
+    bg.BookGroup? bookGroup,
+    List<bg.BookGroup>? bookGroupList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
@@ -250,8 +250,8 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   /// - 批量删除：deleteBookGroup(bookGroupList: [group1, group2])
   /// - 同时传入：deleteBookGroup(bookGroup: g1, bookGroupList: [g2, g3]) - 都执行
   Future<void> deleteBookGroup({
-    BookGroup? bookGroup,
-    List<BookGroup>? bookGroupList,
+    bg.BookGroup? bookGroup,
+    List<bg.BookGroup>? bookGroupList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
     await transaction(() async {
@@ -298,8 +298,8 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   // ==================== 数据映射方法 ====================
 
   /// 将 Drift 行数据映射到 BookGroup 实体
-  BookGroup _mapToBookGroup(dynamic row) {
-    return BookGroup(
+  bg.BookGroup _mapToBookGroup(dynamic row) {
+    return bg.BookGroup(
       groupId: row.groupId as int,
       groupName: row.groupName as String,
       cover: row.cover as String?,
@@ -311,7 +311,7 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 将 BookGroup 实体转换为 Drift Companion
-  BookGroupsCompanion _bookGroupToCompanion(BookGroup bookGroup) {
+  BookGroupsCompanion _bookGroupToCompanion(bg.BookGroup bookGroup) {
     return BookGroupsCompanion(
       groupId: Value(bookGroup.groupId),
       groupName: Value(bookGroup.groupName),

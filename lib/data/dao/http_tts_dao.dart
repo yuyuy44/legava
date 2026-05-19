@@ -5,7 +5,7 @@ library;
 
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/http_tts.dart';
+import '../entities/http_tts.dart' as ht;
 
 part 'http_tts_dao.g.dart';
 
@@ -17,7 +17,7 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
   // ==================== 查询方法 ====================
 
   /// 获取所有 HTTP TTS（对应原项目 all）
-  Future<List<HttpTTS>> getAll() async {
+  Future<List<ht.HttpTTS>> getAll() async {
     // 对应原项目 HttpTTSDao.kt Line 10-11
     // select * from httpTTS order by name
     final rows = await (select(
@@ -27,7 +27,7 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
   }
 
   /// 流式获取所有 HTTP TTS（对应原项目 flowAll）
-  Stream<List<HttpTTS>> flowAll() {
+  Stream<List<ht.HttpTTS>> flowAll() {
     // 对应原项目 HttpTTSDao.kt Line 13-14
     // select * from httpTTS order by name
     return (select(httpTTS)..orderBy([(t) => OrderingTerm.asc(t.name)]))
@@ -48,7 +48,7 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
   }
 
   /// 根据 ID 获取 HTTP TTS（对应原项目 get）
-  Future<HttpTTS?> get(int id) async {
+  Future<ht.HttpTTS?> get(int id) async {
     // 对应原项目 HttpTTSDao.kt Line 19-20
     // select * from httpTTS where id = :id
     final row = await (select(
@@ -87,8 +87,8 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
   /// - 批量插入：insertHttpTTS(ttsList: [tts1, tts2])
   /// - 同时传入：insertHttpTTS(tts: t1, ttsList: [t2, t3]) - 都执行
   Future<void> insertHttpTTS({
-    HttpTTS? tts,
-    List<HttpTTS>? ttsList,
+    ht.HttpTTS? tts,
+    List<ht.HttpTTS>? ttsList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg）
     await transaction(() async {
@@ -115,8 +115,8 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
   /// - 批量删除：deleteHttpTTS(ttsList: [tts1, tts2])
   /// - 同时传入：deleteHttpTTS(tts: t1, ttsList: [t2, t3]) - 都执行
   Future<void> deleteHttpTTS({
-    HttpTTS? tts,
-    List<HttpTTS>? ttsList,
+    ht.HttpTTS? tts,
+    List<ht.HttpTTS>? ttsList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
     await transaction(() async {
@@ -139,8 +139,8 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
   /// - 批量更新：updateHttpTTS(ttsList: [tts1, tts2])
   /// - 同时传入：updateHttpTTS(tts: t1, ttsList: [t2, t3]) - 都执行
   Future<void> updateHttpTTS({
-    HttpTTS? tts,
-    List<HttpTTS>? ttsList,
+    ht.HttpTTS? tts,
+    List<ht.HttpTTS>? ttsList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
@@ -172,7 +172,7 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
   // ==================== 数据映射方法 ====================
 
   /// 将 Drift 行数据映射到 HttpTTS 实体
-  HttpTTS _mapToHttpTTS(dynamic row) {
+  ht.HttpTTS _mapToHttpTTS(dynamic row) {
     // 安全提取字段值，避免使用 as 强制转换
     final id = row.id;
     final name = row.name;
@@ -187,7 +187,7 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
     final loginCheckJs = row.loginCheckJs;
     final lastUpdateTime = row.lastUpdateTime;
 
-    return HttpTTS(
+    return ht.HttpTTS(
       id: id is int ? id : 0,
       name: name is String ? name : '',
       url: url is String ? url : '',
@@ -206,7 +206,7 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
   }
 
   /// 将 HttpTTS 实体转换为 Drift Companion
-  HttpTTSCompanion _httpTTSToCompanion(HttpTTS httpTTS) {
+  HttpTTSCompanion _httpTTSToCompanion(ht.HttpTTS httpTTS) {
     return HttpTTSCompanion(
       id: Value(httpTTS.id),
       name: Value(httpTTS.name),

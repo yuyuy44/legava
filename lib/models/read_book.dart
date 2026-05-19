@@ -1385,7 +1385,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         await _chapterDao.deleteByBook(oldBook.bookUrl);
 
         // 7.4 插入新的章节列表（对应原项目 Line 882）
-        await _chapterDao.insertBatch(newChapterList);
+        await _chapterDao.insertChapter(chaptersList: newChapterList);
 
         // 7.5 更新状态中的章节列表（对应原项目 onChapterListUpdated）
         state = state.copyWith(chapterList: newChapterList);
