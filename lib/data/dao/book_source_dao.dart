@@ -295,6 +295,27 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
+  /// 批量删除书源（对应原项目 delete(bookSources: List<BookSourcePart>)）
+  ///
+  /// 对应原项目 BookSourceDao.kt Line 270-275:
+  /// @Transaction
+  /// fun delete(bookSources: List<BookSourcePart>) {
+  ///     for (bs in bookSources) {
+  ///         delete(bs.bookSourceUrl)
+  ///     }
+  /// }
+  Future<void> deleteBookSources(List<BookSourcePart> sources) async {
+    // 使用 transaction 确保原子性（对应原项目 @Transaction）
+    await transaction(() async {
+      for (final source in sources) {
+        // 对应原项目 Line 273: delete(bs.bookSourceUrl)
+        await (delete(
+          bookSources,
+        )..where((tbl) => tbl.bookSourceUrl.equals(source.bookSourceUrl))).go();
+      }
+    });
+  }
+
   // ==================== 更新方法 ====================
 
   /// 启用/禁用书源（对应原项目 enable）

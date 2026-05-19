@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/data/entities/book_source_part.dart';
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 
 /// 书源排序方式（对应原项目 BookSourceSort）
 enum BookSourceSort {
@@ -114,7 +115,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       for (int i = 0; i < sources.length; i++) {
         final source = sources[i];
         final newOrder = minOrder - i - 1;
-        await _bookSourceDao.upOrderBookSource(
+        await _bookSourceDao.upOrder(
           bookSourceUrl: source.bookSourceUrl,
           customOrder: newOrder,
         );
@@ -137,7 +138,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       for (int i = 0; i < sources.length; i++) {
         final source = sources[i];
         final newOrder = maxOrder + i + 1;
-        await _bookSourceDao.upOrderBookSource(
+        await _bookSourceDao.upOrder(
           bookSourceUrl: source.bookSourceUrl,
           customOrder: newOrder,
         );
@@ -146,22 +147,20 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       // 重新加载列表
       await _loadSources();
     } catch (e) {
-      print('BookSourceManage: 置底书源失败');
+      AppLog().put('BookSourceManage: 置底书源失败', error: e);
     }
   }
 
   /// 删除书源（对应原项目 del）
   Future<void> deleteSources(List<BookSourcePart> sources) async {
     try {
-      // 使用 DAO 的批量删除方法（循环删除）
-      for (final source in sources) {
-        await _bookSourceDao.deleteBookSource(url: source.bookSourceUrl);
-      }
+      // 使用 DAO 的批量删除方法（对应原项目 BookSourceDao.delete）
+      await _bookSourceDao.deleteBookSources(sources);
 
       // 重新加载列表
       await _loadSources();
     } catch (e) {
-      print('BookSourceManage: 删除书源失败');
+      AppLog().put('BookSourceManage: 删除书源失败', error: e);
     }
   }
 
@@ -180,7 +179,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
     try {
       // 使用 DAO 的批量启用方法（循环启用）
       for (final source in sources) {
-        await _bookSourceDao.enableBookSource(
+        await _bookSourceDao.enable(
           bookSourceUrl: source.bookSourceUrl,
           enable: enable,
         );
@@ -211,7 +210,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
     try {
       // 使用 DAO 的批量启用发现方法（循环调用）
       for (final source in sources) {
-        await _bookSourceDao.enableExploreBookSource(
+        await _bookSourceDao.enableExplore(
           bookSourceUrl: source.bookSourceUrl,
           enable: enable,
         );
@@ -241,7 +240,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
           newGroup = '$existingGroup,$groups';
         }
 
-        await _bookSourceDao.upGroupBookSource(
+        await _bookSourceDao.upGroup(
           bookSourceUrl: source.bookSourceUrl,
           bookSourceGroup: newGroup,
         );
@@ -272,7 +271,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
             .toList();
         final newGroup = groupList.join(',');
 
-        await _bookSourceDao.upGroupBookSource(
+        await _bookSourceDao.upGroup(
           bookSourceUrl: source.bookSourceUrl,
           bookSourceGroup: newGroup.isEmpty ? null : newGroup,
         );
@@ -358,7 +357,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
           newGroup = '$existingGroup,$groupName';
         }
 
-        await _bookSourceDao.upGroupBookSource(
+        await _bookSourceDao.upGroup(
           bookSourceUrl: source.bookSourceUrl,
           bookSourceGroup: newGroup,
         );
@@ -389,7 +388,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
             .toList();
         final newGroup = groupList.join(',');
 
-        await _bookSourceDao.upGroupBookSource(
+        await _bookSourceDao.upGroup(
           bookSourceUrl: source.bookSourceUrl,
           bookSourceGroup: newGroup.isEmpty ? null : newGroup,
         );
@@ -420,7 +419,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
         // 替换分组名
         final newGroup = existingGroup.replaceAll(oldGroupName, newGroupName);
 
-        await _bookSourceDao.upGroupBookSource(
+        await _bookSourceDao.upGroup(
           bookSourceUrl: source.bookSourceUrl,
           bookSourceGroup: newGroup,
         );
