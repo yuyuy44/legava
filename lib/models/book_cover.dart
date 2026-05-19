@@ -126,7 +126,7 @@ class BookCover {
   static Future<void> _loadConfig() async {
     final cacheDao = appDb.cacheDao;
     // 从缓存加载配置
-    final configStr = await cacheDao.getUnexpired(coverRuleConfigKey);
+    final configStr = await cacheDao.get(coverRuleConfigKey);
 
     if (configStr != null && configStr.isNotEmpty) {
       try {

@@ -44,33 +44,33 @@ class CheckSource {
     final cacheDao = appDb.cacheDao;
 
     // 加载超时时间
-    final timeoutValue = await cacheDao.getUnexpired('checkSourceTimeout');
+    final timeoutValue = await cacheDao.get('checkSourceTimeout');
     if (timeoutValue != null) {
       timeout = int.tryParse(timeoutValue) ?? 180000;
     }
 
     // 加载校验项目配置
-    final searchValue = await cacheDao.getUnexpired('checkSearch');
+    final searchValue = await cacheDao.get('checkSearch');
     if (searchValue != null) {
       checkSearch = searchValue.toLowerCase() == 'true';
     }
 
-    final discoveryValue = await cacheDao.getUnexpired('checkDiscovery');
+    final discoveryValue = await cacheDao.get('checkDiscovery');
     if (discoveryValue != null) {
       checkDiscovery = discoveryValue.toLowerCase() == 'true';
     }
 
-    final infoValue = await cacheDao.getUnexpired('checkInfo');
+    final infoValue = await cacheDao.get('checkInfo');
     if (infoValue != null) {
       checkInfo = infoValue.toLowerCase() == 'true';
     }
 
-    final categoryValue = await cacheDao.getUnexpired('checkCategory');
+    final categoryValue = await cacheDao.get('checkCategory');
     if (categoryValue != null) {
       checkCategory = categoryValue.toLowerCase() == 'true';
     }
 
-    final contentValue = await cacheDao.getUnexpired('checkContent');
+    final contentValue = await cacheDao.get('checkContent');
     if (contentValue != null) {
       checkContent = contentValue.toLowerCase() == 'true';
     }

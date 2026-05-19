@@ -338,10 +338,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         print('  - 书源URL: ${bookSource.bookSourceUrl}');
 
         // 1. 获取或创建缓存任务（对应原项目 CacheBook 初始化）
-        await _cacheBookNotifier.getOrCreate(
-          bookSource,
-          book,
-        );
+        await _cacheBookNotifier.getOrCreate(bookSource, book);
 
         // 2. 下载章节
         final content = await _cacheBookNotifier.download(
@@ -1100,10 +1097,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
       try {
         // 调用 CacheBook 下载（对应原项目 downloadIndex）
-        await _cacheBookNotifier.download(
-          book.bookUrl,
-          chapter,
-        );
+        await _cacheBookNotifier.download(book.bookUrl, chapter);
 
         // 标记为已下载
         _downloadedChapters.add(index);
