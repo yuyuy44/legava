@@ -3,10 +3,14 @@
 /// 包含：
 /// 1. 33个手动迁移（version 10 → 43）
 /// 2. 2个自动迁移逻辑（54→55, 64→65）
+library;
+
+import '../constants/app_log.dart'; // AppLog
+import 'app_database_schema.dart'; // AppDatabase
 class DatabaseMigrations {
   /// 执行单个版本迁移
   static Future<void> migrate(
-    Database db,
+    AppDatabase db,
     int fromVersion,
     int toVersion,
   ) async {
@@ -165,9 +169,9 @@ class DatabaseMigrations {
   // ==================== 手动迁移实现（10 → 43）====================
 
   /// Migration 10 → 11: 重建 txtTocRules 表
-  static Future<void> _migration_10_11(Database db) async {
-    await db.execute('DROP TABLE IF EXISTS txtTocRules');
-    await db.execute('''
+  static Future<void> _migration_10_11(AppDatabase db) async {
+    await db.customStatement('DROP TABLE IF EXISTS txtTocRules');
+    await db.customStatement('''
       CREATE TABLE txtTocRules (
         id INTEGER NOT NULL,
         name TEXT NOT NULL,
@@ -180,20 +184,20 @@ class DatabaseMigrations {
   }
 
   /// Migration 11 → 12: rssSources 添加 style 字段
-  static Future<void> _migration_11_12(Database db) async {
-    await db.execute('ALTER TABLE rssSources ADD COLUMN style TEXT');
+  static Future<void> _migration_11_12(AppDatabase db) async {
+    await db.customStatement('ALTER TABLE rssSources ADD COLUMN style TEXT');
   }
 
   /// Migration 12 → 13: rssSources 添加 articleStyle 字段
-  static Future<void> _migration_12_13(Database db) async {
-    await db.execute(
+  static Future<void> _migration_12_13(AppDatabase db) async {
+    await db.customStatement(
       'ALTER TABLE rssSources ADD COLUMN articleStyle INTEGER NOT NULL DEFAULT 0',
     );
   }
 
   /// Migration 13 → 14: 重建 books 表（添加多个字段）
-  static Future<void> _migration_13_14(Database db) async {
-    await db.execute('''
+  static Future<void> _migration_13_14(AppDatabase db) async {
+    await db.customStatement('''
       CREATE TABLE books_new (
         bookUrl TEXT NOT NULL,
         tocUrl TEXT NOT NULL,
@@ -228,24 +232,24 @@ class DatabaseMigrations {
         PRIMARY KEY (bookUrl)
       )
     ''');
-    await db.execute('INSERT INTO books_new SELECT * FROM books');
-    await db.execute('DROP TABLE books');
-    await db.execute('ALTER TABLE books_new RENAME TO books');
-    await db.execute(
+    await db.customStatement('INSERT INTO books_new SELECT * FROM books');
+    await db.customStatement('DROP TABLE books');
+    await db.customStatement('ALTER TABLE books_new RENAME TO books');
+    await db.customStatement(
       'CREATE UNIQUE INDEX IF NOT EXISTS index_books_name_author ON books (name, author)',
     );
   }
 
   /// Migration 14 → 15: bookmarks 添加 bookAuthor 字段
-  static Future<void> _migration_14_15(Database db) async {
-    await db.execute(
+  static Future<void> _migration_14_15(AppDatabase db) async {
+    await db.customStatement(
       'ALTER TABLE bookmarks ADD COLUMN bookAuthor TEXT NOT NULL DEFAULT \'\'',
     );
   }
 
   /// Migration 15 → 17: 创建 readRecord 表
-  static Future<void> _migration_15_17(Database db) async {
-    await db.execute('''
+  static Future<void> _migration_15_17(AppDatabase db) async {
+    await db.customStatement('''
       CREATE TABLE IF NOT EXISTS readRecord (
         bookName TEXT NOT NULL,
         readTime INTEGER NOT NULL,
@@ -255,8 +259,8 @@ class DatabaseMigrations {
   }
 
   /// Migration 17 → 18: 创建 httpTTS 表
-  static Future<void> _migration_17_18(Database db) async {
-    await db.execute('''
+  static Future<void> _migration_17_18(AppDatabase db) async {
+    await db.customStatement('''
       CREATE TABLE IF NOT EXISTS httpTTS (
         id INTEGER NOT NULL,
         name TEXT NOT NULL,
@@ -267,12 +271,12 @@ class DatabaseMigrations {
   }
 
   /// Migration 18 → 19: 重建 readRecord 表（添加 androidId）
-  static Future<void> _migration_18_19(Database db) async {
+  static Future<void> _migration_18_19(AppDatabase db) async {
     // Flutter 优化实现：使用空字符串作为 androidId
     // 原项目使用 Android 系统的 Settings.Secure.ANDROID_ID
     const androidId = '';
 
-    await db.execute('''
+    await db.customStatement('''
       CREATE TABLE IF NOT EXISTS readRecordNew (
         androidId TEXT NOT NULL,
         bookName TEXT NOT NULL,
@@ -280,30 +284,30 @@ class DatabaseMigrations {
         PRIMARY KEY (androidId, bookName)
       )
     ''');
-    await db.execute(
+    await db.customStatement(
       "INSERT INTO readRecordNew(androidId, bookName, readTime) SELECT '$androidId' as androidId, bookName, readTime FROM readRecord",
     );
-    await db.execute('DROP TABLE readRecord');
-    await db.execute('ALTER TABLE readRecordNew RENAME TO readRecord');
+    await db.customStatement('DROP TABLE readRecord');
+    await db.customStatement('ALTER TABLE readRecordNew RENAME TO readRecord');
   }
 
   /// Migration 19 → 20: bookSources 添加 bookSourceComment 字段
-  static Future<void> _migration_19_20(Database db) async {
-    await db.execute(
+  static Future<void> _migration_19_20(AppDatabase db) async {
+    await db.customStatement(
       'ALTER TABLE bookSources ADD COLUMN bookSourceComment TEXT',
     );
   }
 
   /// Migration 20 → 21: bookGroups 添加 show 字段
-  static Future<void> _migration_20_21(Database db) async {
-    await db.execute(
+  static Future<void> _migration_20_21(AppDatabase db) async {
+    await db.customStatement(
       'ALTER TABLE bookGroups ADD COLUMN show INTEGER NOT NULL DEFAULT 1',
     );
   }
 
   /// Migration 21 → 22: 重建 books 表（添加 readConfig 字段）
-  static Future<void> _migration_21_22(Database db) async {
-    await db.execute('''
+  static Future<void> _migration_21_22(AppDatabase db) async {
+    await db.customStatement('''
       CREATE TABLE books_new (
         bookUrl TEXT NOT NULL,
         tocUrl TEXT NOT NULL,
@@ -338,7 +342,7 @@ class DatabaseMigrations {
         PRIMARY KEY (bookUrl)
       )
     ''');
-    await db.execute('''
+    await db.customStatement('''
       INSERT INTO books_new SELECT 
         bookUrl, tocUrl, origin, originName, name, author, kind, customTag, coverUrl,
         customCoverUrl, intro, customIntro, charset, type, `group`, latestChapterTitle, latestChapterTime, lastCheckTime,
@@ -346,23 +350,23 @@ class DatabaseMigrations {
         `order`, originOrder, variable, NULL
       FROM books
     ''');
-    await db.execute('DROP TABLE books');
-    await db.execute('ALTER TABLE books_new RENAME TO books');
-    await db.execute(
+    await db.customStatement('DROP TABLE books');
+    await db.customStatement('ALTER TABLE books_new RENAME TO books');
+    await db.customStatement(
       'CREATE UNIQUE INDEX IF NOT EXISTS index_books_name_author ON books (name, author)',
     );
   }
 
   /// Migration 22 → 23: chapters 添加 baseUrl 字段
-  static Future<void> _migration_22_23(Database db) async {
-    await db.execute(
+  static Future<void> _migration_22_23(AppDatabase db) async {
+    await db.customStatement(
       'ALTER TABLE chapters ADD COLUMN baseUrl TEXT NOT NULL DEFAULT \'\'',
     );
   }
 
   /// Migration 23 → 24: 创建 caches 表
-  static Future<void> _migration_23_24(Database db) async {
-    await db.execute('''
+  static Future<void> _migration_23_24(AppDatabase db) async {
+    await db.customStatement('''
       CREATE TABLE IF NOT EXISTS caches (
         key TEXT NOT NULL,
         value TEXT,
@@ -370,14 +374,14 @@ class DatabaseMigrations {
         PRIMARY KEY (key)
       )
     ''');
-    await db.execute(
+    await db.customStatement(
       'CREATE UNIQUE INDEX IF NOT EXISTS index_caches_key ON caches (key)',
     );
   }
 
   /// Migration 24 → 25: 创建 sourceSubs 表
-  static Future<void> _migration_24_25(Database db) async {
-    await db.execute('''
+  static Future<void> _migration_24_25(AppDatabase db) async {
+    await db.customStatement('''
       CREATE TABLE IF NOT EXISTS sourceSubs (
         id INTEGER NOT NULL,
         name TEXT NOT NULL,
@@ -390,8 +394,8 @@ class DatabaseMigrations {
   }
 
   /// Migration 25 → 26: 重命名 sourceSubs 为 ruleSubs
-  static Future<void> _migration_25_26(Database db) async {
-    await db.execute('''
+  static Future<void> _migration_25_26(AppDatabase db) async {
+    await db.customStatement('''
       CREATE TABLE IF NOT EXISTS ruleSubs (
         id INTEGER NOT NULL,
         name TEXT NOT NULL,
@@ -403,17 +407,17 @@ class DatabaseMigrations {
         PRIMARY KEY (id)
       )
     ''');
-    await db.execute('INSERT INTO ruleSubs SELECT *, 0, 0 FROM sourceSubs');
-    await db.execute('DROP TABLE sourceSubs');
+    await db.customStatement('INSERT INTO ruleSubs SELECT *, 0, 0 FROM sourceSubs');
+    await db.customStatement('DROP TABLE sourceSubs');
   }
 
   /// Migration 26 → 27: rssSources 添加 singleUrl，重建 bookmarks 表
-  static Future<void> _migration_26_27(Database db) async {
-    await db.execute(
+  static Future<void> _migration_26_27(AppDatabase db) async {
+    await db.customStatement(
       'ALTER TABLE rssSources ADD COLUMN singleUrl INTEGER NOT NULL DEFAULT 0',
     );
 
-    await db.execute('''
+    await db.customStatement('''
       CREATE TABLE IF NOT EXISTS bookmarks1 (
         time INTEGER NOT NULL,
         bookUrl TEXT NOT NULL,
@@ -427,35 +431,35 @@ class DatabaseMigrations {
         PRIMARY KEY (time)
       )
     ''');
-    await db.execute('''
+    await db.customStatement('''
       INSERT INTO bookmarks1 
       SELECT time, bookUrl, bookName, bookAuthor, chapterIndex, pageIndex, chapterName, '', content 
       FROM bookmarks
     ''');
-    await db.execute('DROP TABLE bookmarks');
-    await db.execute('ALTER TABLE bookmarks1 RENAME TO bookmarks');
-    await db.execute(
+    await db.customStatement('DROP TABLE bookmarks');
+    await db.customStatement('ALTER TABLE bookmarks1 RENAME TO bookmarks');
+    await db.customStatement(
       'CREATE UNIQUE INDEX IF NOT EXISTS index_bookmarks_time ON bookmarks (time)',
     );
   }
 
   /// Migration 27 → 28: rssArticles 和 rssStars 添加 variable 字段
-  static Future<void> _migration_27_28(Database db) async {
-    await db.execute('ALTER TABLE rssArticles ADD COLUMN variable TEXT');
-    await db.execute('ALTER TABLE rssStars ADD COLUMN variable TEXT');
+  static Future<void> _migration_27_28(AppDatabase db) async {
+    await db.customStatement('ALTER TABLE rssArticles ADD COLUMN variable TEXT');
+    await db.customStatement('ALTER TABLE rssStars ADD COLUMN variable TEXT');
   }
 
   /// Migration 28 → 29: rssSources 添加 sourceComment 字段
-  static Future<void> _migration_28_29(Database db) async {
-    await db.execute('ALTER TABLE rssSources ADD COLUMN sourceComment TEXT');
+  static Future<void> _migration_28_29(AppDatabase db) async {
+    await db.customStatement('ALTER TABLE rssSources ADD COLUMN sourceComment TEXT');
   }
 
   /// Migration 29 → 30: chapters 添加 fragmentId，创建 epubChapters 表
-  static Future<void> _migration_29_30(Database db) async {
-    await db.execute('ALTER TABLE chapters ADD COLUMN startFragmentId TEXT');
-    await db.execute('ALTER TABLE chapters ADD COLUMN endFragmentId TEXT');
+  static Future<void> _migration_29_30(AppDatabase db) async {
+    await db.customStatement('ALTER TABLE chapters ADD COLUMN startFragmentId TEXT');
+    await db.customStatement('ALTER TABLE chapters ADD COLUMN endFragmentId TEXT');
 
-    await db.execute('''
+    await db.customStatement('''
       CREATE TABLE IF NOT EXISTS epubChapters (
         bookUrl TEXT NOT NULL,
         href TEXT NOT NULL,
@@ -464,18 +468,18 @@ class DatabaseMigrations {
         FOREIGN KEY (bookUrl) REFERENCES books (bookUrl) ON DELETE NO ACTION ON UPDATE NO ACTION
       )
     ''');
-    await db.execute(
+    await db.customStatement(
       'CREATE INDEX IF NOT EXISTS index_epubChapters_bookUrl ON epubChapters (bookUrl)',
     );
-    await db.execute(
+    await db.customStatement(
       'CREATE UNIQUE INDEX IF NOT EXISTS index_epubChapters_bookUrl_href ON epubChapters (bookUrl, href)',
     );
   }
 
   /// Migration 30 → 31: 重命名 readRecord 字段 androidId → deviceId
-  static Future<void> _migration_30_31(Database db) async {
-    await db.execute('ALTER TABLE readRecord RENAME TO readRecord1');
-    await db.execute('''
+  static Future<void> _migration_30_31(AppDatabase db) async {
+    await db.customStatement('ALTER TABLE readRecord RENAME TO readRecord1');
+    await db.customStatement('''
       CREATE TABLE IF NOT EXISTS readRecord (
         deviceId TEXT NOT NULL,
         bookName TEXT NOT NULL,
@@ -483,20 +487,20 @@ class DatabaseMigrations {
         PRIMARY KEY (deviceId, bookName)
       )
     ''');
-    await db.execute(
+    await db.customStatement(
       'INSERT INTO readRecord (deviceId, bookName, readTime) SELECT androidId, bookName, readTime FROM readRecord1',
     );
   }
 
   /// Migration 31 → 32: 删除 epubChapters 表
-  static Future<void> _migration_31_32(Database db) async {
-    await db.execute('DROP TABLE IF EXISTS epubChapters');
+  static Future<void> _migration_31_32(AppDatabase db) async {
+    await db.customStatement('DROP TABLE IF EXISTS epubChapters');
   }
 
   /// Migration 32 → 33: 重建 bookmarks 表（移除 bookUrl，添加索引）
-  static Future<void> _migration_32_33(Database db) async {
-    await db.execute('ALTER TABLE bookmarks RENAME TO bookmarks_old');
-    await db.execute('''
+  static Future<void> _migration_32_33(AppDatabase db) async {
+    await db.customStatement('ALTER TABLE bookmarks RENAME TO bookmarks_old');
+    await db.customStatement('''
       CREATE TABLE IF NOT EXISTS bookmarks (
         time INTEGER NOT NULL,
         bookName TEXT NOT NULL,
@@ -509,10 +513,10 @@ class DatabaseMigrations {
         PRIMARY KEY (time)
       )
     ''');
-    await db.execute(
+    await db.customStatement(
       'CREATE INDEX IF NOT EXISTS index_bookmarks_bookName_bookAuthor ON bookmarks (bookName, bookAuthor)',
     );
-    await db.execute('''
+    await db.customStatement('''
       INSERT INTO bookmarks (time, bookName, bookAuthor, chapterIndex, chapterPos, chapterName, bookText, content)
       SELECT time, IFNULL(b.name, bookName) bookName, IFNULL(b.author, bookAuthor) bookAuthor,
         chapterIndex, chapterPos, chapterName, bookText, content FROM bookmarks_old o
@@ -521,67 +525,67 @@ class DatabaseMigrations {
   }
 
   /// Migration 33 → 34: bookGroups 添加 cover 字段
-  static Future<void> _migration_33_34(Database db) async {
-    await db.execute('ALTER TABLE bookGroups ADD COLUMN cover TEXT');
+  static Future<void> _migration_33_34(AppDatabase db) async {
+    await db.customStatement('ALTER TABLE bookGroups ADD COLUMN cover TEXT');
   }
 
   /// Migration 34 → 35: bookSources 添加 concurrentRate 字段
-  static Future<void> _migration_34_35(Database db) async {
-    await db.execute('ALTER TABLE bookSources ADD COLUMN concurrentRate TEXT');
+  static Future<void> _migration_34_35(AppDatabase db) async {
+    await db.customStatement('ALTER TABLE bookSources ADD COLUMN concurrentRate TEXT');
   }
 
   /// Migration 35 → 36: bookSources 添加 loginUi 和 loginCheckJs 字段
-  static Future<void> _migration_35_36(Database db) async {
-    await db.execute('ALTER TABLE bookSources ADD COLUMN loginUi TEXT');
-    await db.execute('ALTER TABLE bookSources ADD COLUMN loginCheckJs TEXT');
+  static Future<void> _migration_35_36(AppDatabase db) async {
+    await db.customStatement('ALTER TABLE bookSources ADD COLUMN loginUi TEXT');
+    await db.customStatement('ALTER TABLE bookSources ADD COLUMN loginCheckJs TEXT');
   }
 
   /// Migration 36 → 37: rssSources 添加登录相关字段
-  static Future<void> _migration_36_37(Database db) async {
-    await db.execute('ALTER TABLE rssSources ADD COLUMN loginUrl TEXT');
-    await db.execute('ALTER TABLE rssSources ADD COLUMN loginUi TEXT');
-    await db.execute('ALTER TABLE rssSources ADD COLUMN loginCheckJs TEXT');
+  static Future<void> _migration_36_37(AppDatabase db) async {
+    await db.customStatement('ALTER TABLE rssSources ADD COLUMN loginUrl TEXT');
+    await db.customStatement('ALTER TABLE rssSources ADD COLUMN loginUi TEXT');
+    await db.customStatement('ALTER TABLE rssSources ADD COLUMN loginCheckJs TEXT');
   }
 
   /// Migration 37 → 38: bookSources 添加 respondTime 字段
-  static Future<void> _migration_37_38(Database db) async {
-    await db.execute(
+  static Future<void> _migration_37_38(AppDatabase db) async {
+    await db.customStatement(
       'ALTER TABLE bookSources ADD COLUMN respondTime INTEGER NOT NULL DEFAULT 180000',
     );
   }
 
   /// Migration 38 → 39: rssSources 添加 concurrentRate 字段
-  static Future<void> _migration_38_39(Database db) async {
-    await db.execute('ALTER TABLE rssSources ADD COLUMN concurrentRate TEXT');
+  static Future<void> _migration_38_39(AppDatabase db) async {
+    await db.customStatement('ALTER TABLE rssSources ADD COLUMN concurrentRate TEXT');
   }
 
   /// Migration 39 → 40: chapters 添加 isVip 和 isPay 字段
-  static Future<void> _migration_39_40(Database db) async {
-    await db.execute(
+  static Future<void> _migration_39_40(AppDatabase db) async {
+    await db.customStatement(
       'ALTER TABLE chapters ADD COLUMN isVip INTEGER NOT NULL DEFAULT 0',
     );
-    await db.execute(
+    await db.customStatement(
       'ALTER TABLE chapters ADD COLUMN isPay INTEGER NOT NULL DEFAULT 0',
     );
   }
 
   /// Migration 40 → 41: httpTTS 添加登录和配置字段
-  static Future<void> _migration_40_41(Database db) async {
-    await db.execute('ALTER TABLE httpTTS ADD COLUMN loginUrl TEXT');
-    await db.execute('ALTER TABLE httpTTS ADD COLUMN loginUi TEXT');
-    await db.execute('ALTER TABLE httpTTS ADD COLUMN loginCheckJs TEXT');
-    await db.execute('ALTER TABLE httpTTS ADD COLUMN header TEXT');
-    await db.execute('ALTER TABLE httpTTS ADD COLUMN concurrentRate TEXT');
+  static Future<void> _migration_40_41(AppDatabase db) async {
+    await db.customStatement('ALTER TABLE httpTTS ADD COLUMN loginUrl TEXT');
+    await db.customStatement('ALTER TABLE httpTTS ADD COLUMN loginUi TEXT');
+    await db.customStatement('ALTER TABLE httpTTS ADD COLUMN loginCheckJs TEXT');
+    await db.customStatement('ALTER TABLE httpTTS ADD COLUMN header TEXT');
+    await db.customStatement('ALTER TABLE httpTTS ADD COLUMN concurrentRate TEXT');
   }
 
   /// Migration 41 → 42: httpTTS 添加 contentType 字段
-  static Future<void> _migration_41_42(Database db) async {
-    await db.execute('ALTER TABLE httpTTS ADD COLUMN contentType TEXT');
+  static Future<void> _migration_41_42(AppDatabase db) async {
+    await db.customStatement('ALTER TABLE httpTTS ADD COLUMN contentType TEXT');
   }
 
   /// Migration 42 → 43: chapters 添加 isVolume 字段
-  static Future<void> _migration_42_43(Database db) async {
-    await db.execute(
+  static Future<void> _migration_42_43(AppDatabase db) async {
+    await db.customStatement(
       'ALTER TABLE chapters ADD COLUMN isVolume INTEGER NOT NULL DEFAULT 0',
     );
   }
@@ -591,61 +595,125 @@ class DatabaseMigrations {
   /// Migration 54 → 55: 更新 books 表 type 字段（对应 Migration_54_55）
   ///
   /// 将 BookSourceType 转换为 BookType：
-  /// - audio → BookType.audio
-  /// - image → BookType.image
-  /// - file → BookType.webFile
-  /// - default → BookType.text
-  /// - 标记本地书籍（local/webDav）
-  static Future<void> _migration_54_55(Database db) async {
-    // 更新音频类型
-    await db.execute(
-      'UPDATE books SET type = 2 WHERE type = 2',
-    ); // BookType.audio
+  /// - audio (1) → BookType.audio (32)
+  /// - image (2) → BookType.image (64)
+  /// - file (3) → BookType.webFile (128)
+  /// - default (0) → BookType.text (8)
+  /// - 标记本地书籍（local/webDav）：type = type | BookType.local (256)
+  static Future<void> _migration_54_55(AppDatabase db) async {
+    AppLog().put('执行数据库迁移 54 → 55: 更新 books 表 type 字段');
 
-    // 更新图片类型
-    await db.execute(
-      'UPDATE books SET type = 4 WHERE type = 3',
-    ); // BookType.image
+    // 更新音频类型：BookSourceType.audio (1) → BookType.audio (32)
+    await db.customStatement(
+      'UPDATE books SET type = 32 WHERE type = 1',
+    );
+    AppLog().put('  - 更新音频类型: type=1 → type=32');
 
-    // 更新网络文件类型
-    await db.execute(
-      'UPDATE books SET type = 8 WHERE type = 4',
-    ); // BookType.webFile
+    // 更新图片类型：BookSourceType.image (2) → BookType.image (64)
+    await db.customStatement(
+      'UPDATE books SET type = 64 WHERE type = 2',
+    );
+    AppLog().put('  - 更新图片类型: type=2 → type=64');
 
-    // 更新默认文本类型
-    await db.execute(
-      'UPDATE books SET type = 0 WHERE type = 0',
-    ); // BookType.text
+    // 更新网络文件类型：BookSourceType.file (3) → BookType.webFile (128)
+    await db.customStatement(
+      'UPDATE books SET type = 128 WHERE type = 3',
+    );
+    AppLog().put('  - 更新网络文件类型: type=3 → type=128');
 
-    // 标记本地书籍（origin 以 local: 或 webdav: 开头）
-    await db.execute(
-      "UPDATE books SET type = type | 1 WHERE origin LIKE 'local:%' OR origin LIKE 'webdav:%'",
-    ); // BookType.local = 1
+    // 更新默认文本类型：BookSourceType.default (0) → BookType.text (8)
+    await db.customStatement(
+      'UPDATE books SET type = 8 WHERE type = 0',
+    );
+    AppLog().put('  - 更新默认文本类型: type=0 → type=8');
+
+    // 标记本地书籍（origin 以 loc_book: 或 webDav:: 开头）
+    // type = type | BookType.local (256)
+    await db.customStatement(
+      "UPDATE books SET type = type | 256 WHERE origin LIKE 'loc_book:%' OR origin LIKE 'webDav::%'",
+    );
+    AppLog().put('  - 标记本地书籍: type = type | 256');
+
+    AppLog().put('数据库迁移 54 → 55 完成');
   }
 
   /// Migration 64 → 65: 删除 bookSources 表的 enabledReview 字段（对应 Migration_64_65）
   ///
   /// 注意：SQLite 不支持直接删除列，需要重建表
-  static Future<void> _migration_64_65(Database db) async {
+  static Future<void> _migration_64_65(AppDatabase db) async {
+    AppLog().put('执行数据库迁移 64 → 65: 删除 bookSources 表的 enabledReview 字段');
+
     // 检查 enabledReview 字段是否存在
-    final columns = await db.rawQuery('PRAGMA table_info(bookSources)');
+    final columns = await db.customSelect('PRAGMA table_info(book_sources)').get();
     final hasEnabledReview = columns.any(
-      (col) => col['name'] == 'enabledReview',
+      (col) => col.read<String>('name') == 'enabledReview',
     );
 
     if (hasEnabledReview) {
+      AppLog().put('  - 检测到 enabledReview 字段，开始重建表');
+
       // 重建表（不包含 enabledReview 字段）
-      await db.execute('''
-        CREATE TABLE bookSources_new AS 
+      // 注意：使用 CREATE TABLE ... AS SELECT 会丢失索引和主键约束
+      // 更好的方式是先创建新表结构，然后复制数据
+      await db.customStatement('''
+        CREATE TABLE book_sources_new (
+          bookSourceUrl TEXT NOT NULL,
+          bookSourceName TEXT NOT NULL,
+          bookSourceGroup TEXT,
+          bookSourceType INTEGER NOT NULL,
+          bookUrlPattern TEXT,
+          customOrder INTEGER NOT NULL,
+          enabled INTEGER NOT NULL,
+          enabledExplore INTEGER NOT NULL,
+          jsLib TEXT,
+          enabledCookieJar INTEGER NOT NULL,
+          concurrentRate TEXT,
+          header TEXT,
+          loginUrl TEXT,
+          loginUi TEXT,
+          loginCheckJs TEXT,
+          coverDecodeJs TEXT,
+          bookSourceComment TEXT,
+          variableComment TEXT,
+          lastUpdateTime INTEGER NOT NULL,
+          respondTime INTEGER NOT NULL,
+          weight INTEGER NOT NULL,
+          exploreUrl TEXT,
+          exploreScreen TEXT,
+          ruleExplore TEXT,
+          searchUrl TEXT,
+          ruleSearch TEXT,
+          ruleBookInfo TEXT,
+          ruleToc TEXT,
+          ruleContent TEXT,
+          ruleReview TEXT,
+          PRIMARY KEY (bookSourceUrl)
+        )
+      ''');
+
+      await db.customStatement('''
+        INSERT INTO book_sources_new 
         SELECT bookSourceUrl, bookSourceName, bookSourceGroup, bookSourceType, bookUrlPattern,
           customOrder, enabled, enabledExplore, jsLib, enabledCookieJar, concurrentRate,
           header, loginUrl, loginUi, loginCheckJs, coverDecodeJs, bookSourceComment,
           variableComment, lastUpdateTime, respondTime, weight, exploreUrl, exploreScreen,
           ruleExplore, searchUrl, ruleSearch, ruleBookInfo, ruleToc, ruleContent, ruleReview
-        FROM bookSources
+        FROM book_sources
       ''');
-      await db.execute('DROP TABLE bookSources');
-      await db.execute('ALTER TABLE bookSources_new RENAME TO bookSources');
+
+      await db.customStatement('DROP TABLE book_sources');
+      await db.customStatement('ALTER TABLE book_sources_new RENAME TO book_sources');
+
+      // 重新创建索引（如果原表有索引）
+      await db.customStatement(
+        'CREATE UNIQUE INDEX IF NOT EXISTS index_book_sources_url ON book_sources (bookSourceUrl)',
+      );
+
+      AppLog().put('  - 表重建完成，enabledReview 字段已删除');
+    } else {
+      AppLog().put('  - enabledReview 字段不存在，跳过迁移');
     }
+
+    AppLog().put('数据库迁移 64 → 65 完成');
   }
 }
