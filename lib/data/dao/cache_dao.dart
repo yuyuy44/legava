@@ -45,6 +45,14 @@ class CacheDao extends DatabaseAccessor<AppDatabase> with _$CacheDaoMixin {
     return result?.value;
   }
 
+  /// 获取未过期的缓存值（简化版本，自动使用当前时间）
+  ///
+  /// 对应原项目的缓存读取逻辑：检查 deadline == 0 或 deadline > now
+  Future<String?> getUnexpired(String key) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return await getWithDeadline(key, now);
+  }
+
   /// 插入或更新缓存
   Future<void> insert(CachesCompanion cache) async {
     await into(caches).insertOnConflictUpdate(cache);
