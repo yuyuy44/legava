@@ -181,23 +181,23 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 私有方法 ====================
 
-  /// 将 Drift 行数据映射到 BookChapter 实体
-  BookChapter _mapToBookChapter(dynamic row) {
+  /// 将 Drift Chapter 数据类映射到 BookChapter 实体
+  BookChapter _mapToBookChapter(Chapter chapter) {
     return BookChapter(
-      url: row.url as String,
-      bookUrl: row.bookUrl as String,
-      title: row.title as String,
-      isVolume: (row.isVolume as int) == 1,
-      baseUrl: row.baseUrl as String, // 非 nullable
-      index: row.index as int,
-      isVip: (row.isVip as int) == 1,
-      isPay: (row.isPay as int) == 1,
-      resourceUrl: row.resourceUrl as String?,
-      tag: row.tag as String?,
-      start: row.start as int?, // IntColumn? -> int?
-      end: row.end as int?, // IntColumn? -> int?
-      variable: row.variable as String?,
-      wordCount: row.wordCount as String?,
+      url: chapter.url,
+      bookUrl: chapter.bookUrl,
+      title: chapter.title,
+      isVolume: chapter.isVolume == 1,
+      baseUrl: chapter.baseUrl,
+      index: chapter.index,
+      isVip: chapter.isVip == 1,
+      isPay: chapter.isPay == 1,
+      resourceUrl: chapter.resourceUrl,
+      tag: chapter.tag,
+      start: chapter.start,
+      end: chapter.end,
+      variable: chapter.variable,
+      wordCount: chapter.wordCount,
     );
   }
 
