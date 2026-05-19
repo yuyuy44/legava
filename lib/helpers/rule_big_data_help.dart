@@ -101,9 +101,6 @@ class RuleBigDataHelp {
     // 先初始化目录
     await initDirs();
 
-    final bookDao = appDb.bookDao;
-    final rssSourceDao = appDb.rssSourceDao;
-
     // 清理书籍数据
     final bookEntries = _bookDataDir!.listSync();
     for (final entry in bookEntries) {
