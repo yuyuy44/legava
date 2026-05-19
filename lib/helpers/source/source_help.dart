@@ -143,7 +143,7 @@ class SourceHelp {
     // 插入允许的 RSS 源
     if (allowedSources.isNotEmpty) {
       // 对应原项目: appDb.rssSourceDao.insert(*sources)
-      await appDb.rssSourceDao.insertBatch(allowedSources);
+      await appDb.rssSourceDao.insertRssSource(rssSourcesList: allowedSources);
     }
   }
 
@@ -206,7 +206,7 @@ class SourceHelp {
   /// 内部方法：删除 RSS 源
   static Future<void> _deleteRssSourceInternal(String key) async {
     // 删除 RSS 源（对应原项目: appDb.rssSourceDao.delete(key)）
-    await appDb.rssSourceDao.deleteByUrl(key);
+    await appDb.rssSourceDao.deleteRssSource(url: key);
 
     // 删除 RSS 文章（对应原项目: appDb.rssArticleDao.delete(origin)）
     await appDb.rssArticleDao.deleteByOrigin(key);
@@ -230,9 +230,8 @@ class SourceHelp {
     if (isBookSource) {
       await appDb.bookSourceDao.enableBookSource(bookSourceUrl: key, enable: enable);
     } else {
-      // TODO: RssSourceDao 需要实现 enableRssSource 方法
-      // await appDb.rssSourceDao.enableRssSource(rssSourceUrl: key, enable: enable);
-      print('⚠️ RSS 源启用功能待实现');
+      // 使用 RssSourceDao 的统一启用方法
+      await appDb.rssSourceDao.enableRssSource(sourceUrl: key, enable: enable);
     }
   }
 

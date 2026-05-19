@@ -337,11 +337,8 @@ class Restore {
     );
     if (sources == null || sources.isEmpty) return;
 
-    // TODO: RssSourceDao 需要实现 insertRssSource 方法
-    // for (final source in sources) {
-    //   await appDb.rssSourceDao.insertRssSource(source);
-    // }
-    print('⚠️ RSS 源批量插入待实现（RssSourceDao 缺少 insertRssSource 方法）');
+    // 使用 RssSourceDao 的统一批量插入方法
+    await appDb.rssSourceDao.insertRssSource(rssSourcesList: sources);
   }
 
   /// 恢复 RSS 收藏（对应原项目的 rssStar.json 恢复逻辑）

@@ -111,52 +111,14 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 插入/更新/删除方法 ====================
 
-  /// 插入 RSS 源（对应原项目 insert）
-  Future<void> insertRssSource(entity.RssSource rssSource) async {
-    // 对应原项目 RssSourceDao.kt Line 104-105
-    // @Insert(onConflict = OnConflictStrategy.REPLACE)
-    await into(rssSources).insert(
-      _rssSourceToCompanion(rssSource),
-      mode: InsertMode.insertOrReplace,
-    );
-  }
-
-  /// 批量插入 RSS 源（对应原项目 @Transaction）
-  Future<void> insertBatch(List<entity.RssSource> rssSourcesList) async {
-    // 使用 transaction 确保原子性（对应原项目 @Transaction）
-    await transaction(() async {
-      for (final rssSource in rssSourcesList) {
-        await insertRssSource(rssSource);
-      }
-    });
-  }
-
-  /// 更新 RSS 源（对应原项目 update）
-  Future<int> updateRssSource(entity.RssSource rssSource) async {
-    // 对应原项目 RssSourceDao.kt Line 107-108
-    // @Update
-    return await (update(rssSources)
-          ..where((tbl) => tbl.sourceUrl.equals(rssSource.sourceUrl)))
-        .write(_rssSourceToCompanion(rssSource));
-  }
-
-  /// 删除 RSS 源（对应原项目 delete）
-  Future<void> deleteRssSource(entity.RssSource rssSource) async {
-    // 对应原项目 RssSourceDao.kt Line 110-111
-    // @Delete
-    await (delete(
-      rssSources,
-    )..where((tbl) => tbl.sourceUrl.equals(rssSource.sourceUrl))).go();
-  }
-
-  /// 根据 URL 删除 RSS 源（对应原项目 delete(sourceUrl)）
-  Future<void> deleteByUrl(String sourceUrl) async {
-    // 对应原项目 RssSourceDao.kt Line 113-114
-    // delete from rssSources where sourceUrl = :sourceUrl
-    await (delete(
-      rssSources,
-    )..where((tbl) => tbl.sourceUrl.equals(sourceUrl))).go();
-  }
+  // ==================== 插入/更新/删除方法（已合并为统一接口）====================
+  // 以下方法已合并到统一接口中：
+  // - insertRssSource({rssSource?, rssSourcesList?})
+  // - deleteRssSource({rssSource?, url?, rssSourcesList?})
+  // - updateRssSource({rssSource?, rssSourcesList?})
+  // - enableRssSource({sourceUrl?, enable?, rssSourcesList?})
+  // - upOrderRssSource({sourceUrl?, customOrder?, rssSource?, rssSourcesList?})
+  // - upGroupRssSource({sourceUrl?, sourceGroup?, rssSourcesList?})
 
   /// 删除默认 RSS 源（对应原项目 deleteDefault）
   Future<void> deleteDefault() async {
@@ -167,12 +129,188 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     )..where((tbl) => tbl.sourceGroup.like('legado'))).go();
   }
 
-  /// 启用/禁用 RSS 源（对应原项目 enable）
-  Future<void> enable(String sourceUrl, bool enable) async {
-    // 对应原项目 RssSourceDao.kt Line 128-129
-    // update rssSources set enabled = :enable where sourceUrl = :sourceUrl
-    await (update(rssSources)..where((tbl) => tbl.sourceUrl.equals(sourceUrl)))
-        .write(RssSourcesCompanion(enabled: Value(enable ? 1 : 0)));
+  /// 插入 RSS 源（统一接口，支持单个或批量）
+  ///
+  /// 对应原项目 RssSourceDao.kt Line 104-105
+  /// @Insert(onConflict = OnConflictStrategy.REPLACE)
+  Future<void> insertRssSource({
+    entity.RssSource? rssSource,
+    List<entity.RssSource>? rssSourcesList,
+  }) async {
+    // 使用 transaction 确保原子性（对应原项目 @Transaction）
+    await transaction(() async {
+      if (rssSource != null) {
+        // 单个插入
+        await into(rssSources).insert(
+          _rssSourceToCompanion(rssSource),
+          mode: InsertMode.insertOrReplace,
+        );
+      }
+
+      if (rssSourcesList != null && rssSourcesList.isNotEmpty) {
+        // 批量插入
+        for (final rs in rssSourcesList) {
+          await into(
+            rssSources,
+          ).insert(_rssSourceToCompanion(rs), mode: InsertMode.insertOrReplace);
+        }
+      }
+    });
+  }
+
+  /// 删除 RSS 源（统一接口，支持按实体、URL 或批量删除）
+  ///
+  /// 对应原项目 RssSourceDao.kt Line 110-114
+  Future<void> deleteRssSource({
+    entity.RssSource? rssSource,
+    String? url,
+    List<entity.RssSource>? rssSourcesList,
+  }) async {
+    await transaction(() async {
+      if (rssSource != null) {
+        // 按实体删除
+        await (delete(
+          rssSources,
+        )..where((tbl) => tbl.sourceUrl.equals(rssSource.sourceUrl))).go();
+      }
+
+      if (url != null && url.isNotEmpty) {
+        // 按 URL 删除
+        await (delete(
+          rssSources,
+        )..where((tbl) => tbl.sourceUrl.equals(url))).go();
+      }
+
+      if (rssSourcesList != null && rssSourcesList.isNotEmpty) {
+        // 批量删除
+        for (final rs in rssSourcesList) {
+          await (delete(
+            rssSources,
+          )..where((tbl) => tbl.sourceUrl.equals(rs.sourceUrl))).go();
+        }
+      }
+    });
+  }
+
+  /// 更新 RSS 源（统一接口，支持单个或批量）
+  ///
+  /// 对应原项目 RssSourceDao.kt Line 107-108
+  Future<void> updateRssSource({
+    entity.RssSource? rssSource,
+    List<entity.RssSource>? rssSourcesList,
+  }) async {
+    await transaction(() async {
+      if (rssSource != null) {
+        // 单个更新
+        await (update(rssSources)
+              ..where((tbl) => tbl.sourceUrl.equals(rssSource.sourceUrl)))
+            .write(_rssSourceToCompanion(rssSource));
+      }
+
+      if (rssSourcesList != null && rssSourcesList.isNotEmpty) {
+        // 批量更新
+        for (final rs in rssSourcesList) {
+          await (update(rssSources)
+                ..where((tbl) => tbl.sourceUrl.equals(rs.sourceUrl)))
+              .write(_rssSourceToCompanion(rs));
+        }
+      }
+    });
+  }
+
+  /// 启用/禁用 RSS 源（统一接口，支持单个或批量）
+  ///
+  /// 对应原项目 RssSourceDao.kt Line 128-129
+  Future<void> enableRssSource({
+    String? sourceUrl,
+    bool? enable,
+    List<entity.RssSource>? rssSourcesList,
+  }) async {
+    if (enable == null) {
+      throw ArgumentError('enable 参数不能为空');
+    }
+
+    await transaction(() async {
+      if (sourceUrl != null && sourceUrl.isNotEmpty) {
+        // 单个启用/禁用
+        await (update(rssSources)
+              ..where((tbl) => tbl.sourceUrl.equals(sourceUrl)))
+            .write(RssSourcesCompanion(enabled: Value(enable ? 1 : 0)));
+      }
+
+      if (rssSourcesList != null && rssSourcesList.isNotEmpty) {
+        // 批量启用/禁用
+        for (final rs in rssSourcesList) {
+          await (update(rssSources)
+                ..where((tbl) => tbl.sourceUrl.equals(rs.sourceUrl)))
+              .write(RssSourcesCompanion(enabled: Value(enable ? 1 : 0)));
+        }
+      }
+    });
+  }
+
+  /// 更新排序（统一接口，支持单个或批量）
+  ///
+  /// 对应原项目类似 BookSourceDao 的 upOrder 方法
+  Future<void> upOrderRssSource({
+    String? sourceUrl,
+    int? customOrder,
+    entity.RssSource? rssSource,
+    List<entity.RssSource>? rssSourcesList,
+  }) async {
+    await transaction(() async {
+      if (sourceUrl != null && sourceUrl.isNotEmpty && customOrder != null) {
+        // 单个更新排序
+        await (update(rssSources)
+              ..where((tbl) => tbl.sourceUrl.equals(sourceUrl)))
+            .write(RssSourcesCompanion(customOrder: Value(customOrder)));
+      }
+
+      if (rssSource != null) {
+        // 按实体更新排序
+        await (update(
+          rssSources,
+        )..where((tbl) => tbl.sourceUrl.equals(rssSource.sourceUrl))).write(
+          RssSourcesCompanion(customOrder: Value(rssSource.customOrder)),
+        );
+      }
+
+      if (rssSourcesList != null && rssSourcesList.isNotEmpty) {
+        // 批量更新排序
+        for (final rs in rssSourcesList) {
+          await (update(rssSources)
+                ..where((tbl) => tbl.sourceUrl.equals(rs.sourceUrl)))
+              .write(RssSourcesCompanion(customOrder: Value(rs.customOrder)));
+        }
+      }
+    });
+  }
+
+  /// 更新分组（统一接口，支持单个或批量）
+  ///
+  /// 对应原项目类似 BookSourceDao 的 upGroup 方法
+  Future<void> upGroupRssSource({
+    String? sourceUrl,
+    String? sourceGroup,
+    List<entity.RssSource>? rssSourcesList,
+  }) async {
+    await transaction(() async {
+      if (sourceUrl != null && sourceUrl.isNotEmpty) {
+        // 单个更新分组
+        await (update(rssSources)
+              ..where((tbl) => tbl.sourceUrl.equals(sourceUrl)))
+            .write(RssSourcesCompanion(sourceGroup: Value(sourceGroup)));
+      }
+
+      if (rssSourcesList != null && rssSourcesList.isNotEmpty) {
+        // 批量更新分组
+        for (final rs in rssSourcesList) {
+          await (update(rssSources)
+                ..where((tbl) => tbl.sourceUrl.equals(rs.sourceUrl)))
+              .write(RssSourcesCompanion(sourceGroup: Value(rs.sourceGroup)));
+        }
+      }
+    });
   }
 
   // ==================== 属性方法 ====================
@@ -195,6 +333,22 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
       rssSources,
     )..addColumns([rssSources.customOrder.max()])).getSingleOrNull();
     return result?.read(rssSources.customOrder.max()) ?? 0;
+  }
+
+  /// 获取所有未处理的分组列表（对应原项目 allGroupsUnProcessed）
+  Future<List<String>> getAllGroupsUnProcessed() async {
+    // 对应原项目 RssSourceDao.kt Line 95-96
+    // select distinct sourceGroup from rssSources where trim(sourceGroup) <> ''
+    final query = customSelect(
+      'SELECT DISTINCT sourceGroup FROM rssSources WHERE trim(sourceGroup) <> \'\'',
+      readsFrom: {rssSources},
+    );
+
+    final rows = await query.get();
+    return rows
+        .map((row) => row.read<String>('sourceGroup'))
+        .where((s) => s.isNotEmpty)
+        .toList();
   }
 
   // ==================== 分组处理方法 ====================
