@@ -72,7 +72,7 @@ mixin BaseSource on JsExtensions {
         print('BaseSource.parseLoginUi: 解码结果不是 List');
         return null;
       }
-      
+
       return decoded
           .whereType<Map<String, dynamic>>()
           .map((e) => RowUi.fromJson(e))
@@ -81,7 +81,6 @@ mixin BaseSource on JsExtensions {
       print('BaseSource.parseLoginUi 解析失败: $e');
       return null;
     }
-  }
   }
 
   /// 获取登录 JS 代码
