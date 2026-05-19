@@ -510,8 +510,8 @@ class _TextReaderActivityState extends State<TextReaderActivity> {
           Navigator.pop(context); // 删除按钮不显示，这里不会调用
         },
         onUpdate: (updatedBookmark) async {
-          // 保存书签到数据库（对应原项目 appDb.bookmarkDao.insert(bookmark)）
-          await _bookmarkDao.updateBookmark(updatedBookmark);
+          // 保存书签到数据库（对应原项目 BookmarkDialog Line 63: appDb.bookmarkDao.insert(bookmark)）
+          await _bookmarkDao.insertBookmark(bookmark: updatedBookmark);
           if (!context.mounted) return;
           final navigator = Navigator.of(context);
           final messenger = ScaffoldMessenger.of(context);
