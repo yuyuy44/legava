@@ -272,9 +272,8 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
         final chapterList = await LocalBookUtils.getChapterList(book);
         await _bookDao.updateBook(book: book);
         await _chapterDao.deleteByBook(book.bookUrl);
-        for (final chapter in chapterList) {
-          await _chapterDao.insertChapter(chapter);
-        }
+        // 使用批量插入方法
+        await _chapterDao.insertChapter(chaptersList: chapterList);
 
         // 通知 ReadBook 章节列表已更新（对应原项目 Line 289）
         // 注意：需要在 Activity 层通过 ref.read(readBookProvider.notifier) 调用
@@ -311,9 +310,8 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
           }
 
           await _chapterDao.deleteByBook(oldBook.bookUrl);
-          for (final chapter in chapterList) {
-            await _chapterDao.insertChapter(chapter);
-          }
+          // 使用批量插入方法
+          await _chapterDao.insertChapter(chaptersList: chapterList);
 
           // 通知 ReadBook 章节列表已更新（对应原项目）
           // 注意：需要在 Activity 层通过 ref.read(readBookProvider.notifier) 调用
@@ -343,9 +341,8 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 
         await _bookDao.updateBook(book: book);
         await _chapterDao.deleteByBook(book.bookUrl);
-        for (final chapter in chapterList) {
-          await _chapterDao.insertChapter(chapter);
-        }
+        // 使用批量插入方法
+        await _chapterDao.insertChapter(chaptersList: chapterList);
 
         // 通知 ReadBook 章节列表已更新（对应原项目）
         // 注意：需要在 Activity 层通过 ref.read(readBookProvider.notifier) 调用
@@ -386,9 +383,8 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
           }
 
           await _chapterDao.deleteByBook(oldBook.bookUrl);
-          for (final chapter in chapterList) {
-            await _chapterDao.insertChapter(chapter);
-          }
+          // 使用批量插入方法
+          await _chapterDao.insertChapter(chaptersList: chapterList);
 
           // 通知 ReadBook 章节列表已更新（对应原项目）
           // 注意：需要在 Activity 层通过 ref.read(readBookProvider.notifier) 调用
@@ -437,9 +433,8 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       // 保存书籍和章节
       await book.save();
       if (state.chapterList.isNotEmpty) {
-        for (final chapter in state.chapterList) {
-          await _chapterDao.insertChapter(chapter);
-        }
+        // 使用批量插入方法
+        await _chapterDao.insertChapter(chaptersList: state.chapterList);
       }
 
       state = state.copyWith(inBookshelf: true);
@@ -551,7 +546,8 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
         // 删除旧书籍，插入新书籍
         await book.delete();
         await _bookDao.insertBook(book: book);
-        await _chapterDao.insertAll(newToc);
+        // 使用批量插入方法
+        await _chapterDao.insertChapter(chaptersList: newToc);
       }
 
       state = state.copyWith(

@@ -127,23 +127,33 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
     return result?.read(chapters.url.count()) ?? 0;
   }
 
-  // ==================== 插入/更新方法 ====================
+  // ==================== 插入/更新方法（已合并为统一接口）====================
 
-  /// 插入章节（对应原项目 insert）
-  Future<void> insertChapter(entity.BookChapter chapter) async {
-    // 对应原项目 BookChapterDao.kt Line 34-35
-    // @Insert(onConflict = OnConflictStrategy.REPLACE)
-    await into(
-      chapters,
-    ).insert(_chapterToCompanion(chapter), mode: InsertMode.insertOrReplace);
-  }
-
-  /// 批量插入章节（对应原项目 @Transaction）
-  Future<void> insertBatch(List<entity.BookChapter> chaptersList) async {
-    // 使用 transaction 确保原子性（对应原项目 @Transaction）
+  /// 插入章节（统一接口，支持单个或批量）
+  ///
+  /// 对应原项目 BookChapterDao.kt Line 34-35
+  /// @Insert(onConflict = OnConflictStrategy.REPLACE)
+  Future<void> insertChapter({
+    entity.BookChapter? chapter,
+    List<entity.BookChapter>? chaptersList,
+  }) async {
     await transaction(() async {
-      for (final chapter in chaptersList) {
-        await insertChapter(chapter);
+      if (chapter != null) {
+        // 单个插入
+        await into(chapters).insert(
+          _chapterToCompanion(chapter),
+          mode: InsertMode.insertOrReplace,
+        );
+      }
+
+      if (chaptersList != null && chaptersList.isNotEmpty) {
+        // 批量插入
+        for (final ch in chaptersList) {
+          await into(chapters).insert(
+            _chapterToCompanion(ch),
+            mode: InsertMode.insertOrReplace,
+          );
+        }
       }
     });
   }

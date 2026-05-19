@@ -50,17 +50,25 @@ class CacheDao extends DatabaseAccessor<AppDatabase> with _$CacheDaoMixin {
     return result?.value;
   }
 
-  /// 插入或更新缓存
-  Future<void> insert(CachesCompanion cache) async {
-    await into(caches).insertOnConflictUpdate(cache);
-  }
-
-  /// 批量插入缓存（对应原项目 @Transaction）
-  Future<void> insertBatch(List<CachesCompanion> cachesList) async {
-    // 使用 transaction 确保原子性（对应原项目 @Transaction）
+  /// 插入或更新缓存（统一接口，支持单个或批量）
+  ///
+  /// 对应原项目 CacheDao.kt Line 18-19
+  /// @Insert(onConflict = OnConflictStrategy.REPLACE)
+  Future<void> insert({
+    CachesCompanion? cache,
+    List<CachesCompanion>? cachesList,
+  }) async {
     await transaction(() async {
-      for (final cache in cachesList) {
+      if (cache != null) {
+        // 单个插入
         await into(caches).insertOnConflictUpdate(cache);
+      }
+
+      if (cachesList != null && cachesList.isNotEmpty) {
+        // 批量插入
+        for (final c in cachesList) {
+          await into(caches).insertOnConflictUpdate(c);
+        }
       }
     });
   }
