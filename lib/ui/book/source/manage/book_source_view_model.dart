@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/data/entities/book_source_part.dart';
-import 'package:legado_flutter/constants/app_log.dart';
 
 /// 书源排序方式（对应原项目 BookSourceSort）
 enum BookSourceSort {
