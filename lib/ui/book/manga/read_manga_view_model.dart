@@ -66,7 +66,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final book = await _bookDao.getByUrl(bookUrl);
+      final book = await _bookDao.getBook(bookUrl);
       if (book == null) {
         state = state.copyWith(isLoading: false, error: '书籍不存在');
         print('未找到漫画书籍\nbookUrl:$bookUrl');
@@ -174,13 +174,13 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
       if (oldBook.bookUrl == book.bookUrl) {
         await _bookDao.updateBook(book: book);
       } else {
-        await _bookDao.replace(oldBook, book);
+        await _bookDao.replaceBook(oldBook, book);
         // 更新缓存文件夹名称
         await BookHelp.updateCacheFolder(oldBook, book);
       }
 
       await _bookChapterDao.deleteByBook(oldBook.bookUrl);
-      await _bookChapterDao.insertAll(chapterList);
+      await _bookChapterDao.insertChapter(chaptersList: chapterList);
 
       // 更新状态
       state = state.copyWith(chapters: chapterList);
@@ -220,7 +220,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
       print('开始自动换源: $name - $author');
 
       // 1. 获取所有启用的书源（对应原项目 Line 163）
-      final sources = await appDb.bookSourceDao.allTextEnabledPart;
+      final sources = await appDb.bookSourceDao.getAllTextEnabledPart();
       if (sources.isEmpty) {
         throw Exception('没有启用的书源');
       }
@@ -317,7 +317,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
       await _bookDao.insertBook(book: book);
       await _bookChapterDao.deleteByBook(book.bookUrl);
       for (final chapter in toc) {
-        await _bookChapterDao.insertChapter(chapter);
+        await _bookChapterDao.insertChapter(chapter: chapter);
       }
 
       // 5. 重置数据（对应原项目 Line 244-247）
