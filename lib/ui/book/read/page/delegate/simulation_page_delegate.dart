@@ -141,18 +141,6 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     }
   }
 
-  /// 绘制占位符（临时替代截图）
-  void _drawPlaceholder(Canvas canvas, Color color, String label) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, viewWidth.toDouble(), viewHeight.toDouble()),
-      paint,
-    );
-  }
-
   @override
   void onAnimStop() {
     if (!isCancel) {

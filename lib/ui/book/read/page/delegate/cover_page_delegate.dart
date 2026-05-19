@@ -114,18 +114,6 @@ class CoverPageDelegate extends HorizontalPageDelegate {
     canvas.restore();
   }
 
-  /// 绘制占位符（临时替代截图）
-  void _drawPlaceholder(Canvas canvas, Color color, String label) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, viewWidth.toDouble(), viewHeight.toDouble()),
-      paint,
-    );
-  }
-
   @override
   void setBitmap() {
     // 对应原项目 Line 55-67
