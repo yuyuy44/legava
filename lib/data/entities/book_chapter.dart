@@ -165,9 +165,11 @@ class BookChapter with RuleDataInterface {
             // 正则错误，禁用规则
             rule.isEnabled = false;
             // 异步更新数据库，不阻塞当前流程（对齐原项目的同步语义）
-            appDb.replaceRuleDao.update(rule).catchError((dbError) {
-              print('禁用替换规则 ${rule.name} 失败: $dbError');
-            });
+            appDb.replaceRuleDao
+                .updateReplaceRule(replaceRule: rule)
+                .catchError((dbError) {
+                  print('禁用替换规则 ${rule.name} 失败: $dbError');
+                });
             print('章节标题替换规则 ${rule.name} 已禁用');
           } else {
             // 其他错误，只打印日志

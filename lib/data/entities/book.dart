@@ -815,15 +815,15 @@ class Book with RuleDataInterface, BaseBook {
   /// 直接调用 appDb.bookDao 进行插入或更新
   Future<void> save() async {
     try {
-      // 检查书籍是否已存在
-      final existing = await appDb.bookDao.getByUrl(bookUrl);
+      // 检查书籍是否已存在（对应原项目 appDb.bookDao.has(bookUrl)）
+      final exists = await appDb.bookDao.has(bookUrl);
 
-      if (existing != null) {
-        // 如果已存在，更新
-        await appDb.bookDao.update(this);
+      if (exists) {
+        // 如果已存在，更新（对应原项目 appDb.bookDao.update(this)）
+        await appDb.bookDao.updateBook(this);
       } else {
-        // 如果不存在，插入
-        await appDb.bookDao.insert(this);
+        // 如果不存在，插入（对应原项目 appDb.bookDao.insert(this)）
+        await appDb.bookDao.insertBook(this);
       }
     } catch (e) {
       print('Book.save - 保存失败: $e');
@@ -861,8 +861,8 @@ class Book with RuleDataInterface, BaseBook {
         onClearReadState();
       }
 
-      // 删除书籍
-      await appDb.bookDao.delete(this);
+      // 删除书籍（对应原项目 appDb.bookDao.delete(this)）
+      await appDb.bookDao.deleteBook(this);
     } catch (e) {
       print('Book.delete - 删除失败: $e');
       rethrow;
