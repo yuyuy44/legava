@@ -405,7 +405,7 @@ Future<void> cacheDelete(String key) async {
 
 Future<void> _insertCache(Cache cache) async {
   // 使用 Drift DAO（对应原项目 appDb.cacheDao.insert(cache)）
-  await appDb.cacheDao.insert(_cacheToCompanion(cache));
+  await appDb.cacheDao.insert(cache: _cacheToCompanion(cache));
 }
 
 /// 将 Cache 实体转换为 CachesCompanion

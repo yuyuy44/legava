@@ -318,7 +318,7 @@ class DefaultData {
       // 插入新数据
       final data = await rssSources;
       for (final item in data) {
-        await appDb.rssSourceDao.insertRssSource(item);
+        await appDb.rssSourceDao.insertRssSource(rssSource: item);
       }
 
       print('已导入 ${data.length} 条默认 RSS 源');
