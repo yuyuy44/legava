@@ -415,25 +415,50 @@ class _ContentTextViewState extends State<ContentTextView> {
     _upSelectChars();
   }
 
-  /// 更新选中字符（对应原项目 ContentTextView.upSelectChars Line 526-548）
+  /// 更新选中字符（对应原项目 ContentTextView.upSelectChars Line 526-553）
   void _upSelectChars() {
     if (!selectStart.isSelected() && !selectEnd.isSelected()) {
       return;
     }
 
     final last = widget.callBack.isScroll ? 2 : 0;
+    final textPos = TextPos(relativePagePos: 0, lineIndex: 0, columnIndex: 0);
+
     for (int relativePos = 0; relativePos <= last; relativePos++) {
+      textPos.relativePagePos = relativePos;
       final textPage = _relativePage(relativePos);
-      for (final textLine in textPage.lines) {
-        for (final column in textLine.columns) {
+
+      for (int lineIndex = 0; lineIndex < textPage.lines.length; lineIndex++) {
+        final textLine = textPage.lines[lineIndex];
+        textPos.lineIndex = lineIndex;
+
+        for (
+          int charIndex = 0;
+          charIndex < textLine.columns.length;
+          charIndex++
+        ) {
+          final column = textLine.columns[charIndex];
+          textPos.columnIndex = charIndex;
+
           if (column is TextColumn) {
-            column.selected = false;
+            final compareStart = textPos.compare(selectStart);
+            final compareEnd = textPos.compare(selectEnd);
+            column.selected = compareStart >= 0 && compareEnd <= 0;
+            column.isSearchResult =
+                column.selected && widget.callBack.isSelectingSearchResult;
+
+            if (column.isSearchResult) {
+              textPage.searchResult.add(column);
+            }
           }
         }
       }
     }
 
-    // TODO: 实现完整的选中逻辑（需要遍历所有页面和行列）
+    // 触发重绘（对应原项目 Line 552: postInvalidate()）
+    setState(() {
+      _repaintCounter++;
+    });
   }
 
   /// 单击（对应原项目 Line 233-254）
