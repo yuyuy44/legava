@@ -81,7 +81,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       // 根据搜索关键字查询（对应原项目 upBookSource Line 293-318）
       final sources = state.searchKey.isEmpty
           ? await _bookSourceDao.getAllPart()
-          : _bookSourceDao.flowSearch(state.searchKey);
+          : await _bookSourceDao.flowSearch(state.searchKey).first;
 
       if (!mounted) return;
 
@@ -109,7 +109,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   Future<void> topSource(List<BookSourcePart> sources) async {
     try {
       // 获取当前最小排序号
-      final minOrder = await _bookSourceDao.minOrder ?? 0;
+      final minOrder = await _bookSourceDao.getMinOrder();
 
       // 为每个书源分配新的排序号（递减）
       for (int i = 0; i < sources.length; i++) {
@@ -129,7 +129,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   Future<void> bottomSource(List<BookSourcePart> sources) async {
     try {
       // 获取当前最大排序号
-      final maxOrder = await _bookSourceDao.maxOrder ?? 0;
+      final maxOrder = await _bookSourceDao.getMaxOrder();
 
       // 为每个书源分配新的排序号（递增）
       for (int i = 0; i < sources.length; i++) {
@@ -148,8 +148,10 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   /// 删除书源（对应原项目 del）
   Future<void> deleteSources(List<BookSourcePart> sources) async {
     try {
-      // 使用 DAO 的批量删除方法
-      await _bookSourceDao.deleteBatch(sources);
+      // 使用 DAO 的批量删除方法（循环删除）
+      for (final source in sources) {
+        await _bookSourceDao.deleteByUrl(source.bookSourceUrl);
+      }
 
       // 重新加载列表
       await _loadSources();
@@ -171,8 +173,10 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   /// 启用/禁用书源（对应原项目 enable）
   Future<void> enableSources(bool enable, List<BookSourcePart> sources) async {
     try {
-      // 使用 DAO 的批量启用方法
-      await _bookSourceDao.enableBatch(enable, sources);
+      // 使用 DAO 的批量启用方法（循环启用）
+      for (final source in sources) {
+        await _bookSourceDao.enable(source.bookSourceUrl, enable);
+      }
 
       // 重新加载列表
       await _loadSources();
