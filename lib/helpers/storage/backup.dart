@@ -207,10 +207,14 @@ class Backup {
     );
     onProgress?.call(0.20);
 
-    await _writeListToJson(await appDb.rssSourceDao.getAll(), 'rssSources.json', bp);
+    await _writeListToJson(
+      await appDb.rssSourceDao.getAll(),
+      'rssSources.json',
+      bp,
+    );
     onProgress?.call(0.25);
 
-    await _writeListToJson(await appDb.rssStarDao.all, 'rssStar.json', bp);
+    await _writeListToJson(await appDb.rssStarDao.getAll(), 'rssStar.json', bp);
     onProgress?.call(0.30);
 
     await _writeListToJson(
@@ -228,17 +232,17 @@ class Backup {
     onProgress?.call(0.40);
 
     await _writeListToJson(
-      await appDb.searchKeywordDao.all,
+      await appDb.searchKeywordDao.getAll(),
       'searchHistory.json',
       bp,
     );
     onProgress?.call(0.45);
 
-    await _writeListToJson(await appDb.ruleSubDao.all, 'sourceSub.json', bp);
+    await _writeListToJson(await appDb.ruleSubDao.getAll(), 'sourceSub.json', bp);
     onProgress?.call(0.50);
 
     await _writeListToJson(
-      await appDb.txtTocRuleDao.all,
+      await appDb.txtTocRuleDao.getAll(),
       'txtTocRule.json',
       bp,
     );
@@ -248,7 +252,7 @@ class Backup {
     onProgress?.call(0.60);
 
     await _writeListToJson(
-      await appDb.keyboardAssistsDao.all,
+      await appDb.keyboardAssistsDao.getAll(),
       'keyboardAssists.json',
       bp,
     );
@@ -263,7 +267,7 @@ class Backup {
 
     // Step 5: 导出服务器配置（加密）
     await _writeEncryptedJson(
-      await appDb.serverDao.all,
+      await appDb.serverDao.getAll(),
       'servers.json',
       bp,
       aes,

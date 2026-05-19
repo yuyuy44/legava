@@ -265,10 +265,10 @@ class Restore {
       }
 
       // 检查是否已存在
-      final existing = await appDb.bookDao.getByUrl(book.bookUrl);
+      final existing = await appDb.bookDao.getBook(book.bookUrl);
       if (existing != null) {
         // 更新现有书籍
-        await appDb.bookDao.update(book);
+        await appDb.bookDao.updateBook(book);
       } else {
         // 添加到新列表
         newBooks.add(book);
@@ -277,7 +277,7 @@ class Restore {
 
     // 批量插入新书籍
     if (newBooks.isNotEmpty) {
-      await appDb.bookDao.insertAll(newBooks);
+      await appDb.bookDao.insertBatch(newBooks);
     }
   }
 
@@ -290,7 +290,10 @@ class Restore {
     );
     if (bookmarks == null || bookmarks.isEmpty) return;
 
-    await appDb.bookmarkDao.insertAll(bookmarks);
+    // BookmarkDao 没有批量插入方法，逐个插入
+    for (final bookmark in bookmarks) {
+      await appDb.bookmarkDao.insertBookmark(bookmark: bookmark);
+    }
   }
 
   /// 恢复书籍分组（对应原项目的 bookGroup.json 恢复逻辑）
@@ -298,7 +301,10 @@ class Restore {
     final groups = await _fileToList(dir, 'bookGroup.json', BookGroup.fromJson);
     if (groups == null || groups.isEmpty) return;
 
-    await appDb.bookGroupDao.insertAll(groups);
+    // BookGroupDao 没有批量插入方法，逐个插入
+    for (final group in groups) {
+      await appDb.bookGroupDao.insertBookGroup(bookGroup: group);
+    }
   }
 
   /// 恢复书源（对应原项目的 bookSource.json 恢复逻辑）
@@ -339,7 +345,10 @@ class Restore {
     final stars = await _fileToList(dir, 'rssStar.json', RssStar.fromJson);
     if (stars == null || stars.isEmpty) return;
 
-    await appDb.rssStarDao.insertBatch(stars);
+    // RssStarDao 没有批量插入方法，逐个插入
+    for (final star in stars) {
+      await appDb.rssStarDao.insertRssStar(star: star);
+    }
   }
 
   /// 恢复替换规则（对应原项目的 replaceRule.json 恢复逻辑）
@@ -351,7 +360,10 @@ class Restore {
     );
     if (rules == null || rules.isEmpty) return;
 
-    await appDb.replaceRuleDao.insertAll(rules);
+    // ReplaceRuleDao 没有批量插入方法，逐个插入
+    for (final rule in rules) {
+      await appDb.replaceRuleDao.insertReplaceRule(replaceRule: rule);
+    }
   }
 
   /// 恢复搜索历史（对应原项目的 searchHistory.json 恢复逻辑）
@@ -363,7 +375,10 @@ class Restore {
     );
     if (keywords == null || keywords.isEmpty) return;
 
-    await appDb.searchKeywordDao.insertAll(keywords);
+    // SearchKeywordDao 没有批量插入方法，逐个插入
+    for (final keyword in keywords) {
+      await appDb.searchKeywordDao.insertKeyword(keyword: keyword);
+    }
   }
 
   /// 恢复源订阅（对应原项目的 sourceSub.json 恢复逻辑）
@@ -371,7 +386,10 @@ class Restore {
     final subs = await _fileToList(dir, 'sourceSub.json', RuleSub.fromJson);
     if (subs == null || subs.isEmpty) return;
 
-    await appDb.ruleSubDao.insertBatch(subs);
+    // RuleSubDao 没有批量插入方法，逐个插入
+    for (final sub in subs) {
+      await appDb.ruleSubDao.insertRuleSub(ruleSub: sub);
+    }
   }
 
   /// 恢复 TXT 目录规则（对应原项目的 txtTocRule.json 恢复逻辑）
@@ -383,7 +401,10 @@ class Restore {
     );
     if (rules == null || rules.isEmpty) return;
 
-    await appDb.txtTocRuleDao.insertBatch(rules);
+    // TxtTocRuleDao 没有批量插入方法，逐个插入
+    for (final rule in rules) {
+      await appDb.txtTocRuleDao.insertTxtTocRule(rule: rule);
+    }
   }
 
   /// 恢复 HTTP TTS（对应原项目的 httpTTS.json 恢复逻辑）
@@ -391,7 +412,10 @@ class Restore {
     final ttsList = await _fileToList(dir, 'httpTTS.json', HttpTTS.fromJson);
     if (ttsList == null || ttsList.isEmpty) return;
 
-    await appDb.httpTTSDao.insertAll(ttsList);
+    // HttpTTSDao 没有批量插入方法，逐个插入
+    for (final tts in ttsList) {
+      await appDb.httpTTSDao.insertHttpTTS(tts: tts);
+    }
   }
 
   /// 恢复词典规则（对应原项目的 dictRule.json 恢复逻辑）
@@ -399,7 +423,10 @@ class Restore {
     final rules = await _fileToList(dir, 'dictRule.json', DictRule.fromJson);
     if (rules == null || rules.isEmpty) return;
 
-    await appDb.dictRuleDao.insertAll(rules);
+    // DictRuleDao 没有批量插入方法，逐个插入
+    for (final rule in rules) {
+      await appDb.dictRuleDao.insertDictRule(dictRule: rule);
+    }
   }
 
   /// 恢复键盘辅助（对应原项目的 keyboardAssists.json 恢复逻辑）
@@ -411,7 +438,10 @@ class Restore {
     );
     if (assists == null || assists.isEmpty) return;
 
-    await appDb.keyboardAssistsDao.insertBatch(assists);
+    // KeyboardAssistsDao 没有批量插入方法，逐个插入
+    for (final assist in assists) {
+      await appDb.keyboardAssistsDao.insertKeyboardAssist(assist: assist);
+    }
   }
 
   /// 恢复阅读记录（对应原项目的 readRecord.json 恢复逻辑）
@@ -430,16 +460,16 @@ class Restore {
       // 判断是不是本机记录
       if (record.deviceId != deviceId) {
         // 非本机记录，直接插入
-        await appDb.readRecordDao.insert(record);
+        await appDb.readRecordDao.insertReadRecord(record: record);
       } else {
         // 本机记录，比较时间
-        final existingTime = await appDb.readRecordDao.getReadTimeByDevice(
-          record.deviceId,
-          record.bookName,
+        final existingTime = await appDb.readRecordDao.getReadTime(
+          bookName: record.bookName,
+          deviceId: record.deviceId,
         );
 
         if (existingTime == null || existingTime < record.readTime) {
-          await appDb.readRecordDao.insert(record);
+          await appDb.readRecordDao.insertReadRecord(record: record);
         }
       }
     }
@@ -461,7 +491,10 @@ class Restore {
       final servers = jsonDecode(json) as List;
       final serverList = servers.map((s) => Server.fromJson(s)).toList();
 
-      await appDb.serverDao.insertBatch(serverList);
+      // ServerDao 没有批量插入方法，逐个插入
+      for (final server in serverList) {
+        await appDb.serverDao.insertServer(server: server);
+      }
     } catch (e) {
       print('Restore._restoreServers - 恢复服务器配置出错: $e');
     }

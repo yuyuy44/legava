@@ -84,7 +84,7 @@ class ImportOldData {
       final books = _fromOldBooks(json);
       if (books.isEmpty) return 0;
 
-      await appDb.bookDao.insertAll(books);
+      await appDb.bookDao.insertBatch(books);
       return books.length;
     } catch (e) {
       print('ImportOldData.importOldBookshelf - 失败: $e');
@@ -123,7 +123,10 @@ class ImportOldData {
       final rules = result.value;
       if (rules == null || rules.isEmpty) return 0;
 
-      await appDb.replaceRuleDao.insertAll(rules);
+      // ReplaceRuleDao 没有批量插入方法，逐个插入
+      for (final rule in rules) {
+        await appDb.replaceRuleDao.insertReplaceRule(replaceRule: rule);
+      }
       return rules.length;
     } catch (e) {
       print('ImportOldData.importOldReplaceRule - 失败: $e');
