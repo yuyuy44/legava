@@ -191,7 +191,7 @@ class BookController {
       return returnData.setErrorMsg('参数url不能为空，请指定书籍地址');
     }
 
-    final book = await appDb.bookDao.getByUrl(bookUrl);
+    final book = await appDb.bookDao.getBook(bookUrl);
     if (book == null) {
       return returnData.setErrorMsg('未在数据库找到对应书籍，请先添加');
     }
@@ -224,12 +224,12 @@ class BookController {
 
       // 删除旧目录并插入新目录（对应原项目 Line 178-180）
       await appDb.bookChapterDao.deleteByBook(book.bookUrl);
-      await appDb.bookChapterDao.insertAll(toc);
+      await appDb.bookChapterDao.insertBatch(toc);
 
       // 更新书籍的目录URL
       if (!book.isLocal && toc.isNotEmpty) {
         book.tocUrl = toc.first.url;
-        await appDb.bookDao.update(book);
+        await appDb.bookDao.updateBook(book);
       }
 
       return returnData.setData(toc);
@@ -318,7 +318,7 @@ class BookController {
       return returnData.setErrorMsg('参数index不能为空, 请指定目录序号');
     }
 
-    final book = await appDb.bookDao.getByUrl(bookUrl);
+    final book = await appDb.bookDao.getBook(bookUrl);
 
     // 等待章节加载（最多 30 秒）
     BookChapter? chapter;
@@ -416,7 +416,7 @@ class BookController {
       }
 
       // 保存书籍（对应原项目 Line 232: book.save()）
-      await appDb.bookDao.insert(book);
+      await appDb.bookDao.insertBook(book);
 
       return returnData.setData('');
     } catch (e) {
@@ -502,7 +502,7 @@ class BookController {
         return returnData.setErrorMsg('格式不对');
       }
 
-      final book = await appDb.bookDao.getByNameAuthor(
+      final book = await appDb.bookDao.getBookByNameAndAuthor(
         bookProgress.name,
         bookProgress.author,
       );
@@ -532,7 +532,7 @@ class BookController {
         book.syncTime = DateTime.now().millisecondsSinceEpoch;
       }
 
-      await appDb.bookDao.update(book);
+      await appDb.bookDao.updateBook(book);
 
       // ReadBook 进度更新（对应原项目 Line 267-273）
       // 如果当前正在阅读同一本书，则更新 webBookProgress

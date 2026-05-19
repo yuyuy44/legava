@@ -75,7 +75,7 @@ class RssSourceController {
         return returnData.setErrorMsg('源名称和URL不能为空');
       }
 
-      await appDb.rssSourceDao.insert(source);
+      await appDb.rssSourceDao.insertRssSource(source);
       return returnData.setData('');
     } catch (e) {
       return returnData.setErrorMsg('转换源失败${e.toString()}');
@@ -120,7 +120,7 @@ class RssSourceController {
       if (rssSource.sourceName.isEmpty || rssSource.sourceUrl.isEmpty) {
         continue;
       }
-      await appDb.rssSourceDao.insert(rssSource);
+      await appDb.rssSourceDao.insertRssSource(rssSource);
       okSources.add(rssSource);
     }
 

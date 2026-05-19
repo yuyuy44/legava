@@ -69,10 +69,10 @@ class ReplaceRuleController {
     // Dart 中没有 int.min 常量，使用 int 的最小值
     if (rule.order == -9223372036854775808) {
       final maxOrder = await appDb.replaceRuleDao.getMaxOrder();
-      rule.order = maxOrder + 1;
+      rule.order = (maxOrder ?? 0) + 1;
     }
 
-    await appDb.replaceRuleDao.insert(rule);
+    await appDb.replaceRuleDao.insertReplaceRule(replaceRule: rule);
     return returnData;
   }
 
@@ -106,7 +106,7 @@ class ReplaceRuleController {
       return returnData.setErrorMsg('格式不对');
     }
 
-    await appDb.replaceRuleDao.delete(rule);
+    await appDb.replaceRuleDao.deleteReplaceRule(replaceRule: rule);
     return returnData;
   }
 

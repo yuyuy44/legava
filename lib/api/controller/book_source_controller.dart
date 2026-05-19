@@ -76,7 +76,7 @@ class BookSourceController {
       return returnData.setErrorMsg('源名称和URL不能为空');
     }
 
-    await appDb.bookSourceDao.insert(bookSource);
+    await appDb.bookSourceDao.insertBookSource(bookSource);
     return returnData.setData('');
   }
 
@@ -116,7 +116,7 @@ class BookSourceController {
     for (final bookSource in bookSources) {
       if (bookSource.bookSourceName.isNotEmpty &&
           bookSource.bookSourceUrl.isNotEmpty) {
-        await appDb.bookSourceDao.insert(bookSource);
+        await appDb.bookSourceDao.insertBookSource(bookSource);
         okSources.add(bookSource);
       }
     }
