@@ -6,12 +6,13 @@
 /// - QueryTTF专用缓存
 library;
 
-import 'dart:typed_data';
+import 'package:drift/drift.dart'; // Value
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/app_database_schema.dart'
+    as drift; // CachesCompanion
 import 'package:legado_flutter/utils/a_cache.dart';
 import 'package:legado_flutter/utils/log_utils.dart'; // LogUtils
-import 'package:sqflite/sqflite.dart';
 import '../data/entities/cache.dart';
 
 // ==================== 模块级变量（对应原项目的 private val）====================
@@ -319,21 +320,15 @@ void cachePutSync(String key, dynamic value, {int saveTime = 0}) {
 
 /// 获取字符串缓存 - 对应原项目 CacheManager.get()
 Future<String?> cacheGet(String key) async {
-  final dbHelper = AppDatabase.instance;
-  final db = await dbHelper.database;
-  final maps = await db.query(
-    'caches',
-    where: 'key = ?',
-    whereArgs: [key],
-    limit: 1,
-  );
+  // 使用 Drift DAO（对应原项目 appDb.cacheDao.get(key)）
+  final cache = await appDb.cacheDao.get(key);
 
-  if (maps.isEmpty) return null;
+  if (cache == null) return null;
 
-  final cache = Cache.fromJson(maps.first);
-  if (cache.deadline == 0 ||
-      cache.deadline > DateTime.now().millisecondsSinceEpoch) {
-    return cache.value;
+  // 检查是否过期
+  if (cache.deadline.value == 0 ||
+      cache.deadline.value > DateTime.now().millisecondsSinceEpoch) {
+    return cache.value.value;
   }
   return null;
 }
@@ -399,10 +394,8 @@ Future<String?> cacheGetFile(String key) async {
 
 /// 删除缓存（同时删除数据库、内存、文件缓存）- 对应原项目 CacheManager.delete()
 Future<void> cacheDelete(String key) async {
-  final dbHelper = AppDatabase.instance;
-  final db = await dbHelper.database;
-
-  await db.delete('caches', where: 'key = ?', whereArgs: [key]);
+  // 使用 Drift DAO（对应原项目 appDb.cacheDao.delete(key)）
+  await appDb.cacheDao.deleteByKey(key);
 
   cacheDeleteMemory(key);
   await _fileCache.removeFile(key);
@@ -411,12 +404,16 @@ Future<void> cacheDelete(String key) async {
 // ==================== 私有辅助方法 ====================
 
 Future<void> _insertCache(Cache cache) async {
-  final dbHelper = AppDatabase.instance;
-  final db = await dbHelper.database;
-  await db.insert(
-    'caches',
-    cache.toJson(),
-    conflictAlgorithm: ConflictAlgorithm.replace,
+  // 使用 Drift DAO（对应原项目 appDb.cacheDao.insert(cache)）
+  await appDb.cacheDao.insert(_cacheToCompanion(cache));
+}
+
+/// 将 Cache 实体转换为 CachesCompanion
+drift.CachesCompanion _cacheToCompanion(Cache cache) {
+  return drift.CachesCompanion(
+    key: Value(cache.key),
+    value: Value(cache.value),
+    deadline: Value(cache.deadline),
   );
 }
 
