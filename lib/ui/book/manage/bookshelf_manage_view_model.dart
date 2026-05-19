@@ -60,9 +60,9 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
         return updatedBook;
       }).toList();
 
-      await _bookDao.updateAll(updatedBooks);
+      await _bookDao.updateBook(booksList: updatedBooks);
     } catch (e) {
-      print('BookshelfManage: 更新 canUpdate 失败');
+      AppLog().put('BookshelfManage: 更新 canUpdate 失败', error: e);
     }
   }
 
@@ -71,16 +71,16 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
     try {
       await _bookDao.insertBook(book: book);
     } catch (e) {
-      print('BookshelfManage: 更新书籍失败');
+      AppLog().put('BookshelfManage: 更新书籍失败', error: e);
     }
   }
 
   /// 批量更新书籍（对应原项目 updateBook）
   Future<void> updateBooks(List<Book> books) async {
     try {
-      await _bookDao.updateAll(books);
+      await _bookDao.updateBook(booksList: books);
     } catch (e) {
-      print('BookshelfManage: 批量更新书籍失败');
+      AppLog().put('BookshelfManage: 批量更新书籍失败', error: e);
     }
   }
 
@@ -96,7 +96,7 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
         await _bookChapterDao.deleteByBook(book.bookUrl);
       }
     } catch (e) {
-      print('BookshelfManage: 删除书籍失败');
+      AppLog().put('BookshelfManage: 删除书籍失败', error: e);
     }
   }
 
@@ -143,7 +143,7 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
       print('BookshelfManage: 书源导出成功: ${file.path}');
       return file.path;
     } catch (e) {
-      print('BookshelfManage: 保存书源失败');
+      AppLog().put('BookshelfManage: 保存书源失败', error: e);
       return null;
     }
   }
@@ -181,11 +181,11 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
 
           print('BookshelfManage: 书籍 ${book.name} 换源成功');
         } else {
-          print('BookshelfManage: 书籍 ${book.name} 换源失败，未找到匹配');
+          AppLog().put('BookshelfManage: 书籍 ${book.name} 换源失败，未找到匹配');
         }
       }
     } catch (e) {
-      print('BookshelfManage: 批量换源异常');
+      AppLog().put('BookshelfManage: 批量换源异常', error: e);
     } finally {
       state = state.copyWith(isBatchChangingSource: false);
     }
@@ -198,7 +198,7 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
         await BookHelp.clearCacheByBook(book);
       }
     } catch (e) {
-      print('BookshelfManage: 清除缓存失败');
+      AppLog().put('BookshelfManage: 清除缓存失败', error: e);
     }
   }
 
