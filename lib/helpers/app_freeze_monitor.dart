@@ -20,7 +20,6 @@ library;
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/widgets.dart';
-import '../constants/app_log.dart';
 import 'config/app_config.dart';
 
 /// 应用冻结监控器（单例）

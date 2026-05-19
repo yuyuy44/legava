@@ -19,7 +19,6 @@ library;
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter/material.dart'
     show BuildContext, Navigator, MaterialPageRoute;
 import 'package:path_provider/path_provider.dart';
@@ -27,7 +26,6 @@ import 'package:path/path.dart' as path;
 import 'package:talker_flutter/talker_flutter.dart'; // Talker 日志系统
 import 'package:device_info_plus/device_info_plus.dart'; // 设备信息
 import 'package:flutter_inappwebview/flutter_inappwebview.dart'; // WebView User Agent
-import '../constants/app_log.dart';
 import '../constants/app_const.dart';
 import 'config/app_config.dart';
 import 'config/local_config.dart';

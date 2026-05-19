@@ -207,9 +207,7 @@ class ContentProcessor {
             );
 
             // 构建正则表达式模式（对应原项目 Line 121）
-            pattern = RegExp(
-              '^(\\s|\\p{P}|$escapedName)*$escapedTitle(\\s)*',
-            );
+            pattern = RegExp('^(\\s|\\p{P}|$escapedName)*$escapedTitle(\\s)*');
             matcher = pattern.firstMatch(mContent);
 
             if (matcher != null) {

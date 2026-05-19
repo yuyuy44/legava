@@ -96,7 +96,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
 
       // 删除旧书籍
       if (oldBook != null) {
-        await _bookDao.delete(oldBook);
+        _bookDao.delete(oldBook);
       }
 
       // 插入新书籍
@@ -118,7 +118,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
     try {
       final book = AudioPlayNotifier.instance.book;
       if (book != null) {
-        await _bookDao.delete(book);
+        _bookDao.delete(book);
       }
     } catch (e) {
       print('AudioPlay: 从书架移除失败');
@@ -154,7 +154,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
 
       // 更新书籍
       if (oldBook.bookUrl == book.bookUrl) {
-        await _bookDao.update(book);
+        _bookDao.update(book);
       } else {
         // 调用 BookDao.replace（对应原项目 Line 74）
         await _bookDao.replace(oldBook, book);

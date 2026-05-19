@@ -352,7 +352,7 @@ class CheckSourceService {
       task.duration = DateTime.now().difference(task.startTime!).inMilliseconds;
 
       // 保存书源（对应原项目 appDb.bookSourceDao.update）
-      await appDb.bookSourceDao.update(source);
+      appDb.bookSourceDao.update(source);
     }
   }
 

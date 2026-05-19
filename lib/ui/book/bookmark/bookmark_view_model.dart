@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/bookmark.dart';
-import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/ui/file/file_picker_dialog.dart';
 import 'package:legado_flutter/ui/file/handle_file_contract.dart';
 

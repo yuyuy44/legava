@@ -1,7 +1,7 @@
 /// Legado Flutter 数据库访问入口
 ///
 /// 使用 Drift ORM 实现类型安全的 SQLite 数据库访问
-/// 
+///
 /// 对应原项目的 AppDatabase.kt
 library;
 
@@ -43,7 +43,7 @@ import 'dao/server_dao.dart';
 late final AppDatabase driftDb;
 
 /// 初始化 Drift 数据库
-/// 
+///
 /// 对应原项目 AppDatabase.kt Line 60-67:
 /// Room.databaseBuilder(appCtx, AppDatabase::class.java, AppDatabase.DATABASE_NAME)
 ///     .fallbackToDestructiveMigrationFrom(false, 1, 2, 3, 4, 5, 6, 7, 8, 9)
@@ -79,12 +79,12 @@ Future<void> closeDriftDatabase() async {
 }
 
 /// 全局数据库访问对象 - 对应原项目的 val appDb
-/// 
+///
 /// 提供所有 21 个 DAO 的访问接口
 final AppDb appDb = AppDb();
 
 /// 数据库访问对象 - 封装所有 DAO
-/// 
+///
 /// 对应原项目 AppDatabase.kt Line 115-135:
 /// abstract val bookDao: BookDao
 /// abstract val bookGroupDao: BookGroupDao

@@ -19,7 +19,6 @@ library;
 
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
-import '../constants/app_log.dart';
 
 /// 生命周期帮助（单例 + NavigatorObserver + WidgetsBindingObserver）
 class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
@@ -116,9 +115,7 @@ class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPush(route, previousRoute);
     _routes.add(route);
-    print(
-      '$TAG: 页面入栈 ${_getRouteTypeName(route)} (当前: ${_routes.length})',
-    );
+    print('$TAG: 页面入栈 ${_getRouteTypeName(route)} (当前: ${_routes.length})');
   }
 
   /// NavigatorObserver 方法：页面出栈
@@ -126,9 +123,7 @@ class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPop(route, previousRoute);
     _routes.remove(route);
-    print(
-      '$TAG: 页面出栈 ${_getRouteTypeName(route)} (当前: ${_routes.length})',
-    );
+    print('$TAG: 页面出栈 ${_getRouteTypeName(route)} (当前: ${_routes.length})');
     _onAppFinished();
   }
 
@@ -153,9 +148,7 @@ class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didRemove(route, previousRoute);
     _routes.remove(route);
-    print(
-      '$TAG: 页面移除 ${_getRouteTypeName(route)} (当前: ${_routes.length})',
-    );
+    print('$TAG: 页面移除 ${_getRouteTypeName(route)} (当前: ${_routes.length})');
     _onAppFinished();
   }
 

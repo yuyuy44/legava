@@ -13,7 +13,6 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import '../../helpers/config/app_config.dart';
-import '../../constants/app_log.dart';
 
 /// 崩溃日志文件信息
 class CrashLogFile {

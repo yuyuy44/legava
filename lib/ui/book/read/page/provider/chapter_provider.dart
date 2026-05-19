@@ -5,7 +5,7 @@ import 'package:legado_flutter/helpers/book/book_content.dart'; // BookContent
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/utils/system_utils.dart'; // SystemUtils
-import 'package:legado_flutter/constants/app_log.dart'; // AppLog
+// AppLog
 import 'package:legado_flutter/constants/event_bus.dart'; // EventBus, postEvent
 import 'package:legado_flutter/constants/app_pattern.dart'; // AppPattern
 import 'package:legado_flutter/utils/font_loader_service.dart'; // FontLoaderService

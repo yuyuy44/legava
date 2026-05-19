@@ -889,7 +889,7 @@ class WebService {
         durChapterPos: durChapterPos ?? book.durChapterPos,
       );
 
-      await appDb.bookDao.update(updatedBook);
+      appDb.bookDao.update(updatedBook);
 
       return _jsonResponse({'isSuccess': true, 'data': updatedBook.toJson()});
     } catch (e) {
@@ -1072,7 +1072,7 @@ class WebService {
         }
 
         // 更新书籍
-        await appDb.bookDao.update(book);
+        appDb.bookDao.update(book);
       } else {
         // 网络书籍（对应原项目 Line 137-149）
         final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
@@ -1097,7 +1097,7 @@ class WebService {
         }
 
         // 更新书籍
-        await appDb.bookDao.update(book);
+        appDb.bookDao.update(book);
       }
 
       return _jsonResponse({

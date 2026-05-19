@@ -140,7 +140,7 @@ class RuleBigDataHelp {
         } else {
           // 检查数据库中是否还有这个 RSS 源
           final origin = originFile.readAsStringSync();
-          final hasRssSource = await rssSourceDao.has(origin);
+          final hasRssSource = await appDb.rssSourceDao.has(origin);
           if (!hasRssSource) {
             // 数据库中不存在，删除整个目录
             entry.deleteSync(recursive: true);

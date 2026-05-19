@@ -270,7 +270,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       if (book.isLocal) {
         // 本地书籍：解析文件获取章节
         final chapterList = await LocalBookUtils.getChapterList(book);
-        await _bookDao.update(book);
+        _bookDao.update(book);
         await _chapterDao.deleteByBook(book.bookUrl);
         await _chapterDao.insertAll(chapterList);
 
@@ -336,7 +336,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
         await LocalBookUtils.upBookInfo(book);
         final chapterList = await LocalBookUtils.getChapterList(book);
 
-        await _bookDao.update(book);
+        _bookDao.update(book);
         await _chapterDao.deleteByBook(book.bookUrl);
         await _chapterDao.insertAll(chapterList);
 
@@ -466,7 +466,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       final minOrder = await _bookDao.getMinOrder();
       book.order = minOrder - 1;
       book.durChapterTime = DateTime.now().millisecondsSinceEpoch;
-      await _bookDao.update(book);
+      _bookDao.update(book);
       state = state.copyWith(book: book);
     } catch (e) {
       state = state.copyWith(error: '置顶失败: $e');
@@ -580,7 +580,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
     try {
       // 更新书籍封面
       final updatedBook = book.copyWith(customCoverUrl: coverUrl);
-      await _bookDao.update(updatedBook);
+      _bookDao.update(updatedBook);
 
       // 更新状态
       state = state.copyWith(book: updatedBook);

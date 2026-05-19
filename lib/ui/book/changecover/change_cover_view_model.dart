@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
-import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/models/web_book/web_book.dart';
 import 'package:collection/collection.dart'; // firstWhereOrNull
 

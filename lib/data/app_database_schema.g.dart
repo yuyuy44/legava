@@ -11788,11 +11788,11 @@ class ReadRecordsCompanion extends UpdateCompanion<ReadRecord> {
   }
 }
 
-class $HttpTtsTable extends HttpTts with TableInfo<$HttpTtsTable, HttpTt> {
+class $HttpTTSTable extends HttpTTS with TableInfo<$HttpTTSTable, HttpTTSData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  $HttpTtsTable(this.attachedDatabase, [this._alias]);
+  $HttpTTSTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -11937,10 +11937,10 @@ class $HttpTtsTable extends HttpTts with TableInfo<$HttpTtsTable, HttpTt> {
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'http_tts';
+  static const String $name = 'http_t_t_s';
   @override
   VerificationContext validateIntegrity(
-    Insertable<HttpTt> instance, {
+    Insertable<HttpTTSData> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -12039,9 +12039,9 @@ class $HttpTtsTable extends HttpTts with TableInfo<$HttpTtsTable, HttpTt> {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  HttpTt map(Map<String, dynamic> data, {String? tablePrefix}) {
+  HttpTTSData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return HttpTt(
+    return HttpTTSData(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -12094,12 +12094,12 @@ class $HttpTtsTable extends HttpTts with TableInfo<$HttpTtsTable, HttpTt> {
   }
 
   @override
-  $HttpTtsTable createAlias(String alias) {
-    return $HttpTtsTable(attachedDatabase, alias);
+  $HttpTTSTable createAlias(String alias) {
+    return $HttpTTSTable(attachedDatabase, alias);
   }
 }
 
-class HttpTt extends DataClass implements Insertable<HttpTt> {
+class HttpTTSData extends DataClass implements Insertable<HttpTTSData> {
   final int id;
   final String name;
   final String url;
@@ -12112,7 +12112,7 @@ class HttpTt extends DataClass implements Insertable<HttpTt> {
   final int? enabledCookieJar;
   final String? loginCheckJs;
   final int lastUpdateTime;
-  const HttpTt({
+  const HttpTTSData({
     required this.id,
     required this.name,
     required this.url,
@@ -12160,8 +12160,8 @@ class HttpTt extends DataClass implements Insertable<HttpTt> {
     return map;
   }
 
-  HttpTtsCompanion toCompanion(bool nullToAbsent) {
-    return HttpTtsCompanion(
+  HttpTTSCompanion toCompanion(bool nullToAbsent) {
+    return HttpTTSCompanion(
       id: Value(id),
       name: Value(name),
       url: Value(url),
@@ -12193,12 +12193,12 @@ class HttpTt extends DataClass implements Insertable<HttpTt> {
     );
   }
 
-  factory HttpTt.fromJson(
+  factory HttpTTSData.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return HttpTt(
+    return HttpTTSData(
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String>(json['name']),
       url: serializer.fromJson<String>(json['url']),
@@ -12232,7 +12232,7 @@ class HttpTt extends DataClass implements Insertable<HttpTt> {
     };
   }
 
-  HttpTt copyWith({
+  HttpTTSData copyWith({
     int? id,
     String? name,
     String? url,
@@ -12245,7 +12245,7 @@ class HttpTt extends DataClass implements Insertable<HttpTt> {
     Value<int?> enabledCookieJar = const Value.absent(),
     Value<String?> loginCheckJs = const Value.absent(),
     int? lastUpdateTime,
-  }) => HttpTt(
+  }) => HttpTTSData(
     id: id ?? this.id,
     name: name ?? this.name,
     url: url ?? this.url,
@@ -12263,8 +12263,8 @@ class HttpTt extends DataClass implements Insertable<HttpTt> {
     loginCheckJs: loginCheckJs.present ? loginCheckJs.value : this.loginCheckJs,
     lastUpdateTime: lastUpdateTime ?? this.lastUpdateTime,
   );
-  HttpTt copyWithCompanion(HttpTtsCompanion data) {
-    return HttpTt(
+  HttpTTSData copyWithCompanion(HttpTTSCompanion data) {
+    return HttpTTSData(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
       url: data.url.present ? data.url.value : this.url,
@@ -12292,7 +12292,7 @@ class HttpTt extends DataClass implements Insertable<HttpTt> {
 
   @override
   String toString() {
-    return (StringBuffer('HttpTt(')
+    return (StringBuffer('HttpTTSData(')
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('url: $url, ')
@@ -12327,7 +12327,7 @@ class HttpTt extends DataClass implements Insertable<HttpTt> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is HttpTt &&
+      (other is HttpTTSData &&
           other.id == this.id &&
           other.name == this.name &&
           other.url == this.url &&
@@ -12342,7 +12342,7 @@ class HttpTt extends DataClass implements Insertable<HttpTt> {
           other.lastUpdateTime == this.lastUpdateTime);
 }
 
-class HttpTtsCompanion extends UpdateCompanion<HttpTt> {
+class HttpTTSCompanion extends UpdateCompanion<HttpTTSData> {
   final Value<int> id;
   final Value<String> name;
   final Value<String> url;
@@ -12355,7 +12355,7 @@ class HttpTtsCompanion extends UpdateCompanion<HttpTt> {
   final Value<int?> enabledCookieJar;
   final Value<String?> loginCheckJs;
   final Value<int> lastUpdateTime;
-  const HttpTtsCompanion({
+  const HttpTTSCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.url = const Value.absent(),
@@ -12369,7 +12369,7 @@ class HttpTtsCompanion extends UpdateCompanion<HttpTt> {
     this.loginCheckJs = const Value.absent(),
     this.lastUpdateTime = const Value.absent(),
   });
-  HttpTtsCompanion.insert({
+  HttpTTSCompanion.insert({
     this.id = const Value.absent(),
     required String name,
     required String url,
@@ -12384,7 +12384,7 @@ class HttpTtsCompanion extends UpdateCompanion<HttpTt> {
     this.lastUpdateTime = const Value.absent(),
   }) : name = Value(name),
        url = Value(url);
-  static Insertable<HttpTt> custom({
+  static Insertable<HttpTTSData> custom({
     Expression<int>? id,
     Expression<String>? name,
     Expression<String>? url,
@@ -12414,7 +12414,7 @@ class HttpTtsCompanion extends UpdateCompanion<HttpTt> {
     });
   }
 
-  HttpTtsCompanion copyWith({
+  HttpTTSCompanion copyWith({
     Value<int>? id,
     Value<String>? name,
     Value<String>? url,
@@ -12428,7 +12428,7 @@ class HttpTtsCompanion extends UpdateCompanion<HttpTt> {
     Value<String?>? loginCheckJs,
     Value<int>? lastUpdateTime,
   }) {
-    return HttpTtsCompanion(
+    return HttpTTSCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
       url: url ?? this.url,
@@ -12488,7 +12488,7 @@ class HttpTtsCompanion extends UpdateCompanion<HttpTt> {
 
   @override
   String toString() {
-    return (StringBuffer('HttpTtsCompanion(')
+    return (StringBuffer('HttpTTSCompanion(')
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('url: $url, ')
@@ -14229,7 +14229,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RssStarsTable rssStars = $RssStarsTable(this);
   late final $TxtTocRulesTable txtTocRules = $TxtTocRulesTable(this);
   late final $ReadRecordsTable readRecords = $ReadRecordsTable(this);
-  late final $HttpTtsTable httpTts = $HttpTtsTable(this);
+  late final $HttpTTSTable httpTTS = $HttpTTSTable(this);
   late final $CachesTable caches = $CachesTable(this);
   late final $RuleSubsTable ruleSubs = $RuleSubsTable(this);
   late final $DictRulesTable dictRules = $DictRulesTable(this);
@@ -14257,7 +14257,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     rssStars,
     txtTocRules,
     readRecords,
-    httpTts,
+    httpTTS,
     caches,
     ruleSubs,
     dictRules,
@@ -19740,8 +19740,8 @@ typedef $$ReadRecordsTableProcessedTableManager =
       ReadRecord,
       PrefetchHooks Function()
     >;
-typedef $$HttpTtsTableCreateCompanionBuilder =
-    HttpTtsCompanion Function({
+typedef $$HttpTTSTableCreateCompanionBuilder =
+    HttpTTSCompanion Function({
       Value<int> id,
       required String name,
       required String url,
@@ -19755,8 +19755,8 @@ typedef $$HttpTtsTableCreateCompanionBuilder =
       Value<String?> loginCheckJs,
       Value<int> lastUpdateTime,
     });
-typedef $$HttpTtsTableUpdateCompanionBuilder =
-    HttpTtsCompanion Function({
+typedef $$HttpTTSTableUpdateCompanionBuilder =
+    HttpTTSCompanion Function({
       Value<int> id,
       Value<String> name,
       Value<String> url,
@@ -19771,9 +19771,9 @@ typedef $$HttpTtsTableUpdateCompanionBuilder =
       Value<int> lastUpdateTime,
     });
 
-class $$HttpTtsTableFilterComposer
-    extends Composer<_$AppDatabase, $HttpTtsTable> {
-  $$HttpTtsTableFilterComposer({
+class $$HttpTTSTableFilterComposer
+    extends Composer<_$AppDatabase, $HttpTTSTable> {
+  $$HttpTTSTableFilterComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -19841,9 +19841,9 @@ class $$HttpTtsTableFilterComposer
   );
 }
 
-class $$HttpTtsTableOrderingComposer
-    extends Composer<_$AppDatabase, $HttpTtsTable> {
-  $$HttpTtsTableOrderingComposer({
+class $$HttpTTSTableOrderingComposer
+    extends Composer<_$AppDatabase, $HttpTTSTable> {
+  $$HttpTTSTableOrderingComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -19911,9 +19911,9 @@ class $$HttpTtsTableOrderingComposer
   );
 }
 
-class $$HttpTtsTableAnnotationComposer
-    extends Composer<_$AppDatabase, $HttpTtsTable> {
-  $$HttpTtsTableAnnotationComposer({
+class $$HttpTTSTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HttpTTSTable> {
+  $$HttpTTSTableAnnotationComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -19967,32 +19967,35 @@ class $$HttpTtsTableAnnotationComposer
   );
 }
 
-class $$HttpTtsTableTableManager
+class $$HttpTTSTableTableManager
     extends
         RootTableManager<
           _$AppDatabase,
-          $HttpTtsTable,
-          HttpTt,
-          $$HttpTtsTableFilterComposer,
-          $$HttpTtsTableOrderingComposer,
-          $$HttpTtsTableAnnotationComposer,
-          $$HttpTtsTableCreateCompanionBuilder,
-          $$HttpTtsTableUpdateCompanionBuilder,
-          (HttpTt, BaseReferences<_$AppDatabase, $HttpTtsTable, HttpTt>),
-          HttpTt,
+          $HttpTTSTable,
+          HttpTTSData,
+          $$HttpTTSTableFilterComposer,
+          $$HttpTTSTableOrderingComposer,
+          $$HttpTTSTableAnnotationComposer,
+          $$HttpTTSTableCreateCompanionBuilder,
+          $$HttpTTSTableUpdateCompanionBuilder,
+          (
+            HttpTTSData,
+            BaseReferences<_$AppDatabase, $HttpTTSTable, HttpTTSData>,
+          ),
+          HttpTTSData,
           PrefetchHooks Function()
         > {
-  $$HttpTtsTableTableManager(_$AppDatabase db, $HttpTtsTable table)
+  $$HttpTTSTableTableManager(_$AppDatabase db, $HttpTTSTable table)
     : super(
         TableManagerState(
           db: db,
           table: table,
           createFilteringComposer: () =>
-              $$HttpTtsTableFilterComposer($db: db, $table: table),
+              $$HttpTTSTableFilterComposer($db: db, $table: table),
           createOrderingComposer: () =>
-              $$HttpTtsTableOrderingComposer($db: db, $table: table),
+              $$HttpTTSTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
-              $$HttpTtsTableAnnotationComposer($db: db, $table: table),
+              $$HttpTTSTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
@@ -20007,7 +20010,7 @@ class $$HttpTtsTableTableManager
                 Value<int?> enabledCookieJar = const Value.absent(),
                 Value<String?> loginCheckJs = const Value.absent(),
                 Value<int> lastUpdateTime = const Value.absent(),
-              }) => HttpTtsCompanion(
+              }) => HttpTTSCompanion(
                 id: id,
                 name: name,
                 url: url,
@@ -20035,7 +20038,7 @@ class $$HttpTtsTableTableManager
                 Value<int?> enabledCookieJar = const Value.absent(),
                 Value<String?> loginCheckJs = const Value.absent(),
                 Value<int> lastUpdateTime = const Value.absent(),
-              }) => HttpTtsCompanion.insert(
+              }) => HttpTTSCompanion.insert(
                 id: id,
                 name: name,
                 url: url,
@@ -20057,18 +20060,18 @@ class $$HttpTtsTableTableManager
       );
 }
 
-typedef $$HttpTtsTableProcessedTableManager =
+typedef $$HttpTTSTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
-      $HttpTtsTable,
-      HttpTt,
-      $$HttpTtsTableFilterComposer,
-      $$HttpTtsTableOrderingComposer,
-      $$HttpTtsTableAnnotationComposer,
-      $$HttpTtsTableCreateCompanionBuilder,
-      $$HttpTtsTableUpdateCompanionBuilder,
-      (HttpTt, BaseReferences<_$AppDatabase, $HttpTtsTable, HttpTt>),
-      HttpTt,
+      $HttpTTSTable,
+      HttpTTSData,
+      $$HttpTTSTableFilterComposer,
+      $$HttpTTSTableOrderingComposer,
+      $$HttpTTSTableAnnotationComposer,
+      $$HttpTTSTableCreateCompanionBuilder,
+      $$HttpTTSTableUpdateCompanionBuilder,
+      (HttpTTSData, BaseReferences<_$AppDatabase, $HttpTTSTable, HttpTTSData>),
+      HttpTTSData,
       PrefetchHooks Function()
     >;
 typedef $$CachesTableCreateCompanionBuilder =
@@ -21064,8 +21067,8 @@ class $AppDatabaseManager {
       $$TxtTocRulesTableTableManager(_db, _db.txtTocRules);
   $$ReadRecordsTableTableManager get readRecords =>
       $$ReadRecordsTableTableManager(_db, _db.readRecords);
-  $$HttpTtsTableTableManager get httpTts =>
-      $$HttpTtsTableTableManager(_db, _db.httpTts);
+  $$HttpTTSTableTableManager get httpTTS =>
+      $$HttpTTSTableTableManager(_db, _db.httpTTS);
   $$CachesTableTableManager get caches =>
       $$CachesTableTableManager(_db, _db.caches);
   $$RuleSubsTableTableManager get ruleSubs =>

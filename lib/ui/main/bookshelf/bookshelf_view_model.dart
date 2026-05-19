@@ -78,7 +78,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   /// 删除书籍（对应原项目 BookDao.delete）
   Future<void> deleteBook(Book book) async {
     try {
-      await appDb.bookDao.delete(book);
+      appDb.bookDao.delete(book);
       await loadBooks(); // 重新加载列表
     } catch (e) {
       state = state.copyWith(error: '删除书籍失败: $e');
@@ -88,7 +88,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   /// 更新书籍（对应原项目 BookDao.update）
   Future<void> updateBook(Book book) async {
     try {
-      await appDb.bookDao.update(book);
+      appDb.bookDao.update(book);
       await loadBooks(); // 重新加载列表
     } catch (e) {
       state = state.copyWith(error: '更新书籍失败: $e');

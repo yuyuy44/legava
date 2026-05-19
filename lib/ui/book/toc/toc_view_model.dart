@@ -128,7 +128,7 @@ class TocNotifier extends StateNotifier<TocState> {
         );
 
         // 更新书籍信息（书源可能会修改 bookUrl）
-        await appDb.bookDao.update(book);
+        appDb.bookDao.update(book);
       }
 
       // 删除旧的章节数据（对应原项目 Line 42 / BookInfoViewModel Line 250）

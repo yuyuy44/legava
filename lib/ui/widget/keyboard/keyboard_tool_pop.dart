@@ -12,7 +12,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/keyboard_assist.dart'; // KeyboardAssist
-import 'package:legado_flutter/constants/app_log.dart'; // AppLog
+// AppLog
 
 import 'keyboard_assists_config.dart';
 

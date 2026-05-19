@@ -236,7 +236,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
       try {
         // 更新章节标题
         chapter.title = result;
-        await appDb.bookChapterDao.update(chapter);
+        appDb.bookChapterDao.update(chapter);
 
         // 更新标题显示
         setState(() {

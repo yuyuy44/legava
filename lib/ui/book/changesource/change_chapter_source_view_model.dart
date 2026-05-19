@@ -209,7 +209,7 @@ class ChangeChapterSourceViewModel
       final updatedChapter = chapter.copyWith(
         url: newContent, // 这里 newContent 实际上是新的章节 URL
       );
-      await bookChapterDao.update(updatedChapter);
+      bookChapterDao.update(updatedChapter);
 
       // 2. 保存新的章节内容到缓存
       await BookHelp.saveContent(bookSource, book, updatedChapter, newContent);

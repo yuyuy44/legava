@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
-import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 
 /// 书源选择对话框（对应原项目 SourcePickerDialog）

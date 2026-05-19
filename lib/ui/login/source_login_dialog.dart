@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legado_flutter/constants/app_log.dart'; // AppLog
-import 'package:legado_flutter/ui/localization_config.dart'; // AppStrings
+// AppStrings
 import 'package:legado_flutter/data/entities/rule/row_ui.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'package:legado_flutter/utils/js_engine/js_engine_manager.dart'; // JsEngineManager

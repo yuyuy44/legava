@@ -7,6 +7,7 @@ library;
 
 import '../constants/app_log.dart'; // AppLog
 import 'app_database_schema.dart'; // AppDatabase
+
 class DatabaseMigrations {
   /// 执行单个版本迁移
   static Future<void> migrate(
@@ -407,7 +408,9 @@ class DatabaseMigrations {
         PRIMARY KEY (id)
       )
     ''');
-    await db.customStatement('INSERT INTO ruleSubs SELECT *, 0, 0 FROM sourceSubs');
+    await db.customStatement(
+      'INSERT INTO ruleSubs SELECT *, 0, 0 FROM sourceSubs',
+    );
     await db.customStatement('DROP TABLE sourceSubs');
   }
 
@@ -445,19 +448,27 @@ class DatabaseMigrations {
 
   /// Migration 27 → 28: rssArticles 和 rssStars 添加 variable 字段
   static Future<void> _migration_27_28(AppDatabase db) async {
-    await db.customStatement('ALTER TABLE rssArticles ADD COLUMN variable TEXT');
+    await db.customStatement(
+      'ALTER TABLE rssArticles ADD COLUMN variable TEXT',
+    );
     await db.customStatement('ALTER TABLE rssStars ADD COLUMN variable TEXT');
   }
 
   /// Migration 28 → 29: rssSources 添加 sourceComment 字段
   static Future<void> _migration_28_29(AppDatabase db) async {
-    await db.customStatement('ALTER TABLE rssSources ADD COLUMN sourceComment TEXT');
+    await db.customStatement(
+      'ALTER TABLE rssSources ADD COLUMN sourceComment TEXT',
+    );
   }
 
   /// Migration 29 → 30: chapters 添加 fragmentId，创建 epubChapters 表
   static Future<void> _migration_29_30(AppDatabase db) async {
-    await db.customStatement('ALTER TABLE chapters ADD COLUMN startFragmentId TEXT');
-    await db.customStatement('ALTER TABLE chapters ADD COLUMN endFragmentId TEXT');
+    await db.customStatement(
+      'ALTER TABLE chapters ADD COLUMN startFragmentId TEXT',
+    );
+    await db.customStatement(
+      'ALTER TABLE chapters ADD COLUMN endFragmentId TEXT',
+    );
 
     await db.customStatement('''
       CREATE TABLE IF NOT EXISTS epubChapters (
@@ -531,20 +542,26 @@ class DatabaseMigrations {
 
   /// Migration 34 → 35: bookSources 添加 concurrentRate 字段
   static Future<void> _migration_34_35(AppDatabase db) async {
-    await db.customStatement('ALTER TABLE bookSources ADD COLUMN concurrentRate TEXT');
+    await db.customStatement(
+      'ALTER TABLE bookSources ADD COLUMN concurrentRate TEXT',
+    );
   }
 
   /// Migration 35 → 36: bookSources 添加 loginUi 和 loginCheckJs 字段
   static Future<void> _migration_35_36(AppDatabase db) async {
     await db.customStatement('ALTER TABLE bookSources ADD COLUMN loginUi TEXT');
-    await db.customStatement('ALTER TABLE bookSources ADD COLUMN loginCheckJs TEXT');
+    await db.customStatement(
+      'ALTER TABLE bookSources ADD COLUMN loginCheckJs TEXT',
+    );
   }
 
   /// Migration 36 → 37: rssSources 添加登录相关字段
   static Future<void> _migration_36_37(AppDatabase db) async {
     await db.customStatement('ALTER TABLE rssSources ADD COLUMN loginUrl TEXT');
     await db.customStatement('ALTER TABLE rssSources ADD COLUMN loginUi TEXT');
-    await db.customStatement('ALTER TABLE rssSources ADD COLUMN loginCheckJs TEXT');
+    await db.customStatement(
+      'ALTER TABLE rssSources ADD COLUMN loginCheckJs TEXT',
+    );
   }
 
   /// Migration 37 → 38: bookSources 添加 respondTime 字段
@@ -556,7 +573,9 @@ class DatabaseMigrations {
 
   /// Migration 38 → 39: rssSources 添加 concurrentRate 字段
   static Future<void> _migration_38_39(AppDatabase db) async {
-    await db.customStatement('ALTER TABLE rssSources ADD COLUMN concurrentRate TEXT');
+    await db.customStatement(
+      'ALTER TABLE rssSources ADD COLUMN concurrentRate TEXT',
+    );
   }
 
   /// Migration 39 → 40: chapters 添加 isVip 和 isPay 字段
@@ -573,9 +592,13 @@ class DatabaseMigrations {
   static Future<void> _migration_40_41(AppDatabase db) async {
     await db.customStatement('ALTER TABLE httpTTS ADD COLUMN loginUrl TEXT');
     await db.customStatement('ALTER TABLE httpTTS ADD COLUMN loginUi TEXT');
-    await db.customStatement('ALTER TABLE httpTTS ADD COLUMN loginCheckJs TEXT');
+    await db.customStatement(
+      'ALTER TABLE httpTTS ADD COLUMN loginCheckJs TEXT',
+    );
     await db.customStatement('ALTER TABLE httpTTS ADD COLUMN header TEXT');
-    await db.customStatement('ALTER TABLE httpTTS ADD COLUMN concurrentRate TEXT');
+    await db.customStatement(
+      'ALTER TABLE httpTTS ADD COLUMN concurrentRate TEXT',
+    );
   }
 
   /// Migration 41 → 42: httpTTS 添加 contentType 字段
@@ -604,27 +627,19 @@ class DatabaseMigrations {
     AppLog().put('执行数据库迁移 54 → 55: 更新 books 表 type 字段');
 
     // 更新音频类型：BookSourceType.audio (1) → BookType.audio (32)
-    await db.customStatement(
-      'UPDATE books SET type = 32 WHERE type = 1',
-    );
+    await db.customStatement('UPDATE books SET type = 32 WHERE type = 1');
     AppLog().put('  - 更新音频类型: type=1 → type=32');
 
     // 更新图片类型：BookSourceType.image (2) → BookType.image (64)
-    await db.customStatement(
-      'UPDATE books SET type = 64 WHERE type = 2',
-    );
+    await db.customStatement('UPDATE books SET type = 64 WHERE type = 2');
     AppLog().put('  - 更新图片类型: type=2 → type=64');
 
     // 更新网络文件类型：BookSourceType.file (3) → BookType.webFile (128)
-    await db.customStatement(
-      'UPDATE books SET type = 128 WHERE type = 3',
-    );
+    await db.customStatement('UPDATE books SET type = 128 WHERE type = 3');
     AppLog().put('  - 更新网络文件类型: type=3 → type=128');
 
     // 更新默认文本类型：BookSourceType.default (0) → BookType.text (8)
-    await db.customStatement(
-      'UPDATE books SET type = 8 WHERE type = 0',
-    );
+    await db.customStatement('UPDATE books SET type = 8 WHERE type = 0');
     AppLog().put('  - 更新默认文本类型: type=0 → type=8');
 
     // 标记本地书籍（origin 以 loc_book: 或 webDav:: 开头）
@@ -644,7 +659,9 @@ class DatabaseMigrations {
     AppLog().put('执行数据库迁移 64 → 65: 删除 bookSources 表的 enabledReview 字段');
 
     // 检查 enabledReview 字段是否存在
-    final columns = await db.customSelect('PRAGMA table_info(book_sources)').get();
+    final columns = await db
+        .customSelect('PRAGMA table_info(book_sources)')
+        .get();
     final hasEnabledReview = columns.any(
       (col) => col.read<String>('name') == 'enabledReview',
     );
@@ -702,7 +719,9 @@ class DatabaseMigrations {
       ''');
 
       await db.customStatement('DROP TABLE book_sources');
-      await db.customStatement('ALTER TABLE book_sources_new RENAME TO book_sources');
+      await db.customStatement(
+        'ALTER TABLE book_sources_new RENAME TO book_sources',
+      );
 
       // 重新创建索引（如果原表有索引）
       await db.customStatement(

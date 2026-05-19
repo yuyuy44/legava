@@ -242,7 +242,7 @@ class _TextReaderActivityState extends State<TextReaderActivity> {
       }
 
       // 6. 保存到数据库（对应原项目 Line 918）
-      await _bookDao.update(book);
+      _bookDao.update(book);
 
       print('TextReaderActivity - 保存阅读进度成功');
       print('  - 章节索引: ${book.durChapterIndex}');

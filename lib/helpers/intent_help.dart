@@ -10,7 +10,6 @@ library;
 
 import 'dart:io' show Platform;
 import 'package:url_launcher/url_launcher.dart';
-import '../constants/app_log.dart';
 
 // Android 平台专用
 import 'package:android_intent_plus/android_intent.dart';

@@ -16,7 +16,6 @@ library;
 
 import 'dart:io' show Platform;
 import 'package:dynamic_app_icon_flutter_plus/dynamic_app_icon_flutter_plus.dart';
-import '../constants/app_log.dart';
 
 /// 启动器图标帮助器（单例）
 ///

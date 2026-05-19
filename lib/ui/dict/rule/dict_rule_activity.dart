@@ -279,7 +279,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
               const Text(
                 '  "urlTemplate": "https://dict.youdao.com/w/{word}",',
               ),
-              const Text('  "ruleContent": "//div[@class=\"trans-container"]"'),
+              const Text('  "ruleContent": "//div[@class="trans-container"]"'),
               const Text('}'),
             ],
           ),

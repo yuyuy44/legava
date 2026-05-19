@@ -46,7 +46,7 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
       state = state.copyWith(isLoading: true);
 
       // 获取有发现功能的书源（对应原项目 Line 149: appDb.bookSourceDao.flowExplore()）
-      final sources = await appDb.bookSourceDao.flowExplore();
+      final sources = appDb.bookSourceDao.flowExplore();
 
       state = state.copyWith(sources: sources, isLoading: false);
     } catch (e) {

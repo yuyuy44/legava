@@ -14,7 +14,6 @@
 library;
 
 import 'dart:async';
-import '../constants/app_log.dart';
 
 /// 全局执行器实例
 ///

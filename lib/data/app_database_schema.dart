@@ -417,7 +417,8 @@ class ReadRecords extends Table {
 // ==================== 16. HTTP TTS Table ====================
 
 /// HTTP TTS 表
-class HttpTts extends Table {
+@DataClassName('HttpTTSData')
+class HttpTTS extends Table {
   IntColumn get id => integer()(); // ID（主键）
   TextColumn get name => text()(); // 名称
   TextColumn get url => text()(); // URL
@@ -529,7 +530,7 @@ class Servers extends Table {
     RssStars,
     TxtTocRules,
     ReadRecords,
-    HttpTts,
+    HttpTTS,
     Caches,
     RuleSubs,
     DictRules,

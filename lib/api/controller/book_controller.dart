@@ -7,7 +7,6 @@ import '../../data/app_database.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_progress.dart';
-// Book扩展方法（isLocal）
 import '../../helpers/book/book_help.dart'; // BookHelp
 import '../../helpers/book/content_processor.dart'; // ContentProcessor
 import '../../helpers/cache_manager.dart';
@@ -15,7 +14,6 @@ import '../../helpers/config/app_config.dart';
 import '../../helpers/app_webdav.dart'; // AppWebDav
 import '../../models/local_book/local_book.dart'; // LocalBook
 import '../../models/read_book.dart'; // ReadBook - Riverpod Provider
-// import '../../models/read_book.dart'; // ReadBook - 需要 Riverpod ref 访问
 import '../../models/web_book/web_book.dart'; // WebBook
 import '../../utils/json_utils.dart';
 import '../return_data.dart';
@@ -37,20 +35,6 @@ class BookController {
   /// 书架所有书籍
   ///
   /// 对应原项目 Line 46-64:
-  /// ```kotlin
-  /// val bookshelf: ReturnData
-  ///     get() {
-  ///         val books = appDb.bookDao.all
-  ///         ...
-  ///         val data = when (AppConfig.bookshelfSort) {
-  ///             1 -> books.sortedByDescending { it.latestChapterTime }
-  ///             2 -> books.sortedWith { o1, o2 -> o1.name.cnCompare(o2.name) }
-  ///             3 -> books.sortedBy { it.order }
-  ///             else -> books.sortedByDescending { it.durChapterTime }
-  ///         }
-  ///         returnData.setData(data)
-  ///     }
-  /// ```
   static Future<ReturnData> get bookshelf async {
     final books = await appDb.bookDao.getAll();
     final returnData = ReturnData();
@@ -88,20 +72,6 @@ class BookController {
   /// 获取封面
   ///
   /// 对应原项目 Line 69-94:
-  /// ```kotlin
-  /// fun getCover(parameters: Map<String, List<String>>): ReturnData {
-  ///     val coverPath = parameters["path"]?.firstOrNull()
-  ///     val ftBitmap = ImageLoader.loadBitmap(appCtx, coverPath)
-  ///         .override(84, 112)
-  ///         .centerCrop()
-  ///         .submit()
-  ///     return try {
-  ///         returnData.setData(ftBitmap.get(3, TimeUnit.SECONDS))
-  ///     } catch (e: Exception) {
-  ///         // 返回默认封面
-  ///     }
-  /// }
-  /// ```
   ///
   /// **注意**：Flutter 中图片处理与 Android 不同，此方法简化为返回封面路径
   static ReturnData getCover(Map<String, List<String>> parameters) {
@@ -126,19 +96,6 @@ class BookController {
   /// 获取正文图片
   ///
   /// 对应原项目 Line 99-117:
-  /// ```kotlin
-  /// fun getImg(parameters: Map<String, List<String>>): ReturnData {
-  ///     val bookUrl = parameters["url"]?.firstOrNull()
-  ///     val src = parameters["path"]?.firstOrNull()
-  ///     val width = parameters["width"]?.firstOrNull()?.toInt() ?: 640
-  ///     ...
-  ///     val bitmap = runBlocking {
-  ///         ImageProvider.cacheImage(book, src, bookSource)
-  ///         ImageProvider.getImage(book, src, width)
-  ///     }
-  ///     return returnData.setData(bitmap)
-  /// }
-  /// ```
   ///
   /// **注意**：Flutter 中图片处理不同，简化为返回图片路径
   static ReturnData getImg(Map<String, List<String>> parameters) {
@@ -162,25 +119,6 @@ class BookController {
   /// 更新目录
   ///
   /// 对应原项目 Line 122-153:
-  /// ```kotlin
-  /// fun refreshToc(parameters: Map<String, List<String>>): ReturnData {
-  ///     val bookUrl = parameters["url"]?.firstOrNull()
-  ///     val book = appDb.bookDao.getBook(bookUrl)
-  ///     if (book.isLocal) {
-  ///         val toc = LocalBook.getChapterList(book)
-  ///         ...
-  ///     } else {
-  ///         val bookSource = appDb.bookSourceDao.getBookSource(book.origin)
-  ///         val toc = runBlocking {
-  ///             if (book.tocUrl.isBlank()) {
-  ///                 WebBook.getBookInfoAwait(bookSource, book)
-  ///             }
-  ///             WebBook.getChapterListAwait(bookSource, book).getOrThrow()
-  ///         }
-  ///         ...
-  ///     }
-  /// }
-  /// ```
   static Future<ReturnData> refreshToc(
     Map<String, List<String>> parameters,
   ) async {
@@ -241,16 +179,6 @@ class BookController {
   /// 获取目录
   ///
   /// 对应原项目 Line 159-170:
-  /// ```kotlin
-  /// fun getChapterList(parameters: Map<String, List<String>>): ReturnData {
-  ///     val bookUrl = parameters["url"]?.firstOrNull()
-  ///     val chapterList = appDb.bookChapterDao.getChapterList(bookUrl)
-  ///     if (chapterList.isEmpty()) {
-  ///         return refreshToc(parameters)
-  ///     }
-  ///     return returnData.setData(chapterList)
-  /// }
-  /// ```
   static Future<ReturnData> getChapterList(
     Map<String, List<String>> parameters,
   ) async {
@@ -274,35 +202,6 @@ class BookController {
   /// 获取正文
   ///
   /// 对应原项目 Line 175-223:
-  /// ```kotlin
-  /// fun getBookContent(parameters: Map<String, List<String>>): ReturnData {
-  ///     val bookUrl = parameters["url"]?.firstOrNull()
-  ///     val index = parameters["index"]?.firstOrNull()?.toInt()
-  ///     ...
-  ///     val book = appDb.bookDao.getBook(bookUrl)
-  ///     val chapter = runBlocking {
-  ///         var chapter = appDb.bookChapterDao.getChapter(bookUrl, index)
-  ///         var wait = 0
-  ///         while (chapter == null && wait < 30) {
-  ///             delay(1000)
-  ///             chapter = appDb.bookChapterDao.getChapter(bookUrl, index)
-  ///             wait++
-  ///         }
-  ///         chapter
-  ///     }
-  ///     ...
-  ///     var content: String? = BookHelp.getContent(book, chapter)
-  ///     if (content != null) {
-  ///         val contentProcessor = ContentProcessor.get(book.name, book.origin)
-  ///         content = runBlocking {
-  ///             contentProcessor.getContent(book, chapter, content, includeTitle = false)
-  ///                 .toString()
-  ///         }
-  ///         return returnData.setData(content)
-  ///     }
-  ///     ...
-  /// }
-  /// ```
   static Future<ReturnData> getBookContent(
     Map<String, List<String>> parameters,
   ) async {
@@ -384,16 +283,6 @@ class BookController {
   /// 保存书籍
   ///
   /// 对应原项目 Line 228-236:
-  /// ```kotlin
-  /// suspend fun saveBook(postData: String?): ReturnData {
-  ///     GSON.fromJsonObject<Book>(postData).getOrNull()?.let { book ->
-  ///         AppWebDav.uploadBookProgress(book)
-  ///         book.save()
-  ///         return returnData.setData("")
-  ///     }
-  ///     return returnData.setErrorMsg("格式不对")
-  /// }
-  /// ```
   static Future<ReturnData> saveBook(String? postData) async {
     final returnData = ReturnData();
 
@@ -427,15 +316,6 @@ class BookController {
   /// 删除书籍
   ///
   /// 对应原项目 Line 241-248:
-  /// ```kotlin
-  /// fun deleteBook(postData: String?): ReturnData {
-  ///     GSON.fromJsonObject<Book>(postData).getOrNull()?.let { book ->
-  ///         book.delete()
-  ///         return returnData.setData("")
-  ///     }
-  ///     return returnData.setErrorMsg("格式不对")
-  /// }
-  /// ```
   static Future<ReturnData> deleteBook(String? postData) async {
     final returnData = ReturnData();
 
@@ -461,31 +341,6 @@ class BookController {
   /// 保存进度
   ///
   /// 对应原项目 Line 253-278:
-  /// ```kotlin
-  /// suspend fun saveBookProgress(postData: String?): ReturnData {
-  ///     GSON.fromJsonObject<BookProgress>(postData)
-  ///         .onFailure { it.printOnDebug() }
-  ///         .getOrNull()?.let { bookProgress ->
-  ///             appDb.bookDao.getBook(bookProgress.name, bookProgress.author)?.let { book ->
-  ///                 book.durChapterIndex = bookProgress.durChapterIndex
-  ///                 book.durChapterPos = bookProgress.durChapterPos
-  ///                 book.durChapterTitle = bookProgress.durChapterTitle
-  ///                 book.durChapterTime = bookProgress.durChapterTime
-  ///                 AppWebDav.uploadBookProgress(bookProgress) {
-  ///                     book.syncTime = System.currentTimeMillis()
-  ///                 }
-  ///                 appDb.bookDao.update(book)
-  ///                 ReadBook.book?.let {
-  ///                     if (it.name == bookProgress.name && it.author == bookProgress.author) {
-  ///                         ReadBook.webBookProgress = bookProgress
-  ///                     }
-  ///                 }
-  ///                 return returnData.setData("")
-  ///             }
-  ///         }
-  ///     return returnData.setErrorMsg("格式不对")
-  /// }
-  /// ```
   static Future<ReturnData> saveBookProgress(String? postData) async {
     final returnData = ReturnData();
 
@@ -563,25 +418,6 @@ class BookController {
   /// 添加本地书籍
   ///
   /// 对应原项目 Line 283-302:
-  /// ```kotlin
-  /// fun addLocalBook(
-  ///     parameters: Map<String, List<String>>,
-  ///     files: Map<String, String>
-  /// ): ReturnData {
-  ///     val fileName = parameters["fileName"]?.firstOrNull()
-  ///     val fileData = files["fileData"]
-  ///     kotlin.runCatching {
-  ///         val uri = LocalBook.saveBookFile(File(fileData).inputStream(), fileName)
-  ///         LocalBook.importFile(uri)
-  ///     }.onFailure {
-  ///         return when (it) {
-  ///             is SecurityException -> returnData.setErrorMsg("需重新设置书籍保存位置!")
-  ///             else -> returnData.setErrorMsg("保存书籍错误\n${it.localizedMessage}")
-  ///         }
-  ///     }
-  ///     return returnData.setData(true)
-  /// }
-  /// ```
   static Future<ReturnData> addLocalBook(
     Map<String, List<String>> parameters,
     Map<String, String> files,
@@ -617,14 +453,6 @@ class BookController {
   /// 保存 Web 阅读配置
   ///
   /// 对应原项目 Line 307-313:
-  /// ```kotlin
-  /// fun saveWebReadConfig(postData: String?): ReturnData {
-  ///     postData?.let {
-  ///         CacheManager.put("webReadConfig", postData)
-  ///     } ?: CacheManager.delete("webReadConfig")
-  ///     return returnData.setData("")
-  /// }
-  /// ```
   static ReturnData saveWebReadConfig(String? postData) {
     final returnData = ReturnData();
 
@@ -642,13 +470,6 @@ class BookController {
   /// 获取 Web 阅读配置
   ///
   /// 对应原项目 Line 318-323:
-  /// ```kotlin
-  /// fun getWebReadConfig(): ReturnData {
-  ///     val data = CacheManager.get("webReadConfig")
-  ///         ?: return returnData.setErrorMsg("没有配置")
-  ///     return returnData.setData(data)
-  /// }
-  /// ```
   static ReturnData getWebReadConfig() {
     final returnData = ReturnData();
     final cacheManager = CacheManager();

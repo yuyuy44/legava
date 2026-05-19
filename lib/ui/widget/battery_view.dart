@@ -7,7 +7,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localization/flutter_localization.dart';
 
 /// 电池视图（对齐原项目 Line 19-122）
 class BatteryView extends StatefulWidget {

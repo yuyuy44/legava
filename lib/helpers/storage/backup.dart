@@ -238,7 +238,11 @@ class Backup {
     );
     onProgress?.call(0.45);
 
-    await _writeListToJson(await appDb.ruleSubDao.getAll(), 'sourceSub.json', bp);
+    await _writeListToJson(
+      await appDb.ruleSubDao.getAll(),
+      'sourceSub.json',
+      bp,
+    );
     onProgress?.call(0.50);
 
     await _writeListToJson(

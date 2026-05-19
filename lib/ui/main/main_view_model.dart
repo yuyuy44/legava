@@ -249,7 +249,7 @@ class MainViewModel extends StateNotifier<MainState> {
         // 如果书源不存在，标记为更新错误（对应原项目 Line 152-157）
         if (!book.isType(BookType.updateError)) {
           book.addType([BookType.updateError]);
-          await appDb.bookDao.update(book);
+          appDb.bookDao.update(book);
         }
         return;
       }
@@ -278,7 +278,7 @@ class MainViewModel extends StateNotifier<MainState> {
       // 8. 更新数据库（对应原项目 Line 169-174）
       if (book.bookUrl == bookUrl) {
         // bookUrl 未变化，直接更新
-        await appDb.bookDao.update(book);
+        appDb.bookDao.update(book);
       } else {
         // bookUrl 变化，需要替换并更新缓存文件夹
         await appDb.bookDao.replace(oldBook, book);
@@ -302,7 +302,7 @@ class MainViewModel extends StateNotifier<MainState> {
       final currentBook = await appDb.bookDao.getByUrl(bookUrl);
       if (currentBook != null) {
         currentBook.addType([BookType.updateError]);
-        await appDb.bookDao.update(currentBook);
+        appDb.bookDao.update(currentBook);
       }
     }
   }

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart'; // 路由导航
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
-import 'package:legado_flutter/constants/app_log.dart';
 import 'change_chapter_source_view_model.dart';
 import 'change_source_adapter.dart';
 

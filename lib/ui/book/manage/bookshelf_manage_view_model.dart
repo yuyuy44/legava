@@ -92,7 +92,7 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
         await LocalBookUtils.deleteBook(book, deleteFile: deleteOriginal);
       } else {
         // 在线书籍，只删除数据库记录
-        await _bookDao.delete(book);
+        _bookDao.delete(book);
         await _bookChapterDao.deleteByBook(book.bookUrl);
       }
     } catch (e) {

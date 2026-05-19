@@ -20,7 +20,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/book_group.dart'; // BookGroup
 import 'package:legado_flutter/data/entities/book.dart'; // Book
-import 'package:legado_flutter/ui/localization_config.dart'; // AppStrings
+// AppStrings
 import 'package:legado_flutter/res/values/app_arrays.dart'; // AppArrays
 import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook
 import 'package:legado_flutter/data/entities/book_source.dart'; // BookSource

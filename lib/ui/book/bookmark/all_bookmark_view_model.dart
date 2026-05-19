@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/bookmark.dart';
-import 'package:legado_flutter/constants/app_log.dart';
 import 'package:intl/intl.dart';
 
 /// 所有书签状态

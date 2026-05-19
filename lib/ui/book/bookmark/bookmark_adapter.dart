@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_localization/flutter_localization.dart';
 import 'package:legado_flutter/data/entities/bookmark.dart';
 
 /// 书签列表项回调接口

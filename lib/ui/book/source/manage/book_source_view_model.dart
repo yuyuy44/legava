@@ -81,7 +81,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       // 根据搜索关键字查询（对应原项目 upBookSource Line 293-318）
       final sources = state.searchKey.isEmpty
           ? await _bookSourceDao.getAllPart()
-          : await _bookSourceDao.flowSearch(state.searchKey);
+          : _bookSourceDao.flowSearch(state.searchKey);
 
       if (!mounted) return;
 
@@ -161,7 +161,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   /// 更新书源（对应原项目 update）
   Future<void> updateSource(BookSource source) async {
     try {
-      await _bookSourceDao.update(source);
+      _bookSourceDao.update(source);
       await _loadSources();
     } catch (e) {
       print('BookSourceManage: 更新书源失败');

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/data/entities/book.dart'; // Book
 import 'package:legado_flutter/constants/event_bus.dart'
     as event_bus; // EventBus
