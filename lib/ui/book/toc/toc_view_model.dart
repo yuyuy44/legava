@@ -91,7 +91,7 @@ class TocNotifier extends StateNotifier<TocState> {
       );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载失败: $e');
-      AppLog().put('Toc: 加载异常', error: e);
+      AppLog().put('Toc: 加载异常', error: e, toast: true);
     }
   }
 
@@ -151,7 +151,7 @@ class TocNotifier extends StateNotifier<TocState> {
       AppLog().put('Toc: 目录刷新成功 - ${newChapterList.length} 章');
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '刷新失败: $e');
-      AppLog().put('Toc: 刷新目录异常', error: e);
+      AppLog().put('Toc: 刷新目录异常', error: e, toast: true);
     }
   }
 
@@ -193,7 +193,7 @@ class TocNotifier extends StateNotifier<TocState> {
       state = state.copyWith(chapterList: chapterList, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '搜索失败: $e');
-      AppLog().put('Toc: 搜索章节异常', error: e);
+      AppLog().put('Toc: 搜索章节异常', error: e, toast: true);
     }
   }
 
@@ -217,7 +217,7 @@ class TocNotifier extends StateNotifier<TocState> {
       state = state.copyWith(bookmarkList: bookmarkList, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '搜索失败: $e');
-      AppLog().put('Toc: 搜索书签异常', error: e);
+      AppLog().put('Toc: 搜索书签异常', error: e, toast: true);
     }
   }
 
@@ -306,7 +306,7 @@ class TocNotifier extends StateNotifier<TocState> {
 
       AppLog().put('Toc: 导出书签成功 - $fileName');
     } catch (e) {
-      AppLog().put('Toc: 导出书签失败', error: e);
+      AppLog().put('Toc: 导出书签失败', error: e, toast: true);
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -341,7 +341,7 @@ class TocNotifier extends StateNotifier<TocState> {
       final bookmarkList = await _bookmarkDao.getByBook(book.name, book.author);
       state = state.copyWith(bookmarkList: bookmarkList);
     } catch (e) {
-      AppLog().put('Toc: 添加书签失败', error: e);
+      AppLog().put('Toc: 添加书签失败', error: e, toast: true);
       rethrow;
     }
   }
@@ -358,7 +358,7 @@ class TocNotifier extends StateNotifier<TocState> {
         bookmarkList: state.bookmarkList.where((b) => b.time != time).toList(),
       );
     } catch (e) {
-      AppLog().put('Toc: 删除书签失败', error: e);
+      AppLog().put('Toc: 删除书签失败', error: e, toast: true);
       rethrow;
     }
   }
