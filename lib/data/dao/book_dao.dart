@@ -63,9 +63,10 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
 
       if (booksList != null && booksList.isNotEmpty) {
         for (final bookItem in booksList) {
-          await into(
-            books,
-          ).insert(_bookToCompanion(bookItem), mode: InsertMode.insertOrReplace);
+          await into(books).insert(
+            _bookToCompanion(bookItem),
+            mode: InsertMode.insertOrReplace,
+          );
         }
       }
     });
@@ -193,7 +194,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     );
 
     return query.watch().map(
-      (rows) => rows.map((row) => _mapToBook(row)).toList(),
+      (rows) => rows.map((row) => _mapRowToBook(row)).toList(),
     );
   }
 
@@ -260,7 +261,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     );
 
     return query.watch().map(
-      (rows) => rows.map((row) => _mapToBook(row)).toList(),
+      (rows) => rows.map((row) => _mapRowToBook(row)).toList(),
     );
   }
 
@@ -281,7 +282,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     );
 
     return query.watch().map(
-      (rows) => rows.map((row) => _mapToBook(row)).toList(),
+      (rows) => rows.map((row) => _mapRowToBook(row)).toList(),
     );
   }
 
@@ -620,6 +621,43 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       variable: book.variable,
       readConfig: b.Book.stringToReadConfig(book.readConfig),
       syncTime: book.syncTime,
+    );
+  }
+
+  /// 将 QueryRow（customSelect 查询结果）映射到 b.Book 实体
+  b.Book _mapRowToBook(QueryRow row) {
+    return b.Book(
+      bookUrl: row.read<String>('bookUrl'),
+      tocUrl: row.read<String>('tocUrl'),
+      origin: row.read<String>('origin'),
+      originName: row.read<String>('originName'),
+      name: row.read<String>('name'),
+      author: row.read<String>('author'),
+      kind: row.read<String?>('kind'),
+      customTag: row.read<String?>('customTag'),
+      coverUrl: row.read<String?>('coverUrl'),
+      customCoverUrl: row.read<String?>('customCoverUrl'),
+      intro: row.read<String?>('intro'),
+      customIntro: row.read<String?>('customIntro'),
+      charset: row.read<String?>('charset'),
+      type: row.read<int>('type'),
+      group: row.read<int>('group'),
+      latestChapterTitle: row.read<String?>('latestChapterTitle'),
+      latestChapterTime: row.read<int>('latestChapterTime'),
+      lastCheckTime: row.read<int>('lastCheckTime'),
+      lastCheckCount: row.read<int>('lastCheckCount'),
+      totalChapterNum: row.read<int>('totalChapterNum'),
+      durChapterTitle: row.read<String?>('durChapterTitle'),
+      durChapterIndex: row.read<int>('durChapterIndex'),
+      durChapterPos: row.read<int>('durChapterPos'),
+      durChapterTime: row.read<int>('durChapterTime'),
+      wordCount: row.read<String?>('wordCount'),
+      canUpdate: row.read<int>('canUpdate') == 1,
+      order: row.read<int>('order'),
+      originOrder: row.read<int>('originOrder'),
+      variable: row.read<String?>('variable'),
+      readConfig: b.Book.stringToReadConfig(row.read<String?>('readConfig')),
+      syncTime: row.read<int>('syncTime'),
     );
   }
 
