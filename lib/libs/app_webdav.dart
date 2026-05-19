@@ -84,10 +84,10 @@ class AppWebDav {
         await bookProgressWebDav.makeAsDir();
 
         _authorization = authorization;
-        print('AppWebDav: WebDAV 配置已更新');
+        AppLog().put('WebDAV 配置已更新');
       }
     } catch (e) {
-      print('AppWebDav: 配置更新失败: $e');
+      AppLog().put('WebDAV 配置更新失败', error: e);
       rethrow;
     }
   }
@@ -155,9 +155,9 @@ class AppWebDav {
       // 调用成功回调（对应原项目 Line 256）
       onSuccess?.call();
 
-      print('AppWebDav: 上传进度成功: ${book.name}');
+      AppLog().put('上传进度成功: ${book.name}');
     } catch (e) {
-      print('AppWebDav: 上传进度失败: $e');
+      AppLog().put('上传进度失败: ${book.name}', error: e, toast: toast);
       if (toast) {
         // 显示 Toast 提示
         toastification.show(
@@ -214,9 +214,9 @@ class AppWebDav {
       // 调用成功回调（对应原项目 Line 271）
       onSuccess?.call();
 
-      print('AppWebDav: 上传进度成功: ${bookProgress.name}');
+      AppLog().put('上传进度成功: ${bookProgress.name}');
     } catch (e) {
-      print('AppWebDav: 上传进度失败: $e');
+      AppLog().put('上传进度失败: ${bookProgress.name}', error: e);
     }
   }
 
@@ -247,7 +247,7 @@ class AppWebDav {
 
       return bookProgress;
     } catch (e) {
-      print('AppWebDav: 下载进度失败: $e');
+      AppLog().put('下载进度失败: ${book.name}', error: e);
       return null;
     }
   }
@@ -302,11 +302,11 @@ class AppWebDav {
           book.durChapterTitle = bookProgress.durChapterTitle;
           book.durChapterTime = bookProgress.durChapterTime;
           book.syncTime = DateTime.now().millisecondsSinceEpoch;
-          await appDb.bookDao.update(book);
+          appDb.bookDao.updateBook(book: book);
         }
       }
     } catch (e) {
-      print('AppWebDav: 下载所有进度失败: $e');
+      AppLog().put('下载所有进度失败', error: e);
     }
   }
 
@@ -329,7 +329,7 @@ class AppWebDav {
       }
       return true;
     } catch (e) {
-      print('AppWebDav: 同步书籍失败: $e');
+      AppLog().put('同步书籍失败', error: e);
       return false;
     }
   }
