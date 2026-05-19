@@ -264,28 +264,30 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 根据 URL 删除书源（对应原项目 delete(key)）
-  Future<void> deleteByUrl(String key) async {
-    // 对应原项目 BookSourceDao.kt Line 267-268
-    // delete from book_sources where bookSourceUrl = :key
-    await (delete(
-      bookSources,
-    )..where((tbl) => tbl.bookSourceUrl.equals(key))).go();
-  }
-
-  /// 批量删除书源（对应原项目 delete + @Transaction）
-  Future<void> deleteBatch(List<bs.BookSource> bookSourcesList) async {
-    // 对应原项目 BookSourceDao.kt Line 270-275
-    // @Transaction
-    // fun delete(bookSources: List<BookSourcePart>) {
-    //     for (bs in bookSources) {
-    //         delete(bs.bookSourceUrl)
-    //     }
-    // }
-    // 注意：原项目使用 BookSourcePart 视图，这里使用 BookSource 实体替代
+  ///
+  /// 支持单个和批量删除：
+  /// - 单个删除：deleteByUrl(key: url)
+  /// - 批量删除：deleteByUrl(bookSourcesList: [s1, s2])
+  Future<void> deleteByUrl({String? key, List<bs.BookSource>? bookSourcesList}) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
-      for (final bs in bookSourcesList) {
-        await deleteByUrl(bs.bookSourceUrl);
+      // 单个删除
+      if (key != null) {
+        // 对应原项目 BookSourceDao.kt Line 267-268
+        // delete from book_sources where bookSourceUrl = :key
+        await (delete(
+          bookSources,
+        )..where((tbl) => tbl.bookSourceUrl.equals(key))).go();
+      }
+
+      // 批量删除
+      if (bookSourcesList != null && bookSourcesList.isNotEmpty) {
+        // 对应原项目 BookSourceDao.kt Line 270-275
+        for (final bs in bookSourcesList) {
+          await (delete(
+            bookSources,
+          )..where((tbl) => tbl.bookSourceUrl.equals(bs.bookSourceUrl))).go();
+        }
       }
     });
   }
@@ -293,30 +295,32 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   // ==================== 更新方法 ====================
 
   /// 启用/禁用书源（对应原项目 enable）
-  Future<void> enable(String bookSourceUrl, bool enable) async {
-    // 对应原项目 BookSourceDao.kt Line 289-290
-    // update book_sources set enabled = :enable where bookSourceUrl = :bookSourceUrl
-    await (update(bookSources)
-          ..where((tbl) => tbl.bookSourceUrl.equals(bookSourceUrl)))
-        .write(BookSourcesCompanion(enabled: Value(enable ? 1 : 0)));
-  }
+  ///
+  /// 支持单个和批量操作：
+  /// - 单个启用：enable(bookSourceUrl: url, enable: true)
+  /// - 批量启用：enable(enable: true, bookSourcesList: [s1, s2])
+  Future<void> enable({String? bookSourceUrl, required bool enable, List<bs.BookSource>? bookSourcesList}) async {
+    // 使用 transaction 确保原子性（对应原项目 @Transaction）
+    await transaction(() async {
+      // 单个操作
+      if (bookSourceUrl != null) {
+        // 对应原项目 BookSourceDao.kt Line 289-290
+        // update book_sources set enabled = :enable where bookSourceUrl = :bookSourceUrl
+        await (update(bookSources)
+              ..where((tbl) => tbl.bookSourceUrl.equals(bookSourceUrl)))
+            .write(BookSourcesCompanion(enabled: Value(enable ? 1 : 0)));
+      }
 
-  /// 批量启用/禁用书源（对应原项目 enable）
-  Future<void> enableBatch(
-    bool enable,
-    List<bs.BookSource> bookSourcesList,
-  ) async {
-    // 对应原项目 BookSourceDao.kt Line 292-297
-    // @Transaction
-    // fun enable(enable: Boolean, bookSources: List<BookSourcePart>) {
-    //     for (bs in bookSources) {
-    //         enable(bs.bookSourceUrl, enable)
-    //     }
-    // }
-    // 注意：原项目使用 BookSourcePart 视图，这里使用 BookSource 实体替代
-    for (final bs in bookSourcesList) {
-      await this.enable(bs.bookSourceUrl, enable);
-    }
+      // 批量操作
+      if (bookSourcesList != null && bookSourcesList.isNotEmpty) {
+        // 对应原项目 BookSourceDao.kt Line 292-297
+        for (final bs in bookSourcesList) {
+          await (update(bookSources)
+                ..where((tbl) => tbl.bookSourceUrl.equals(bs.bookSourceUrl)))
+              .write(BookSourcesCompanion(enabled: Value(enable ? 1 : 0)));
+        }
+      }
+    });
   }
 
   /// 启用/禁用发现（对应原项目 enableExplore）
@@ -347,66 +351,73 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 更新排序（对应原项目 upOrder）
-  Future<void> upOrder(String bookSourceUrl, int customOrder) async {
-    // 对应原项目 BookSourceDao.kt Line 309-313
-    // update book_sources set customOrder = :customOrder where bookSourceUrl = :bookSourceUrl
-    await (update(bookSources)
-          ..where((tbl) => tbl.bookSourceUrl.equals(bookSourceUrl)))
-        .write(BookSourcesCompanion(customOrder: Value(customOrder)));
-  }
-
-  /// 批量更新排序（对应原项目 upOrder + @Transaction）
-  Future<void> upOrderBatch(List<bs.BookSource> bookSourcesList) async {
-    // 对应原项目 BookSourceDao.kt Line 315-320
-    // @Transaction
-    // fun upOrder(bookSources: List<BookSourcePart>) {
-    //     for (bs in bookSources) {
-    //         upOrder(bs.bookSourceUrl, bs.customOrder)
-    //     }
-    // }
-    // 注意：原项目使用 BookSourcePart 视图，这里使用 BookSource 实体替代
+  ///
+  /// 支持三种调用方式：
+  /// - URL + order：upOrder(bookSourceUrl: url, customOrder: 1)
+  /// - 单个对象：upOrder(bookSource: source)
+  /// - 批量对象：upOrder(bookSourcesList: [s1, s2])
+  Future<void> upOrder({String? bookSourceUrl, int? customOrder, bs.BookSource? bookSource, List<bs.BookSource>? bookSourcesList}) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
-      for (final bs in bookSourcesList) {
-        await upOrder(bs.bookSourceUrl, bs.customOrder);
+      // 方式 1：URL + order
+      if (bookSourceUrl != null && customOrder != null) {
+        // 对应原项目 BookSourceDao.kt Line 309-313
+        // update book_sources set customOrder = :customOrder where bookSourceUrl = :bookSourceUrl
+        await (update(bookSources)
+              ..where((tbl) => tbl.bookSourceUrl.equals(bookSourceUrl)))
+            .write(BookSourcesCompanion(customOrder: Value(customOrder)));
+      }
+
+      // 方式 2：单个对象
+      if (bookSource != null) {
+        // 对应原项目 BookSourceDao.kt Line 322-324
+        // fun upOrder(bookSource: BookSourcePart) {
+        //     upOrder(bookSource.bookSourceUrl, bookSource.customOrder)
+        // }
+        await (update(bookSources)
+              ..where((tbl) => tbl.bookSourceUrl.equals(bookSource.bookSourceUrl)))
+            .write(BookSourcesCompanion(customOrder: Value(bookSource.customOrder)));
+      }
+
+      // 方式 3：批量对象
+      if (bookSourcesList != null && bookSourcesList.isNotEmpty) {
+        // 对应原项目 BookSourceDao.kt Line 315-320
+        for (final bs in bookSourcesList) {
+          await (update(bookSources)
+                ..where((tbl) => tbl.bookSourceUrl.equals(bs.bookSourceUrl)))
+              .write(BookSourcesCompanion(customOrder: Value(bs.customOrder)));
+        }
       }
     });
   }
 
-  /// 更新单个书源排序（对应原项目 upOrder）
-  Future<void> upOrderSingle(bs.BookSource bookSource) async {
-    // 对应原项目 BookSourceDao.kt Line 322-324
-    // fun upOrder(bookSource: BookSourcePart) {
-    //     upOrder(bookSource.bookSourceUrl, bookSource.customOrder)
-    // }
-    await upOrder(bookSource.bookSourceUrl, bookSource.customOrder);
-  }
-
   /// 更新分组（对应原项目 upGroup）
-  Future<void> upGroup(String bookSourceUrl, String bookSourceGroup) async {
-    // 对应原项目 BookSourceDao.kt Line 326-330
-    // update book_sources set bookSourceGroup = :bookSourceGroup where bookSourceUrl = :bookSourceUrl
-    await (update(bookSources)
-          ..where((tbl) => tbl.bookSourceUrl.equals(bookSourceUrl)))
-        .write(BookSourcesCompanion(bookSourceGroup: Value(bookSourceGroup)));
-  }
-
-  /// 批量更新分组（对应原项目 upGroup + @Transaction）
-  Future<void> upGroupBatch(List<bs.BookSource> bookSourcesList) async {
-    // 对应原项目 BookSourceDao.kt Line 332-337
-    // @Transaction
-    // fun upGroup(bookSources: List<BookSourcePart>) {
-    //     for (bs in bookSources) {
-    //         bs.bookSourceGroup?.let { upGroup(bs.bookSourceUrl, it) }
-    //     }
-    // }
-    // 注意：原项目使用 BookSourcePart 视图，这里使用 BookSource 实体替代
+  ///
+  /// 支持单个和批量操作：
+  /// - URL + group：upGroup(bookSourceUrl: url, bookSourceGroup: "分组")
+  /// - 批量对象：upGroup(bookSourcesList: [s1, s2])
+  Future<void> upGroup({String? bookSourceUrl, String? bookSourceGroup, List<bs.BookSource>? bookSourcesList}) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
-      for (final bs in bookSourcesList) {
-        final group = bs.bookSourceGroup;
-        if (group != null && group.isNotEmpty) {
-          await upGroup(bs.bookSourceUrl, group);
+      // 单个操作
+      if (bookSourceUrl != null && bookSourceGroup != null) {
+        // 对应原项目 BookSourceDao.kt Line 326-330
+        // update book_sources set bookSourceGroup = :bookSourceGroup where bookSourceUrl = :bookSourceUrl
+        await (update(bookSources)
+              ..where((tbl) => tbl.bookSourceUrl.equals(bookSourceUrl)))
+            .write(BookSourcesCompanion(bookSourceGroup: Value(bookSourceGroup)));
+      }
+
+      // 批量操作
+      if (bookSourcesList != null && bookSourcesList.isNotEmpty) {
+        // 对应原项目 BookSourceDao.kt Line 332-337
+        for (final bs in bookSourcesList) {
+          final group = bs.bookSourceGroup;
+          if (group != null && group.isNotEmpty) {
+            await (update(bookSources)
+                  ..where((tbl) => tbl.bookSourceUrl.equals(bs.bookSourceUrl)))
+                .write(BookSourcesCompanion(bookSourceGroup: Value(group)));
+          }
         }
       }
     });
