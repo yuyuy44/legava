@@ -13,12 +13,30 @@ part 'cache_dao.g.dart';
 class CacheDao extends DatabaseAccessor<AppDatabase> with _$CacheDaoMixin {
   CacheDao(super.db);
 
-  /// 根据 key 获取缓存值（对应原项目 CacheManager.get Line 82-88）
+  /// 根据 key 获取缓存实体（对应原项目 CacheDao.get Line 12-13）
   ///
-  /// 如果缓存未过期（deadline == 0 或 deadline > 当前时间），返回 value
+  /// 返回完整的 Cache 实体，不检查过期
+  Future<CachesCompanion?> get(String key) async {
+    final result =
+        await (select(caches)
+              ..where((t) => t.key.equals(key))
+              ..limit(1))
+            .getSingleOrNull();
+
+    if (result == null) return null;
+
+    return CachesCompanion(
+      key: Value(result.key),
+      value: Value(result.value),
+      deadline: Value(result.deadline),
+    );
+  }
+
+  /// 根据 key 和当前时间获取缓存值（对应原项目 CacheDao.get Line 15-16）
+  ///
+  /// 如果缓存未过期（deadline == 0 或 deadline > now），返回 value
   /// 否则返回 null
-  Future<String?> get(String key) async {
-    final now = DateTime.now().millisecondsSinceEpoch;
+  Future<String?> getWithDeadline(String key, int now) async {
     final result =
         await (select(caches)
               ..where(
