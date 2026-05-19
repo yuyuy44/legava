@@ -325,7 +325,7 @@ class Restore {
       return;
     }
 
-    await appDb.bookSourceDao.insertBatch(sources);
+    await appDb.bookSourceDao.insertBookSource(bookSourcesList: sources);
   }
 
   /// 恢复 RSS 源（对应原项目的 rssSources.json 恢复逻辑）
@@ -337,7 +337,11 @@ class Restore {
     );
     if (sources == null || sources.isEmpty) return;
 
-    await appDb.rssSourceDao.insertBatch(sources);
+    // TODO: RssSourceDao 需要实现 insertRssSource 方法
+    // for (final source in sources) {
+    //   await appDb.rssSourceDao.insertRssSource(source);
+    // }
+    print('⚠️ RSS 源批量插入待实现（RssSourceDao 缺少 insertRssSource 方法）');
   }
 
   /// 恢复 RSS 收藏（对应原项目的 rssStar.json 恢复逻辑）

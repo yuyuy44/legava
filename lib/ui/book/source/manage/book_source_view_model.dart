@@ -115,7 +115,10 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       for (int i = 0; i < sources.length; i++) {
         final source = sources[i];
         final newOrder = minOrder - i - 1;
-        await _bookSourceDao.upOrder(source.bookSourceUrl, newOrder);
+        await _bookSourceDao.upOrderBookSource(
+          bookSourceUrl: source.bookSourceUrl,
+          customOrder: newOrder,
+        );
       }
 
       // 重新加载列表
@@ -135,7 +138,10 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       for (int i = 0; i < sources.length; i++) {
         final source = sources[i];
         final newOrder = maxOrder + i + 1;
-        await _bookSourceDao.upOrder(source.bookSourceUrl, newOrder);
+        await _bookSourceDao.upOrderBookSource(
+          bookSourceUrl: source.bookSourceUrl,
+          customOrder: newOrder,
+        );
       }
 
       // 重新加载列表
@@ -150,7 +156,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
     try {
       // 使用 DAO 的批量删除方法（循环删除）
       for (final source in sources) {
-        await _bookSourceDao.deleteByUrl(source.bookSourceUrl);
+        await _bookSourceDao.deleteBookSource(url: source.bookSourceUrl);
       }
 
       // 重新加载列表
@@ -175,7 +181,10 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
     try {
       // 使用 DAO 的批量启用方法（循环启用）
       for (final source in sources) {
-        await _bookSourceDao.enable(source.bookSourceUrl, enable);
+        await _bookSourceDao.enableBookSource(
+          bookSourceUrl: source.bookSourceUrl,
+          enable: enable,
+        );
       }
 
       // 重新加载列表
@@ -201,8 +210,13 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
     List<BookSourcePart> sources,
   ) async {
     try {
-      // 使用 DAO 的批量启用发现方法
-      await _bookSourceDao.enableExploreBatch(enable, sources);
+      // 使用 DAO 的批量启用发现方法（循环调用）
+      for (final source in sources) {
+        await _bookSourceDao.enableExploreBookSource(
+          bookSourceUrl: source.bookSourceUrl,
+          enable: enable,
+        );
+      }
 
       // 重新加载列表
       await _loadSources();
@@ -228,7 +242,10 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
           newGroup = '$existingGroup,$groups';
         }
 
-        await _bookSourceDao.upGroup(source.bookSourceUrl, newGroup);
+        await _bookSourceDao.upGroupBookSource(
+          bookSourceUrl: source.bookSourceUrl,
+          bookSourceGroup: newGroup,
+        );
       }
 
       // 重新加载列表
@@ -256,7 +273,10 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
             .toList();
         final newGroup = groupList.join(',');
 
-        await _bookSourceDao.upGroup(source.bookSourceUrl, newGroup);
+        await _bookSourceDao.upGroupBookSource(
+          bookSourceUrl: source.bookSourceUrl,
+          bookSourceGroup: newGroup.isEmpty ? null : newGroup,
+        );
       }
 
       // 重新加载列表
@@ -339,7 +359,10 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
           newGroup = '$existingGroup,$groupName';
         }
 
-        await _bookSourceDao.upGroup(source.bookSourceUrl, newGroup);
+        await _bookSourceDao.upGroupBookSource(
+          bookSourceUrl: source.bookSourceUrl,
+          bookSourceGroup: newGroup,
+        );
       }
 
       // 重新加载列表
@@ -367,7 +390,10 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
             .toList();
         final newGroup = groupList.join(',');
 
-        await _bookSourceDao.upGroup(source.bookSourceUrl, newGroup);
+        await _bookSourceDao.upGroupBookSource(
+          bookSourceUrl: source.bookSourceUrl,
+          bookSourceGroup: newGroup.isEmpty ? null : newGroup,
+        );
       }
 
       // 重新加载列表
@@ -395,7 +421,10 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
         // 替换分组名
         final newGroup = existingGroup.replaceAll(oldGroupName, newGroupName);
 
-        await _bookSourceDao.upGroup(source.bookSourceUrl, newGroup);
+        await _bookSourceDao.upGroupBookSource(
+          bookSourceUrl: source.bookSourceUrl,
+          bookSourceGroup: newGroup,
+        );
       }
 
       // 重新加载列表

@@ -87,7 +87,7 @@ class GroupViewModel extends StateNotifier<GroupState> {
         cover: cover,
         bookSort: bookSort,
         enableRefresh: enableRefresh,
-        order: maxOrder + 1,
+        order: maxOrder! + 1,
       );
 
       await _bookGroupDao.insertBookGroup(bookGroup: bookGroup);

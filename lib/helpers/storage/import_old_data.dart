@@ -100,7 +100,7 @@ class ImportOldData {
       final sources = _fromOldBookSources(json);
       if (sources.isEmpty) return 0;
 
-      await appDb.bookSourceDao.insertBatch(sources);
+      await appDb.bookSourceDao.insertBookSource(bookSourcesList: sources);
       return sources.length;
     } catch (e) {
       print('ImportOldData.importOldSource - 失败: $e');
