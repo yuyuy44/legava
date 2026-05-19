@@ -59,7 +59,7 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final book = await _bookDao.getByUrl(bookUrl);
+      final book = await _bookDao.getBook(bookUrl);
       if (book == null) {
         state = state.copyWith(isLoading: false, error: '书籍不存在');
         return;

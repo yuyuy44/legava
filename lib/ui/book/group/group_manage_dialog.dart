@@ -34,7 +34,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
   Future<void> _loadGroups() async {
     try {
       // 使用 watchAll 流式监听（对应原项目 Line 78-84）
-      _subscription = appDb.bookGroupDao.watchAll().listen(
+      _subscription = appDb.bookGroupDao.flowAll().listen(
         (groups) {
           if (mounted) {
             setState(() {
@@ -228,7 +228,9 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
         }
 
         if (updatedGroups.isNotEmpty) {
-          await appDb.bookGroupDao.insertAll(updatedGroups);
+          await appDb.bookGroupDao.insertBookGroup(
+            bookGroupList: updatedGroups,
+          );
         }
 
         _isMoved = false;

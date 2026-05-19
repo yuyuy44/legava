@@ -94,7 +94,9 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 
       // 3. 未找到书籍
       state = state.copyWith(isLoading: false, error: '未找到书籍');
-      AppLog().put('BookInfo: 未找到书籍 - bookUrl: $bookUrl, name: $name, author: $author');
+      AppLog().put(
+        'BookInfo: 未找到书籍 - bookUrl: $bookUrl, name: $name, author: $author',
+      );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载书籍失败: $e');
       AppLog().put('BookInfo: 加载书籍异常', error: e);

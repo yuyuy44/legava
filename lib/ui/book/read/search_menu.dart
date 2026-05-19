@@ -34,7 +34,7 @@ class _SearchMenuState extends State<SearchMenu> {
   /// 加载书籍信息
   Future<void> _loadBook() async {
     try {
-      final book = await appDb.bookDao.getByUrl(widget.bookUrl);
+      final book = await appDb.bookDao.getBook(widget.bookUrl);
       if (mounted) {
         setState(() {
           _book = book;

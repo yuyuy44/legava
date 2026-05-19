@@ -373,7 +373,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
     if (!AppPattern.archiveFileRegex.hasMatch(downloadFileName)) {
       // 非压缩文件：直接获取 Book 对象并跳转阅读器（对应原项目 Line 230-231）
       try {
-        final book = await appDb.bookDao.getByFileName(downloadFileName);
+        final book = await appDb.bookDao.getBookByFileName(downloadFileName);
 
         if (!mounted) return;
 

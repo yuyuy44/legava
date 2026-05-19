@@ -43,7 +43,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
     state = state.copyWith(isLoading: true);
 
     try {
-      final allRules = await appDb.txtTocRuleDao.all;
+      final allRules = await appDb.txtTocRuleDao.getAll();
 
       // 根据搜索关键字过滤
       final filteredRules = state.searchKey.isEmpty
@@ -116,11 +116,11 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   /// 置顶规则（对应原项目 toTop 方法，Line 35-43）
   Future<void> toTop(List<TxtTocRule> rules) async {
     try {
-      final minOrder = await appDb.txtTocRuleDao.minOrder;
+      final minOrder = await appDb.txtTocRuleDao.getMinOrder();
       for (var i = 0; i < rules.length; i++) {
         final rule = rules[i];
         final updatedRule = rule.copyWith(serialNumber: minOrder - 1 - i);
-        await appDb.txtTocRuleDao.update(updatedRule);
+        await appDb.txtTocRuleDao.updateTxtTocRule(rule: updatedRule);
       }
       await _loadRules();
     } catch (e) {
@@ -131,11 +131,11 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   /// 置底规则（对应原项目 toBottom 方法，Line 45-53）
   Future<void> toBottom(List<TxtTocRule> rules) async {
     try {
-      final maxOrder = await appDb.txtTocRuleDao.maxOrder;
+      final maxOrder = await appDb.txtTocRuleDao.getMaxOrder();
       for (var i = 0; i < rules.length; i++) {
         final rule = rules[i];
         final updatedRule = rule.copyWith(serialNumber: maxOrder + 1 + i);
-        await appDb.txtTocRuleDao.update(updatedRule);
+        await appDb.txtTocRuleDao.updateTxtTocRule(rule: updatedRule);
       }
       await _loadRules();
     } catch (e) {
@@ -146,11 +146,11 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   /// 重新排序（对应原项目 upOrder 方法，Line 55-63）
   Future<void> reorder() async {
     try {
-      final rules = await appDb.txtTocRuleDao.all;
+      final rules = await appDb.txtTocRuleDao.getAll();
       for (var i = 0; i < rules.length; i++) {
         final rule = rules[i];
         final updatedRule = rule.copyWith(serialNumber: i + 1);
-        await appDb.txtTocRuleDao.update(updatedRule);
+        await appDb.txtTocRuleDao.updateTxtTocRule(rule: updatedRule);
       }
       await _loadRules();
     } catch (e) {

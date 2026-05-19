@@ -28,7 +28,7 @@ class BookInfoEditViewModel extends StateNotifier<BookInfoEditState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final book = await appDb.bookDao.getByUrl(bookUrl);
+      final book = await appDb.bookDao.getBook(bookUrl);
 
       if (book != null) {
         state = state.copyWith(book: book, isLoading: false);
@@ -54,7 +54,7 @@ class BookInfoEditViewModel extends StateNotifier<BookInfoEditState> {
       // }
 
       // 更新数据库
-      appDb.bookDao.update(book);
+      appDb.bookDao.updateBook(book: book);
 
       state = state.copyWith(book: book, isLoading: false);
     } catch (e) {

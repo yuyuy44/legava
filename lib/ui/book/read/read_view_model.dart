@@ -65,7 +65,7 @@ class ReadViewModel extends StateNotifier<ReadState> {
         book = await appDb.bookDao.getLastReadBook();
       } else {
         // 根据 URL 获取书籍（对应原项目 Line 76）
-        book = await appDb.bookDao.getByUrl(bookUrl);
+        book = await appDb.bookDao.getBook(bookUrl);
       }
 
       if (book != null) {
