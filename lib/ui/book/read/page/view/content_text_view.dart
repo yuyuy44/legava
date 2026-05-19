@@ -520,6 +520,9 @@ class _ContentTextViewState extends State<ContentTextView> {
     return buffer.toString();
   }
 
+  /// 光标宽度（对应原项目 ContentTextView.cursorWidth Line 702）
+  /// TODO: 用于 selectStartMove/selectEndMove 方法中的光标偏移计算
+  // ignore: unused_field
   static const double cursorWidth = 24.0;
 
   @override
