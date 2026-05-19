@@ -639,12 +639,6 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     startPreDownloadTask();
   }
 
-  /// 更新目录（对应原项目 ReadBook.upToc Line 864-885）
-  void _upToc() {
-    // 调用完整的目录更新逻辑
-    upToc();
-  }
-
   /// 章节列表更新后的回调（对应原项目 ReadBook.kt Line 966-981: onChapterListUpdated）
   ///
   /// 当书籍目录更新后，通知阅读器更新状态
@@ -662,8 +656,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     // 更新书籍信息（对应原项目 Line 968）
     state = state.copyWith(book: newBook);
 
-    // 更新章节数量（对应原项目 Line 969-970）
-    final chapterSize = newBook.totalChapterNum;
+    // 获取模拟章节数量（对应原项目 Line 970）
     final simulatedChapterSize = newBook.simulatedTotalChapterNum();
 
     // 如果章节索引超出范围，调整 durChapterIndex（对应原项目 Line 971-973）
