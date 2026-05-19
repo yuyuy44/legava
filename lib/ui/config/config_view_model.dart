@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/helpers/app_webdav.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import 'package:path_provider/path_provider.dart';
 
 /// 配置状态
@@ -79,9 +80,9 @@ class ConfigViewModel extends StateNotifier<ConfigState> {
   Future<void> shrinkDatabase() async {
     try {
       await appDb.shrinkDatabase();
-      print('压缩数据库成功');
+      AppLog().put('Config: 压缩数据库成功');
     } catch (e) {
-      print('压缩数据库失败: $e');
+      AppLog().put('Config: 压缩数据库失败', error: e);
       rethrow;
     }
   }

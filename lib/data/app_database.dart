@@ -152,4 +152,11 @@ class AppDb {
 
   /// 服务器配置 DAO（对应原项目 serverDao）
   ServerDao get serverDao => ServerDao(driftDb);
+
+  /// 压缩数据库（对应原项目 ConfigViewModel.kt Line 43-49）
+  ///
+  /// 执行 SQL VACUUM 命令来优化数据库文件大小
+  Future<void> shrinkDatabase() async {
+    await driftDb.customStatement('VACUUM');
+  }
 }
