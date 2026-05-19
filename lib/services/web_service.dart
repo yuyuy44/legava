@@ -1068,7 +1068,7 @@ class WebService {
 
         // 插入新章节
         for (final chapter in toc) {
-          await appDb.bookChapterDao.insertChapter(chapter);
+          await appDb.bookChapterDao.insertChapter(chapter: chapter);
         }
 
         // 更新书籍
@@ -1093,7 +1093,7 @@ class WebService {
 
         // 插入新章节
         for (final chapter in toc) {
-          await appDb.bookChapterDao.insertChapter(chapter);
+          await appDb.bookChapterDao.insertChapter(chapter: chapter);
         }
 
         // 更新书籍
@@ -1229,7 +1229,7 @@ class WebService {
       final data = jsonDecode(body);
       final bookSource = BookSource.fromJson(data);
 
-      await appDb.bookSourceDao.insertBookSource(bookSource);
+      await appDb.bookSourceDao.insertBookSource(bookSource: bookSource);
 
       return _jsonResponse({'isSuccess': true, 'data': bookSource.toJson()});
     } catch (e) {
@@ -1247,7 +1247,7 @@ class WebService {
           .toList();
 
       for (final bookSource in bookSources) {
-        await appDb.bookSourceDao.insertBookSource(bookSource);
+        await appDb.bookSourceDao.insertBookSource(bookSource: bookSource);
       }
 
       return _jsonResponse({
@@ -1334,7 +1334,7 @@ class WebService {
       final data = jsonDecode(body);
       final rssSource = RssSource.fromJson(data);
 
-      await appDb.rssSourceDao.insertRssSource(rssSource);
+      await appDb.rssSourceDao.insertRssSource(rssSource: rssSource);
 
       return _jsonResponse({'isSuccess': true, 'data': rssSource.toJson()});
     } catch (e) {
@@ -1352,7 +1352,7 @@ class WebService {
           .toList();
 
       for (final rssSource in rssSources) {
-        await appDb.rssSourceDao.insertRssSource(rssSource);
+        await appDb.rssSourceDao.insertRssSource(rssSource: rssSource);
       }
 
       return _jsonResponse({
@@ -1376,7 +1376,7 @@ class WebService {
       for (final url in rssSourceUrls) {
         final rssSource = await appDb.rssSourceDao.getByKey(url);
         if (rssSource != null) {
-          await appDb.rssSourceDao.deleteRssSource(rssSource);
+          await appDb.rssSourceDao.deleteRssSource(rssSource: rssSource);
           deletedCount++;
         }
       }

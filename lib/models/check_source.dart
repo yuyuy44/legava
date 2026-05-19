@@ -81,7 +81,7 @@ class CheckSource {
     final cacheDao = appDb.cacheDao;
 
     await cacheDao.insert(
-      Cache(
+      cache: Cache(
         key: 'checkSourceTimeout',
         value: timeout.toString(),
         deadline: 0,
@@ -89,7 +89,7 @@ class CheckSource {
     );
 
     await cacheDao.insert(
-      Cache(
+      cache: Cache(
         key: 'checkSearch',
         value: checkSearch.toString(),
         deadline: 0,
@@ -97,7 +97,7 @@ class CheckSource {
     );
 
     await cacheDao.insert(
-      Cache(
+      cache: Cache(
         key: 'checkDiscovery',
         value: checkDiscovery.toString(),
         deadline: 0,
@@ -105,7 +105,7 @@ class CheckSource {
     );
 
     await cacheDao.insert(
-      Cache(
+      cache: Cache(
         key: 'checkInfo',
         value: checkInfo.toString(),
         deadline: 0,
@@ -113,7 +113,7 @@ class CheckSource {
     );
 
     await cacheDao.insert(
-      Cache(
+      cache: Cache(
         key: 'checkCategory',
         value: checkCategory.toString(),
         deadline: 0,
@@ -121,7 +121,7 @@ class CheckSource {
     );
 
     await cacheDao.insert(
-      Cache(
+      cache: Cache(
         key: 'checkContent',
         value: checkContent.toString(),
         deadline: 0,
