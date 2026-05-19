@@ -67,12 +67,14 @@ class ServerConfigViewModel extends StateNotifier<ServerConfigState> {
 
 /// Provider
 final serverConfigProvider =
-    StateNotifierProvider.family<ServerConfigViewModel, ServerConfigState, int?>(
-      (ref, id) {
-        final notifier = ServerConfigViewModel();
-        if (id != null) {
-          notifier.init(id);
-        }
-        return notifier;
-      },
-    );
+    StateNotifierProvider.family<
+      ServerConfigViewModel,
+      ServerConfigState,
+      int?
+    >((ref, id) {
+      final notifier = ServerConfigViewModel();
+      if (id != null) {
+        notifier.init(id);
+      }
+      return notifier;
+    });

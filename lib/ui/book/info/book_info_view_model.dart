@@ -69,7 +69,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
           author != null &&
           name.isNotEmpty &&
           author.isNotEmpty) {
-        final book = await _bookDao.getByNameAuthor(name, author);
+        final book = await _bookDao.getBookByNameAndAuthor(name, author);
         if (book != null) {
           await _loadBook(book);
           return;
@@ -226,7 +226,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 
         // 检查是否有同名书籍在书架上
         if (!state.inBookshelf) {
-          final dbBook = await _bookDao.getByNameAuthor(
+          final dbBook = await _bookDao.getBookByNameAndAuthor(
             updatedBook.name,
             updatedBook.author,
           );
@@ -302,7 +302,8 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 
         // 如果在书架上，保存章节
         if (state.inBookshelf) {
-          await _bookDao.replace(oldBook, book);
+          await _bookDao.deleteBook(book: oldBook);
+          await _bookDao.insertBook(book: book);
 
           // 如果 bookUrl 改变，更新缓存文件夹
           if (oldBook.bookUrl != book.bookUrl) {
@@ -310,7 +311,9 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
           }
 
           await _chapterDao.deleteByBook(oldBook.bookUrl);
-          await _chapterDao.insertAll(chapterList);
+          for (final chapter in chapterList) {
+            await _chapterDao.insertChapter(chapter);
+          }
 
           // 通知 ReadBook 章节列表已更新（对应原项目）
           // 注意：需要在 Activity 层通过 ref.read(readBookProvider.notifier) 调用
@@ -374,7 +377,8 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 
         // 如果在书架上，保存更新
         if (state.inBookshelf) {
-          await _bookDao.replace(oldBook, book);
+          await _bookDao.deleteBook(book: oldBook);
+          await _bookDao.insertBook(book: book);
 
           // 如果 bookUrl 改变，更新缓存文件夹
           if (oldBook.bookUrl != book.bookUrl) {
@@ -382,7 +386,9 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
           }
 
           await _chapterDao.deleteByBook(oldBook.bookUrl);
-          await _chapterDao.insertAll(chapterList);
+          for (final chapter in chapterList) {
+            await _chapterDao.insertChapter(chapter);
+          }
 
           // 通知 ReadBook 章节列表已更新（对应原项目）
           // 注意：需要在 Activity 层通过 ref.read(readBookProvider.notifier) 调用
@@ -431,7 +437,9 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       // 保存书籍和章节
       await book.save();
       if (state.chapterList.isNotEmpty) {
-        await _chapterDao.insertAll(state.chapterList);
+        for (final chapter in state.chapterList) {
+          await _chapterDao.insertChapter(chapter);
+        }
       }
 
       state = state.copyWith(inBookshelf: true);
@@ -468,7 +476,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 
     try {
       final minOrder = await _bookDao.getMinOrder();
-      book.order = minOrder - 1;
+      book.order = (minOrder ?? 0) - 1;
       book.durChapterTime = DateTime.now().millisecondsSinceEpoch;
       await _bookDao.updateBook(book: book);
       state = state.copyWith(book: book);
@@ -584,7 +592,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
     try {
       // 更新书籍封面
       final updatedBook = book.copyWith(customCoverUrl: coverUrl);
-      _bookDao.update(updatedBook);
+      await _bookDao.updateBook(book: updatedBook);
 
       // 更新状态
       state = state.copyWith(book: updatedBook);
