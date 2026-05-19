@@ -636,7 +636,7 @@ class AppWebDav {
           book.durChapterTitle = bookProgress.durChapterTitle;
           book.durChapterTime = bookProgress.durChapterTime;
           book.syncTime = DateTime.now().millisecondsSinceEpoch;
-          await appDb.bookDao.updateBook(book);
+          await appDb.bookDao.updateBook(book: book);
         }
       }
     } catch (e) {

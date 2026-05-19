@@ -820,10 +820,10 @@ class Book with RuleDataInterface, BaseBook {
 
       if (exists) {
         // 如果已存在，更新（对应原项目 appDb.bookDao.update(this)）
-        await appDb.bookDao.updateBook(this);
+        await appDb.bookDao.updateBook(book: this);
       } else {
         // 如果不存在，插入（对应原项目 appDb.bookDao.insert(this)）
-        await appDb.bookDao.insertBook(this);
+        await appDb.bookDao.insertBook(book: this);
       }
     } catch (e) {
       print('Book.save - 保存失败: $e');
@@ -862,7 +862,7 @@ class Book with RuleDataInterface, BaseBook {
       }
 
       // 删除书籍（对应原项目 appDb.bookDao.delete(this)）
-      await appDb.bookDao.deleteBook(this);
+      await appDb.bookDao.deleteBook(book: this);
     } catch (e) {
       print('Book.delete - 删除失败: $e');
       rethrow;

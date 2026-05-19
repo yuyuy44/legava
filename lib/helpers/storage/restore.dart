@@ -268,7 +268,7 @@ class Restore {
       final existing = await appDb.bookDao.getBook(book.bookUrl);
       if (existing != null) {
         // 更新现有书籍
-        await appDb.bookDao.updateBook(book);
+        await appDb.bookDao.updateBook(book: book);
       } else {
         // 添加到新列表
         newBooks.add(book);
@@ -277,7 +277,7 @@ class Restore {
 
     // 批量插入新书籍
     if (newBooks.isNotEmpty) {
-      await appDb.bookDao.insertBatch(newBooks);
+      await appDb.bookDao.insertBook(booksList: newBooks);
     }
   }
 

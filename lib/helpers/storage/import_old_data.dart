@@ -84,7 +84,7 @@ class ImportOldData {
       final books = _fromOldBooks(json);
       if (books.isEmpty) return 0;
 
-      await appDb.bookDao.insertBatch(books);
+      await appDb.bookDao.insertBook(booksList: books);
       return books.length;
     } catch (e) {
       print('ImportOldData.importOldBookshelf - 失败: $e');

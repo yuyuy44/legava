@@ -229,7 +229,7 @@ class BookController {
       // 更新书籍的目录URL
       if (!book.isLocal && toc.isNotEmpty) {
         book.tocUrl = toc.first.url;
-        await appDb.bookDao.updateBook(book);
+        await appDb.bookDao.updateBook(book: book);
       }
 
       return returnData.setData(toc);
@@ -416,7 +416,7 @@ class BookController {
       }
 
       // 保存书籍（对应原项目 Line 232: book.save()）
-      await appDb.bookDao.insertBook(book);
+      await appDb.bookDao.insertBook(book: book);
 
       return returnData.setData('');
     } catch (e) {
@@ -532,7 +532,7 @@ class BookController {
         book.syncTime = DateTime.now().millisecondsSinceEpoch;
       }
 
-      await appDb.bookDao.updateBook(book);
+      await appDb.bookDao.updateBook(book: book);
 
       // ReadBook 进度更新（对应原项目 Line 267-273）
       // 如果当前正在阅读同一本书，则更新 webBookProgress
