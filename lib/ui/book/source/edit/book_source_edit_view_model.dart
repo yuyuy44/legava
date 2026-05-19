@@ -76,8 +76,6 @@ class BookSourceEditState {
 
 /// 书源编辑 Notifier - 对应原 Android 项目的 BookSourceEditViewModel.kt
 class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
-  String? _originalUrl; // 原始 URL（用于判断是新建还是编辑）
-
   BookSourceEditViewModel() : super(const BookSourceEditState());
 
   /// 更新书源名称
@@ -174,7 +172,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
       );
 
       // 3. 保存到数据库
-      await appDb.bookSourceDao.insert(bookSource);
+      await appDb.bookSourceDao.insertBookSource(bookSource: bookSource);
 
       print('书源保存成功: ${bookSource.bookSourceName}');
       return true;
@@ -245,8 +243,6 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
 
   /// 加载现有书源（对应原项目 initData）
   Future<void> loadSource(String bookSourceUrl) async {
-    _originalUrl = bookSourceUrl;
-
     try {
       // 从数据库加载书源数据
       final source = await appDb.bookSourceDao.getBookSource(bookSourceUrl);
