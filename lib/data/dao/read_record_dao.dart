@@ -5,8 +5,8 @@ library;
 
 import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
-import '../entities/read_record.dart' as record_entity;
-import '../entities/read_record_show.dart' as show_entity;
+import '../entities/read_record.dart' as rr;
+import '../entities/read_record_show.dart' as rrs;
 
 part 'read_record_dao.g.dart';
 
@@ -19,7 +19,7 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
   // ==================== 查询方法 ====================
 
   /// 获取所有阅读记录（对应原项目 all）
-  Future<List<record_entity.ReadRecord>> getAll() async {
+  Future<List<rr.ReadRecord>> getAll() async {
     // 对应原项目 ReadRecordDao.kt Line 10-11
     // select * from readRecord
     final rows = await select(readRecords).get();
@@ -27,7 +27,7 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取所有阅读记录展示数据（对应原项目 allShow）
-  Future<List<show_entity.ReadRecordShow>> getAllShow() async {
+  Future<List<rrs.ReadRecordShow>> getAllShow() async {
     // 对应原项目 ReadRecordDao.kt Line 13-20
     // select bookName, sum(readTime) as readTime, max(lastRead) as lastRead
     // from readRecord
@@ -44,7 +44,7 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
     ).get();
 
     return result.map((row) {
-      return show_entity.ReadRecordShow(
+      return rrs.ReadRecordShow(
         bookName: row.data['bookName'] as String,
         readTime: row.data['readTime'] as int? ?? 0,
         lastRead: row.data['lastRead'] as int? ?? 0,
@@ -65,7 +65,7 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 搜索阅读记录（对应原项目 search）
-  Future<List<show_entity.ReadRecordShow>> search(String searchKey) async {
+  Future<List<rrs.ReadRecordShow>> search(String searchKey) async {
     // 对应原项目 ReadRecordDao.kt Line 25-33
     // select bookName, sum(readTime) as readTime, max(lastRead) as lastRead
     // from readRecord
@@ -85,7 +85,7 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
     ).get();
 
     return result.map((row) {
-      return show_entity.ReadRecordShow(
+      return rrs.ReadRecordShow(
         bookName: row.data['bookName'] as String,
         readTime: row.data['readTime'] as int? ?? 0,
         lastRead: row.data['lastRead'] as int? ?? 0,
@@ -141,8 +141,8 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
   /// - 批量插入：insertReadRecord(recordList: [record1, record2])
   /// - 同时传入：insertReadRecord(record: r1, recordList: [r2, r3]) - 都执行
   Future<void> insertReadRecord({
-    record_entity.ReadRecord? record,
-    List<record_entity.ReadRecord>? recordList,
+    rr.ReadRecord? record,
+    List<rr.ReadRecord>? recordList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg）
     await transaction(() async {
@@ -171,8 +171,8 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
   /// - 批量更新：updateReadRecord(recordList: [record1, record2])
   /// - 同时传入：updateReadRecord(record: r1, recordList: [r2, r3]) - 都执行
   Future<void> updateReadRecord({
-    record_entity.ReadRecord? record,
-    List<record_entity.ReadRecord>? recordList,
+    rr.ReadRecord? record,
+    List<rr.ReadRecord>? recordList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
@@ -195,8 +195,8 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
   /// - 批量删除：deleteReadRecord(recordList: [record1, record2])
   /// - 同时传入：deleteReadRecord(record: r1, recordList: [r2, r3]) - 都执行
   Future<void> deleteReadRecord({
-    record_entity.ReadRecord? record,
-    List<record_entity.ReadRecord>? recordList,
+    rr.ReadRecord? record,
+    List<rr.ReadRecord>? recordList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
     await transaction(() async {
@@ -229,14 +229,14 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
   // ==================== 辅助方法 ====================
 
   /// 将 Drift 行数据映射到 ReadRecord 实体
-  record_entity.ReadRecord _mapToReadRecord(dynamic row) {
+  rr.ReadRecord _mapToReadRecord(dynamic row) {
     // 安全提取字段值，避免使用 as 强制转换
     final deviceId = row.deviceId;
     final bookName = row.bookName;
     final readTime = row.readTime;
     final lastRead = row.lastRead;
 
-    return record_entity.ReadRecord(
+    return rr.ReadRecord(
       deviceId: deviceId is String ? deviceId : '',
       bookName: bookName is String ? bookName : '',
       readTime: readTime is int ? readTime : 0,
@@ -245,7 +245,7 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 将 ReadRecord 实体转换为 Drift Companion
-  ReadRecordsCompanion _readRecordToCompanion(record_entity.ReadRecord record) {
+  ReadRecordsCompanion _readRecordToCompanion(rr.ReadRecord record) {
     return ReadRecordsCompanion(
       deviceId: Value(record.deviceId),
       bookName: Value(record.bookName),
