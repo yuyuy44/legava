@@ -318,19 +318,11 @@ void cachePutSync(String key, dynamic value, {int saveTime = 0}) {
       });
 }
 
-/// 获取字符串缓存 - 对应原项目 CacheManager.get()
+/// 获取字符串缓存 - 对应原项目 CacheManager.get() Line 82-88
 Future<String?> cacheGet(String key) async {
   // 使用 Drift DAO（对应原项目 appDb.cacheDao.get(key)）
-  final cache = await appDb.cacheDao.get(key);
-
-  if (cache == null) return null;
-
-  // 检查是否过期
-  if (cache.deadline.value == 0 ||
-      cache.deadline.value > DateTime.now().millisecondsSinceEpoch) {
-    return cache.value.value;
-  }
-  return null;
+  // CacheDao.get() 已经处理了过期检查，直接返回结果
+  return await appDb.cacheDao.get(key);
 }
 
 /// 获取整数缓存 - 对应原项目 CacheManager.getInt()
