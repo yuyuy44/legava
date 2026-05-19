@@ -187,7 +187,10 @@ class ContentProcessor {
             chapter.title,
           ).replaceAll(RegExp(r'\s+'), r'\\s*');
 
-          var pattern = RegExp(r'^(\s|\p{P}|$escapedName)*$escapedTitle(\s)*');
+          // 构建正则表达式模式（对应原项目 Line 109）
+          var pattern = RegExp(
+            '^(\\s|\\p{P}|$escapedName)*$escapedTitle(\\s)*',
+          );
           var matcher = pattern.firstMatch(mContent);
 
           if (matcher != null) {
@@ -203,7 +206,10 @@ class ContentProcessor {
               ),
             );
 
-            pattern = RegExp(r'^(\s|\p{P}|$escapedName)*$escapedTitle(\s)*');
+            // 构建正则表达式模式（对应原项目 Line 121）
+            pattern = RegExp(
+              '^(\\s|\\p{P}|$escapedName)*$escapedTitle(\\s)*',
+            );
             matcher = pattern.firstMatch(mContent);
 
             if (matcher != null) {
