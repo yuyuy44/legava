@@ -128,7 +128,9 @@ class BookCover {
     // 从缓存加载配置
     final cache = await cacheDao.get(coverRuleConfigKey);
 
-    if (cache != null && cache.value.value != null && cache.value.value!.isNotEmpty) {
+    if (cache != null &&
+        cache.value.value != null &&
+        cache.value.value!.isNotEmpty) {
       try {
         // 使用 JsonExtensions.parseJson()
         final config = JsonExtensions.parseJson(cache.value.value!);

@@ -672,7 +672,7 @@ class WebService {
           };
 
           // 获取所有启用的书源（对应原项目 Line 63-65）
-          final enabledSources = await appDb.bookSourceDao.allEnabled;
+          final enabledSources = await appDb.bookSourceDao.getAllEnabled();
           final sourceParts = enabledSources
               .map(
                 (source) => BookSourcePart(
@@ -848,7 +848,7 @@ class WebService {
         return _jsonResponse({'isSuccess': false, 'errorMsg': 'bookUrl 为空'});
       }
 
-      final book = await appDb.bookDao.getByUrl(bookUrl);
+      final book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
         return _jsonResponse({'isSuccess': false, 'errorMsg': '书籍不存在'});
       }
@@ -878,7 +878,7 @@ class WebService {
         return _jsonResponse({'isSuccess': false, 'errorMsg': 'bookUrl 为空'});
       }
 
-      final book = await appDb.bookDao.getByUrl(bookUrl);
+      final book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
         return _jsonResponse({'isSuccess': false, 'errorMsg': '书籍不存在'});
       }
@@ -889,7 +889,7 @@ class WebService {
         durChapterPos: durChapterPos ?? book.durChapterPos,
       );
 
-      appDb.bookDao.update(updatedBook);
+      await appDb.bookDao.updateBook(book: updatedBook);
 
       return _jsonResponse({'isSuccess': true, 'data': updatedBook.toJson()});
     } catch (e) {
@@ -1049,7 +1049,7 @@ class WebService {
       }
 
       // 获取书籍（对应原项目 Line 129-130）
-      final book = await appDb.bookDao.getByUrl(bookUrl);
+      final book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
         return _jsonResponse({
           'isSuccess': false,
@@ -1068,11 +1068,11 @@ class WebService {
 
         // 插入新章节
         for (final chapter in toc) {
-          await appDb.bookChapterDao.insert(chapter);
+          await appDb.bookChapterDao.insertChapter(chapter);
         }
 
         // 更新书籍
-        appDb.bookDao.update(book);
+        appDb.bookDao.updateBook(book: book);
       } else {
         // 网络书籍（对应原项目 Line 137-149）
         final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
@@ -1093,11 +1093,11 @@ class WebService {
 
         // 插入新章节
         for (final chapter in toc) {
-          await appDb.bookChapterDao.insert(chapter);
+          await appDb.bookChapterDao.insertChapter(chapter);
         }
 
         // 更新书籍
-        appDb.bookDao.update(book);
+        appDb.bookDao.updateBook(book: book);
       }
 
       return _jsonResponse({
@@ -1124,7 +1124,7 @@ class WebService {
       }
 
       // 获取书籍信息
-      final book = await appDb.bookDao.getByUrl(bookUrl);
+      final book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
         return _jsonResponse({'isSuccess': false, 'errorMsg': '书籍不存在'});
       }
@@ -1229,7 +1229,7 @@ class WebService {
       final data = jsonDecode(body);
       final bookSource = BookSource.fromJson(data);
 
-      await appDb.bookSourceDao.insert(bookSource);
+      await appDb.bookSourceDao.insertBookSource(bookSource);
 
       return _jsonResponse({'isSuccess': true, 'data': bookSource.toJson()});
     } catch (e) {
@@ -1247,7 +1247,7 @@ class WebService {
           .toList();
 
       for (final bookSource in bookSources) {
-        await appDb.bookSourceDao.insert(bookSource);
+        await appDb.bookSourceDao.insertBookSource(bookSource);
       }
 
       return _jsonResponse({
@@ -1314,7 +1314,7 @@ class WebService {
   /// 获取所有书源（对应原项目 BookSourceController.sources）
   Future<shelf.Response> _handleGetBookSources() async {
     try {
-      final bookSources = await appDb.bookSourceDao.all;
+      final bookSources = await appDb.bookSourceDao.getAll();
 
       return _jsonResponse({
         'isSuccess': true,
@@ -1334,7 +1334,7 @@ class WebService {
       final data = jsonDecode(body);
       final rssSource = RssSource.fromJson(data);
 
-      await appDb.rssSourceDao.insert(rssSource);
+      await appDb.rssSourceDao.insertRssSource(rssSource);
 
       return _jsonResponse({'isSuccess': true, 'data': rssSource.toJson()});
     } catch (e) {
@@ -1352,7 +1352,7 @@ class WebService {
           .toList();
 
       for (final rssSource in rssSources) {
-        await appDb.rssSourceDao.insert(rssSource);
+        await appDb.rssSourceDao.insertRssSource(rssSource);
       }
 
       return _jsonResponse({
@@ -1376,7 +1376,7 @@ class WebService {
       for (final url in rssSourceUrls) {
         final rssSource = await appDb.rssSourceDao.getByKey(url);
         if (rssSource != null) {
-          await appDb.rssSourceDao.delete(rssSource);
+          await appDb.rssSourceDao.deleteRssSource(rssSource);
           deletedCount++;
         }
       }
@@ -1414,7 +1414,7 @@ class WebService {
   /// 获取所有 RSS 源（对应原项目 RssSourceController.sources）
   Future<shelf.Response> _handleGetRssSources() async {
     try {
-      final rssSources = await appDb.rssSourceDao.all;
+      final rssSources = await appDb.rssSourceDao.getAll();
 
       return _jsonResponse({
         'isSuccess': true,
@@ -1434,7 +1434,7 @@ class WebService {
       final data = jsonDecode(body);
       final replaceRule = ReplaceRule.fromJson(data);
 
-      await appDb.replaceRuleDao.insert(replaceRule);
+      await appDb.replaceRuleDao.insertReplaceRule(replaceRule: replaceRule);
 
       return _jsonResponse({'isSuccess': true, 'data': replaceRule.toJson()});
     } catch (e) {
@@ -1458,7 +1458,7 @@ class WebService {
         return _jsonResponse({'isSuccess': false, 'errorMsg': '规则不存在'});
       }
 
-      await appDb.replaceRuleDao.delete(replaceRule);
+      await appDb.replaceRuleDao.deleteReplaceRule(replaceRule: replaceRule);
 
       return _jsonResponse({
         'isSuccess': true,
