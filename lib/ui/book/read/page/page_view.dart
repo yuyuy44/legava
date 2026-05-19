@@ -414,10 +414,7 @@ class PageViewState extends ConsumerState<PageView> {
           // 中间：页码 + 总进度（对应原项目 tvPageAndTotal）
           Consumer(
             builder: (context, ref, child) {
-              final readState = ref.watch(readBookProvider);
-              final chapterIndex = readState.durChapterIndex;
-              final chapterSize = readState.chapterList.length;
-              final totalProgress = '$textPage.readProgress';
+              final totalProgress = textPage.readProgress;
 
               return Text(
                 '${textPage.index + 1}/${textPage.pageSize}  $totalProgress',
@@ -427,17 +424,9 @@ class PageViewState extends ConsumerState<PageView> {
           ),
 
           // 右侧：章节进度（对应原项目 tvTotalProgress1）
-          Consumer(
-            builder: (context, ref, child) {
-              final readState = ref.watch(readBookProvider);
-              final chapterIndex = readState.durChapterIndex;
-              final chapterSize = readState.chapterList.length;
-
-              return Text(
-                '${chapterIndex + 1}/$chapterSize',
-                style: const TextStyle(fontSize: 12),
-              );
-            },
+          Text(
+            '${textPage.chapterIndex + 1}/${textPage.chapterSize}',
+            style: const TextStyle(fontSize: 12),
           ),
         ],
       ),
