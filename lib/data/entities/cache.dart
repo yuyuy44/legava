@@ -1,5 +1,5 @@
 import 'package:drift/drift.dart';
-import 'package:legado_flutter/data/app_database_schema.dart' as drift;
+import 'package:legado_flutter/data/app_database_schema.dart' show CachesCompanion;
 
 /// 缓存实体类 - 对应原 Android 项目的 Cache.kt
 class Cache {
@@ -48,8 +48,8 @@ class Cache {
   /// 将 Cache 实体转换为 Drift CachesCompanion
   ///
   /// 用于插入数据库时使用
-  drift.CachesCompanion toCompanion() {
-    return drift.CachesCompanion(
+  CachesCompanion toCompanion() {
+    return CachesCompanion(
       key: Value(key),
       value: Value(value),
       deadline: Value(deadline),
