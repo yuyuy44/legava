@@ -40,7 +40,19 @@ import 'dao/server_dao.dart';
 
 /// 全局数据库实例（单例模式）
 /// 对应原项目 AppDatabase.kt Line 60-67: val appDb by lazy { ... }
-late final AppDatabase driftDb;
+AppDatabase? _driftDb;
+
+/// 获取 Drift 数据库实例
+///
+/// 如果数据库未初始化，抛出异常
+AppDatabase get driftDb {
+  if (_driftDb == null) {
+    throw StateError(
+      'Drift database not initialized. Call initDriftDatabase() first.',
+    );
+  }
+  return _driftDb!;
+}
 
 /// 初始化 Drift 数据库
 ///
@@ -65,7 +77,7 @@ Future<void> initDriftDatabase() async {
   final database = NativeDatabase(dbFile);
 
   // 初始化 Drift 数据库
-  driftDb = AppDatabase(database);
+  _driftDb = AppDatabase(database);
 
   AppLog().put('Drift 数据库初始化完成');
   AppLog().put('数据库版本: ${driftDb.schemaVersion}');
@@ -74,7 +86,10 @@ Future<void> initDriftDatabase() async {
 /// 关闭 Drift 数据库
 Future<void> closeDriftDatabase() async {
   AppLog().put('正在关闭 Drift 数据库');
-  await driftDb.close();
+  if (_driftDb != null) {
+    await _driftDb!.close();
+    _driftDb = null;
+  }
   AppLog().put('Drift 数据库已关闭');
 }
 
