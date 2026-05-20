@@ -18,20 +18,20 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 查询方法 ====================
 
-  /// 获取所有阅读记录（对应原项目 all）
-  Future<List<rr.ReadRecord>> getAll() async {
+  /// 获取所有阅读记录（对应原项目 val all）
+  ///
+  /// 对应原项目 ReadRecordDao.kt Line 11:
+  /// @get:Query("select * from readRecord")
+  /// val all: List<ReadRecord>
+  Future<List<rr.ReadRecord>> get all async {
     // 对应原项目 ReadRecordDao.kt Line 10-11
     // select * from readRecord
     final rows = await select(readRecords).get();
     return rows.map((row) => _mapToReadRecord(row)).toList();
   }
 
-  /// 获取所有阅读记录（getter 版本，对应原项目 val all）
-  ///
-  /// 对应原项目 ReadRecordDao.kt Line 11:
-  /// @get:Query("select * from readRecord")
-  /// val all: List<ReadRecord>
-  Future<List<rr.ReadRecord>> get all => getAll();
+  /// 获取所有阅读记录（方法版本，用于向后兼容）
+  Future<List<rr.ReadRecord>> getAll() => all;
 
   /// 获取所有阅读记录展示数据（对应原项目 allShow）
   Future<List<rrs.ReadRecordShow>> getAllShow() async {

@@ -57,8 +57,12 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
         .map((rows) => rows.map((row) => _mapToBookGroup(row)).toList());
   }
 
-  /// 获取所有分组（对应原项目 all）
-  Future<List<bg.BookGroup>> getAll() async {
+  /// 获取所有分组（对应原项目 val all）
+  ///
+  /// 对应原项目 BookGroupDao.kt Line 68:
+  /// @get:Query("SELECT * FROM book_groups ORDER BY `order`")
+  /// val all: List<BookGroup>
+  Future<List<bg.BookGroup>> get all async {
     // 对应原项目 BookGroupDao.kt Line 67-68
     // SELECT * FROM book_groups ORDER BY `order`
     final rows = await (select(
@@ -67,12 +71,8 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookGroup(row)).toList();
   }
 
-  /// 获取所有分组（getter 版本，对应原项目 val all）
-  ///
-  /// 对应原项目 BookGroupDao.kt Line 68:
-  /// @get:Query("SELECT * FROM book_groups ORDER BY `order`")
-  /// val all: List<BookGroup>
-  Future<List<bg.BookGroup>> get all => getAll();
+  /// 获取所有分组（方法版本，用于向后兼容）
+  Future<List<bg.BookGroup>> getAll() => all;
 
   /// 流式获取显示的分组列表（对应原项目 show）
   ///

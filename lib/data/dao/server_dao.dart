@@ -26,8 +26,12 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
         .map((rows) => rows.map((row) => _mapToServer(row)).toList());
   }
 
-  /// 获取所有服务器配置（按 sortNumber 排序）（对应原项目 all）
-  Future<List<s.Server>> getAll() async {
+  /// 获取所有服务器配置（按 sortNumber 排序）（对应原项目 val all）
+  ///
+  /// 对应原项目 ServerDao.kt Line 14:
+  /// @get:Query("select * from servers order by sortNumber")
+  /// val all: List<Server>
+  Future<List<s.Server>> get all async {
     // 对应原项目 ServerDao.kt Line 13-14
     // select * from servers order by sortNumber
     final rows = await (select(
@@ -36,12 +40,8 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
     return rows.map((row) => _mapToServer(row)).toList();
   }
 
-  /// 获取所有服务器配置（getter 版本，对应原项目 val all）
-  ///
-  /// 对应原项目 ServerDao.kt Line 14:
-  /// @get:Query("select * from servers order by sortNumber")
-  /// val all: List<Server>
-  Future<List<s.Server>> get all => getAll();
+  /// 获取所有服务器配置（方法版本，用于向后兼容）
+  Future<List<s.Server>> getAll() => all;
 
   /// 根据 ID 获取服务器配置（对应原项目 get）
   Future<s.Server?> get(int id) async {

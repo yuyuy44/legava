@@ -52,8 +52,12 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 普通查询方法 ====================
 
-  /// 获取所有替换规则（对应原项目 all）
-  Future<List<rr.ReplaceRule>> getAll() async {
+  /// 获取所有替换规则（对应原项目 val all）
+  ///
+  /// 对应原项目 ReplaceRuleDao.kt Line 44:
+  /// @get:Query("SELECT * FROM replace_rules ORDER BY sortOrder ASC")
+  /// val all: List<ReplaceRule>
+  Future<List<rr.ReplaceRule>> get all async {
     // 对应原项目 ReplaceRuleDao.kt Line 43-44
     // SELECT * FROM replace_rules ORDER BY sortOrder ASC
     final rows = await (select(
@@ -62,12 +66,8 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToReplaceRule(row)).toList();
   }
 
-  /// 获取所有替换规则（getter 版本，对应原项目 val all）
-  ///
-  /// 对应原项目 ReplaceRuleDao.kt Line 44:
-  /// @get:Query("SELECT * FROM replace_rules ORDER BY sortOrder ASC")
-  /// val all: List<ReplaceRule>
-  Future<List<rr.ReplaceRule>> get all => getAll();
+  /// 获取所有替换规则（方法版本，用于向后兼容）
+  Future<List<rr.ReplaceRule>> getAll() => all;
 
   /// 获取所有启用的替换规则（对应原项目 allEnabled）
   Future<List<rr.ReplaceRule>> getAllEnabled() async {

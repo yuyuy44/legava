@@ -17,8 +17,12 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 查询方法 ====================
 
-  /// 获取所有键盘辅助（对应原项目 all）
-  Future<List<ka.KeyboardAssist>> getAll() async {
+  /// 获取所有键盘辅助（对应原项目 val all）
+  ///
+  /// 对应原项目 KeyboardAssistsDao.kt Line 11:
+  /// @get:Query("select * from keyboardAssists order by serialNo")
+  /// val all: List<KeyboardAssist>
+  Future<List<ka.KeyboardAssist>> get all async {
     // 对应原项目 KeyboardAssistsDao.kt Line 10-11
     // select * from keyboardAssists order by serialNo
     final rows = await (select(
@@ -27,12 +31,8 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToKeyboardAssist(row)).toList();
   }
 
-  /// 获取所有键盘辅助（getter 版本，对应原项目 val all）
-  ///
-  /// 对应原项目 KeyboardAssistsDao.kt Line 11:
-  /// @get:Query("select * from keyboardAssists order by serialNo")
-  /// val all: List<KeyboardAssist>
-  Future<List<ka.KeyboardAssist>> get all => getAll();
+  /// 获取所有键盘辅助（方法版本，用于向后兼容）
+  Future<List<ka.KeyboardAssist>> getAll() => all;
 
   /// 根据类型获取键盘辅助（对应原项目 getByType）
   Future<List<ka.KeyboardAssist>> getByType(int type) async {

@@ -16,8 +16,12 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
 
   // ==================== 查询方法 ====================
 
-  /// 获取所有 HTTP TTS（对应原项目 all）
-  Future<List<ht.HttpTTS>> getAll() async {
+  /// 获取所有 HTTP TTS（对应原项目 val all）
+  ///
+  /// 对应原项目 HttpTTSDao.kt Line 11:
+  /// @get:Query("select * from httpTTS order by name")
+  /// val all: List<HttpTTS>
+  Future<List<ht.HttpTTS>> get all async {
     // 对应原项目 HttpTTSDao.kt Line 10-11
     // select * from httpTTS order by name
     final rows = await (select(
@@ -26,12 +30,8 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
     return rows.map((row) => _mapToHttpTTS(row)).toList();
   }
 
-  /// 获取所有 HTTP TTS（getter 版本，对应原项目 val all）
-  ///
-  /// 对应原项目 HttpTTSDao.kt Line 11:
-  /// @get:Query("select * from httpTTS order by name")
-  /// val all: List<HttpTTS>
-  Future<List<ht.HttpTTS>> get all => getAll();
+  /// 获取所有 HTTP TTS（方法版本，用于向后兼容）
+  Future<List<ht.HttpTTS>> getAll() => all;
 
   /// 流式获取所有 HTTP TTS（对应原项目 flowAll）
   Stream<List<ht.HttpTTS>> flowAll() {

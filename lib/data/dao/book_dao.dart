@@ -28,20 +28,20 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return row != null ? _mapToBook(row) : null;
   }
 
-  /// 获取所有书籍列表（按阅读时间倒序）（对应原项目 all）
-  Future<List<b.Book>> getAll() async {
+  /// 获取所有书籍列表（按阅读时间倒序）（对应原项目 val all）
+  ///
+  /// 对应原项目 BookDao.kt Line 113:
+  /// @get:Query("select * from books order by durChapterTime desc")
+  /// val all: List< Book >
+  Future<List<b.Book>> get all async {
     final rows = await (select(
       books,
     )..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)])).get();
     return rows.map((row) => _mapToBook(row)).toList();
   }
 
-  /// 获取所有书籍列表（getter 版本，对应原项目 val all）
-  ///
-  /// 对应原项目 BookDao.kt Line 113:
-  /// @get:Query("select * from books order by durChapterTime desc")
-  /// val all: List< Book >
-  Future<List<b.Book>> get all => getAll();
+  /// 获取所有书籍列表（方法版本，用于向后兼容）
+  Future<List<b.Book>> getAll() => all;
 
   /// 根据 URL 获取书籍（对应原项目 getBook）
   Future<b.Book?> getBook(String bookUrl) async {

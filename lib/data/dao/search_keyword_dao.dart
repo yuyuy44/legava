@@ -18,20 +18,20 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 查询方法 ====================
 
-  /// 获取所有搜索关键词（对应原项目 all）
-  Future<List<sk.SearchKeyword>> getAll() async {
+  /// 获取所有搜索关键词（对应原项目 val all）
+  ///
+  /// 对应原项目 SearchKeywordDao.kt Line 12:
+  /// @get:Query("SELECT * FROM search_keywords")
+  /// val all: List<SearchKeyword>
+  Future<List<sk.SearchKeyword>> get all async {
     // 对应原项目 SearchKeywordDao.kt Line 11-12
     // SELECT * FROM search_keywords
     final rows = await select(searchKeywords).get();
     return rows.map((row) => _mapToSearchKeyword(row)).toList();
   }
 
-  /// 获取所有搜索关键词（getter 版本，对应原项目 val all）
-  ///
-  /// 对应原项目 SearchKeywordDao.kt Line 12:
-  /// @get:Query("SELECT * FROM search_keywords")
-  /// val all: List<SearchKeyword>
-  Future<List<sk.SearchKeyword>> get all => getAll();
+  /// 获取所有搜索关键词（方法版本，用于向后兼容）
+  Future<List<sk.SearchKeyword>> getAll() => all;
 
   /// 流式获取搜索关键词（按使用次数降序）（对应原项目 flowByUsage）
   Stream<List<sk.SearchKeyword>> flowByUsage() {

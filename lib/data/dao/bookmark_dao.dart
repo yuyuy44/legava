@@ -17,8 +17,12 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 核心查询方法 ====================
 
-  /// 获取所有书签（对应原项目 all）
-  Future<List<b.Bookmark>> getAll() async {
+  /// 获取所有书签（对应原项目 val all）
+  ///
+  /// 对应原项目 BookmarkDao.kt Line 16:
+  /// @get:Query("select * from bookmarks order by bookName collate localized, bookAuthor collate localized, chapterIndex, chapterPos")
+  /// val all: List<Bookmark>
+  Future<List<b.Bookmark>> get all async {
     // 对应原项目 BookmarkDao.kt Line 11-16
     // select * from bookmarks order by bookName collate localized, bookAuthor collate localized, chapterIndex, chapterPos
     final rows =
@@ -32,12 +36,8 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookmark(row)).toList();
   }
 
-  /// 获取所有书签（getter 版本，对应原项目 val all）
-  ///
-  /// 对应原项目 BookmarkDao.kt Line 16:
-  /// @get:Query("select * from bookmarks order by bookName collate localized, bookAuthor collate localized, chapterIndex, chapterPos")
-  /// val all: List<Bookmark>
-  Future<List<b.Bookmark>> get all => getAll();
+  /// 获取所有书签（方法版本，用于向后兼容）
+  Future<List<b.Bookmark>> getAll() => all;
 
   /// 根据书名和作者获取书签列表（对应原项目 getByBook）
   Future<List<b.Bookmark>> getByBook(String bookName, String bookAuthor) async {

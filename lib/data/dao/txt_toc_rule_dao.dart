@@ -28,8 +28,12 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
         .map((rows) => rows.map((row) => _mapToTxtTocRule(row)).toList());
   }
 
-  /// 获取所有 TXT 目录规则（按 serialNumber 排序）（对应原项目 all）
-  Future<List<ttr.TxtTocRule>> getAll() async {
+  /// 获取所有 TXT 目录规则（按 serialNumber 排序）（对应原项目 val all）
+  ///
+  /// 对应原项目 TxtTocRuleDao.kt Line 14:
+  /// @get:Query("select * from txtTocRules order by serialNumber")
+  /// val all: List<TxtTocRule>
+  Future<List<ttr.TxtTocRule>> get all async {
     // 对应原项目 TxtTocRuleDao.kt Line 13-14
     // select * from txtTocRules order by serialNumber
     final rows = await (select(
@@ -38,12 +42,8 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToTxtTocRule(row)).toList();
   }
 
-  /// 获取所有 TXT 目录规则（getter 版本，对应原项目 val all）
-  ///
-  /// 对应原项目 TxtTocRuleDao.kt Line 14:
-  /// @get:Query("select * from txtTocRules order by serialNumber")
-  /// val all: List<TxtTocRule>
-  Future<List<ttr.TxtTocRule>> get all => getAll();
+  /// 获取所有 TXT 目录规则（方法版本，用于向后兼容）
+  Future<List<ttr.TxtTocRule>> getAll() => all;
 
   /// 获取启用的 TXT 目录规则（按 serialNumber 排序）（对应原项目 enabled）
   Future<List<ttr.TxtTocRule>> getEnabled() async {

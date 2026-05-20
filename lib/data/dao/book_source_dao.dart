@@ -27,8 +27,12 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 核心查询方法 ====================
 
-  /// 获取所有书源（按自定义排序）（对应原项目 all）
-  Future<List<bs.BookSource>> getAll() async {
+  /// 获取所有书源（按自定义排序）（对应原项目 val all）
+  ///
+  /// 对应原项目 BookSourceDao.kt Line 198:
+  /// @get:Query("select * from book_sources order by customOrder asc")
+  /// val all: List<BookSource>
+  Future<List<bs.BookSource>> get all async {
     // 对应原项目 BookSourceDao.kt Line 197-198
     // select * from book_sources order by customOrder asc
     final rows = await (select(
@@ -37,12 +41,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookSource(row)).toList();
   }
 
-  /// 获取所有书源（getter 版本，对应原项目 val all）
-  ///
-  /// 对应原项目 BookSourceDao.kt Line 198:
-  /// @get:Query("select * from book_sources order by customOrder asc")
-  /// val all: List<BookSource>
-  Future<List<bs.BookSource>> get all => getAll();
+  /// 获取所有书源（方法版本，用于向后兼容）
+  Future<List<bs.BookSource>> getAll() => all;
 
   /// 获取启用的书源（对应原项目 allEnabled）
   Future<List<bs.BookSource>> getAllEnabled() async {
