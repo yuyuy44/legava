@@ -23,7 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 // Screens - 已迁移到 ui/book 模块
-import 'book/manage/bookshelf_activity.dart';
+import 'main/main_activity.dart'; // 主界面（4个标签页）
 import 'book/search/book_search_activity.dart'; // 导出 SearchScreen
 import 'book/info/book_info_activity.dart';
 import 'book/import/local/import_local_activity.dart'; // 导出 ImportBookScreen
@@ -114,11 +114,11 @@ final GoRouter appRouter = GoRouter(
   navigatorKey: navigatorKey,
   initialLocation: '/',
   routes: <RouteBase>[
-    // 主界面 - 书架
+    // 主界面 - 包含4个标签页（书架、发现、RSS、我的）
     GoRoute(
       path: '/',
-      name: 'bookshelf',
-      builder: (context, state) => const BookshelfActivity(),
+      name: 'main',
+      builder: (context, state) => const MainActivity(),
     ),
 
     // 搜索页面
