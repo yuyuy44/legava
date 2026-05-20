@@ -9,6 +9,8 @@
 /// 注意：Flutter 没有 PopupWindow，使用 Overlay + TextField 焦点监听实现
 library;
 
+import 'dart:async'; // StreamSubscription
+
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/keyboard_assist.dart'; // KeyboardAssist
@@ -62,6 +64,7 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
   bool _isKeyboardVisible = false;
   List<KeyboardAssist> _assists = [];
   bool _isLoading = true;
+  StreamSubscription<List<KeyboardAssist>>? _assistsSubscription;
 
   @override
   void initState() {
@@ -75,6 +78,7 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
   @override
   void dispose() {
     widget.focusNode.removeListener(_onFocusChange);
+    _assistsSubscription?.cancel();
     super.dispose();
   }
 
@@ -85,21 +89,33 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
   }
 
   /// 加载数据（对齐原项目 Line 106-114）
-  Future<void> _loadData() async {
+  void _loadData() {
     setState(() {
       _isLoading = true;
     });
 
     try {
-      // 从数据库加载 type=0 的辅助按键（对应原项目 Line 108-112）
-      final assists = appDb.keyboardAssistsDao.flowByType(0);
+      // 从数据库监听 type=0 的辅助按键（对应原项目 Line 108-112）
+      _assistsSubscription = appDb.keyboardAssistsDao.flowByType(0).listen(
+        (assists) {
+          if (!mounted) return;
 
-      if (!mounted) return;
+          setState(() {
+            _assists = assists;
+            _isLoading = false;
+          });
+        },
+        onError: (e) {
+          // 对齐原项目 Line 109: AppLog.put("键盘帮助浮窗获取数据失败\n${it.localizedMessage}", it)
+          print('键盘帮助浮窗获取数据失败\n$e');
 
-      setState(() {
-        _assists = assists;
-        _isLoading = false;
-      });
+          if (!mounted) return;
+
+          setState(() {
+            _isLoading = false;
+          });
+        },
+      );
     } catch (e) {
       // 对齐原项目 Line 109: AppLog.put("键盘帮助浮窗获取数据失败\n${it.localizedMessage}", it)
       print('键盘帮助浮窗获取数据失败\n$e');
