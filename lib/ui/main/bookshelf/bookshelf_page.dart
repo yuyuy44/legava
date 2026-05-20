@@ -13,6 +13,7 @@ import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInf
 import 'package:legado_flutter/ui/book/read/read_activity.dart'; // TextReaderActivity
 import 'package:legado_flutter/constants/event_bus.dart'; // postEvent, EventBus
 import 'package:legado_flutter/ui/about/about_activity.dart'; // AboutActivity (for AppLogDialog)
+import 'package:legado_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart'; // GroupManageDialog
 // TODO: 创建 BookshelfManageActivity
 // import 'package:legado_flutter/ui/book/manage/bookshelf_manage_activity.dart'; // BookshelfManageActivity
@@ -51,7 +52,7 @@ class BookshelfPage extends ConsumerWidget {
             itemBuilder: (context) {
               // 获取主题颜色，确保图标清晰可见
               final iconColor = Theme.of(context).iconTheme.color;
-              
+
               return [
                 // 1. 更新目录（对应原项目 Line 98: R.id.menu_update_toc）
                 PopupMenuItem<String>(
@@ -301,7 +302,20 @@ class BookshelfPage extends ConsumerWidget {
   ) async {
     switch (action) {
       case 'update_toc':
-        // TODO: 更新目录
+        // 对应原项目 Line 98: R.id.menu_update_toc -> activityViewModel.upToc(books)
+        final viewModel = ref.read(bookshelfProvider.notifier);
+        final books = ref.read(bookshelfProvider).books;
+        if (books.isNotEmpty) {
+          // 调用 MainViewModel 的 upToc 方法
+          // TODO: 需要获取 MainViewModel 实例
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('更新目录功能待完善')));
+        } else {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('书架为空，无需更新')));
+        }
         break;
       case 'add_local':
         // 对应原项目 Line 101: R.id.menu_add_local -> startActivity<ImportBookActivity>()
@@ -364,10 +378,11 @@ class BookshelfPage extends ConsumerWidget {
         _showImportBookshelfDialog(context, ref, 0); // groupId = 0 表示默认分组
         break;
       case 'log':
-        // 对应原项目 Line 120: R.id.menu_log -> startActivity<AboutActivity>(action = 'log')
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const AboutActivity()));
+        // 对应原项目 Line 120: R.id.menu_log -> showDialogFragment<AppLogDialog>()
+        showDialog(
+          context: context,
+          builder: (dialogContext) => const AppLogDialog(),
+        );
         break;
     }
   }
@@ -461,7 +476,7 @@ void _showConfigDialog(BuildContext context, WidgetRef ref) {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 分组样式选择（对应原项目 Line 184）
+                  // 分组样式选择（对应原项目 Line 184 + arrays.xml Line 15-18）
                   const Text(
                     '分组样式',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -477,13 +492,15 @@ void _showConfigDialog(BuildContext context, WidgetRef ref) {
                     },
                     child: Column(
                       children: [
+                        // Tab (对应原项目 arrays.xml Line 16)
                         ListTile(
                           leading: Radio<int>(value: 0),
-                          title: const Text('不分组'),
+                          title: const Text('标签式'),
                         ),
+                        // Folder (对应原项目 arrays.xml Line 17)
                         ListTile(
                           leading: Radio<int>(value: 1),
-                          title: const Text('按分组'),
+                          title: const Text('文件夹式'),
                         ),
                       ],
                     ),
@@ -539,7 +556,7 @@ void _showConfigDialog(BuildContext context, WidgetRef ref) {
                     },
                   ),
                   const Divider(),
-                  // 布局样式选择（对应原项目 Line 189）
+                  // 布局样式选择（对应原项目 Line 189 + dialog_bookshelf_config.xml Line 86-121）
                   const Text(
                     '视图',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -555,19 +572,36 @@ void _showConfigDialog(BuildContext context, WidgetRef ref) {
                     },
                     child: Column(
                       children: [
+                        // layout_list (对应原项目 strings.xml Line 60)
                         ListTile(
                           leading: Radio<int>(value: 0),
-                          title: const Text('网格视图'),
+                          title: const Text('列表'),
                         ),
+                        // layout_grid3 (对应原项目 strings.xml Line 61)
                         ListTile(
                           leading: Radio<int>(value: 1),
-                          title: const Text('列表视图'),
+                          title: const Text('网格3列'),
+                        ),
+                        // layout_grid4 (对应原项目 strings.xml Line 62)
+                        ListTile(
+                          leading: Radio<int>(value: 2),
+                          title: const Text('网格4列'),
+                        ),
+                        // layout_grid5 (对应原项目 strings.xml Line 63)
+                        ListTile(
+                          leading: Radio<int>(value: 3),
+                          title: const Text('网格5列'),
+                        ),
+                        // layout_grid6 (对应原项目 strings.xml Line 64)
+                        ListTile(
+                          leading: Radio<int>(value: 4),
+                          title: const Text('网格6列'),
                         ),
                       ],
                     ),
                   ),
                   const Divider(),
-                  // 排序方式选择（对应原项目 Line 190）
+                  // 排序方式选择（对应原项目 Line 190 + arrays.xml Line 20-28 + strings.xml Line 246-249, 1144-1145）
                   const Text(
                     '排序',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -583,17 +617,40 @@ void _showConfigDialog(BuildContext context, WidgetRef ref) {
                     },
                     child: Column(
                       children: [
+                        // text_default (对应原项目 arrays.xml Line 21)
                         ListTile(
                           leading: Radio<int>(value: 0),
-                          title: const Text('最近阅读'),
+                          title: const Text('默认'),
                         ),
+                        // bookshelf_px_0: By recent list (对应原项目 strings.xml Line 246)
                         ListTile(
                           leading: Radio<int>(value: 1),
-                          title: const Text('更新时间'),
+                          title: const Text('最近阅读'),
                         ),
+                        // bookshelf_px_1: By update time (对应原项目 strings.xml Line 247)
                         ListTile(
                           leading: Radio<int>(value: 2),
+                          title: const Text('更新时间'),
+                        ),
+                        // bookshelf_px_2: By book title (对应原项目 strings.xml Line 248)
+                        ListTile(
+                          leading: Radio<int>(value: 3),
                           title: const Text('书名'),
+                        ),
+                        // bookshelf_px_3: By sort manually (对应原项目 strings.xml Line 249)
+                        ListTile(
+                          leading: Radio<int>(value: 4),
+                          title: const Text('手动排序'),
+                        ),
+                        // bookshelf_px_4: Comprehensive (对应原项目 strings.xml Line 1144)
+                        ListTile(
+                          leading: Radio<int>(value: 5),
+                          title: const Text('综合排序'),
+                        ),
+                        // bookshelf_px_5: Sort by author (对应原项目 strings.xml Line 1145)
+                        ListTile(
+                          leading: Radio<int>(value: 6),
+                          title: const Text('按作者排序'),
                         ),
                       ],
                     ),
@@ -621,18 +678,22 @@ void _showConfigDialog(BuildContext context, WidgetRef ref) {
                   // 保存显示选项（对应原项目 Line 201-216）
                   if (AppConfig.instance.showUnread != showUnread) {
                     AppConfig.instance.showUnread = showUnread;
+                    postEvent(EventBus.bookshelfRefresh, ''); // 对应原项目 Line 203
                   }
                   if (AppConfig.instance.showLastUpdateTime !=
                       showLastUpdateTime) {
                     AppConfig.instance.showLastUpdateTime = showLastUpdateTime;
+                    postEvent(EventBus.bookshelfRefresh, ''); // 对应原项目 Line 207
                   }
                   if (AppConfig.instance.showWaitUpCount != showWaitUpCount) {
                     AppConfig.instance.showWaitUpCount = showWaitUpCount;
+                    // TODO: 调用 MainViewModel.postUpBooksLiveData(true) - 对应原项目 Line 211
                   }
                   if (AppConfig.instance.showBookshelfFastScroller !=
                       showBookshelfFastScroller) {
                     AppConfig.instance.showBookshelfFastScroller =
                         showBookshelfFastScroller;
+                    postEvent(EventBus.bookshelfRefresh, ''); // 对应原项目 Line 215
                   }
 
                   // 保存排序方式（对应原项目 Line 217-220）
