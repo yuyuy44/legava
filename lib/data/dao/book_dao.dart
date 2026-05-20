@@ -318,14 +318,24 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   /// 对应原项目 BookDao.kt Line 127-128:
   /// @get:Query("select min(`order`) from books")
   /// val minOrder: Int
-  Future<int> get minOrder => getMinOrder();
+  Future<int> get minOrder async {
+    final result = await (selectOnly(
+      books,
+    )..addColumns([books.order.min()])).getSingleOrNull();
+    return result?.read(books.order.min()) ?? 0;
+  }
 
   /// 获取最大排序值（对应原项目 maxOrder）
   ///
   /// 对应原项目 BookDao.kt Line 130-131:
   /// @get:Query("select max(`order`) from books")
   /// val maxOrder: Int
-  Future<int> get maxOrder => getMaxOrder();
+  Future<int> get maxOrder async {
+    final result = await (selectOnly(
+      books,
+    )..addColumns([books.order.max()])).getSingleOrNull();
+    return result?.read(books.order.max()) ?? 0;
+  }
 
   /// 搜索书籍流（对应原项目 flowSearch）
   Stream<List<b.Book>> flowSearch(String key) {

@@ -1055,9 +1055,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 对应原项目 BookSourceDao.kt Line 206-207:
   /// @Query("SELECT ... FROM book_sources WHERE enabled = 1 ORDER BY customOrder ASC")
   /// val allEnabledPart: List<BookSourcePart>
-  Future<List<BookSourcePart>> get allEnabledPart => getAllEnabledPart();
-
-  Future<List<BookSourcePart>> getAllEnabledPart() async {
+  Future<List<BookSourcePart>> get allEnabledPart async {
     // 对应原项目 BookSourceDao.kt Line 206-207
     final query = customSelect(
       'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
@@ -1067,7 +1065,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       'FROM book_sources WHERE enabled = 1 ORDER BY customOrder ASC',
       readsFrom: {bookSources},
     );
-
+  
     final rows = await query.get();
     return rows.map((row) => _mapToBookSourcePart(row)).toList();
   }
@@ -1077,9 +1075,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 对应原项目 BookSourceDao.kt Line 184-192:
   /// @get:Query("select bp.* from book_sources b join book_sources_part bp ...")
   /// val hasBookUrlPattern: List<BookSourcePart>
-  Future<List<BookSourcePart>> get hasBookUrlPattern => getHasBookUrlPattern();
-
-  Future<List<BookSourcePart>> getHasBookUrlPattern() async {
+  Future<List<BookSourcePart>> get hasBookUrlPattern async {
     // 对应原项目 BookSourceDao.kt Line 184-192
     final query = customSelect(
       'SELECT b.bookSourceUrl, b.bookSourceName, b.bookSourceGroup, b.customOrder, b.enabled, b.enabledExplore, '
@@ -1091,7 +1087,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       'ORDER BY b.customOrder',
       readsFrom: {bookSources},
     );
-
+  
     final rows = await query.get();
     return rows.map((row) => _mapToBookSourcePart(row)).toList();
   }
