@@ -51,6 +51,9 @@ void main() async {
   // 对应原项目 App.kt Line 82-84: LogUtils.init() + LogUtils.d("App", "onCreate")
   AppLog().put('应用启动');
 
+  // 初始化崩溃处理器（必须在最前面，确保能捕获所有异常）
+  CrashHandler().init();
+
   // 初始化配置管理
   await AppConfig.instance.init();
 
