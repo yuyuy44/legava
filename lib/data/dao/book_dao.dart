@@ -47,7 +47,6 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   /// 获取所有在线书籍（非本地书籍）
   ///对应原项目 BookDao.kt - val webBooks:List< Book >
   Future<List<b.Book>> get webBooks async {
-    // SELECT * FROM books where type & 256 = 0
     final rows = await customSelect(
       'SELECT * FROM books WHERE (type & 256) = 0',
       readsFrom: {books},
