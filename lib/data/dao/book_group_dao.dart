@@ -71,7 +71,6 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookGroup(row)).toList();
   }
 
-
   /// 流式获取显示的分组列表（对应原项目 show）
   ///
   /// 这是一个复杂的查询，涉及多个条件判断和子查询
@@ -128,10 +127,9 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
-  /// 获取分组 ID 总和（对应原项目 idsSum）
-  Future<int> getIdsSum() async {
-    // 对应原项目 BookGroupDao.kt Line 61-62
-    // SELECT sum(groupId) FROM book_groups where groupId >= 0
+  /// 获取分组 ID 总和
+  ///对应原项目 BookGroupDao.kt - val idsSum:Long
+  Future<int> get idsSum async {
     final result = await customSelect(
       'SELECT COALESCE(SUM(groupId), 0) as result FROM book_groups WHERE groupId >= 0',
       readsFrom: {bookGroups},
@@ -140,10 +138,9 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
     return result?.data['result'] as int? ?? 0;
   }
 
-  /// 获取最大排序序号（对应原项目 maxOrder）
-  Future<int?> getMaxOrder() async {
-    // 对应原项目 BookGroupDao.kt Line 64-65
-    // SELECT MAX(`order`) FROM book_groups where groupId >= 0
+  /// 获取最大排序序号
+  ///对应原项目 BookGroupDao.kt - val maxOrder:Int
+  Future<int?> get maxOrder async {
     final result = await customSelect(
       'SELECT MAX(`order`) as result FROM book_groups WHERE groupId >= 0',
       readsFrom: {bookGroups},
@@ -152,10 +149,9 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
     return result?.data['result'] as int?;
   }
 
-  /// 检查是否可以添加分组（对应原项目 canAddGroup）
-  Future<bool> getCanAddGroup() async {
-    // 对应原项目 BookGroupDao.kt Line 70-71
-    // select count(*) < 64 from book_groups where groupId >= 0 or groupId == Long.MIN_VALUE
+  /// 检查是否可以添加分组
+  ///对应原项目 BookGroupDao.kt - val canAddGroup:Boolean
+  Future<bool> get canAddGroup async {
     final result = await customSelect(
       'SELECT COUNT(*) as count FROM book_groups WHERE groupId >= 0 OR groupId = ? LIMIT 64',
       variables: [Variable.withInt(-9223372036854775808)], // Long.MIN_VALUE
@@ -289,11 +285,10 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
 
   /// 获取未使用的 ID（对应原项目 getUnusedId）
   Future<int> getUnusedId() async {
-    // 对应原项目 BookGroupDao.kt Line 95-102
     int id = 1;
-    final idsSum = await getIdsSum();
+    final sum = await idsSum;
 
-    while ((id & idsSum) != 0) {
+    while ((id & sum) != 0) {
       id = id << 1; // 左移一位
     }
 

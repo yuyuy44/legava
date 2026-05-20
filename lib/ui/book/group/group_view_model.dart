@@ -79,7 +79,7 @@ class GroupViewModel extends StateNotifier<GroupState> {
       final groupId = await _bookGroupDao.getUnusedId();
 
       // 获取最大 order
-      final maxOrder = await _bookGroupDao.getMaxOrder();
+      final maxOrder = await _bookGroupDao.maxOrder;
 
       final bookGroup = BookGroup(
         groupId: groupId,
