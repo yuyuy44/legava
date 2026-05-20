@@ -208,7 +208,7 @@ class Backup {
     onProgress?.call(0.20);
 
     await _writeListToJson(
-      await appDb.rssSourceDao.getAll(),
+      await appDb.rssSourceDao.all,
       'rssSources.json',
       bp,
     );

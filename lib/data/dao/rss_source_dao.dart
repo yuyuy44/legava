@@ -40,16 +40,6 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToRssSource(row)).toList();
   }
 
-  /// 获取所有 RSS 源（对应原项目 all）
-  Future<List<rs.RssSource>> getAll() async {
-    // 对应原项目 RssSourceDao.kt Line 27-28
-    // SELECT * FROM rssSources order by customOrder
-    final rows = await (select(
-      rssSources,
-    )..orderBy([(t) => OrderingTerm.asc(t.customOrder)])).get();
-    return rows.map((row) => _mapToRssSource(row)).toList();
-  }
-
   /// 获取 RSS 源数量（对应原项目 size）
   Future<int> getSize() async {
     // 对应原项目 RssSourceDao.kt Line 30-31

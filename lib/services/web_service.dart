@@ -1414,7 +1414,7 @@ class WebService {
   /// 获取所有 RSS 源（对应原项目 RssSourceController.sources）
   Future<shelf.Response> _handleGetRssSources() async {
     try {
-      final rssSources = await appDb.rssSourceDao.getAll();
+      final rssSources = await appDb.rssSourceDao.all;
 
       return _jsonResponse({
         'isSuccess': true,

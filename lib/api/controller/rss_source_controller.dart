@@ -27,7 +27,7 @@ class RssSourceController {
   ///     }
   /// ```
   static Future<ReturnData> get sources async {
-    final rssSources = await appDb.rssSourceDao.getAll();
+    final rssSources = await appDb.rssSourceDao.all;
     final returnData = ReturnData();
 
     if (rssSources.isEmpty) {
