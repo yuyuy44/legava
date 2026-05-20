@@ -70,8 +70,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final messenger = ScaffoldMessenger.of(context);
 
     try {
-      // 1. 获取所有启用的书源（对应原项目 SearchScope.getBookSourceParts Line 104-138）
-      final sources = await appDb.bookSourceDao.getAllEnabledPart();
+      // 1. 获取所有启用的书源部分信息（对应原项目 SearchScope.getBookSourceParts Line 104-138）
+      final sources = await appDb.bookSourceDao.allEnabledPart;
 
       if (sources.isEmpty) {
         if (!context.mounted) return;
@@ -646,7 +646,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       book.removeType([BookType.notShelf]);
 
       // 3. 检查是否已在书架中
-      final existingBook = await appDb.bookDao.getBookByNameAndAuthor(
+      final existingBook = await appDb.bookDao.getBookByNameAuthor(
         book.name,
         book.author,
       );
@@ -661,8 +661,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
       // 4. 设置排序（对应原项目 Line 414-417）
       if (book.order == 0) {
-        final minOrder = await appDb.bookDao.getMinOrder();
-        book.order = minOrder! - 1;
+        final minOrder = await appDb.bookDao.minOrder;
+        book.order = minOrder - 1;
       }
 
       // 5. 保存到数据库（对应原项目 book.save()）
