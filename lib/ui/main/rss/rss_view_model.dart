@@ -35,11 +35,6 @@ class RssViewModel extends StateNotifier<RssState> {
       // 获取最小 order（对应原项目 Line 16）
       final minOrder = await appDb.rssSourceDao.minOrder;
 
-      if (minOrder == null) {
-        state = state.copyWith(error: '无法获取最小 order');
-        return;
-      }
-
       final baseOrder = minOrder - 1;
 
       // 创建更新列表（对应原项目 Line 17-19）
@@ -71,11 +66,6 @@ class RssViewModel extends StateNotifier<RssState> {
 
       // 获取最大 order（对应原项目 Line 27）
       final maxOrder = await appDb.rssSourceDao.maxOrder;
-
-      if (maxOrder == null) {
-        state = state.copyWith(error: '无法获取最大 order');
-        return;
-      }
 
       final baseOrder = maxOrder + 1;
 
