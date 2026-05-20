@@ -66,10 +66,9 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToReplaceRule(row)).toList();
   }
 
-  /// 获取所有启用的替换规则（对应原项目 allEnabled）
-  Future<List<rr.ReplaceRule>> getAllEnabled() async {
-    // 对应原项目 ReplaceRuleDao.kt Line 49-50
-    // SELECT * FROM replace_rules WHERE isEnabled = 1 ORDER BY sortOrder ASC
+  /// 获取所有启用的替换规则
+  ///对应原项目 ReplaceRuleDao.kt - val allEnabled:List< ReplaceRule >
+  Future<List<rr.ReplaceRule>> get allEnabled async {
     final rows =
         await (select(replaceRules)
               ..where((t) => t.isEnabled.equals(1))
@@ -168,10 +167,9 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToReplaceRule(row)).toList();
   }
 
-  /// 获取未分组的替换规则（对应原项目 noGroup）
-  Future<List<rr.ReplaceRule>> getNoGroup() async {
-    // 对应原项目 ReplaceRuleDao.kt Line 77-78
-    // select * from replace_rules where `group` is null or `group` = ''
+  /// 获取未分组的替换规则
+  ///对应原项目 ReplaceRuleDao.kt - val noGroup:List< ReplaceRule >
+  Future<List<rr.ReplaceRule>> get noGroup async {
     final rows = await (select(
       replaceRules,
     )..where((t) => t.group.isNull() | t.group.equals(''))).get();
@@ -189,10 +187,9 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
         .map((rows) => rows.map((row) => _mapToReplaceRule(row)).toList());
   }
 
-  /// 获取所有未处理的分组列表（对应原项目 allGroupsUnProcessed）
-  Future<List<String>> getAllGroupsUnProcessed() async {
-    // 对应原项目 ReplaceRuleDao.kt Line 46-47
-    // select distinct `group` from replace_rules where trim(`group`) <> ''
+  /// 获取所有未处理的分组列表
+  ///对应原项目 ReplaceRuleDao.kt - val allGroupsUnProcessed:List< String >
+  Future<List<String>> get allGroupsUnProcessed async {
     final rows =
         await (select(replaceRules)
               ..where((t) => t.group.isNotNull() & t.group.equals('').not()))
@@ -224,10 +221,9 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 属性方法 ====================
 
-  /// 获取最小排序序号（对应原项目 minOrder）
-  Future<int?> getMinOrder() async {
-    // 对应原项目 ReplaceRuleDao.kt Line 37-38
-    // SELECT MIN(sortOrder) FROM replace_rules
+  /// 获取最小排序序号
+  ///对应原项目 ReplaceRuleDao.kt - val minOrder:Int
+  Future<int?> get minOrder async {
     final result = await customSelect(
       'SELECT MIN(sortOrder) as result FROM replace_rules',
       readsFrom: {replaceRules},
@@ -236,10 +232,9 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     return result?.data['result'] as int?;
   }
 
-  /// 获取最大排序序号（对应原项目 maxOrder）
-  Future<int?> getMaxOrder() async {
-    // 对应原项目 ReplaceRuleDao.kt Line 40-41
-    // SELECT MAX(sortOrder) FROM replace_rules
+  /// 获取最大排序序号
+  ///对应原项目 ReplaceRuleDao.kt - val maxOrder:Int
+  Future<int?> get maxOrder async {
     final result = await customSelect(
       'SELECT MAX(sortOrder) as result FROM replace_rules',
       readsFrom: {replaceRules},
@@ -248,10 +243,9 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     return result?.data['result'] as int?;
   }
 
-  /// 获取摘要统计（对应原项目 summary）
-  Future<int> getSummary() async {
-    // 对应原项目 ReplaceRuleDao.kt Line 80-81
-    // SELECT COUNT(*) - SUM(isEnabled) FROM replace_rules
+  /// 获取摘要统计
+  ///对应原项目 ReplaceRuleDao.kt - val summary:Int
+  Future<int> get summary async {
     final result = await customSelect(
       'SELECT COUNT(*) - SUM(isEnabled) as result FROM replace_rules',
       readsFrom: {replaceRules},
@@ -362,7 +356,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   Future<List<String>> getAllGroups() async {
     // 对应原项目 ReplaceRuleDao.kt Line 107
     // fun allGroups(): List<String> = dealGroups(allGroupsUnProcessed)
-    final rawGroups = await getAllGroupsUnProcessed();
+    final rawGroups = await allGroupsUnProcessed;
     return _dealGroups(rawGroups);
   }
 

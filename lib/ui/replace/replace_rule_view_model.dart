@@ -72,7 +72,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 置顶单个规则
   Future<void> toTop(ReplaceRule rule) async {
     try {
-      final minOrder = await appDb.replaceRuleDao.getMinOrder() ?? 0;
+      final minOrder = await appDb.replaceRuleDao.minOrder ?? 0;
       rule.order = minOrder - 1;
       await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
       await loadRules();
@@ -84,7 +84,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 置顶选中规则
   Future<void> topSelect(List<ReplaceRule> rules) async {
     try {
-      final minOrder = await appDb.replaceRuleDao.getMinOrder() ?? 0;
+      final minOrder = await appDb.replaceRuleDao.minOrder ?? 0;
       var newOrder = minOrder - rules.length;
 
       for (final rule in rules) {
@@ -102,7 +102,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 置底单个规则
   Future<void> toBottom(ReplaceRule rule) async {
     try {
-      final maxOrder = await appDb.replaceRuleDao.getMaxOrder() ?? 0;
+      final maxOrder = await appDb.replaceRuleDao.maxOrder ?? 0;
       rule.order = maxOrder + 1;
       await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
       await loadRules();
@@ -114,7 +114,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 置底选中规则
   Future<void> bottomSelect(List<ReplaceRule> rules) async {
     try {
-      var maxOrder = await appDb.replaceRuleDao.getMaxOrder() ?? 0;
+      var maxOrder = await appDb.replaceRuleDao.maxOrder ?? 0;
 
       for (final rule in rules) {
         rule.order = maxOrder;
@@ -182,7 +182,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 添加分组
   Future<void> addGroup(String group) async {
     try {
-      final noGroupRules = await appDb.replaceRuleDao.getNoGroup();
+      final noGroupRules = await appDb.replaceRuleDao.noGroup;
 
       final updatedRules = noGroupRules
           .map((rule) => rule.copyWith(group: group))
@@ -284,7 +284,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   Future<void> loadNoGroupRules() async {
     try {
       state = state.copyWith(isLoading: true);
-      final rules = await appDb.replaceRuleDao.getNoGroup();
+      final rules = await appDb.replaceRuleDao.noGroup;
       state = state.copyWith(rules: rules, isLoading: false);
     } catch (e) {
       Debug.log(msg: '加载无分组规则失败: $e', print: false);

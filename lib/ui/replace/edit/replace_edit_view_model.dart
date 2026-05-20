@@ -89,7 +89,7 @@ class ReplaceEditViewModel extends StateNotifier<ReplaceEditState> {
 
       // 设置排序
       if (rule.order == 0) {
-        final maxOrder = await appDb.replaceRuleDao.getMaxOrder() ?? 0;
+        final maxOrder = await appDb.replaceRuleDao.maxOrder ?? 0;
         rule = rule.copyWith(order: maxOrder + 1);
       }
 
