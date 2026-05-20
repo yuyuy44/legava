@@ -27,6 +27,13 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
     return rows.map((row) => _mapToRssStar(row)).toList();
   }
 
+  /// 获取所有 RSS 收藏（getter 版本，对应原项目 val all）
+  ///
+  /// 对应原项目 RssStarDao.kt Line 11:
+  /// @get:Query("select * from rssStars order by starTime desc")
+  /// val all: List<RssStar>
+  Future<List<rs.RssStar>> get all => getAll();
+
   /// 流式获取所有分组（对应原项目 flowGroups）
   Stream<List<String>> flowGroups() {
     // 对应原项目 RssStarDao.kt Line 13-14
