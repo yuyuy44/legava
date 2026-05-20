@@ -64,16 +64,16 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return rows.map((row) => _mapRowToBook(row)).toList();
   }
 
-  // TODO: 实现 lastReadBook getter - 需要位运算支持
-  // ///对应原项目 BookDao.kt - Line 119 - val lastReadBook:Book?
-  // Future<b.Book?> get lastReadBook async {
-  //   final rows = await customSelect(
-  //     'SELECT * FROM books WHERE (type & 8) > 0 ORDER BY durChapterTime DESC LIMIT 1',
-  //     readsFrom: {books},
-  //   ).get();
-  //   if (rows.isEmpty) return null;
-  //   return _mapToBookFromQueryRow(rows.first);
-  // }
+  /// 获取最后阅读的文本类型书籍
+  ///对应原项目 BookDao.kt - val lastReadBook:Book?
+  Future<b.Book?> get lastReadBook async {
+    final rows = await customSelect(
+      'SELECT * FROM books WHERE (type & 8) > 0 ORDER BY durChapterTime DESC LIMIT 1',
+      readsFrom: {books},
+    ).get();
+    if (rows.isEmpty) return null;
+    return _mapRowToBook(rows.first);
+  }
 
   ///对应原项目 BookDao.kt - Line 122 - val allBookUrls:List< String >
   Future<List<String>> get allBookUrls async {
