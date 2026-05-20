@@ -53,11 +53,15 @@ class BookInfoState {
 
 /// 书籍详情 Notifier（对应原 Android 项目的 BookInfoViewModel）
 class BookInfoViewModel extends StateNotifier<BookInfoState> {
-  final BookDao _bookDao = appDb.bookDao;
-  final BookChapterDao _chapterDao = appDb.bookChapterDao;
-  final BookSourceDao _sourceDao = appDb.bookSourceDao;
+  late final BookDao _bookDao;
+  late final BookChapterDao _chapterDao;
+  late final BookSourceDao _sourceDao;
 
-  BookInfoViewModel() : super(const BookInfoState());
+  BookInfoViewModel() : super(const BookInfoState()) {
+    _bookDao = appDb.bookDao;
+    _chapterDao = appDb.bookChapterDao;
+    _sourceDao = appDb.bookSourceDao;
+  }
 
   /// 初始化数据（根据 bookUrl、name、author 加载书籍）
   Future<void> initData({String? bookUrl, String? name, String? author}) async {

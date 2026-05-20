@@ -35,10 +35,10 @@ class TextReaderActivity extends StatefulWidget {
 }
 
 class _TextReaderActivityState extends State<TextReaderActivity> {
-  final BookChapterDao _chapterDao = appDb.bookChapterDao;
-  final BookSourceDao _bookSourceDao = appDb.bookSourceDao;
-  final BookDao _bookDao = appDb.bookDao;
-  final BookmarkDao _bookmarkDao = appDb.bookmarkDao;
+  late final BookChapterDao _chapterDao;
+  late final BookSourceDao _bookSourceDao;
+  late final BookDao _bookDao;
+  late final BookmarkDao _bookmarkDao;
 
   int _currentChapterIndex = 0;
   String _content = '';
@@ -59,6 +59,11 @@ class _TextReaderActivityState extends State<TextReaderActivity> {
   @override
   void initState() {
     super.initState();
+    _chapterDao = appDb.bookChapterDao;
+    _bookSourceDao = appDb.bookSourceDao;
+    _bookDao = appDb.bookDao;
+    _bookmarkDao = appDb.bookmarkDao;
+
     _currentChapterIndex =
         widget.initialChapterIndex ?? widget.book.durChapterIndex;
     _loadChapter();

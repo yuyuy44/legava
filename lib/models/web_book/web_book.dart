@@ -91,9 +91,11 @@ class WebBookState {
 
 /// 网络书籍Notifier
 class WebBookNotifier extends StateNotifier<WebBookState> {
-  final BookSourceDao _sourceDao = appDb.bookSourceDao;
+  late final BookSourceDao _sourceDao;
 
-  WebBookNotifier() : super(const WebBookState());
+  WebBookNotifier() : super(const WebBookState()) {
+    _sourceDao = appDb.bookSourceDao;
+  }
 
   /// 搜索书籍
   Future<void> searchBooks(String keyword, {int page = 1}) async {
