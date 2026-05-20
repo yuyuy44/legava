@@ -547,16 +547,6 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return count != null;
   }
 
-  /// 检查书籍是否存在（对应原项目 has(name, author)）
-  Future<bool> hasByNameAndAuthor(String name, String author) async {
-    final count =
-        await (selectOnly(books)
-              ..addColumns([const Constant(1)])
-              ..where(books.name.equals(name) & books.author.equals(author)))
-            .getSingleOrNull();
-    return count != null;
-  }
-
   /// 检查文件是否存在（对应原项目 hasFile）
   Future<bool> hasFile(String fileName) async {
     // 对应原项目 BookDao.kt Line 139-143
