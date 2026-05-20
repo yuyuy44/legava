@@ -418,16 +418,6 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return row != null ? _mapToBook(row) : null;
   }
 
-  /// 根据名称和作者获取书籍（对应原项目 getBook(name, author)）
-  Future<b.Book?> getBookByNameAndAuthor(String name, String author) async {
-    final row =
-        await (select(books)
-              ..where((t) => t.name.equals(name) & t.author.equals(author))
-              ..limit(1))
-            .getSingleOrNull();
-    return row != null ? _mapToBook(row) : null;
-  }
-
   /// 获取所有使用的书源（对应原项目 getAllUseBookSource）
   Future<List<Map<String, dynamic>>> getAllUseBookSource() async {
     // 对应原项目 BookDao.kt Line 95-98
