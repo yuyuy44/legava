@@ -116,7 +116,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   /// 置顶规则（对应原项目 toTop 方法，Line 35-43）
   Future<void> toTop(List<TxtTocRule> rules) async {
     try {
-      final minOrder = await appDb.txtTocRuleDao.getMinOrder();
+      final minOrder = await appDb.txtTocRuleDao.minOrder;
       for (var i = 0; i < rules.length; i++) {
         final rule = rules[i];
         final updatedRule = rule.copyWith(serialNumber: minOrder - 1 - i);
@@ -131,7 +131,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   /// 置底规则（对应原项目 toBottom 方法，Line 45-53）
   Future<void> toBottom(List<TxtTocRule> rules) async {
     try {
-      final maxOrder = await appDb.txtTocRuleDao.getMaxOrder();
+      final maxOrder = await appDb.txtTocRuleDao.maxOrder;
       for (var i = 0; i < rules.length; i++) {
         final rule = rules[i];
         final updatedRule = rule.copyWith(serialNumber: maxOrder + 1 + i);

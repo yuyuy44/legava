@@ -42,10 +42,9 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToTxtTocRule(row)).toList();
   }
 
-  /// 获取启用的 TXT 目录规则（按 serialNumber 排序）（对应原项目 enabled）
-  Future<List<ttr.TxtTocRule>> getEnabled() async {
-    // 对应原项目 TxtTocRuleDao.kt Line 16-17
-    // select * from txtTocRules where enable = 1 order by serialNumber
+  /// 获取启用的 TXT 目录规则
+  ///对应原项目 TxtTocRuleDao.kt - val enabled:List< TxtTocRule >
+  Future<List<ttr.TxtTocRule>> get enabled async {
     final rows =
         await (select(txtTocRules)
               ..where((t) => t.enable.equals(1))
@@ -54,10 +53,9 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToTxtTocRule(row)).toList();
   }
 
-  /// 获取禁用的 TXT 目录规则（按 serialNumber 排序）（对应原项目 disabled）
-  Future<List<ttr.TxtTocRule>> getDisabled() async {
-    // 对应原项目 TxtTocRuleDao.kt Line 19-20
-    // select * from txtTocRules where enable != 1 order by serialNumber
+  /// 获取禁用的 TXT 目录规则
+  ///对应原项目 TxtTocRuleDao.kt - val disabled:List< TxtTocRule >
+  Future<List<ttr.TxtTocRule>> get disabled async {
     final rows =
         await (select(txtTocRules)
               ..where((t) => t.enable.isNotValue(1))
@@ -66,10 +64,9 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToTxtTocRule(row)).toList();
   }
 
-  /// 获取 TXT 目录规则数量（对应原项目 count）
-  Future<int> getCount() async {
-    // 对应原项目 TxtTocRuleDao.kt Line 22-23
-    // select count(*) from txtTocRules
+  /// 获取 TXT 目录规则数量
+  ///对应原项目 TxtTocRuleDao.kt - val count:Int
+  Future<int> get count async {
     final result = await customSelect(
       'SELECT COUNT(*) as count FROM txtTocRules',
       readsFrom: {txtTocRules},
@@ -93,10 +90,9 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
     return _mapToTxtTocRule(row);
   }
 
-  /// 获取最小序号（对应原项目 minOrder）
-  Future<int> getMinOrder() async {
-    // 对应原项目 TxtTocRuleDao.kt Line 28-29
-    // select ifNull(min(serialNumber), 0) from txtTocRules
+  /// 获取最小序号
+  ///对应原项目 TxtTocRuleDao.kt - val minOrder:Int
+  Future<int> get minOrder async {
     final result = await customSelect(
       'SELECT IFNULL(MIN(serialNumber), 0) as minOrder FROM txtTocRules',
       readsFrom: {txtTocRules},
@@ -109,10 +105,9 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
     return 0;
   }
 
-  /// 获取最大序号（对应原项目 maxOrder）
-  Future<int> getMaxOrder() async {
-    // 对应原项目 TxtTocRuleDao.kt Line 31-32
-    // select ifNull(max(serialNumber), 0) from txtTocRules
+  /// 获取最大序号
+  ///对应原项目 TxtTocRuleDao.kt - val maxOrder:Int
+  Future<int> get maxOrder async {
     final result = await customSelect(
       'SELECT IFNULL(MAX(serialNumber), 0) as maxOrder FROM txtTocRules',
       readsFrom: {txtTocRules},
