@@ -73,7 +73,7 @@ class RssArticlesViewModel extends StateNotifier<RssArticlesState> {
       }
 
       // 保存到数据库
-      await appDb.rssArticleDao.insertBatch(articles);
+      await appDb.rssArticleDao.insertRssArticle(articleList: articles);
 
       // 如果有下一页规则，清除旧数据
       if (rssSource.ruleNextPage != null &&
@@ -145,7 +145,7 @@ class RssArticlesViewModel extends StateNotifier<RssArticlesState> {
         for (var i = 0; i < articles.length; i++) {
           articles[i].order = order - i;
         }
-        await appDb.rssArticleDao.appendBatch(articles);
+        await appDb.rssArticleDao.appendRssArticle(articleList: articles);
         nextPageUrl = nextUrl;
         state = state.copyWith(isLoading: false);
       }

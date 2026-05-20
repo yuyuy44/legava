@@ -192,65 +192,7 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
     // delete from rssArticles where origin = :origin
     await (delete(rssArticles)..where((t) => t.origin.equals(origin))).go();
   }
-
-  /// 批量插入 RSS 文章（对应原项目 insert）
-  ///
-  /// 对应原项目 RssArticleDao.kt Line 23:
-  /// fun insert(vararg rssArticle: RssArticle)
-  Future<void> insertBatch(List<ra.RssArticle> articles) async {
-    if (articles.isEmpty) return;
-    
-    await transaction(() async {
-      for (final article in articles) {
-        await into(rssArticles).insert(
-          RssArticlesCompanion.insert(
-            origin: article.origin,
-            sort: article.sort,
-            title: article.title,
-            order: article.order,
-            link: Value(article.link),
-            pubDate: Value(article.pubDate),
-            description: Value(article.description),
-            content: Value(article.content),
-            image: Value(article.image),
-            group: Value(article.group),
-            variable: Value(article.variable),
-          ),
-          mode: InsertMode.replace,
-        );
-      }
-    });
-  }
-
-  /// 批量追加 RSS 文章（对应原项目 append）
-  ///
-  /// 对应原项目 RssArticleDao.kt Line 26:
-  /// fun append(vararg rssArticle: RssArticle)
-  Future<void> appendBatch(List<ra.RssArticle> articles) async {
-    if (articles.isEmpty) return;
-    
-    await transaction(() async {
-      for (final article in articles) {
-        await into(rssArticles).insert(
-          RssArticlesCompanion.insert(
-            origin: article.origin,
-            sort: article.sort,
-            title: article.title,
-            order: article.order,
-            link: Value(article.link),
-            pubDate: Value(article.pubDate),
-            description: Value(article.description),
-            content: Value(article.content),
-            image: Value(article.image),
-            group: Value(article.group),
-            variable: Value(article.variable),
-          ),
-          mode: InsertMode.insert, // 不替换，如果存在则忽略
-        );
-      }
-    });
-  }
-
+  
   // ==================== 辅助方法 ====================
 
   /// 将 Drift 行数据映射到 RssArticle 实体
