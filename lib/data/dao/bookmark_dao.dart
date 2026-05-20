@@ -21,7 +21,7 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 对应原项目 BookmarkDao.kt Line 16:
   /// @get:Query("select * from bookmarks order by bookName collate localized, bookAuthor collate localized, chapterIndex, chapterPos")
-  /// val all: List<Bookmark>
+  /// val all: List< Bookmark >
   Future<List<b.Bookmark>> get all async {
     // 对应原项目 BookmarkDao.kt Line 11-16
     // select * from bookmarks order by bookName collate localized, bookAuthor collate localized, chapterIndex, chapterPos

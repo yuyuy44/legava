@@ -31,7 +31,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 对应原项目 BookSourceDao.kt Line 198:
   /// @get:Query("select * from book_sources order by customOrder asc")
-  /// val all: List<BookSource>
+  /// val all: List< BookSource >
   Future<List<bs.BookSource>> get all async {
     // 对应原项目 BookSourceDao.kt Line 197-198
     // select * from book_sources order by customOrder asc

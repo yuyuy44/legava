@@ -56,7 +56,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 对应原项目 ReplaceRuleDao.kt Line 44:
   /// @get:Query("SELECT * FROM replace_rules ORDER BY sortOrder ASC")
-  /// val all: List<ReplaceRule>
+  /// val all: List< ReplaceRule >
   Future<List<rr.ReplaceRule>> get all async {
     // 对应原项目 ReplaceRuleDao.kt Line 43-44
     // SELECT * FROM replace_rules ORDER BY sortOrder ASC

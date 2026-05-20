@@ -22,7 +22,7 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 对应原项目 SearchKeywordDao.kt Line 12:
   /// @get:Query("SELECT * FROM search_keywords")
-  /// val all: List<SearchKeyword>
+  /// val all: List< SearchKeyword >
   Future<List<sk.SearchKeyword>> get all async {
     // 对应原项目 SearchKeywordDao.kt Line 11-12
     // SELECT * FROM search_keywords

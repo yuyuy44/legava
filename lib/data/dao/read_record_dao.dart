@@ -22,7 +22,7 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 对应原项目 ReadRecordDao.kt Line 11:
   /// @get:Query("select * from readRecord")
-  /// val all: List<ReadRecord>
+  /// val all: List< ReadRecord >
   Future<List<rr.ReadRecord>> get all async {
     // 对应原项目 ReadRecordDao.kt Line 10-11
     // select * from readRecord

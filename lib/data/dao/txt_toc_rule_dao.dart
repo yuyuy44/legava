@@ -32,7 +32,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 对应原项目 TxtTocRuleDao.kt Line 14:
   /// @get:Query("select * from txtTocRules order by serialNumber")
-  /// val all: List<TxtTocRule>
+  /// val all: List< TxtTocRule >
   Future<List<ttr.TxtTocRule>> get all async {
     // 对应原项目 TxtTocRuleDao.kt Line 13-14
     // select * from txtTocRules order by serialNumber

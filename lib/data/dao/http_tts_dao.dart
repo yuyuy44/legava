@@ -20,7 +20,7 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
   ///
   /// 对应原项目 HttpTTSDao.kt Line 11:
   /// @get:Query("select * from httpTTS order by name")
-  /// val all: List<HttpTTS>
+  /// val all: List< HttpTTS >
   Future<List<ht.HttpTTS>> get all async {
     // 对应原项目 HttpTTSDao.kt Line 10-11
     // select * from httpTTS order by name

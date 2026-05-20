@@ -21,7 +21,7 @@ class DictRuleDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 对应原项目 DictRuleDao.kt Line 12:
   /// @get:Query("select * from dictRules order by sortNumber")
-  /// val all: List<DictRule>
+  /// val all: List< DictRule >
   Future<List<dr.DictRule>> get all async {
     // 对应原项目 DictRuleDao.kt Line 11-12
     // select * from dictRules order by sortNumber

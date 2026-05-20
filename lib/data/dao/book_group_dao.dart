@@ -61,7 +61,7 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 对应原项目 BookGroupDao.kt Line 68:
   /// @get:Query("SELECT * FROM book_groups ORDER BY `order`")
-  /// val all: List<BookGroup>
+  /// val all: List< BookGroup >
   Future<List<bg.BookGroup>> get all async {
     // 对应原项目 BookGroupDao.kt Line 67-68
     // SELECT * FROM book_groups ORDER BY `order`

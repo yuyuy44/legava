@@ -30,7 +30,7 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
   ///
   /// 对应原项目 ServerDao.kt Line 14:
   /// @get:Query("select * from servers order by sortNumber")
-  /// val all: List<Server>
+  /// val all: List< Server >
   Future<List<s.Server>> get all async {
     // 对应原项目 ServerDao.kt Line 13-14
     // select * from servers order by sortNumber

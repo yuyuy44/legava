@@ -21,7 +21,7 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 对应原项目 KeyboardAssistsDao.kt Line 11:
   /// @get:Query("select * from keyboardAssists order by serialNo")
-  /// val all: List<KeyboardAssist>
+  /// val all: List< KeyboardAssist >
   Future<List<ka.KeyboardAssist>> get all async {
     // 对应原项目 KeyboardAssistsDao.kt Line 10-11
     // select * from keyboardAssists order by serialNo
