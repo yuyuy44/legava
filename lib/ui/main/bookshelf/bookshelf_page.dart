@@ -268,7 +268,7 @@ class _BookshelfPageCallback implements books_adapter.BaseBooksAdapterCallback {
     final navigator = Navigator.of(context);
 
     // 从数据库获取完整 Book 对象
-    final fullBook = await appDb.bookDao.getByUrl(book.bookUrl);
+    final fullBook = await appDb.bookDao.getBook(book.bookUrl);
     if (fullBook == null) return;
 
     // 打开阅读器（对应原项目 startActivity<TextReaderActivity>）
@@ -284,7 +284,7 @@ class _BookshelfPageCallback implements books_adapter.BaseBooksAdapterCallback {
     final navigator = Navigator.of(context);
 
     // 从数据库获取完整 Book 对象
-    final fullBook = await appDb.bookDao.getByUrl(book.bookUrl);
+    final fullBook = await appDb.bookDao.getBook(book.bookUrl);
     if (fullBook == null) return;
 
     // 打开书籍详情页（对应原项目 startActivity<BookInfoActivity>）

@@ -46,7 +46,7 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
       state = state.copyWith(isLoading: true);
 
       // 获取有发现功能的书源（对应原项目 Line 149: appDb.bookSourceDao.flowExplore()）
-      final sources = appDb.bookSourceDao.flowExplore();
+      final sources = await appDb.bookSourceDao.flowExplore().first;
 
       state = state.copyWith(sources: sources, isLoading: false);
     } catch (e) {
@@ -65,19 +65,11 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
       // 获取最小 order
       final minXh = await appDb.bookSourceDao.minOrder;
 
-      if (minXh == null) {
-        state = state.copyWith(error: '无法获取最小 order');
-        return;
-      }
-
       // 更新自定义 order
       bookSource.customOrder = minXh - 1;
 
       // 保存到数据库（对应原项目 Line 76-80: appDb.bookSourceDao.upOrder）
-      await appDb.bookSourceDao.upOrder(
-        bookSource.bookSourceUrl,
-        bookSource.customOrder,
-      );
+      await appDb.bookSourceDao.updateBookSource(bookSource);
     } catch (e) {
       state = state.copyWith(error: e.toString());
       print('置顶书源失败: $e');

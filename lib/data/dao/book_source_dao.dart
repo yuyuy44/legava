@@ -467,9 +467,12 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   // ==================== 属性方法 ====================
 
   /// 获取最小排序值（对应原项目 minOrder）
-  Future<int> getMinOrder() async {
-    // 对应原项目 BookSourceDao.kt Line 277-278
-    // select min(customOrder) from book_sources
+  /// 获取最小排序值（对应原项目 minOrder）
+  ///
+  /// 对应原项目 BookSourceDao.kt Line 277-278:
+  /// @get:Query("select min(customOrder) from book_sources")
+  /// val minOrder: Int
+  Future<int> get minOrder async {
     final result = await (selectOnly(
       bookSources,
     )..addColumns([bookSources.customOrder.min()])).getSingleOrNull();
@@ -477,9 +480,11 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取最大排序值（对应原项目 maxOrder）
-  Future<int> getMaxOrder() async {
-    // 对应原项目 BookSourceDao.kt Line 280-281
-    // select max(customOrder) from book_sources
+  ///
+  /// 对应原项目 BookSourceDao.kt Line 280-281:
+  /// @get:Query("select max(customOrder) from book_sources")
+  /// val maxOrder: Int
+  Future<int> get maxOrder async {
     final result = await (selectOnly(
       bookSources,
     )..addColumns([bookSources.customOrder.max()])).getSingleOrNull();
@@ -1054,9 +1059,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 对应原项目 BookSourceDao.kt Line 206-207:
   /// @Query("SELECT ... FROM book_sources WHERE enabled = 1 ORDER BY customOrder ASC")
-  /// val allEnabledPart: List<BookSourcePart>
+  /// val allEnabledPart: List< BookSourcePart >
   Future<List<BookSourcePart>> get allEnabledPart async {
-    // 对应原项目 BookSourceDao.kt Line 206-207
     final query = customSelect(
       'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
       'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
@@ -1065,7 +1069,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       'FROM book_sources WHERE enabled = 1 ORDER BY customOrder ASC',
       readsFrom: {bookSources},
     );
-  
+
     final rows = await query.get();
     return rows.map((row) => _mapToBookSourcePart(row)).toList();
   }
@@ -1074,9 +1078,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 对应原项目 BookSourceDao.kt Line 184-192:
   /// @get:Query("select bp.* from book_sources b join book_sources_part bp ...")
-  /// val hasBookUrlPattern: List<BookSourcePart>
+  /// val hasBookUrlPattern: List< BookSourcePart >
   Future<List<BookSourcePart>> get hasBookUrlPattern async {
-    // 对应原项目 BookSourceDao.kt Line 184-192
     final query = customSelect(
       'SELECT b.bookSourceUrl, b.bookSourceName, b.bookSourceGroup, b.customOrder, b.enabled, b.enabledExplore, '
       'CASE WHEN b.loginUrl IS NOT NULL AND TRIM(b.loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
@@ -1087,7 +1090,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       'ORDER BY b.customOrder',
       readsFrom: {bookSources},
     );
-  
+
     final rows = await query.get();
     return rows.map((row) => _mapToBookSourcePart(row)).toList();
   }

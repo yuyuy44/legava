@@ -68,7 +68,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   /// 添加书籍（对应原项目 BookDao.insert）
   Future<void> addBook(Book book) async {
     try {
-      await appDb.bookDao.insert(book);
+      await appDb.bookDao.insertBook(book: book);
       await loadBooks(); // 重新加载列表
     } catch (e) {
       state = state.copyWith(error: '添加书籍失败: $e');
@@ -78,7 +78,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   /// 删除书籍（对应原项目 BookDao.delete）
   Future<void> deleteBook(Book book) async {
     try {
-      appDb.bookDao.delete(book);
+      await appDb.bookDao.deleteBook(book: book);
       await loadBooks(); // 重新加载列表
     } catch (e) {
       state = state.copyWith(error: '删除书籍失败: $e');
@@ -88,7 +88,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   /// 更新书籍（对应原项目 BookDao.update）
   Future<void> updateBook(Book book) async {
     try {
-      appDb.bookDao.update(book);
+      await appDb.bookDao.updateBook(book: book);
       await loadBooks(); // 重新加载列表
     } catch (e) {
       state = state.copyWith(error: '更新书籍失败: $e');
@@ -98,7 +98,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   /// 搜索书籍（对应原项目 BookDao.search）
   Future<List<Book>> searchBooks(String keyword) async {
     try {
-      return await appDb.bookDao.search(keyword);
+      return await appDb.bookDao.flowSearch(keyword).first;
     } catch (e) {
       state = state.copyWith(error: '搜索失败: $e');
       return [];
@@ -108,7 +108,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   /// 根据 URL 获取书籍（对应原项目 BookDao.getByUrl）
   Future<Book?> getBookByUrl(String bookUrl) async {
     try {
-      return await appDb.bookDao.getByUrl(bookUrl);
+      return await appDb.bookDao.getBook(bookUrl);
     } catch (e) {
       state = state.copyWith(error: '获取书籍失败: $e');
       return null;
@@ -167,7 +167,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       if (bookUrl.isEmpty) continue;
 
       // 检查书籍是否已存在（对应原项目 Line 48-51）
-      final existingBook = await appDb.bookDao.getByUrl(bookUrl);
+      final existingBook = await appDb.bookDao.getBook(bookUrl);
       if (existingBook != null) {
         // 书籍已存在，增加计数
         continue;
@@ -219,8 +219,9 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
         final bookInfo = await WebBook.getBookInfoAwait(source, book);
 
         // 检查是否已有同名书籍（对应原项目 Line 75）
-        final dbBook = await appDb.bookDao.has(bookInfo.name, bookInfo.author)
-            ? await appDb.bookDao.getByNameAuthor(
+        final dbBook =
+            await appDb.bookDao.hasByNameAuthor(bookInfo.name, bookInfo.author)
+            ? await appDb.bookDao.getBookByNameAuthor(
                 bookInfo.name,
                 bookInfo.author,
               )
@@ -230,8 +231,8 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
           // 书籍已存在，迁移数据（对应原项目 Line 77-80）
           final toc = await WebBook.getChapterListAwait(source, bookInfo);
           dbBook.migrateTo(bookInfo, toc);
-          await appDb.bookDao.insert(bookInfo);
-          await appDb.bookChapterDao.insertAll(toc);
+          await appDb.bookDao.insertBook(book: bookInfo);
+          await appDb.bookChapterDao.insertChapter(chaptersList: toc);
         } else {
           // 新书籍，设置 order 并保存（对应原项目 Line 82-84）
           final minOrder = await appDb.bookDao.minOrder;
@@ -306,7 +307,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
         final author = bookInfo['author'] ?? '';
 
         // 如果名称为空或书籍已存在，则跳过（对应原项目 Line 163-165）
-        if (name.isEmpty || await appDb.bookDao.has(name, author)) {
+        if (name.isEmpty || await appDb.bookDao.hasByNameAuthor(name, author)) {
           continue;
         }
 

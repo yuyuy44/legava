@@ -39,8 +39,8 @@ class _RssPageState extends ConsumerState<RssPage> {
           ),
         ],
       ),
-      body: FutureBuilder<List<RssSource>>(
-        future: appDb.rssSourceDao.flowEnabled(),
+      body: StreamBuilder<List<RssSource>>(
+        stream: appDb.rssSourceDao.flowEnabled(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());

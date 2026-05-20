@@ -313,6 +313,21 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return row != null ? _mapToBook(row) : null;
   }
 
+  /// 检查书籍是否存在（对应原项目 has(name, author)）
+  ///
+  /// 对应原项目 BookDao.kt Line 136-137:
+  /// @Query("select exists(select 1 from books where name = :name and author = :author)")
+  /// fun has(name: String, author: String): Boolean
+  Future<bool> hasByNameAuthor(String name, String author) async {
+    final query = customSelect(
+      'SELECT EXISTS(SELECT 1 FROM books WHERE name = ? AND author = ?) as exists',
+      variables: [Variable.withString(name), Variable.withString(author)],
+      readsFrom: {books},
+    );
+    final result = await query.getSingleOrNull();
+    return result?.data['exists'] == 1;
+  }
+
   /// 获取最小排序值（对应原项目 minOrder）
   ///
   /// 对应原项目 BookDao.kt Line 127-128:

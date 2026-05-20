@@ -107,7 +107,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   // 从数据库获取完整的 Book 实体
                   final bookList = <Book>[];
                   for (final item in widget.books) {
-                    final book = await appDb.bookDao.getByUrl(item.bookUrl);
+                    final book = await appDb.bookDao.getBook(item.bookUrl);
                     if (book != null) {
                       bookList.add(book);
                     }
@@ -163,7 +163,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   // 从数据库获取完整的 Book 实体
                   final bookList = <Book>[];
                   for (final item in widget.books) {
-                    final book = await appDb.bookDao.getByUrl(item.bookUrl);
+                    final book = await appDb.bookDao.getBook(item.bookUrl);
                     if (book != null) {
                       bookList.add(book);
                     }

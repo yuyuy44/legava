@@ -321,8 +321,6 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   /// @get:Query("select min(customOrder) from rssSources")
   /// val minOrder: Int
   Future<int> get minOrder async {
-    // 对应原项目 RssSourceDao.kt Line 98-99
-    // select min(customOrder) from rssSources
     final result = await (selectOnly(
       rssSources,
     )..addColumns([rssSources.customOrder.min()])).getSingleOrNull();
@@ -335,8 +333,6 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   /// @get:Query("select max(customOrder) from rssSources")
   /// val maxOrder: Int
   Future<int> get maxOrder async {
-    // 对应原项目 RssSourceDao.kt Line 101-102
-    // select max(customOrder) from rssSources
     final result = await (selectOnly(
       rssSources,
     )..addColumns([rssSources.customOrder.max()])).getSingleOrNull();

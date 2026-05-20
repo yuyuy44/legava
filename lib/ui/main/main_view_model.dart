@@ -237,7 +237,7 @@ class MainViewModel extends StateNotifier<MainState> {
   Future<void> _updateToc(String bookUrl) async {
     try {
       // 1. 获取书籍信息（对应原项目 Line 150）
-      final book = await appDb.bookDao.getByUrl(bookUrl);
+      final book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
         print('书籍不存在: $bookUrl');
         return;
@@ -249,7 +249,7 @@ class MainViewModel extends StateNotifier<MainState> {
         // 如果书源不存在，标记为更新错误（对应原项目 Line 152-157）
         if (!book.isType(BookType.updateError)) {
           book.addType([BookType.updateError]);
-          appDb.bookDao.update(book);
+          await appDb.bookDao.updateBook(book: book);
         }
         return;
       }
@@ -278,16 +278,16 @@ class MainViewModel extends StateNotifier<MainState> {
       // 8. 更新数据库（对应原项目 Line 169-174）
       if (book.bookUrl == bookUrl) {
         // bookUrl 未变化，直接更新
-        appDb.bookDao.update(book);
+        await appDb.bookDao.updateBook(book: book);
       } else {
         // bookUrl 变化，需要替换并更新缓存文件夹
-        await appDb.bookDao.replace(oldBook, book);
+        await appDb.bookDao.replaceBook(oldBook, book);
         await BookHelp.updateCacheFolder(oldBook, book);
       }
 
       // 9. 删除旧章节并插入新章节（对应原项目 Line 175-176）
       await appDb.bookChapterDao.deleteByBook(bookUrl);
-      await appDb.bookChapterDao.insertAll(toc);
+      await appDb.bookChapterDao.insertChapter(chaptersList: toc);
 
       // 10. 通知 ReadBook 章节列表已更新（对应原项目 Line 177: ReadBook.onChapterListUpdated）
       ReadBookNotifier.instance?.onChapterListUpdated(book);
@@ -299,10 +299,10 @@ class MainViewModel extends StateNotifier<MainState> {
       print('更新书籍目录失败: $bookUrl, 错误: $e');
 
       // 重新获取书籍并标记为更新错误
-      final currentBook = await appDb.bookDao.getByUrl(bookUrl);
+      final currentBook = await appDb.bookDao.getBook(bookUrl);
       if (currentBook != null) {
         currentBook.addType([BookType.updateError]);
-        appDb.bookDao.update(currentBook);
+        await appDb.bookDao.updateBook(book: currentBook);
       }
     }
   }
@@ -310,7 +310,7 @@ class MainViewModel extends StateNotifier<MainState> {
   /// 同步书籍信息（对应原项目 BookExtensions.kt Line 238-251: sync）
   Future<void> _syncBook(Book newBook, Book oldBook) async {
     // 从数据库获取当前书籍的最新信息（对应原项目 Line 239）
-    final curBook = await appDb.bookDao.getByUrl(oldBook.bookUrl);
+    final curBook = await appDb.bookDao.getBook(oldBook.bookUrl);
     if (curBook == null) {
       print('同步书籍信息失败：找不到书籍 ${oldBook.bookUrl}');
       return;
@@ -425,7 +425,7 @@ class MainViewModel extends StateNotifier<MainState> {
 
       // 插入新的 HTTP TTS 数据（对应原项目 Line 115）
       for (final httpTTS in httpTTSList) {
-        await appDb.httpTTSDao.insert(httpTTS);
+        await appDb.httpTTSDao.insertHttpTTS(tts: httpTTS);
       }
 
       print('成功导入 ${httpTTSList.length} 个默认 HTTP TTS 配置');

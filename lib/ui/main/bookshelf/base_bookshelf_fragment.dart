@@ -210,7 +210,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
         if (bookUrl.isEmpty) continue;
 
         // 检查书籍是否已存在（对应原项目 Line 48-51）
-        final existingBook = await appDb.bookDao.getByUrl(bookUrl);
+        final existingBook = await appDb.bookDao.getBook(bookUrl);
         if (existingBook != null) {
           successCount++;
           continue;
@@ -257,7 +257,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
           await WebBook.getBookInfoAwait(source, book);
 
           // 检查是否已有同名书籍（对应原项目 Line 75-84）
-          final dbBook = await appDb.bookDao.getByNameAuthor(
+          final dbBook = await appDb.bookDao.getBookByNameAuthor(
             book.name,
             book.author,
           );
@@ -271,15 +271,15 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
             dbBook.migrateTo(book, toc);
 
             // 保存新书籍
-            await appDb.bookDao.insert(book);
+            await appDb.bookDao.insertBook(book: book);
 
             // 保存章节目录
-            await appDb.bookChapterDao.insertAll(toc);
+            await appDb.bookChapterDao.insertChapter(chaptersList: toc);
           } else {
             // 设置 order 并保存（对应原项目 Line 82-83）
-            final minOrder = await appDb.bookDao.getMinOrder();
+            final minOrder = await appDb.bookDao.minOrder;
             book.order = minOrder - 1;
-            await appDb.bookDao.insert(book);
+            await appDb.bookDao.insertBook(book: book);
           }
 
           successCount++;

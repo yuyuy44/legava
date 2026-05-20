@@ -50,7 +50,7 @@ class RssViewModel extends StateNotifier<RssState> {
       }
 
       // 批量更新（对应原项目 Line 20: appDb.rssSourceDao.update(*array)）
-      await appDb.rssSourceDao.updateBatch(updatedSources);
+      await appDb.rssSourceDao.updateRssSource(rssSourcesList: updatedSources);
     } catch (e) {
       state = state.copyWith(error: e.toString());
       print('置顶 RSS 源失败: $e');
@@ -87,7 +87,7 @@ class RssViewModel extends StateNotifier<RssState> {
       }
 
       // 批量更新（对应原项目 Line 31: appDb.rssSourceDao.update(*array)）
-      await appDb.rssSourceDao.updateBatch(updatedSources);
+      await appDb.rssSourceDao.updateRssSource(rssSourcesList: updatedSources);
     } catch (e) {
       state = state.copyWith(error: e.toString());
       print('置底 RSS 源失败: $e');
