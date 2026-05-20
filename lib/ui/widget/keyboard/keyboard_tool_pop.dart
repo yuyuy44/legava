@@ -96,26 +96,28 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
 
     try {
       // 从数据库监听 type=0 的辅助按键（对应原项目 Line 108-112）
-      _assistsSubscription = appDb.keyboardAssistsDao.flowByType(0).listen(
-        (assists) {
-          if (!mounted) return;
+      _assistsSubscription = appDb.keyboardAssistsDao
+          .flowByType(0)
+          .listen(
+            (assists) {
+              if (!mounted) return;
 
-          setState(() {
-            _assists = assists;
-            _isLoading = false;
-          });
-        },
-        onError: (e) {
-          // 对齐原项目 Line 109: AppLog.put("键盘帮助浮窗获取数据失败\n${it.localizedMessage}", it)
-          print('键盘帮助浮窗获取数据失败\n$e');
+              setState(() {
+                _assists = assists;
+                _isLoading = false;
+              });
+            },
+            onError: (e) {
+              // 对齐原项目 Line 109: AppLog.put("键盘帮助浮窗获取数据失败\n${it.localizedMessage}", it)
+              print('键盘帮助浮窗获取数据失败\n$e');
 
-          if (!mounted) return;
+              if (!mounted) return;
 
-          setState(() {
-            _isLoading = false;
-          });
-        },
-      );
+              setState(() {
+                _isLoading = false;
+              });
+            },
+          );
     } catch (e) {
       // 对齐原项目 Line 109: AppLog.put("键盘帮助浮窗获取数据失败\n${it.localizedMessage}", it)
       print('键盘帮助浮窗获取数据失败\n$e');

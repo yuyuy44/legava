@@ -106,17 +106,20 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
               if (assist == null) {
                 // 新增（对齐原项目 Line 112-114）
                 // newKeyboardAssist.serialNo = appDb.keyboardAssistsDao.maxSerialNo + 1
-                final maxSerialNo =
-                    await appDb.keyboardAssistsDao.maxSerialNo ?? 0;
+                final maxSerialNo = await appDb.keyboardAssistsDao.maxSerialNo;
                 newAssist.serialNo = maxSerialNo + 1;
-                await appDb.keyboardAssistsDao.insert(newAssist);
+                await appDb.keyboardAssistsDao.insertKeyboardAssist(
+                  assist: newAssist,
+                );
               } else {
                 // 更新（对齐原项目 Line 115-119）
                 newAssist.serialNo = assist.serialNo;
                 // appDb.keyboardAssistsDao.delete(keyboardAssist)
                 // appDb.keyboardAssistsDao.insert(newKeyboardAssist)
-                appDb.keyboardAssistsDao.delete(assist);
-                await appDb.keyboardAssistsDao.insert(newAssist);
+                appDb.keyboardAssistsDao.deleteKeyboardAssist(assist: assist);
+                await appDb.keyboardAssistsDao.insertKeyboardAssist(
+                  assist: newAssist,
+                );
               }
 
               if (!mounted) return;
@@ -133,7 +136,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
   /// 删除按键（对齐原项目 Line 154-160）
   Future<void> _deleteKey(KeyboardAssist assist) async {
     // appDb.keyboardAssistsDao.delete(keyboardAssist)
-    appDb.keyboardAssistsDao.delete(assist);
+    appDb.keyboardAssistsDao.deleteKeyboardAssist(assist: assist);
     await _loadData();
   }
 
@@ -162,7 +165,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
   /// 保存重排序后的数据（对齐原项目 Line 174-176）
   Future<void> _saveReorderedData() async {
     // appDb.keyboardAssistsDao.update(*getItems().toTypedArray())
-    await appDb.keyboardAssistsDao.updateBatch(_assists);
+    await appDb.keyboardAssistsDao.updateKeyboardAssist(assistList: _assists);
   }
 
   @override

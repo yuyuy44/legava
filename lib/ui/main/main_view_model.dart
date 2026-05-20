@@ -75,7 +75,7 @@ class MainViewModel extends StateNotifier<MainState> {
   Future<void> _checkDefaultData() async {
     try {
       // 检查 HTTP TTS 数据（对应原项目 DefaultData.kt Line 27-28）
-      final count = await appDb.httpTTSDao.getCount();
+      final count = await appDb.httpTTSDao.count;
       if (count == 0) {
         // 插入默认 HTTP TTS 数据（对应原项目 DefaultData.kt Line 113-115）
         await _importDefaultHttpTTS();
