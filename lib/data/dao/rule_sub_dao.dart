@@ -27,6 +27,12 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
     return rows.map((row) => _mapToRuleSub(row)).toList();
   }
 
+  /// 获取所有规则订阅（getter 版本，对应原项目 all）
+  ///
+  /// 对应原项目 RuleSubDao.kt Line 11:
+  /// val all: List<RuleSub>
+  Future<List<rs.RuleSub>> get all => getAll();
+
   /// 流式获取所有规则订阅（按 customOrder 排序）（对应原项目 flowAll）
   Stream<List<rs.RuleSub>> flowAll() {
     // 对应原项目 RuleSubDao.kt Line 13-14
@@ -55,6 +61,12 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
     }
     return 0;
   }
+
+  /// 获取最大排序号（getter 版本，对应原项目 maxOrder）
+  ///
+  /// 对应原项目 RuleSubDao.kt Line 17:
+  /// val maxOrder: Int
+  Future<int> get maxOrder => getMaxOrder();
 
   /// 根据 URL 查找规则订阅（对应原项目 findByUrl）
   Future<rs.RuleSub?> findByUrl(String url) async {

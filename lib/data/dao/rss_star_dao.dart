@@ -182,6 +182,15 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
     await delete(rssStars).go();
   }
 
+  /// 根据分组删除收藏（对应原项目 deleteByGroup）
+  ///
+  /// 对应原项目 RssStarDao.kt Line 41:
+  /// @Query("delete from rssStars where `group` = :group")
+  /// fun deleteByGroup(group: String)
+  Future<void> deleteByGroup(String group) async {
+    await (delete(rssStars)..where((t) => t.group.equals(group))).go();
+  }
+
   // ==================== 辅助方法 ====================
 
   /// 将 Drift 行数据映射到 RssStar 实体

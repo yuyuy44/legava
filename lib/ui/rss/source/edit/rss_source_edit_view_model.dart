@@ -84,7 +84,7 @@ class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
       // 删除旧源（对应原项目 Line 56-65）
       final existingSource = state.rssSource;
       if (existingSource != null && existingSource.sourceUrl.isNotEmpty) {
-        await appDb.rssSourceDao.delete(existingSource);
+        await appDb.rssSourceDao.deleteRssSource(rssSource: existingSource);
 
         // 如果 URL 变化，更新相关数据（对应原项目 Line 58-64）
         if (existingSource.sourceUrl != source.sourceUrl) {
@@ -106,7 +106,7 @@ class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
       }
 
       // 插入新源（对应原项目 Line 66-67）
-      await appDb.rssSourceDao.insert(source);
+      await appDb.rssSourceDao.insertRssSource(rssSource: source);
       state = state.copyWith(rssSource: source, error: null);
       return true;
     } catch (e) {

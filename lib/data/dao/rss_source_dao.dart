@@ -339,6 +339,20 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     return result?.read(rssSources.customOrder.max()) ?? 0;
   }
 
+  /// 获取所有 RSS 源（对应原项目 all）
+  ///
+  /// 对应原项目 RssSourceDao.kt Line 28:
+  /// @get:Query("select * from rssSources order by customOrder asc")
+  /// val all: List< RssSource >
+  Future<List<rs.RssSource>> get all async {
+    final query = select(rssSources)
+      ..orderBy([
+        (t) => OrderingTerm(expression: t.customOrder, mode: OrderingMode.asc),
+      ]);
+    final rows = await query.get();
+    return rows.map(_mapToRssSource).toList();
+  }
+
   /// 获取所有未处理的分组列表（对应原项目 allGroupsUnProcessed）
   Future<List<String>> getAllGroupsUnProcessed() async {
     // 对应原项目 RssSourceDao.kt Line 95-96

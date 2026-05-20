@@ -55,23 +55,23 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         sources = await appDb.rssSourceDao.all;
       } else if (searchKey == 'enabled') {
         // 加载启用的源
-        sources = await appDb.rssSourceDao.flowEnabled();
+        sources = await appDb.rssSourceDao.flowEnabled().first;
       } else if (searchKey == 'disabled') {
         // 加载禁用的源
-        sources = await appDb.rssSourceDao.flowDisabled();
+        sources = await appDb.rssSourceDao.flowDisabled().first;
       } else if (searchKey == 'need_login') {
         // 加载需要登录的源
-        sources = await appDb.rssSourceDao.flowLogin();
+        sources = await appDb.rssSourceDao.flowLogin().first;
       } else if (searchKey == 'no_group') {
         // 加载无分组的源
-        sources = await appDb.rssSourceDao.flowNoGroup();
+        sources = await appDb.rssSourceDao.flowNoGroup().first;
       } else if (searchKey.startsWith('group:')) {
         // 按分组搜索
         final group = searchKey.substring(6);
-        sources = await appDb.rssSourceDao.flowGroupSearch(group);
+        sources = await appDb.rssSourceDao.flowGroupSearch(group).first;
       } else {
         // 普通搜索
-        sources = await appDb.rssSourceDao.flowSearch(searchKey);
+        sources = await appDb.rssSourceDao.flowSearch(searchKey).first;
       }
 
       if (!mounted) return;
@@ -660,7 +660,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   /// 切换启用状态
   Future<void> _toggleEnabled(RssSource source, bool enabled) async {
     source.enabled = enabled;
-    await appDb.rssSourceDao.update(source);
+    await appDb.rssSourceDao.updateRssSource(rssSource: source);
     _loadSources();
   }
 
@@ -824,7 +824,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       await appDb.rssSourceDao.deleteDefault();
 
       // 插入新的默认源（对应原项目 Line 125）
-      await appDb.rssSourceDao.insertBatch(defaultSources);
+      await appDb.rssSourceDao.insertRssSource(rssSourcesList: defaultSources);
 
       if (!mounted) return;
 

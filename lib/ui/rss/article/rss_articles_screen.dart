@@ -102,10 +102,9 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
         if (rssSource == null) {
           return [];
         }
-        return await appDb.rssArticleDao.flowByOriginSort(
-          rssSource.sourceUrl,
-          widget.sortName,
-        );
+        return await appDb.rssArticleDao
+            .flowByOriginSort(rssSource.sourceUrl, widget.sortName)
+            .first;
       }),
       (previous, next) {
         if (next.hasValue) {

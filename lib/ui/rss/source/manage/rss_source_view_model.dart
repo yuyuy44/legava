@@ -19,14 +19,14 @@ class RssSourceViewModel extends StateNotifier<void> {
     sources.sort((a, b) => a.customOrder.compareTo(b.customOrder));
 
     // 获取 minCustomOrder - 1（对应原项目 Line 26）
-    final minOrder = await appDb.rssSourceDao.minOrder ?? 0;
+    final minOrder = await appDb.rssSourceDao.minOrder;
     final newMinOrder = minOrder - 1;
 
     // 批量更新（对应原项目 Line 27-30）
     for (var i = 0; i < sources.length; i++) {
       final source = sources[i];
       source.customOrder = newMinOrder - i;
-      await appDb.rssSourceDao.update(source);
+      await appDb.rssSourceDao.updateRssSource(rssSource: source);
     }
   }
 
@@ -38,14 +38,14 @@ class RssSourceViewModel extends StateNotifier<void> {
     sources.sort((a, b) => a.customOrder.compareTo(b.customOrder));
 
     // 获取 maxCustomOrder + 1（对应原项目 Line 37）
-    final maxOrder = await appDb.rssSourceDao.maxOrder ?? 0;
+    final maxOrder = await appDb.rssSourceDao.maxOrder;
     final newMaxOrder = maxOrder + 1;
 
     // 批量更新（对应原项目 Line 38-41）
     for (var i = 0; i < sources.length; i++) {
       final source = sources[i];
       source.customOrder = newMaxOrder + i;
-      await appDb.rssSourceDao.update(source);
+      await appDb.rssSourceDao.updateRssSource(rssSource: source);
     }
   }
 
@@ -97,7 +97,7 @@ class RssSourceViewModel extends StateNotifier<void> {
               .map((g) => g == oldGroupName ? newGroupName.trim() : g)
               .toList();
           source.sourceGroup = newGroups.join(',');
-          await appDb.rssSourceDao.update(source);
+          await appDb.rssSourceDao.updateRssSource(rssSource: source);
         }
       }
     } catch (e) {
@@ -118,7 +118,7 @@ class RssSourceViewModel extends StateNotifier<void> {
           // 移除该分组
           final newGroups = groups.where((g) => g != groupName).toList();
           source.sourceGroup = newGroups.isEmpty ? null : newGroups.join(',');
-          await appDb.rssSourceDao.update(source);
+          await appDb.rssSourceDao.updateRssSource(rssSource: source);
         }
       }
     } catch (e) {
@@ -128,13 +128,13 @@ class RssSourceViewModel extends StateNotifier<void> {
 
   /// 获取分组列表（对应原项目 Line 66-68）
   Future<List<String>> getGroups() async {
-    return await appDb.rssSourceDao.flowGroups();
+    return await appDb.rssSourceDao.flowGroups().first;
   }
 
   /// 更新源
   Future<void> update(List<RssSource> sources) async {
     for (final source in sources) {
-      await appDb.rssSourceDao.update(source);
+      await appDb.rssSourceDao.updateRssSource(rssSource: source);
     }
   }
 
@@ -144,14 +144,14 @@ class RssSourceViewModel extends StateNotifier<void> {
     for (var i = 0; i < sources.length; i++) {
       sources[i].customOrder = i + 1;
     }
-    await appDb.rssSourceDao.updateBatch(sources);
+    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
   }
 
   /// 启用选中
   Future<void> enableSelection(List<RssSource> sources) async {
     for (final source in sources) {
       source.enabled = true;
-      await appDb.rssSourceDao.update(source);
+      await appDb.rssSourceDao.updateRssSource(rssSource: source);
     }
   }
 
@@ -159,7 +159,7 @@ class RssSourceViewModel extends StateNotifier<void> {
   Future<void> disableSelection(List<RssSource> sources) async {
     for (final source in sources) {
       source.enabled = false;
-      await appDb.rssSourceDao.update(source);
+      await appDb.rssSourceDao.updateRssSource(rssSource: source);
     }
   }
 
@@ -173,7 +173,7 @@ class RssSourceViewModel extends StateNotifier<void> {
       if (!groups.contains(group)) {
         groups.add(group);
         source.sourceGroup = groups.join(',');
-        await appDb.rssSourceDao.update(source);
+        await appDb.rssSourceDao.updateRssSource(rssSource: source);
       }
     }
   }
@@ -187,7 +187,7 @@ class RssSourceViewModel extends StateNotifier<void> {
       final groups = source.sourceGroup?.split(',') ?? [];
       groups.remove(group);
       source.sourceGroup = groups.isEmpty ? null : groups.join(',');
-      await appDb.rssSourceDao.update(source);
+      await appDb.rssSourceDao.updateRssSource(rssSource: source);
     }
   }
 }

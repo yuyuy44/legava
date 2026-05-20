@@ -31,7 +31,7 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
   /// 加载收藏列表
   Future<void> _loadFavorites() async {
     try {
-      final favorites = await appDb.rssStarDao.flowByGroup(widget.group);
+      final favorites = await appDb.rssStarDao.flowByGroup(widget.group).first;
       if (mounted) {
         setState(() {
           _favorites = favorites;
@@ -76,7 +76,10 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
       ),
     ).then((confirmed) async {
       if (confirmed == true && mounted) {
-        await appDb.rssStarDao.deleteOne(rssStar.origin, rssStar.link);
+        await appDb.rssStarDao.deleteRssStar(
+          origin: rssStar.origin,
+          link: rssStar.link,
+        );
         await _loadFavorites();
       }
     });

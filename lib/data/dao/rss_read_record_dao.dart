@@ -39,6 +39,12 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
     return result.data['count'] as int? ?? 0;
   }
 
+  /// 获取 RSS 阅读记录数量（getter 版本，对应原项目 countRecords）
+  ///
+  /// 对应原项目 RssReadRecordDao.kt Line 16:
+  /// val countRecords: Int
+  Future<int> get countRecords => getCountRecords();
+
   // ==================== 插入/删除方法 ====================
 
   /// 插入 RSS 阅读记录（对应原项目 insertRecord）

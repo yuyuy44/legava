@@ -118,9 +118,9 @@ class _RuleSubActivityState extends State<RuleSubActivity>
     // 保存
     if (ruleSub == null) {
       final maxOrder = await appDb.ruleSubDao.maxOrder;
-      newRuleSub.customOrder = (maxOrder ?? 0) + 1;
+      newRuleSub.customOrder = maxOrder + 1;
     }
-    await appDb.ruleSubDao.insert(newRuleSub);
+    await appDb.ruleSubDao.insertRuleSub(ruleSub: newRuleSub);
 
     if (!mounted) return;
     _loadData();
@@ -185,14 +185,14 @@ class _RuleSubActivityState extends State<RuleSubActivity>
 
   @override
   Future<void> delSubscription(RuleSub ruleSub) async {
-    await appDb.ruleSubDao.delete(ruleSub);
+    await appDb.ruleSubDao.deleteRuleSub(ruleSub: ruleSub);
     if (!mounted) return;
     _loadData();
   }
 
   @override
   Future<void> updateSourceSub(List<RuleSub> ruleSubs) async {
-    await appDb.ruleSubDao.updateBatch(ruleSubs);
+    await appDb.ruleSubDao.updateRuleSub(ruleSubList: ruleSubs);
     if (!mounted) return;
     _loadData();
   }
@@ -202,7 +202,7 @@ class _RuleSubActivityState extends State<RuleSubActivity>
     for (var i = 0; i < subscriptions.length; i++) {
       subscriptions[i].customOrder = i + 1;
     }
-    await appDb.ruleSubDao.updateBatch(subscriptions);
+    await appDb.ruleSubDao.updateRuleSub(ruleSubList: subscriptions);
     if (!mounted) return;
     _loadData();
   }

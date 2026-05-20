@@ -77,7 +77,7 @@ class RssSortViewModel extends StateNotifier<RssSortState> {
         rssSource.articleStyle = 0;
       }
 
-      await appDb.rssSourceDao.update(rssSource);
+      await appDb.rssSourceDao.updateRssSource(rssSource: rssSource);
       state = state.copyWith(
         rssSource: rssSource,
         isGridLayout: rssSource.articleStyle == 2,
@@ -98,7 +98,7 @@ class RssSortViewModel extends StateNotifier<RssSortState> {
         title: title,
         readTime: DateTime.now().millisecondsSinceEpoch,
       );
-      await appDb.rssReadRecordDao.insertRecord(record);
+      await appDb.rssReadRecordDao.insertRecord(record: record);
     } catch (e) {
       Debug.log(msg: '记录阅读历史失败: $e', print: false);
     }
@@ -110,7 +110,7 @@ class RssSortViewModel extends StateNotifier<RssSortState> {
       final url = state.url;
       if (url == null) return;
 
-      await appDb.rssArticleDao.delete(url);
+      await appDb.rssArticleDao.deleteByOrigin(url);
       order = DateTime.now().millisecondsSinceEpoch;
     } catch (e) {
       Debug.log(msg: '清除文章失败: $e', print: false);

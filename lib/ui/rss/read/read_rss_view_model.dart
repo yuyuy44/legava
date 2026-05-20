@@ -127,12 +127,12 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
       if (result.isNotEmpty) {
         // 保存文章内容到数据库
         article.description = result;
-        await appDb.rssArticleDao.insert(article);
+        await appDb.rssArticleDao.insertRssArticle(article: article);
 
         // 如果已收藏，同步更新收藏的描述
         if (rssStar != null) {
           rssStar!.description = result;
-          await appDb.rssStarDao.update(rssStar!);
+          await appDb.rssStarDao.updateRssStar(star: rssStar!);
         }
 
         state = state.copyWith(content: result);
@@ -169,12 +169,15 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
     try {
       if (rssStar != null) {
         // 取消收藏
-        await appDb.rssStarDao.deleteOne(rssStar!.origin, rssStar!.link);
+        await appDb.rssStarDao.deleteRssStar(
+          origin: rssStar!.origin,
+          link: rssStar!.link,
+        );
         rssStar = null;
       } else if (rssArticle != null) {
         // 添加收藏
         final star = rssArticle!.toStar();
-        await appDb.rssStarDao.insert(star);
+        await appDb.rssStarDao.insertRssStar(star: star);
         rssStar = star;
       }
       state = state.copyWith(isStarred: rssStar != null);
@@ -188,7 +191,7 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
     try {
       if (rssStar == null && rssArticle != null) {
         final star = rssArticle!.toStar();
-        await appDb.rssStarDao.insert(star);
+        await appDb.rssStarDao.insertRssStar(star: star);
         rssStar = star;
         state = state.copyWith(isStarred: true);
       }
@@ -202,7 +205,7 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
     try {
       if (rssArticle != null) {
         final star = rssArticle!.toStar();
-        await appDb.rssStarDao.update(star);
+        await appDb.rssStarDao.updateRssStar(star: star);
         rssStar = star;
         state = state.copyWith(isStarred: true);
       }
@@ -215,7 +218,10 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
   Future<void> delFavorite() async {
     try {
       if (rssStar != null) {
-        await appDb.rssStarDao.deleteOne(rssStar!.origin, rssStar!.link);
+        await appDb.rssStarDao.deleteRssStar(
+          origin: rssStar!.origin,
+          link: rssStar!.link,
+        );
         rssStar = null;
         state = state.copyWith(isStarred: false);
       }

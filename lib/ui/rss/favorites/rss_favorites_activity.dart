@@ -36,7 +36,7 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
   /// 加载分组列表
   Future<void> _loadGroups() async {
     try {
-      final groups = await appDb.rssStarDao.flowGroups();
+      final groups = await appDb.rssStarDao.flowGroups().first;
       if (mounted) {
         setState(() {
           _groups = groups;
