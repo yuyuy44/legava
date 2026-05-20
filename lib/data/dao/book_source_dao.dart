@@ -108,6 +108,43 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// 搜索书源（响应式）（对应原项目 flowSearch）
+  ///
+  /// 对应原项目 BookSourceDao.kt Line 27-35:
+  /// @Query("""select * from book_sources_part 
+  /// where bookSourceName like '%' || :searchKey || '%'
+  /// or b.bookSourceGroup like '%' || :searchKey || '%'
+  /// or b.bookSourceUrl like '%' || :searchKey || '%'
+  /// or b.bookSourceComment like '%' || :searchKey || '%' 
+  /// order by b.customOrder asc""")
+  /// fun flowSearch(searchKey: String): Flow<List<BookSourcePart>>
+  Stream<List<BookSourcePart>> watchSearch(String searchKey) {
+    // 使用 customSelect 实现模糊搜索
+    final query = customSelect(
+      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
+      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'lastUpdateTime, respondTime, weight, '
+      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources '
+      'WHERE bookSourceName LIKE ? '
+      'OR bookSourceGroup LIKE ? '
+      'OR bookSourceUrl LIKE ? '
+      'OR bookSourceComment LIKE ? '
+      'ORDER BY customOrder ASC',
+      variables: [
+        Variable.withString('%$searchKey%'),
+        Variable.withString('%$searchKey%'),
+        Variable.withString('%$searchKey%'),
+        Variable.withString('%$searchKey%'),
+      ],
+      readsFrom: {bookSources},
+    );
+
+    return query.watch().map((rows) {
+      return rows.map((row) => _mapToBookSourcePart(row)).toList();
+    });
+  }
+
   /// 检查书源是否存在（对应原项目 has）
   Future<bool> has(String key) async {
     // 对应原项目 BookSourceDao.kt Line 255-256
@@ -1049,6 +1086,13 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取所有启用书源的部分信息（对应原项目 allEnabledPart）
+  ///
+  /// 对应原项目 BookSourceDao.kt Line 206-207:
+  /// @Query("SELECT ... FROM book_sources WHERE enabled = 1 ORDER BY customOrder ASC")
+  /// val allEnabledPart: List<BookSourcePart>
+  Future<List<BookSourcePart>> get allEnabledPart => getAllEnabledPart();
+
+  /// 获取所有启用书源的部分信息（内部方法）
   Future<List<BookSourcePart>> getAllEnabledPart() async {
     // 对应原项目 BookSourceDao.kt Line 206-207
     final query = customSelect(

@@ -4,6 +4,7 @@ import 'package:legado_flutter/data/entities/search_book.dart';
 import 'package:legado_flutter/data/entities/search_keyword.dart';
 import 'package:legado_flutter/models/web_book/search_model.dart'; // SearchModelNotifier, searchModelProvider
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import 'search_scope.dart'; // SearchScope
 
 /// 书籍搜索状态
@@ -108,10 +109,10 @@ class SearchViewModel extends StateNotifier<SearchState> {
   /// 加载搜索历史（对应原项目 saveSearchKey/clearHistory）
   Future<void> _loadSearchHistory() async {
     try {
-      final keywords = _searchKeywordDao.flowByUsage();
+      final keywords = await _searchKeywordDao.flowByUsage().first;
       state = state.copyWith(searchHistory: keywords);
     } catch (e) {
-      print('Search: 加载搜索历史失败');
+      AppLog().put('Search: 加载搜索历史失败', error: e);
     }
   }
 
@@ -197,10 +198,10 @@ class SearchViewModel extends StateNotifier<SearchState> {
   /// 清除搜索历史（对应原项目 clearHistory Line 145-149）
   Future<void> clearHistory() async {
     try {
-      await _searchKeywordDao.clearAll();
+      await _searchKeywordDao.deleteAll();
       state = state.copyWith(searchHistory: []);
     } catch (e) {
-      print('Search: 清除搜索历史失败');
+      AppLog().put('Search: 清除搜索历史失败', error: e);
     }
   }
 

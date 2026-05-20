@@ -97,7 +97,7 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
     }
 
     try {
-      final sources = appDb.bookSourceDao.flowSearch(searchText);
+      final sources = await appDb.bookSourceDao.watchSearch(searchText).first;
       if (mounted) {
         setState(() {
           _sources = sources;
