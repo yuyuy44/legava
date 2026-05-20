@@ -48,8 +48,11 @@ void main() async {
     );
   } catch (e) {
     // Windows 平台可能需要额外的 native 库配置
-    print('VideoPlayerMediaKit 初始化失败: $e');
-    print('提示：请确保已安装 Microsoft Visual C++ Redistributable');
+    print('⚠️ VideoPlayerMediaKit 初始化失败: $e');
+    print('提示：');
+    print('  1. 请确保已安装 Microsoft Visual C++ Redistributable');
+    print('     下载链接: https://aka.ms/vs/17/release/vc_redist.x64.exe');
+    print('  2. 视频播放功能在 Windows 平台可能不可用，但不影响其他功能');
   }
 
   // 注意：AppLocalizationsConfig.init() 已移至 _LegadoAppState.initState() 中调用
