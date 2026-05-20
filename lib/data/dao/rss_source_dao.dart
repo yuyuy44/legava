@@ -40,10 +40,9 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToRssSource(row)).toList();
   }
 
-  /// 获取 RSS 源数量（对应原项目 size）
-  Future<int> getSize() async {
-    // 对应原项目 RssSourceDao.kt Line 30-31
-    // select count(sourceUrl) from rssSources
+  /// 获取 RSS 源数量
+  ///对应原项目 RssSourceDao.kt - val size:Int
+  Future<int> get size async {
     final result = await (selectOnly(
       rssSources,
     )..addColumns([rssSources.sourceUrl.count()])).getSingleOrNull();
@@ -89,10 +88,9 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToRssSource(row)).toList();
   }
 
-  /// 获取未分组的 RSS 源（对应原项目 noGroup）
-  Future<List<rs.RssSource>> getNoGroup() async {
-    // 对应原项目 RssSourceDao.kt Line 119-120
-    // select * from rssSources where sourceGroup is null or sourceGroup = ''
+  /// 获取未分组的 RSS 源
+  ///对应原项目 RssSourceDao.kt - val noGroup:List< RssSource >
+  Future<List<rs.RssSource>> get noGroup async {
     final rows = await (select(
       rssSources,
     )..where((t) => t.sourceGroup.isNull() | t.sourceGroup.equals(''))).get();
@@ -343,10 +341,9 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map(_mapToRssSource).toList();
   }
 
-  /// 获取所有未处理的分组列表（对应原项目 allGroupsUnProcessed）
-  Future<List<String>> getAllGroupsUnProcessed() async {
-    // 对应原项目 RssSourceDao.kt Line 95-96
-    // select distinct sourceGroup from rssSources where trim(sourceGroup) <> ''
+  /// 获取所有未处理的分组列表
+  ///对应原项目 RssSourceDao.kt - val allGroupsUnProcessed:List< String >
+  Future<List<String>> get allGroupsUnProcessed async {
     final query = customSelect(
       'SELECT DISTINCT sourceGroup FROM rssSources WHERE trim(sourceGroup) <> \'\'',
       readsFrom: {rssSources},
