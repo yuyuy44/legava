@@ -135,10 +135,16 @@ class ReadBookState {
 
 /// 阅读器Notifier
 class ReadBookNotifier extends StateNotifier<ReadBookState> {
-  final BookDao _bookDao = appDb.bookDao;
-  final BookChapterDao _chapterDao = appDb.bookChapterDao;
-  final ReadRecordDao _readRecordDao = appDb.readRecordDao; // 阅读记录DAO
+  late final BookDao _bookDao;
+  late final BookChapterDao _chapterDao;
+  late final ReadRecordDao _readRecordDao; // 阅读记录DAO
   final CacheBookNotifier _cacheBookNotifier = CacheBookNotifier();
+
+  ReadBookNotifier() : super(ReadBookState()) {
+    _bookDao = appDb.bookDao;
+    _chapterDao = appDb.bookChapterDao;
+    _readRecordDao = appDb.readRecordDao;
+  }
 
   // 全局音频服务处理器引用
   static LegadoAudioHandler? _audioHandler;
@@ -162,8 +168,6 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
   /// 获取 ReadBookNotifier 实例
   static ReadBookNotifier? get instance => _instance;
-
-  ReadBookNotifier() : super(const ReadBookState());
 
   /// 打开书籍
   Future<void> openBook(Book book, {int chapterIndex = 0}) async {
