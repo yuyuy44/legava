@@ -33,7 +33,7 @@ class RssViewModel extends StateNotifier<RssState> {
       sources.sort((a, b) => a.customOrder.compareTo(b.customOrder));
 
       // 获取最小 order（对应原项目 Line 16）
-      final minOrder = await appDb.rssSourceDao.minOrder;
+      final minOrder = await appDb.rssSourceDao.getMinOrder();
 
       if (minOrder == null) {
         state = state.copyWith(error: '无法获取最小 order');
@@ -70,7 +70,7 @@ class RssViewModel extends StateNotifier<RssState> {
       sources.sort((a, b) => a.customOrder.compareTo(b.customOrder));
 
       // 获取最大 order（对应原项目 Line 27）
-      final maxOrder = await appDb.rssSourceDao.maxOrder;
+      final maxOrder = await appDb.rssSourceDao.getMaxOrder();
 
       if (maxOrder == null) {
         state = state.copyWith(error: '无法获取最大 order');
@@ -124,7 +124,7 @@ class RssViewModel extends StateNotifier<RssState> {
       rssSource.enabled = false;
 
       // 更新数据库
-      await appDb.rssSourceDao.update(rssSource);
+      appDb.rssSourceDao.update(rssSource);
     } catch (e) {
       state = state.copyWith(error: e.toString());
       print('禁用 RSS 源失败: $e');

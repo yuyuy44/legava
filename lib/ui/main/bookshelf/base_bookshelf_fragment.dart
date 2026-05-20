@@ -200,7 +200,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
 
     try {
       // 获取有 bookUrlPattern 的书源（对应原项目 Line 41-43）
-      final hasBookUrlPattern = await appDb.bookSourceDao.hasBookUrlPattern;
+      final hasBookUrlPattern = await appDb.bookSourceDao.getHasBookUrlPattern();
 
       // 分割 URL（支持多行输入）
       final urls = bookUrls.split('\n');

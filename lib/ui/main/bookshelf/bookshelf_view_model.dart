@@ -157,7 +157,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     var successCount = 0;
 
     // 获取有 bookUrlPattern 的书源（对应原项目 Line 41-43）
-    final hasBookUrlPattern = await appDb.bookSourceDao.hasBookUrlPattern;
+    final hasBookUrlPattern = await appDb.bookSourceDao.getHasBookUrlPattern();
 
     // 分割 URL 列表（对应原项目 Line 44）
     final urls = bookUrls.split('\n');
