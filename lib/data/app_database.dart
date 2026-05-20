@@ -64,8 +64,18 @@ AppDatabase get driftDb {
 Future<void> initDriftDatabase() async {
   AppLog().put('正在初始化 Drift 数据库');
 
-  // 获取应用文档目录
-  final dir = await getApplicationDocumentsDirectory();
+  // 获取数据库文件路径
+  // Windows/Linux/macOS: 使用应用临时目录（避免权限问题）
+  // Android/iOS: 使用应用文档目录
+  Directory dir;
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    // 桌面平台使用临时目录（每次启动会清理，适合开发调试）
+    dir = await getTemporaryDirectory();
+  } else {
+    // 移动平台使用文档目录（持久化存储）
+    dir = await getApplicationDocumentsDirectory();
+  }
+  
   final dbFile = File(p.join(dir.path, 'legado.db'));
 
   AppLog().put('数据库文件路径: ${dbFile.path}');
