@@ -344,6 +344,11 @@ class MainViewModel extends StateNotifier<MainState> {
     newBook.readConfig = curBook.readConfig; // 对应原项目 Line 250
   }
 
+  /// 更新待更新书籍数量（对外暴露，对应原项目 postUpBooksLiveData）
+  void postUpBooksLiveData({bool reset = false}) {
+    _postUpBooksLiveData(reset: reset);
+  }
+
   /// 更新待更新书籍数量
   ///
   /// 对应原项目: MainViewModel.kt Line 190-196 (postUpBooksLiveData)

@@ -49,6 +49,19 @@ extension BookExtensions on Book {
   /// 检查是否包含指定类型（对应原项目 isType）
   bool isType(int typeFlag) => (type & typeFlag) != 0;
 
+  /// 搜索匹配（对应原项目 BookExtensions.kt contains）
+  bool contains(String? word) {
+    if (word == null || word.isEmpty) {
+      return true;
+    }
+    return name.contains(word) ||
+        author.contains(word) ||
+        originName.contains(word) ||
+        origin.contains(word) ||
+        (kind?.contains(word) ?? false) ||
+        (intro?.contains(word) ?? false);
+  }
+
   /// 获取导出文件名（对应原项目 getExportFileName）
   String getExportFileName(String suffix, [int? epubIndex]) {
     // 对齐原项目：使用默认规则 "书名 作者：真实作者.后缀"

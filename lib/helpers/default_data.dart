@@ -320,7 +320,7 @@ class DefaultData {
       // 插入新数据
       final data = await rssSources;
       print('  - JSON 加载完成，共 ${data.length} 条，开始插入数据库...');
-      
+
       for (final item in data) {
         await appDb.rssSourceDao.insertRssSource(rssSource: item);
       }

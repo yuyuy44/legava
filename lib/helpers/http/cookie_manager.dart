@@ -6,6 +6,7 @@
 library;
 
 import 'cookie_store.dart';
+import '../../utils/network_utils.dart';
 
 /// Cookie管理器
 class CookieManager {
@@ -24,9 +25,8 @@ class CookieManager {
     if (setCookieHeader.isEmpty) return;
     
     try {
-      final uri = Uri.parse(url);
-      final domain = uri.host;
-      
+      final domain = NetworkUtils.getSubDomain(url);
+
       // 解析Cookie名值对（简化版，不处理Expires/Path等属性）
       final cookies = <String>[];
       final parts = setCookieHeader.split(';');
@@ -60,8 +60,7 @@ class CookieManager {
   /// [url] 请求URL
   String? getCookieForUrl(String url) {
     try {
-      final uri = Uri.parse(url);
-      final domain = uri.host;
+      final domain = NetworkUtils.getSubDomain(url);
       return _store.getCookie(domain);
     } catch (e) {
       return null;

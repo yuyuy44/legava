@@ -161,10 +161,55 @@ class DatabaseMigrations {
         // AutoMigration 65→75，无需特殊处理
         break;
 
+      case 75:
+        await _migration_75_76(db);
+        break;
+
       default:
         // 未知版本，跳过
         break;
     }
+  }
+
+  /// Migration 75 → 76: 添加与 Room 对齐的数据库索引
+  static Future<void> _migration_75_76(AppDatabase db) async {
+    await db.customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS index_books_name_author ON books (name, author)',
+    );
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_book_sources_bookSourceUrl ON book_sources (book_source_url)',
+    );
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_chapters_bookUrl ON chapters (book_url)',
+    );
+    await db.customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS index_chapters_bookUrl_index ON chapters (book_url, index)',
+    );
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_replace_rules_id ON replace_rules (id)',
+    );
+    await db.customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS index_search_books_bookUrl ON search_books (book_url)',
+    );
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_search_books_origin ON search_books (origin)',
+    );
+    await db.customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS index_search_keywords_word ON search_keywords (word)',
+    );
+    await db.customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS index_cookies_url ON cookies (url)',
+    );
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_rss_sources_sourceUrl ON rss_sources (source_url)',
+    );
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS index_bookmarks_bookName_bookAuthor ON bookmarks (book_name, book_author)',
+    );
+    await db.customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS index_caches_key ON caches (key)',
+    );
+    AppLog().put('数据库迁移 75→76: 索引创建完成');
   }
 
   // ==================== 手动迁移实现（10 → 43）====================

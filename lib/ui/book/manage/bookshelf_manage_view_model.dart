@@ -1,13 +1,16 @@
-import 'dart:io';
 import 'dart:convert';
+import 'dart:io';
+
+import 'package:async/async.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legado_flutter/constants/book_type.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
-import 'package:legado_flutter/constants/app_log.dart';
-import 'package:legado_flutter/constants/book_type.dart';
-import 'package:legado_flutter/models/local_book/local_book.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/models/local_book/local_book.dart';
 import 'package:legado_flutter/models/web_book/web_book.dart';
 
 /// 书架管理状态
@@ -46,7 +49,20 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
   final _bookDao = appDb.bookDao;
   final _bookChapterDao = appDb.bookChapterDao;
 
+  /// 批量换源任务（对应原项目 batchChangeSourceCoroutine）
+  CancelableOperation<void>? batchChangeSourceJob;
+
   BookshelfManageViewModel() : super(const BookshelfManageState());
+
+  /// 取消批量换源（对应原项目 waitDialog.setOnCancelListener）
+  void cancelBatchChangeSource() {
+    batchChangeSourceJob?.cancel();
+    batchChangeSourceJob = null;
+    state = state.copyWith(
+      isBatchChangingSource: false,
+      batchChangeSourceProcess: '',
+    );
+  }
 
   /// 更新书籍的 canUpdate 属性（对应原项目 upCanUpdate）
   Future<void> upCanUpdate(List<Book> books, bool canUpdate) async {
@@ -54,7 +70,6 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
       final updatedBooks = books.map((book) {
         final updatedBook = book.copyWith(canUpdate: canUpdate);
         if (!canUpdate) {
-          // 移除 updateError 类型
           updatedBook.removeType([BookType.updateError]);
         }
         return updatedBook;
@@ -87,12 +102,10 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
   /// 删除书籍（对应原项目 deleteBook）
   Future<void> deleteBook(Book book, {bool deleteOriginal = false}) async {
     try {
-      // 如果是本地书籍，使用 LocalBook.deleteBook
+      await _bookDao.deleteBook(book: book);
       if (book.isLocal) {
         await LocalBookUtils.deleteBook(book, deleteFile: deleteOriginal);
       } else {
-        // 在线书籍，只删除数据库记录
-        await _bookDao.deleteBook(book: book);
         await _bookChapterDao.deleteByBook(book.bookUrl);
       }
     } catch (e) {
@@ -113,34 +126,15 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
   /// 保存所有使用的书源到文件（对应原项目 saveAllUseBookSourceToFile）
   Future<String?> saveAllUseBookSourceToFile() async {
     try {
-      // 获取所有有书籍使用的书源
-      final books = await _bookDao.all;
-      final usedOrigins = books
-          .map((b) => b.origin)
-          .where((o) => o.isNotEmpty)
-          .toSet();
+      final sourceMaps = await _bookDao.getAllUseBookSource();
+      final jsonString = const JsonEncoder.withIndent('  ').convert(sourceMaps);
 
-      // 获取这些书源的详细信息
-      final sources = <BookSource>[];
-      for (final origin in usedOrigins) {
-        final source = await appDb.bookSourceDao.getBookSource(origin);
-        if (source != null) {
-          sources.add(source);
-        }
-      }
-
-      // 转换为 JSON
-      final jsonList = sources.map((s) => s.toJson()).toList();
-      final jsonString = JsonEncoder.withIndent('  ').convert(jsonList);
-
-      // 保存到临时文件
       final tempDir = await Directory.systemTemp.createTemp(
         'booksource_export_',
       );
       final file = File('${tempDir.path}/bookSource.json');
       await file.writeAsString(jsonString);
 
-      print('BookshelfManage: 书源导出成功: ${file.path}');
       return file.path;
     } catch (e) {
       AppLog().put('BookshelfManage: 保存书源失败', error: e);
@@ -152,42 +146,71 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
   Future<void> changeSource(List<Book> books, BookSource source) async {
     if (state.isBatchChangingSource) return;
 
+    batchChangeSourceJob?.cancel();
+    batchChangeSourceJob = CancelableOperation<void>.fromFuture(
+      _changeSourceInternal(books, source),
+    );
+
     state = state.copyWith(isBatchChangingSource: true);
 
     try {
-      for (final book in books) {
-        // 使用 WebBook.preciseSearchAwait 精确搜索书籍
+      await batchChangeSourceJob!.value;
+    } catch (e) {
+      if (batchChangeSourceJob?.isCanceled != true) {
+        AppLog().put('BookshelfManage: 批量换源异常', error: e);
+      }
+    } finally {
+      batchChangeSourceJob = null;
+      state = state.copyWith(
+        isBatchChangingSource: false,
+        batchChangeSourceProcess: '',
+      );
+    }
+  }
+
+  Future<void> _changeSourceInternal(List<Book> books, BookSource source) async {
+    final changeSourceDelay =
+        AppConfig.instance.batchChangeSourceDelay * 1000;
+
+    for (var index = 0; index < books.length; index++) {
+      if (batchChangeSourceJob?.isCanceled == true) break;
+
+      state = state.copyWith(
+        batchChangeSourceProcess: '${index + 1} / ${books.length}',
+      );
+
+      final book = books[index];
+      if (book.isLocal) continue;
+      if (book.origin == source.bookSourceUrl) continue;
+
+      try {
         final newBook = await WebBook.preciseSearchAwait(
           source,
           book.name,
           book.author,
         );
+        if (newBook == null) continue;
 
-        if (newBook != null) {
-          // 更新书籍的 origin
-          final updatedBook = book.copyWith(
-            origin: newBook.origin,
-            originName: newBook.originName,
-            bookUrl: newBook.bookUrl,
-            tocUrl: newBook.tocUrl,
-            coverUrl: newBook.coverUrl,
-            intro: newBook.intro,
-            kind: newBook.kind,
-            wordCount: newBook.wordCount,
-          );
-
-          // 保存到数据库
-          await _bookDao.insertBook(book: updatedBook);
-
-          print('BookshelfManage: 书籍 ${book.name} 换源成功');
-        } else {
-          AppLog().put('BookshelfManage: 书籍 ${book.name} 换源失败，未找到匹配');
+        if (newBook.tocUrl.isEmpty) {
+          await WebBook.getBookInfoAwait(source, newBook);
         }
+
+        final toc = await WebBook.getChapterListAwait(source, newBook);
+        if (toc.isEmpty) continue;
+
+        book.migrateTo(newBook, toc);
+        newBook.removeType([BookType.updateError]);
+        await _bookDao.insertBook(book: newBook);
+        await _bookChapterDao.insertChapter(chaptersList: toc);
+
+        if (changeSourceDelay > 0 && index < books.length - 1) {
+          await Future<void>.delayed(
+            Duration(milliseconds: changeSourceDelay),
+          );
+        }
+      } catch (e) {
+        AppLog().put('BookshelfManage: 书籍 ${book.name} 换源失败', error: e);
       }
-    } catch (e) {
-      AppLog().put('BookshelfManage: 批量换源异常', error: e);
-    } finally {
-      state = state.copyWith(isBatchChangingSource: false);
     }
   }
 
@@ -215,15 +238,15 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
     state = state.copyWith(selectedBooks: selectedBooks);
   }
 
-  /// 全选/取消全选
-  void selectAllBooks(List<Book> allBooks) {
-    if (state.selectAll) {
-      state = state.copyWith(selectedBooks: [], selectAll: false);
-    } else {
+  /// 全选/取消全选（对应原项目 SelectActionBar selectAll）
+  void setSelectAll(bool selectAll, List<Book> allBooks) {
+    if (selectAll) {
       state = state.copyWith(
         selectedBooks: List.from(allBooks),
         selectAll: true,
       );
+    } else {
+      state = state.copyWith(selectedBooks: [], selectAll: false);
     }
   }
 
@@ -248,7 +271,6 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
     final selectedBooks = state.selectedBooks;
     if (selectedBooks.isEmpty) return;
 
-    // 找到选中的最小和最大索引
     int minIndex = -1;
     int maxIndex = -1;
 
@@ -261,13 +283,11 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
 
     if (minIndex == -1 || maxIndex == -1) return;
 
-    // 选中区间内的所有书籍
     final newSelected = List<Book>.from(selectedBooks);
     for (int i = minIndex; i <= maxIndex; i++) {
       newSelected.add(allBooks[i]);
     }
 
-    // 去重
     final uniqueSelected = newSelected.toSet().toList();
     state = state.copyWith(selectedBooks: uniqueSelected);
   }

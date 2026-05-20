@@ -168,8 +168,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       print('ReadAloudNotifier.start - 开始朗读');
 
-      // 发送事件总线通知
-      // EventBus.emit(EventBus.aloudState, Status.play);
+      event_bus.postEvent(event_bus.EventBus.aloudState, 1);
     } catch (e) {
       state = state.copyWith(isSpeaking: false, error: '开始朗读失败: $e');
       print('ReadAloudNotifier.start - 失败: $e');
@@ -261,8 +260,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       print('ReadAloudNotifier.stop - 停止朗读');
 
-      // 发送事件总线通知
-      // EventBus.emit(EventBus.aloudState, Status.stop);
+      event_bus.postEvent(event_bus.EventBus.aloudState, 0);
     } catch (e) {
       state = state.copyWith(error: '停止朗读失败: $e');
       print('ReadAloudNotifier.stop - 失败: $e');
@@ -366,8 +364,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       print('ReadAloudNotifier.pause - 暂停朗读');
 
-      // 发送事件总线通知
-      // EventBus.emit(EventBus.aloudState, Status.pause);
+      event_bus.postEvent(event_bus.EventBus.aloudState, 0);
     } catch (e) {
       state = state.copyWith(error: '暂停朗读失败: $e');
       print('ReadAloudNotifier.pause - 失败: $e');
@@ -389,8 +386,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       print('ReadAloudNotifier.resume - 恢复朗读');
 
-      // 发送事件总线通知
-      // EventBus.emit(EventBus.aloudState, Status.play);
+      event_bus.postEvent(event_bus.EventBus.aloudState, 1);
     } catch (e) {
       state = state.copyWith(error: '恢复朗读失败: $e');
       print('ReadAloudNotifier.resume - 失败: $e');
@@ -465,8 +461,18 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
     }
   }
 
+  /// 更新语速并刷新播放（对应原项目 ReadAloud.upTtsSpeechRate）
+  Future<void> upTtsSpeechRate() async {
+    final rate = (AppConfig.instance.speechRatePlay + 5) / 10.0;
+    await adjustSpeechRate(rate);
+    if (state.isSpeaking) {
+      await pause();
+      await resume();
+    }
+  }
+
   /// 调整语速（对应原项目 ReadAloud.upTtsSpeechRate Line 120-126）
-  void adjustSpeechRate(double rate) {
+  Future<void> adjustSpeechRate(double rate) async {
     if (rate < 0.5 || rate > 3.0) {
       state = state.copyWith(error: '语速范围为 0.5 - 3.0');
       return;
@@ -475,16 +481,10 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
     state = state.copyWith(speechRate: rate);
 
     try {
-      // 获取 TTS 朗读服务实例
       final ttsService = TtsReadAloudService();
-
-      // 更新语速
-      ttsService.setSpeechRate(rate);
-
-      print('ReadAloudNotifier.adjustSpeechRate - 语速: $rate');
+      await ttsService.setSpeechRate(rate);
     } catch (e) {
       state = state.copyWith(error: '调整语速失败: $e');
-      print('ReadAloudNotifier.adjustSpeechRate - 失败: $e');
     }
   }
 

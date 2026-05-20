@@ -75,15 +75,15 @@ Future<void> initDriftDatabase() async {
     // 移动平台：使用应用支持目录
     baseDir = await getApplicationSupportDirectory();
   }
-    
+
   // 统一使用 data/db 子目录
   final dbDir = Directory(p.join(baseDir.path, 'data', 'db'));
-    
+
   // 确保目录存在
   if (!await dbDir.exists()) {
     await dbDir.create(recursive: true);
   }
-    
+
   final dbFile = File(p.join(dbDir.path, 'legado.db'));
 
   AppLog().put('数据库文件路径: ${dbFile.path}');

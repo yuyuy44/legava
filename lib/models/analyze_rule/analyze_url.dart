@@ -28,6 +28,7 @@ import '../../helpers/http/cookie_store.dart';
 import '../../helpers/http/backstage_webview_helper.dart'; // BackstageWebView 辅助工具
 import '../../helpers/cache_manager.dart';
 import '../../helpers/concurrent_rate_limiter.dart'; // 并发限流器
+import '../../utils/network_utils.dart';
 import '../shared_js_scope.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
@@ -183,7 +184,7 @@ class AnalyzeUrl {
     _initSync();
 
     // 初始化 domain（对应原项目 Line 134: domain = NetworkUtils.getSubDomain(...))
-    domain = _getSubDomain(
+    domain = NetworkUtils.getSubDomain(
       source is BookSource ? (source as BookSource).bookSourceUrl : url,
     );
 
@@ -1553,29 +1554,6 @@ class AnalyzeUrl {
       return '${uri.scheme}://${uri.host}';
     } catch (e) {
       return null;
-    }
-  }
-
-  /// 获取子域名（对应原项目 NetworkUtils.getSubDomain）
-  ///
-  /// **TODO: 缺少第三方依赖**
-  /// 原项目使用 OkHttp 的 PublicSuffixDatabase 处理域名（获取有效顶级域名+1）
-  /// 例如：www.example.com -> example.com
-  ///
-  /// Flutter 方案：
-  /// - 选项 1: 添加 public_suffix Dart 包（如果存在）
-  /// - 选项 2: 简化实现，直接返回 host（当前实现）
-  /// - 选项 3: 使用正则表达式提取域名
-  ///
-  /// 当前状态：此方法未被调用，保留供未来扩展使用
-  /// 符合核心铁律第 6 条：缺少第三方依赖（pub.dev 中可能没有等效包）
-
-  String _getSubDomain(String url) {
-    try {
-      final uri = Uri.parse(url);
-      return uri.host;
-    } catch (e) {
-      return '';
     }
   }
 

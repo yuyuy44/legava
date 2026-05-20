@@ -14237,6 +14237,54 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $ServersTable servers = $ServersTable(this);
+  late final Index indexBooksNameAuthor = Index(
+    'index_books_name_author',
+    'CREATE UNIQUE INDEX index_books_name_author ON books (name, author)',
+  );
+  late final Index indexBookSourcesBookSourceUrl = Index(
+    'index_book_sources_bookSourceUrl',
+    'CREATE INDEX index_book_sources_bookSourceUrl ON book_sources (book_source_url)',
+  );
+  late final Index indexChaptersBookUrl = Index(
+    'index_chapters_bookUrl',
+    'CREATE INDEX index_chapters_bookUrl ON chapters (book_url)',
+  );
+  late final Index indexChaptersBookUrlIndex = Index(
+    'index_chapters_bookUrl_index',
+    'CREATE UNIQUE INDEX index_chapters_bookUrl_index ON chapters (book_url, "index")',
+  );
+  late final Index indexReplaceRulesId = Index(
+    'index_replace_rules_id',
+    'CREATE INDEX index_replace_rules_id ON replace_rules (id)',
+  );
+  late final Index indexSearchBooksBookUrl = Index(
+    'index_search_books_bookUrl',
+    'CREATE UNIQUE INDEX index_search_books_bookUrl ON search_books (book_url)',
+  );
+  late final Index indexSearchBooksOrigin = Index(
+    'index_search_books_origin',
+    'CREATE INDEX index_search_books_origin ON search_books (origin)',
+  );
+  late final Index indexSearchKeywordsWord = Index(
+    'index_search_keywords_word',
+    'CREATE UNIQUE INDEX index_search_keywords_word ON search_keywords (word)',
+  );
+  late final Index indexCookiesUrl = Index(
+    'index_cookies_url',
+    'CREATE UNIQUE INDEX index_cookies_url ON cookies (url)',
+  );
+  late final Index indexRssSourcesSourceUrl = Index(
+    'index_rss_sources_sourceUrl',
+    'CREATE INDEX index_rss_sources_sourceUrl ON rss_sources (source_url)',
+  );
+  late final Index indexBookmarksBookNameBookAuthor = Index(
+    'index_bookmarks_bookName_bookAuthor',
+    'CREATE INDEX index_bookmarks_bookName_bookAuthor ON bookmarks (book_name, book_author)',
+  );
+  late final Index indexCachesKey = Index(
+    'index_caches_key',
+    'CREATE UNIQUE INDEX index_caches_key ON caches ("key")',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -14263,6 +14311,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     dictRules,
     keyboardAssists,
     servers,
+    indexBooksNameAuthor,
+    indexBookSourcesBookSourceUrl,
+    indexChaptersBookUrl,
+    indexChaptersBookUrlIndex,
+    indexReplaceRulesId,
+    indexSearchBooksBookUrl,
+    indexSearchBooksOrigin,
+    indexSearchKeywordsWord,
+    indexCookiesUrl,
+    indexRssSourcesSourceUrl,
+    indexBookmarksBookNameBookAuthor,
+    indexCachesKey,
   ];
 }
 

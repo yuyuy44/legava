@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'regex_extensions.dart';
 
 /// 网络工具类 - 对应原 Android 项目的 NetworkUtils.kt
 class NetworkUtils {
@@ -89,6 +90,73 @@ class NetworkUtils {
   /// 获取本地主机名
   static String getHostName() {
     return Platform.localHostname;
+  }
+
+  /// 常见多级公共后缀（对齐 Public Suffix List 常用项）
+  static const List<String> _multiPartPublicSuffixes = [
+    'com.cn',
+    'net.cn',
+    'org.cn',
+    'gov.cn',
+    'edu.cn',
+    'co.uk',
+    'org.uk',
+    'ac.uk',
+    'com.au',
+    'net.au',
+    'co.jp',
+    'com.br',
+    'com.tw',
+    'com.hk',
+  ];
+
+  /// 判断是否为 IP 地址（对应原项目 NetworkUtils.isIPAddress）
+  static bool isIpAddress(String host) {
+    return RegexExtensions.ipRegex.hasMatch(host);
+  }
+
+  /// 获取有效顶级域名+1（对应原项目 NetworkUtils.getSubDomain）
+  ///
+  /// http://1.2.3.4 => 1.2.3.4
+  /// https://www.example.com => example.com
+  /// http://www.biquge.com.cn => biquge.com.cn
+  /// http://www.content.example.com => example.com
+  static String getSubDomain(String url) {
+    final baseUrl = getBaseUrl(url);
+    if (baseUrl == null) return url;
+    try {
+      final host = Uri.parse(baseUrl).host;
+      if (host.isEmpty) return baseUrl;
+      if (isIpAddress(host)) return host;
+
+      final parts = host.split('.');
+      if (parts.length <= 2) return host;
+
+      for (final suffix in _multiPartPublicSuffixes) {
+        if (host == suffix || host.endsWith('.$suffix')) {
+          final suffixPartCount = suffix.split('.').length;
+          if (parts.length > suffixPartCount) {
+            return parts.sublist(parts.length - suffixPartCount - 1).join('.');
+          }
+          return host;
+        }
+      }
+
+      return '${parts[parts.length - 2]}.${parts[parts.length - 1]}';
+    } catch (_) {
+      return baseUrl;
+    }
+  }
+
+  /// 获取有效顶级域名+1，失败返回 null（对应原项目 getSubDomainOrNull）
+  static String? getSubDomainOrNull(String url) {
+    final baseUrl = getBaseUrl(url);
+    if (baseUrl == null) return null;
+    try {
+      return getSubDomain(url);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// 获取 URL 的 base URL（协议 + 域名）

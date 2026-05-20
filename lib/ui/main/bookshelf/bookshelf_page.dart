@@ -7,19 +7,19 @@ import 'bookshelf_view_model.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart'; // SearchScreen
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/ui/book/import/local/import_local_activity.dart'; // ImportBookScreen
+import 'package:legado_flutter/ui/book/import/remote/remote_book_activity.dart'; // RemoteBookActivity
 import 'package:legado_flutter/ui/book/cache/cache_activity.dart'; // CacheActivity
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
 import 'package:legado_flutter/ui/book/read/read_activity.dart'; // TextReaderActivity
 import 'package:legado_flutter/constants/event_bus.dart'; // postEvent, EventBus
-import 'package:legado_flutter/ui/about/about_activity.dart'; // AboutActivity (for AppLogDialog)
+// AboutActivity (for AppLogDialog)
 import 'package:legado_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart'; // GroupManageDialog
 import 'package:legado_flutter/ui/main/main_view_model.dart'; // MainViewModel
 import 'package:file_selector/file_selector.dart' as fs; // 文件选择器
 import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart'; // WaitDialog
-// TODO: 创建 BookshelfManageActivity
-// import 'package:legado_flutter/ui/book/manage/bookshelf_manage_activity.dart'; // BookshelfManageActivity
+import 'package:legado_flutter/ui/book/manage/bookshelf_manage_activity.dart'; // BookshelfManageActivity
 import 'style1/books/base_books_adapter.dart'
     as books_adapter; // BookItem, BaseBooksAdapterCallback
 import 'style1/books/books_fragment.dart'
@@ -289,8 +289,7 @@ class BookshelfPage extends ConsumerWidget {
                 message: '添加中...',
                 onCancel: () {
                   // 取消添加任务（对应原项目 setOnCancelListener）
-                  // TODO: 实现取消逻辑
-                  print('用户取消了添加书籍操作');
+                  ref.read(bookshelfProvider.notifier).cancelAddBookJob();
                 },
               );
 
@@ -305,17 +304,17 @@ class BookshelfPage extends ConsumerWidget {
                 // 隐藏等待对话框
                 if (context.mounted) {
                   hideWaitDialog(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('添加成功')),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(const SnackBar(content: Text('添加成功')));
                 }
               } catch (e) {
                 // 隐藏等待对话框并显示错误
                 if (context.mounted) {
                   hideWaitDialog(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('添加失败: $e')),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text('添加失败: $e')));
                 }
               }
             },
@@ -356,17 +355,21 @@ class BookshelfPage extends ConsumerWidget {
         ).push(MaterialPageRoute(builder: (_) => const ImportBookScreen()));
         break;
       case 'remote_book':
-        // TODO: 远程书籍
+        // 对应原项目 Line 96: R.id.menu_remote -> startActivity<RemoteBookActivity>()
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const RemoteBookActivity()));
         break;
       case 'add_url':
         _showAddBookDialog(context, ref);
         break;
       case 'bookshelf_manage':
         // 对应原项目 Line 103-105: R.id.menu_bookshelf_manage -> startActivity<BookshelfManageActivity>()
-        // TODO: 实现 BookshelfManageActivity
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('书架管理功能待实现')));
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => const BookshelfManageActivity(groupId: -1),
+          ),
+        );
         break;
       case 'cache':
         // 对应原项目 Line 107-109: R.id.menu_download -> startActivity<CacheActivity>
@@ -719,7 +722,10 @@ void _showConfigDialog(BuildContext context, WidgetRef ref) {
                   }
                   if (AppConfig.instance.showWaitUpCount != showWaitUpCount) {
                     AppConfig.instance.showWaitUpCount = showWaitUpCount;
-                    // TODO: 调用 MainViewModel.postUpBooksLiveData(true) - 对应原项目 Line 211
+                    // 调用 MainViewModel._postUpBooksLiveData(true) - 对应原项目 Line 211
+                    ref
+                        .read(mainViewModelProvider.notifier)
+                        .postUpBooksLiveData(reset: true);
                   }
                   if (AppConfig.instance.showBookshelfFastScroller !=
                       showBookshelfFastScroller) {

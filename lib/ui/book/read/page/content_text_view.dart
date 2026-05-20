@@ -269,15 +269,13 @@ class _ContentTextViewState extends State<ContentTextView> {
           }
           // 处理段评点击（对应原项目 ContentTextView Line 242-245）
           else if (column is ReviewColumn) {
-            // 原项目显示 Toast "Button Pressed!"，这是一个占位实现
-            // Flutter 中使用 SnackBar 替代 Toast
+            // 对齐原项目 ContentTextView.kt Line 242-244: toastOnUi("Button Pressed!")
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('段评功能待实现'),
+                content: Text('Button Pressed!'),
                 duration: Duration(seconds: 1),
               ),
             );
-            debugPrint('Review clicked: count=${column.count}');
             handled = true;
           }
           // 处理图片点击（对应原项目 ContentTextView Line 247-250）
@@ -691,7 +689,7 @@ class _ContentTextViewState extends State<ContentTextView> {
           // 段评点击：显示简单提示（对应原项目 Line 242-245）
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('段评功能待实现'),
+              content: Text('Button Pressed!'),
               duration: Duration(seconds: 1),
             ),
           );

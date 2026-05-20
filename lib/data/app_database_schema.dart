@@ -5,11 +5,14 @@ library;
 
 import 'package:drift/drift.dart';
 
+import 'database_migrations.dart';
+
 part 'app_database_schema.g.dart';
 
 // ==================== 1. Books Table ====================
 
 /// 书籍表 - 存储用户添加的书籍信息
+@TableIndex(name: 'index_books_name_author', columns: {#name, #author}, unique: true)
 class Books extends Table {
   TextColumn get bookUrl => text()(); // 书籍 URL（主键）
   TextColumn get tocUrl => text().withDefault(const Constant(''))(); // 目录 URL
@@ -55,12 +58,6 @@ class Books extends Table {
 
   @override
   Set<Column> get primaryKey => {bookUrl};
-
-  // TODO: 添加索引 - Index 构造函数需要列引用，暂时注释
-  // @override
-  // List<Index> get indexes => [
-  //       Index([name, author], unique: true, name: 'index_books_name_author'),
-  //     ];
 }
 
 // ==================== 2. Book Groups Table ====================
@@ -83,6 +80,7 @@ class BookGroups extends Table {
 // ==================== 3. Book Sources Table ====================
 
 /// 书源表
+@TableIndex(name: 'index_book_sources_bookSourceUrl', columns: {#bookSourceUrl})
 class BookSources extends Table {
   TextColumn get bookSourceUrl => text()(); // 书源 URL（主键）
   TextColumn get bookSourceName => text()(); // 书源名称
@@ -120,12 +118,6 @@ class BookSources extends Table {
 
   @override
   Set<Column> get primaryKey => {bookSourceUrl};
-
-  // TODO: 添加索引 - Index 构造函数需要列引用，暂时注释
-  // @override
-  // List<Index> get indexes => [
-  //       Index([bookSourceUrl], name: 'index_book_sources_bookSourceUrl'),
-  //     ];
 }
 
 // ==================== 3.1. Book Sources Part View ====================
@@ -136,6 +128,8 @@ class BookSources extends Table {
 // ==================== 4. Chapters Table ====================
 
 /// 章节表
+@TableIndex(name: 'index_chapters_bookUrl', columns: {#bookUrl})
+@TableIndex(name: 'index_chapters_bookUrl_index', columns: {#bookUrl, #index}, unique: true)
 class Chapters extends Table {
   TextColumn get url => text()(); // 章节 URL
   TextColumn get title => text()(); // 章节标题
@@ -156,27 +150,12 @@ class Chapters extends Table {
 
   @override
   Set<Column> get primaryKey => {url, bookUrl};
-
-  // TODO: 添加索引和外键 - 暂时注释
-  // @override
-  // List<Index> get indexes => [
-  //       Index([bookUrl], name: 'index_chapters_bookUrl'),
-  //       Index([bookUrl, index], unique: true, name: 'index_chapters_bookUrl_index'),
-  //     ];
-
-  // @override
-  // List<Reference> get foreignKeys => [
-  //       Reference(
-  //         () => Books,
-  //         #bookUrl,
-  //         onDelete: KeyAction.cascade,
-  //       ),
-  //     ];
 }
 
 // ==================== 5. Replace Rules Table ====================
 
 /// 替换规则表
+@TableIndex(name: 'index_replace_rules_id', columns: {#id})
 class ReplaceRules extends Table {
   IntColumn get id => integer()(); // ID（主键）
   TextColumn get name => text().withDefault(const Constant(''))(); // 名称
@@ -198,13 +177,13 @@ class ReplaceRules extends Table {
 
   @override
   Set<Column> get primaryKey => {id};
-
-  // TODO: 添加索引 - Index API 需要修正后再启用
 }
 
 // ==================== 6. Search Books Table ====================
 
 /// 搜索书籍表
+@TableIndex(name: 'index_search_books_bookUrl', columns: {#bookUrl}, unique: true)
+@TableIndex(name: 'index_search_books_origin', columns: {#origin})
 class SearchBooks extends Table {
   TextColumn get bookUrl => text()(); // 书籍 URL（主键）
   TextColumn get origin => text()(); // 来源（外键）
@@ -229,13 +208,12 @@ class SearchBooks extends Table {
 
   @override
   Set<Column> get primaryKey => {bookUrl};
-
-  // TODO: 添加索引和外键 - Index/Reference API 需要修正后再启用
 }
 
 // ==================== 7. Search Keywords Table ====================
 
 /// 搜索关键词表
+@TableIndex(name: 'index_search_keywords_word', columns: {#word}, unique: true)
 class SearchKeywords extends Table {
   TextColumn get word => text()(); // 关键词（主键）
   IntColumn get usage => integer()(); // 使用次数
@@ -243,26 +221,24 @@ class SearchKeywords extends Table {
 
   @override
   Set<Column> get primaryKey => {word};
-
-  // TODO: 添加索引 - Index API 需要修正后再启用
 }
 
 // ==================== 8. Cookies Table ====================
 
 /// Cookie 表
+@TableIndex(name: 'index_cookies_url', columns: {#url}, unique: true)
 class Cookies extends Table {
   TextColumn get url => text()(); // URL（主键）
   TextColumn get cookie => text()(); // Cookie
 
   @override
   Set<Column> get primaryKey => {url};
-
-  // TODO: 添加索引 - Index API 需要修正后再启用
 }
 
 // ==================== 9. RSS Sources Table ====================
 
 /// RSS 源表
+@TableIndex(name: 'index_rss_sources_sourceUrl', columns: {#sourceUrl})
 class RssSources extends Table {
   TextColumn get sourceUrl => text()(); // 源 URL（主键）
   TextColumn get sourceName => text()(); // 源名称
@@ -308,13 +284,12 @@ class RssSources extends Table {
 
   @override
   Set<Column> get primaryKey => {sourceUrl};
-
-  // TODO: 添加索引 - Index API 需要修正后再启用
 }
 
 // ==================== 10. Bookmarks Table ====================
 
 /// 书签表
+@TableIndex(name: 'index_bookmarks_bookName_bookAuthor', columns: {#bookName, #bookAuthor})
 class Bookmarks extends Table {
   IntColumn get time => integer()(); // 时间（主键）
   TextColumn get bookName => text()(); // 书名
@@ -327,8 +302,6 @@ class Bookmarks extends Table {
 
   @override
   Set<Column> get primaryKey => {time};
-
-  // TODO: 添加索引 - Index API 需要修正后再启用
 }
 
 // ==================== 11. RSS Articles Table ====================
@@ -442,6 +415,7 @@ class HttpTTS extends Table {
 // ==================== 17. Caches Table ====================
 
 /// 缓存表
+@TableIndex(name: 'index_caches_key', columns: {#key}, unique: true)
 class Caches extends Table {
   TextColumn get key => text()(); // 键（主键）
   TextColumn? get value => text().nullable()(); // 值
@@ -449,8 +423,6 @@ class Caches extends Table {
 
   @override
   Set<Column> get primaryKey => {key};
-
-  // TODO: 添加索引 - Index API 需要修正后再启用
 }
 
 // ==================== 18. Rule Subs Table ====================
@@ -542,5 +514,16 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 75; // 对应原项目 version 75
+  int get schemaVersion => 76;
+
+  @override
+  MigrationStrategy get migration {
+    return MigrationStrategy(
+      onUpgrade: (Migrator m, int from, int to) async {
+        for (var version = from; version < to; version++) {
+          await DatabaseMigrations.migrate(this, version, version + 1);
+        }
+      },
+    );
+  }
 }

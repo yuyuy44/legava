@@ -7,6 +7,7 @@ library;
 
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/prefer_key.dart';
+import '../../data/app_database.dart';
 
 /// 应用配置管理器（单例）
 class AppConfig {
@@ -552,9 +553,24 @@ class AppConfig {
       prefs.setBool('streamReadAloudAudio', value);
 
   /// TTS 语速（对应原项目 AppConfig.ttsSpeechRate Line 142-143）
+  /// 默认 TTS 语速（对应原项目 AppConfig.defaultSpeechRate）
+  static const int defaultSpeechRate = 5;
+
   /// 范围：0-20，默认 5（对应 1.0x 速度）
-  int get ttsSpeechRate => prefs.getInt('ttsSpeechRate') ?? 5;
-  set ttsSpeechRate(int value) => prefs.setInt('ttsSpeechRate', value);
+  int get ttsSpeechRate =>
+      prefs.getInt(PreferKey.ttsSpeechRate) ?? defaultSpeechRate;
+  set ttsSpeechRate(int value) => prefs.setInt(PreferKey.ttsSpeechRate, value);
+
+  /// 跟随系统语速（对应原项目 AppConfig.ttsFlowSys）
+  bool get ttsFollowSys => prefs.getBool(PreferKey.ttsFollowSys) ?? true;
+  set ttsFollowSys(bool value) => prefs.setBool(PreferKey.ttsFollowSys, value);
+
+  /// 实际播放语速档位（对应原项目 speechRatePlay）
+  int get speechRatePlay => ttsFollowSys ? defaultSpeechRate : ttsSpeechRate;
+
+  /// 漫画 UI 模式（对应原项目 AppConfig.showMangaUi）
+  bool get showMangaUi => prefs.getBool(PreferKey.showMangaUi) ?? true;
+  set showMangaUi(bool value) => prefs.setBool(PreferKey.showMangaUi, value);
 
   /// TTS 定时关闭时间（分钟）（对应原项目 AppConfig.ttsTimer Line 131-132）
   /// 可选值：0, 5, 10, 15, 30, 60, 90, 180
@@ -688,6 +704,21 @@ class AppConfig {
   /// 3 - 按 order 升序（手动排序）
   int get bookshelfSort => prefs.getInt(PreferKey.bookshelfSort) ?? 0;
   set bookshelfSort(int value) => prefs.setInt(PreferKey.bookshelfSort, value);
+
+  /// 按分组获取书籍排序方式（对应原项目 AppConfig.getBookSortByGroupId）
+  Future<int> getBookSortByGroupId(int groupId) async {
+    final group = await appDb.bookGroupDao.getByID(groupId);
+    if (group == null) {
+      return bookshelfSort;
+    }
+    return group.getRealBookSort(bookshelfSort);
+  }
+
+  /// 点击书名打开书籍详情（对应原项目 AppConfig.openBookInfoByClickTitle）
+  bool get openBookInfoByClickTitle =>
+      prefs.getBool(PreferKey.openBookInfoByClickTitle) ?? false;
+  set openBookInfoByClickTitle(bool value) =>
+      prefs.setBool(PreferKey.openBookInfoByClickTitle, value);
 
   /// 书架布局样式（对应原项目 AppConfig.bookshelfLayout Line 167-170）
   ///

@@ -1,0 +1,545 @@
+/// 书架管理界面 - 对应原 Android 项目的 BookshelfManageActivity.kt
+library;
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:file_selector/file_selector.dart' as fs;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legado_flutter/data/entities/book_group.dart';
+import 'package:legado_flutter/data/entities/book_source.dart';
+import 'package:legado_flutter/helpers/book/book_extensions.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/local_config.dart';
+import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart';
+import 'package:legado_flutter/ui/book/group/group_select_dialog.dart';
+import 'package:legado_flutter/ui/book/info/book_info_activity.dart';
+import 'package:legado_flutter/ui/book/manage/book_adapter.dart';
+import 'package:legado_flutter/ui/book/manage/bookshelf_manage_view_model.dart';
+import 'package:legado_flutter/ui/book/manage/source_picker_dialog.dart';
+import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart';
+import 'package:legado_flutter/ui/widget/select_action_bar.dart';
+import 'package:legado_flutter/utils/string_extensions.dart';
+
+/// 书架管理（对应原项目 BookshelfManageActivity）
+class BookshelfManageActivity extends ConsumerStatefulWidget {
+  /// 分组 ID（对应原项目 intent.getLongExtra("groupId", -1)）
+  final int groupId;
+
+  const BookshelfManageActivity({super.key, this.groupId = -1});
+
+  @override
+  ConsumerState<BookshelfManageActivity> createState() =>
+      _BookshelfManageActivityState();
+}
+
+class _BookshelfManageActivityState
+    extends ConsumerState<BookshelfManageActivity> {
+  static const int _groupRequestCode = 22;
+  static const int _addToGroupRequestCode = 34;
+  static const int _itemGroupRequestCode = 12;
+
+  final TextEditingController _searchController = TextEditingController();
+  List<Book> _allBooks = [];
+  List<BookGroup> _groupList = [];
+  int _currentGroupId = -1;
+  String _groupName = '无分组';
+  bool _canDrag = false;
+  Book? _actionBook;
+
+  StreamSubscription<List<Book>>? _booksSubscription;
+  StreamSubscription<List<BookGroup>>? _groupsSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentGroupId = widget.groupId;
+    _searchController.addListener(_onSearchChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initGroupName();
+      _subscribeGroups();
+      _subscribeBooks();
+    });
+  }
+
+  @override
+  void dispose() {
+    _booksSubscription?.cancel();
+    _groupsSubscription?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initGroupName() async {
+    final group = await appDb.bookGroupDao.getByID(_currentGroupId);
+    if (!mounted) return;
+    setState(() {
+      _groupName = group?.groupName ?? '无分组';
+    });
+  }
+
+  void _subscribeGroups() {
+    _groupsSubscription = appDb.bookGroupDao.flowAll().listen(
+      (groups) {
+        if (!mounted) return;
+        setState(() {
+          _groupList = groups;
+        });
+      },
+      onError: (e, st) {
+        AppLog().put('书架管理界面获取分组数据失败\n$e\n$st', error: e);
+      },
+    );
+  }
+
+  void _subscribeBooks() {
+    _booksSubscription?.cancel();
+    _booksSubscription = appDb.bookDao
+        .flowByGroup(_currentGroupId)
+        .listen(
+          (list) async {
+            final bookSort = await AppConfig.instance.getBookSortByGroupId(
+              _currentGroupId,
+            );
+            final sorted = _sortBooks(list, bookSort);
+            if (!mounted) return;
+            setState(() {
+              _allBooks = sorted;
+              _canDrag = bookSort == 3;
+            });
+          },
+          onError: (e, st) {
+            AppLog().put('书架管理界面获取书籍列表失败\n$e\n$st', error: e);
+          },
+        );
+  }
+
+  List<Book> _sortBooks(List<Book> list, int bookSort) {
+    final books = List<Book>.from(list);
+    switch (bookSort) {
+      case 1:
+        books.sort(
+          (a, b) => b.latestChapterTime.compareTo(a.latestChapterTime),
+        );
+        break;
+      case 2:
+        books.sort((a, b) => a.name.cnCompare(b.name));
+        break;
+      case 3:
+        books.sort((a, b) => a.order.compareTo(b.order));
+        break;
+      case 4:
+        books.sort(
+          (a, b) => math
+              .max(b.latestChapterTime, b.durChapterTime)
+              .compareTo(math.max(a.latestChapterTime, a.durChapterTime)),
+        );
+        break;
+      default:
+        books.sort((a, b) => b.durChapterTime.compareTo(a.durChapterTime));
+    }
+    return books;
+  }
+
+  List<Book> get _displayBooks {
+    final key = _searchController.text.trim();
+    if (key.isEmpty) {
+      return _allBooks;
+    }
+    return _allBooks.where((b) => b.contains(key)).toList();
+  }
+
+  BookshelfManageViewModel get _vm =>
+      ref.read(bookshelfManageProvider.notifier);
+
+  List<Book> get _selectedBooks =>
+      ref.watch(bookshelfManageProvider).selectedBooks;
+
+  void _onSearchChanged() => setState(() {});
+
+  @override
+  Widget build(BuildContext context) {
+    final displayBooks = _displayBooks;
+
+    ref.listen<BookshelfManageState>(bookshelfManageProvider, (prev, next) {
+      if (next.isBatchChangingSource &&
+          (prev == null || !prev.isBatchChangingSource)) {
+        if (!mounted) return;
+        showWaitDialog(
+          context,
+          message: next.batchChangeSourceProcess.isEmpty
+              ? '批量换源中...'
+              : next.batchChangeSourceProcess,
+          onCancel: () => _vm.cancelBatchChangeSource(),
+        );
+      } else if (!next.isBatchChangingSource &&
+          prev != null &&
+          prev.isBatchChangingSource) {
+        if (mounted) {
+          hideWaitDialog(context);
+        }
+      } else if (next.isBatchChangingSource &&
+          next.batchChangeSourceProcess != prev?.batchChangeSourceProcess) {
+        if (mounted) {
+          hideWaitDialog(context);
+          showWaitDialog(
+            context,
+            message: next.batchChangeSourceProcess,
+            onCancel: () => _vm.cancelBatchChangeSource(),
+          );
+        }
+      }
+    });
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('筛选 • $_groupName'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(56),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              decoration: const InputDecoration(
+                hintText: '搜索书籍',
+                prefixIcon: Icon(Icons.search),
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.folder),
+            tooltip: '切换分组',
+            onSelected: (value) => _switchGroup(value),
+            itemBuilder: (context) => _groupList
+                .map(
+                  (g) => PopupMenuItem<String>(
+                    value: g.groupId.toString(),
+                    child: Text(g.groupName),
+                  ),
+                )
+                .toList(),
+          ),
+          PopupMenuButton<String>(
+            onSelected: _onAppBarMenuSelected,
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'group_manage', child: Text('分组管理')),
+              CheckedPopupMenuItem(
+                value: 'open_book_info',
+                checked: AppConfig.instance.openBookInfoByClickTitle,
+                child: const Text('点击书名打开详情'),
+              ),
+              const PopupMenuItem(
+                value: 'export_source',
+                child: Text('导出使用的书源'),
+              ),
+            ],
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: _canDrag
+                ? ReorderableListView.builder(
+                    itemCount: displayBooks.length,
+                    onReorder: _onReorder,
+                    itemBuilder: (context, index) =>
+                        _buildBookItem(displayBooks[index], index),
+                  )
+                : ListView.builder(
+                    itemCount: displayBooks.length,
+                    itemBuilder: (context, index) =>
+                        _buildBookItem(displayBooks[index], index),
+                  ),
+          ),
+          SelectActionBar(
+            selectCount: _selectedBooks.length,
+            allCount: displayBooks.length,
+            mainActionText: '移至分组',
+            callback: SelectActionBarCallback(
+              onSelectAll: (selectAll) =>
+                  _vm.setSelectAll(selectAll, displayBooks),
+              onRevertSelection: () => _vm.revertSelection(displayBooks),
+              onClickSelectBarMainAction: () =>
+                  _selectGroup(_groupRequestCode, 0),
+            ),
+            actions: const [
+              PopupMenuItem(value: 'delete', child: Text('删除')),
+              PopupMenuItem(value: 'enable_update', child: Text('允许更新')),
+              PopupMenuItem(value: 'disable_update', child: Text('禁止更新')),
+              PopupMenuItem(value: 'add_to_group', child: Text('添加到分组')),
+              PopupMenuItem(value: 'change_source', child: Text('批量换源')),
+              PopupMenuItem(value: 'clear_cache', child: Text('清除缓存')),
+              PopupMenuItem(value: 'check_interval', child: Text('选择区间')),
+            ],
+            onActionSelected: _onSelectBarMenu,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBookItem(Book book, int index) {
+    final isSelected = _selectedBooks.contains(book);
+    return BookAdapter(
+      key: ValueKey(book.bookUrl),
+      book: book,
+      isSelected: isSelected,
+      groupList: _groupList,
+      onSelected: (_) => _vm.toggleBookSelection(book),
+      onDelete: () => _confirmDeleteBook(book),
+      onSelectGroup: () {
+        _actionBook = book;
+        _selectGroup(_itemGroupRequestCode, book.group);
+      },
+      onOpenBook: () => _openBook(book),
+    );
+  }
+
+  Future<void> _onReorder(int oldIndex, int newIndex) async {
+    if (newIndex > oldIndex) newIndex -= 1;
+    final books = List<Book>.from(_displayBooks);
+    final item = books.removeAt(oldIndex);
+    books.insert(newIndex, item);
+    for (var i = 0; i < books.length; i++) {
+      books[i] = books[i].copyWith(order: i);
+    }
+    await _vm.updateBooks(books);
+  }
+
+  Future<void> _switchGroup(String groupIdStr) async {
+    final groupId = int.tryParse(groupIdStr) ?? 0;
+    final group = _groupList.firstWhere(
+      (g) => g.groupId == groupId,
+      orElse: () => BookGroup(groupId: groupId, groupName: '无分组', order: 0),
+    );
+    setState(() {
+      _currentGroupId = groupId;
+      _groupName = group.groupName;
+    });
+    _subscribeBooks();
+  }
+
+  void _onAppBarMenuSelected(String value) {
+    switch (value) {
+      case 'group_manage':
+        showDialog(context: context, builder: (_) => const GroupManageDialog());
+        break;
+      case 'open_book_info':
+        AppConfig.instance.openBookInfoByClickTitle =
+            !AppConfig.instance.openBookInfoByClickTitle;
+        setState(() {});
+        break;
+      case 'export_source':
+        _exportUsedBookSources();
+        break;
+    }
+  }
+
+  Future<void> _exportUsedBookSources() async {
+    final path = await _vm.saveAllUseBookSourceToFile();
+    if (!mounted) return;
+    if (path == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('导出书源失败')));
+      return;
+    }
+    final location = await fs.getSaveLocation(
+      suggestedName: 'bookSource.json',
+      acceptedTypeGroups: const [
+        fs.XTypeGroup(label: 'json', extensions: ['json']),
+      ],
+    );
+    if (location == null) return;
+    final destFile = File(location.path);
+    await File(path).copy(destFile.path);
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('导出成功: ${destFile.path}')));
+  }
+
+  void _onSelectBarMenu(String action) {
+    final selection = List<Book>.from(_selectedBooks);
+    if (selection.isEmpty) return;
+
+    switch (action) {
+      case 'delete':
+        _confirmDeleteBooks(selection);
+        break;
+      case 'enable_update':
+        _vm.upCanUpdate(selection, true);
+        break;
+      case 'disable_update':
+        _vm.upCanUpdate(selection, false);
+        break;
+      case 'add_to_group':
+        _selectGroup(_addToGroupRequestCode, 0);
+        break;
+      case 'change_source':
+        _showChangeSourceDialog(selection);
+        break;
+      case 'clear_cache':
+        _vm.clearCache(selection);
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('缓存已清除')));
+        }
+        break;
+      case 'check_interval':
+        _vm.checkSelectedInterval(_displayBooks);
+        break;
+    }
+  }
+
+  Future<void> _selectGroup(int requestCode, int groupId) async {
+    final result = await showDialog<int>(
+      context: context,
+      builder: (_) =>
+          GroupSelectDialog(groupId: groupId, requestCode: requestCode),
+    );
+    if (result == null) return;
+    await _upGroup(requestCode, result);
+  }
+
+  Future<void> _upGroup(int requestCode, int groupId) async {
+    switch (requestCode) {
+      case _groupRequestCode:
+        final updated = _selectedBooks
+            .map((book) => book.copyWith(group: groupId))
+            .toList();
+        await _vm.updateBooks(updated);
+        break;
+      case _itemGroupRequestCode:
+        final book = _actionBook;
+        if (book != null) {
+          await _vm.updateBook(book.copyWith(group: groupId));
+        }
+        break;
+      case _addToGroupRequestCode:
+        final updated = _selectedBooks
+            .map((book) => book.copyWith(group: book.group | groupId))
+            .toList();
+        await _vm.updateBooks(updated);
+        break;
+    }
+  }
+
+  void _showChangeSourceDialog(List<Book> books) {
+    showDialog(
+      context: context,
+      builder: (_) => SourcePickerDialog(
+        onSourceSelected: (BookSource source) {
+          _vm.changeSource(books, source);
+        },
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteBooks(List<Book> books) async {
+    var deleteOriginal = LocalConfig.deleteBookOriginal;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('删除'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('确定删除选中的 ${books.length} 本书籍吗？'),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('同时删除本地文件'),
+                value: deleteOriginal,
+                onChanged: (v) {
+                  setDialogState(() => deleteOriginal = v ?? false);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('确定'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    LocalConfig.deleteBookOriginal = deleteOriginal;
+    await _vm.deleteBooks(books, deleteOriginal: deleteOriginal);
+    _vm.setSelectAll(false, _displayBooks);
+  }
+
+  Future<void> _confirmDeleteBook(Book book) async {
+    var deleteOriginal = LocalConfig.deleteBookOriginal;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('删除'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('确定删除《${book.name}》吗？'),
+              if (book.isLocal)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('同时删除本地文件'),
+                  value: deleteOriginal,
+                  onChanged: (v) {
+                    setDialogState(() => deleteOriginal = v ?? false);
+                  },
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('确定'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    if (book.isLocal) {
+      LocalConfig.deleteBookOriginal = deleteOriginal;
+    }
+    await _vm.deleteBook(book, deleteOriginal: deleteOriginal);
+  }
+
+  void _openBook(Book book) {
+    if (AppConfig.instance.openBookInfoByClickTitle) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              BookInfoActivity(name: book.name, author: book.author),
+        ),
+      );
+    } else {
+      _vm.toggleBookSelection(book);
+    }
+  }
+}

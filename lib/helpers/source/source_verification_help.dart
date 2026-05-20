@@ -100,10 +100,7 @@ class SourceVerificationHelp {
   /// 4. 返回验证结果
   ///
   /// **Flutter 实现**：
-  /// - Android 使用 `appCtx.startActivity<VerificationCodeActivity>`
-  /// - Flutter 需要 BuildContext 才能导航，Helper 层无法直接调用
-  /// - **TODO**: 需要在 UI 层实现 `showVerificationCode()` 函数并导出到此文件
-  ///   （例如在 ui/book/source/verification_code_dialog.dart 中实现）
+  /// 通过 [showVerificationCode]（定义于 app_router.dart）弹出验证码对话框
   ///
   /// [sourceKey] 源的键
   /// [url] 验证 URL（图片或网页）

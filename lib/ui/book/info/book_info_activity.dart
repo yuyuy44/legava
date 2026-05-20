@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/ui/book/audio/audio_play_activity.dart';
+import 'package:legado_flutter/ui/book/manga/read_manga_activity.dart';
+import 'package:legado_flutter/ui/book/read/read_activity.dart';
 import 'book_info_view_model.dart';
 import '../changesource/change_book_source_dialog.dart';
 import '../changecover/change_cover_dialog.dart';
@@ -589,21 +593,38 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   }
 
   void _openReader() {
-    // 打开阅读器（对应原项目 Line 576）
+    // 打开阅读器（对应原项目 startReadActivity）
     final book = ref.read(bookInfoProvider).book;
     if (book == null) return;
 
-    // 跳转到阅读器页面
-    // Navigator.push(
-    //   context,
-    //   MaterialPageRoute(
-    //     builder: (context) => ReadActivity(bookUrl: book.bookUrl),
-    //   ),
-    // );
+    final navigator = Navigator.of(context);
 
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('准备打开阅读器: ${book.name}')));
+    if (book.isAudio) {
+      navigator.push(
+        MaterialPageRoute(
+          builder: (_) => AudioPlayActivity(bookUrl: book.bookUrl),
+        ),
+      );
+      return;
+    }
+
+    if (!book.isLocal && book.isImage && AppConfig.instance.showMangaUi) {
+      navigator.push(
+        MaterialPageRoute(
+          builder: (_) => ReadMangaActivity(bookUrl: book.bookUrl),
+        ),
+      );
+      return;
+    }
+
+    navigator.push(
+      MaterialPageRoute(
+        builder: (_) => TextReaderActivity(
+          book: book,
+          initialChapterIndex: book.durChapterIndex,
+        ),
+      ),
+    );
   }
 
   /// 编辑书籍信息（对应原项目 Line 450）
@@ -618,10 +639,6 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         builder: (context) => BookInfoEditActivity(bookUrl: book.bookUrl),
       ),
     );
-
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('编辑功能待实现')));
   }
 
   /// 更换封面（对应原项目 Line 458）

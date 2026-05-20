@@ -125,6 +125,13 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     state = state.copyWith(addBookProgress: progress);
   }
 
+  /// 取消添加书籍任务（对应原项目 addBookJob?.cancel()）
+  void cancelAddBookJob() {
+    addBookJob?.cancel();
+    addBookJob = null;
+    updateAddBookProgress(-1);
+  }
+
   /// 通过 URL 添加书籍（对应原项目 Line 38-100: addBookByUrl）
   ///
   /// [bookUrls] - 书籍 URL 列表（每行一个）
