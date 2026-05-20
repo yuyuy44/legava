@@ -512,12 +512,28 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return await (select(books)).get().then((list) => list.length);
   }
 
+  /// 获取最小排序号（对应原项目 minOrder）
+  ///
+  /// 对应原项目 BookDao.kt Line 127-128:
+  /// @get:Query("select min(`order`) from books")
+  /// val minOrder: Int
+  Future<int> getMinOrder() async {
+    final result = await (selectOnly(
+      books,
+    )..addColumns([books.order.min()])).getSingleOrNull();
+    return result?.read(books.order.min()) ?? 0;
+  }
+
   /// 获取最大排序号（对应原项目 maxOrder）
-  Future<int?> getMaxOrder() async {
+  ///
+  /// 对应原项目 BookDao.kt Line 130-131:
+  /// @get:Query("select max(`order`) from books")
+  /// val maxOrder: Int
+  Future<int> getMaxOrder() async {
     final result = await (selectOnly(
       books,
     )..addColumns([books.order.max()])).getSingleOrNull();
-    return result?.read(books.order.max());
+    return result?.read(books.order.max()) ?? 0;
   }
 
   /// 检查书籍是否存在（对应原项目 has(bookUrl)）
