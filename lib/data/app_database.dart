@@ -65,25 +65,26 @@ Future<void> initDriftDatabase() async {
   AppLog().put('正在初始化 Drift 数据库');
 
   // 获取数据库文件路径
-  // 桌面平台：使用 <exe_dir>/data/db/legado.db（结构化存储）
-  // 移动平台：使用应用支持目录（系统规范）
-  Directory dir;
+  // 所有平台统一使用 <base_dir>/data/db/legado.db（结构化存储）
+  Directory baseDir;
   if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-    // 桌面平台使用可执行文件所在目录下的 data/db 子目录
+    // 桌面平台：使用可执行文件所在目录
     final executablePath = Platform.resolvedExecutable;
-    final exeDir = Directory(p.dirname(executablePath));
-    dir = Directory(p.join(exeDir.path, 'data', 'db'));
-    
-    // 确保目录存在
-    if (!await dir.exists()) {
-      await dir.create(recursive: true);
-    }
+    baseDir = Directory(p.dirname(executablePath));
   } else {
-    // 移动平台使用应用支持目录
-    dir = await getApplicationSupportDirectory();
+    // 移动平台：使用应用支持目录
+    baseDir = await getApplicationSupportDirectory();
   }
-  
-  final dbFile = File(p.join(dir.path, 'legado.db'));
+    
+  // 统一使用 data/db 子目录
+  final dbDir = Directory(p.join(baseDir.path, 'data', 'db'));
+    
+  // 确保目录存在
+  if (!await dbDir.exists()) {
+    await dbDir.create(recursive: true);
+  }
+    
+  final dbFile = File(p.join(dbDir.path, 'legado.db'));
 
   AppLog().put('数据库文件路径: ${dbFile.path}');
 
