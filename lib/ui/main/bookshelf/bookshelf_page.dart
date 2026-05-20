@@ -15,6 +15,8 @@ import 'package:legado_flutter/constants/event_bus.dart'; // postEvent, EventBus
 import 'package:legado_flutter/ui/about/about_activity.dart'; // AboutActivity (for AppLogDialog)
 import 'package:legado_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart'; // GroupManageDialog
+import 'package:legado_flutter/ui/main/main_view_model.dart'; // MainViewModel
+import 'package:file_selector/file_selector.dart' as fs; // 文件选择器
 // TODO: 创建 BookshelfManageActivity
 // import 'package:legado_flutter/ui/book/manage/bookshelf_manage_activity.dart'; // BookshelfManageActivity
 import 'style1/books/base_books_adapter.dart'
@@ -303,14 +305,14 @@ class BookshelfPage extends ConsumerWidget {
     switch (action) {
       case 'update_toc':
         // 对应原项目 Line 98: R.id.menu_update_toc -> activityViewModel.upToc(books)
-        final viewModel = ref.read(bookshelfProvider.notifier);
         final books = ref.read(bookshelfProvider).books;
         if (books.isNotEmpty) {
-          // 调用 MainViewModel 的 upToc 方法
-          // TODO: 需要获取 MainViewModel 实例
+          // 调用 MainViewModel 的 upToc 方法（对应原项目 activityViewModel.upToc）
+          ref.read(mainViewModelProvider.notifier).upToc(books);
+          
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('更新目录功能待完善')));
+          ).showSnackBar(SnackBar(content: Text('已添加 ${books.length} 本书籍到更新队列')));
         } else {
           ScaffoldMessenger.of(
             context,
@@ -754,6 +756,43 @@ void _showImportBookshelfDialog(
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('取消'),
+          ),
+          // 选择文件按钮（对应原项目 Line 254-259: neutralButton(R.string.select_file)）
+          TextButton(
+            onPressed: () async {
+              // 打开文件选择器（对应原项目 importBookshelf.launch）
+              final typeGroup = fs.XTypeGroup(
+                label: '书架文件',
+                extensions: ['txt', 'json'],
+              );
+              
+              final file = await fs.openFile(acceptedTypeGroups: [typeGroup]);
+              if (file == null || !dialogContext.mounted) return;
+              
+              Navigator.of(dialogContext).pop();
+              
+              try {
+                // 读取文件内容
+                final bytes = await file.readAsBytes();
+                final content = String.fromCharCodes(bytes);
+                
+                // 调用 viewModel.importBookshelf（对应原项目 Line 250）
+                await ref
+                    .read(bookshelfProvider.notifier)
+                    .importBookshelf(content, groupId);
+                
+                if (!dialogContext.mounted) return;
+                ScaffoldMessenger.of(
+                  dialogContext,
+                ).showSnackBar(const SnackBar(content: Text('导入成功')));
+              } catch (e) {
+                if (!dialogContext.mounted) return;
+                ScaffoldMessenger.of(
+                  dialogContext,
+                ).showSnackBar(SnackBar(content: Text('导入失败: $e')));
+              }
+            },
+            child: const Text('选择文件'),
           ),
           TextButton(
             onPressed: () async {
