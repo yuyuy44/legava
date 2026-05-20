@@ -17,22 +17,17 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
 
   // ==================== 查询方法 ====================
 
-  /// 获取所有 RSS 收藏（按 starTime 降序）（对应原项目 all）
-  Future<List<rs.RssStar>> getAll() async {
-    // 对应原项目 RssStarDao.kt Line 10-11
-    // select * from rssStars order by starTime desc
+  /// 获取所有 RSS 收藏（按 starTime 降序）（对应原项目 val all）
+  ///
+  /// 对应原项目 RssStarDao.kt Line 11:
+  /// @get:Query("select * from rssStars order by starTime desc")
+  /// val all: List< RssStar >
+  Future<List<rs.RssStar>> get all async {
     final rows = await (select(
       rssStars,
     )..orderBy([(t) => OrderingTerm.desc(t.starTime)])).get();
     return rows.map((row) => _mapToRssStar(row)).toList();
   }
-
-  /// 获取所有 RSS 收藏（getter 版本，对应原项目 val all）
-  ///
-  /// 对应原项目 RssStarDao.kt Line 11:
-  /// @get:Query("select * from rssStars order by starTime desc")
-  /// val all: List<RssStar>
-  Future<List<rs.RssStar>> get all => getAll();
 
   /// 流式获取所有分组（对应原项目 flowGroups）
   Stream<List<String>> flowGroups() {
