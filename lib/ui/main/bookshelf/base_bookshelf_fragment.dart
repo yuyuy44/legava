@@ -87,7 +87,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
     _groupsSubscription?.cancel();
 
     // 监听分组数据流（对应原项目 Line 126-130）
-    _groupsSubscription = appDb.bookGroupDao.watchShow().listen(
+    _groupsSubscription = appDb.bookGroupDao.flowShow().listen(
       (data) {
         upGroup(data); // 调用抽象方法更新 UI
       },
