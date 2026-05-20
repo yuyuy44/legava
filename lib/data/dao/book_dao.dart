@@ -28,15 +28,13 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return row != null ? _mapToBook(row) : null;
   }
 
-  ///对应原项目 BookDao.kt - Line 113 - getAll():List< Book >
-  ///val all: List< Book >
+  ///对应原项目 BookDao.kt - Line 113 - val all:List< Book >
   Future<List<b.Book>> get all async {
     final rows = await select(books).get();
     return rows.map((row) => _mapToBook(row)).toList();
   }
 
-  ///对应原项目 BookDao.kt - Line 104 - getNoGroupSize():Int
-  ///val noGroupSize: Int
+  ///对应原项目 BookDao.kt - Line 104 - val noGroupSize:Int
   Future<int> get noGroupSize async {
     // select count(bookUrl) from books where (SELECT sum(groupId) FROM book_groups)
     final result = await customSelect(
@@ -47,8 +45,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   // TODO: 实现 webBooks getter - 需要位运算支持 (type & 256 = 0)
-  // ///对应原项目 BookDao.kt - 107 - getWebBooks():List<Book>
-  // ///val webBooks: List< Book >
+  // ///对应原项目 BookDao.kt - Line 107 - val webBooks:List< Book >
   // Future<List<b.Book>> get webBooks async {
   //   final rows = await customSelect(
   //     'SELECT * FROM books WHERE (type & 256) = 0',
@@ -58,8 +55,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   // }
 
   // TODO: 实现 hasUpdateBooks getter - 需要位运算支持
-  // ///对应原项目 BookDao.kt - 110 - getHasUpdateBooks():List<Book>
-  // ///val hasUpdateBooks: List< Book >
+  // ///对应原项目 BookDao.kt - Line 110 - val hasUpdateBooks:List< Book >
   // Future<List<b.Book>> get hasUpdateBooks async {
   //   final rows = await customSelect(
   //     'SELECT * FROM books WHERE (type & 256) = 0 AND canUpdate = 1',
@@ -69,8 +65,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   // }
 
   // TODO: 实现 lastReadBook getter - 需要位运算支持
-  // ///对应原项目 BookDao.kt - 119 - getLastReadBook():Book?
-  // ///val lastReadBook: Book?
+  // ///对应原项目 BookDao.kt - Line 119 - val lastReadBook:Book?
   // Future<b.Book?> get lastReadBook async {
   //   final rows = await customSelect(
   //     'SELECT * FROM books WHERE (type & 8) > 0 ORDER BY durChapterTime DESC LIMIT 1',
@@ -80,16 +75,14 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   //   return _mapToBookFromQueryRow(rows.first);
   // }
 
-  ///对应原项目 BookDao.kt - 122 - getAllBookUrls():List<String>
-  ///val allBookUrls: List< String >
+  ///对应原项目 BookDao.kt - Line 122 - val allBookUrls:List< String >
   Future<List<String>> get allBookUrls async {
     // SELECT bookUrl FROM books
     final rows = await (select(books)).get();
     return rows.map((row) => row.bookUrl).toList();
   }
 
-  ///对应原项目 BookDao.kt - 125 - getAllBookCount():Int
-  ///val allBookCount: Int
+  ///对应原项目 BookDao.kt - Line 125 - val allBookCount:Int
   Future<int> get allBookCount async {
     // SELECT COUNT(*) FROM books
     final result = await customSelect(
@@ -391,11 +384,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return result?.data['exists'] == 1;
   }
 
-  /// 获取最小排序值（对应原项目 minOrder）
-  ///
-  /// 对应原项目 BookDao.kt Line 127-128:
-  /// @get:Query("select min(`order`) from books")
-  /// val minOrder: Int
+  ///对应原项目 BookDao.kt - Line 128 - val minOrder:Int
   Future<int> get minOrder async {
     final result = await (selectOnly(
       books,
@@ -403,11 +392,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return result?.read(books.order.min()) ?? 0;
   }
 
-  /// 获取最大排序值（对应原项目 maxOrder）
-  ///
-  /// 对应原项目 BookDao.kt Line 130-131:
-  /// @get:Query("select max(`order`) from books")
-  /// val maxOrder: Int
+  ///对应原项目 BookDao.kt - Line 131 - val maxOrder:Int
   Future<int> get maxOrder async {
     final result = await (selectOnly(
       books,
