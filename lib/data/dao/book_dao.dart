@@ -44,15 +44,16 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return result?.data['COUNT(bookUrl)'] as int? ?? 0;
   }
 
-  // TODO: 实现 webBooks getter - 需要位运算支持 (type & 256 = 0)
-  // ///对应原项目 BookDao.kt - Line 107 - val webBooks:List< Book >
-  // Future<List<b.Book>> get webBooks async {
-  //   final rows = await customSelect(
-  //     'SELECT * FROM books WHERE (type & 256) = 0',
-  //     readsFrom: {books},
-  //   ).get();
-  //   return rows.map((row) => _mapToBookFromQueryRow(row)).toList();
-  // }
+  /// 获取所有在线书籍（非本地书籍）
+  ///对应原项目 BookDao.kt - val webBooks:List< Book >
+  Future<List<b.Book>> get webBooks async {
+    // SELECT * FROM books where type & 256 = 0
+    final rows = await customSelect(
+      'SELECT * FROM books WHERE (type & 256) = 0',
+      readsFrom: {books},
+    ).get();
+    return rows.map((row) => _mapRowToBook(row)).toList();
+  }
 
   // TODO: 实现 hasUpdateBooks getter - 需要位运算支持
   // ///对应原项目 BookDao.kt - Line 110 - val hasUpdateBooks:List< Book >
