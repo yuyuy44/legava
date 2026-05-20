@@ -28,18 +28,76 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return row != null ? _mapToBook(row) : null;
   }
 
-  /// 获取所有书籍列表（按阅读时间倒序）（对应原项目 val all）
-  ///
-  /// 对应原项目 BookDao.kt Line 113:
-  /// @get:Query("select * from books order by durChapterTime desc")
-  /// val all: List< Book >
+  ///对应原项目 BookDao.kt - Line 113 - getAll():List< Book >
+  ///val all: List< Book >
   Future<List<b.Book>> get all async {
-    final rows = await (select(
-      books,
-    )..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)])).get();
+    final rows = await select(books).get();
     return rows.map((row) => _mapToBook(row)).toList();
   }
 
+  ///对应原项目 BookDao.kt - Line 104 - getNoGroupSize():Int
+  ///val noGroupSize: Int
+  Future<int> get noGroupSize async {
+    // select count(bookUrl) from books where (SELECT sum(groupId) FROM book_groups)
+    final result = await customSelect(
+      'SELECT COUNT(bookUrl) FROM books WHERE (SELECT SUM(groupId) FROM book_groups) IS NULL OR (SELECT SUM(groupId) FROM book_groups) = 0',
+      readsFrom: {books},
+    ).getSingleOrNull();
+    return result?.data['COUNT(bookUrl)'] as int? ?? 0;
+  }
+
+  // TODO: 实现 webBooks getter - 需要位运算支持 (type & 256 = 0)
+  // ///对应原项目 BookDao.kt - 107 - getWebBooks():List<Book>
+  // ///val webBooks: List< Book >
+  // Future<List<b.Book>> get webBooks async {
+  //   final rows = await customSelect(
+  //     'SELECT * FROM books WHERE (type & 256) = 0',
+  //     readsFrom: {books},
+  //   ).get();
+  //   return rows.map((row) => _mapToBookFromQueryRow(row)).toList();
+  // }
+
+  // TODO: 实现 hasUpdateBooks getter - 需要位运算支持
+  // ///对应原项目 BookDao.kt - 110 - getHasUpdateBooks():List<Book>
+  // ///val hasUpdateBooks: List< Book >
+  // Future<List<b.Book>> get hasUpdateBooks async {
+  //   final rows = await customSelect(
+  //     'SELECT * FROM books WHERE (type & 256) = 0 AND canUpdate = 1',
+  //     readsFrom: {books},
+  //   ).get();
+  //   return rows.map((row) => _mapToBookFromQueryRow(row)).toList();
+  // }
+
+  // TODO: 实现 lastReadBook getter - 需要位运算支持
+  // ///对应原项目 BookDao.kt - 119 - getLastReadBook():Book?
+  // ///val lastReadBook: Book?
+  // Future<b.Book?> get lastReadBook async {
+  //   final rows = await customSelect(
+  //     'SELECT * FROM books WHERE (type & 8) > 0 ORDER BY durChapterTime DESC LIMIT 1',
+  //     readsFrom: {books},
+  //   ).get();
+  //   if (rows.isEmpty) return null;
+  //   return _mapToBookFromQueryRow(rows.first);
+  // }
+
+  ///对应原项目 BookDao.kt - 122 - getAllBookUrls():List<String>
+  ///val allBookUrls: List< String >
+  Future<List<String>> get allBookUrls async {
+    // SELECT bookUrl FROM books
+    final rows = await (select(books)).get();
+    return rows.map((row) => row.bookUrl).toList();
+  }
+
+  ///对应原项目 BookDao.kt - 125 - getAllBookCount():Int
+  ///val allBookCount: Int
+  Future<int> get allBookCount async {
+    // SELECT COUNT(*) FROM books
+    final result = await customSelect(
+      'SELECT COUNT(*) as count FROM books',
+      readsFrom: {books},
+    ).getSingleOrNull();
+    return result?.data['count'] as int? ?? 0;
+  }
 
   /// 根据 URL 获取书籍（对应原项目 getBook）
   Future<b.Book?> getBook(String bookUrl) async {
