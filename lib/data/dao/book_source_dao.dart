@@ -1054,7 +1054,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 对应原项目 BookSourceDao.kt Line 206-207:
   /// @Query("SELECT ... FROM book_sources WHERE enabled = 1 ORDER BY customOrder ASC")
-  /// val allEnabledPart: List< BookSourcePart >
+  /// val allEnabledPart: List<BookSourcePart>
+  Future<List<BookSourcePart>> get allEnabledPart => getAllEnabledPart();
+
   Future<List<BookSourcePart>> getAllEnabledPart() async {
     // 对应原项目 BookSourceDao.kt Line 206-207
     final query = customSelect(
@@ -1072,7 +1074,11 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
 
   /// 获取有书籍 URL 模式的书源部分信息（对应原项目 hasBookUrlPattern）
   ///
-  /// 对应原项目 BookSourceDao.kt Line 184-192
+  /// 对应原项目 BookSourceDao.kt Line 184-192:
+  /// @get:Query("select bp.* from book_sources b join book_sources_part bp ...")
+  /// val hasBookUrlPattern: List<BookSourcePart>
+  Future<List<BookSourcePart>> get hasBookUrlPattern => getHasBookUrlPattern();
+
   Future<List<BookSourcePart>> getHasBookUrlPattern() async {
     // 对应原项目 BookSourceDao.kt Line 184-192
     final query = customSelect(

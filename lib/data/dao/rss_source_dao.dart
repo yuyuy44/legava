@@ -317,9 +317,11 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
 
   /// 获取最小排序值（对应原项目 minOrder）
   ///
-  /// 对应原项目 RssSourceDao.kt Line 98-99
+  /// 对应原项目 RssSourceDao.kt Line 98-99:
   /// @get:Query("select min(customOrder) from rssSources")
   /// val minOrder: Int
+  Future<int> get minOrder => getMinOrder();
+
   Future<int> getMinOrder() async {
     // 对应原项目 RssSourceDao.kt Line 98-99
     // select min(customOrder) from rssSources
@@ -331,9 +333,11 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
 
   /// 获取最大排序值（对应原项目 maxOrder）
   ///
-  /// 对应原项目 RssSourceDao.kt Line 101-102
+  /// 对应原项目 RssSourceDao.kt Line 101-102:
   /// @get:Query("select max(customOrder) from rssSources")
   /// val maxOrder: Int
+  Future<int> get maxOrder => getMaxOrder();
+
   Future<int> getMaxOrder() async {
     // 对应原项目 RssSourceDao.kt Line 101-102
     // select max(customOrder) from rssSources

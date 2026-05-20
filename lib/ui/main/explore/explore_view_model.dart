@@ -63,7 +63,7 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
       state = state.copyWith(isLoading: true);
 
       // 获取最小 order
-      final minXh = await appDb.bookSourceDao.getMinOrder();
+      final minXh = await appDb.bookSourceDao.minOrder;
 
       if (minXh == null) {
         state = state.copyWith(error: '无法获取最小 order');
