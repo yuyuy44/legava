@@ -47,6 +47,10 @@ AppDatabase? _driftDb;
 /// 如果数据库未初始化，抛出异常
 AppDatabase get driftDb {
   if (_driftDb == null) {
+    // 打印堆栈跟踪以帮助调试
+    print('ERROR: Drift database not initialized!');
+    print('Stack trace:');
+    print(StackTrace.current);
     throw StateError(
       'Drift database not initialized. Call initDriftDatabase() first.',
     );
