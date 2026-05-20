@@ -39,10 +39,9 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
         .map((rows) => rows.map((row) => _mapToHttpTTS(row)).toList());
   }
 
-  /// 获取 HTTP TTS 数量（对应原项目 count）
-  Future<int> getCount() async {
-    // 对应原项目 HttpTTSDao.kt Line 16-17
-    // select count(*) from httpTTS
+  /// 获取 HTTP TTS 数量
+  ///对应原项目 HttpTTSDao.kt - val count:Int
+  Future<int> get count async {
     final result = await customSelect(
       'SELECT COUNT(*) as count FROM httpTts',
       readsFrom: {httpTTS},
