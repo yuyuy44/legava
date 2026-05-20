@@ -39,7 +39,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
 
     try {
       // 从数据库加载阅读记录
-      final records = await appDb.readRecordDao.getAllShow();
+      final records = await appDb.readRecordDao.allShow;
 
       setState(() {
         _records = _sortRecords(records);
@@ -159,7 +159,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: FutureBuilder<int>(
-                  future: appDb.readRecordDao.getAllTime(),
+                  future: appDb.readRecordDao.allTime,
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const CircularProgressIndicator();

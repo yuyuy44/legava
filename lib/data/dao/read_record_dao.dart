@@ -30,13 +30,9 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToReadRecord(row)).toList();
   }
 
-  /// 获取所有阅读记录展示数据（对应原项目 allShow）
-  Future<List<rrs.ReadRecordShow>> getAllShow() async {
-    // 对应原项目 ReadRecordDao.kt Line 13-20
-    // select bookName, sum(readTime) as readTime, max(lastRead) as lastRead
-    // from readRecord
-    // group by bookName
-    // order by bookName collate localized
+  /// 获取所有阅读记录展示数据
+  ///对应原项目 ReadRecordDao.kt - val allShow:List< ReadRecordShow >
+  Future<List<rrs.ReadRecordShow>> get allShow async {
     final result = await customSelect(
       '''
       SELECT bookName, SUM(readTime) as readTime, MAX(lastRead) as lastRead
@@ -56,10 +52,9 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
     }).toList();
   }
 
-  /// 获取总阅读时间（对应原项目 allTime）
-  Future<int> getAllTime() async {
-    // 对应原项目 ReadRecordDao.kt Line 22-23
-    // select sum(readTime) from readRecord
+  /// 获取总阅读时间
+  ///对应原项目 ReadRecordDao.kt - val allTime:Long
+  Future<int> get allTime async {
     final result = await customSelect(
       'SELECT COALESCE(SUM(readTime), 0) as totalTime FROM readRecords',
       readsFrom: {readRecords},
