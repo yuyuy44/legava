@@ -12,6 +12,10 @@ import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
 import 'package:legado_flutter/ui/book/read/read_activity.dart'; // TextReaderActivity
 import 'package:legado_flutter/constants/event_bus.dart'; // postEvent, EventBus
+import 'package:legado_flutter/ui/about/about_activity.dart'; // AboutActivity (for AppLogDialog)
+import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart'; // GroupManageDialog
+// TODO: 创建 BookshelfManageActivity
+// import 'package:legado_flutter/ui/book/manage/bookshelf_manage_activity.dart'; // BookshelfManageActivity
 import 'style1/books/base_books_adapter.dart'
     as books_adapter; // BookItem, BaseBooksAdapterCallback
 import 'style1/books/books_fragment.dart'
@@ -39,11 +43,138 @@ class BookshelfPage extends ConsumerWidget {
               );
             },
           ),
-          // 更多菜单按钮
-          IconButton(
+          // 更多菜单按钮 - 使用 PopupMenuButton 在按钮下方弹出（对应原项目 overflow menu）
+          PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
-            onPressed: () {
-              _showMoreMenu(context, ref);
+            position: PopupMenuPosition.under, // 在按钮下方弹出
+            onSelected: (value) => _handleMenuAction(context, ref, value),
+            itemBuilder: (context) {
+              // 获取主题颜色，确保图标清晰可见
+              final iconColor = Theme.of(context).iconTheme.color;
+              
+              return [
+                // 1. 更新目录（对应原项目 Line 98: R.id.menu_update_toc）
+                PopupMenuItem<String>(
+                  value: 'update_toc',
+                  child: Row(
+                    children: [
+                      Icon(Icons.refresh, size: 20, color: iconColor),
+                      const SizedBox(width: 12),
+                      const Text('更新目录'),
+                    ],
+                  ),
+                ),
+                // 2. 添加本地书籍（对应原项目 Line 101: R.id.menu_add_local）
+                PopupMenuItem<String>(
+                  value: 'add_local',
+                  child: Row(
+                    children: [
+                      Icon(Icons.add, size: 20, color: iconColor),
+                      const SizedBox(width: 12),
+                      const Text('添加本地书籍'),
+                    ],
+                  ),
+                ),
+                // 3. 远程书籍（对应原项目 Line 96: R.id.menu_remote）
+                PopupMenuItem<String>(
+                  value: 'remote_book',
+                  child: Row(
+                    children: [
+                      Icon(Icons.cloud, size: 20, color: iconColor),
+                      const SizedBox(width: 12),
+                      const Text('远程书籍'),
+                    ],
+                  ),
+                ),
+                // 4. 添加URL书籍（对应原项目 Line 102: R.id.menu_add_url）
+                PopupMenuItem<String>(
+                  value: 'add_url',
+                  child: Row(
+                    children: [
+                      Icon(Icons.link, size: 20, color: iconColor),
+                      const SizedBox(width: 12),
+                      const Text('添加URL书籍'),
+                    ],
+                  ),
+                ),
+                // 5. 书架管理（对应原项目 Line 103-105: R.id.menu_bookshelf_manage）
+                PopupMenuItem<String>(
+                  value: 'bookshelf_manage',
+                  child: Row(
+                    children: [
+                      Icon(Icons.manage_accounts, size: 20, color: iconColor),
+                      const SizedBox(width: 12),
+                      const Text('书架管理'),
+                    ],
+                  ),
+                ),
+                // 6. 缓存管理（对应原项目 Line 107-109: R.id.menu_download）
+                PopupMenuItem<String>(
+                  value: 'cache',
+                  child: Row(
+                    children: [
+                      Icon(Icons.download, size: 20, color: iconColor),
+                      const SizedBox(width: 12),
+                      const Text('缓存管理'),
+                    ],
+                  ),
+                ),
+                // 7. 分组管理（对应原项目 Line 100: R.id.menu_group_manage）
+                PopupMenuItem<String>(
+                  value: 'group_manage',
+                  child: Row(
+                    children: [
+                      Icon(Icons.group, size: 20, color: iconColor),
+                      const SizedBox(width: 12),
+                      const Text('分组管理'),
+                    ],
+                  ),
+                ),
+                // 8. 书架布局（对应原项目 Line 99: R.id.menu_bookshelf_layout）
+                PopupMenuItem<String>(
+                  value: 'layout',
+                  child: Row(
+                    children: [
+                      Icon(Icons.view_quilt, size: 20, color: iconColor),
+                      const SizedBox(width: 12),
+                      const Text('书架布局'),
+                    ],
+                  ),
+                ),
+                // 9. 导出书架（对应原项目 Line 111-117: R.id.menu_export_bookshelf）
+                PopupMenuItem<String>(
+                  value: 'export',
+                  child: Row(
+                    children: [
+                      Icon(Icons.upload, size: 20, color: iconColor),
+                      const SizedBox(width: 12),
+                      const Text('导出书架'),
+                    ],
+                  ),
+                ),
+                // 10. 导入书架（对应原项目 Line 119: R.id.menu_import_bookshelf）
+                PopupMenuItem<String>(
+                  value: 'import',
+                  child: Row(
+                    children: [
+                      Icon(Icons.import_export, size: 20, color: iconColor),
+                      const SizedBox(width: 12),
+                      const Text('导入书架'),
+                    ],
+                  ),
+                ),
+                // 11. 日志（对应原项目 Line 120: R.id.menu_log）
+                PopupMenuItem<String>(
+                  value: 'log',
+                  child: Row(
+                    children: [
+                      Icon(Icons.bug_report, size: 20, color: iconColor),
+                      const SizedBox(width: 12),
+                      const Text('日志'),
+                    ],
+                  ),
+                ),
+              ];
             },
           ),
         ],
@@ -162,94 +293,101 @@ class BookshelfPage extends ConsumerWidget {
     );
   }
 
-  /// 显示更多菜单（对应原项目 Line 93-122: onCompatOptionsItemSelected）
-  void _showMoreMenu(BuildContext context, WidgetRef ref) {
-    showModalBottomSheet(
+  /// 处理菜单项点击事件
+  Future<void> _handleMenuAction(
+    BuildContext context,
+    WidgetRef ref,
+    String action,
+  ) async {
+    switch (action) {
+      case 'update_toc':
+        // TODO: 更新目录
+        break;
+      case 'add_local':
+        // 对应原项目 Line 101: R.id.menu_add_local -> startActivity<ImportBookActivity>()
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const ImportBookScreen()));
+        break;
+      case 'remote_book':
+        // TODO: 远程书籍
+        break;
+      case 'add_url':
+        _showAddBookDialog(context, ref);
+        break;
+      case 'bookshelf_manage':
+        // 对应原项目 Line 103-105: R.id.menu_bookshelf_manage -> startActivity<BookshelfManageActivity>()
+        // TODO: 实现 BookshelfManageActivity
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('书架管理功能待实现')));
+        break;
+      case 'cache':
+        // 对应原项目 Line 107-109: R.id.menu_download -> startActivity<CacheActivity>
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const CacheActivity()));
+        break;
+      case 'group_manage':
+        // 对应原项目 Line 100: R.id.menu_group_manage -> showGroupManageDialog()
+        _showGroupManageDialog(context);
+        break;
+      case 'layout':
+        // 对应原项目 Line 99: R.id.menu_bookshelf_layout -> configBookshelf()
+        _showConfigDialog(context, ref);
+        break;
+      case 'export':
+        // 对应原项目 Line 111-117: R.id.menu_export_bookshelf -> viewModel.exportBookshelf(books)
+        final navigator = Navigator.of(context);
+        final messenger = ScaffoldMessenger.of(context);
+
+        navigator.pop();
+
+        final viewModel = ref.read(bookshelfProvider.notifier);
+        final books = ref.read(bookshelfProvider).books;
+
+        if (books.isEmpty) {
+          messenger.showSnackBar(const SnackBar(content: Text('书架为空，无法导出')));
+          return;
+        }
+
+        try {
+          await viewModel.exportBookshelf(books, (filePath) {
+            messenger.showSnackBar(SnackBar(content: Text('导出成功: $filePath')));
+          });
+        } catch (e) {
+          messenger.showSnackBar(SnackBar(content: Text('导出失败: $e')));
+        }
+        break;
+      case 'import':
+        // 对应原项目 Line 119: R.id.menu_import_bookshelf -> importBookshelfAlert(groupId)
+        _showImportBookshelfDialog(context, ref, 0); // groupId = 0 表示默认分组
+        break;
+      case 'log':
+        // 对应原项目 Line 120: R.id.menu_log -> startActivity<AboutActivity>(action = 'log')
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const AboutActivity()));
+        break;
+    }
+  }
+
+  /// 显示分组管理对话框（对应原项目 Line 242-261: importBookshelfAlert）
+  void _showGroupManageDialog(BuildContext context) {
+    showDialog(
       context: context,
-      builder: (context) => ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        children: [
-          ListTile(
-            leading: const Icon(Icons.book),
-            title: const Text('添加本地书籍'),
-            onTap: () {
-              Navigator.pop(context);
-              // 对应原项目 Line 101: R.id.menu_add_local -> startActivity<ImportBookActivity>()
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ImportBookScreen()),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.link),
-            title: const Text('添加URL书籍'),
-            onTap: () {
-              Navigator.pop(context);
-              _showAddBookDialog(context, ref);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.download),
-            title: const Text('缓存管理'),
-            onTap: () {
-              Navigator.pop(context);
-              // 对应原项目 Line 107-109: R.id.menu_download -> startActivity<CacheActivity>
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const CacheActivity()));
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.settings),
-            title: const Text('书架配置'),
-            onTap: () {
-              Navigator.pop(context);
-              // 对应原项目 Line 99: R.id.menu_bookshelf_layout -> configBookshelf()
-              _showConfigDialog(context, ref);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.import_export),
-            title: const Text('导入书架'),
-            onTap: () {
-              Navigator.pop(context);
-              // 对应原项目 Line 119: R.id.menu_import_bookshelf -> importBookshelfAlert(groupId)
-              _showImportBookshelfDialog(context, ref, 0); // groupId = 0 表示默认分组
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.upload),
-            title: const Text('导出书架'),
-            onTap: () async {
-              // 对应原项目 Line 111-117: R.id.menu_export_bookshelf -> viewModel.exportBookshelf(books)
-              final navigator = Navigator.of(context);
-              final messenger = ScaffoldMessenger.of(context);
-
-              navigator.pop();
-
-              final viewModel = ref.read(bookshelfProvider.notifier);
-              final books = ref.read(bookshelfProvider).books;
-
-              if (books.isEmpty) {
-                messenger.showSnackBar(
-                  const SnackBar(content: Text('书架为空，无法导出')),
-                );
-                return;
-              }
-
-              try {
-                await viewModel.exportBookshelf(books, (filePath) {
-                  messenger.showSnackBar(
-                    SnackBar(content: Text('导出成功: $filePath')),
-                  );
-                });
-              } catch (e) {
-                messenger.showSnackBar(SnackBar(content: Text('导出失败: $e')));
-              }
-            },
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('分组管理'),
+          content: const GroupManageDialog(),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('关闭'),
+            ),
+          ],
+        );
+      },
     );
   }
 }
