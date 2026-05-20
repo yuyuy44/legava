@@ -17,6 +17,7 @@ import 'package:legado_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart'; // GroupManageDialog
 import 'package:legado_flutter/ui/main/main_view_model.dart'; // MainViewModel
 import 'package:file_selector/file_selector.dart' as fs; // 文件选择器
+import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart'; // WaitDialog
 // TODO: 创建 BookshelfManageActivity
 // import 'package:legado_flutter/ui/book/manage/bookshelf_manage_activity.dart'; // BookshelfManageActivity
 import 'style1/books/base_books_adapter.dart'
@@ -282,14 +283,43 @@ class BookshelfPage extends ConsumerWidget {
               // 关闭对话框
               Navigator.pop(dialogContext);
 
-              // 调用 ViewModel 的 addBookByUrl 方法
-              final viewModel = ref.read(bookshelfProvider.notifier);
-              await viewModel.addBookByUrl(urls);
+              // 显示等待对话框（对应原项目 Line 156-158: waitDialog.show()）
+              showWaitDialog(
+                context,
+                message: '添加中...',
+                onCancel: () {
+                  // 取消添加任务（对应原项目 setOnCancelListener）
+                  // TODO: 实现取消逻辑
+                  print('用户取消了添加书籍操作');
+                },
+              );
 
-              // 重新加载书籍列表
-              await viewModel.loadBooks();
+              try {
+                // 调用 ViewModel 的 addBookByUrl 方法
+                final viewModel = ref.read(bookshelfProvider.notifier);
+                await viewModel.addBookByUrl(urls);
+
+                // 重新加载书籍列表
+                await viewModel.loadBooks();
+
+                // 隐藏等待对话框
+                if (context.mounted) {
+                  hideWaitDialog(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('添加成功')),
+                  );
+                }
+              } catch (e) {
+                // 隐藏等待对话框并显示错误
+                if (context.mounted) {
+                  hideWaitDialog(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('添加失败: $e')),
+                  );
+                }
+              }
             },
-            child: const Text('添加'),
+            child: const Text('确定'),
           ),
         ],
       ),
@@ -309,10 +339,10 @@ class BookshelfPage extends ConsumerWidget {
         if (books.isNotEmpty) {
           // 调用 MainViewModel 的 upToc 方法（对应原项目 activityViewModel.upToc）
           ref.read(mainViewModelProvider.notifier).upToc(books);
-          
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('已添加 ${books.length} 本书籍到更新队列')));
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('已添加 ${books.length} 本书籍到更新队列')),
+          );
         } else {
           ScaffoldMessenger.of(
             context,
@@ -765,22 +795,22 @@ void _showImportBookshelfDialog(
                 label: '书架文件',
                 extensions: ['txt', 'json'],
               );
-              
+
               final file = await fs.openFile(acceptedTypeGroups: [typeGroup]);
               if (file == null || !dialogContext.mounted) return;
-              
+
               Navigator.of(dialogContext).pop();
-              
+
               try {
                 // 读取文件内容
                 final bytes = await file.readAsBytes();
                 final content = String.fromCharCodes(bytes);
-                
+
                 // 调用 viewModel.importBookshelf（对应原项目 Line 250）
                 await ref
                     .read(bookshelfProvider.notifier)
                     .importBookshelf(content, groupId);
-                
+
                 if (!dialogContext.mounted) return;
                 ScaffoldMessenger.of(
                   dialogContext,
