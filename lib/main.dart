@@ -40,11 +40,17 @@ void main() async {
   await FlutterLocalization.instance.ensureInitialized();
 
   // 初始化video_player_media_kit（必须在其他操作之前）
-  VideoPlayerMediaKit.ensureInitialized(
-    android: true,
-    iOS: true,
-    windows: true,
-  );
+  try {
+    VideoPlayerMediaKit.ensureInitialized(
+      android: true,
+      iOS: true,
+      windows: true,
+    );
+  } catch (e) {
+    // Windows 平台可能需要额外的 native 库配置
+    print('VideoPlayerMediaKit 初始化失败: $e');
+    print('提示：请确保已安装 Microsoft Visual C++ Redistributable');
+  }
 
   // 注意：AppLocalizationsConfig.init() 已移至 _LegadoAppState.initState() 中调用
   // 因为 localization.init() 需要在 StatefulWidget 的上下文中设置 onTranslatedLanguage 回调
