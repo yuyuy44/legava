@@ -115,7 +115,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
                 newAssist.serialNo = assist.serialNo;
                 // appDb.keyboardAssistsDao.delete(keyboardAssist)
                 // appDb.keyboardAssistsDao.insert(newKeyboardAssist)
-                await appDb.keyboardAssistsDao.delete(assist);
+                appDb.keyboardAssistsDao.delete(assist);
                 await appDb.keyboardAssistsDao.insert(newAssist);
               }
 
@@ -133,7 +133,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
   /// 删除按键（对齐原项目 Line 154-160）
   Future<void> _deleteKey(KeyboardAssist assist) async {
     // appDb.keyboardAssistsDao.delete(keyboardAssist)
-    await appDb.keyboardAssistsDao.delete(assist);
+    appDb.keyboardAssistsDao.delete(assist);
     await _loadData();
   }
 

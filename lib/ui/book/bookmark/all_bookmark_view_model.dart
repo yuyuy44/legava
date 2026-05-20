@@ -41,7 +41,7 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final bookmarks = await _bookmarkDao.getAll();
+      final bookmarks = await _bookmarkDao.all;
 
       state = state.copyWith(bookmarks: bookmarks, isLoading: false);
     } catch (e) {
@@ -89,7 +89,7 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
       final filePath = '$directoryPath/$fileName';
 
       // 获取所有书签
-      final bookmarks = await _bookmarkDao.getAll();
+      final bookmarks = await _bookmarkDao.all;
 
       // 转换为 JSON
       final jsonList = bookmarks.map((b) => b.toJson()).toList();
@@ -114,7 +114,7 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
       final filePath = '$directoryPath/$fileName';
 
       // 获取所有书签
-      final bookmarks = await _bookmarkDao.getAll();
+      final bookmarks = await _bookmarkDao.all;
 
       // 按书籍分组
       final buffer = StringBuffer();

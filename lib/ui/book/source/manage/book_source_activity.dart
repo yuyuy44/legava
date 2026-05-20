@@ -475,7 +475,7 @@ class BookSourceManageScreen extends ConsumerWidget {
       }
 
       // 获取完整的书源信息（需要查询数据库）
-      final allSources = await appDb.bookSourceDao.getAll();
+      final allSources = await appDb.bookSourceDao.all;
 
       // 导出为 JSON
       final notifier = ref.read(bookSourceManageProvider.notifier);

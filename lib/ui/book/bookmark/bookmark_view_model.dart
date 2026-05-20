@@ -45,7 +45,7 @@ class BookmarkViewModel extends StateNotifier<BookmarkState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final bookmarkList = await _bookmarkDao.getAll();
+      final bookmarkList = await _bookmarkDao.all;
       state = state.copyWith(bookmarkList: bookmarkList, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载失败: $e');

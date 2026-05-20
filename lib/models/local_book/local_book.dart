@@ -380,7 +380,7 @@ class LocalBookUtils {
 
   /// 获取最小排序值（对应原项目 Line 249: appDb.bookDao.minOrder）
   static Future<int> _getMinOrder() async {
-    final books = await appDb.bookDao.getAll();
+    final books = await appDb.bookDao.all;
     if (books.isEmpty) {
       return 0;
     }

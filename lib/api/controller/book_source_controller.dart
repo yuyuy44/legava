@@ -27,7 +27,7 @@ class BookSourceController {
   ///     }
   /// ```
   static Future<ReturnData> get sources async {
-    final bookSources = await appDb.bookSourceDao.getAll();
+    final bookSources = await appDb.bookSourceDao.all;
     final returnData = ReturnData();
 
     if (bookSources.isEmpty) {
@@ -76,7 +76,7 @@ class BookSourceController {
       return returnData.setErrorMsg('源名称和URL不能为空');
     }
 
-    await appDb.bookSourceDao.insertBookSource(bookSource);
+    await appDb.bookSourceDao.insertBookSource(bookSource: bookSource);
     return returnData.setData('');
   }
 
@@ -116,7 +116,7 @@ class BookSourceController {
     for (final bookSource in bookSources) {
       if (bookSource.bookSourceName.isNotEmpty &&
           bookSource.bookSourceUrl.isNotEmpty) {
-        await appDb.bookSourceDao.insertBookSource(bookSource);
+        await appDb.bookSourceDao.insertBookSource(bookSource: bookSource);
         okSources.add(bookSource);
       }
     }

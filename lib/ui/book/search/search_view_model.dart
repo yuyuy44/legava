@@ -82,7 +82,7 @@ class SearchViewModel extends StateNotifier<SearchState> {
   /// 加载书架数据（对应原项目 Line 64-85）
   Future<void> _loadBookshelf() async {
     try {
-      final books = await _bookDao.getAll();
+      final books = await _bookDao.all;
       final bookshelf = <String>{};
 
       for (final book in books) {

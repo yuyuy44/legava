@@ -71,8 +71,6 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookGroup(row)).toList();
   }
 
-  /// 获取所有分组（方法版本，用于向后兼容）
-  Future<List<bg.BookGroup>> getAll() => all;
 
   /// 流式获取显示的分组列表（对应原项目 show）
   ///

@@ -9,7 +9,7 @@ class ServersViewModel extends StateNotifier<List<Server>> {
   /// 加载服务器列表
   Future<void> loadServers() async {
     try {
-      final servers = await appDb.serverDao.getAll();
+      final servers = await appDb.serverDao.all;
       state = servers;
     } catch (e) {
       // 错误处理由调用方负责

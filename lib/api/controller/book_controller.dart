@@ -36,7 +36,7 @@ class BookController {
   ///
   /// 对应原项目 Line 46-64:
   static Future<ReturnData> get bookshelf async {
-    final books = await appDb.bookDao.getAll();
+    final books = await appDb.bookDao.all;
     final returnData = ReturnData();
 
     if (books.isEmpty) {
@@ -357,7 +357,7 @@ class BookController {
         return returnData.setErrorMsg('格式不对');
       }
 
-      final book = await appDb.bookDao.getBookByNameAndAuthor(
+      final book = await appDb.bookDao.getBookByNameAuthor(
         bookProgress.name,
         bookProgress.author,
       );

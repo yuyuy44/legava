@@ -245,14 +245,14 @@ class SourceHelp {
   static Future<void> adjustSortNumber() async {
     try {
       // 获取排序信息（getter 属性）
-      final maxOrder = await appDb.bookSourceDao.getMaxOrder();
-      final minOrder = await appDb.bookSourceDao.getMinOrder();
+      final maxOrder = await appDb.bookSourceDao.maxOrder;
+      final minOrder = await appDb.bookSourceDao.minOrder;
       final hasDuplicate = await appDb.bookSourceDao.hasDuplicateOrder();
 
       // 检查是否需要调整
       if (maxOrder > 99999 || minOrder < -99999 || hasDuplicate) {
         // 获取所有书源（对应原项目: appDb.bookSourceDao.all）
-        final sources = await appDb.bookSourceDao.getAll();
+        final sources = await appDb.bookSourceDao.all;
 
         // 重新分配排序序号（对应原项目: bookSource.customOrder = index）
         for (var i = 0; i < sources.length; i++) {

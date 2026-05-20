@@ -109,7 +109,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   Future<void> topSource(List<BookSourcePart> sources) async {
     try {
       // 获取当前最小排序号
-      final minOrder = await _bookSourceDao.getMinOrder();
+      final minOrder = await _bookSourceDao.minOrder;
 
       // 为每个书源分配新的排序号（递减）
       for (int i = 0; i < sources.length; i++) {
@@ -132,7 +132,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   Future<void> bottomSource(List<BookSourcePart> sources) async {
     try {
       // 获取当前最大排序号
-      final maxOrder = await _bookSourceDao.getMaxOrder();
+      final maxOrder = await _bookSourceDao.maxOrder;
 
       // 为每个书源分配新的排序号（递增）
       for (int i = 0; i < sources.length; i++) {

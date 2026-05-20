@@ -170,7 +170,7 @@ class ImportBookNotifier extends StateNotifier<ImportBookState> {
   Future<bool> _isOnBookShelf(String filePath) async {
     try {
       final fileName = filePath.split('/').last;
-      final books = await appDb.bookDao.getAll();
+      final books = await appDb.bookDao.all;
       return books.any((book) => book.name == fileName);
     } catch (e) {
       return false;

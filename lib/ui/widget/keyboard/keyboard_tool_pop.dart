@@ -92,7 +92,7 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
 
     try {
       // 从数据库加载 type=0 的辅助按键（对应原项目 Line 108-112）
-      final assists = await appDb.keyboardAssistsDao.flowByType(0);
+      final assists = appDb.keyboardAssistsDao.flowByType(0);
 
       if (!mounted) return;
 

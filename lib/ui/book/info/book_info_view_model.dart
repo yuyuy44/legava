@@ -69,7 +69,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
           author != null &&
           name.isNotEmpty &&
           author.isNotEmpty) {
-        final book = await _bookDao.getBookByNameAndAuthor(name, author);
+        final book = await _bookDao.getBookByNameAuthor(name, author);
         if (book != null) {
           await _loadBook(book);
           return;
@@ -226,7 +226,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 
         // 检查是否有同名书籍在书架上
         if (!state.inBookshelf) {
-          final dbBook = await _bookDao.getBookByNameAndAuthor(
+          final dbBook = await _bookDao.getBookByNameAuthor(
             updatedBook.name,
             updatedBook.author,
           );
@@ -418,15 +418,12 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 
       // 设置排序
       if (book.order == 0) {
-        final minOrder = await _bookDao.getMinOrder();
-        book.order = (minOrder ?? 0) - 1;
+        final minOrder = await _bookDao.minOrder;
+        book.order = minOrder - 1;
       }
 
       // 合并阅读进度
-      final dbBook = await _bookDao.getBookByNameAndAuthor(
-        book.name,
-        book.author,
-      );
+      final dbBook = await _bookDao.getBookByNameAuthor(book.name, book.author);
       if (dbBook != null) {
         book.durChapterIndex = dbBook.durChapterIndex;
         book.durChapterPos = dbBook.durChapterPos;
@@ -473,8 +470,8 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
     if (book == null) return;
 
     try {
-      final minOrder = await _bookDao.getMinOrder();
-      book.order = (minOrder ?? 0) - 1;
+      final minOrder = await _bookDao.minOrder;
+      book.order = minOrder - 1;
       book.durChapterTime = DateTime.now().millisecondsSinceEpoch;
       await _bookDao.updateBook(book: book);
       state = state.copyWith(book: book);
@@ -509,15 +506,12 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
   Future<void> saveBook(Book book) async {
     try {
       if (book.order == 0) {
-        final minOrder = await _bookDao.getMinOrder();
-        book.order = (minOrder! - 1);
+        final minOrder = await _bookDao.minOrder;
+        book.order = minOrder - 1;
       }
 
       // 合并阅读进度
-      final dbBook = await _bookDao.getBookByNameAndAuthor(
-        book.name,
-        book.author,
-      );
+      final dbBook = await _bookDao.getBookByNameAuthor(book.name, book.author);
       if (dbBook != null) {
         book.durChapterIndex = dbBook.durChapterIndex;
         book.durChapterPos = dbBook.durChapterPos;

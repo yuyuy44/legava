@@ -58,7 +58,7 @@ class CacheViewModel extends StateNotifier<CacheState> {
         books = await _bookDao.getBooksByGroup(state.selectedGroupId);
       } else {
         // 加载所有书籍
-        books = await _bookDao.getAll();
+        books = await _bookDao.all;
       }
 
       // 过滤掉本地书籍和音频书籍（只显示在线书籍）

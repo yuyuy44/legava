@@ -64,7 +64,7 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
   /// 加载书架数据（对应原项目 init 中的 flowAll 收集）
   Future<void> _loadBookshelf() async {
     try {
-      final books = await _bookDao.getAll();
+      final books = await _bookDao.all;
 
       // 构建书架标识集合（书名-作者、书名、bookUrl）
       final bookshelf = <String>{};

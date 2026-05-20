@@ -114,7 +114,7 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
   Future<String?> saveAllUseBookSourceToFile() async {
     try {
       // 获取所有有书籍使用的书源
-      final books = await _bookDao.getAll();
+      final books = await _bookDao.all;
       final usedOrigins = books
           .map((b) => b.origin)
           .where((o) => o.isNotEmpty)

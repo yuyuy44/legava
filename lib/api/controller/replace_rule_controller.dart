@@ -27,7 +27,7 @@ class ReplaceRuleController {
   ///     }
   /// ```
   static Future<ReturnData> get allRules async {
-    final rules = await appDb.replaceRuleDao.getAll();
+    final rules = await appDb.replaceRuleDao.all;
     final returnData = ReturnData();
     returnData.setData(rules); // Flutter 直接返回对象列表，由调用方序列化
     return returnData;

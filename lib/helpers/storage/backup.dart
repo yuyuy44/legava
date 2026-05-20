@@ -183,25 +183,25 @@ class Backup {
     await _deleteDirectory(bp);
 
     // Step 4: 导出所有数据为 JSON
-    await _writeListToJson(await appDb.bookDao.getAll(), 'bookshelf.json', bp);
+    await _writeListToJson(await appDb.bookDao.all, 'bookshelf.json', bp);
     onProgress?.call(0.05);
 
     await _writeListToJson(
-      await appDb.bookmarkDao.getAll(),
+      await appDb.bookmarkDao.all,
       'bookmark.json',
       bp,
     );
     onProgress?.call(0.10);
 
     await _writeListToJson(
-      await appDb.bookGroupDao.getAll(),
+      await appDb.bookGroupDao.all,
       'bookGroup.json',
       bp,
     );
     onProgress?.call(0.15);
 
     await _writeListToJson(
-      await appDb.bookSourceDao.getAll(),
+      await appDb.bookSourceDao.all,
       'bookSource.json',
       bp,
     );
@@ -214,52 +214,52 @@ class Backup {
     onProgress?.call(0.30);
 
     await _writeListToJson(
-      await appDb.replaceRuleDao.getAll(),
+      await appDb.replaceRuleDao.all,
       'replaceRule.json',
       bp,
     );
     onProgress?.call(0.35);
 
     await _writeListToJson(
-      await appDb.readRecordDao.getAll(),
+      await appDb.readRecordDao.all,
       'readRecord.json',
       bp,
     );
     onProgress?.call(0.40);
 
     await _writeListToJson(
-      await appDb.searchKeywordDao.getAll(),
+      await appDb.searchKeywordDao.all,
       'searchHistory.json',
       bp,
     );
     onProgress?.call(0.45);
 
     await _writeListToJson(
-      await appDb.ruleSubDao.getAll(),
+      await appDb.ruleSubDao.all,
       'sourceSub.json',
       bp,
     );
     onProgress?.call(0.50);
 
     await _writeListToJson(
-      await appDb.txtTocRuleDao.getAll(),
+      await appDb.txtTocRuleDao.all,
       'txtTocRule.json',
       bp,
     );
     onProgress?.call(0.55);
 
-    await _writeListToJson(await appDb.httpTTSDao.getAll(), 'httpTTS.json', bp);
+    await _writeListToJson(await appDb.httpTTSDao.all, 'httpTTS.json', bp);
     onProgress?.call(0.60);
 
     await _writeListToJson(
-      await appDb.keyboardAssistsDao.getAll(),
+      await appDb.keyboardAssistsDao.all,
       'keyboardAssists.json',
       bp,
     );
     onProgress?.call(0.65);
 
     await _writeListToJson(
-      await appDb.dictRuleDao.getAll(),
+      await appDb.dictRuleDao.all,
       'dictRule.json',
       bp,
     );
@@ -267,7 +267,7 @@ class Backup {
 
     // Step 5: 导出服务器配置（加密）
     await _writeEncryptedJson(
-      await appDb.serverDao.getAll(),
+      await appDb.serverDao.all,
       'servers.json',
       bp,
       aes,

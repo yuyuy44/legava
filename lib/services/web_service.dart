@@ -773,7 +773,7 @@ class WebService {
   /// 获取书架（对应原项目 BookController.bookshelf）
   Future<shelf.Response> _handleGetBookshelf() async {
     try {
-      final books = await appDb.bookDao.getAll();
+      final books = await appDb.bookDao.all;
 
       if (books.isEmpty) {
         return _jsonResponse({'isSuccess': false, 'errorMsg': '还没有添加小说'});
@@ -1314,7 +1314,7 @@ class WebService {
   /// 获取所有书源（对应原项目 BookSourceController.sources）
   Future<shelf.Response> _handleGetBookSources() async {
     try {
-      final bookSources = await appDb.bookSourceDao.getAll();
+      final bookSources = await appDb.bookSourceDao.all;
 
       return _jsonResponse({
         'isSuccess': true,
@@ -1519,7 +1519,7 @@ class WebService {
   /// 获取所有替换规则（对应原项目 ReplaceRuleController.allRules）
   Future<shelf.Response> _handleGetReplaceRules() async {
     try {
-      final replaceRules = await appDb.replaceRuleDao.getAll();
+      final replaceRules = await appDb.replaceRuleDao.all;
 
       return _jsonResponse({
         'isSuccess': true,

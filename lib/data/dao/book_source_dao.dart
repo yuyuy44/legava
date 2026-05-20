@@ -41,8 +41,6 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookSource(row)).toList();
   }
 
-  /// 获取所有书源（方法版本，用于向后兼容）
-  Future<List<bs.BookSource>> getAll() => all;
 
   /// 获取启用的书源（对应原项目 allEnabled）
   Future<List<bs.BookSource>> getAllEnabled() async {

@@ -131,7 +131,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 重新排序
   Future<void> upOrder() async {
     try {
-      final allRules = await appDb.replaceRuleDao.getAll();
+      final allRules = await appDb.replaceRuleDao.all;
 
       for (var i = 0; i < allRules.length; i++) {
         allRules[i].order = i + 1;
@@ -248,7 +248,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   Future<void> loadRules() async {
     try {
       state = state.copyWith(isLoading: true);
-      final rules = await appDb.replaceRuleDao.getAll();
+      final rules = await appDb.replaceRuleDao.all;
       state = state.copyWith(rules: rules, isLoading: false);
     } catch (e) {
       Debug.log(msg: '加载替换规则失败: $e', print: false);

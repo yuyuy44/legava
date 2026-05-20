@@ -43,7 +43,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
     state = state.copyWith(isLoading: true);
 
     try {
-      final allRules = await appDb.txtTocRuleDao.getAll();
+      final allRules = await appDb.txtTocRuleDao.all;
 
       // 根据搜索关键字过滤
       final filteredRules = state.searchKey.isEmpty
@@ -146,7 +146,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   /// 重新排序（对应原项目 upOrder 方法，Line 55-63）
   Future<void> reorder() async {
     try {
-      final rules = await appDb.txtTocRuleDao.getAll();
+      final rules = await appDb.txtTocRuleDao.all;
       for (var i = 0; i < rules.length; i++) {
         final rule = rules[i];
         final updatedRule = rule.copyWith(serialNumber: i + 1);

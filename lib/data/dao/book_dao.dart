@@ -40,8 +40,6 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return rows.map((row) => _mapToBook(row)).toList();
   }
 
-  /// 获取所有书籍列表（方法版本，用于向后兼容）
-  Future<List<b.Book>> getAll() => all;
 
   /// 根据 URL 获取书籍（对应原项目 getBook）
   Future<b.Book?> getBook(String bookUrl) async {

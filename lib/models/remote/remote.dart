@@ -296,7 +296,7 @@ class RemoteNotifier extends StateNotifier<RemoteState> {
       }
 
       // 2. 获取本地书籍列表
-      final localBooks = await appDb.bookDao.getAll();
+      final localBooks = await appDb.bookDao.all;
 
       // 3. 对比本地和远程书籍
       // - 识别远程有但本地没有的书籍（需要下载）

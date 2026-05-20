@@ -31,7 +31,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
   Future<void> loadRules() async {
     try {
       state = state.copyWith(isLoading: true);
-      final rules = await appDb.dictRuleDao.getAll();
+      final rules = await appDb.dictRuleDao.all;
       state = state.copyWith(rules: rules, isLoading: false);
     } catch (e) {
       AppLog().put('加载词典规则失败', error: e);
@@ -82,7 +82,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
   /// 更新排序号（对应原项目 Line 34-42）
   Future<void> upSortNumber() async {
     try {
-      final rules = await appDb.dictRuleDao.getAll();
+      final rules = await appDb.dictRuleDao.all;
       for (int i = 0; i < rules.length; i++) {
         rules[i] = rules[i].copyWith(sortNumber: i + 1);
       }

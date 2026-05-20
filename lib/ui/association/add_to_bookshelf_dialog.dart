@@ -118,7 +118,7 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
 
       // 3.3 在所有启用的书源中使用详情页正则匹配
       if (matchedBook == null) {
-        final sources = await appDb.bookSourceDao.getHasBookUrlPattern();
+        final sources = await appDb.bookSourceDao.hasBookUrlPattern;
         for (final sourcePart in sources) {
           try {
             final bs = await sourcePart.getBookSource();

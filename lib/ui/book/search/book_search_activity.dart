@@ -45,7 +45,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Future<void> _loadSearchHistory() async {
     try {
       // 从数据库加载搜索历史，按使用时间排序（对应原项目 Line 394）
-      final keywords = await appDb.searchKeywordDao.getAll();
+      final keywords = await appDb.searchKeywordDao.all;
 
       if (mounted) {
         setState(() {

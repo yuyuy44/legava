@@ -25,7 +25,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
 
   Future<void> _loadRules() async {
     try {
-      final rules = await appDb.txtTocRuleDao.getAll();
+      final rules = await appDb.txtTocRuleDao.all;
 
       if (!mounted) return;
 

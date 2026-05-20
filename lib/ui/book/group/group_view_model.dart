@@ -41,7 +41,7 @@ class GroupViewModel extends StateNotifier<GroupState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final groupList = await _bookGroupDao.getAll();
+      final groupList = await _bookGroupDao.all;
       // 按 order 排序
       groupList.sort((a, b) => a.order.compareTo(b.order));
 

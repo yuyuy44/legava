@@ -608,7 +608,7 @@ class AppWebDav {
       }
 
       // 遍历本地所有书籍（对应原项目 Line 314）
-      final books = await appDb.bookDao.getAll();
+      final books = await appDb.bookDao.all;
       for (final book in books) {
         final progressFileName = instance._getProgressFileName(
           book.name,

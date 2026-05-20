@@ -58,7 +58,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   Future<void> loadBooks() async {
     state = state.copyWith(isLoading: true);
     try {
-      final books = await appDb.bookDao.getAll();
+      final books = await appDb.bookDao.all;
       state = state.copyWith(books: books, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载书籍失败: $e');

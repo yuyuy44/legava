@@ -953,7 +953,7 @@ class BookHelp {
       }
 
       // 1. 获取所有书籍，收集有效的文件夹名称和 EPUB 文件名
-      final books = await appDb.bookDao.getAll();
+      final books = await appDb.bookDao.all;
       final bookFolderNames = <String>{};
       final epubOriginNames = <String>{};
 
