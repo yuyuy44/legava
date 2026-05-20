@@ -28,7 +28,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 更新替换规则
   Future<void> update(ReplaceRule rule) async {
     try {
-      await appDb.replaceRuleDao.update(rule);
+      await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
       // 重新加载列表
       await loadRules();
     } catch (e) {
@@ -39,9 +39,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 批量更新替换规则
   Future<void> updateBatch(List<ReplaceRule> rules) async {
     try {
-      for (final rule in rules) {
-        await appDb.replaceRuleDao.update(rule);
-      }
+      await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: rules);
       // 重新加载列表
       await loadRules();
     } catch (e) {
@@ -52,7 +50,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 删除替换规则
   Future<void> delete(ReplaceRule rule) async {
     try {
-      await appDb.replaceRuleDao.delete(rule);
+      await appDb.replaceRuleDao.deleteReplaceRule(replaceRule: rule);
       // 重新加载列表
       await loadRules();
     } catch (e) {
@@ -63,9 +61,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 批量删除替换规则
   Future<void> deleteBatch(List<ReplaceRule> rules) async {
     try {
-      for (final rule in rules) {
-        await appDb.replaceRuleDao.delete(rule);
-      }
+      await appDb.replaceRuleDao.deleteReplaceRule(replaceRulesList: rules);
       // 重新加载列表
       await loadRules();
     } catch (e) {
@@ -76,9 +72,9 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 置顶单个规则
   Future<void> toTop(ReplaceRule rule) async {
     try {
-      final minOrder = await appDb.replaceRuleDao.getMinOrder();
+      final minOrder = await appDb.replaceRuleDao.getMinOrder() ?? 0;
       rule.order = minOrder - 1;
-      await appDb.replaceRuleDao.update(rule);
+      await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
       await loadRules();
     } catch (e) {
       Debug.log(msg: '置顶规则失败: $e', print: false);
@@ -88,13 +84,13 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 置顶选中规则
   Future<void> topSelect(List<ReplaceRule> rules) async {
     try {
-      final minOrder = await appDb.replaceRuleDao.getMinOrder();
+      final minOrder = await appDb.replaceRuleDao.getMinOrder() ?? 0;
       var newOrder = minOrder - rules.length;
 
       for (final rule in rules) {
         newOrder++;
         rule.order = newOrder;
-        await appDb.replaceRuleDao.update(rule);
+        await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
       }
 
       await loadRules();
@@ -106,9 +102,9 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 置底单个规则
   Future<void> toBottom(ReplaceRule rule) async {
     try {
-      final maxOrder = await appDb.replaceRuleDao.getMaxOrder();
+      final maxOrder = await appDb.replaceRuleDao.getMaxOrder() ?? 0;
       rule.order = maxOrder + 1;
-      await appDb.replaceRuleDao.update(rule);
+      await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
       await loadRules();
     } catch (e) {
       Debug.log(msg: '置底规则失败: $e', print: false);
@@ -118,12 +114,12 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 置底选中规则
   Future<void> bottomSelect(List<ReplaceRule> rules) async {
     try {
-      var maxOrder = await appDb.replaceRuleDao.getMaxOrder();
+      var maxOrder = await appDb.replaceRuleDao.getMaxOrder() ?? 0;
 
       for (final rule in rules) {
         rule.order = maxOrder;
         maxOrder++;
-        await appDb.replaceRuleDao.update(rule);
+        await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
       }
 
       await loadRules();
@@ -139,7 +135,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
 
       for (var i = 0; i < allRules.length; i++) {
         allRules[i].order = i + 1;
-        await appDb.replaceRuleDao.update(allRules[i]);
+        await appDb.replaceRuleDao.updateReplaceRule(replaceRule: allRules[i]);
       }
 
       await loadRules();
@@ -151,10 +147,12 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 启用选中规则
   Future<void> enableSelection(List<ReplaceRule> rules) async {
     try {
-      for (final rule in rules) {
-        rule.isEnabled = true;
-        await appDb.replaceRuleDao.update(rule);
-      }
+      final updatedRules = rules
+          .map((rule) => rule.copyWith(isEnabled: true))
+          .toList();
+      await appDb.replaceRuleDao.updateReplaceRule(
+        replaceRulesList: updatedRules,
+      );
       await loadRules();
     } catch (e) {
       Debug.log(msg: '启用选中规则失败: $e', print: false);
@@ -164,10 +162,12 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 禁用选中规则
   Future<void> disableSelection(List<ReplaceRule> rules) async {
     try {
-      for (final rule in rules) {
-        rule.isEnabled = false;
-        await appDb.replaceRuleDao.update(rule);
-      }
+      final updatedRules = rules
+          .map((rule) => rule.copyWith(isEnabled: false))
+          .toList();
+      await appDb.replaceRuleDao.updateReplaceRule(
+        replaceRulesList: updatedRules,
+      );
       await loadRules();
     } catch (e) {
       Debug.log(msg: '禁用选中规则失败: $e', print: false);
@@ -184,10 +184,12 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
     try {
       final noGroupRules = await appDb.replaceRuleDao.getNoGroup();
 
-      for (final rule in noGroupRules) {
-        rule.group = group;
-        await appDb.replaceRuleDao.update(rule);
-      }
+      final updatedRules = noGroupRules
+          .map((rule) => rule.copyWith(group: group))
+          .toList();
+      await appDb.replaceRuleDao.updateReplaceRule(
+        replaceRulesList: updatedRules,
+      );
 
       await loadRules();
     } catch (e) {
@@ -200,7 +202,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
     try {
       final rules = await appDb.replaceRuleDao.getByGroup(oldGroup);
 
-      for (final rule in rules) {
+      final updatedRules = rules.map((rule) {
         final groups =
             rule.group?.split(',').where((g) => g.isNotEmpty).toSet() ?? {};
         groups.remove(oldGroup);
@@ -209,10 +211,12 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
           groups.add(newGroup);
         }
 
-        rule.group = groups.join(',');
-        await appDb.replaceRuleDao.update(rule);
-      }
+        return rule.copyWith(group: groups.join(','));
+      }).toList();
 
+      await appDb.replaceRuleDao.updateReplaceRule(
+        replaceRulesList: updatedRules,
+      );
       await loadRules();
     } catch (e) {
       Debug.log(msg: '更新分组失败: $e', print: false);
@@ -224,14 +228,16 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
     try {
       final rules = await appDb.replaceRuleDao.getByGroup(group);
 
-      for (final rule in rules) {
+      final updatedRules = rules.map((rule) {
         final groups =
             rule.group?.split(',').where((g) => g.isNotEmpty).toSet() ?? {};
         groups.remove(group);
-        rule.group = groups.join(',');
-        await appDb.replaceRuleDao.update(rule);
-      }
+        return rule.copyWith(group: groups.join(','));
+      }).toList();
 
+      await appDb.replaceRuleDao.updateReplaceRule(
+        replaceRulesList: updatedRules,
+      );
       await loadRules();
     } catch (e) {
       Debug.log(msg: '删除分组失败: $e', print: false);
@@ -254,7 +260,7 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   Future<void> searchRules(String keyword) async {
     try {
       state = state.copyWith(isLoading: true);
-      final rules = await appDb.replaceRuleDao.search('%$keyword%');
+      final rules = await appDb.replaceRuleDao.flowSearch(keyword).first;
       state = state.copyWith(rules: rules, isLoading: false);
     } catch (e) {
       Debug.log(msg: '搜索替换规则失败: $e', print: false);
