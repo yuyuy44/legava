@@ -312,11 +312,15 @@ class DefaultData {
   /// 对应原项目: DefaultData.importDefaultRssSources() L123-126
   static Future<void> importDefaultRssSources() async {
     try {
+      print('  - 开始删除默认 RSS 源...');
       // 删除默认数据
       await appDb.rssSourceDao.deleteDefault();
+      print('  - 删除完成，开始加载 JSON...');
 
       // 插入新数据
       final data = await rssSources;
+      print('  - JSON 加载完成，共 ${data.length} 条，开始插入数据库...');
+      
       for (final item in data) {
         await appDb.rssSourceDao.insertRssSource(rssSource: item);
       }
@@ -324,6 +328,7 @@ class DefaultData {
       print('已导入 ${data.length} 条默认 RSS 源');
     } catch (e) {
       print('导入默认 RSS 源失败: $e');
+      rethrow; // 重新抛出异常以便调试
     }
   }
 
