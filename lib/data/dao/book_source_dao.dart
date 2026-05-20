@@ -108,46 +108,6 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
-  /// 搜索书源（响应式）（对应原项目 flowSearch）
-  ///
-  /// 对应原项目 BookSourceDao.kt Line 27-35:
-  /// @Query("""select bp.*
-  /// from book_sources b join book_sources_part bp on b.bookSourceUrl = bp.bookSourceUrl 
-  /// where b.bookSourceName like '%' || :searchKey || '%'
-  /// or b.bookSourceGroup like '%' || :searchKey || '%'
-  /// or b.bookSourceUrl like '%' || :searchKey || '%'
-  /// or b.bookSourceComment like '%' || :searchKey || '%' 
-  /// order by b.customOrder asc""")
-  /// fun flowSearch(searchKey: String): Flow<List<BookSourcePart>>
-  Stream<List<BookSourcePart>> watchSearch(String searchKey) {
-    // 使用 customSelect 实现模糊搜索（需要 JOIN book_sources 和 book_sources_part）
-    final query = customSelect(
-      'SELECT bp.bookSourceUrl, bp.bookSourceName, bp.bookSourceGroup, bp.customOrder, '
-      'bp.enabled, bp.enabledExplore, '
-      'CASE WHEN b.loginUrl IS NOT NULL AND TRIM(b.loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'b.lastUpdateTime, b.respondTime, b.weight, '
-      'CASE WHEN b.exploreUrl IS NOT NULL AND TRIM(b.exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources b '
-      'INNER JOIN book_sources_part bp ON b.bookSourceUrl = bp.bookSourceUrl '
-      'WHERE b.bookSourceName LIKE ? '
-      'OR b.bookSourceGroup LIKE ? '
-      'OR b.bookSourceUrl LIKE ? '
-      'OR b.bookSourceComment LIKE ? '
-      'ORDER BY b.customOrder ASC',
-      variables: [
-        Variable.withString('%$searchKey%'),
-        Variable.withString('%$searchKey%'),
-        Variable.withString('%$searchKey%'),
-        Variable.withString('%$searchKey%'),
-      ],
-      readsFrom: {bookSources},
-    );
-
-    return query.watch().map((rows) {
-      return rows.map((row) => _mapToBookSourcePart(row)).toList();
-    });
-  }
-
   /// 检查书源是否存在（对应原项目 has）
   Future<bool> has(String key) async {
     // 对应原项目 BookSourceDao.kt Line 255-256
@@ -732,11 +692,13 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Stream<List<BookSourcePart>> flowSearch(String searchKey) {
     // 对应原项目 BookSourceDao.kt Line 26-35
     final query = customSelect(
-      'SELECT b.bookSourceUrl, b.bookSourceName, b.bookSourceGroup, b.customOrder, b.enabled, b.enabledExplore, '
+      'SELECT bp.bookSourceUrl, bp.bookSourceName, bp.bookSourceGroup, bp.customOrder, '
+      'bp.enabled, bp.enabledExplore, '
       'CASE WHEN b.loginUrl IS NOT NULL AND TRIM(b.loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
       'b.lastUpdateTime, b.respondTime, b.weight, '
       'CASE WHEN b.exploreUrl IS NOT NULL AND TRIM(b.exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
       'FROM book_sources b '
+      'INNER JOIN book_sources_part bp ON b.bookSourceUrl = bp.bookSourceUrl '
       'WHERE b.bookSourceName LIKE ? OR b.bookSourceGroup LIKE ? OR b.bookSourceUrl LIKE ? OR b.bookSourceComment LIKE ? '
       'ORDER BY b.customOrder ASC',
       variables: [
