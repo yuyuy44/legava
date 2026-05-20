@@ -69,10 +69,8 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
 
   /// 流式获取显示的分组列表（对应原项目 show）
   ///
-  /// Getter 提供简洁的语法糖（调用时不需要括号）
-  /// 适配 Flutter 的异步特性（Stream vs LiveData）
-  Stream<List<bg.BookGroup>> get watchShow => flowShow();
-
+  /// 这是一个复杂的查询，涉及多个条件判断和子查询
+  /// 对应原项目 BookGroupDao.kt Line 26-56: `val show: LiveData<List<BookGroup>>`
   Stream<List<bg.BookGroup>> flowShow() {
     // 由于查询非常复杂，使用 customSelect 实现
     return customSelect(

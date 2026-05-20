@@ -1055,9 +1055,6 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 对应原项目 BookSourceDao.kt Line 206-207:
   /// @Query("SELECT ... FROM book_sources WHERE enabled = 1 ORDER BY customOrder ASC")
   /// val allEnabledPart: List< BookSourcePart >
-  Future<List<BookSourcePart>> get allEnabledPart => getAllEnabledPart();
-
-  /// 获取所有启用书源的部分信息（内部方法）
   Future<List<BookSourcePart>> getAllEnabledPart() async {
     // 对应原项目 BookSourceDao.kt Line 206-207
     final query = customSelect(
@@ -1075,10 +1072,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
 
   /// 获取有书籍 URL 模式的书源部分信息（对应原项目 hasBookUrlPattern）
   ///
-  /// Getter 提供简洁的语法糖（调用时不需要括号）
-  /// 适配 Flutter 的异步特性（Future vs 同步 List）
-  Future<List<BookSourcePart>> get hasBookUrlPattern => getHasBookUrlPattern();
-
+  /// 对应原项目 BookSourceDao.kt Line 184-192
   Future<List<BookSourcePart>> getHasBookUrlPattern() async {
     // 对应原项目 BookSourceDao.kt Line 184-192
     final query = customSelect(
