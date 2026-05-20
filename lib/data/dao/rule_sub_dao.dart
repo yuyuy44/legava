@@ -39,10 +39,9 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
         .map((rows) => rows.map((row) => _mapToRuleSub(row)).toList());
   }
 
-  /// 获取最大排序号（对应原项目 maxOrder）
-  Future<int> getMaxOrder() async {
-    // 对应原项目 RuleSubDao.kt Line 16-17
-    // select customOrder from ruleSubs order by customOrder limit 0,1
+  /// 获取最大排序号
+  ///对应原项目 RuleSubDao.kt - val maxOrder:Int
+  Future<int> get maxOrder async {
     final result = await customSelect(
       'SELECT customOrder FROM ruleSubs ORDER BY customOrder LIMIT 1',
       readsFrom: {ruleSubs},
@@ -58,12 +57,6 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
     }
     return 0;
   }
-
-  /// 获取最大排序号（getter 版本，对应原项目 maxOrder）
-  ///
-  /// 对应原项目 RuleSubDao.kt Line 17:
-  /// val maxOrder: Int
-  Future<int> get maxOrder => getMaxOrder();
 
   /// 根据 URL 查找规则订阅（对应原项目 findByUrl）
   Future<rs.RuleSub?> findByUrl(String url) async {
