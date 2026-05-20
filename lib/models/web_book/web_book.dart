@@ -101,7 +101,7 @@ class WebBookNotifier extends StateNotifier<WebBookState> {
 
     try {
       // 获取所有启用的书源（对应原项目 Line 103）
-      final enabledSources = await _sourceDao.getAllEnabledPart();
+      final enabledSources = await _sourceDao.allEnabled;
 
       if (enabledSources.isEmpty) {
         state = state.copyWith(isSearching: false, error: '没有启用的书源');

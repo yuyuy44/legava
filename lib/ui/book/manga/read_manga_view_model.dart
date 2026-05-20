@@ -220,7 +220,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
       print('开始自动换源: $name - $author');
 
       // 1. 获取所有启用的书源（对应原项目 Line 163）
-      final sources = await appDb.bookSourceDao.getAllTextEnabledPart();
+      final sources = await appDb.bookSourceDao.allTextEnabledPart;
       if (sources.isEmpty) {
         throw Exception('没有启用的书源');
       }

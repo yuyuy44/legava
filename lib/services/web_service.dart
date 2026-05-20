@@ -672,7 +672,7 @@ class WebService {
           };
 
           // 获取所有启用的书源（对应原项目 Line 63-65）
-          final enabledSources = await appDb.bookSourceDao.getAllEnabled();
+          final enabledSources = await appDb.bookSourceDao.allEnabled;
           final sourceParts = enabledSources
               .map(
                 (source) => BookSourcePart(

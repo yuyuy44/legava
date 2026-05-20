@@ -88,7 +88,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
 
     try {
       // 1. 获取所有启用的书源（排除当前书源）
-      final allSources = await bookSourceDao.getAllEnabled();
+      final allSources = await bookSourceDao.allEnabled;
       final otherSources = allSources
           .where((s) => s.bookSourceUrl != book.origin)
           .toList();

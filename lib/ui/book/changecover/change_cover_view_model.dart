@@ -85,7 +85,7 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
       state = state.copyWith(searchBooks: newResults);
 
       // 获取所有启用的书源
-      final sources = await _bookSourceDao.getAllEnabled();
+      final sources = await _bookSourceDao.allEnabled;
 
       if (sources.isEmpty) {
         state = state.copyWith(isSearching: false, error: '没有可用的书源');

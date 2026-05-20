@@ -49,10 +49,10 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
 
       if (searchKey == null || searchKey.isEmpty) {
         // 加载所有启用的书源
-        sources = await appDb.bookSourceDao.getAllEnabled();
+        sources = await appDb.bookSourceDao.allEnabled;
       } else {
-        // 使用 getAllEnabled，然后手动过滤
-        final allSources = await appDb.bookSourceDao.getAllEnabled();
+        // 使用 allEnabled，然后手动过滤
+        final allSources = await appDb.bookSourceDao.allEnabled;
         sources = allSources.where((source) {
           return source.bookSourceName.contains(searchKey) ||
               source.bookSourceUrl.contains(searchKey);

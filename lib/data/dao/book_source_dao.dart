@@ -41,11 +41,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookSource(row)).toList();
   }
 
-
-  /// 获取启用的书源（对应原项目 allEnabled）
-  Future<List<bs.BookSource>> getAllEnabled() async {
-    // 对应原项目 BookSourceDao.kt Line 203-204
-    // select * from book_sources where enabled = 1 order by customOrder
+  /// 获取所有启用的书源
+  ///对应原项目 BookSourceDao.kt - val allEnabled:List< BookSource >
+  Future<List<bs.BookSource>> get allEnabled async {
     final rows =
         await (select(bookSources)
               ..where((t) => t.enabled.equals(1))
@@ -54,10 +52,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookSource(row)).toList();
   }
 
-  /// 获取禁用的书源（对应原项目 allDisabled）
-  Future<List<bs.BookSource>> getAllDisabled() async {
-    // 对应原项目 BookSourceDao.kt Line 209-210
-    // select * from book_sources where enabled = 0 order by customOrder
+  /// 获取所有禁用的书源
+  ///对应原项目 BookSourceDao.kt - val allDisabled:List< BookSource >
+  Future<List<bs.BookSource>> get allDisabled async {
     final rows =
         await (select(bookSources)
               ..where((t) => t.enabled.equals(0))
@@ -543,10 +540,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     return row != null ? _mapToBookSource(row) : null;
   }
 
-  /// 获取未分组的书源（对应原项目 noGroup）
-  Future<List<bs.BookSource>> getNoGroup() async {
-    // 对应原项目 BookSourceDao.kt Line 194-195
-    // select * from book_sources where bookSourceGroup is null or bookSourceGroup = ''
+  /// 获取未分组的书源
+  ///对应原项目 BookSourceDao.kt - val noGroup:List< BookSource >
+  Future<List<bs.BookSource>> get noGroup async {
     final rows =
         await (select(bookSources)..where(
               (t) => t.bookSourceGroup.isNull() | t.bookSourceGroup.equals(''),
@@ -555,11 +551,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookSource(row)).toList();
   }
 
-  /// 获取所有未分组书源（对应原项目 allNoGroup）
-  Future<List<bs.BookSource>> getAllNoGroup() async {
-    // 对应原项目 BookSourceDao.kt Line 212-216
-    // select * from book_sources
-    // where bookSourceGroup is null or bookSourceGroup = '' or bookSourceGroup like '%未分组%'
+  /// 获取所有未分组书源
+  ///对应原项目 BookSourceDao.kt - val allNoGroup:List< BookSource >
+  Future<List<bs.BookSource>> get allNoGroup async {
     final rows =
         await (select(bookSources)..where(
               (t) =>
@@ -571,10 +565,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookSource(row)).toList();
   }
 
-  /// 获取所有启用发现的书源（对应原项目 allEnabledExplore）
-  Future<List<bs.BookSource>> getAllEnabledExplore() async {
-    // 对应原项目 BookSourceDao.kt Line 218-219
-    // select * from book_sources where enabledExplore = 1 order by customOrder
+  /// 获取所有启用发现的书源
+  ///对应原项目 BookSourceDao.kt - val allEnabledExplore:List< BookSource >
+  Future<List<bs.BookSource>> get allEnabledExplore async {
     final rows =
         await (select(bookSources)
               ..where((t) => t.enabledExplore.equals(1))
@@ -583,10 +576,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookSource(row)).toList();
   }
 
-  /// 获取所有禁用发现的书源（对应原项目 allDisabledExplore）
-  Future<List<bs.BookSource>> getAllDisabledExplore() async {
-    // 对应原项目 BookSourceDao.kt Line 221-222
-    // select * from book_sources where enabledExplore = 0 order by customOrder
+  /// 获取所有禁用发现的书源
+  ///对应原项目 BookSourceDao.kt - val allDisabledExplore:List< BookSource >
+  Future<List<bs.BookSource>> get allDisabledExplore async {
     final rows =
         await (select(bookSources)
               ..where((t) => t.enabledExplore.equals(0))
@@ -595,10 +587,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookSource(row)).toList();
   }
 
-  /// 获取所有需要登录的书源（对应原项目 allLogin）
-  Future<List<bs.BookSource>> getAllLogin() async {
-    // 对应原项目 BookSourceDao.kt Line 224-225
-    // select * from book_sources where loginUrl is not null and loginUrl != ''
+  /// 获取所有需要登录的书源
+  ///对应原项目 BookSourceDao.kt - val allLogin:List< BookSource >
+  Future<List<bs.BookSource>> get allLogin async {
     final rows = await (select(
       bookSources,
     )..where((t) => t.loginUrl.isNotNull() & t.loginUrl.isNotValue(''))).get();
@@ -1044,9 +1035,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookSourcePart(row)).toList();
   }
 
-  /// 获取所有书源部分信息（对应原项目 allPart）
-  Future<List<BookSourcePart>> getAllPart() async {
-    // 对应原项目 BookSourceDao.kt Line 200-201
+  /// 获取所有书源部分信息
+  ///对应原项目 BookSourceDao.kt - val allPart:List< BookSourcePart >
+  Future<List<BookSourcePart>> get allPart async {
     final query = customSelect(
       'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
       'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
@@ -1100,9 +1091,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookSourcePart(row)).toList();
   }
 
-  /// 获取所有文本类型启用书源的部分信息（对应原项目 allTextEnabledPart）
-  Future<List<BookSourcePart>> getAllTextEnabledPart() async {
-    // 对应原项目 BookSourceDao.kt Line 227-232
+  /// 获取所有文本类型启用书源的部分信息
+  ///对应原项目 BookSourceDao.kt - val allTextEnabledPart:List< BookSourcePart >
+  Future<List<BookSourcePart>> get allTextEnabledPart async {
     final query = customSelect(
       'SELECT b.bookSourceUrl, b.bookSourceName, b.bookSourceGroup, b.customOrder, b.enabled, b.enabledExplore, '
       'CASE WHEN b.loginUrl IS NOT NULL AND TRIM(b.loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
@@ -1118,17 +1109,15 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookSourcePart(row)).toList();
   }
 
-  /// 获取所有未处理的分组列表（对应原项目 allGroupsUnProcessed）
-  Future<List<String>> getAllGroupsUnProcessed() async {
-    // 对应原项目 BookSourceDao.kt Line 234-238
-    // 复用内部方法
+  /// 获取所有未处理的分组列表
+  ///对应原项目 BookSourceDao.kt - val allGroupsUnProcessed:List< String >
+  Future<List<String>> get allGroupsUnProcessed async {
     return await _getAllGroupsUnProcessed();
   }
 
-  /// 获取所有启用未处理的分组列表（对应原项目 allEnabledGroupsUnProcessed）
-  Future<List<String>> getAllEnabledGroupsUnProcessed() async {
-    // 对应原项目 BookSourceDao.kt Line 240-244
-    // 复用内部方法
+  /// 获取所有启用未处理的分组列表
+  ///对应原项目 BookSourceDao.kt - val allEnabledGroupsUnProcessed:List< String >
+  Future<List<String>> get allEnabledGroupsUnProcessed async {
     return await _getEnabledGroupsUnProcessed();
   }
 

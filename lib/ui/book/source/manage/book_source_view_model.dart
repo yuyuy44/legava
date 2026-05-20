@@ -80,7 +80,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
     try {
       // 根据搜索关键字查询（对应原项目 upBookSource Line 293-318）
       final sources = state.searchKey.isEmpty
-          ? await _bookSourceDao.getAllPart()
+          ? await _bookSourceDao.allPart
           : await _bookSourceDao.flowSearch(state.searchKey).first;
 
       if (!mounted) return;
@@ -341,7 +341,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   Future<void> addGroup(String groupName) async {
     try {
       // 获取所有书源
-      final allSources = await _bookSourceDao.getAllPart();
+      final allSources = await _bookSourceDao.allPart;
 
       // 为每个书源添加新分组
       for (final source in allSources) {
@@ -374,7 +374,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   Future<void> delGroup(String groupName) async {
     try {
       // 获取所有书源
-      final allSources = await _bookSourceDao.getAllPart();
+      final allSources = await _bookSourceDao.allPart;
 
       // 从每个书源中移除该分组
       for (final source in allSources) {
@@ -407,7 +407,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
 
     try {
       // 获取所有书源
-      final allSources = await _bookSourceDao.getAllPart();
+      final allSources = await _bookSourceDao.allPart;
 
       // 替换每个书源中的旧分组名为新分组名
       for (final source in allSources) {

@@ -51,7 +51,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
 
     try {
       // 获取所有启用的书源
-      final bookSources = await appDb.bookSourceDao.getAllEnabled();
+      final bookSources = await appDb.bookSourceDao.allEnabled;
 
       if (bookSources.isEmpty) {
         setState(() {
