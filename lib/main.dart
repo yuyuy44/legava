@@ -57,9 +57,6 @@ void main() async {
   // 初始化书源校验配置（从缓存加载）
   await CheckSource.init();
 
-  // 初始化书籍封面管理（从缓存加载）
-  await BookCover.init();
-
   // 初始化图片提供者（缓存管理）
   ImageProviderManager.init();
 
@@ -69,6 +66,9 @@ void main() async {
   // 初始化 Drift 数据库
   await initDriftDatabase();
   AppLog().put('Drift 数据库初始化完成');
+
+  // 初始化书籍封面管理（从缓存加载 - 需要数据库）
+  await BookCover.init();
 
   // 启动时清理临时目录（异步执行，不阻塞启动）
   _cleanupTempDirsOnStartup();
