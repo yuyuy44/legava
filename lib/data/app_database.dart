@@ -61,12 +61,6 @@ AppDatabase get driftDb {
 /// 初始化 Drift 数据库
 ///
 /// 对应原项目 AppDatabase.kt Line 60-67:
-/// Room.databaseBuilder(appCtx, AppDatabase::class.java, AppDatabase.DATABASE_NAME)
-///     .fallbackToDestructiveMigrationFrom(false, 1, 2, 3, 4, 5, 6, 7, 8, 9)
-///     .addMigrations(*DatabaseMigrations.migrations)
-///     .allowMainThreadQueries()
-///     .addCallback(AppDatabase.dbCallback)
-///     .build()
 Future<void> initDriftDatabase() async {
   AppLog().put('正在初始化 Drift 数据库');
 

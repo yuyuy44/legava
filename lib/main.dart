@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/local_config.dart'; // 本地配置
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/helpers/crash_handler.dart';
@@ -50,6 +51,9 @@ void main() async {
 
   // 对应原项目 App.kt Line 82-84: LogUtils.init() + LogUtils.d("App", "onCreate")
   AppLog().put('应用启动');
+
+  // 初始化本地配置（必须在最前面，确保 SharedPreferences 可用）
+  await LocalConfig.init();
 
   // 初始化崩溃处理器（必须在最前面，确保能捕获所有异常）
   CrashHandler().init();

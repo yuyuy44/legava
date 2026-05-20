@@ -37,11 +37,13 @@ class LegadoAudioHandler extends BaseAudioHandler {
       config: AudioServiceConfig(
         androidNotificationChannelId: 'io.legado.app.channel.audio',
         androidNotificationChannelName: '阅读朗读',
-        androidNotificationOngoing: true,
+        // 修复断言失败：androidNotificationOngoing 和 androidStopForegroundOnPause 不能同时为 true/false
+        // androidNotificationOngoing: true 要求通知始终存在，但会导致与 androidStopForegroundOnPause 冲突
+        androidNotificationOngoing: false, // 改为 false，允许用户清除通知
         androidShowNotificationBadge: true,
         androidNotificationIcon: 'mipmap/ic_launcher',
         // iOS 配置
-        androidStopForegroundOnPause: false,
+        androidStopForegroundOnPause: false, // 暂停时保持前台服务
       ),
     );
   }
