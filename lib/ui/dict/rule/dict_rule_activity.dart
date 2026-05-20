@@ -6,10 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
-import 'dart:io';
 import 'package:legado_flutter/data/entities/dict_rule.dart';
 import 'package:legado_flutter/ui/association/import_dict_rule_dialog.dart';
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import 'dict_rule_adapter.dart';
 import 'dict_rule_view_model.dart';
 import 'dict_rule_edit_dialog.dart';
@@ -41,7 +41,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
     try {
       await ref.read(dictRuleViewModelProvider.notifier).loadRules();
     } catch (e) {
-      print('加载词典规则失败: $e');
+      AppLog().put('加载词典规则失败', error: e);
     }
   }
 

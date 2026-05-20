@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/dict_rule.dart';
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 
 /// 词典规则编辑对话框
 class DictRuleEditDialog extends ConsumerStatefulWidget {
@@ -55,7 +56,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
           });
         }
       } catch (e) {
-        print('加载词典规则失败: $e');
+        AppLog().put('加载词典规则失败', error: e);
         if (mounted) {
           setState(() {
             _isLoading = false;
@@ -94,11 +95,11 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
     try {
       // 如果存在旧规则，先删除
       if (_dictRule != null) {
-        await appDb.dictRuleDao.delete(_dictRule!.name);
+        await appDb.dictRuleDao.deleteDictRule(dictRule: _dictRule!);
       }
 
       // 插入新规则
-      await appDb.dictRuleDao.insert(newRule);
+      await appDb.dictRuleDao.insertDictRule(dictRule: newRule);
 
       if (mounted) {
         Navigator.pop(context);

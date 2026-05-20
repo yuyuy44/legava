@@ -6,6 +6,7 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/dict_rule.dart';
 import 'package:legado_flutter/models/debug.dart'; // Debug
 import 'package:legado_flutter/helpers/default_data.dart'; // DefaultData
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 
 /// 词典规则状态
 class DictRuleState {
@@ -33,7 +34,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
       final rules = await appDb.dictRuleDao.getAll();
       state = state.copyWith(rules: rules, isLoading: false);
     } catch (e) {
-      print('加载词典规则失败: $e');
+      AppLog().put('加载词典规则失败', error: e);
       state = state.copyWith(isLoading: false);
     }
   }
@@ -41,7 +42,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
   /// 更新词典规则（对应原项目 Line 14-22）
   Future<void> update(DictRule dictRule) async {
     try {
-      await appDb.dictRuleDao.update(dictRule);
+      await appDb.dictRuleDao.updateDictRule(dictRule: dictRule);
     } catch (e) {
       final msg = '更新字典规则出错\n$e';
       Debug.log(msg: msg, print: false);
@@ -51,9 +52,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
   /// 批量更新词典规则
   Future<void> updateAll(List<DictRule> rules) async {
     try {
-      for (final rule in rules) {
-        await appDb.dictRuleDao.update(rule);
-      }
+      await appDb.dictRuleDao.updateDictRule(dictRuleList: rules);
     } catch (e) {
       final msg = '批量更新字典规则出错\n$e';
       Debug.log(msg: msg, print: false);
@@ -63,7 +62,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
   /// 删除词典规则（对应原项目 Line 24-32）
   Future<void> delete(DictRule dictRule) async {
     try {
-      await appDb.dictRuleDao.delete(dictRule.name);
+      await appDb.dictRuleDao.deleteDictRule(dictRule: dictRule);
     } catch (e) {
       final msg = '删除字典规则出错\n$e';
       Debug.log(msg: msg, print: false);
@@ -73,9 +72,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
   /// 批量删除词典规则
   Future<void> deleteAll(List<DictRule> rules) async {
     try {
-      for (final rule in rules) {
-        await appDb.dictRuleDao.delete(rule.name);
-      }
+      await appDb.dictRuleDao.deleteDictRule(dictRuleList: rules);
     } catch (e) {
       final msg = '批量删除字典规则出错\n$e';
       Debug.log(msg: msg, print: false);
@@ -87,9 +84,9 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
     try {
       final rules = await appDb.dictRuleDao.getAll();
       for (int i = 0; i < rules.length; i++) {
-        rules[i].sortNumber = i + 1;
+        rules[i] = rules[i].copyWith(sortNumber: i + 1);
       }
-      await appDb.dictRuleDao.insertAll(rules);
+      await appDb.dictRuleDao.insertDictRule(dictRuleList: rules);
     } catch (e) {
       final msg = '更新排序号出错\n$e';
       Debug.log(msg: msg, print: false);
@@ -102,7 +99,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
       final updatedRules = rules.map((rule) {
         return rule.copyWith(enabled: true);
       }).toList();
-      await appDb.dictRuleDao.insertAll(updatedRules);
+      await appDb.dictRuleDao.insertDictRule(dictRuleList: updatedRules);
     } catch (e) {
       final msg = '启用规则出错\n$e';
       Debug.log(msg: msg, print: false);
@@ -115,7 +112,7 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
       final updatedRules = rules.map((rule) {
         return rule.copyWith(enabled: false);
       }).toList();
-      await appDb.dictRuleDao.insertAll(updatedRules);
+      await appDb.dictRuleDao.insertDictRule(dictRuleList: updatedRules);
     } catch (e) {
       final msg = '禁用规则出错\n$e';
       Debug.log(msg: msg, print: false);
