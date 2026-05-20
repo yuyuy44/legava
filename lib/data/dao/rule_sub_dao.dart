@@ -30,7 +30,7 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
   /// 获取所有规则订阅（getter 版本，对应原项目 all）
   ///
   /// 对应原项目 RuleSubDao.kt Line 11:
-  /// val all: List<RuleSub>
+  /// val all: List< RuleSub >
   Future<List<rs.RuleSub>> get all => getAll();
 
   /// 流式获取所有规则订阅（按 customOrder 排序）（对应原项目 flowAll）

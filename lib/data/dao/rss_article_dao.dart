@@ -192,7 +192,7 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
     // delete from rssArticles where origin = :origin
     await (delete(rssArticles)..where((t) => t.origin.equals(origin))).go();
   }
-  
+
   // ==================== 辅助方法 ====================
 
   /// 将 Drift 行数据映射到 RssArticle 实体

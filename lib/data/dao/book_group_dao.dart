@@ -67,6 +67,13 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookGroup(row)).toList();
   }
 
+  /// 获取所有分组（getter 版本，对应原项目 val all）
+  ///
+  /// 对应原项目 BookGroupDao.kt Line 68:
+  /// @get:Query("SELECT * FROM book_groups ORDER BY `order`")
+  /// val all: List<BookGroup>
+  Future<List<bg.BookGroup>> get all => getAll();
+
   /// 流式获取显示的分组列表（对应原项目 show）
   ///
   /// 这是一个复杂的查询，涉及多个条件判断和子查询

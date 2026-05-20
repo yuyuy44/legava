@@ -26,6 +26,13 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
     return rows.map((row) => _mapToHttpTTS(row)).toList();
   }
 
+  /// 获取所有 HTTP TTS（getter 版本，对应原项目 val all）
+  ///
+  /// 对应原项目 HttpTTSDao.kt Line 11:
+  /// @get:Query("select * from httpTTS order by name")
+  /// val all: List<HttpTTS>
+  Future<List<ht.HttpTTS>> get all => getAll();
+
   /// 流式获取所有 HTTP TTS（对应原项目 flowAll）
   Stream<List<ht.HttpTTS>> flowAll() {
     // 对应原项目 HttpTTSDao.kt Line 13-14

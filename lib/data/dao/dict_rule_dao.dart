@@ -27,6 +27,13 @@ class DictRuleDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToDictRule(row)).toList();
   }
 
+  /// 获取所有字典规则（getter 版本，对应原项目 val all）
+  ///
+  /// 对应原项目 DictRuleDao.kt Line 12:
+  /// @get:Query("select * from dictRules order by sortNumber")
+  /// val all: List<DictRule>
+  Future<List<dr.DictRule>> get all => getAll();
+
   /// 获取启用的字典规则（对应原项目 enabled）
   Future<List<dr.DictRule>> getEnabled() async {
     // 对应原项目 DictRuleDao.kt Line 14-15

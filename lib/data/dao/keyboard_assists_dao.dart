@@ -27,6 +27,13 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToKeyboardAssist(row)).toList();
   }
 
+  /// 获取所有键盘辅助（getter 版本，对应原项目 val all）
+  ///
+  /// 对应原项目 KeyboardAssistsDao.kt Line 11:
+  /// @get:Query("select * from keyboardAssists order by serialNo")
+  /// val all: List<KeyboardAssist>
+  Future<List<ka.KeyboardAssist>> get all => getAll();
+
   /// 根据类型获取键盘辅助（对应原项目 getByType）
   Future<List<ka.KeyboardAssist>> getByType(int type) async {
     // 对应原项目 KeyboardAssistsDao.kt Line 13-14

@@ -36,6 +36,13 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return rows.map((row) => _mapToBook(row)).toList();
   }
 
+  /// 获取所有书籍列表（getter 版本，对应原项目 val all）
+  ///
+  /// 对应原项目 BookDao.kt Line 113:
+  /// @get:Query("select * from books order by durChapterTime desc")
+  /// val all: List< Book >
+  Future<List<b.Book>> get all => getAll();
+
   /// 根据 URL 获取书籍（对应原项目 getBook）
   Future<b.Book?> getBook(String bookUrl) async {
     final row =
