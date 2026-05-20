@@ -316,6 +316,11 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   // ==================== 属性方法 ====================
 
   /// 获取最小排序值（对应原项目 minOrder）
+  ///
+  /// Getter 提供简洁的语法糖（调用时不需要括号）
+  /// 适配 Flutter 的异步特性（Future vs 同步 Int）
+  Future<int> get minOrder => getMinOrder();
+
   Future<int> getMinOrder() async {
     // 对应原项目 RssSourceDao.kt Line 98-99
     // select min(customOrder) from rssSources
@@ -326,6 +331,11 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取最大排序值（对应原项目 maxOrder）
+  ///
+  /// Getter 提供简洁的语法糖（调用时不需要括号）
+  /// 适配 Flutter 的异步特性（Future vs 同步 Int）
+  Future<int> get maxOrder => getMaxOrder();
+
   Future<int> getMaxOrder() async {
     // 对应原项目 RssSourceDao.kt Line 101-102
     // select max(customOrder) from rssSources

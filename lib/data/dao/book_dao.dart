@@ -300,6 +300,24 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
         .map((rows) => rows.map((row) => _mapToBook(row)).toList());
   }
 
+  /// 根据名称和作者查找书籍（对应原项目 getBook(name, author)）
+  ///
+  /// 对应原项目 BookDao.kt Line 92-93:
+  /// @Query("SELECT * FROM books WHERE name = :name and author = :author")
+  /// fun getBook(name: String, author: String): Book?
+  Future<b.Book?> getBookByNameAuthor(String name, String author) async {
+    final row = await (select(books)
+          ..where((t) => t.name.equals(name) & t.author.equals(author)))
+        .getSingleOrNull();
+    return row != null ? _mapToBook(row) : null;
+  }
+
+  /// 获取最小排序值（对应原项目 minOrder）
+  ///
+  /// Getter 提供简洁的语法糖（调用时不需要括号）
+  /// 适配 Flutter 的异步特性（Future vs 同步 List）
+  Future<int> get minOrder => getMinOrder();
+
   /// 搜索书籍流（对应原项目 flowSearch）
   Stream<List<b.Book>> flowSearch(String key) {
     // 对应原项目 BookDao.kt Line 74-75
@@ -486,11 +504,15 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 获取最小排序号（对应原项目 minOrder）
-  Future<int?> getMinOrder() async {
+  ///
+  /// 对应原项目 BookDao.kt Line 127-128:
+  /// @get:Query("select min(`order`) from books")
+  /// val minOrder: Int
+  Future<int> getMinOrder() async {
     final result = await (selectOnly(
       books,
     )..addColumns([books.order.min()])).getSingleOrNull();
-    return result?.read(books.order.min());
+    return result?.read(books.order.min()) ?? 0;
   }
 
   /// 获取最大排序号（对应原项目 maxOrder）
