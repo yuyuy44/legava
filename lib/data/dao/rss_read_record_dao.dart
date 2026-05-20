@@ -27,10 +27,9 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToRssReadRecord(row)).toList();
   }
 
-  /// 获取 RSS 阅读记录数量（对应原项目 countRecords）
-  Future<int> getCountRecords() async {
-    // 对应原项目 RssReadRecordDao.kt Line 15-16
-    // select count(1) from rssReadRecords
+  /// 获取 RSS 阅读记录数量
+  ///对应原项目 RssReadRecordDao.kt - val countRecords:Int
+  Future<int> get countRecords async {
     final result = await customSelect(
       'SELECT COUNT(1) as count FROM rssReadRecords',
       readsFrom: {rssReadRecords},
@@ -38,12 +37,6 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
 
     return result.data['count'] as int? ?? 0;
   }
-
-  /// 获取 RSS 阅读记录数量（getter 版本，对应原项目 countRecords）
-  ///
-  /// 对应原项目 RssReadRecordDao.kt Line 16:
-  /// val countRecords: Int
-  Future<int> get countRecords => getCountRecords();
 
   // ==================== 插入/删除方法 ====================
 
