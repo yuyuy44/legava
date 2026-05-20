@@ -38,7 +38,7 @@ class DictViewModel extends StateNotifier<DictState> {
   /// 初始化数据 - 获取所有启用的词典规则（对应原项目 Line 13-19）
   Future<void> initData() async {
     try {
-      final rules = await appDb.dictRuleDao.getEnabled();
+      final rules = await appDb.dictRuleDao.enabled;
       state = state.copyWith(enabledRules: rules);
     } catch (e) {
       final msg = '获取词典规则失败\n$e';

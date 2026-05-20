@@ -31,10 +31,9 @@ class DictRuleDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToDictRule(row)).toList();
   }
 
-  /// 获取启用的字典规则（对应原项目 enabled）
-  Future<List<dr.DictRule>> getEnabled() async {
-    // 对应原项目 DictRuleDao.kt Line 14-15
-    // select * from dictRules where enabled = 1 order by sortNumber
+  /// 获取启用的字典规则
+  ///对应原项目 DictRuleDao.kt - val enabled:List< DictRule >
+  Future<List<dr.DictRule>> get enabled async {
     final rows =
         await (select(dictRules)
               ..where((t) => t.enabled.equals(1))
