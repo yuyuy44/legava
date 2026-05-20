@@ -30,7 +30,6 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToReadRecord(row)).toList();
   }
 
-
   /// 获取所有阅读记录展示数据（对应原项目 allShow）
   Future<List<rrs.ReadRecordShow>> getAllShow() async {
     // 对应原项目 ReadRecordDao.kt Line 13-20

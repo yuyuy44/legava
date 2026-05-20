@@ -36,7 +36,6 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToBookmark(row)).toList();
   }
 
-
   /// 根据书名和作者获取书签列表（对应原项目 getByBook）
   Future<List<b.Bookmark>> getByBook(String bookName, String bookAuthor) async {
     // 对应原项目 BookmarkDao.kt Line 36-41

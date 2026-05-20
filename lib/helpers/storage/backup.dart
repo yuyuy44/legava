@@ -186,18 +186,10 @@ class Backup {
     await _writeListToJson(await appDb.bookDao.all, 'bookshelf.json', bp);
     onProgress?.call(0.05);
 
-    await _writeListToJson(
-      await appDb.bookmarkDao.all,
-      'bookmark.json',
-      bp,
-    );
+    await _writeListToJson(await appDb.bookmarkDao.all, 'bookmark.json', bp);
     onProgress?.call(0.10);
 
-    await _writeListToJson(
-      await appDb.bookGroupDao.all,
-      'bookGroup.json',
-      bp,
-    );
+    await _writeListToJson(await appDb.bookGroupDao.all, 'bookGroup.json', bp);
     onProgress?.call(0.15);
 
     await _writeListToJson(
@@ -234,11 +226,7 @@ class Backup {
     );
     onProgress?.call(0.45);
 
-    await _writeListToJson(
-      await appDb.ruleSubDao.all,
-      'sourceSub.json',
-      bp,
-    );
+    await _writeListToJson(await appDb.ruleSubDao.all, 'sourceSub.json', bp);
     onProgress?.call(0.50);
 
     await _writeListToJson(
@@ -258,11 +246,7 @@ class Backup {
     );
     onProgress?.call(0.65);
 
-    await _writeListToJson(
-      await appDb.dictRuleDao.all,
-      'dictRule.json',
-      bp,
-    );
+    await _writeListToJson(await appDb.dictRuleDao.all, 'dictRule.json', bp);
     onProgress?.call(0.70);
 
     // Step 5: 导出服务器配置（加密）

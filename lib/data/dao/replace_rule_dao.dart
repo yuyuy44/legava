@@ -66,7 +66,6 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToReplaceRule(row)).toList();
   }
 
-
   /// 获取所有启用的替换规则（对应原项目 allEnabled）
   Future<List<rr.ReplaceRule>> getAllEnabled() async {
     // 对应原项目 ReplaceRuleDao.kt Line 49-50

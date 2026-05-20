@@ -277,7 +277,7 @@ class AppWebDav {
       }
 
       // 遍历本地所有书籍（对应原项目 Line 314）
-      final books = await appDb.bookDao.getAll();
+      final books = await appDb.bookDao.all;
       for (final book in books) {
         final progressFileName = _getProgressFileName(book.name, book.author);
         final webDavFile = map[progressFileName];
@@ -323,7 +323,7 @@ class AppWebDav {
       await downloadAllBookProgress();
 
       // 2. 上传所有本地进度
-      final books = await appDb.bookDao.getAll();
+      final books = await appDb.bookDao.all;
       for (final book in books) {
         await uploadBookProgress(book);
       }

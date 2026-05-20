@@ -40,7 +40,6 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
     return rows.map((row) => _mapToServer(row)).toList();
   }
 
-
   /// 根据 ID 获取服务器配置（对应原项目 get）
   Future<s.Server?> get(int id) async {
     // 对应原项目 ServerDao.kt Line 16-17

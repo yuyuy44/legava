@@ -30,7 +30,6 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToSearchKeyword(row)).toList();
   }
 
-
   /// 流式获取搜索关键词（按使用次数降序）（对应原项目 flowByUsage）
   Stream<List<sk.SearchKeyword>> flowByUsage() {
     // 对应原项目 SearchKeywordDao.kt Line 14-15
