@@ -13,8 +13,8 @@ import 'delegate/simulation_page_delegate.dart'; // ✅ 新增
 import 'delegate/scroll_page_delegate.dart'; // ✅ 新增
 import 'auto_pager.dart';
 import 'provider/text_page_factory.dart';
-import 'provider/chapter_provider.dart'; // ✅ 新增 - 获取 visibleHeight
-import 'api/data_source.dart'; // DataSource
+// ✅ 新增 - 获取 visibleHeight
+// DataSource
 import 'entities/page_direction.dart';
 import 'entities/text_chapter.dart';
 import 'entities/text_pos.dart'; // ✅ 新增 - TextPos
@@ -112,11 +112,7 @@ class ReadView extends ConsumerStatefulWidget {
   /// 自动翻页控制器就绪回调（供 ReadBookActivity 启动/停止自动翻页）
   final void Function(AutoPager autoPager)? onAutoPagerReady;
 
-  const ReadView({
-    super.key,
-    required this.callBack,
-    this.onAutoPagerReady,
-  });
+  const ReadView({super.key, required this.callBack, this.onAutoPagerReady});
 
   @override
   ConsumerState<ReadView> createState() => _ReadViewState();
@@ -159,10 +155,10 @@ class _ReadViewState extends ConsumerState<ReadView>
   );
 
   legado_page.PageView get curPageWidget => legado_page.PageView(
-        key: curPageKey,
-        isMainView: true,
-        isScroll: isScroll,
-      );
+    key: curPageKey,
+    isMainView: true,
+    isScroll: isScroll,
+  );
 
   legado_page.PageView get nextPageWidget => legado_page.PageView(
     key: nextPageKey,

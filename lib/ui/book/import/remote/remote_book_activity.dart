@@ -1,20 +1,21 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/app_pattern.dart'; // archiveFileRegex
+import 'package:legado_flutter/data/app_database.dart'; // appDb
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/models/local_book/local_book.dart'; // LocalBookUtils
+import 'package:legado_flutter/models/remote/remote_book.dart';
+import 'package:legado_flutter/utils/archive_utils.dart'; // ArchiveUtils
 import 'package:path/path.dart' as path;
-import '../../../../data/app_database.dart'; // appDb
-import '../../../../constants/app_pattern.dart'; // archiveFileRegex
-import '../../../../helpers/config/app_config.dart'; // AppConfig
-import '../../../../utils/archive_utils.dart'; // ArchiveUtils
-import '../../../../models/local_book/local_book.dart'; // LocalBookUtils
-import '../../../../models/remote/remote_book.dart';
-import '../base_import_book_activity.dart';
-import 'remote_view_model.dart';
-import 'remote_book_adapter.dart';
-import 'servers_dialog.dart';
-import 'remote_book_sort.dart';
-import '../../read/open_read_book.dart';
+
 import '../../read/read_book_activity.dart';
+import '../base_import_book_activity.dart';
+import 'remote_book_adapter.dart';
+import 'remote_book_sort.dart';
+import 'remote_view_model.dart';
+import 'servers_dialog.dart';
 
 /// 远程书籍页面 - 对应原 Android 项目的 RemoteBookActivity
 class RemoteBookActivity extends BaseImportBookActivity {
