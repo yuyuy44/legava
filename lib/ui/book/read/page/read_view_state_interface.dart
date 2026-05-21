@@ -49,4 +49,7 @@ abstract class ReadViewStateInterface {
 
   // 显示 Snackbar（对应原项目 PageDelegate.snackBar）
   void showSnackBar(String message);
+
+  // TickerProvider（用于动画控制，对应原项目 Android 的 Choreographer）
+  TickerProvider get vsync;
 }

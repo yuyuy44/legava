@@ -65,7 +65,7 @@ abstract class PageDelegate {
     _animationController?.dispose();
     _animationController = AnimationController(
       duration: Duration(milliseconds: duration.clamp(100, 1000)),
-      vsync: readView as TickerProvider, // 需要 ReadView 实现 TickerProvider
+      vsync: readView.vsync,
     );
 
     _animation =

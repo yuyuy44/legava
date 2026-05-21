@@ -1,26 +1,28 @@
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ✅ 新增 - 读取配置
 import 'package:legado_flutter/models/read_book.dart';
 import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
-import 'read_book_view_data_source.dart';
-//import 'package:characters/characters.dart'; // ✅ 新增 - Unicode 字符处理
-import 'page_view.dart' as legado_page;
-import 'delegate/page_delegate.dart';
-import 'delegate/no_anim_page_delegate.dart';
-import 'delegate/slide_page_delegate.dart'; // ✅ 新增
-import 'delegate/simulation_page_delegate.dart'; // ✅ 新增
-import 'delegate/scroll_page_delegate.dart'; // ✅ 新增
+
 import 'auto_pager.dart';
-import 'provider/text_page_factory.dart';
+import 'delegate/no_anim_page_delegate.dart';
+import 'delegate/page_delegate.dart';
+import 'delegate/scroll_page_delegate.dart'; // ✅ 新增
+import 'delegate/simulation_page_delegate.dart'; // ✅ 新增
+import 'delegate/slide_page_delegate.dart'; // ✅ 新增
+import 'entities/column/text_column.dart'; // ✅ 新增 - TextColumn
 // ✅ 新增 - 获取 visibleHeight
 // DataSource
 import 'entities/page_direction.dart';
 import 'entities/text_chapter.dart';
 import 'entities/text_pos.dart'; // ✅ 新增 - TextPos
-import 'entities/column/text_column.dart'; // ✅ 新增 - TextColumn
+//import 'package:characters/characters.dart'; // ✅ 新增 - Unicode 字符处理
+import 'page_view.dart' as legado_page;
+import 'provider/text_page_factory.dart';
+import 'read_book_view_data_source.dart';
 import 'read_view_state_interface.dart';
-import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ✅ 新增 - 读取配置
 
 /// CallBack 接口 - 对应原项目的 ReadView.CallBack
 abstract class ReadViewCallBack {
@@ -119,6 +121,7 @@ class ReadView extends ConsumerStatefulWidget {
 }
 
 class _ReadViewState extends ConsumerState<ReadView>
+    with TickerProviderStateMixin
     implements ReadViewStateInterface {
   late ReadBookViewDataSource _readBookDataSource;
   bool _pageFactoryReady = false;
@@ -389,6 +392,10 @@ class _ReadViewState extends ConsumerState<ReadView>
       );
     }
   }
+
+  /// TickerProvider 实现（用于动画控制）
+  @override
+  TickerProvider get vsync => this;
 
   /// 保存开始位置（对应原项目 Line 285-296）
   @override
