@@ -5,36 +5,38 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path_provider/path_provider.dart';
+
+import '../constants/constants.dart';
+import '../constants/event_bus.dart' as event_bus;
+import '../data/app_database.dart';
+import '../data/dao/book_chapter_dao.dart';
+import '../data/dao/book_dao.dart';
+import '../data/dao/read_record_dao.dart'; // ReadRecordDao - 阅读记录DAO
 import '../data/entities/book.dart';
 import '../data/entities/book_chapter.dart';
 import '../data/entities/book_progress.dart'; // BookProgress
 import '../data/entities/book_source.dart';
 import '../data/entities/read_record.dart'; // ReadRecord - 阅读记录
-import '../data/dao/book_dao.dart';
-import '../data/dao/book_chapter_dao.dart';
-import '../data/dao/read_record_dao.dart'; // ReadRecordDao - 阅读记录DAO
-import '../data/app_database.dart';
-import '../constants/constants.dart';
-import '../constants/event_bus.dart' as event_bus;
-import '../utils/event_bus_extensions.dart';
-import '../services/audio_service_handler.dart'; // 音频服务处理器
-import '../models/web_book/web_book.dart'; // WebBook - 网络书籍内容获取
-import '../models/cache_book.dart'; // CacheBook - 缓存管理
+import '../helpers/app_webdav.dart'; // AppWebDav - 进度同步
+import '../helpers/book/content_processor.dart';
 // BookHelp - 书籍帮助类
 import '../helpers/config/app_config.dart'; // AppConfig - 应用配置
-import '../helpers/app_webdav.dart'; // AppWebDav - 进度同步
-// Riverpod Ref
-import 'local_book/text_file.dart';
-import 'local_book/epub_file.dart';
-import 'local_book/pdf_file.dart';
-import 'local_book/mobi_file.dart';
-import 'local_book/umd_file.dart';
-import '../helpers/book/content_processor.dart';
+import '../models/cache_book.dart'; // CacheBook - 缓存管理
+import '../models/web_book/web_book.dart'; // WebBook - 网络书籍内容获取
+import '../services/audio_service_handler.dart'; // 音频服务处理器
 import '../ui/book/read/page/entities/text_chapter.dart';
 import '../ui/book/read/page/provider/chapter_provider.dart';
+import '../utils/event_bus_extensions.dart';
+import 'local_book/epub_file.dart';
+import 'local_book/mobi_file.dart';
+import 'local_book/pdf_file.dart';
+// Riverpod Ref
+import 'local_book/text_file.dart';
+import 'local_book/umd_file.dart';
 
 /// 阅读状态枚举
 enum ReadStatus {
@@ -111,7 +113,8 @@ class ReadBookState {
   });
 
   /// 内容是否加载完成（对应原项目 ReadBook.contentLoadFinish）
-  bool get contentLoadFinish => curTextChapter != null || (msg != null && msg!.isNotEmpty);
+  bool get contentLoadFinish =>
+      curTextChapter != null || (msg != null && msg!.isNotEmpty);
 
   ReadBookState copyWith({
     Book? book,
@@ -214,6 +217,24 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
   bool get inBookshelf => _inBookshelf;
 
+  // ==================== 线程安全机制（对应原项目章节加载锁）====================
+
+  /// 章节加载任务映射（对应原项目 chapterLoadingJobs）
+  /// 用于管理和取消正在进行的章节加载任务
+  final Map<int, Completer<void>> _chapterLoadingJobs = {};
+
+  /// 章节加载锁 - 上一章（对应原项目 prevChapterLoadingLock）
+  final _prevChapterLoadingLock = Object();
+
+  /// 章节加载锁 - 当前章（对应原项目 curChapterLoadingLock）
+  final _curChapterLoadingLock = Object();
+
+  /// 章节加载锁 - 下一章（对应原项目 nextChapterLoadingLock）
+  final _nextChapterLoadingLock = Object();
+
+  /// 同步锁对象（对应原项目 synchronized 块）
+  final _syncLock = Object();
+
   /// 设置音频服务处理器（在 main.dart 初始化后调用）
   static void setAudioHandler(LegadoAudioHandler handler) {
     _audioHandler = handler;
@@ -266,7 +287,11 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
   /// 加载章节内容（委托 [loadContentAwait]）
   Future<void> loadChapterContent(int chapterIndex) async {
-    await loadContentAwait(chapterIndex, upContent: true, resetPageOffset: true);
+    await loadContentAwait(
+      chapterIndex,
+      upContent: true,
+      resetPageOffset: true,
+    );
   }
 
   /// 获取网络书籍内容（对应原项目 BookHelp.getContent Line 400-421）
@@ -321,11 +346,14 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         print('  - 书源URL: ${bookSource.bookSourceUrl}');
 
         // 1. 获取或创建缓存任务（对应原项目 CacheBook 初始化）
-        await _cacheBookNotifier.getOrCreate(bookSource, book);
+        final cacheTask = await _cacheBookNotifier.getOrCreate(
+          bookSource,
+          book,
+        );
 
         // 2. 下载章节
-        final content = await _cacheBookNotifier.download(
-          book.bookUrl,
+        final content = await _cacheBookNotifier.downloadByTask(
+          cacheTask,
           chapter,
         );
 
@@ -681,6 +709,61 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     state = const ReadBookState();
   }
 
+  /// 释放资源并取消所有任务（对应原项目 ReadBook.releaseAndCancel）
+  ///
+  /// 当退出阅读页面时调用，确保：
+  /// 1. 取消所有章节加载任务
+  /// 2. 取消预下载任务
+  /// 3. 释放协程作用域
+  /// 4. 清空状态
+  void releaseAndCancel() {
+    // 取消所有章节加载任务
+    clearExpiredChapterLoadingJob(true);
+
+    // 取消预下载任务
+    cancelPreDownloadTask();
+
+    // 清空状态
+    state = const ReadBookState();
+
+    // 重置实例引用（如果需要）
+    // _instance = null;
+
+    print('ReadBookNotifier.releaseAndCancel - 资源已释放');
+  }
+
+  /// 清除过期的章节加载任务（对应原项目 ReadBook.clearExpiredChapterLoadingJob）
+  ///
+  /// [clearAll] 是否清除所有任务（true）还是只清除过期任务（false）
+  void clearExpiredChapterLoadingJob(bool clearAll) {
+    if (clearAll) {
+      // 取消所有任务
+      for (final completer in _chapterLoadingJobs.values) {
+        if (!completer.isCompleted) {
+          completer.completeError(Exception('章节加载任务已取消'));
+        }
+      }
+      _chapterLoadingJobs.clear();
+    } else {
+      // 只清除过期任务（非当前/上一/下一章节）
+      final validIndices = {
+        state.durChapterIndex - 1,
+        state.durChapterIndex,
+        state.durChapterIndex + 1,
+      };
+      final expiredKeys = _chapterLoadingJobs.keys
+          .where((index) => !validIndices.contains(index))
+          .toList();
+      for (final key in expiredKeys) {
+        final completer = _chapterLoadingJobs[key];
+        if (completer != null && !completer.isCompleted) {
+          completer.completeError(Exception('章节加载任务已过期'));
+        }
+        _chapterLoadingJobs.remove(key);
+      }
+    }
+  }
+
   /// 设置 Web 阅读进度（对应原项目 ReadBook.webBookProgress setter）
   ///
   /// 当通过 API 更新阅读进度时，如果当前正在阅读同一本书，
@@ -771,6 +854,41 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     return true;
   }
 
+  /// 翻到下一页（对应原项目 ReadBook.moveToNextPage）
+  ///
+  /// 返回：是否成功翻页（如果已经是最后一页则返回 false）
+  bool moveToNextPage() {
+    if (state.durPageIndex < state.totalPages - 1) {
+      // 同一章节内翻页
+      state = state.copyWith(durPageIndex: state.durPageIndex + 1);
+      return true;
+    } else if (state.durChapterIndex < state.chapterList.length - 1) {
+      // 需要翻到下一章
+      // 这里不直接调用 moveToNextChapter，因为那是异步的
+      // 返回 false 让调用者知道需要加载下一章
+      return false;
+    }
+    // 已经是最后一页
+    return false;
+  }
+
+  /// 翻到上一页（对应原项目 ReadBook.moveToPrevPage）
+  ///
+  /// 返回：是否成功翻页（如果已经是第一页则返回 false）
+  bool moveToPrevPage() {
+    if (state.durPageIndex > 0) {
+      // 同一章节内翻页
+      state = state.copyWith(durPageIndex: state.durPageIndex - 1);
+      return true;
+    } else if (state.durChapterIndex > 0) {
+      // 需要翻到上一章
+      // 返回 false 让调用者知道需要加载上一章
+      return false;
+    }
+    // 已经是第一页
+    return false;
+  }
+
   /// 开始朗读（对应原项目 ReadBook.readAloud Line 492-498）
   ///
   /// 如果当前章节已加载完成，则启动朗读服务
@@ -780,7 +898,8 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       return;
     }
 
-    final textContent = state.curTextChapter?.textPages
+    final textContent =
+        state.curTextChapter?.textPages
             .map((p) => p.text)
             .where((t) => t.isNotEmpty)
             .join('\n') ??
@@ -837,6 +956,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         error: null,
         clearTextChapters: true,
         clearMsg: true,
+        isInitFinish: false,
       );
 
       // 2. 重新加载章节列表
@@ -846,13 +966,17 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       final chapterIndex = book.durChapterIndex;
       await loadChapterContent(chapterIndex);
 
-      // 4. 更新状态为阅读中
-      state = state.copyWith(status: ReadStatus.reading);
+      // 4. 更新状态为阅读中，并标记初始化完成
+      state = state.copyWith(status: ReadStatus.reading, isInitFinish: true);
 
       print('ReadBookNotifier.resetData - 重置完成');
     } catch (e) {
       print('ReadBookNotifier.resetData - 失败: $e');
-      state = state.copyWith(status: ReadStatus.error, error: '重置书籍数据失败: $e');
+      state = state.copyWith(
+        status: ReadStatus.error,
+        error: '重置书籍数据失败: $e',
+        isInitFinish: true,
+      );
     }
   }
 
@@ -899,8 +1023,10 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       eventBus.emit(event_bus.EventBus.showLoading);
 
       if (progress.durChapterIndex == state.durChapterIndex) {
-        final pageIndex = state.curTextChapter
-                ?.getPageIndexByCharIndex(progress.durChapterPos) ??
+        final pageIndex =
+            state.curTextChapter?.getPageIndexByCharIndex(
+              progress.durChapterPos,
+            ) ??
             0;
         state = state.copyWith(
           durChapterPos: progress.durChapterPos,
@@ -919,8 +1045,10 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
           upContent: true,
           resetPageOffset: true,
         );
-        final pageIndex = state.curTextChapter
-                ?.getPageIndexByCharIndex(progress.durChapterPos) ??
+        final pageIndex =
+            state.curTextChapter?.getPageIndexByCharIndex(
+              progress.durChapterPos,
+            ) ??
             0;
         state = state.copyWith(durPageIndex: pageIndex);
       }
@@ -962,10 +1090,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   }
 
   /// 打开指定章节（对应原项目 ReadBookViewModel.openChapter）
-  Future<void> openChapter(
-    int index, {
-    VoidCallback? success,
-  }) async {
+  Future<void> openChapter(int index, {VoidCallback? success}) async {
     if (state.book == null) return;
     if (index < 0 || index >= state.chapterList.length) return;
 
@@ -1019,13 +1144,11 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
     final isSameBook = state.book?.bookUrl == book.bookUrl;
     if (isSameBook) {
-      state = state.copyWith(book: book, isInitFinish: false);
+      state = state.copyWith(book: book, isInitFinish: false, clearMsg: true);
       await loadChapterList(book.bookUrl);
     } else {
       await resetData(book);
     }
-
-    state = state.copyWith(isInitFinish: true, clearMsg: true);
 
     if (!chapterChanged) {
       await loadContentAwait(
@@ -1041,6 +1164,9 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         unawaited(loadContentAwait(idx + 1, upContent: false));
       }
     }
+
+    // 设置初始化完成（对应原项目 ReadBookViewModel.initBook）
+    state = state.copyWith(isInitFinish: true);
   }
 
   Future<TextChapter> _buildTextChapter(
@@ -1169,7 +1295,11 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       print('ReadBookNotifier.loadContentAwait - 章节 $index 加载成功');
     } catch (e) {
       print('ReadBookNotifier.loadContentAwait - 加载章节 $index 失败: $e');
-      state = state.copyWith(error: '加载正文出错\n$e');
+      state = state.copyWith(
+        error: '加载正文出错\n$e',
+        isInitFinish: true, // 即使失败也要设置，避免卡住
+        isLoadingChapter: false,
+      );
     } finally {
       // 移除加载标记（对应原项目 removeLoading Line 152-154）
       _loadingChapters.remove(index);
@@ -1646,6 +1776,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         state = state.copyWith(
           durPageIndex: resetPageOffset ? 0 : state.durPageIndex,
           isLoadingChapter: false,
+          isInitFinish: true,
           clearMsg: true,
         );
         await saveProgress();
@@ -1657,6 +1788,14 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       print('ReadBookNotifier._contentLoadFinish - ${chapter.title} 排版完成');
     } catch (e) {
       print('ReadBookNotifier._contentLoadFinish - 失败: $e');
+      // 即使失败也要设置 isInitFinish，避免卡住
+      if (chapter.index == state.durChapterIndex) {
+        state = state.copyWith(
+          isLoadingChapter: false,
+          isInitFinish: true,
+          msg: '加载章节内容失败: $e',
+        );
+      }
       rethrow;
     }
   }

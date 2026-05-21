@@ -355,7 +355,7 @@ class _FileAssociationActivityState
       case 'txtRule':
         dialog = ImportTxtTocRuleDialog(source: json);
         break;
-      case 'httpTts':
+      case 'httpTTS':
         dialog = ImportHttpTtsDialog(source: json);
         break;
       default:

@@ -40,7 +40,7 @@ enum ReadAloudStatus {
 /// HTTP朗读配置
 class HttpReadAloudConfig {
   /// HTTP TTS ID
-  final int httpTtsId;
+  final int httpTTSId;
 
   /// 语速（-5 到 5，对应 0.5 到 1.5）
   final int speechRate;
@@ -52,20 +52,20 @@ class HttpReadAloudConfig {
   final int maxRetries;
 
   const HttpReadAloudConfig({
-    required this.httpTtsId,
+    required this.httpTTSId,
     this.speechRate = 0,
     this.streamMode = false,
     this.maxRetries = 5,
   });
 
   HttpReadAloudConfig copyWith({
-    int? httpTtsId,
+    int? httpTTSId,
     int? speechRate,
     bool? streamMode,
     int? maxRetries,
   }) {
     return HttpReadAloudConfig(
-      httpTtsId: httpTtsId ?? this.httpTtsId,
+      httpTTSId: httpTTSId ?? this.httpTTSId,
       speechRate: speechRate ?? this.speechRate,
       streamMode: streamMode ?? this.streamMode,
       maxRetries: maxRetries ?? this.maxRetries,
@@ -89,7 +89,7 @@ class HttpReadAloudService {
   HttpReadAloudConfig? _config;
 
   /// HTTP TTS 配置
-  HttpTTS? _httpTts;
+  HttpTTS? _httpTTS;
 
   /// ReadBookNotifier 引用（用于预下载和加载下一章）
   static dynamic _readBookNotifier;
@@ -167,9 +167,9 @@ class HttpReadAloudService {
     _config = config;
 
     // 获取 HTTP TTS 配置
-    _httpTts = await appDb.httpTTSDao.get(config.httpTtsId);
-    if (_httpTts == null) {
-      throw Exception('HTTP TTS 配置不存在 (ID: ${config.httpTtsId})');
+    _httpTTS = await appDb.httpTTSDao.get(config.httpTTSId);
+    if (_httpTTS == null) {
+      throw Exception('HTTP TTS 配置不存在 (ID: ${config.httpTTSId})');
     }
 
     // 初始化播放器
@@ -225,7 +225,7 @@ class HttpReadAloudService {
     int startIndex = 0,
     int startPos = 0,
   }) async {
-    if (_config == null || _httpTts == null) {
+    if (_config == null || _httpTTS == null) {
       throw Exception('请先调用 initialize() 初始化服务');
     }
 
@@ -352,10 +352,10 @@ class HttpReadAloudService {
           try {
             // 构建 AnalyzeUrl
             final analyzeUrl = AnalyzeUrl(
-              mUrl: _httpTts!.url,
+              mUrl: _httpTTS!.url,
               speakText: speakText,
               speakSpeed: _config!.speechRate + 5,
-              source: _httpTts,
+              source: _httpTTS,
               readTimeout: 300 * 1000,
             );
 
@@ -552,7 +552,7 @@ class HttpReadAloudService {
 
   /// 执行音频下载
   Future<void> _doDownloadAudio(String fileName, String speakText) async {
-    if (_httpTts == null) {
+    if (_httpTTS == null) {
       throw Exception('HTTP TTS 配置为空');
     }
 
@@ -562,10 +562,10 @@ class HttpReadAloudService {
       try {
         // 构建 AnalyzeUrl
         final analyzeUrl = AnalyzeUrl(
-          mUrl: _httpTts!.url,
+          mUrl: _httpTTS!.url,
           speakText: speakText,
           speakSpeed: _config!.speechRate + 5, // 转换为 0-10 范围
-          source: _httpTts,
+          source: _httpTTS,
           readTimeout: 300 * 1000, // 300秒超时
         );
 
@@ -573,7 +573,7 @@ class HttpReadAloudService {
         var response = await analyzeUrl.getStrResponseAwait();
 
         // 执行 JS 规则（对应原项目 Line 340-343）
-        final checkJs = _httpTts!.loginCheckJs;
+        final checkJs = _httpTTS!.loginCheckJs;
         if (checkJs != null && checkJs.isNotEmpty) {
           print('执行登录检查 JS: $checkJs');
           try {
@@ -606,7 +606,7 @@ class HttpReadAloudService {
           }
 
           // 验证 Content-Type 是否符合预期
-          final expectedCt = _httpTts!.contentType;
+          final expectedCt = _httpTTS!.contentType;
           if (expectedCt != null && expectedCt.isNotEmpty) {
             if (!RegExp(expectedCt).hasMatch(ct)) {
               throw Exception('TTS服务器返回错误，Content-Type 不匹配: $ct');
@@ -974,7 +974,7 @@ class HttpReadAloudService {
   String _md5SpeakFileName(String content, [String? chapterTitle]) {
     final titleMd5 = MD5Utils.md5Encode16(chapterTitle ?? '');
     final contentMd5 = MD5Utils.md5Encode16(
-      '${_httpTts?.url}-|-${_config!.speechRate}-|-$content',
+      '${_httpTTS?.url}-|-${_config!.speechRate}-|-$content',
     );
     return '${titleMd5}_$contentMd5.mp3';
   }
@@ -1038,7 +1038,7 @@ class HttpReadAloudService {
     await _audioPlayer?.dispose();
     _audioPlayer = null;
     _config = null;
-    _httpTts = null;
+    _httpTTS = null;
     _contentList.clear();
     _downloadLocks.clear();
     // 取消进度更新任务

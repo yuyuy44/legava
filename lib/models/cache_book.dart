@@ -521,11 +521,22 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
   /// [bookUrl] 书籍 URL
   /// [chapter] 章节对象
   /// 返回：章节内容字符串
+  /// 通过任务对象下载章节（避免状态同步问题）
+  Future<String> downloadByTask(CacheTask task, BookChapter chapter) async {
+    return _downloadInternal(task, chapter);
+  }
+
   Future<String> download(String bookUrl, BookChapter chapter) async {
     final task = state.cacheBookMap[bookUrl];
     if (task == null) {
       return '错误：未找到缓存任务';
     }
+    return _downloadInternal(task, chapter);
+  }
+
+  /// 内部下载方法
+  Future<String> _downloadInternal(CacheTask task, BookChapter chapter) async {
+    final bookUrl = task.book.bookUrl;
 
     // 1. 同步检查是否已在下载（对应原项目 Line 382-385）
     if (task.onDownloadSet.contains(chapter.index)) {

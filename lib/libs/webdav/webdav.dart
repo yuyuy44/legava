@@ -10,7 +10,8 @@
 /// ```
 library;
 
-export 'web_dav.dart';
-export 'web_dav_file.dart';
-export 'web_dav_exception.dart';
 export 'authorization.dart';
+export 'web_dav.dart';
+export 'web_dav_exception.dart';
+export 'web_dav_file.dart';
+export 'web_dav_xml_utils.dart';

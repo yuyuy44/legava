@@ -80,12 +80,13 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     // 对应原项目 BookSourceDao.kt Line 249-250
     // select * from book_sources_part where bookSourceUrl = :key
     // 使用自定义 SQL 查询，因为 Drift 视图生成有问题
+    // 注意：Drift 将驼峰命名转换为下划线命名，所以 bookSourceUrl -> book_source_url
     final query = customSelect(
-      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
-      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'lastUpdateTime, respondTime, weight, '
-      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources WHERE bookSourceUrl = ? LIMIT 1',
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE book_source_url = ? LIMIT 1',
       variables: [Variable.withString(key)],
       readsFrom: {bookSources},
     );
@@ -96,15 +97,15 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     final row = rows.first;
     // 将查询结果映射到 BookSourcePart 实体
     return BookSourcePart(
-      bookSourceUrl: row.read<String>('bookSourceUrl'),
-      bookSourceName: row.read<String>('bookSourceName'),
-      bookSourceGroup: row.read<String?>('bookSourceGroup'),
-      customOrder: row.read<int>('customOrder'),
+      bookSourceUrl: row.read<String>('book_source_url'),
+      bookSourceName: row.read<String>('book_source_name'),
+      bookSourceGroup: row.read<String?>('book_source_group'),
+      customOrder: row.read<int>('custom_order'),
       enabled: row.read<int>('enabled') == 1,
-      enabledExplore: row.read<int>('enabledExplore') == 1,
+      enabledExplore: row.read<int>('enabled_explore') == 1,
       hasLoginUrl: row.read<int>('hasLoginUrl') == 1,
-      lastUpdateTime: row.read<int>('lastUpdateTime'),
-      respondTime: row.read<int>('respondTime'),
+      lastUpdateTime: row.read<int>('last_update_time'),
+      respondTime: row.read<int>('respond_time'),
       weight: row.read<int>('weight'),
       hasExploreUrl: row.read<int>('hasExploreUrl') == 1,
     );
@@ -619,14 +620,15 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     // 对应原项目 BookSourceDao.kt Line 234-238
     // select distinct bookSourceGroup from book_sources where trim(bookSourceGroup) <> ''
     // 使用 customSelect 因为需要 trim() 函数
+    // 注意：Drift 将驼峰命名转换为下划线命名
     final query = customSelect(
-      'SELECT DISTINCT bookSourceGroup FROM book_sources WHERE trim(bookSourceGroup) <> \'\'',
+      'SELECT DISTINCT book_source_group FROM book_sources WHERE trim(book_source_group) <> \'\'',
       readsFrom: {bookSources},
     );
 
     final rows = await query.get();
     return rows
-        .map((row) => row.read<String>('bookSourceGroup'))
+        .map((row) => row.read<String>('book_source_group'))
         .where((s) => s.isNotEmpty)
         .toList();
   }
@@ -636,14 +638,15 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     // 对应原项目 BookSourceDao.kt Line 240-244
     // select distinct bookSourceGroup from book_sources
     // where enabled = 1 and trim(bookSourceGroup) <> ''
+    // 注意：Drift 将驼峰命名转换为下划线命名
     final query = customSelect(
-      'SELECT DISTINCT bookSourceGroup FROM book_sources WHERE enabled = 1 AND trim(bookSourceGroup) <> \'\'',
+      'SELECT DISTINCT book_source_group FROM book_sources WHERE enabled = 1 AND trim(book_source_group) <> \'\'',
       readsFrom: {bookSources},
     );
 
     final rows = await query.get();
     return rows
-        .map((row) => row.read<String>('bookSourceGroup'))
+        .map((row) => row.read<String>('book_source_group'))
         .where((s) => s.isNotEmpty)
         .toList();
   }
@@ -675,12 +678,13 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Stream<List<BookSourcePart>> flowAll() {
     // 对应原项目 BookSourceDao.kt Line 23-24
     // select * from book_sources_part order by customOrder asc
+    // 注意：Drift 将驼峰命名转换为下划线命名
     final query = customSelect(
-      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
-      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'lastUpdateTime, respondTime, weight, '
-      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources ORDER BY customOrder ASC',
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources ORDER BY custom_order ASC',
       readsFrom: {bookSources},
     );
 
@@ -692,16 +696,17 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 流式搜索书源（对应原项目 flowSearch）
   Stream<List<BookSourcePart>> flowSearch(String searchKey) {
     // 对应原项目 BookSourceDao.kt Line 26-35
+    // 注意：Drift 将驼峰命名转换为下划线命名
     final query = customSelect(
-      'SELECT bp.bookSourceUrl, bp.bookSourceName, bp.bookSourceGroup, bp.customOrder, '
-      'bp.enabled, bp.enabledExplore, '
-      'CASE WHEN b.loginUrl IS NOT NULL AND TRIM(b.loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'b.lastUpdateTime, b.respondTime, b.weight, '
-      'CASE WHEN b.exploreUrl IS NOT NULL AND TRIM(b.exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'SELECT bp.book_source_url, bp.book_source_name, bp.book_source_group, bp.custom_order, '
+      'bp.enabled, bp.enabled_explore, '
+      'CASE WHEN b.login_url IS NOT NULL AND TRIM(b.login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'b.last_update_time, b.respond_time, b.weight, '
+      'CASE WHEN b.explore_url IS NOT NULL AND TRIM(b.explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
       'FROM book_sources b '
-      'INNER JOIN book_sources_part bp ON b.bookSourceUrl = bp.bookSourceUrl '
-      'WHERE b.bookSourceName LIKE ? OR b.bookSourceGroup LIKE ? OR b.bookSourceUrl LIKE ? OR b.bookSourceComment LIKE ? '
-      'ORDER BY b.customOrder ASC',
+      'INNER JOIN book_sources_part bp ON b.book_source_url = bp.book_source_url '
+      'WHERE b.book_source_name LIKE ? OR b.book_source_group LIKE ? OR b.book_source_url LIKE ? OR b.book_source_comment LIKE ? '
+      'ORDER BY b.custom_order ASC',
       variables: [
         Variable.withString('%$searchKey%'),
         Variable.withString('%$searchKey%'),
@@ -719,12 +724,13 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 流式获取启用的书源（对应原项目 flowEnabled）
   Stream<List<BookSourcePart>> flowEnabled() {
     // 对应原项目 BookSourceDao.kt Line 79-80
+    // 注意：Drift 将驼峰命名转换为下划线命名
     final query = customSelect(
-      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
-      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'lastUpdateTime, respondTime, weight, '
-      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources WHERE enabled = 1 ORDER BY customOrder ASC',
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE enabled = 1 ORDER BY custom_order ASC',
       readsFrom: {bookSources},
     );
 
@@ -736,12 +742,13 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 流式获取禁用的书源（对应原项目 flowDisabled）
   Stream<List<BookSourcePart>> flowDisabled() {
     // 对应原项目 BookSourceDao.kt Line 82-83
+    // 注意：Drift 将驼峰命名转换为下划线命名
     final query = customSelect(
-      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
-      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'lastUpdateTime, respondTime, weight, '
-      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources WHERE enabled = 0 ORDER BY customOrder ASC',
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE enabled = 0 ORDER BY custom_order ASC',
       readsFrom: {bookSources},
     );
 
@@ -753,12 +760,13 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 流式获取发现书源（对应原项目 flowExplore）
   Stream<List<BookSourcePart>> flowExplore() {
     // 对应原项目 BookSourceDao.kt Line 85-89
+    // 注意：Drift 将驼峰命名转换为下划线命名
     final query = customSelect(
-      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
-      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'lastUpdateTime, respondTime, weight, '
-      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources WHERE enabledExplore = 1 AND (exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\') ORDER BY customOrder ASC',
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE enabled_explore = 1 AND (explore_url IS NOT NULL AND TRIM(explore_url) <> \'\') ORDER BY custom_order ASC',
       readsFrom: {bookSources},
     );
 
@@ -770,12 +778,13 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 流式获取登录书源（对应原项目 flowLogin）
   Stream<List<BookSourcePart>> flowLogin() {
     // 对应原项目 BookSourceDao.kt Line 91-92
+    // 注意：Drift 将驼峰命名转换为下划线命名
     final query = customSelect(
-      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
-      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'lastUpdateTime, respondTime, weight, '
-      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources WHERE loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' ORDER BY customOrder ASC',
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE login_url IS NOT NULL AND TRIM(login_url) <> \'\' ORDER BY custom_order ASC',
       readsFrom: {bookSources},
     );
 
@@ -787,12 +796,13 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 流式获取未分组书源（对应原项目 flowNoGroup）
   Stream<List<BookSourcePart>> flowNoGroup() {
     // 对应原项目 BookSourceDao.kt Line 94-99
+    // 注意：Drift 将驼峰命名转换为下划线命名
     final query = customSelect(
-      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
-      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'lastUpdateTime, respondTime, weight, '
-      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources WHERE bookSourceGroup IS NULL OR bookSourceGroup = \'\' OR bookSourceGroup LIKE \'%未分组%\' ORDER BY customOrder ASC',
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE book_source_group IS NULL OR book_source_group = \'\' OR book_source_group LIKE \'%未分组%\' ORDER BY custom_order ASC',
       readsFrom: {bookSources},
     );
 
@@ -805,15 +815,16 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Stream<List<String>> flowGroupsUnProcessed() {
     // 对应原项目 BookSourceDao.kt Line 143
     // 注意：原项目返回 Flow<List<String>>，这里使用 watch()
+    // 注意：Drift 将驼峰命名转换为下划线命名
     final query = customSelect(
-      'SELECT DISTINCT bookSourceGroup FROM book_sources WHERE bookSourceGroup IS NOT NULL AND TRIM(bookSourceGroup) <> \'\'',
+      'SELECT DISTINCT book_source_group FROM book_sources WHERE book_source_group IS NOT NULL AND TRIM(book_source_group) <> \'\'',
       readsFrom: {bookSources},
     );
 
     return query.watch().map((rows) {
       final groups = <String>{};
       for (final row in rows) {
-        final groupStr = row.read<String?>('bookSourceGroup');
+        final groupStr = row.read<String?>('book_source_group');
         if (groupStr != null && groupStr.isNotEmpty) {
           final splitGroups = groupStr.split(AppPattern.splitGroupRegex);
           for (final group in splitGroups) {
@@ -831,15 +842,16 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 流式获取启用书源的分组列表（对应原项目 flowEnabledGroupsUnProcessed）
   Stream<List<String>> flowEnabledGroupsUnProcessed() {
     // 对应原项目 BookSourceDao.kt Line 146-149
+    // 注意：Drift 将驼峰命名转换为下划线命名
     final query = customSelect(
-      'SELECT DISTINCT bookSourceGroup FROM book_sources WHERE enabled = 1 AND bookSourceGroup IS NOT NULL AND TRIM(bookSourceGroup) <> \'\'',
+      'SELECT DISTINCT book_source_group FROM book_sources WHERE enabled = 1 AND book_source_group IS NOT NULL AND TRIM(book_source_group) <> \'\'',
       readsFrom: {bookSources},
     );
 
     return query.watch().map((rows) {
       final groups = <String>{};
       for (final row in rows) {
-        final groupStr = row.read<String?>('bookSourceGroup');
+        final groupStr = row.read<String?>('book_source_group');
         if (groupStr != null && groupStr.isNotEmpty) {
           final splitGroups = groupStr.split(AppPattern.splitGroupRegex);
           for (final group in splitGroups) {
@@ -857,15 +869,16 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 流式获取发现书源的分组列表（对应原项目 flowExploreGroupsUnProcessed）
   Stream<List<String>> flowExploreGroupsUnProcessed() {
     // 对应原项目 BookSourceDao.kt Line 152-155
+    // 注意：Drift 将驼峰命名转换为下划线命名
     final query = customSelect(
-      'SELECT DISTINCT bookSourceGroup FROM book_sources WHERE enabledExplore = 1 AND bookSourceGroup IS NOT NULL AND TRIM(bookSourceGroup) <> \'\'',
+      'SELECT DISTINCT book_source_group FROM book_sources WHERE enabled_explore = 1 AND book_source_group IS NOT NULL AND TRIM(book_source_group) <> \'\'',
       readsFrom: {bookSources},
     );
 
     return query.watch().map((rows) {
       final groups = <String>{};
       for (final row in rows) {
-        final groupStr = row.read<String?>('bookSourceGroup');
+        final groupStr = row.read<String?>('book_source_group');
         if (groupStr != null && groupStr.isNotEmpty) {
           final splitGroups = groupStr.split(AppPattern.splitGroupRegex);
           for (final group in splitGroups) {

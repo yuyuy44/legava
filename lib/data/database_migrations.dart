@@ -183,7 +183,7 @@ class DatabaseMigrations {
       'CREATE INDEX IF NOT EXISTS index_chapters_bookUrl ON chapters (book_url)',
     );
     await db.customStatement(
-      'CREATE UNIQUE INDEX IF NOT EXISTS index_chapters_bookUrl_index ON chapters (book_url, index)',
+      'CREATE UNIQUE INDEX IF NOT EXISTS index_chapters_bookUrl_index ON chapters (book_url, `index`)',
     );
     await db.customStatement(
       'CREATE INDEX IF NOT EXISTS index_replace_rules_id ON replace_rules (id)',
@@ -207,7 +207,7 @@ class DatabaseMigrations {
       'CREATE INDEX IF NOT EXISTS index_bookmarks_bookName_bookAuthor ON bookmarks (book_name, book_author)',
     );
     await db.customStatement(
-      'CREATE UNIQUE INDEX IF NOT EXISTS index_caches_key ON caches (key)',
+      'CREATE UNIQUE INDEX IF NOT EXISTS index_caches_key ON caches (`key`)',
     );
     AppLog().put('数据库迁移 75→76: 索引创建完成');
   }
@@ -421,7 +421,7 @@ class DatabaseMigrations {
       )
     ''');
     await db.customStatement(
-      'CREATE UNIQUE INDEX IF NOT EXISTS index_caches_key ON caches (key)',
+      'CREATE UNIQUE INDEX IF NOT EXISTS index_caches_key ON caches (`key`)',
     );
   }
 

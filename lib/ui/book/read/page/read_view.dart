@@ -713,9 +713,10 @@ class _ReadViewState extends ConsumerState<ReadView>
 
   @override
   Widget build(BuildContext context) {
-    _ensurePageFactory();
+    // 必须先初始化 ChapterProvider，否则章节内容无法排版
     final size = MediaQuery.of(context).size;
     ChapterProvider.upViewSize(size.width.toInt(), size.height.toInt());
+    _ensurePageFactory();
 
     ref.listen<ReadBookState>(readBookProvider, (previous, next) {
       if (previous?.curTextChapter != next.curTextChapter ||

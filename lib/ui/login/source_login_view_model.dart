@@ -55,7 +55,7 @@ class SourceLoginViewModel extends StateNotifier<SourceLoginState> {
         case 'rssSource':
           source = await appDb.rssSourceDao.getByKey(key);
           break;
-        case 'httpTts':
+        case 'httpTTS':
           final id = int.tryParse(key);
           if (id != null) {
             source = await appDb.httpTTSDao.get(id);

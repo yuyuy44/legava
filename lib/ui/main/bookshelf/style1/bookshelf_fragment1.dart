@@ -17,6 +17,7 @@ import 'package:legado_flutter/data/entities/book.dart'; // Book
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/ui/main/bookshelf/base_bookshelf_fragment.dart'; // BaseBookshelfFragmentMixin
 import 'package:legado_flutter/ui/main/main_view_model.dart'; // MainViewModel
+import 'package:legado_flutter/constants/event_bus.dart'; // EventBus, observeEvent
 import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart'; // bookshelfProvider
 import 'package:legado_flutter/ui/book/import/remote/remote_book_activity.dart'; // RemoteBookActivity
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart'; // SearchScreen
@@ -50,6 +51,9 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   final GlobalKey<books_frag.BooksFragmentState> _booksFragmentKey =
       GlobalKey<books_frag.BooksFragmentState>();
 
+  /// 事件取消订阅函数
+  Function()? _eventUnsubscribe;
+
   @override
   void initState() {
     super.initState();
@@ -59,10 +63,23 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
 
     // 初始化分组数据（对应原项目 Line 124-131）
     initBookGroupData();
+
+    // 监听书架刷新事件（对应原项目 observeLiveBus）
+    _setupEventListeners();
+  }
+
+  /// 设置事件监听器
+  void _setupEventListeners() {
+    _eventUnsubscribe = observeEvent(EventBus.upBookShelf, (data) {
+      // 书架刷新事件，重新加载书籍列表
+      ref.read(bookshelfProvider.notifier).loadBooks();
+    });
   }
 
   @override
   void dispose() {
+    // 取消事件订阅
+    _eventUnsubscribe?.call();
     // 清理分组数据订阅（对应原项目 removeObservers）
     disposeBookGroupData();
     super.dispose();

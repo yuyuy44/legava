@@ -4,6 +4,7 @@
 library;
 
 import 'dart:convert'; // jsonDecode
+import '../../data/entities/book.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/search_book.dart';
 import '../analyze_rule/analyze_rule_tool.dart';
@@ -204,18 +205,22 @@ class BookListParser {
   ) async {
     try {
       // 创建 Book 对象（对应原项目 Line 164）
-      final book = await BookInfoParser.parseBookInfo(
-        source: source,
+      final book = Book(
         bookUrl: baseUrl,
+        tocUrl: baseUrl,
+        origin: source.bookSourceUrl,
+        originName: source.bookSourceName,
+      );
+
+      // 解析书籍信息（直接修改 book 对象）
+      await BookInfoParser.parseBookInfo(
+        source: source,
+        book: book,
         html: body,
         baseUrl: baseUrl,
         redirectUrl: baseUrl,
         canReName: true,
       );
-
-      if (book == null) {
-        return null;
-      }
 
       // 过滤器检查（对应原项目 Line 184-186）
       if (filter != null && !filter(book.name, book.author)) {

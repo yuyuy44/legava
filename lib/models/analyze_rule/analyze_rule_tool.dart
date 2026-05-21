@@ -6,16 +6,18 @@
 library;
 
 import 'dart:collection';
+
 import 'package:flutter_js/flutter_js.dart'; // JavascriptRuntime, QuickJsRuntime2
-import '../../helpers/js_extensions.dart';
-import '../../helpers/js_bridge.dart';
+
 import '../../data/entities/book_chapter.dart'; // BookChapter
-import 'source_rule.dart';
-import 'analyze_by_xpath.dart';
-import 'analyze_by_jsoup.dart' hide SourceRule;
+import '../../helpers/js_bridge.dart';
+import '../../helpers/js_extensions.dart';
 import 'analyze_by_jsonpath.dart';
+import 'analyze_by_jsoup.dart' hide SourceRule;
 import 'analyze_by_regex.dart';
+import 'analyze_by_xpath.dart';
 import 'rule_data_interface.dart';
+import 'source_rule.dart';
 
 /// JsExtensions 的包装类，用于实例化
 class _JsExtensionsWrapper with JsExtensions {
@@ -162,6 +164,8 @@ class AnalyzeRule {
   }
 
   /// 从规则列表获取文本列表
+  ///
+  /// 与原项目 AnalyzeRule.getStringList 对齐
   List<String>? getStringListFromRules(
     List<SourceRule> ruleList, {
     dynamic mContent,
@@ -173,25 +177,59 @@ class AnalyzeRule {
     if (content != null && ruleList.isNotEmpty) {
       result = content;
 
-      for (final sourceRule in ruleList) {
+      // 处理 NativeObject 特殊情况（与原项目对齐）
+      if (result is Map) {
+        final sourceRule = ruleList.first;
         _putRule(sourceRule.putMap);
-        sourceRule.makeUpRule(result);
 
-        if (result == null) continue;
-
-        final rule = sourceRule.rule;
-        if (rule.isNotEmpty) {
-          result = _executeRule(sourceRule, rule, result);
+        // 尝试makeUpRule（需要异步处理）
+        // 对于Map类型，直接访问键值
+        if (sourceRule.getParamSize() > 1) {
+          // get {{}} 模式
+          result = sourceRule.rule;
+        } else {
+          // 键值直接访问
+          result = result[sourceRule.rule];
         }
 
         // 处理替换
         if (sourceRule.replaceRegex.isNotEmpty) {
           if (result is List) {
             result = result
-                .map((item) => _replaceRegex(item.toString(), sourceRule))
+                .map((o) => _replaceRegex(o.toString(), sourceRule))
                 .toList();
-          } else {
+          } else if (result != null) {
             result = _replaceRegex(result.toString(), sourceRule);
+          }
+        }
+      } else {
+        // 正常规则处理流程
+        for (final sourceRule in ruleList) {
+          _putRule(sourceRule.putMap);
+
+          // makeUpRule 是异步的，需要特殊处理
+          // 对于字符串内容，我们同步处理变量替换
+          if (result is String) {
+            // 同步处理 @get:{} 和 {{}}
+            result = _syncMakeUpRule(result, sourceRule);
+          }
+
+          if (result == null) continue;
+
+          final rule = sourceRule.rule;
+          if (rule.isNotEmpty) {
+            result = _executeRule(sourceRule, rule, result);
+          }
+
+          // 处理替换
+          if (sourceRule.replaceRegex.isNotEmpty) {
+            if (result is List) {
+              result = result
+                  .map((item) => _replaceRegex(item.toString(), sourceRule))
+                  .toList();
+            } else {
+              result = _replaceRegex(result.toString(), sourceRule);
+            }
           }
         }
       }
@@ -221,6 +259,37 @@ class AnalyzeRule {
     return resultList;
   }
 
+  /// 同步版本的makeUpRule（用于字符串内容）
+  dynamic _syncMakeUpRule(dynamic result, SourceRule sourceRule) {
+    // 简单实现：处理规则中的变量替换
+    String rule = sourceRule.rule;
+
+    // 处理 @get:{key}
+    final getPattern = RegExp(r'@get:\{(\w+)\}', caseSensitive: false);
+    rule = rule.replaceAllMapped(getPattern, (match) {
+      final key = match.group(1);
+      // 从缓存或其他地方获取变量值
+      return get(key!).toString();
+    });
+
+    // 处理 {{expression}} - 简单处理，复杂情况交给JS引擎
+    final jsPattern = RegExp(r'\{\{([\w\W]*?)\}\}');
+    rule = rule.replaceAllMapped(jsPattern, (match) {
+      final expr = match.group(1);
+      // 简单变量引用直接返回
+      if (expr != null && !expr.contains('(') && !expr.contains('=')) {
+        return get(expr).toString();
+      }
+      // 复杂表达式保持原样，由后续JS引擎处理
+      return match.group(0)!;
+    });
+
+    // 更新sourceRule的rule
+    sourceRule.rule = rule;
+
+    return result;
+  }
+
   /// 执行 JS（对应原项目 AnalyzeRule.evalJS）
   ///
   /// [jsStr] JS 代码字符串
@@ -244,10 +313,13 @@ class AnalyzeRule {
   }
 
   /// 从规则列表获取单个文本
+  ///
+  /// 与原项目 AnalyzeRule.getString 对齐
   String getStringFromRules(
     List<SourceRule> ruleList, {
     dynamic mContent,
     bool isUrl = false,
+    bool unescape = true,
   }) {
     dynamic result;
     final content = mContent ?? _content;
@@ -255,20 +327,45 @@ class AnalyzeRule {
     if (content != null && ruleList.isNotEmpty) {
       result = content;
 
-      for (final sourceRule in ruleList) {
+      // 处理 NativeObject 特殊情况（与原项目对齐）
+      if (result is Map) {
+        final sourceRule = ruleList.first;
         _putRule(sourceRule.putMap);
-        sourceRule.makeUpRule(result);
 
-        if (result == null) continue;
-
-        final rule = sourceRule.rule;
-        if (rule.isNotEmpty || sourceRule.replaceRegex.isEmpty) {
-          result = _executeRule(sourceRule, rule, result);
+        // 对于Map类型，直接访问键值
+        if (sourceRule.getParamSize() > 1) {
+          // get {{}} 模式
+          result = sourceRule.rule;
+        } else {
+          // 键值直接访问
+          result = result[sourceRule.rule]?.toString();
         }
 
         // 处理替换
-        if (sourceRule.replaceRegex.isNotEmpty) {
+        if (sourceRule.replaceRegex.isNotEmpty && result != null) {
           result = _replaceRegex(result.toString(), sourceRule);
+        }
+      } else {
+        // 正常规则处理流程
+        for (final sourceRule in ruleList) {
+          _putRule(sourceRule.putMap);
+
+          // 同步处理变量替换
+          if (result is String) {
+            result = _syncMakeUpRule(result, sourceRule);
+          }
+
+          if (result == null) continue;
+
+          final rule = sourceRule.rule;
+          if (rule.isNotEmpty || sourceRule.replaceRegex.isEmpty) {
+            result = _executeRule(sourceRule, rule, result);
+          }
+
+          // 处理替换
+          if (sourceRule.replaceRegex.isNotEmpty) {
+            result = _replaceRegex(result.toString(), sourceRule);
+          }
         }
       }
     }
@@ -277,12 +374,27 @@ class AnalyzeRule {
 
     String resultStr = result is List ? result.join('\n') : result.toString();
 
+    // HTML实体解码（与原项目对齐）
+    if (unescape && resultStr.contains('&')) {
+      resultStr = _htmlUnescape(resultStr);
+    }
+
     // 如果是URL，转换为绝对路径
     if (isUrl) {
       resultStr = _getAbsoluteURL(_redirectUrl ?? _baseUrl ?? '', resultStr);
     }
 
     return resultStr;
+  }
+
+  /// HTML实体解码（对应原项目 StringEscapeUtils.unescapeHtml4）
+  String _htmlUnescape(String str) {
+    return str
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'");
   }
 
   /// 获取单个元素

@@ -277,6 +277,8 @@ class ChapterProvider {
     }
 
     if (width != viewWidth || height != viewHeight) {
+      // 先更新样式（确保 TextPainter 被初始化）
+      upStyle();
       notifyViewSizeChange(width, height);
     }
   }

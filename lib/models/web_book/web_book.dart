@@ -351,14 +351,15 @@ class WebBook {
 
     // 如果已有 infoHtml，直接解析（对应原项目 Line 158-160）
     if (book.infoHtml != null && book.infoHtml!.isNotEmpty) {
-      final parsedBook = await BookInfoParser.parseBookInfo(
+      await BookInfoParser.parseBookInfo(
         source: bookSource,
-        bookUrl: book.bookUrl,
+        book: book,
         html: book.infoHtml!,
         baseUrl: book.bookUrl,
+        redirectUrl: book.bookUrl,
         canReName: canReName,
       );
-      return parsedBook ?? book;
+      return book;
     }
 
     // 构建 AnalyzeUrl（对应原项目 Line 162-169）
@@ -382,11 +383,13 @@ class WebBook {
     _checkRedirect(bookSource, res);
 
     // 调用 BookInfoParser.parseBookInfo 解析结果（对应原项目 Line 178-192）
+    // 注意：直接修改传入的 book 对象
     await BookInfoParser.parseBookInfo(
       source: bookSource,
-      bookUrl: book.bookUrl,
+      book: book,
       html: res.body ?? '',
-      baseUrl: res.url,
+      baseUrl: book.bookUrl,  // 与原项目一致，使用 book.bookUrl 作为 baseUrl
+      redirectUrl: res.url,
       canReName: canReName,
     );
 

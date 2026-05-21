@@ -44,9 +44,14 @@ class WebDavFile extends WebDav {
     isDir = _isDir(contentType, resourceType);
   }
 
-  /// 判断是否为目录
-  static bool _isDir(String contentType, String resourceType) {
+  /// 判断是否为目录（公共静态方法）
+  static bool isDirectory(String contentType, String resourceType) {
     return contentType == 'httpd/unix-directory' ||
         resourceType.toLowerCase().contains('collection');
+  }
+
+  /// 判断是否为目录（私有辅助方法）
+  static bool _isDir(String contentType, String resourceType) {
+    return isDirectory(contentType, resourceType);
   }
 }

@@ -4,6 +4,7 @@
 library;
 
 import 'package:drift/drift.dart';
+
 import '../app_database_schema.dart';
 import '../entities/http_tts.dart' as ht;
 
@@ -43,7 +44,7 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
   ///对应原项目 HttpTTSDao.kt - val count:Int
   Future<int> get count async {
     final result = await customSelect(
-      'SELECT COUNT(*) as count FROM httpTts',
+      'SELECT COUNT(*) as count FROM httpTTS',
       readsFrom: {httpTTS},
     ).getSingleOrNull();
 

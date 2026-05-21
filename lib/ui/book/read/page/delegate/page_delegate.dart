@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../entities/page_direction.dart';
 import '../read_view_state_interface.dart';
 // AppStrings
@@ -55,9 +56,11 @@ abstract class PageDelegate {
     double dy,
     int animationSpeed,
   ) {
+    final width = viewWidth > 0 ? viewWidth : 1;
+    final height = viewHeight > 0 ? viewHeight : 1;
     final duration = dx != 0
-        ? (animationSpeed * dx.abs() / viewWidth).toInt()
-        : (animationSpeed * dy.abs() / viewHeight).toInt();
+        ? (animationSpeed * dx.abs() / width).toInt()
+        : (animationSpeed * dy.abs() / height).toInt();
 
     _animationController?.dispose();
     _animationController = AnimationController(

@@ -3,9 +3,9 @@ import 'package:legado_flutter/data/entities/http_tts.dart'; // HttpTTS
 
 /// HTTP TTS 编辑对话框 - 对应原 Android 项目的 HttpTtsEditDialog.kt
 class HttpTtsEditDialog extends StatefulWidget {
-  final HttpTTS? httpTts;
+  final HttpTTS? httpTTS;
 
-  const HttpTtsEditDialog({super.key, this.httpTts});
+  const HttpTtsEditDialog({super.key, this.httpTTS});
 
   @override
   State<HttpTtsEditDialog> createState() => _HttpTtsEditDialogState();
@@ -25,15 +25,15 @@ class _HttpTtsEditDialogState extends State<HttpTtsEditDialog> {
   @override
   void initState() {
     super.initState();
-    if (widget.httpTts != null) {
-      _nameController.text = widget.httpTts!.name;
-      _urlController.text = widget.httpTts!.url;
-      _contentTypeController.text = widget.httpTts!.contentType ?? '';
-      _concurrentRateController.text = widget.httpTts!.concurrentRate ?? '';
-      _loginUrlController.text = widget.httpTts!.loginUrl ?? '';
-      _loginUiController.text = widget.httpTts!.loginUi ?? '';
-      _loginCheckJsController.text = widget.httpTts!.loginCheckJs ?? '';
-      _headerController.text = widget.httpTts!.header ?? '';
+    if (widget.httpTTS != null) {
+      _nameController.text = widget.httpTTS!.name;
+      _urlController.text = widget.httpTTS!.url;
+      _contentTypeController.text = widget.httpTTS!.contentType ?? '';
+      _concurrentRateController.text = widget.httpTTS!.concurrentRate ?? '';
+      _loginUrlController.text = widget.httpTTS!.loginUrl ?? '';
+      _loginUiController.text = widget.httpTTS!.loginUi ?? '';
+      _loginCheckJsController.text = widget.httpTTS!.loginCheckJs ?? '';
+      _headerController.text = widget.httpTTS!.header ?? '';
     }
   }
 
@@ -53,7 +53,7 @@ class _HttpTtsEditDialogState extends State<HttpTtsEditDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.httpTts == null ? '添加 HTTP TTS' : '编辑 HTTP TTS'),
+      title: Text(widget.httpTTS == null ? '添加 HTTP TTS' : '编辑 HTTP TTS'),
       content: SizedBox(
         width: double.maxFinite,
         child: SingleChildScrollView(
@@ -124,8 +124,8 @@ class _HttpTtsEditDialogState extends State<HttpTtsEditDialog> {
               return;
             }
 
-            final httpTts = HttpTTS(
-              id: widget.httpTts?.id ?? DateTime.now().millisecondsSinceEpoch,
+            final httpTTS = HttpTTS(
+              id: widget.httpTTS?.id ?? DateTime.now().millisecondsSinceEpoch,
               name: name,
               url: url,
               contentType: _contentTypeController.text.trim().isEmpty
@@ -148,7 +148,7 @@ class _HttpTtsEditDialogState extends State<HttpTtsEditDialog> {
                   : _headerController.text.trim(),
             );
 
-            Navigator.pop(context, httpTts);
+            Navigator.pop(context, httpTTS);
           },
           child: const Text('保存'),
         ),

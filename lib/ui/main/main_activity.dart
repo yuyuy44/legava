@@ -4,7 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'main_view_model.dart';
-import 'bookshelf/bookshelf_page.dart';
+import 'bookshelf/base_bookshelf_fragment.dart';
 import 'explore/explore_page.dart';
 import 'rss/rss_page.dart';
 import 'my/my_page.dart';
@@ -52,7 +52,7 @@ class _MainActivityState extends ConsumerState<MainActivity> {
         index: _currentIndex,
         children: const [
           // 书架页面
-          BookshelfPage(),
+          BookshelfPageWidget(),
           // 发现页面
           ExplorePage(),
           // RSS 订阅页面

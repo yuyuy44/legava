@@ -35,10 +35,11 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   ///对应原项目 BookDao.kt - Line 104 - val noGroupSize:Int
+  /// 注意：Drift 将驼峰命名转换为下划线命名，所以 groupId -> group_id
   Future<int> get noGroupSize async {
     // select count(bookUrl) from books where (SELECT sum(groupId) FROM book_groups)
     final result = await customSelect(
-      'SELECT COUNT(bookUrl) FROM books WHERE (SELECT SUM(groupId) FROM book_groups) IS NULL OR (SELECT SUM(groupId) FROM book_groups) = 0',
+      'SELECT COUNT(bookUrl) FROM books WHERE (SELECT SUM(group_id) FROM book_groups) IS NULL OR (SELECT SUM(group_id) FROM book_groups) = 0',
       readsFrom: {books},
     ).getSingleOrNull();
     return result?.data['COUNT(bookUrl)'] as int? ?? 0;
@@ -226,6 +227,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   /// 获取根目录书籍流（对应原项目 flowRoot）
   ///
   /// 使用自定义 SQL 实现位运算和子查询
+  /// 注意：Drift 将驼峰命名转换为下划线命名，所以 groupId -> group_id
   Stream<List<b.Book>> flowRoot() {
     // 对应原项目 BookDao.kt Line 36-44
     // select * from books where type & ${BookType.text} > 0
@@ -237,8 +239,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       SELECT * FROM books 
       WHERE type & ? > 0 
       AND type & ? = 0 
-      AND ((SELECT COALESCE(SUM(groupId), 0) FROM book_groups WHERE groupId > 0) & `group`) = 0 
-      AND (SELECT show FROM book_groups WHERE groupId = ?) != 1
+      AND ((SELECT COALESCE(SUM(group_id), 0) FROM book_groups WHERE group_id > 0) & `group`) = 0 
+      AND (SELECT show FROM book_groups WHERE group_id = ?) != 1
       ORDER BY durChapterTime DESC
       ''',
       variables: [
@@ -297,6 +299,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 获取未分组网络书籍流（对应原项目 flowNetNoGroup）
+  /// 注意：Drift 将驼峰命名转换为下划线命名，所以 groupId -> group_id
   Stream<List<b.Book>> flowNetNoGroup() {
     // 对应原项目 BookDao.kt Line 55-61
     // select * from books where type & ${BookType.audio} = 0 and type & ${BookType.local} = 0
@@ -306,7 +309,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       SELECT * FROM books 
       WHERE type & ? = 0 
       AND type & ? = 0 
-      AND ((SELECT COALESCE(SUM(groupId), 0) FROM book_groups WHERE groupId > 0) & `group`) = 0
+      AND ((SELECT COALESCE(SUM(group_id), 0) FROM book_groups WHERE group_id > 0) & `group`) = 0
       ORDER BY durChapterTime DESC
       ''',
       variables: [
@@ -322,6 +325,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 获取未分组本地书籍流（对应原项目 flowLocalNoGroup）
+  /// 注意：Drift 将驼峰命名转换为下划线命名，所以 groupId -> group_id
   Stream<List<b.Book>> flowLocalNoGroup() {
     // 对应原项目 BookDao.kt Line 63-69
     // select * from books where type & ${BookType.local} > 0
@@ -330,7 +334,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       '''
       SELECT * FROM books 
       WHERE type & ? > 0 
-      AND ((SELECT COALESCE(SUM(groupId), 0) FROM book_groups WHERE groupId > 0) & `group`) = 0
+      AND ((SELECT COALESCE(SUM(group_id), 0) FROM book_groups WHERE group_id > 0) & `group`) = 0
       ORDER BY durChapterTime DESC
       ''',
       variables: [Variable.withInt(BookType.local)],
@@ -502,11 +506,12 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 获取无分组书籍数量（对应原项目 noGroupSize）
+  /// 注意：Drift 将驼峰命名转换为下划线命名，所以 groupId -> group_id
   Future<int> getNoGroupSize() async {
     // 对应原项目 BookDao.kt Line 103-104
     // select count(bookUrl) from books where (SELECT sum(groupId) FROM book_groups)
     final query = customSelect(
-      'SELECT COUNT(bookUrl) as count FROM books WHERE (SELECT COALESCE(SUM(groupId), 0) FROM book_groups) = 0',
+      'SELECT COUNT(bookUrl) as count FROM books WHERE (SELECT COALESCE(SUM(group_id), 0) FROM book_groups) = 0',
       variables: [],
       readsFrom: {books},
     );

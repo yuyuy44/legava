@@ -31,7 +31,7 @@ class FileAssociationState {
   final Book? openedBook;
 
   /// 导入类型和 JSON 数据（用于显示导入对话框）
-  /// key: 导入类型（bookSource, rssSource, replaceRule, theme, dictRule, txtRule, httpTts）
+  /// key: 导入类型（bookSource, rssSource, replaceRule, theme, dictRule, txtRule, httpTTS）
   /// value: JSON 字符串
   final Map<String, String>? importData;
 

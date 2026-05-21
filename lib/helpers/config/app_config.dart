@@ -521,9 +521,9 @@ class AppConfig {
   String get ttsEngine => prefs.getString(PreferKey.ttsEngine) ?? 'system';
   set ttsEngine(String value) => prefs.setString(PreferKey.ttsEngine, value);
 
-  /// HTTP TTS ID（对应原项目 AppConfig.httpTtsId）
-  int get httpTtsId => prefs.getInt(PreferKey.httpTtsId) ?? -1;
-  set httpTtsId(int value) => prefs.setInt(PreferKey.httpTtsId, value);
+  /// HTTP TTS ID（对应原项目 AppConfig.httpTTSId）
+  int get httpTTSId => prefs.getInt(PreferKey.httpTTSId) ?? -1;
+  set httpTTSId(int value) => prefs.setInt(PreferKey.httpTTSId, value);
 
   // ==================== 朗读相关 ====================
 

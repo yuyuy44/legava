@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
+import 'package:charset/charset.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
@@ -11,10 +14,77 @@ class FileUtils {
     return directory.path;
   }
 
-  /// 获取缓存目录
+  /// 获取缓存目录（异步）
   static Future<String> getCachePath() async {
     final directory = await getTemporaryDirectory();
     return directory.path;
+  }
+
+  /// 获取缓存目录（同步版本，需要先调用initCachePath初始化）
+  static String? _cachedCachePath;
+
+  /// 初始化缓存路径（在应用启动时调用）
+  static Future<void> initCachePath() async {
+    _cachedCachePath = await getCachePath();
+  }
+
+  /// 获取缓存路径（同步）
+  static String get cachePath {
+    if (_cachedCachePath == null) {
+      throw StateError('FileUtils.initCachePath() must be called first');
+    }
+    return _cachedCachePath!;
+  }
+
+  /// 获取文件对象（同步版本）
+  static File getFile(String relativePath) {
+    final fullPath = path.join(cachePath, relativePath);
+    return File(fullPath);
+  }
+
+  /// 检查路径是否在目录内（安全检查）
+  static bool isInDirectory(String filePath, String directoryPath) {
+    try {
+      final absoluteFilePath = File(filePath).absolute.path;
+      final absoluteDirPath = Directory(directoryPath).absolute.path;
+      return absoluteFilePath.startsWith(absoluteDirPath);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 获取文件扩展名（不含点）
+  static String getSuffix(String filePath) {
+    final ext = path.extension(filePath);
+    return ext.isNotEmpty ? ext.substring(1) : '';
+  }
+
+  /// 保存缓存文件
+  static Future<String> saveCacheFile(String fileName, Uint8List bytes) async {
+    final filePath = path.join(await getCachePath(), fileName);
+    final file = File(filePath);
+    await file.writeAsBytes(bytes);
+    return fileName;
+  }
+
+  /// 获取缓存文件路径
+  static Future<String?> getCacheFilePath(String key) async {
+    // TODO: 实现缓存管理
+    return null;
+  }
+
+  /// 检测编码并解码
+  static String detectEncodingAndDecode(Uint8List bytes) {
+    // 简单实现：先尝试UTF-8，失败则使用GBK
+    try {
+      return utf8.decode(bytes);
+    } catch (_) {
+      try {
+        return gbk.decode(bytes.toList());
+      } catch (_) {
+        return latin1.decode(bytes);
+      }
+    }
   }
 
   /// 获取外部存储目录（Android）

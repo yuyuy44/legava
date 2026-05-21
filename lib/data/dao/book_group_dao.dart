@@ -75,45 +75,47 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   ///
   /// 这是一个复杂的查询，涉及多个条件判断和子查询
   /// 对应原项目 BookGroupDao.kt Line 26-56: `val show: LiveData<List<BookGroup>>`
+  /// 注意：Drift 将驼峰命名转换为下划线命名，所以 groupId -> group_id
+  /// 注意：group 是 SQLite 保留关键字，需要用反引号包裹
   Stream<List<bg.BookGroup>> flowShow() {
     // 由于查询非常复杂，使用 customSelect 实现
     return customSelect(
       '''
       WITH const AS (
-        SELECT COALESCE(SUM(groupId), 0) as sumGroupId 
-        FROM book_groups 
-        WHERE groupId > 0
+        SELECT COALESCE(SUM(group_id), 0) as sumGroupId
+        FROM book_groups
+        WHERE group_id > 0
       )
-      SELECT book_groups.* 
-      FROM book_groups 
-      JOIN const 
-      WHERE show > 0 
+      SELECT book_groups.*
+      FROM book_groups
+      JOIN const
+      WHERE show > 0
       AND (
-        (groupId >= 0 AND EXISTS (
-          SELECT 1 FROM books 
-          WHERE books.`group` & book_groups.groupId > 0
+        (group_id >= 0 AND EXISTS (
+          SELECT 1 FROM books
+          WHERE books.`group` & book_groups.group_id > 0
         ))
-        OR groupId = -1
-        OR (groupId = -2 AND EXISTS (
-          SELECT 1 FROM books 
+        OR group_id = -1
+        OR (group_id = -2 AND EXISTS (
+          SELECT 1 FROM books
           WHERE books.type & 1 > 0  -- BookType.local = 1
         ))
-        OR (groupId = -3 AND EXISTS (
-          SELECT 1 FROM books 
+        OR (group_id = -3 AND EXISTS (
+          SELECT 1 FROM books
           WHERE books.type & 2 > 0  -- BookType.audio = 2
         ))
-        OR (groupId = -11 AND EXISTS (
-          SELECT 1 FROM books 
+        OR (group_id = -11 AND EXISTS (
+          SELECT 1 FROM books
           WHERE books.type & 2048 > 0  -- BookType.updateError = 2048
         ))
-        OR (groupId = -4 AND EXISTS (
-          SELECT 1 FROM books 
+        OR (group_id = -4 AND EXISTS (
+          SELECT 1 FROM books
           WHERE books.type & 2 = 0  -- 不是音频
           AND books.type & 1 = 0    -- 不是本地
           AND const.sumGroupId & books.`group` = 0
         ))
-        OR (groupId = -5 AND EXISTS (
-          SELECT 1 FROM books 
+        OR (group_id = -5 AND EXISTS (
+          SELECT 1 FROM books
           WHERE books.type & 2 = 0  -- 不是音频
           AND books.type & 1 > 0    -- 是本地
           AND const.sumGroupId & books.`group` = 0
@@ -129,9 +131,10 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
 
   /// 获取分组 ID 总和
   ///对应原项目 BookGroupDao.kt - val idsSum:Long
+  /// 注意：Drift 将驼峰命名转换为下划线命名
   Future<int> get idsSum async {
     final result = await customSelect(
-      'SELECT COALESCE(SUM(groupId), 0) as result FROM book_groups WHERE groupId >= 0',
+      'SELECT COALESCE(SUM(group_id), 0) as result FROM book_groups WHERE group_id >= 0',
       readsFrom: {bookGroups},
     ).getSingleOrNull();
 
@@ -140,9 +143,10 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
 
   /// 获取最大排序序号
   ///对应原项目 BookGroupDao.kt - val maxOrder:Int
+  /// 注意：Drift 将驼峰命名转换为下划线命名
   Future<int?> get maxOrder async {
     final result = await customSelect(
-      'SELECT MAX(`order`) as result FROM book_groups WHERE groupId >= 0',
+      'SELECT MAX(`order`) as result FROM book_groups WHERE group_id >= 0',
       readsFrom: {bookGroups},
     ).getSingleOrNull();
 
@@ -151,9 +155,10 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
 
   /// 检查是否可以添加分组
   ///对应原项目 BookGroupDao.kt - val canAddGroup:Boolean
+  /// 注意：Drift 将驼峰命名转换为下划线命名
   Future<bool> get canAddGroup async {
     final result = await customSelect(
-      'SELECT COUNT(*) as count FROM book_groups WHERE groupId >= 0 OR groupId = ? LIMIT 64',
+      'SELECT COUNT(*) as count FROM book_groups WHERE group_id >= 0 OR group_id = ? LIMIT 64',
       variables: [Variable.withInt(-9223372036854775808)], // Long.MIN_VALUE
       readsFrom: {bookGroups},
     ).getSingleOrNull();
@@ -172,14 +177,15 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 获取分组名称列表（对应原项目 getGroupNames）
+  /// 注意：Drift 将驼峰命名转换为下划线命名
   Future<List<String>> getGroupNames(int id) async {
     // 对应原项目 BookGroupDao.kt Line 76-77
     // select groupName from book_groups where groupId > 0 and (groupId & :id) > 0
     final rows = await customSelect(
-      'SELECT groupName FROM book_groups WHERE groupId > 0 AND (groupId & ?) > 0',
+      'SELECT group_name FROM book_groups WHERE group_id > 0 AND (group_id & ?) > 0',
       variables: [Variable.withInt(id)],
       readsFrom: {bookGroups},
-    ).map((row) => row.read<String>('groupName')).get();
+    ).map((row) => row.read<String>('group_name')).get();
 
     return rows;
   }

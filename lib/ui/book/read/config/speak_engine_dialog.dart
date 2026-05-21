@@ -60,11 +60,11 @@ class _SpeakEngineDialogState extends State<SpeakEngineDialog> {
 
                 if (result != null && mounted) {
                   // 保存 HTTP TTS 配置到数据库（对应原项目 Line 120-125）
-                  final httpTts = HttpTTS.fromJson(result);
-                  await appDb.httpTTSDao.insertHttpTTS(tts: httpTts);
+                  final httpTTS = HttpTTS.fromJson(result);
+                  await appDb.httpTTSDao.insertHttpTTS(tts: httpTTS);
 
                   setState(() {
-                    _selectedEngine = 'http_tts_${httpTts.id}';
+                    _selectedEngine = 'http_tts_${httpTTS.id}';
                   });
                 }
               },

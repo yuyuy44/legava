@@ -327,16 +327,16 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
       // 1. 检查是否使用 HTTP TTS
       if (config.ttsEngine == 'httpTTS') {
         // 2. 检查 HTTP TTS ID 是否有效
-        final httpTtsId = config.httpTtsId;
-        if (httpTtsId > 0) {
+        final httpTTSId = config.httpTTSId;
+        if (httpTTSId > 0) {
           // 3. 查询 HTTP TTS 是否存在
-          final httpTts = await appDb.httpTTSDao.get(httpTtsId);
+          final httpTTS = await appDb.httpTTSDao.get(httpTTSId);
 
-          if (httpTts != null) {
+          if (httpTTS != null) {
             print(
-              'ReadAloudNotifier._getReadAloudEngine - 使用 HTTP TTS: ${httpTts.name} (ID: $httpTtsId)',
+              'ReadAloudNotifier._getReadAloudEngine - 使用 HTTP TTS: ${httpTTS.name} (ID: $httpTTSId)',
             );
-            return 'http_tts_$httpTtsId';
+            return 'http_tts_$httpTTSId';
           } else {
             print(
               'ReadAloudNotifier._getReadAloudEngine - HTTP TTS 不存在，回退到系统 TTS',

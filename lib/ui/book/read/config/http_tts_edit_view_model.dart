@@ -16,10 +16,10 @@ class HttpTtsEditViewModel extends StateNotifier<HttpTTS?> {
   Future<void> initData(int? argumentId, {Function(HttpTTS)? onSuccess}) async {
     if (argumentId != null && argumentId != 0) {
       id = argumentId;
-      final httpTts = await appDb.httpTTSDao.get(argumentId);
-      if (httpTts != null) {
-        state = httpTts;
-        onSuccess?.call(httpTts);
+      final httpTTS = await appDb.httpTTSDao.get(argumentId);
+      if (httpTTS != null) {
+        state = httpTTS;
+        onSuccess?.call(httpTTS);
       }
     }
   }
@@ -67,13 +67,13 @@ class HttpTtsEditViewModel extends StateNotifier<HttpTTS?> {
     try {
       final trimmed = text.trim();
 
-      HttpTTS? httpTts;
+      HttpTTS? httpTTS;
 
       // 判断是否为 JSON 对象
       if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
         try {
           final jsonMap = jsonDecode(trimmed) as Map<String, dynamic>;
-          httpTts = HttpTTS.fromJson(jsonMap);
+          httpTTS = HttpTTS.fromJson(jsonMap);
         } catch (e) {
           throw Exception('JSON 对象解析失败: $e');
         }
@@ -86,7 +86,7 @@ class HttpTtsEditViewModel extends StateNotifier<HttpTTS?> {
             throw Exception('JSON 数组为空');
           }
           final firstItem = jsonList.first as Map<String, dynamic>;
-          httpTts = HttpTTS.fromJson(firstItem);
+          httpTTS = HttpTTS.fromJson(firstItem);
         } catch (e) {
           throw Exception('JSON 数组解析失败: $e');
         }
@@ -96,14 +96,14 @@ class HttpTtsEditViewModel extends StateNotifier<HttpTTS?> {
         throw Exception('格式不对，必须是 JSON 对象或数组');
       }
 
-      onSuccess.call(httpTts);
+      onSuccess.call(httpTTS);
     } catch (e) {
       onError?.call(e.toString());
     }
   }
 }
 
-final httpTtsEditProvider =
+final httpTTSEditProvider =
     StateNotifierProvider<HttpTtsEditViewModel, HttpTTS?>((ref) {
       return HttpTtsEditViewModel();
     });

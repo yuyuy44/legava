@@ -5,6 +5,7 @@ import 'package:async/async.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/constants/book_type.dart';
+import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
@@ -19,12 +20,16 @@ class BookshelfManageState {
   final String batchChangeSourceProcess;
   final List<Book> selectedBooks;
   final bool selectAll;
+  final int groupId;
+  final String? groupName;
 
   const BookshelfManageState({
     this.isBatchChangingSource = false,
     this.batchChangeSourceProcess = '',
     this.selectedBooks = const [],
     this.selectAll = false,
+    this.groupId = -1,
+    this.groupName,
   });
 
   BookshelfManageState copyWith({
@@ -32,6 +37,8 @@ class BookshelfManageState {
     String? batchChangeSourceProcess,
     List<Book>? selectedBooks,
     bool? selectAll,
+    int? groupId,
+    String? groupName,
   }) {
     return BookshelfManageState(
       isBatchChangingSource:
@@ -40,6 +47,8 @@ class BookshelfManageState {
           batchChangeSourceProcess ?? this.batchChangeSourceProcess,
       selectedBooks: selectedBooks ?? this.selectedBooks,
       selectAll: selectAll ?? this.selectAll,
+      groupId: groupId ?? this.groupId,
+      groupName: groupName ?? this.groupName,
     );
   }
 }
@@ -108,6 +117,8 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
       } else {
         await _bookChapterDao.deleteByBook(book.bookUrl);
       }
+      // 通知书架刷新（对应原项目 EventBus.upBookShelf）
+      postEvent(EventBus.upBookShelf, book.bookUrl);
     } catch (e) {
       AppLog().put('BookshelfManage: 删除书籍失败', error: e);
     }
@@ -121,6 +132,8 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
     for (final book in books) {
       await deleteBook(book, deleteOriginal: deleteOriginal);
     }
+    // 通知书架刷新（与 deleteBook 保持一致，使用 upBookShelf 事件）
+    postEvent(EventBus.upBookShelf, '');
   }
 
   /// 保存所有使用的书源到文件（对应原项目 saveAllUseBookSourceToFile）

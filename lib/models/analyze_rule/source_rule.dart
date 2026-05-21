@@ -3,77 +3,120 @@
 /// 用于表示解析规则的各个组成部分
 library;
 
+import 'dart:convert';
+
+/// 标记是否已记录过非标准JSON警告
+bool _loggedNonStandardJSON = false;
+
 /// 解析模式
 enum AnalyzeMode {
-  Default,  // 默认（CSS选择器）
-  Js,       // JavaScript
-  Json,     // JSONPath
-  XPath,    // XPath
-  Regex,    // 正则表达式
+  Default, // 默认（CSS选择器）
+  Js, // JavaScript
+  Json, // JSONPath
+  XPath, // XPath
+  Regex, // 正则表达式
 }
 
 /// 源规则类
 class SourceRule {
   /// AnalyzeRule 引用（用于调用外部方法）
   final dynamic _analyzer;
-  
+
   /// 规则字符串
   String rule;
-  
+
   /// 解析模式
   AnalyzeMode mode;
-  
+
   /// 替换正则表达式
   String replaceRegex;
-  
+
   /// 替换内容
   String replacement;
-  
+
   /// 是否只替换第一个匹配
   bool replaceFirst;
-  
+
   /// 变量映射表（put操作）
   final Map<String, String> putMap;
-  
+
   /// 规则参数列表
   final List<String> _ruleParam;
-  
+
   /// 规则类型列表
   final List<int> _ruleType;
-  
+
   /// 常量定义
   static const int _getRuleType = -2;
   static const int _jsRuleType = -1;
   static const int _defaultRuleType = 0;
-  
+
   /// 构造函数
   SourceRule(this._analyzer, String ruleStr, {this.mode = AnalyzeMode.Default})
-      : rule = ruleStr,
-        replaceRegex = '',
-        replacement = '',
-        replaceFirst = false,
-        putMap = {},
-        _ruleParam = [],
-        _ruleType = [] {
+    : rule = ruleStr,
+      replaceRegex = '',
+      replacement = '',
+      replaceFirst = false,
+      putMap = {},
+      _ruleParam = [],
+      _ruleType = [] {
     _parseRule(ruleStr);
   }
-  
+
   /// 解析规则字符串
   void _parseRule(String ruleStr) {
     var processedRule = ruleStr;
-    
-    // 处理 put 操作: @put:key=value
-    final putPattern = RegExp(r'@put:(\w+)=([^&|]+)');
-    final putMatches = putPattern.allMatches(processedRule);
-    for (final match in putMatches) {
+
+    // 处理 put 操作: @put:{"key":"value"} (JSON格式) 或 @put:key=value (简单格式)
+    // 优先匹配JSON格式
+    final putJsonPattern = RegExp(r'@put:\{[^}]+\}', caseSensitive: false);
+    final putSimplePattern = RegExp(
+      r'@put:(\w+)=([^&|]+)',
+      caseSensitive: false,
+    );
+
+    // 先处理JSON格式
+    final jsonMatches = putJsonPattern.allMatches(processedRule);
+    for (final match in jsonMatches) {
+      final putJsonStr = match.group(0)?.substring(5); // 去掉 "@put:"
+      if (putJsonStr != null && putJsonStr.isNotEmpty) {
+        try {
+          // 尝试使用严格模式解析JSON
+          final putJson = _parseJson(putJsonStr);
+          if (putJson != null) {
+            putMap.addAll(putJson);
+          }
+        } catch (e) {
+          // JSON格式不规范时输出警告（仅警告一次）
+          if (!_loggedNonStandardJSON) {
+            print('≡@put 规则 JSON 格式不规范，请改为规范格式');
+            _loggedNonStandardJSON = true;
+          }
+          // 尝试宽松模式解析
+          try {
+            final putJson = _parseJsonLenient(putJsonStr);
+            if (putJson != null) {
+              putMap.addAll(putJson);
+            }
+          } catch (_) {
+            // 解析失败，跳过
+          }
+        }
+      }
+    }
+    processedRule = processedRule.replaceAll(putJsonPattern, '');
+
+    // 再处理简单格式 @put:key=value
+    final simpleMatches = putSimplePattern.allMatches(processedRule);
+    for (final match in simpleMatches) {
       if (match.groupCount >= 2) {
         final key = match.group(1)!;
         final value = match.group(2)!;
         putMap[key] = value;
       }
     }
-    processedRule = processedRule.replaceAll(putPattern, '');
-    
+    processedRule = processedRule.replaceAll(putSimplePattern, '');
+
     // 处理替换操作: ##regex##replacement 或 ##regex##replacement#first
     final replacePattern = RegExp(r'##([^#]*)##([^#]*)(?:#(first))?');
     final replaceMatch = replacePattern.firstMatch(processedRule);
@@ -83,7 +126,7 @@ class SourceRule {
       replaceFirst = replaceMatch.group(3) == 'first';
       processedRule = processedRule.replaceAll(replacePattern, '');
     }
-    
+
     // 识别规则模式前缀
     if (mode == AnalyzeMode.Default) {
       final lowerRule = processedRule.toLowerCase();
@@ -104,13 +147,13 @@ class SourceRule {
         processedRule = processedRule.substring(7);
       }
     }
-    
+
     // 预解析 @get:{} 和 {{}} 表达式
     _parseEvalExpressions(processedRule);
-    
+
     rule = processedRule.trim();
   }
-  
+
   /// 补充规则（处理@get:{}和{{}}变量替换）
   Future<void> makeUpRule(dynamic result) async {
     if (_ruleParam.isEmpty) {
@@ -118,13 +161,13 @@ class SourceRule {
       _processReplaceRegex();
       return;
     }
-    
+
     final infoVal = StringBuffer();
-    
+
     // 倒序遍历 ruleParam
     for (int i = _ruleParam.length - 1; i >= 0; i--) {
       final regType = _ruleType[i];
-      
+
       if (regType > _defaultRuleType) {
         // 正则分组引用 $1, $2...
         if (result is List) {
@@ -173,14 +216,14 @@ class SourceRule {
         infoVal.write(_ruleParam[i]);
       }
     }
-    
+
     // 用替换后的值重建 rule
     rule = infoVal.toString();
-    
+
     // 处理 ##regex##replacement
     _processReplaceRegex();
   }
-  
+
   /// 处理正则替换
   void _processReplaceRegex() {
     final ruleStrS = rule.split('##');
@@ -195,24 +238,27 @@ class SourceRule {
       replaceFirst = true;
     }
   }
-  
+
   /// 判断是否是规则
   bool _isRule(String ruleStr) {
     return ruleStr.startsWith('@') ||
-           ruleStr.startsWith(r'$.') ||
-           ruleStr.startsWith(r'$[') ||
-           ruleStr.startsWith('//');
+        ruleStr.startsWith(r'$.') ||
+        ruleStr.startsWith(r'$[') ||
+        ruleStr.startsWith('//');
   }
-  
+
   /// 预解析 @get:{} 和 {{}} 表达式
   void _parseEvalExpressions(String ruleStr) {
     // 正则表达式：匹配 @get:{...} 或 {{...}}
-    final evalPattern = RegExp(r'@get:\{[^}]+\}|\{\{[\w\W]*?\}\}', caseSensitive: false);
+    final evalPattern = RegExp(
+      r'@get:\{[^}]+\}|\{\{[\w\W]*?\}\}',
+      caseSensitive: false,
+    );
     final matches = evalPattern.allMatches(ruleStr);
-    
+
     for (final match in matches) {
       final tmp = match.group(0)!;
-      
+
       if (tmp.toLowerCase().startsWith('@get:')) {
         // @get:{key}
         _ruleType.add(_getRuleType);
@@ -224,20 +270,43 @@ class SourceRule {
       }
     }
   }
-  
+
   /// 获取参数数量
   int getParamSize() {
     return _ruleParam.length;
   }
-  
+
   /// 添加规则参数
   void addRuleParam(String param, int type) {
     _ruleParam.add(param);
     _ruleType.add(type);
   }
-  
+
   @override
   String toString() {
     return 'SourceRule{rule: $rule, mode: $mode, replaceRegex: $replaceRegex}';
+  }
+
+  /// 解析JSON字符串（严格模式）
+  Map<String, String>? _parseJson(String jsonStr) {
+    final dynamic result = JsonDecoder().convert(jsonStr);
+    if (result is Map) {
+      return result.map(
+        (key, value) => MapEntry(key.toString(), value.toString()),
+      );
+    }
+    return null;
+  }
+
+  /// 解析JSON字符串（宽松模式）
+  Map<String, String>? _parseJsonLenient(String jsonStr) {
+    // 尝试处理不规范的JSON（如单引号、没有引号的键）
+    String processed = jsonStr;
+
+    // 将单引号替换为双引号（简单处理）
+    processed = processed.replaceAll("'", '"');
+
+    // 尝试解析
+    return _parseJson(processed);
   }
 }

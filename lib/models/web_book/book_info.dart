@@ -13,12 +13,15 @@ import '../../utils/string_utils.dart';
 /// 书籍信息解析器
 class BookInfoParser {
   /// 解析书籍详情
-  static Future<Book?> parseBookInfo({
+  ///
+  /// 与原项目 BookInfo.analyzeBookInfo 对齐
+  /// 直接修改传入的 book 对象
+  static Future<void> parseBookInfo({
     required BookSource source,
-    required String bookUrl,
+    required Book book,
     required String html,
-    String? baseUrl,
-    String? redirectUrl,
+    required String baseUrl,
+    required String redirectUrl,
     bool canReName = true,
   }) async {
     try {
@@ -26,25 +29,11 @@ class BookInfoParser {
         throw Exception('HTML内容为空');
       }
 
-      final actualBaseUrl = baseUrl ?? bookUrl;
-      final actualRedirectUrl = redirectUrl ?? actualBaseUrl;
-
-      // 创建Book对象
-      final book = Book(
-        bookUrl: bookUrl,
-        tocUrl: bookUrl,
-        origin: source.bookSourceUrl,
-        originName: source.bookSourceName,
-        name: '',
-        author: '',
-        type: 0,
-      );
-
       // 创建AnalyzeRule实例
       final analyzeRule = AnalyzeRule(ruleData: book, source: source);
       analyzeRule.setContent(html);
-      analyzeRule.setBaseUrl(actualBaseUrl);
-      analyzeRule.setRedirectUrl(actualRedirectUrl);
+      analyzeRule.setBaseUrl(baseUrl);
+      analyzeRule.setRedirectUrl(redirectUrl);
 
       // 执行解析
       await _analyzeBookInfo(
@@ -52,17 +41,10 @@ class BookInfoParser {
         html,
         analyzeRule,
         source,
-        actualBaseUrl,
-        actualRedirectUrl,
+        baseUrl,
+        redirectUrl,
         canReName,
       );
-
-      // 验证书籍信息
-      if (book.name.isEmpty) {
-        return null;
-      }
-
-      return book;
     } catch (e) {
       throw Exception('解析书籍详情失败: $e');
     }

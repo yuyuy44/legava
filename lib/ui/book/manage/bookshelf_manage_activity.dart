@@ -18,6 +18,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/local_config.dart';
 import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart';
 import 'package:legado_flutter/ui/book/group/group_select_dialog.dart';
+import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart';
 import 'package:legado_flutter/ui/book/info/book_info_activity.dart';
 import 'package:legado_flutter/ui/book/manage/book_adapter.dart';
 import 'package:legado_flutter/ui/book/manage/bookshelf_manage_view_model.dart';
@@ -485,6 +486,10 @@ class _BookshelfManageActivityState
     LocalConfig.deleteBookOriginal = deleteOriginal;
     await _vm.deleteBooks(books, deleteOriginal: deleteOriginal);
     _vm.setSelectAll(false, _displayBooks);
+    // 删除后刷新书架
+    if (mounted) {
+      ref.read(bookshelfProvider.notifier).loadBooks();
+    }
   }
 
   Future<void> _confirmDeleteBook(Book book) async {
@@ -527,6 +532,10 @@ class _BookshelfManageActivityState
       LocalConfig.deleteBookOriginal = deleteOriginal;
     }
     await _vm.deleteBook(book, deleteOriginal: deleteOriginal);
+    // 删除后刷新书架
+    if (mounted) {
+      ref.read(bookshelfProvider.notifier).loadBooks();
+    }
   }
 
   void _openBook(Book book) {

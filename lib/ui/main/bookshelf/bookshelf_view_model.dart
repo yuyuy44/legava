@@ -17,6 +17,7 @@ import '../../../models/web_book/web_book.dart'; // WebBook.preciseSearchAwait, 
 import '../../../helpers/config/app_config.dart'; // AppConfig.threadCount
 import '../../../helpers/http/http_helper.dart'; // HttpHelper
 import '../../../utils/network_utils.dart'; // NetworkUtils.getBaseUrl
+import '../../../constants/event_bus.dart'; // EventBus
 
 /// 书架状态
 class BookshelfState {
@@ -70,6 +71,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     try {
       await appDb.bookDao.insertBook(book: book);
       await loadBooks(); // 重新加载列表
+      postEvent(EventBus.upBookShelf, null); // 发出刷新事件
     } catch (e) {
       state = state.copyWith(error: '添加书籍失败: $e');
     }
@@ -80,6 +82,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     try {
       await appDb.bookDao.deleteBook(book: book);
       await loadBooks(); // 重新加载列表
+      postEvent(EventBus.upBookShelf, null); // 发出刷新事件
     } catch (e) {
       state = state.copyWith(error: '删除书籍失败: $e');
     }
@@ -90,6 +93,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     try {
       await appDb.bookDao.updateBook(book: book);
       await loadBooks(); // 重新加载列表
+      postEvent(EventBus.upBookShelf, null); // 发出刷新事件
     } catch (e) {
       state = state.copyWith(error: '更新书籍失败: $e');
     }
@@ -244,7 +248,10 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
           // 新书籍，设置 order 并保存（对应原项目 Line 82-84）
           final minOrder = await appDb.bookDao.minOrder;
           bookInfo.order = minOrder - 1;
+          // 获取章节列表（对应原项目 Line 82-84）
+          final toc = await WebBook.getChapterListAwait(source, bookInfo);
           await bookInfo.save();
+          await appDb.bookChapterDao.insertChapter(chaptersList: toc);
         }
 
         // 增加成功计数（对应原项目 Line 85-86）
@@ -256,6 +263,10 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       }
     }
 
+    if (successCount > 0) {
+      await loadBooks(); // 重新加载列表
+      postEvent(EventBus.upBookShelf, null); // 发出刷新事件
+    }
     return successCount;
   }
 
@@ -359,6 +370,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
 
       // 重新加载书籍列表
       await loadBooks();
+      postEvent(EventBus.upBookShelf, null); // 发出刷新事件
     } catch (e) {
       state = state.copyWith(error: 'JSON 导入失败: $e');
       rethrow;

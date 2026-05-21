@@ -85,7 +85,7 @@ abstract class BaseAssociationViewModel<T> extends StateNotifier<T> {
     } else if (map.containsKey('name') && map.containsKey('rule')) {
       return 'txtRule';
     } else if (map.containsKey('name') && map.containsKey('url')) {
-      return 'httpTts';
+      return 'httpTTS';
     } else {
       return null;
     }
@@ -93,7 +93,7 @@ abstract class BaseAssociationViewModel<T> extends StateNotifier<T> {
 
   /// 导入成功回调（子类必须实现）
   ///
-  /// [type] 导入类型（bookSource/rssSource/replaceRule/theme/dictRule/txtRule/httpTts）
+  /// [type] 导入类型（bookSource/rssSource/replaceRule/theme/dictRule/txtRule/httpTTS）
   /// [json] JSON 字符串
   Future<void> onImportSuccess(String type, String json);
 

@@ -85,6 +85,15 @@ extension StringExtensions on String? {
     return RegExp(r'^[0-9a-fA-F]+$').hasMatch(this!);
   }
 
+  /// 是否为Base64字符串
+  bool isBase64() {
+    if (this == null || this!.isEmpty) return false;
+    final base64Pattern = RegExp(
+      r'^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$',
+    );
+    return base64Pattern.hasMatch(this!);
+  }
+
   /// 分割并过滤空白字符串
   ///
   /// [delimiter] 分隔符

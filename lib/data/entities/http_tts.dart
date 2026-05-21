@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+
 import '../../helpers/js_extensions.dart'; // JsExtensions
 import 'base_source.dart'; // BaseSource
 
@@ -94,7 +95,7 @@ class HttpTTS with JsExtensions, BaseSource {
   /// 获取键（对应原项目 getKey）
   @override
   String getKey() {
-    return 'httpTts:$id';
+    return 'httpTTS:$id';
   }
 
   @override

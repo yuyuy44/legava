@@ -9,18 +9,20 @@
 library;
 
 import 'dart:convert';
+
 import 'package:flutter/services.dart';
+
+import '../constants/app_const.dart';
 import '../data/app_database.dart'; // AppDatabase, appDb
-import '../data/entities/http_tts.dart';
-import '../data/entities/txt_toc_rule.dart';
-import '../data/entities/rss_source.dart';
 import '../data/entities/dict_rule.dart';
+import '../data/entities/http_tts.dart';
 import '../data/entities/keyboard_assist.dart';
+import '../data/entities/rss_source.dart';
+import '../data/entities/txt_toc_rule.dart';
+import '../models/book_cover.dart'; // CoverRule
+import 'config/local_config.dart';
 import 'config/read_book_config.dart' as read_config;
 import 'config/theme_config.dart' as theme_config;
-import 'config/local_config.dart';
-import '../constants/app_const.dart';
-import '../models/book_cover.dart'; // CoverRule
 
 /// 默认数据管理器
 class DefaultData {
@@ -32,7 +34,7 @@ class DefaultData {
 
   // ==================== 缓存变量 ====================
 
-  static List<HttpTTS>? _httpTtsCache;
+  static List<HttpTTS>? _httpTTSCache;
   static List<read_config.Config>? _readConfigsCache;
   static List<TxtTocRule>? _txtTocRulesCache;
   static List<theme_config.Config>? _themeConfigsCache;
@@ -46,8 +48,8 @@ class DefaultData {
   /// 获取默认 HTTP TTS 列表
   ///
   /// 对应原项目: DefaultData.httpTTS L45-54
-  static Future<List<HttpTTS>> get httpTts async {
-    if (_httpTtsCache != null) return _httpTtsCache!;
+  static Future<List<HttpTTS>> get httpTTS async {
+    if (_httpTTSCache != null) return _httpTTSCache!;
 
     try {
       final jsonString = await rootBundle.loadString(
@@ -55,11 +57,11 @@ class DefaultData {
       );
 
       final List<dynamic> jsonList = jsonDecode(jsonString);
-      _httpTtsCache = jsonList.map((e) => HttpTTS.fromJson(e)).toList();
+      _httpTTSCache = jsonList.map((e) => HttpTTS.fromJson(e)).toList();
 
-      return _httpTtsCache!;
+      return _httpTTSCache!;
     } catch (e) {
-      print('DefaultData.httpTts 加载失败: $e');
+      print('DefaultData.httpTTS 加载失败: $e');
       return [];
     }
   }
@@ -276,7 +278,7 @@ class DefaultData {
       await appDb.httpTTSDao.deleteDefault();
 
       // 插入新数据
-      final data = await httpTts;
+      final data = await httpTTS;
       for (final item in data) {
         await appDb.httpTTSDao.insertHttpTTS(tts: item);
       }
