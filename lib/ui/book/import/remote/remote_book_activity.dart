@@ -13,7 +13,8 @@ import 'remote_view_model.dart';
 import 'remote_book_adapter.dart';
 import 'servers_dialog.dart';
 import 'remote_book_sort.dart';
-import '../../read/read_activity.dart'; // TextReaderActivity
+import '../../read/open_read_book.dart';
+import '../../read/read_book_activity.dart';
 
 /// 远程书籍页面 - 对应原 Android 项目的 RemoteBookActivity
 class RemoteBookActivity extends BaseImportBookActivity {
@@ -382,7 +383,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => TextReaderActivity(book: book),
+              builder: (context) => ReadBookActivity(book: book),
             ),
           );
         } else {

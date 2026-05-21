@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/entities/book.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/ui/book/audio/audio_play_activity.dart';
-import 'package:legado_flutter/ui/book/manga/read_manga_activity.dart';
-import 'package:legado_flutter/ui/book/read/read_activity.dart';
+import 'package:legado_flutter/ui/book/read/open_read_book.dart';
 import 'book_info_view_model.dart';
 import '../changesource/change_book_source_dialog.dart';
 import '../changecover/change_cover_dialog.dart';
@@ -593,38 +590,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   }
 
   void _openReader() {
-    // 打开阅读器（对应原项目 startReadActivity）
     final book = ref.read(bookInfoProvider).book;
     if (book == null) return;
-
-    final navigator = Navigator.of(context);
-
-    if (book.isAudio) {
-      navigator.push(
-        MaterialPageRoute(
-          builder: (_) => AudioPlayActivity(bookUrl: book.bookUrl),
-        ),
-      );
-      return;
-    }
-
-    if (!book.isLocal && book.isImage && AppConfig.instance.showMangaUi) {
-      navigator.push(
-        MaterialPageRoute(
-          builder: (_) => ReadMangaActivity(bookUrl: book.bookUrl),
-        ),
-      );
-      return;
-    }
-
-    navigator.push(
-      MaterialPageRoute(
-        builder: (_) => TextReaderActivity(
-          book: book,
-          initialChapterIndex: book.durChapterIndex,
-        ),
-      ),
-    );
+    openReadBook(context, book: book);
   }
 
   /// 编辑书籍信息（对应原项目 Line 450）

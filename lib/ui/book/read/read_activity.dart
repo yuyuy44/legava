@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/dao/book_chapter_dao.dart';
@@ -13,14 +14,15 @@ import 'package:legado_flutter/models/local_book/mobi_file.dart';
 import 'package:legado_flutter/models/local_book/umd_file.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
 import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook
-import 'package:legado_flutter/services/tts_read_aloud_service.dart'; // TtsReadAloudService
+import 'package:legado_flutter/models/read_aloud.dart';
 import 'package:screen_brightness/screen_brightness.dart'; // ScreenBrightness
 import 'package:legado_flutter/ui/book/bookmark/bookmark_dialog.dart'; // BookmarkDialog
 import 'package:legado_flutter/ui/book/read/config/read_style_dialog.dart'; // ReadStyleDialog
+import 'package:legado_flutter/ui/book/read/config/read_aloud_dialog.dart';
 import '../toc/toc_activity_result.dart'; // TocActivityResult
 
 /// 文本阅读器界面 - 对应原 Android 项目的 BookReadActivity
-class TextReaderActivity extends StatefulWidget {
+class TextReaderActivity extends ConsumerStatefulWidget {
   final Book book;
   final int? initialChapterIndex;
 
@@ -31,10 +33,10 @@ class TextReaderActivity extends StatefulWidget {
   });
 
   @override
-  State<TextReaderActivity> createState() => _TextReaderActivityState();
+  ConsumerState<TextReaderActivity> createState() => _TextReaderActivityState();
 }
 
-class _TextReaderActivityState extends State<TextReaderActivity> {
+class _TextReaderActivityState extends ConsumerState<TextReaderActivity> {
   late final BookChapterDao _chapterDao;
   late final BookSourceDao _bookSourceDao;
   late final BookDao _bookDao;
@@ -445,9 +447,7 @@ class _TextReaderActivityState extends State<TextReaderActivity> {
               children: [
                 IconButton(
                   icon: const Icon(Icons.volume_up),
-                  onPressed: () {
-                    _startTTS();
-                  },
+                  onPressed: _showReadAloudDialog,
                   tooltip: '朗读',
                 ),
                 IconButton(
@@ -566,50 +566,54 @@ class _TextReaderActivityState extends State<TextReaderActivity> {
     });
   }
 
-  /// 启动TTS朗读（对应原项目 ReadBookActivity Line 1203-1207）
-  Future<void> _startTTS() async {
-    setState(() {
-      _showMenu = false;
-    });
-
-    try {
-      // 获取 TTS 服务实例
-      final ttsService = TtsReadAloudService();
-
-      // 初始化 TTS 引擎
-      await ttsService.initialize();
-
-      // 将当前章节内容分割成段落（按换行符分割）
-      final contentList = _content
-          .split('\n')
-          .where((line) => line.trim().isNotEmpty)
-          .toList();
-
-      if (contentList.isEmpty) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('内容为空，无法朗读')));
-        return;
-      }
-
-      // 开始朗读
-      await ttsService.play(
-        contentList: contentList,
-        startIndex: 0,
-        startPos: 0,
+  ReadAloudDialogCallBack get _readAloudCallBack => ReadAloudDialogCallBack(
+        showMenuBar: () {
+          if (!mounted) return;
+          setState(() => _showMenu = true);
+        },
+        openChapterList: _openToc,
+        onClickReadAloud: _onClickReadAloud,
+        finish: _exitReaderWhileAloud,
       );
 
-      print('TextReaderActivity - TTS朗读已启动');
-      print('  - 段落数: ${contentList.length}');
-      print('  - 总字符数: ${_content.length}');
-    } catch (e) {
-      print('TextReaderActivity - TTS朗读启动失败: $e');
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('TTS朗读启动失败: $e')));
+  /// 显示朗读对话框（对应原项目 ReadBookActivity.showReadAloudDialog）
+  void _showReadAloudDialog() {
+    setState(() => _showMenu = false);
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (_) => ReadAloudDialog(callBack: _readAloudCallBack),
+    );
+  }
+
+  /// 朗读播放/暂停（对应原项目 ReadBookActivity.onClickReadAloud）
+  Future<void> _onClickReadAloud() async {
+    final aloud = ref.read(readAloudProvider);
+    final notifier = ref.read(readAloudProvider.notifier);
+
+    if (!aloud.isSpeaking) {
+      if (_content.trim().isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('内容为空，无法朗读')),
+        );
+        return;
+      }
+      await notifier.start(
+        chapterIndex: _currentChapterIndex,
+        paragraphIndex: 0,
+        textContent: _content,
+      );
+      return;
     }
+
+    await notifier.toggle();
+  }
+
+  /// 后台朗读：退出阅读页，朗读继续（对应原项目 ReadAloudDialog llToBackstage -> finish）
+  void _exitReaderWhileAloud() {
+    if (!mounted) return;
+    Navigator.pop(context);
   }
 
   void _changeFontSize() {

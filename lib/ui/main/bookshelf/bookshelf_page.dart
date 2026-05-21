@@ -11,7 +11,7 @@ import 'package:legado_flutter/ui/book/import/remote/remote_book_activity.dart';
 import 'package:legado_flutter/ui/book/cache/cache_activity.dart'; // CacheActivity
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
-import 'package:legado_flutter/ui/book/read/read_activity.dart'; // TextReaderActivity
+import 'package:legado_flutter/ui/book/read/open_read_book.dart';
 import 'package:legado_flutter/constants/event_bus.dart'; // postEvent, EventBus
 // AboutActivity (for AppLogDialog)
 import 'package:legado_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
@@ -459,10 +459,7 @@ class _BookshelfPageCallback implements books_adapter.BaseBooksAdapterCallback {
     final fullBook = await appDb.bookDao.getBook(book.bookUrl);
     if (fullBook == null) return;
 
-    // 打开阅读器（对应原项目 startActivity<TextReaderActivity>）
-    navigator.push(
-      MaterialPageRoute(builder: (_) => TextReaderActivity(book: fullBook)),
-    );
+    await openReadBook(context, book: fullBook);
   }
 
   @override

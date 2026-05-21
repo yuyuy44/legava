@@ -11,7 +11,16 @@ import 'speak_engine_dialog.dart'; // SpeakEngineDialog
 
 /// 更多配置对话框 - 对应原 Android 项目的 MoreConfigDialog.kt
 class MoreConfigDialog extends StatelessWidget {
-  const MoreConfigDialog({super.key});
+  final ReadAloudDialogCallBack? readAloudCallBack;
+  final AutoReadDialogCallBack? autoReadCallBack;
+  final VoidCallback? onAutoPageStart;
+
+  const MoreConfigDialog({
+    super.key,
+    this.readAloudCallBack,
+    this.autoReadCallBack,
+    this.onAutoPageStart,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -103,9 +112,10 @@ class MoreConfigDialog extends StatelessWidget {
               subtitle: const Text('定时自动翻页'),
               onTap: () {
                 Navigator.pop(context);
+                onAutoPageStart?.call();
                 showDialog(
                   context: context,
-                  builder: (context) => const AutoReadDialog(),
+                  builder: (context) => AutoReadDialog(callBack: autoReadCallBack),
                 );
               },
             ),
@@ -117,7 +127,9 @@ class MoreConfigDialog extends StatelessWidget {
                 Navigator.pop(context);
                 showDialog(
                   context: context,
-                  builder: (context) => const ReadAloudDialog(),
+                  builder: (context) => ReadAloudDialog(
+                    callBack: readAloudCallBack,
+                  ),
                 );
               },
             ),

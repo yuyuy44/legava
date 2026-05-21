@@ -433,6 +433,12 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
     state = state.copyWith(isContentLoading: false);
     print('ReadMangaViewModel: 更新内容');
   }
+
+  /// 清除漫画章节内存缓存（对应原项目 ReadManga.clearMangaChapter）
+  void clearMangaChapter() {
+    ReadMangaNotifier().clearMangaChapter();
+    state = state.copyWith(isContentLoading: false, chapterChanged: true);
+  }
 }
 
 /// Provider

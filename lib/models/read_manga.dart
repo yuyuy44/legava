@@ -743,6 +743,21 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
   void close() {
     state = const ReadMangaState();
   }
+
+  /// 清除内存中的章节缓存（对应原项目 ReadManga.clearMangaChapter Line 123-127）
+  void clearMangaChapter() {
+    state = ReadMangaState(
+      book: state.book,
+      durChapterIndex: state.durChapterIndex,
+      durChapterPos: state.durChapterPos,
+      simulatedChapterSize: state.simulatedChapterSize,
+      chapterChanged: state.chapterChanged,
+      isLoading: state.isLoading,
+      error: state.error,
+    );
+    _loadingChapters.clear();
+    print('ReadMangaNotifier.clearMangaChapter - 已清除章节缓存');
+  }
 }
 
 /// ReadManga Provider

@@ -13,7 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import '../models/read_book.dart'; // ReadBook Model
 import '../data/entities/book.dart'; // Book
-import 'book/read/read_activity.dart'; // TextReaderActivity
+import 'book/read/read_book_activity.dart';
 
 /// 阅读器包装器
 class ReaderWrapper extends ConsumerStatefulWidget {
@@ -92,9 +92,9 @@ class _ReaderWrapperState extends ConsumerState<ReaderWrapper> {
     // 显示阅读器（集成 TextReaderActivity）
     if (_book != null) {
       AppLog().put('ReaderWrapper: 加载书籍成功: ${_book!.name}');
-      return TextReaderActivity(
+      return ReadBookActivity(
         book: _book!,
-        initialChapterIndex: _book!.durChapterIndex,
+        inBookshelf: true,
       );
     }
 

@@ -1,9 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
 
+/// 自动阅读对话框回调（对应原项目 AutoReadDialog.CallBack）
+class AutoReadDialogCallBack {
+  final VoidCallback? showMenuBar;
+  final VoidCallback? openChapterList;
+  final VoidCallback? autoPageStop;
+
+  const AutoReadDialogCallBack({
+    this.showMenuBar,
+    this.openChapterList,
+    this.autoPageStop,
+  });
+}
+
 /// 自动阅读对话框 - 对应原 Android 项目的 AutoReadDialog.kt
 class AutoReadDialog extends StatefulWidget {
-  const AutoReadDialog({super.key});
+  final AutoReadDialogCallBack? callBack;
+
+  const AutoReadDialog({super.key, this.callBack});
 
   @override
   State<AutoReadDialog> createState() => _AutoReadDialogState();
@@ -46,13 +61,33 @@ class _AutoReadDialogState extends State<AutoReadDialog> {
         ],
       ),
       actions: [
+        if (widget.callBack?.openChapterList != null)
+          TextButton(
+            onPressed: widget.callBack!.openChapterList,
+            child: const Text('目录'),
+          ),
+        if (widget.callBack?.showMenuBar != null)
+          TextButton(
+            onPressed: () {
+              widget.callBack!.showMenuBar!();
+              Navigator.pop(context);
+            },
+            child: const Text('菜单'),
+          ),
+        if (widget.callBack?.autoPageStop != null)
+          TextButton(
+            onPressed: () {
+              widget.callBack!.autoPageStop!();
+              Navigator.pop(context);
+            },
+            child: const Text('停止'),
+          ),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('关闭'),
         ),
         ElevatedButton(
           onPressed: () {
-            // 保存配置并关闭（对应原项目 Line 91-93）
             ReadBookConfig.instance.autoReadSpeed = _autoReadSpeed;
             final navigator = Navigator.of(context);
             ReadBookConfig.instance.save().then((_) {

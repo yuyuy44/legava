@@ -1,5 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/models/read_book.dart';
+import 'package:legado_flutter/ui/book/manga/read_manga_view_model.dart'
+    as manga_vm;
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
@@ -53,11 +57,12 @@ class BookInfoState {
 
 /// 书籍详情 Notifier（对应原 Android 项目的 BookInfoViewModel）
 class BookInfoViewModel extends StateNotifier<BookInfoState> {
+  final Ref _ref;
   late final BookDao _bookDao;
   late final BookChapterDao _chapterDao;
   late final BookSourceDao _sourceDao;
 
-  BookInfoViewModel() : super(const BookInfoState()) {
+  BookInfoViewModel(this._ref) : super(const BookInfoState()) {
     _bookDao = appDb.bookDao;
     _chapterDao = appDb.bookChapterDao;
     _sourceDao = appDb.bookSourceDao;
@@ -493,13 +498,13 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
     try {
       await BookHelp.clearCache();
 
-      // 清除 ReadBook 的文本缓存（对应原项目 Line 498-501）
-      // 注意：需要在 Activity 层通过 ref.read(readBookProvider.notifier) 调用
-      // 实现示例：
-      // if (ref.read(readBookProvider).book?.bookUrl == book.bookUrl) {
-      //   ref.read(readBookProvider.notifier).clearTextChapter();
-      // }
-      // ReadManga 暂未实现
+      // 清除 ReadBook / ReadManga 内存章节缓存（对应原项目 Line 498-501）
+      if (_ref.read(readBookProvider).book?.bookUrl == book.bookUrl) {
+        _ref.read(readBookProvider.notifier).clearTextChapter();
+      }
+      if (_ref.read(manga_vm.readMangaProvider).book?.bookUrl == book.bookUrl) {
+        _ref.read(manga_vm.readMangaProvider.notifier).clearMangaChapter();
+      }
     } catch (e) {
       state = state.copyWith(error: '清理缓存失败: $e');
       AppLog().put('BookInfo: 清理缓存异常', error: e);
@@ -608,5 +613,5 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 /// BookInfo Provider
 final bookInfoProvider =
     StateNotifierProvider<BookInfoViewModel, BookInfoState>((ref) {
-      return BookInfoViewModel();
+      return BookInfoViewModel(ref);
     });

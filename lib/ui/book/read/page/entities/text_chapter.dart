@@ -1,3 +1,4 @@
+import 'column/text_column.dart';
 import 'text_page.dart';
 import 'text_paragraph.dart';
 
@@ -97,6 +98,20 @@ class TextChapter {
   /// 检查是否为当前章节的最后一页索引（对应原项目 Line 105-107）
   bool isLastIndexCurrent(int index) {
     return index >= pages.length - 1;
+  }
+
+  /// 清除全文搜索高亮（对应原项目 TextChapter.clearSearchResult）
+  void clearSearchResult() {
+    for (final page in pages) {
+      page.searchResult.clear();
+      for (final line in page.lines) {
+        for (final column in line.columns) {
+          if (column is TextColumn) {
+            column.isSearchResult = false;
+          }
+        }
+      }
+    }
   }
 
   /// 根据字符索引获取页索引（对应原项目 Line 114-127）

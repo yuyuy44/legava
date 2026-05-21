@@ -1,5 +1,9 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/models/read_book.dart';
+import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
+import 'read_book_view_data_source.dart';
 //import 'package:characters/characters.dart'; // ✅ 新增 - Unicode 字符处理
 import 'page_view.dart' as legado_page;
 import 'delegate/page_delegate.dart';
@@ -102,17 +106,26 @@ abstract class ReadViewCallBack {
 /// - ReadBookNotifier 数据集成 - prevChapter/nextChapter getter（需要外部提供数据）
 /// - ContentTextView 文本选择模块 - 核心逻辑已完成
 /// - PageViewState.cancelSelect() - 取消文本选择方法
-class ReadView extends StatefulWidget {
+class ReadView extends ConsumerStatefulWidget {
   final ReadViewCallBack callBack;
 
-  const ReadView({super.key, required this.callBack});
+  /// 自动翻页控制器就绪回调（供 ReadBookActivity 启动/停止自动翻页）
+  final void Function(AutoPager autoPager)? onAutoPagerReady;
+
+  const ReadView({
+    super.key,
+    required this.callBack,
+    this.onAutoPagerReady,
+  });
 
   @override
-  State<ReadView> createState() => _ReadViewState();
+  ConsumerState<ReadView> createState() => _ReadViewState();
 }
 
-class _ReadViewState extends State<ReadView>
-    implements DataSource, ReadViewStateInterface {
+class _ReadViewState extends ConsumerState<ReadView>
+    implements ReadViewStateInterface {
+  late ReadBookViewDataSource _readBookDataSource;
+  bool _pageFactoryReady = false;
   // 页面工厂
   @override
   late TextPageFactory pageFactory;
@@ -145,8 +158,11 @@ class _ReadViewState extends State<ReadView>
     isScroll: false,
   );
 
-  legado_page.PageView get curPageWidget =>
-      legado_page.PageView(key: curPageKey, isMainView: true, isScroll: false);
+  legado_page.PageView get curPageWidget => legado_page.PageView(
+        key: curPageKey,
+        isMainView: true,
+        isScroll: isScroll,
+      );
 
   legado_page.PageView get nextPageWidget => legado_page.PageView(
     key: nextPageKey,
@@ -280,14 +296,17 @@ class _ReadViewState extends State<ReadView>
   @override
   void initState() {
     super.initState();
-
-    // 初始化页面工厂
-    pageFactory = TextPageFactory(this);
-
-    // 初始化自动翻页
     autoPager = AutoPager(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.onAutoPagerReady?.call(autoPager);
+    });
+  }
 
-    // 设置初始翻页代理
+  void _ensurePageFactory() {
+    if (_pageFactoryReady) return;
+    _readBookDataSource = ReadBookViewDataSource(ref, upContent);
+    pageFactory = TextPageFactory(_readBookDataSource);
+    _pageFactoryReady = true;
     _upPageAnim();
   }
 
@@ -664,80 +683,6 @@ class _ReadViewState extends State<ReadView>
     }
   }
 
-  // ==================== DataSource 接口实现 ====================
-
-  @override
-  int get pageIndex => pageFactory.curPage.index;
-
-  @override
-  void setPageIndex(int index) {
-    pageFactory.curPage.index = index;
-  }
-
-  @override
-  TextChapter? get currentChapter => pageFactory.curPage.textChapter;
-
-  @override
-  TextChapter? get prevChapter {
-    // 对应原项目 ReadBook.prevChapter
-    // 从 pageFactory.dataSource 获取前一章
-    return pageFactory.dataSource.prevChapter;
-  }
-
-  @override
-  TextChapter? get nextChapter {
-    // 对应原项目 ReadBook.nextChapter
-    // 从 pageFactory.dataSource 获取后一章
-    return pageFactory.dataSource.nextChapter;
-  }
-
-  @override
-  String? get msg {
-    // 对应原项目 ReadView.msg
-    // 从 callBack 获取消息（加载状态/错误信息）
-    return widget.callBack.msg;
-  }
-
-  @override
-  bool hasPrevChapter() {
-    // 对应原项目 ReadBook.hasPrevChapter
-    // 通过 callBack 调用外部实现
-    return widget.callBack.hasPrevChapter();
-  }
-
-  @override
-  bool hasNextChapter() {
-    // 对应原项目 ReadBook.hasNextChapter
-    // 通过 callBack 调用外部实现
-    return widget.callBack.hasNextChapter();
-  }
-
-  @override
-  void moveToNextChapter({
-    required bool upContent,
-    required bool upContentInPlace,
-  }) {
-    // 对应原项目 ReadBook.moveToNextChapter
-    // 通过 callBack 调用外部实现
-    widget.callBack.moveToNextChapter(
-      upContent: upContent,
-      upContentInPlace: upContentInPlace,
-    );
-  }
-
-  @override
-  void moveToPrevChapter({
-    required bool upContent,
-    required bool upContentInPlace,
-  }) {
-    // 对应原项目 ReadBook.moveToPrevChapter
-    // 通过 callBack 调用外部实现
-    widget.callBack.moveToPrevChapter(
-      upContent: upContent,
-      upContentInPlace: upContentInPlace,
-    );
-  }
-
   void onChapterLoadComplete(TextChapter textChapter) {
     // 对应原项目 ReadView.onChapterLoadComplete
     // 章节加载完成回调，更新 pageFactory 和 UI
@@ -772,7 +717,36 @@ class _ReadViewState extends State<ReadView>
 
   @override
   Widget build(BuildContext context) {
+    _ensurePageFactory();
     final size = MediaQuery.of(context).size;
+    ChapterProvider.upViewSize(size.width.toInt(), size.height.toInt());
+
+    ref.listen<ReadBookState>(readBookProvider, (previous, next) {
+      if (previous?.curTextChapter != next.curTextChapter ||
+          previous?.prevTextChapter != next.prevTextChapter ||
+          previous?.nextTextChapter != next.nextTextChapter ||
+          previous?.msg != next.msg ||
+          previous?.durPageIndex != next.durPageIndex) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _pageFactoryReady) {
+            upContent();
+          }
+        });
+      }
+    });
+
+    final readState = ref.watch(readBookProvider);
+    if (!readState.isInitFinish) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (readState.msg != null && readState.msg!.isNotEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(readState.msg!, textAlign: TextAlign.center),
+        ),
+      );
+    }
 
     // 设置九宫格区域
     _setRect9x(size.width, size.height);

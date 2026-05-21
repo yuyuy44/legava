@@ -159,11 +159,20 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
         throw Exception('无法获取章节内容');
       }
 
+      final paragraphs = text
+          .split('\n')
+          .map((line) => line.trim())
+          .where((line) => line.isNotEmpty)
+          .toList();
+      if (paragraphs.isEmpty) {
+        throw Exception('无法获取章节内容');
+      }
+
       // 开始朗读
       await ttsService.play(
-        contentList: [text],
-        startIndex: 0,
-        startPos: paragraphIndex,
+        contentList: paragraphs,
+        startIndex: paragraphIndex.clamp(0, paragraphs.length - 1),
+        startPos: 0,
       );
 
       print('ReadAloudNotifier.start - 开始朗读');

@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../main/bookshelf/bookshelf_view_model.dart'; // BookshelfViewModel
 import 'package:legado_flutter/data/entities/book.dart';
 import '../info/book_info_activity.dart';
-import '../read/read_activity.dart';
+import '../read/open_read_book.dart';
 import '../search/book_search_activity.dart';
 import '../import/local/import_local_activity.dart';
 import '../../config/config_activity.dart';
@@ -369,10 +369,7 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
   }
 
   void _openBook(Book book) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => TextReaderActivity(book: book)),
-    );
+    openReadBook(context, book: book);
   }
 
   void _showBookOptions(Book book) {

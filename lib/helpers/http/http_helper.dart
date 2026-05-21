@@ -19,6 +19,7 @@ import 'package:talker_dio_logger/talker_dio_logger.dart'; // Talker Dio 日志�
 import 'package:socks5_proxy/socks_client.dart'; // SOCKS5 代理客户端
 import '../crash_handler.dart'; // CrashHandler（获取 Talker 实例）
 import 'cookie_jar_wrapper.dart'; // Cookie 管理封装
+import 'http_cookie_interceptor.dart';
 import 'str_response.dart';
 
 /// HTTP 请求辅助类（单例）
@@ -73,6 +74,8 @@ class HttpHelper {
 
     // 添加 Cookie 管理拦截器
     _dio.interceptors.add(CookieManager(_cookieJar.cookieJar));
+    // 域级 Cookie（NetworkUtils.getSubDomain，对齐原项目 CookieManager）
+    _dio.interceptors.add(createHttpCookieInterceptor());
 
     // 添加 Talker HTTP 日志拦截器（跨平台彩色日志）
     _dio.interceptors.add(
@@ -366,6 +369,7 @@ class HttpHelper {
 
     // 添加 Cookie 管理拦截器
     proxyDio.interceptors.add(CookieManager(_cookieJar.cookieJar));
+    proxyDio.interceptors.add(createHttpCookieInterceptor());
 
     // 添加 Talker HTTP 日志拦截器（跨平台彩色日志）
     proxyDio.interceptors.add(
