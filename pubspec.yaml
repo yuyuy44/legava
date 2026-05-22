@@ -182,7 +182,7 @@ dev_dependencies:
   # ==================== 代码生成 ====================
   build_runner: ^2.14.1                # 代码生成器
   json_serializable: ^6.14.0           # JSON序列化生成
-  # riverpod_generator: ^4.0.3           # Riverpod代码生成
+  riverpod_generator: ^4.0.4-dev.3     # Riverpod代码生成
   drift_dev: ^2.33.0                   # Drift 代码生成器
 
 flutter:

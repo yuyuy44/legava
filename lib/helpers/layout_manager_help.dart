@@ -16,6 +16,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
 /// 布局管理器帮助（单例）
@@ -64,6 +65,7 @@ class LayoutManagerHelp {
     Clip clipBehavior = Clip.hardEdge,
   }) {
     return ListView.builder(
+      scrollCacheExtent: ScrollCacheExtent.pixels(cacheExtent!),
       key: key,
       scrollDirection: scrollDirection,
       reverse: reverse,
@@ -79,7 +81,6 @@ class LayoutManagerHelp {
       addAutomaticKeepAlives: addAutomaticKeepAlives,
       addRepaintBoundaries: addRepaintBoundaries,
       addSemanticIndexes: addSemanticIndexes,
-      cacheExtent: cacheExtent,
       semanticChildCount: semanticChildCount,
       keyboardDismissBehavior: keyboardDismissBehavior,
       restorationId: restorationId,
@@ -177,6 +178,7 @@ class LayoutManagerHelp {
     Clip clipBehavior = Clip.hardEdge,
   }) {
     return GridView.builder(
+      scrollCacheExtent: ScrollCacheExtent.pixels(cacheExtent!),
       key: key,
       scrollDirection: scrollDirection,
       reverse: reverse,
@@ -197,7 +199,6 @@ class LayoutManagerHelp {
       addAutomaticKeepAlives: addAutomaticKeepAlives,
       addRepaintBoundaries: addRepaintBoundaries,
       addSemanticIndexes: addSemanticIndexes,
-      cacheExtent: cacheExtent,
       semanticChildCount: semanticChildCount,
       keyboardDismissBehavior: keyboardDismissBehavior,
       restorationId: restorationId,
@@ -236,6 +237,7 @@ class LayoutManagerHelp {
     Clip clipBehavior = Clip.hardEdge,
   }) {
     return GridView.builder(
+      scrollCacheExtent: ScrollCacheExtent.pixels(cacheExtent!),
       key: key,
       scrollDirection: scrollDirection,
       reverse: reverse,
@@ -255,7 +257,6 @@ class LayoutManagerHelp {
       addAutomaticKeepAlives: addAutomaticKeepAlives,
       addRepaintBoundaries: addRepaintBoundaries,
       addSemanticIndexes: addSemanticIndexes,
-      cacheExtent: cacheExtent,
       semanticChildCount: semanticChildCount,
       keyboardDismissBehavior: keyboardDismissBehavior,
       restorationId: restorationId,
