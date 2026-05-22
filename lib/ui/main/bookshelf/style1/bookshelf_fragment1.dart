@@ -92,7 +92,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     super.dispose();
   }
 
-@override
+  @override
   Widget build(BuildContext context) {
     // 通过 ref.watch 监听书架数据变化，自动刷新 UI（修复删除/导入不刷新问题）
     final bookshelfState = ref.watch(bookshelfProvider);
@@ -137,7 +137,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                     MaterialPageRoute(builder: (_) => const SearchScreen()),
                   );
                   break;
-case 'update_toc':
+                case 'update_toc':
                   // 更新目录（对应原项目 Line 98）
                   // 原项目: activityViewModel.upToc(books)
                   final mainVm = ref.read(mainViewModelProvider.notifier);
@@ -200,7 +200,7 @@ case 'update_toc':
                   // 原项目: viewModel.exportBookshelf(books) { file -> exportResult.launch {...} }
                   final bookshelfVm = ref.read(bookshelfProvider.notifier);
 
-// 从数据库获取完整的 Book 实体，使用 provider 中的书籍列表
+                  // 从数据库获取完整的 Book 实体，使用 provider 中的书籍列表
                   final bookList = <Book>[];
                   for (final item in this.books) {
                     final book = await appDb.bookDao.getBook(item.bookUrl);
@@ -390,7 +390,7 @@ case 'update_toc':
           ),
         ],
       ),
-body: books_frag.BooksFragment(
+      body: books_frag.BooksFragment(
         key: _booksFragmentKey,
         books: books,
         style: widget.style,

@@ -412,7 +412,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     }
   }
 
-/// 获取书源（内部方法）
+  /// 获取书源（内部方法）
   ///
   /// 对应原项目 ReadBook.bookSource getter
   /// 通过 book.origin（书源 URL）从 BookSourceDao 获取书源
@@ -428,7 +428,9 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
           'ReadBookNotifier._getBookSource - 找到书源: ${bookSource.bookSourceName}',
         );
       } else {
-        print('ReadBookNotifier._getBookSource - 未找到书源 (origin: ${book.origin})');
+        print(
+          'ReadBookNotifier._getBookSource - 未找到书源 (origin: ${book.origin})',
+        );
       }
 
       return bookSource;
