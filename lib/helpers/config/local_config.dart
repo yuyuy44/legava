@@ -131,13 +131,6 @@ class LocalConfig {
     prefs.setBool('bookInfoDeleteAlert', value);
   }
 
-  /// 删除书籍时同时删除原文件
-  static bool get deleteBookOriginal =>
-      prefs.getBool('deleteBookOriginal') ?? false;
-  static set deleteBookOriginal(bool value) {
-    prefs.setBool('deleteBookOriginal', value);
-  }
-
   // ==================== 崩溃标记 ====================
 
   /// 应用是否崩溃过

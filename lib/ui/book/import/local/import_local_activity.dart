@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:path/path.dart' as path;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
@@ -343,10 +344,24 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     final fileName = path.basenameWithoutExtension(filePath);
     final extension = path.extension(filePath).toLowerCase();
 
+    // 0. 将文件复制到应用内部存储（应用只操作内部数据，不依赖外部路径）
+    final internalDir = await _getInternalBooksDir();
+    final internalPath = path.join(internalDir.path, '$fileName$extension');
+    int index = 1;
+    String finalInternalPath = internalPath;
+    while (await File(finalInternalPath).exists()) {
+      finalInternalPath = path.join(
+        internalDir.path,
+        '$fileName($index)$extension',
+      );
+      index++;
+    }
+    await File(filePath).copy(finalInternalPath);
+
     // 1. 先解析章节列表（对应原项目 LocalBook.getChapterList）
-    //    创建一个临时 Book 用于章节解析
+    //    创建一个临时 Book 用于章节解析（使用内部路径）
     final tempBook = Book(
-      bookUrl: filePath,
+      bookUrl: finalInternalPath,
       name: fileName,
       origin: BookType.localTag,
       originName: fileName,
@@ -371,14 +386,14 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       print('ImportLocal: 解析文件元数据失败');
     }
 
-    // 3. 创建 Book 对象（正确设置 type 包含 BookType.local）
+    // 3. 创建 Book 对象（bookUrl 指向内部副本）
     final book = Book(
-      bookUrl: filePath,
+      bookUrl: finalInternalPath,
       name: fileName,
       author: author,
       origin: BookType.localTag,
       originName: fileName,
-      type: _getBookType(extension) | BookType.local, // 添加 local 标志
+      type: _getBookType(extension) | BookType.local,
       coverUrl: null,
       intro: null,
       totalChapterNum: chapters.length,
@@ -388,23 +403,31 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       canUpdate: false,
     );
 
-    // 4. 先保存书籍到数据库（会触发 loadBooks 刷新 UI）
+    // 4. 先保存书籍到数据库
     await ref.read(bookshelfProvider.notifier).addBook(book);
 
-    // 5. 保存章节到数据库（对应原项目 appDb.bookChapterDao.insert）
+    // 5. 保存章节到数据库
     if (chapters.isNotEmpty) {
-      // 确保每个 chapter 的 bookUrl 设置正确
       for (final chapter in chapters) {
-        chapter.bookUrl = filePath;
+        chapter.bookUrl = finalInternalPath;
       }
       await appDb.bookChapterDao.insertChapter(chaptersList: chapters);
-      // 更新书籍的总章节数（addBook 时可能未完全更新）
-      final savedBook = await appDb.bookDao.getBook(filePath);
+      final savedBook = await appDb.bookDao.getBook(finalInternalPath);
       if (savedBook != null && savedBook.totalChapterNum != chapters.length) {
         savedBook.totalChapterNum = chapters.length;
         await appDb.bookDao.updateBook(book: savedBook);
       }
     }
+  }
+
+  /// 获取内部存储的书籍存放目录
+  Future<Directory> _getInternalBooksDir() async {
+    final docsDir = await getApplicationDocumentsDirectory();
+    final booksDir = Directory(path.join(docsDir.path, 'imported_books'));
+    if (!await booksDir.exists()) {
+      await booksDir.create(recursive: true);
+    }
+    return booksDir;
   }
 
   /// 根据扩展名获取书籍类型

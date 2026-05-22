@@ -427,16 +427,16 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
   Future<void> _deleteBook(Book book) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('确认删除'),
-        content: Text('确定要删除《${book.name}》吗？'),
+        content: Text('确定要删除《${book.name}》吗？（仅移除书架记录，不影响原文件）'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('取消'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('删除'),
           ),
         ],
@@ -444,6 +444,7 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
     );
 
     if (confirmed == true) {
+      // 仅删除数据库记录，不删除外部文件
       await ref.read(bookshelfProvider.notifier).deleteBook(book);
       if (mounted) {
         ScaffoldMessenger.of(

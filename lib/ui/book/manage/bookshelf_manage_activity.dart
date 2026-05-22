@@ -449,42 +449,25 @@ class _BookshelfManageActivityState
   }
 
   Future<void> _confirmDeleteBooks(List<Book> books) async {
-    var deleteOriginal = LocalConfig.deleteBookOriginal;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('删除'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('确定删除选中的 ${books.length} 本书籍吗？'),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('同时删除本地文件'),
-                value: deleteOriginal,
-                onChanged: (v) {
-                  setDialogState(() => deleteOriginal = v ?? false);
-                },
-              ),
-            ],
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('删除'),
+        content: Text('确定删除选中的 ${books.length} 本书籍吗？（仅移除书架记录，不影响原文件）'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('确定'),
-            ),
-          ],
-        ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('确定'),
+          ),
+        ],
       ),
     );
     if (confirmed != true) return;
-    LocalConfig.deleteBookOriginal = deleteOriginal;
-    await _vm.deleteBooks(books, deleteOriginal: deleteOriginal);
+    await _vm.deleteBooks(books);
     _vm.setSelectAll(false, _displayBooks);
     // 删除后刷新书架
     if (mounted) {
@@ -493,45 +476,25 @@ class _BookshelfManageActivityState
   }
 
   Future<void> _confirmDeleteBook(Book book) async {
-    var deleteOriginal = LocalConfig.deleteBookOriginal;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('删除'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('确定删除《${book.name}》吗？'),
-              if (book.isLocal)
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('同时删除本地文件'),
-                  value: deleteOriginal,
-                  onChanged: (v) {
-                    setDialogState(() => deleteOriginal = v ?? false);
-                  },
-                ),
-            ],
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('删除'),
+        content: Text('确定删除《${book.name}》吗？（仅移除书架记录，不影响原文件）'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('取消'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('确定'),
-            ),
-          ],
-        ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('确定'),
+          ),
+        ],
       ),
     );
     if (confirmed != true) return;
-    if (book.isLocal) {
-      LocalConfig.deleteBookOriginal = deleteOriginal;
-    }
-    await _vm.deleteBook(book, deleteOriginal: deleteOriginal);
+    await _vm.deleteBook(book);
     // 删除后刷新书架
     if (mounted) {
       ref.read(bookshelfProvider.notifier).loadBooks();

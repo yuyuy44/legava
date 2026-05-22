@@ -108,16 +108,17 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
     }
   }
 
-  /// 删除书籍（对应原项目 deleteBook）
-  Future<void> deleteBook(Book book, {bool deleteOriginal = false}) async {
+  /// 删除书籍（应用仅操作内部数据，不删除外部文件）
+  Future<void> deleteBook(Book book) async {
     try {
       await _bookDao.deleteBook(book: book);
+      // 始终清理缓存的章节数据（应用内部数据）
+      await _bookChapterDao.deleteByBook(book.bookUrl);
       if (book.isLocal) {
-        await LocalBookUtils.deleteBook(book, deleteFile: deleteOriginal);
-      } else {
-        await _bookChapterDao.deleteByBook(book.bookUrl);
+        // 清理缓存内容（对应原项目 BookHelp.clearCacheByBook）
+        await BookHelp.clearCacheByBook(book);
       }
-      // 通知书架刷新（对应原项目 EventBus.upBookShelf）
+      // 通知书架刷新
       postEvent(EventBus.upBookShelf, book.bookUrl);
     } catch (e) {
       AppLog().put('BookshelfManage: 删除书籍失败', error: e);
@@ -125,14 +126,11 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
   }
 
   /// 批量删除书籍
-  Future<void> deleteBooks(
-    List<Book> books, {
-    bool deleteOriginal = false,
-  }) async {
+  Future<void> deleteBooks(List<Book> books) async {
     for (final book in books) {
-      await deleteBook(book, deleteOriginal: deleteOriginal);
+      await deleteBook(book);
     }
-    // 通知书架刷新（与 deleteBook 保持一致，使用 upBookShelf 事件）
+    // 通知书架刷新
     postEvent(EventBus.upBookShelf, '');
   }
 
@@ -181,9 +179,11 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
     }
   }
 
-  Future<void> _changeSourceInternal(List<Book> books, BookSource source) async {
-    final changeSourceDelay =
-        AppConfig.instance.batchChangeSourceDelay * 1000;
+  Future<void> _changeSourceInternal(
+    List<Book> books,
+    BookSource source,
+  ) async {
+    final changeSourceDelay = AppConfig.instance.batchChangeSourceDelay * 1000;
 
     for (var index = 0; index < books.length; index++) {
       if (batchChangeSourceJob?.isCanceled == true) break;
@@ -217,9 +217,7 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
         await _bookChapterDao.insertChapter(chaptersList: toc);
 
         if (changeSourceDelay > 0 && index < books.length - 1) {
-          await Future<void>.delayed(
-            Duration(milliseconds: changeSourceDelay),
-          );
+          await Future<void>.delayed(Duration(milliseconds: changeSourceDelay));
         }
       } catch (e) {
         AppLog().put('BookshelfManage: 书籍 ${book.name} 换源失败', error: e);
