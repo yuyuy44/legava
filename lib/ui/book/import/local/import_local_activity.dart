@@ -4,7 +4,10 @@ import 'package:file_selector/file_selector.dart';
 import 'package:path/path.dart' as path;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/book_chapter.dart';
 import '../../../../models/local_book/epub_file.dart'; // EpubFile
+import '../../../../models/local_book/local_book.dart'; // LocalBookUtils
 import '../../../main/bookshelf/bookshelf_view_model.dart'; // BookshelfViewModel
 import 'package:legado_flutter/constants/constants.dart';
 
@@ -335,60 +338,73 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     }
   }
 
-  /// 导入单个文件
+/// 导入单个文件
   Future<void> _importFile(String filePath) async {
     final fileName = path.basenameWithoutExtension(filePath);
     final extension = path.extension(filePath).toLowerCase();
 
-    // 尝试解析文件元数据获取作者
-    // 注意：EPUB/TXT 等格式的元数据解析需要专门的库支持
+    // 1. 先解析章节列表（对应原项目 LocalBook.getChapterList）
+    //    创建一个临时 Book 用于章节解析
+    final tempBook = Book(
+      bookUrl: filePath,
+      name: fileName,
+      origin: BookType.localTag,
+      originName: fileName,
+    );
+    List<BookChapter> chapters = [];
+    try {
+      chapters = await LocalBookUtils.getChapterList(tempBook);
+    } catch (e) {
+      print('ImportLocal: 解析章节列表失败: $e');
+    }
+
+    // 2. 尝试解析文件元数据获取作者
     String author = '未知作者';
     try {
       if (extension == '.epub') {
-        // EPUB 文件使用 EpubFile 解析元数据（对应原项目 EpubFile.upBookInfo）
-        // 创建临时 Book 对象用于解析
-        final tempBook = Book(
-          bookUrl: filePath,
-          name: fileName,
-          author: author,
-          origin: 'local',
-          originName: fileName,
-        );
-
-        // 调用 EpubFile 解析元数据
         await EpubFile.parseUpBookInfo(tempBook);
-
-        // 提取作者信息
         if (tempBook.author.isNotEmpty && tempBook.author != '未知作者') {
           author = tempBook.author;
         }
-      } else if (extension == '.txt') {
-        // TXT 文件无法解析元数据，使用默认值
       }
-      // 其他格式暂不支持元数据解析
     } catch (e) {
       print('ImportLocal: 解析文件元数据失败');
     }
 
-    // 创建 Book 对象
+    // 3. 创建 Book 对象（正确设置 type 包含 BookType.local）
     final book = Book(
       bookUrl: filePath,
       name: fileName,
       author: author,
-      origin: 'local',
+      origin: BookType.localTag,
       originName: fileName,
-      type: _getBookType(extension),
+      type: _getBookType(extension) | BookType.local, // 添加 local 标志
       coverUrl: null,
       intro: null,
-      totalChapterNum: 0,
+      totalChapterNum: chapters.length,
       durChapterIndex: 0,
       durChapterPos: 0,
       durChapterTime: DateTime.now().millisecondsSinceEpoch,
       canUpdate: false,
     );
 
-    // 保存到数据库
+    // 4. 先保存书籍到数据库（会触发 loadBooks 刷新 UI）
     await ref.read(bookshelfProvider.notifier).addBook(book);
+
+    // 5. 保存章节到数据库（对应原项目 appDb.bookChapterDao.insert）
+    if (chapters.isNotEmpty) {
+      // 确保每个 chapter 的 bookUrl 设置正确
+      for (final chapter in chapters) {
+        chapter.bookUrl = filePath;
+      }
+      await appDb.bookChapterDao.insertChapter(chaptersList: chapters);
+      // 更新书籍的总章节数（addBook 时可能未完全更新）
+      final savedBook = await appDb.bookDao.getBook(filePath);
+      if (savedBook != null && savedBook.totalChapterNum != chapters.length) {
+        savedBook.totalChapterNum = chapters.length;
+        await appDb.bookDao.updateBook(book: savedBook);
+      }
+    }
   }
 
   /// 根据扩展名获取书籍类型

@@ -412,24 +412,23 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     }
   }
 
-  /// 获取书源（内部方法）
+/// 获取书源（内部方法）
   ///
   /// 对应原项目 ReadBook.bookSource getter
-  /// 通过 baseUrl 从 BookSourceDao 获取书源
+  /// 通过 book.origin（书源 URL）从 BookSourceDao 获取书源
   Future<BookSource?> _getBookSource(Book book) async {
     try {
-      // 从 BookSourceDao 获取书源
-      // 原项目: appDb.bookSourceDao.getBookSourceAddBook(baseUrl)
-      final bookSource = await appDb.bookSourceDao.getBookSourceAddBook(
-        book.bookUrl,
-      );
+      // 从 BookSourceDao 根据书源 URL 获取书源（对应原项目逻辑）
+      // book.origin 存储的是书源的 URL，book.bookUrl 是书籍本身的 URL
+      // 原项目: appDb.bookSourceDao.getBookSource(book.origin)
+      final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
 
       if (bookSource != null) {
         print(
           'ReadBookNotifier._getBookSource - 找到书源: ${bookSource.bookSourceName}',
         );
       } else {
-        print('ReadBookNotifier._getBookSource - 未找到书源');
+        print('ReadBookNotifier._getBookSource - 未找到书源 (origin: ${book.origin})');
       }
 
       return bookSource;

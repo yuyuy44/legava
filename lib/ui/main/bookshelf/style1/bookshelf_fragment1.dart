@@ -30,13 +30,14 @@ import 'books/books_fragment.dart' as books_frag;
 
 /// 样式1书架 Fragment（对应原项目 BookshelfFragment1.kt）
 class BookshelfFragment1 extends ConsumerStatefulWidget {
-  final List<BookItem> books;
+  /// 初始书籍列表（仅用于初始加载，后续通过 Provider 自动刷新）
+  final List<BookItem>? initialBooks;
   final books_frag.BookshelfStyle style;
   final BaseBookshelfFragmentCallback callback;
 
   const BookshelfFragment1({
     super.key,
-    required this.books,
+    this.initialBooks,
     required this.style,
     required this.callback,
   });
@@ -57,15 +58,21 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   @override
   void initState() {
     super.initState();
-    // 初始化 groupId 和 books
-    groupId = 0; // 对应原项目 Line 52: selectedGroup?.groupId ?: 0
-    books = widget.books;
+    // 初始化 groupId
+    groupId = 0;
+    // 初始使用 widget.initialBooks（如果有），后续由 Provider 驱动
+    books = widget.initialBooks ?? [];
 
-    // 初始化分组数据（对应原项目 Line 124-131）
+    // 初始化分组数据
     initBookGroupData();
 
-    // 监听书架刷新事件（对应原项目 observeLiveBus）
+    // 监听书架刷新事件
     _setupEventListeners();
+
+    // 首次加载书架数据
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(bookshelfProvider.notifier).loadBooks();
+    });
   }
 
   /// 设置事件监听器
@@ -85,8 +92,24 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     super.dispose();
   }
 
-  @override
+@override
   Widget build(BuildContext context) {
+    // 通过 ref.watch 监听书架数据变化，自动刷新 UI（修复删除/导入不刷新问题）
+    final bookshelfState = ref.watch(bookshelfProvider);
+    final books = bookshelfState.books.map((book) {
+      return BookItem(
+        bookUrl: book.bookUrl,
+        name: book.name,
+        author: book.author,
+        coverUrl: book.coverUrl,
+        durChapterIndex: book.durChapterIndex,
+        totalChapterNum: book.totalChapterNum,
+        isLocal: book.isLocal,
+      );
+    }).toList();
+    // 更新 mixin 中的 books 字段，供菜单操作使用
+    this.books = books;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('书架'),
@@ -114,16 +137,16 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                     MaterialPageRoute(builder: (_) => const SearchScreen()),
                   );
                   break;
-                case 'update_toc':
+case 'update_toc':
                   // 更新目录（对应原项目 Line 98）
                   // 原项目: activityViewModel.upToc(books)
                   final mainVm = ref.read(mainViewModelProvider.notifier);
                   // 提前捕获 ScaffoldMessenger，避免跨 await 使用 BuildContext
                   final messenger = ScaffoldMessenger.of(context);
 
-                  // 从数据库获取完整的 Book 实体
+                  // 从数据库获取完整的 Book 实体，使用 provider 中的书籍列表
                   final bookList = <Book>[];
-                  for (final item in widget.books) {
+                  for (final item in this.books) {
                     final book = await appDb.bookDao.getBook(item.bookUrl);
                     if (book != null) {
                       bookList.add(book);
@@ -177,9 +200,9 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   // 原项目: viewModel.exportBookshelf(books) { file -> exportResult.launch {...} }
                   final bookshelfVm = ref.read(bookshelfProvider.notifier);
 
-                  // 从数据库获取完整的 Book 实体
+// 从数据库获取完整的 Book 实体，使用 provider 中的书籍列表
                   final bookList = <Book>[];
-                  for (final item in widget.books) {
+                  for (final item in this.books) {
                     final book = await appDb.bookDao.getBook(item.bookUrl);
                     if (book != null) {
                       bookList.add(book);
@@ -367,9 +390,9 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
           ),
         ],
       ),
-      body: books_frag.BooksFragment(
+body: books_frag.BooksFragment(
         key: _booksFragmentKey,
-        books: widget.books,
+        books: books,
         style: widget.style,
         callback: widget.callback,
       ),
