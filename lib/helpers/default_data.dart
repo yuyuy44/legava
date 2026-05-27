@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import '../constants/app_const.dart';
+import '../constants/app_log.dart'; // AppLog 统一日志
 import '../data/app_database.dart'; // AppDatabase, appDb
 import '../data/entities/dict_rule.dart';
 import '../data/entities/http_tts.dart';
@@ -48,6 +49,7 @@ class DefaultData {
   /// 获取默认 HTTP TTS 列表
   ///
   /// 对应原项目: DefaultData.httpTTS L45-54
+  /// 原项目使用 getOrElse { emptyList() }，加载失败时返回空列表
   static Future<List<HttpTTS>> get httpTTS async {
     if (_httpTTSCache != null) return _httpTTSCache!;
 
@@ -60,8 +62,15 @@ class DefaultData {
       _httpTTSCache = jsonList.map((e) => HttpTTS.fromJson(e)).toList();
 
       return _httpTTSCache!;
-    } catch (e) {
-      print('DefaultData.httpTTS 加载失败: $e');
+    } catch (e, stackTrace) {
+      AppLog().put(
+        'DefaultData.httpTTS 加载 assets/defaultData/httpTTS.json 失败',
+        error: e,
+      );
+      AppLog().putDebug(
+        'DefaultData.httpTTS 堆栈信息',
+        error: stackTrace,
+      );
       return [];
     }
   }
@@ -69,6 +78,7 @@ class DefaultData {
   /// 获取默认阅读配置列表
   ///
   /// 对应原项目: DefaultData.readConfigs L56-63
+  /// 原项目使用 getOrNull() ?: emptyList()，加载失败时返回空列表
   static Future<List<read_config.Config>> get readConfigs async {
     if (_readConfigsCache != null) return _readConfigsCache!;
 
@@ -83,8 +93,15 @@ class DefaultData {
           .toList();
 
       return _readConfigsCache!;
-    } catch (e) {
-      print('DefaultData.readConfigs 加载失败: $e');
+    } catch (e, stackTrace) {
+      AppLog().put(
+        'DefaultData.readConfigs 加载 assets/defaultData/readConfig.json 失败',
+        error: e,
+      );
+      AppLog().putDebug(
+        'DefaultData.readConfigs 堆栈信息',
+        error: stackTrace,
+      );
       return [];
     }
   }
@@ -92,6 +109,7 @@ class DefaultData {
   /// 获取默认 TXT 目录规则列表
   ///
   /// 对应原项目: DefaultData.txtTocRules L65-71
+  /// 原项目使用 getOrNull() ?: emptyList()，加载失败时返回空列表
   static Future<List<TxtTocRule>> get txtTocRules async {
     if (_txtTocRulesCache != null) return _txtTocRulesCache!;
 
@@ -104,8 +122,15 @@ class DefaultData {
       _txtTocRulesCache = jsonList.map((e) => TxtTocRule.fromJson(e)).toList();
 
       return _txtTocRulesCache!;
-    } catch (e) {
-      print('DefaultData.txtTocRules 加载失败: $e');
+    } catch (e, stackTrace) {
+      AppLog().put(
+        'DefaultData.txtTocRules 加载 assets/defaultData/txtTocRule.json 失败',
+        error: e,
+      );
+      AppLog().putDebug(
+        'DefaultData.txtTocRules 堆栈信息',
+        error: stackTrace,
+      );
       return [];
     }
   }
@@ -113,6 +138,7 @@ class DefaultData {
   /// 获取默认主题配置列表
   ///
   /// 对应原项目: DefaultData.themeConfigs L73-79
+  /// 原项目使用 getOrNull() ?: emptyList()，加载失败时返回空列表
   static Future<List<theme_config.Config>> get themeConfigs async {
     if (_themeConfigsCache != null) return _themeConfigsCache!;
 
@@ -127,8 +153,15 @@ class DefaultData {
           .toList();
 
       return _themeConfigsCache!;
-    } catch (e) {
-      print('DefaultData.themeConfigs 加载失败: $e');
+    } catch (e, stackTrace) {
+      AppLog().put(
+        'DefaultData.themeConfigs 加载 assets/defaultData/themeConfig.json 失败',
+        error: e,
+      );
+      AppLog().putDebug(
+        'DefaultData.themeConfigs 堆栈信息',
+        error: stackTrace,
+      );
       return [];
     }
   }
@@ -136,6 +169,7 @@ class DefaultData {
   /// 获取默认 RSS 源列表
   ///
   /// 对应原项目: DefaultData.rssSources L81-87
+  /// 原项目使用 getOrDefault(emptyList())，加载失败时返回空列表
   static Future<List<RssSource>> get rssSources async {
     if (_rssSourcesCache != null) return _rssSourcesCache!;
 
@@ -148,8 +182,15 @@ class DefaultData {
       _rssSourcesCache = jsonList.map((e) => RssSource.fromJson(e)).toList();
 
       return _rssSourcesCache!;
-    } catch (e) {
-      print('DefaultData.rssSources 加载失败: $e');
+    } catch (e, stackTrace) {
+      AppLog().put(
+        'DefaultData.rssSources 加载 assets/defaultData/rssSources.json 失败',
+        error: e,
+      );
+      AppLog().putDebug(
+        'DefaultData.rssSources 堆栈信息',
+        error: stackTrace,
+      );
       return [];
     }
   }
@@ -157,6 +198,7 @@ class DefaultData {
   /// 获取默认封面规则
   ///
   /// 对应原项目: DefaultData.coverRule L89-95
+  /// 原项目使用 getOrThrow()，加载失败时抛出异常（关键数据，无合理默认值）
   static Future<CoverRule> get coverRule async {
     if (_coverRuleCache != null) return _coverRuleCache!;
 
@@ -169,8 +211,15 @@ class DefaultData {
       _coverRuleCache = CoverRule.fromJson(jsonMap);
 
       return _coverRuleCache!;
-    } catch (e) {
-      print('DefaultData.coverRule 加载失败: $e');
+    } catch (e, stackTrace) {
+      AppLog().put(
+        'DefaultData.coverRule 加载 assets/defaultData/coverRule.json 失败（关键数据）',
+        error: e,
+      );
+      AppLog().putDebug(
+        'DefaultData.coverRule 堆栈信息',
+        error: stackTrace,
+      );
       rethrow;
     }
   }
@@ -178,6 +227,7 @@ class DefaultData {
   /// 获取默认词典规则列表
   ///
   /// 对应原项目: DefaultData.dictRules L97-103
+  /// 原项目使用 getOrThrow()，加载失败时抛出异常（关键数据，无合理默认值）
   static Future<List<DictRule>> get dictRules async {
     if (_dictRulesCache != null) return _dictRulesCache!;
 
@@ -190,8 +240,15 @@ class DefaultData {
       _dictRulesCache = jsonList.map((e) => DictRule.fromJson(e)).toList();
 
       return _dictRulesCache!;
-    } catch (e) {
-      print('DefaultData.dictRules 加载失败: $e');
+    } catch (e, stackTrace) {
+      AppLog().put(
+        'DefaultData.dictRules 加载 assets/defaultData/dictRules.json 失败（关键数据）',
+        error: e,
+      );
+      AppLog().putDebug(
+        'DefaultData.dictRules 堆栈信息',
+        error: stackTrace,
+      );
       rethrow;
     }
   }
@@ -199,6 +256,7 @@ class DefaultData {
   /// 获取默认键盘辅助列表
   ///
   /// 对应原项目: DefaultData.keyboardAssists L105-111
+  /// 原项目使用 getOrThrow()，加载失败时抛出异常（关键数据，无合理默认值）
   static Future<List<KeyboardAssist>> get keyboardAssists async {
     if (_keyboardAssistsCache != null) return _keyboardAssistsCache!;
 
@@ -213,8 +271,15 @@ class DefaultData {
           .toList();
 
       return _keyboardAssistsCache!;
-    } catch (e) {
-      print('DefaultData.keyboardAssists 加载失败: $e');
+    } catch (e, stackTrace) {
+      AppLog().put(
+        'DefaultData.keyboardAssists 加载 assets/defaultData/keyboardAssists.json 失败（关键数据）',
+        error: e,
+      );
+      AppLog().putDebug(
+        'DefaultData.keyboardAssists 堆栈信息',
+        error: stackTrace,
+      );
       rethrow;
     }
   }
@@ -226,44 +291,47 @@ class DefaultData {
   /// 对应原项目: DefaultData.upVersion() L24-43
   ///
   /// 检查版本号，如果当前版本低于应用版本，则更新需要的默认数据
+  /// 原项目使用 Coroutine.async + onError { it.printOnDebug() } 捕获异常
   static Future<void> upVersion() async {
     try {
       final currentVersion = await AppConst.versionCode;
       final savedVersion = LocalConfig.versionCode;
 
       if (savedVersion < currentVersion) {
-        print('检测到版本升级: $savedVersion -> $currentVersion');
+        AppLog().put('检测到版本升级: $savedVersion -> $currentVersion');
 
         // 更新 HTTP TTS
         if (LocalConfig.needUpHttpTTS) {
-          print('更新默认 HTTP TTS...');
+          AppLog().put('更新默认 HTTP TTS...');
           await importDefaultHttpTts();
         }
 
         // 更新 TXT 目录规则
         if (LocalConfig.needUpTxtTocRule) {
-          print('更新默认 TXT 目录规则...');
+          AppLog().put('更新默认 TXT 目录规则...');
           await importDefaultTocRules();
         }
 
         // 更新 RSS 源
         if (LocalConfig.needUpRssSources) {
-          print('更新默认 RSS 源...');
+          AppLog().put('更新默认 RSS 源...');
           await importDefaultRssSources();
         }
 
         // 更新词典规则
         if (LocalConfig.needUpDictRule) {
-          print('更新默认词典规则...');
+          AppLog().put('更新默认词典规则...');
           await importDefaultDictRules();
         }
 
         // 更新版本号
         LocalConfig.versionCode = currentVersion;
-        print('版本升级完成');
+        AppLog().put('版本升级完成');
       }
-    } catch (e) {
-      print('DefaultData.upVersion 错误: $e');
+    } catch (e, stackTrace) {
+      // 对应原项目: .onError { it.printOnDebug() }
+      AppLog().put('DefaultData.upVersion 错误', error: e);
+      AppLog().putDebug('DefaultData.upVersion 堆栈信息', error: stackTrace);
     }
   }
 
@@ -283,9 +351,10 @@ class DefaultData {
         await appDb.httpTTSDao.insertHttpTTS(tts: item);
       }
 
-      print('已导入 ${data.length} 条默认 HTTP TTS');
-    } catch (e) {
-      print('导入默认 HTTP TTS 失败: $e');
+      AppLog().put('已导入 ${data.length} 条默认 HTTP TTS');
+    } catch (e, stackTrace) {
+      AppLog().put('导入默认 HTTP TTS 失败', error: e);
+      AppLog().putDebug('导入默认 HTTP TTS 堆栈信息', error: stackTrace);
     }
   }
 
@@ -303,9 +372,10 @@ class DefaultData {
         await appDb.txtTocRuleDao.insertTxtTocRule(rule: item);
       }
 
-      print('已导入 ${data.length} 条默认 TXT 目录规则');
-    } catch (e) {
-      print('导入默认 TXT 目录规则失败: $e');
+      AppLog().put('已导入 ${data.length} 条默认 TXT 目录规则');
+    } catch (e, stackTrace) {
+      AppLog().put('导入默认 TXT 目录规则失败', error: e);
+      AppLog().putDebug('导入默认 TXT 目录规则堆栈信息', error: stackTrace);
     }
   }
 
@@ -314,23 +384,20 @@ class DefaultData {
   /// 对应原项目: DefaultData.importDefaultRssSources() L123-126
   static Future<void> importDefaultRssSources() async {
     try {
-      print('  - 开始删除默认 RSS 源...');
       // 删除默认数据
       await appDb.rssSourceDao.deleteDefault();
-      print('  - 删除完成，开始加载 JSON...');
 
       // 插入新数据
       final data = await rssSources;
-      print('  - JSON 加载完成，共 ${data.length} 条，开始插入数据库...');
-
       for (final item in data) {
         await appDb.rssSourceDao.insertRssSource(rssSource: item);
       }
 
-      print('已导入 ${data.length} 条默认 RSS 源');
-    } catch (e) {
-      print('导入默认 RSS 源失败: $e');
-      rethrow; // 重新抛出异常以便调试
+      AppLog().put('已导入 ${data.length} 条默认 RSS 源');
+    } catch (e, stackTrace) {
+      AppLog().put('导入默认 RSS 源失败', error: e);
+      AppLog().putDebug('导入默认 RSS 源堆栈信息', error: stackTrace);
+      rethrow;
     }
   }
 
@@ -345,9 +412,10 @@ class DefaultData {
         await appDb.dictRuleDao.insertDictRule(dictRule: item);
       }
 
-      print('已导入 ${data.length} 条默认词典规则');
-    } catch (e) {
-      print('导入默认词典规则失败: $e');
+      AppLog().put('已导入 ${data.length} 条默认词典规则');
+    } catch (e, stackTrace) {
+      AppLog().put('导入默认词典规则失败', error: e);
+      AppLog().putDebug('导入默认词典规则堆栈信息', error: stackTrace);
     }
   }
 }

@@ -11,7 +11,6 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/models/local_book/local_book.dart';
 import 'package:legado_flutter/models/web_book/web_book.dart';
 
 /// 书架管理状态

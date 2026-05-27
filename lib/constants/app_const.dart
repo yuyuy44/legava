@@ -29,6 +29,9 @@ class AppConst {
   static const String betaSignature = '';
   //'93A28468B0F69E8D14C8A99AB45841CEF902BBBA3761BBFEE02E67CBA801563E'
 
+  // QQ 群 key（对应原项目 AboutFragment.joinQQGroup(key) 的 key 参数）
+  static const String qqGroupKey = 'YOUR_QQ_GROUP_KEY';
+
   // 时间格式
   static const String timeFormat = 'HH:mm';
   static const String dateFormat = 'yyyy/MM/dd HH:mm';

@@ -37,23 +37,17 @@ abstract class MobiBook {
 
   /// 获取文本内容
   ///
-  /// 注意：这是一个抽象方法，必须由子类（KF6Book/KF8Book）实现
+  /// 抽象方法，由子类实现
   /// - KF6Book: 遍历文本记录并解码
   /// - KF8Book: 使用SKEL/FRAG重组HTML
-  String getText() {
-    throw UnimplementedError('getText() must be implemented by subclass');
-  }
+  String getText();
 
   /// 获取目录
   ///
-  /// 注意：这是一个抽象方法，必须由子类（KF6Book/KF8Book）实现
+  /// 抽象方法，由子类实现
   /// - KF6Book: 解析NCX并转换为TOC
   /// - KF8Book: 解析NCX并使用kindle:pos:fid格式
-  dynamic getTableOfContents() {
-    throw UnimplementedError(
-      'getTableOfContents() must be implemented by subclass',
-    );
-  }
+  dynamic getTableOfContents();
 
   /// 获取元数据
   dynamic getMetadata() {

@@ -16,6 +16,7 @@ import 'dart:io';
 import 'package:shelf/shelf.dart' as shelf;
 import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf_multipart/shelf_multipart.dart'; // multipart/form-data 支持
+import 'package:wakelock_plus/wakelock_plus.dart';
 import '../data/app_database.dart' show appDb;
 import '../data/entities/book.dart';
 import '../data/entities/book_source.dart';
@@ -224,6 +225,15 @@ class WebService {
     _statusController.add(_status);
 
     try {
+      // 释放唤醒锁（对应原项目 Line 131-134: wakeLock.release() + wifiLock?.release()）
+      if (config.useWakeLock && Platform.isAndroid) {
+        try {
+          await WakelockPlus.disable();
+        } catch (e) {
+          print('释放唤醒锁失败: $e');
+        }
+      }
+
       // 停止 HTTP 服务器（对应原项目 Line 137-139）
       await _httpServer?.close();
       _httpServer = null;
@@ -1570,16 +1580,20 @@ Future<void> stopWebService() async {
 /// **Flutter 实现**：
 /// - 如果服务未运行，启动服务
 /// - 如果服务已运行且启用了唤醒锁，保持活跃状态
-/// - 注意：Flutter 中无法直接获取 Android 的 WakeLock，此功能仅作为占位符
+/// - 使用 wakelock_plus 在 Android 平台获取唤醒锁
 Future<void> serveWebService() async {
   if (!webService.isRunning) {
     // 启动 Web 服务（对应原项目的 else -> upWebServer()）
     await webService.start();
   } else if (webService.config.useWakeLock) {
-    // TODO: 在 Android 平台上获取唤醒锁
-    // 原项目：wakeLock.acquire() + wifiLock?.acquire()
-    // Flutter 需要使用 platform channel 调用原生代码
-    print('⚠️ 唤醒锁功能需要在 Android 平台通过 platform channel 实现');
+    // 在 Android 平台上获取唤醒锁（对应原项目 wakeLock.acquire() + wifiLock?.acquire()）
+    if (Platform.isAndroid) {
+      try {
+        await WakelockPlus.enable();
+      } catch (e) {
+        print('获取唤醒锁失败: $e');
+      }
+    }
   }
 }
 

@@ -5,15 +5,15 @@
 /// 2. 保存崩溃日志到文件
 /// 3. 收集设备信息
 /// 4. 自动清理旧日志（7天）
-/// 5. 堆转储（Android 平台特定，TODO）
+/// 5. 堆转储（Android 平台特定，通过 MethodChannel）
 ///
 /// **平台差异说明**：
-/// - **Android**: 完整功能（含堆转储 TODO）
+/// - **Android**: 完整功能（含堆转储、SAF备份）
 /// - **iOS/Windows**: 核心功能（异常捕获 + 日志保存）
 ///
 /// **Talker 集成**：
 /// - 跨平台日志记录使用 Talker（彩色日志、UI展示）
-/// - Android 特定功能（堆转储、SAF备份）标记为 TODO
+/// - Android 特定功能（堆转储、SAF备份）通过 MethodChannel 实现
 library;
 
 import 'dart:async';
@@ -21,6 +21,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart'
     show BuildContext, Navigator, MaterialPageRoute;
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:talker_flutter/talker_flutter.dart'; // Talker 日志系统
@@ -147,10 +148,36 @@ class CrashHandler {
   ///
   /// 对应原项目: shouldAbsorb() L61-71
   bool _shouldAbsorb(Object exception) {
-    // TODO: Android 特定异常判断
-    // 原项目: CannotDeliverBroadcastException
-    // 原项目: SecurityException with OBSERVE_GRANT_REVOKE_PERMISSIONS
+    // 对齐原项目：CannotDeliverBroadcastException
+    // Android 特有异常，Dart 中通过运行时类型名匹配
+    final typeName = exception.runtimeType.toString();
+    if (typeName == 'CannotDeliverBroadcastException') {
+      return true;
+    }
 
+    // 对齐原项目：SecurityException 包含 OBSERVE_GRANT_REVOKE_PERMISSIONS
+    // Dart 中没有 SecurityException 类型，通过运行时类型名和消息内容匹配
+    if (typeName == 'SecurityException') {
+      final message = exception.toString();
+      if (message.contains('OBSERVE_GRANT_REVOKE_PERMISSIONS')) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /// 检查异常的 cause 链中是否存在 OutOfMemoryError
+  ///
+  /// 对齐原项目: ex.cause is OutOfMemoryError
+  bool _isCauseOutOfMemory(Object exception) {
+    // Dart 异常没有标准的 cause 属性，需要通过字符串匹配
+    // 检查异常消息中是否包含 cause 信息
+    final str = exception.toString();
+    if (str.contains('Caused by:') &&
+        str.contains('OutOfMemoryError')) {
+      return true;
+    }
     return false;
   }
 
@@ -172,13 +199,13 @@ class CrashHandler {
       await saveCrashInfoToFile(exception, stackTrace);
 
       // 如果是 OOM 且启用了堆转储记录
-      if ((exception is OutOfMemoryError ||
-          exception.toString().contains('OutOfMemoryError'))) {
-        // TODO: Android 平台特定 - 堆转储
-        // 对齐原项目 Line 173-186：doHeapDump() 没有 AppLog
-        talker.error('$TAG: TODO: 堆转储功能需要 Android Platform Channel 实现');
-        print('$TAG: TODO: 堆转储功能需要 Android Platform Channel 实现');
-        print('$TAG: 参考原项目: doHeapDump() L173-186');
+      // 对齐原项目 Line 81: (ex is OutOfMemoryError || ex.cause is OutOfMemoryError) && AppConfig.recordHeapDump
+      final isOutOfMemory = exception is OutOfMemoryError ||
+          exception.toString().contains('OutOfMemoryError') ||
+          _isCauseOutOfMemory(exception);
+      if (isOutOfMemory && AppConfig.instance.recordHeapDump) {
+        // 对齐原项目 Line 173-186：doHeapDump 没有 AppLog
+        await doHeapDump();
       }
 
       // 显示错误提示（简化版，原项目使用 longToastOnUiLegacy）
@@ -330,14 +357,30 @@ class CrashHandler {
         return;
       }
 
-      // TODO: Android 平台特定 - SAF (Storage Access Framework) 支持
-      // 原项目使用 FileDoc.fromUri() 解析 URI 并写入文件
-      // Flutter 需要 MethodChannel 调用 Android 原生代码
-      if (Platform.isAndroid) {
-        talker.warning('$TAG: TODO: 备份路径保存需要 Android SAF 支持');
-        // 对齐原项目 Line 148-155：静默失败，无 AppLog
-        print('$TAG: TODO: 备份路径保存需要 SAF 支持');
+      // 检查是否为 SAF URI（content:// 或 file:// 开头）
+      if (backupPath.startsWith('content://') ||
+          backupPath.startsWith('file://')) {
+        // Android SAF 支持 - 使用 MethodChannel 调用原生代码
+        if (Platform.isAndroid) {
+          const channel = MethodChannel('com.legado.app/saf');
+          await channel.invokeMethod<void>('writeFile', {
+            'uri': backupPath,
+            'subdir': 'crash',
+            'fileName': fileName,
+            'content': crashLog,
+          });
+        }
+        // 非 Android 平台不支持 SAF URI，静默跳过
+        return;
       }
+
+      // 普通文件路径：直接写入
+      final crashDir = Directory(path.join(backupPath, 'crash'));
+      if (!await crashDir.exists()) {
+        await crashDir.create(recursive: true);
+      }
+      final file = File(path.join(crashDir.path, fileName));
+      await file.writeAsString(crashLog);
     } catch (e) {
       // 对齐原项目 Line 154-155：静默失败
     }
@@ -433,8 +476,6 @@ class CrashHandler {
   /// 进行堆转储（Android 平台特定）
   ///
   /// 对应原项目: doHeapDump() L173-186
-  ///
-  /// TODO: Android 平台特定 - 需要 MethodChannel 实现
   static Future<void> doHeapDump({bool manually = false}) async {
     if (!Platform.isAndroid) {
       // 对齐原项目 Line 173-186：doHeapDump 没有 AppLog
@@ -442,15 +483,41 @@ class CrashHandler {
       return;
     }
 
-    // TODO: 通过 MethodChannel 调用 Android 原生代码
-    // 原项目: Debug.dumpHprofData(heapDumpName)
-    // 实施步骤:
-    // 1. 在 android/app/src/main/kotlin/ 创建 CrashHandlerPlugin.kt
-    // 2. 实现 heapDump 方法调用 Debug.dumpHprofData()
-    // 3. 在 Dart 侧通过 MethodChannel 调用
-    // 对齐原项目 Line 173-186：doHeapDump 没有 AppLog
-    print('$TAG: TODO: 堆转储功能需要 Android Platform Channel 实现');
-    print('$TAG: 参考原项目: doHeapDump() L173-186');
+    try {
+      // 对齐原项目: heapDir = appCtx.externalCache.getFile("heapDump")
+      final cacheDirs = await getExternalCacheDirectories();
+      if (cacheDirs == null || cacheDirs.isEmpty) {
+        print('$TAG: 无法获取外部缓存目录，堆转储失败');
+        return;
+      }
+
+      final heapDir = Directory(path.join(cacheDirs.first.path, 'heapDump'));
+      if (!await heapDir.exists()) {
+        await heapDir.create(recursive: true);
+      }
+
+      // 对齐原项目: fileName 命名规则
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final fileName = manually
+          ? 'heap-dump-manually-$timestamp.hprof'
+          : 'heap-dump-$timestamp.hprof';
+      final heapFile = File(path.join(heapDir.path, fileName));
+      final heapDumpName = heapFile.path;
+
+      // 通过 MethodChannel 调用 Android 原生 Debug.dumpHprofData()
+      const channel = MethodChannel('com.legado.app/crash_handler');
+      await channel.invokeMethod<void>('heapDump', {
+        'path': heapDumpName,
+      });
+
+      // 对齐原项目 Line 173-186：doHeapDump 没有 AppLog
+      print('$TAG: 堆转储已保存: $heapDumpName');
+    } on PlatformException catch (e) {
+      // MethodChannel 未注册或原生代码未实现
+      print('$TAG: 堆转储失败（原生插件未实现）: ${e.message}');
+    } catch (e) {
+      print('$TAG: 堆转储失败: $e');
+    }
   }
 
   /// 显示 TalkerScreen（日志查看界面）

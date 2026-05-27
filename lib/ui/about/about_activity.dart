@@ -12,7 +12,7 @@
 /// **跨平台适配**：
 /// - 堆转储：仅支持 Android 平台（使用 CrashHandler.doHeapDump）
 /// - Logcat 日志：仅支持 Android 平台，其他平台写入提示信息
-/// - Android SAF 支持：标记为 TODO，Flutter 跨平台方案仅支持普通文件路径
+/// - Android SAF 支持：通过 MethodChannel('com.legado.app/saf') 实现
 library;
 
 import 'dart:io';
@@ -27,6 +27,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../helpers/config/app_config.dart';
 import '../../helpers/crash_handler.dart';
+import '../../constants/app_const.dart'; // AppConst
 import '../../constants/app_log.dart'; // AppLog
 import '../../utils/zip_utils.dart';
 import 'app_log_dialog.dart';
@@ -616,8 +617,7 @@ class _AboutActivityState extends State<AboutActivity> {
   /// 对应原项目: AboutFragment.joinQQGroup() L109-122
   Future<void> _joinQQGroup(BuildContext context) async {
     // QQ 群链接格式：mqqopensdkapi://bizAgent/qm/qr?url=http%3A%2F%2Fqm.qq.com%2Fcgi-bin%2Fqm%2Fqr%3Ffrom%3Dapp%26p%3Dandroid%26k%3D{key}
-    // TODO: 从配置文件或常量中读取真实的 QQ 群 key
-    const qqGroupKey = 'YOUR_QQ_GROUP_KEY'; // 替换为实际的 QQ 群 key
+    const qqGroupKey = AppConst.qqGroupKey;
 
     try {
       // 构造 QQ 群链接
@@ -662,17 +662,17 @@ class _AboutActivityState extends State<AboutActivity> {
         await Future.delayed(const Duration(seconds: 3));
       }
 
-      // TODO: Android SAF 支持 - 如果 backupPath 是 URI
-      // 这是 Android Storage Access Framework (SAF) 的路径格式
-      // 原项目使用 FileDoc 统一处理普通文件和 SAF URI
-      // Flutter 跨平台限制：
-      //   - Android: 可使用 file_selector 选择目录，但持久访问需要特殊处理
-      //   - iOS: 沙盒限制，只能访问应用内目录
-      //   - Windows/Linux/macOS: 无 SAF 概念，直接访问文件系统
-      // 当前方案：仅支持普通文件路径，拒绝 content:// 和 file:// URI
+      // 判断备份路径是否为 SAF URI（对应原项目 FileDoc.fromUri(Uri.parse(backupPath), true)）
       if (backupPath.startsWith('content://') ||
           backupPath.startsWith('file://')) {
-        AppLog().put('不支持 URI 路径: $backupPath');
+        // Android SAF 支持 - 使用 MethodChannel 调用原生代码
+        if (Platform.isAndroid) {
+          await _copyLogsSaf(backupPath);
+          await _copyHeapDumpSaf(backupPath);
+          AppLog().put('日志已保存到备份目录');
+        } else {
+          AppLog().put('非 Android 平台不支持 SAF URI: $backupPath');
+        }
         return;
       }
 
@@ -720,17 +720,20 @@ class _AboutActivityState extends State<AboutActivity> {
       // 调用 CrashHandler.doHeapDump
       await CrashHandler.doHeapDump(manually: true);
 
-      // TODO: Android SAF 支持
-      // 这是 Android Storage Access Framework (SAF) 的路径格式
-      // 原项目使用 FileDoc 统一处理普通文件和 SAF URI
-      // Flutter 跨平台限制：
-      //   - Android: 可使用 file_selector 选择目录，但持久访问需要特殊处理
-      //   - iOS: 沙盒限制，只能访问应用内目录
-      //   - Windows/Linux/macOS: 无 SAF 概念，直接访问文件系统
-      // 当前方案：仅支持普通文件路径，拒绝 content:// 和 file:// URI
+      // 判断备份路径是否为 SAF URI（对应原项目 FileDoc.fromUri(Uri.parse(backupPath), true)）
       if (backupPath.startsWith('content://') ||
           backupPath.startsWith('file://')) {
-        AppLog().put('不支持 URI 路径: $backupPath');
+        // Android SAF 支持 - 使用 MethodChannel 调用原生代码
+        if (Platform.isAndroid) {
+          final success = await _copyHeapDumpSaf(backupPath);
+          if (!success) {
+            AppLog().put('未找到堆转储文件');
+          } else {
+            AppLog().put('堆转储已保存到备份目录');
+          }
+        } else {
+          AppLog().put('非 Android 平台不支持 SAF URI: $backupPath');
+        }
         return;
       }
 
@@ -854,6 +857,109 @@ class _AboutActivityState extends State<AboutActivity> {
       }
     } catch (e) {
       AppLog().put('保存 Logcat 失败\n$e', error: e);
+    }
+  }
+
+  // ==================== Android SAF 支持 ====================
+
+  /// Android SAF MethodChannel（与 LogSaveHelper、CrashLogsDialog 等共用）
+  static const MethodChannel _safChannel = MethodChannel('com.legado.app/saf');
+
+  /// 通过 SAF 复制日志文件到备份目录
+  ///
+  /// 对应原项目: AboutFragment.copyLogs(doc: FileDoc) L167-187
+  /// 使用 MethodChannel 调用 Android 原生 SAF 操作
+  Future<void> _copyLogsSaf(String backupUri) async {
+    try {
+      final cacheDirs = await getExternalCacheDirectories();
+      if (cacheDirs == null || cacheDirs.isEmpty) return;
+
+      final cacheDir = cacheDirs.first;
+      final logFiles = Directory(path.join(cacheDir.path, 'logs'));
+      final crashFiles = Directory(path.join(cacheDir.path, 'crash'));
+      final logcatFile = File(path.join(cacheDir.path, 'logcat.txt'));
+
+      // 生成 logcat 日志
+      await _dumpLogcat(logcatFile);
+
+      // 压缩日志文件
+      final zipFile = File(path.join(cacheDir.path, 'logs.zip'));
+      final filesToZip = <FileSystemEntity>[];
+
+      if (await logFiles.exists()) filesToZip.add(logFiles);
+      if (await crashFiles.exists()) filesToZip.add(crashFiles);
+      if (await logcatFile.exists()) filesToZip.add(logcatFile);
+
+      if (filesToZip.isNotEmpty) {
+        await ZipUtils.zipFiles(filesToZip, zipFile);
+
+        // 读取 zip 文件字节
+        final zipBytes = await zipFile.readAsBytes();
+
+        // 删除备份目录中已有的 logs.zip（对应原项目 doc.find("logs.zip")?.delete()）
+        await _safChannel.invokeMethod<void>('deleteFile', {
+          'uri': backupUri,
+          'fileName': 'logs.zip',
+        });
+
+        // 通过 SAF 写入 zip 文件（对应原项目 doc.createFileIfNotExist("logs.zip").openOutputStream()）
+        await _safChannel.invokeMethod<void>('writeFile', {
+          'uri': backupUri,
+          'fileName': 'logs.zip',
+          'bytes': Uint8List.fromList(zipBytes),
+        });
+
+        // 删除临时 zip 文件
+        if (await zipFile.exists()) {
+          await zipFile.delete();
+        }
+      }
+    } catch (e) {
+      AppLog().put('SAF 复制日志文件失败: $e', error: e);
+    }
+  }
+
+  /// 通过 SAF 复制堆转储文件到备份目录
+  ///
+  /// 对应原项目: AboutFragment.copyHeapDump(doc: FileDoc) L189-201
+  /// 使用 MethodChannel 调用 Android 原生 SAF 操作
+  Future<bool> _copyHeapDumpSaf(String backupUri) async {
+    try {
+      final cacheDirs = await getExternalCacheDirectories();
+      if (cacheDirs == null || cacheDirs.isEmpty) return false;
+
+      final heapDumpDir = Directory(
+        path.join(cacheDirs.first.path, 'heapDump'),
+      );
+      if (!await heapDumpDir.exists()) return false;
+
+      // 获取第一个堆转储文件
+      final heapFiles = await heapDumpDir.list().toList();
+      if (heapFiles.isEmpty) return false;
+
+      final heapFile = heapFiles.first as File;
+
+      // 读取堆转储文件字节
+      final heapBytes = await heapFile.readAsBytes();
+
+      // 删除备份目录中已有的 heapDump 文件夹（对应原项目 doc.find("heapDump")?.delete()）
+      await _safChannel.invokeMethod<void>('deleteFile', {
+        'uri': backupUri,
+        'fileName': 'heapDump',
+      });
+
+      // 创建 heapDump 文件夹并写入堆转储文件（对应原项目 doc.createFolderIfNotExist("heapDump") + createFileIfNotExist）
+      await _safChannel.invokeMethod<void>('writeFile', {
+        'uri': backupUri,
+        'fileName': heapFile.uri.pathSegments.last,
+        'subdir': 'heapDump',
+        'bytes': Uint8List.fromList(heapBytes),
+      });
+
+      return true;
+    } catch (e) {
+      AppLog().put('SAF 复制堆转储文件失败: $e', error: e);
+      return false;
     }
   }
 }

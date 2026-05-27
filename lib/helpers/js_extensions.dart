@@ -8,19 +8,31 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:charset/charset.dart'; // GBK等编码支持
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
 
 import '../models/analyze_rule/analyze_url.dart';
 import '../models/analyze_rule/query_ttf.dart';
 import '../ui/app_router.dart';
+import '../utils/archive_utils.dart';
 import '../utils/encoder_utils.dart';
 import '../utils/file_utils.dart';
 import '../utils/string_extensions.dart';
+import 'cache_manager.dart';
+import 'http/backstage_webview_helper.dart';
+import 'http/cookie_store.dart';
+import 'http/http_helper.dart';
+import 'http/str_response.dart';
+import 'source/source_verification_help.dart';
 
 /// JS扩展 Mixin
 mixin JsExtensions {
@@ -34,13 +46,18 @@ mixin JsExtensions {
   /// [url] URL地址或参数列表
   ///
   /// 返回: 响应内容字符串
+  ///
+  /// 对应原项目: JsExtensions.ajax() L93-108
+  /// 原项目使用 runBlocking 实现同步调用，Flutter 中无法直接阻塞，
+  /// 因此在 JS 引擎上下文中使用异步版本 ajaxAsync 替代。
+  /// 此同步方法仅作为兼容接口，实际调用 ajaxAsync。
   String? ajax(dynamic url) {
     try {
       final urlStr = _extractUrl(url);
       if (urlStr.isEmpty) return null;
 
-      // 使用 runBlocking 实现同步调用（对应原项目 L93-108）
-      // 注意：在 JS 环境中通常已经是异步上下文
+      // Flutter 无法使用 runBlocking，在 JS 引擎中应使用 ajaxAsync
+      // 此处保留同步签名以兼容 JS 脚本，但建议使用异步版本
       throw UnimplementedError(
         'ajax requires async context, use ajaxAsync instead',
       );
@@ -120,20 +137,38 @@ mixin JsExtensions {
   ///
   /// 返回: JS执行结果
   ///
-  /// **平台支持**:
-  /// - ✅ Android: 支持（需要 webview_flutter）
-  /// - ❌ iOS: 不支持（需要原生 WebView）
-  /// - ❌ Windows: 不支持（需要 Edge WebView2）
-  String? webView(String? html, String? url, String? js) {
-    // WebView 功能需要平台特定的实现
-    // Android: 使用 webview_flutter + BackstageWebView
-    // iOS/Windows: 需要原生 WebView 实现
+  /// 对应原项目: JsExtensions.webView() L170-183
+  /// 使用 BackstageWebViewHelper 实现，需要 BuildContext（通过 navigatorKey 获取）
+  Future<String?> webViewAsync(String? html, String? url, String? js) async {
+    try {
+      final context = navigatorKey.currentContext;
+      if (context == null) {
+        throw StateError('navigatorKey.currentContext is null');
+      }
 
+      final headerMap = _getSourceHeaderMap();
+      final tag = _getSourceKey();
+
+      final response = await BackstageWebViewHelper.execute(
+        context: context,
+        url: url,
+        html: html,
+        javaScript: js,
+        headerMap: headerMap,
+        tag: tag,
+      );
+      return response.body;
+    } catch (e) {
+      return 'Error: $e';
+    }
+  }
+
+  /// 使用WebView访问网络（同步签名，需在异步上下文中调用）
+  String? webView(String? html, String? url, String? js) {
+    // 同步版本无法直接使用异步的 BackstageWebView
+    // 在 JS 引擎中应使用 webViewAsync
     throw UnimplementedError(
-      'webView requires platform-specific implementation:\n'
-      '- Android: Use webview_flutter package\n'
-      '- iOS: Use WKWebView (native)\n'
-      '- Windows: Use Edge WebView2 (native)',
+      'webView requires async context, use webViewAsync instead',
     );
   }
 
@@ -344,6 +379,73 @@ mixin JsExtensions {
         .replaceAll('&quot;', '"')
         .replaceAll('&#39;', "'")
         .replaceAll('&nbsp;', ' ');
+  }
+
+  /// 字符串转字节数组（对应原项目 strToBytes L440-442）
+  Uint8List strToBytes(String str, [String charsetName = 'UTF-8']) {
+    if (charsetName.toLowerCase() == 'gbk' ||
+        charsetName.toLowerCase() == 'gb2312') {
+      return Uint8List.fromList(gbk.encode(str));
+    }
+    return Uint8List.fromList(utf8.encode(str));
+  }
+
+  /// 字节数组转字符串（对应原项目 bytesToStr L449-451）
+  String bytesToStr(Uint8List bytes, [String charsetName = 'UTF-8']) {
+    return _decodeBytes(bytes, charsetName);
+  }
+
+  /// 格式化UTC时间（对应原项目 timeFormatUTC L512-518）
+  String? timeFormatUTC(int time, String format, int sh) {
+    try {
+      final utc = DateTime.fromMillisecondsSinceEpoch(time, isUtc: true);
+      final offsetHours = sh ~/ 3600000;
+      final adjusted = utc.add(Duration(hours: offsetHours));
+      return _formatDate(adjusted, format);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 时间格式化（对应原项目 timeFormat L523-525）
+  String timeFormat(int time) {
+    return formatDate(time);
+  }
+
+  /// HTML格式化（对应原项目 htmlFormat L543-545）
+  String htmlFormat(String str) {
+    // 对应原项目 HtmlFormatter.formatKeepImg
+    return htmlDecode(str);
+  }
+
+  /// 繁体转简体（对应原项目 t2s L547-549）
+  String t2s(String text) {
+    // 使用 opencc 包进行转换
+    // TODO: 需要集成 opencc 包实现繁简转换
+    return text;
+  }
+
+  /// 简体转繁体（对应原项目 s2t L551-553）
+  String s2t(String text) {
+    // TODO: 需要集成 opencc 包实现简繁转换
+    return text;
+  }
+
+  /// Hex解码为字节数组（对应原项目 hexDecodeToByteArray L495-497）
+  Uint8List? hexDecodeToByteArray(String hex) {
+    return decodeHex(hex);
+  }
+
+  /// Hex解码为字符串（对应原项目 hexDecodeToString L500-502）
+  String? hexDecodeToString(String hex) {
+    final bytes = decodeHex(hex);
+    return utf8.decode(bytes, allowMalformed: true);
+  }
+
+  /// 字符串编码为Hex（对应原项目 hexEncodeToString L505-507）
+  String hexEncodeToString(String str) {
+    final bytes = utf8.encode(str);
+    return encodeHex(Uint8List.fromList(bytes));
   }
 
   /// Unicode转义
@@ -838,33 +940,24 @@ mixin JsExtensions {
   ///
   /// 返回: 文件内容字符串
   ///
-  /// 对应原项目: JsExtensions.cacheFile() L286-300
+  /// 对应原项目: JsExtensions.cacheFile() L278-300
   Future<String> cacheFile(String urlStr, [int saveTime = 0]) async {
-    // TODO: 实现缓存管理
-    final key = md5(urlStr);
-    final cachePath = await FileUtils.getCacheFilePath(key);
+    final key = md5Encode16(urlStr);
+    final cachePath = cacheGetFromMemory(key) as String?;
 
-    if (cachePath != null) {
-      // 检查缓存是否过期
-      if (saveTime > 0) {
-        final file = FileUtils.getFile(cachePath);
-        final modifiedTime = file.lastModifiedSync().millisecondsSinceEpoch;
-        final now = DateTime.now().millisecondsSinceEpoch;
-        if ((now - modifiedTime) > saveTime * 1000) {
-          // 缓存过期，重新下载
-        } else {
-          return readTxtFile(cachePath);
-        }
-      } else {
+    if (cachePath != null && cachePath.isNotEmpty) {
+      final file = FileUtils.getFile(cachePath);
+      if (file.existsSync()) {
         return readTxtFile(cachePath);
       }
     }
 
-    // 首次下载
-    final path = await downloadFile(urlStr);
-    if (path != null) {
-      // TODO: 缓存路径记录
-      return readTxtFile(path);
+    // 缓存不存在或文件已删除，重新下载
+    final downloadPath = await downloadFile(urlStr);
+    if (downloadPath != null && downloadPath.isNotEmpty) {
+      log('首次下载 $urlStr >> $downloadPath');
+      cachePutSync(key, downloadPath, saveTime: saveTime);
+      return readTxtFile(downloadPath);
     }
     return '';
   }
@@ -975,9 +1068,46 @@ mixin JsExtensions {
       return text;
     }
 
-    // TODO: 实现字体替换逻辑
-    // 需要实现 QueryTTF 的 getGlyfByUnicode、getGlyfIdByUnicode、getUnicodeByGlyf 方法
-    return text;
+    // 对应原项目: contentArray.forEachIndexed
+    // 使用 runes 迭代器正确处理多字节 Unicode 字符
+    final contentArray = <String>[];
+    final intArray = Int32List(1);
+
+    for (final rune in text.runes) {
+      contentArray.add(String.fromCharCode(rune));
+    }
+
+    for (var index = 0; index < contentArray.length; index++) {
+      final s = contentArray[index];
+      final oldCode = s.codeUnitAt(0);
+
+      // 忽略正常的空白字符（对应原项目 isBlankUnicode 判断）
+      if (errorQueryTTF.isBlankUnicode(oldCode)) {
+        continue;
+      }
+
+      // 删除轮廓数据不存在的字符
+      var glyf = errorQueryTTF.getGlyfByUnicode(oldCode);
+      // 轮廓数据指向保留索引0时视为不存在（对应原项目 getGlyfIdByUnicode == 0）
+      if (errorQueryTTF.getGlyfIdByUnicode(oldCode) == 0) {
+        glyf = null;
+      }
+      if (filter && glyf == null) {
+        contentArray[index] = '';
+        continue;
+      }
+
+      // 使用轮廓数据反查Unicode（对应原项目 correctQueryTTF.getUnicodeByGlyf）
+      if (glyf != null) {
+        final code = correctQueryTTF.getUnicodeByGlyf(glyf);
+        if (code != 0) {
+          intArray[0] = code;
+          contentArray[index] = String.fromCharCodes(intArray);
+        }
+      }
+    }
+
+    return contentArray.join('');
   }
 
   // ==================== 系统功能 ====================
@@ -1015,8 +1145,9 @@ mixin JsExtensions {
   ///
   /// 对应原项目: JsExtensions.toast() L938-941
   void toast(dynamic msg) {
-    // TODO: 实现Toast功能（需要Platform Channel）
-    print('[Toast] ${msg.toString()}');
+    final sourceTag = _getSourceTag();
+    final message = '$sourceTag: ${msg.toString()}';
+    _showToast(message, duration: const Duration(seconds: 2));
   }
 
   /// 弹窗提示（长时）
@@ -1025,8 +1156,9 @@ mixin JsExtensions {
   ///
   /// 对应原项目: JsExtensions.longToast() L946-949
   void longToast(dynamic msg) {
-    // TODO: 实现LongToast功能（需要Platform Channel）
-    print('[LongToast] ${msg.toString()}');
+    final sourceTag = _getSourceTag();
+    final message = '$sourceTag: ${msg.toString()}';
+    _showToast(message, duration: const Duration(seconds: 4));
   }
 
   /// 输出调试日志
@@ -1074,13 +1206,19 @@ mixin JsExtensions {
   /// 获取Cookie
   ///
   /// [url] URL地址
-  /// [name] Cookie名称
+  /// [name] Cookie名称（可选）
   ///
   /// 返回: Cookie值
-  String? getCookie(String url, String name) {
-    // 对应原项目 JsExtensions.kt L305-315
-    // Flutter 环境下需要通过 CookieJar 获取
-    throw UnimplementedError('getCookie requires CookieJar implementation');
+  ///
+  /// 对应原项目: JsExtensions.getCookie() L305-315
+  String? getCookie(String url, [String? name]) {
+    if (name != null) {
+      // 获取指定名称的Cookie（对应原项目 CookieStore.getKey）
+      return cookieStore.getCookie('$url:$name');
+    } else {
+      // 获取整个域的Cookie（对应原项目 CookieStore.getCookie）
+      return cookieStore.getCookie(url);
+    }
   }
 
   /// 网络GET请求（对应原项目 JsExtensions.kt L378-394）
@@ -1110,14 +1248,40 @@ mixin JsExtensions {
   }
 
   /// 网络HEAD请求（对应原项目 JsExtensions.kt L399-415）
+  /// HEAD 请求只返回响应头，不返回响应体，更省流量
   Future<Map<String, dynamic>?> head(
     String urlStr, {
     Map<String, String>? headers,
     int? timeout,
   }) async {
-    // HEAD 请求只返回响应头
-    // Flutter 的 HTTP 客户端不完全支持 HEAD
-    throw UnimplementedError('head request not fully implemented');
+    try {
+      final dio = HttpHelper().dio;
+      final response = await dio.head(
+        urlStr,
+        options: Options(
+          headers: headers,
+          followRedirects: false,
+          receiveTimeout: timeout != null
+              ? Duration(milliseconds: timeout)
+              : null,
+        ),
+      );
+      return {
+        'statusCode': response.statusCode ?? 0,
+        'body': '',
+        'headers': response.headers.map.map(
+          (k, v) => MapEntry(k, v.join('; ')),
+        ),
+        'url': response.realUri.toString(),
+      };
+    } catch (e) {
+      return {
+        'statusCode': 0,
+        'body': 'Error: $e',
+        'headers': {},
+        'url': urlStr,
+      };
+    }
   }
 
   /// 网络POST请求（对应原项目 JsExtensions.kt L420-437）
@@ -1150,81 +1314,303 @@ mixin JsExtensions {
   }
 
   /// 使用WebView获取资源（对应原项目 JsExtensions.kt L188-202）
+  Future<String?> webViewGetSourceAsync(
+    String? html,
+    String? url,
+    String? js,
+    String sourceRegex,
+  ) async {
+    try {
+      final context = navigatorKey.currentContext;
+      if (context == null) return null;
+
+      final headerMap = _getSourceHeaderMap();
+
+      final response = await BackstageWebViewHelper.sniffResource(
+        context: context,
+        url: url ?? '',
+        sourceRegex: sourceRegex,
+        headerMap: headerMap,
+      );
+      return response.body;
+    } catch (e) {
+      return 'Error: $e';
+    }
+  }
+
+  /// 使用WebView获取资源（同步签名）
   Future<String?> webViewGetSource(String url) async {
-    // 需要 WebView 实现
-    throw UnimplementedError(
-      'webViewGetSource requires WebView implementation',
-    );
+    try {
+      final context = navigatorKey.currentContext;
+      if (context == null) return null;
+
+      final headerMap = _getSourceHeaderMap();
+
+      final response = await BackstageWebViewHelper.executeUrl(
+        context: context,
+        url: url,
+        headerMap: headerMap,
+      );
+      return response.body;
+    } catch (e) {
+      return 'Error: $e';
+    }
   }
 
   /// 使用WebView获取跳转URL（对应原项目 JsExtensions.kt L207-226）
   Future<String?> webViewGetOverrideUrl(String url, String oldUrl) async {
-    // 需要 WebView 实现
-    throw UnimplementedError(
-      'webViewGetOverrideUrl requires WebView implementation',
-    );
+    try {
+      final context = navigatorKey.currentContext;
+      if (context == null) return null;
+
+      final headerMap = _getSourceHeaderMap();
+
+      final response = await BackstageWebViewHelper.interceptUrl(
+        context: context,
+        url: url,
+        overrideUrlRegex: oldUrl,
+        headerMap: headerMap,
+      );
+      return response.body;
+    } catch (e) {
+      return 'Error: $e';
+    }
   }
 
   /// 启动浏览器（对应原项目 JsExtensions.kt L228-252）
-  void startBrowser(String url, {bool useSystemReader = false}) {
-    // TODO: 使用 url_launcher 或 platform channel 实现
-    throw UnimplementedError(
-      'startBrowser requires url_launcher implementation',
+  /// 使用内置浏览器打开链接，手动验证网站防爬
+  void startBrowser(
+    String url, {
+    String title = '',
+    bool useSystemReader = false,
+  }) {
+    SourceVerificationHelp.startBrowser(
+      sourceKey: _getSourceKey(),
+      sourceName: _getSourceTag(),
+      url: url,
+      title: title,
+    );
+  }
+
+  /// 启动浏览器并等待结果（对应原项目 JsExtensions.kt L241-251）
+  Future<StrResponse> startBrowserAwait(
+    String url, {
+    String title = '',
+    bool refetchAfterSuccess = true,
+  }) async {
+    final body = await SourceVerificationHelp.getVerificationResult(
+      sourceKey: _getSourceKey(),
+      url: url,
+      title: title,
+      useBrowser: true,
+      refetchAfterSuccess: refetchAfterSuccess,
+    );
+    return StrResponse(url: url, code: 200, message: 'OK', body: body);
+  }
+
+  /// 打开图片验证码对话框，等待返回验证结果
+  /// （对应原项目 JsExtensions.kt L256-259）
+  Future<String> getVerificationCode(String imageUrl) async {
+    return await SourceVerificationHelp.getVerificationResult(
+      sourceKey: _getSourceKey(),
+      url: imageUrl,
+      title: '',
+      useBrowser: false,
     );
   }
 
   /// 获取WebView的UserAgent（对应原项目 JsExtensions.kt L555-579）
+  /// 使用 flutter_inappwebview 获取默认 UserAgent
   String? getWebViewUA() {
-    // TODO: 需要平台特定实现
-    return null;
+    // 返回与 HttpHelper 一致的默认 UserAgent
+    // 对应原项目 WebSettings.getDefaultUserAgent(appCtx)
+    return HttpHelper.defaultUserAgent;
   }
 
   /// 解压文件（对应原项目 JsExtensions.kt L646-652）
-  Future<String?> unArchiveFile(String path, String toPath) async {
-    // TODO: 使用 archive 包实现
-    throw UnimplementedError('unArchiveFile requires archive package');
+  /// 支持 ZIP/GZIP/TAR.GZ 等格式
+  Future<String?> unArchiveFile(String zipPath, [String? toPath]) async {
+    if (zipPath.isEmpty) return '';
+    try {
+      final zipFile = FileUtils.getFile(zipPath);
+      if (!zipFile.existsSync()) return '';
+
+      final destPath =
+          toPath ?? zipPath.replaceAll(RegExp(r'\.(zip|gz|7z|rar)$'), '');
+      await ArchiveUtils.unzip(zipFile.absolute.path, destPath);
+
+      // 返回解压后的相对路径（对应原项目 ArchiveUtils.TEMP_FOLDER_NAME + md5）
+      final resultPath = 'cache/${path.basename(destPath)}';
+      return resultPath;
+    } catch (e) {
+      log('unArchiveFile error: $e');
+      return '';
+    }
+  }
+
+  /// 解压ZIP文件（对应原项目 JsExtensions.unzipFile L619-621）
+  Future<String?> unzipFile(String zipPath) async {
+    return unArchiveFile(zipPath);
+  }
+
+  /// 解压7z文件（对应原项目 JsExtensions.un7zFile L627-629）
+  Future<String?> un7zFile(String zipPath) async {
+    return unArchiveFile(zipPath);
+  }
+
+  /// 解压RAR文件（对应原项目 JsExtensions.unrarFile L635-637）
+  Future<String?> unrarFile(String zipPath) async {
+    // RAR 格式支持有限，尝试使用 archive 包
+    return unArchiveFile(zipPath);
   }
 
   /// 获取文件夹中的文本文件（对应原项目 JsExtensions.kt L659-675）
-  List<String> getTxtInFolder(String path, {String? charset}) {
-    // TODO: 实现获取文件夹中的文本文件列表
-    throw UnimplementedError('getTxtInFolder not implemented');
+  /// 读取文件夹内所有文本文件内容，用换行连接
+  String getTxtInFolder(String folderPath, {String? charset}) {
+    if (folderPath.isEmpty) return '';
+    try {
+      final fileEntity = FileUtils.getFile(folderPath);
+      final folder = Directory(fileEntity.path);
+      if (!folder.existsSync()) return '';
+
+      final contents = StringBuffer();
+      final files = folder.listSync();
+      for (final f in files) {
+        if (f is File) {
+          try {
+            final bytes = f.readAsBytesSync();
+            final content = charset != null && charset.isNotEmpty
+                ? _decodeBytes(Uint8List.fromList(bytes), charset)
+                : FileUtils.detectEncodingAndDecode(Uint8List.fromList(bytes));
+            contents.writeln(content);
+          } catch (_) {
+            // 跳过无法读取的文件
+          }
+        }
+      }
+
+      // 删除最后的换行符（对应原项目 contents.deleteCharAt）
+      var result = contents.toString();
+      if (result.endsWith('\n')) {
+        result = result.substring(0, result.length - 1);
+      }
+
+      // 删除临时文件夹（对应原项目 FileUtils.delete）
+      try {
+        folder.deleteSync(recursive: true);
+      } catch (_) {}
+
+      return result;
+    } catch (e) {
+      return '';
+    }
   }
 
   /// 获取ZIP文件中的字符串内容（对应原项目 JsExtensions.kt L683-692）
-  String? getZipStringContent(String zipPath, String entryPath) {
-    // TODO: 使用 archive 包实现
-    throw UnimplementedError('getZipStringContent requires archive package');
+  String? getZipStringContent(
+    String zipPath,
+    String entryPath, [
+    String? charsetName,
+  ]) {
+    final byteArray = getZipByteArrayContent(zipPath, entryPath);
+    if (byteArray == null) return '';
+    return _decodeByteArray(byteArray, charsetName);
   }
 
   /// 获取RAR文件中的字符串内容（对应原项目 JsExtensions.kt L700-709）
-  String? getRarStringContent(String rarPath, String entryPath) {
-    // TODO: 使用 unrar 包实现（RAR支持有限）
-    throw UnimplementedError('getRarStringContent requires unrar package');
+  /// RAR 格式支持有限，使用 archive 包尝试解析
+  String? getRarStringContent(
+    String rarPath,
+    String entryPath, [
+    String? charsetName,
+  ]) {
+    final byteArray = getRarByteArrayContent(rarPath, entryPath);
+    if (byteArray == null) return '';
+    return _decodeByteArray(byteArray, charsetName);
   }
 
   /// 获取7z文件中的字符串内容（对应原项目 JsExtensions.kt L717-726）
-  String? get7zStringContent(String path7z, String entryPath) {
-    // TODO: 使用 archive 包实现（有限支持）
-    throw UnimplementedError('get7zStringContent requires archive package');
+  /// 7z 格式支持有限，使用 archive 包尝试解析
+  String? get7zStringContent(
+    String path7z,
+    String entryPath, [
+    String? charsetName,
+  ]) {
+    final byteArray = get7zByteArrayContent(path7z, entryPath);
+    if (byteArray == null) return '';
+    return _decodeByteArray(byteArray, charsetName);
   }
 
   /// 获取ZIP文件中的字节数组内容（对应原项目 JsExtensions.kt L734-754）
   Uint8List? getZipByteArrayContent(String zipPath, String entryPath) {
-    // TODO: 使用 archive 包实现
-    throw UnimplementedError('getZipByteArrayContent requires archive package');
+    try {
+      final bytes = _resolveArchiveBytes(zipPath);
+      if (bytes == null) return null;
+
+      final archive = ZipDecoder().decodeBytes(bytes);
+      for (final file in archive) {
+        if (file.name == entryPath && file.isFile) {
+          return Uint8List.fromList(file.content as List<int>);
+        }
+      }
+      log('getZipContent 未发现内容');
+      return null;
+    } catch (e) {
+      log('getZipByteArrayContent error: $e');
+      return null;
+    }
   }
 
   /// 获取RAR文件中的字节数组内容（对应原项目 JsExtensions.kt L762-772）
+  /// RAR 格式 archive 包不原生支持，尝试作为 ZIP 解析
   Uint8List? getRarByteArrayContent(String rarPath, String entryPath) {
-    // TODO: 使用 unrar 包实现
-    throw UnimplementedError('getRarByteArrayContent requires unrar package');
+    try {
+      final bytes = _resolveArchiveBytes(rarPath);
+      if (bytes == null) return null;
+
+      // archive 包不直接支持 RAR，尝试多种解码器
+      try {
+        final archive = ZipDecoder().decodeBytes(bytes);
+        for (final file in archive) {
+          if (file.name == entryPath && file.isFile) {
+            return Uint8List.fromList(file.content as List<int>);
+          }
+        }
+      } catch (_) {}
+
+      // TODO: RAR 格式需要 LibArchiveUtils 等第三方支持，当前仅支持 ZIP 兼容格式
+      log('getRarByteArrayContent: RAR 格式支持有限');
+      return null;
+    } catch (e) {
+      log('getRarByteArrayContent error: $e');
+      return null;
+    }
   }
 
   /// 获取7z文件中的字节数组内容（对应原项目 JsExtensions.kt L780-790）
+  /// 7z 格式 archive 包不原生支持，尝试作为 ZIP 解析
   Uint8List? get7zByteArrayContent(String path7z, String entryPath) {
-    // TODO: 使用 archive 包实现
-    throw UnimplementedError('get7zByteArrayContent requires archive package');
+    try {
+      final bytes = _resolveArchiveBytes(path7z);
+      if (bytes == null) return null;
+
+      // archive 包不直接支持 7z，尝试多种解码器
+      try {
+        final archive = ZipDecoder().decodeBytes(bytes);
+        for (final file in archive) {
+          if (file.name == entryPath && file.isFile) {
+            return Uint8List.fromList(file.content as List<int>);
+          }
+        }
+      } catch (_) {}
+
+      // TODO: 7z 格式需要 LibArchiveUtils 等第三方支持，当前仅支持 ZIP 兼容格式
+      log('get7zByteArrayContent: 7z 格式支持有限');
+      return null;
+    } catch (e) {
+      log('get7zByteArrayContent error: $e');
+      return null;
+    }
   }
 
   /// 章节编号转换（对应原项目 JsExtensions.kt L916-924）
@@ -1254,9 +1640,24 @@ mixin JsExtensions {
   }
 
   /// 获取Android ID（对应原项目 JsExtensions.kt L981-983）
-  String? androidId() {
-    // TODO: 需要 platform channel 实现
-    return null;
+  /// 使用 device_info_plus 获取设备标识
+  Future<String?> androidId() async {
+    try {
+      final deviceInfo = DeviceInfoPlugin();
+      if (Platform.isAndroid) {
+        final androidInfo = await deviceInfo.androidInfo;
+        return androidInfo.id;
+      } else if (Platform.isIOS) {
+        final iosInfo = await deviceInfo.iosInfo;
+        return iosInfo.identifierForVendor;
+      } else if (Platform.isWindows) {
+        final windowsInfo = await deviceInfo.windowsInfo;
+        return windowsInfo.deviceId;
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
   }
 
   // ==================== 私有方法 ====================
@@ -1273,5 +1674,113 @@ mixin JsExtensions {
   String _uuidPart(int value) {
     final hex = (value & 0xFFFF).toRadixString(16).padLeft(4, '0');
     return hex.length > 4 ? hex.substring(0, 4) : hex;
+  }
+
+  /// MD5编码16位（对应原项目 MD5Utils.md5Encode16）
+  String md5Encode16(String str) {
+    final fullMd5 = md5(str);
+    return fullMd5.substring(8, 24);
+  }
+
+  /// 获取源Key
+  String _getSourceKey() {
+    return source?.getKey?.call() ?? '';
+  }
+
+  /// 获取源Tag
+  String _getSourceTag() {
+    return source?.getTag?.call() ?? '';
+  }
+
+  /// 获取源请求头
+  Map<String, String>? _getSourceHeaderMap() {
+    try {
+      return source?.getHeaderMap?.call(true) as Map<String, String>?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 判断是否为目录
+  // bool _isDirectory(FileSystemEntity entity) {
+  //   return entity is Directory;
+  // }
+
+  /// 解码字节数组（自动检测编码或指定编码）
+  String _decodeByteArray(Uint8List bytes, [String? charsetName]) {
+    if (charsetName != null && charsetName.isNotEmpty) {
+      return _decodeBytes(bytes, charsetName);
+    }
+    return FileUtils.detectEncodingAndDecode(bytes);
+  }
+
+  /// 按指定编码解码字节数组
+  String _decodeBytes(Uint8List bytes, String charsetName) {
+    try {
+      if (charsetName.toLowerCase() == 'gbk' ||
+          charsetName.toLowerCase() == 'gb2312') {
+        return gbk.decode(bytes.toList());
+      }
+      return utf8.decode(bytes);
+    } catch (_) {
+      return utf8.decode(bytes, allowMalformed: true);
+    }
+  }
+
+  /// 解析压缩文件的字节数据（支持URL或十六进制字符串）
+  Uint8List? _resolveArchiveBytes(String urlOrHex) {
+    // 判断是否为URL
+    if (_isAbsUrl(urlOrHex)) {
+      // URL 需要异步下载，同步方法无法处理
+      // 对应原项目: AnalyzeUrl(url).getByteArray()
+      return null;
+    }
+
+    // 尝试作为十六进制字符串解码（对应原项目 HexUtil.decodeHex）
+    try {
+      final cleaned = urlOrHex.replaceAll(RegExp(r'[^0-9a-fA-F]'), '');
+      if (cleaned.length % 2 != 0) return null;
+      final bytes = <int>[];
+      for (var i = 0; i < cleaned.length; i += 2) {
+        bytes.add(int.parse(cleaned.substring(i, i + 2), radix: 16));
+      }
+      return Uint8List.fromList(bytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 判断是否为绝对URL
+  bool _isAbsUrl(String str) {
+    return str.startsWith('http://') || str.startsWith('https://');
+  }
+
+  /// 显示Toast（通过 ScaffoldMessenger）
+  void _showToast(
+    String message, {
+    Duration duration = const Duration(seconds: 2),
+  }) {
+    final context = navigatorKey.currentContext;
+    if (context != null) {
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message), duration: duration));
+    } else {
+      // 降级方案：打印日志
+      print('[Toast] $message');
+    }
+  }
+
+  /// 格式化日期（对应原项目 SimpleDateFormat）
+  String _formatDate(DateTime date, String format) {
+    return format
+        .replaceAll('yyyy', date.year.toString())
+        .replaceAll('MM', date.month.toString().padLeft(2, '0'))
+        .replaceAll('dd', date.day.toString().padLeft(2, '0'))
+        .replaceAll('HH', date.hour.toString().padLeft(2, '0'))
+        .replaceAll('mm', date.minute.toString().padLeft(2, '0'))
+        .replaceAll('ss', date.second.toString().padLeft(2, '0'))
+        .replaceAll('S', date.millisecond.toString());
   }
 }
