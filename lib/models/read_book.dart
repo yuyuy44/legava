@@ -267,16 +267,20 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     try {
       // 加载章节列表
       await loadChapterList(book.bookUrl);
+      if (!mounted) return;
 
       // 加载章节内容
       await loadChapterContent(chapterIndex);
+      if (!mounted) return;
 
       // 更新阅读时间
       book.durChapterTime = DateTime.now().millisecondsSinceEpoch;
       await _bookDao.updateBook(book: book);
+      if (!mounted) return;
 
       state = state.copyWith(status: ReadStatus.reading);
     } catch (e) {
+      if (!mounted) rethrow;
       state = state.copyWith(status: ReadStatus.error, error: '打开书籍失败: $e');
     }
   }
@@ -285,8 +289,10 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   Future<void> loadChapterList(String bookUrl) async {
     try {
       final chapters = await _chapterDao.getChapterList(bookUrl);
+      if (!mounted) return;
       state = state.copyWith(chapterList: chapters);
     } catch (e) {
+      if (!mounted) rethrow;
       state = state.copyWith(error: '加载章节列表失败: $e');
     }
   }
@@ -1196,7 +1202,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     String rawContent,
   ) async {
     final processor = ContentProcessor.get(book);
-    final bookContent = processor.getContent(book, chapter, rawContent);
+    final bookContent = processor.getContent(book, chapter, rawContent, includeTitle: false);
     final textChapter = await ChapterProvider.getTextChapter(
       book: book,
       bookChapter: chapter,
@@ -1302,6 +1308,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       }
 
       // 内容加载完成（对应原项目 contentLoadFinishAwait Line 76）
+      if (!mounted) return;
       await _contentLoadFinish(
         book,
         chapter,
@@ -1315,7 +1322,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
       print('ReadBookNotifier.loadContentAwait - 章节 $index 加载成功');
     } catch (e) {
-      print('ReadBookNotifier.loadContentAwait - 加载章节 $index 失败: $e');
+      if (!mounted) rethrow;
       state = state.copyWith(
         error: '加载正文出错\n$e',
         isInitFinish: true, // 即使失败也要设置，避免卡住
@@ -1736,18 +1743,13 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
         // 7.4 插入新的章节列表（对应原项目 Line 882）
         await _chapterDao.insertChapter(chaptersList: newChapterList);
+        if (!mounted) return;
 
         // 7.5 更新状态中的章节列表（对应原项目 onChapterListUpdated）
         state = state.copyWith(chapterList: newChapterList);
-
-        print('ReadBookNotifier.upToc - 目录更新完成');
-        print('  - 旧章节数: ${state.chapterList.length}');
-        print('  - 新章节数: ${newChapterList.length}');
-      } else {
-        print('ReadBookNotifier.upToc - 没有新章节');
       }
     } catch (e) {
-      print('ReadBookNotifier.upToc - 刷新目录失败: $e');
+      if (!mounted) return;
     }
   }
 
@@ -1791,6 +1793,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   ) async {
     try {
       final textChapter = await _buildTextChapter(book, chapter, content);
+      if (!mounted) return;
       _assignTextChapter(chapter.index, textChapter);
 
       if (chapter.index == state.durChapterIndex) {
@@ -1801,14 +1804,13 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
           clearMsg: true,
         );
         await saveProgress();
+        if (!mounted) return;
         _updateReadAloudNotification(isPlaying: false);
       } else {
         state = state.copyWith(isLoadingChapter: false);
       }
-
-      print('ReadBookNotifier._contentLoadFinish - ${chapter.title} 排版完成');
     } catch (e) {
-      print('ReadBookNotifier._contentLoadFinish - 失败: $e');
+      if (!mounted) rethrow;
       // 即使失败也要设置 isInitFinish，避免卡住
       if (chapter.index == state.durChapterIndex) {
         state = state.copyWith(
@@ -1832,11 +1834,10 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       );
 
       await _bookDao.updateBook(book: updatedBook);
+      if (!mounted) return;
       state = state.copyWith(book: updatedBook);
-
-      print('ReadBookNotifier._saveReadProgress - 保存成功');
     } catch (e) {
-      print('ReadBookNotifier._saveReadProgress - 失败: $e');
+      // 保存进度失败不影响主流程
     }
   }
 

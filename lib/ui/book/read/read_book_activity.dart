@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_progress.dart';
@@ -17,6 +18,7 @@ import 'package:legado_flutter/ui/book/read/config/auto_read_dialog.dart';
 import 'package:legado_flutter/ui/book/read/config/more_config_dialog.dart';
 import 'package:legado_flutter/ui/book/read/config/read_aloud_dialog.dart';
 import 'package:legado_flutter/ui/book/read/config/read_style_dialog.dart';
+import 'package:legado_flutter/ui/book/read/content_edit_dialog.dart';
 import 'package:legado_flutter/ui/book/read/effective_replaces_dialog.dart';
 import 'package:legado_flutter/ui/book/read/page/auto_pager.dart';
 import 'package:legado_flutter/ui/book/read/page/page_view.dart' as legado_page;
@@ -29,6 +31,8 @@ import 'package:legado_flutter/ui/book/searchContent/search_result.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
 import 'package:legado_flutter/ui/replace/replace_rule_activity.dart';
+
+import '../toc/toc_activity.dart';
 import '../toc/toc_activity_result.dart';
 
 /// 阅读界面 - 对应原 Android 项目的 ReadBookActivity.kt
@@ -58,6 +62,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   String _searchContentQuery = '';
 
   AutoPager? _autoPager;
+  void Function()? _cancelUpConfigListener;
 
   ReadBookState get _readState => ref.watch(readBookProvider);
   ReadBookNotifier get _readNotifier => ref.read(readBookProvider.notifier);
@@ -65,21 +70,31 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   bool get _isAutoPage => _autoPager?.isRunning ?? false;
 
   AutoReadDialogCallBack get _autoReadCallBack => AutoReadDialogCallBack(
-        showMenuBar: () => setState(() => _showMenu = true),
-        openChapterList: _openChapterList,
-        autoPageStop: autoPageStop,
-      );
+    showMenuBar: () => setState(() => _showMenu = true),
+    openChapterList: _openChapterList,
+    autoPageStop: autoPageStop,
+  );
 
   ReadAloudDialogCallBack get _readAloudCallBack => ReadAloudDialogCallBack(
-        showMenuBar: () => setState(() => _showMenu = true),
-        openChapterList: _openChapterList,
-        onClickReadAloud: _onClickReadAloud,
-        finish: _exitReaderWhileAloud,
-      );
+    showMenuBar: () => setState(() => _showMenu = true),
+    openChapterList: _openChapterList,
+    onClickReadAloud: _onClickReadAloud,
+    finish: _exitReaderWhileAloud,
+  );
 
   @override
   void initState() {
     super.initState();
+    // 监听 EventBus.upConfig 事件，当值为 5 时触发重新排版
+    _cancelUpConfigListener = observeEvent(EventBus.upConfig, (data) {
+      if (data is List && data.contains(5)) {
+        _readNotifier.loadContentAwait(
+          _readState.durChapterIndex,
+          upContent: true,
+          resetPageOffset: false,
+        );
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _initRead());
   }
 
@@ -97,10 +112,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       return;
     }
 
-    await _readNotifier.initBookForRead(
-      book,
-      inBookshelf: widget.inBookshelf,
-    );
+    await _readNotifier.initBookForRead(book, inBookshelf: widget.inBookshelf);
 
     if (widget.inBookshelf && mounted) {
       await _readNotifier.syncProgress(
@@ -113,6 +125,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   @override
   void dispose() {
+    _cancelUpConfigListener?.call();
     autoPageStop();
     _readNotifier.saveProgress();
     super.dispose();
@@ -132,8 +145,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   Widget build(BuildContext context) {
     // 根据夜间模式确定状态栏图标亮度（对应原项目 upSystemUiVisibility）
     final isNight = AppConfig.instance.isNightTheme;
-    final statusBarIconBrightness =
-        isNight ? Brightness.light : Brightness.dark;
+    final statusBarIconBrightness = isNight
+        ? Brightness.light
+        : Brightness.dark;
 
     return PopScope(
       canPop: _canPop(),
@@ -209,9 +223,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (aloud.isSpeaking) {
       await ref.read(readAloudProvider.notifier).pause();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('朗读已暂停')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('朗读已暂停')));
       }
       return;
     }
@@ -252,10 +266,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       chapterUrl: chapter?.url,
       isLocalBook: book?.isLocal ?? false,
       sourceName: _readState.bookSource?.bookSourceName,
-      onClose: () => setState(() {
-        _showMenu = false;
-        bottomDialog = 0;
-      }),
+      onClose: () {
+        // 返回按钮：关闭阅读页（对应原项目 onBackPressed）
+        Navigator.pop(context);
+      },
       onPreviousChapter: () {
         _readNotifier.moveToPrevChapter(false);
         setState(() => _showMenu = false);
@@ -267,7 +281,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       pageProgress: _readState.chapterList.isEmpty
           ? 0
           : _readState.durChapterIndex /
-              (_readState.chapterList.length - 1).clamp(1, 999999),
+                (_readState.chapterList.length - 1).clamp(1, 999999),
       totalChapters: _readState.chapterList.length,
       currentChapterIndex: _readState.durChapterIndex,
       onPageProgressChanged: (value) {
@@ -341,10 +355,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => BookInfoActivity(
-          name: book.name,
-          author: book.author,
-        ),
+        builder: (_) => BookInfoActivity(name: book.name, author: book.author),
       ),
     );
   }
@@ -353,10 +364,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   void _showReadStyleDialog() {
     // 对应原项目 showDialogFragment<ReadStyleDialog>()，不关闭菜单
-    showDialog(
-      context: context,
-      builder: (_) => const ReadStyleDialog(),
-    );
+    showDialog(context: context, builder: (_) => const ReadStyleDialog());
   }
 
   // ========== 更多设置对话框（对应原项目 showMoreSetting Line 1215-1217） ==========
@@ -437,8 +445,13 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final book = _readState.book;
     if (book == null) return;
 
-    Navigator.pushNamed(context, '/toc/${book.bookUrl}').then((result) {
-      if (result is TocActivityResult && mounted) {
+    Navigator.push<TocActivityResult>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TocScreen(bookUrl: book.bookUrl),
+      ),
+    ).then((result) {
+      if (result != null && mounted) {
         _readNotifier.saveCurrentBookProgress();
         _readNotifier.loadContentAwait(
           result.index,
@@ -475,9 +488,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => BookSourceEditActivity(
-          bookSourceUrl: bookSource.bookSourceUrl,
-        ),
+        builder: (_) =>
+            BookSourceEditActivity(bookSourceUrl: bookSource.bookSourceUrl),
       ),
     );
   }
@@ -490,9 +502,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     bookSource.enabled = false;
     await appDb.bookSourceDao.updateBookSource(bookSource);
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已禁用书源')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已禁用书源')));
     }
   }
 
@@ -551,9 +563,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
           await appDb.bookmarkDao.insertBookmark(bookmark: updated);
           if (!context.mounted) return;
           Navigator.pop(context);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('书签已保存')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('书签已保存')));
         },
       ),
     );
@@ -690,12 +702,17 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   Future<void> _skipToSearch(SearchResult result) async {
     _readNotifier.saveCurrentBookProgress();
-    await _readNotifier.openChapter(result.chapterIndex, success: () {
-      final pageIndex = _readState.curTextChapter
-              ?.getPageIndexByCharIndex(result.queryIndexInChapter) ??
-          0;
-      _readNotifier.skipToPage(pageIndex);
-    });
+    await _readNotifier.openChapter(
+      result.chapterIndex,
+      success: () {
+        final pageIndex =
+            _readState.curTextChapter?.getPageIndexByCharIndex(
+              result.queryIndexInChapter,
+            ) ??
+            0;
+        _readNotifier.skipToPage(pageIndex);
+      },
+    );
   }
 
   void _exitSearchMode() {
@@ -717,9 +734,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('同步阅读进度'),
-        content: Text(
-          '云端进度（第 ${progress.durChapterIndex + 1} 章）领先于当前进度，是否跳转？',
-        ),
+        content: Text('云端进度（第 ${progress.durChapterIndex + 1} 章）领先于当前进度，是否跳转？'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -802,4 +817,15 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   @override
   legado_page.PageViewState? get nextPage => null;
+
+  @override
+  void Function()? get showContentEditDialog => _showContentEditDialog;
+
+  void _showContentEditDialog() {
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (context) => const ContentEditDialog(),
+    );
+  }
 }

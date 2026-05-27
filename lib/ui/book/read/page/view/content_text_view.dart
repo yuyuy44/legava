@@ -302,7 +302,7 @@ class _ContentTextViewState extends State<ContentTextView> {
   }
 
   /// 长按（对应原项目 Line 211-226）
-  void longPress(double x, double y) {
+  void longPress(double x, double y, [void Function(TextPos)? onSelect]) {
     touch(x, y, (relativeOffset, textPos, textPage, textLine, column) {
       // 根据列类型处理（对应原项目 Line 217-224）
       if (column is ImageColumn) {
@@ -312,7 +312,11 @@ class _ContentTextViewState extends State<ContentTextView> {
         // 文本列长按：设置选中状态并调用回调（对应原项目 Line 219-223）
         if (!AppConfig.instance.textSelectAble) return;
         column.selected = true;
-        widget.callBack.onTextLongPress(textPos);
+        if (onSelect != null) {
+          onSelect(textPos);
+        } else {
+          widget.callBack.onTextLongPress(textPos);
+        }
       }
     });
   }
@@ -681,19 +685,6 @@ class _ContentTextViewState extends State<ContentTextView> {
         isScroll: widget.isScroll,
         callBack: widget.callBack,
         repaintCounter: _repaintCounter, // 传递重绘计数器
-      ),
-      child: GestureDetector(
-        onTapDown: (details) {
-          click(details.localPosition.dx, details.localPosition.dy);
-        },
-        onLongPressDown: (details) {
-          longPress(details.localPosition.dx, details.localPosition.dy);
-        },
-        onPanUpdate: (details) {
-          if (widget.isScroll) {
-            scroll(-details.delta.dy.toInt());
-          }
-        },
       ),
     );
   }

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart'; // Canvas
 import 'column/base_column.dart';
 import 'text_page.dart';
 import 'package:legado_flutter/utils/canvasrecorder/canvas_recorder.dart'; // CanvasRecorder
-import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart'; // ChapterProvider, FontMetrics
+import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart'; // ChapterProvider
+import 'package:legado_flutter/ui/book/read/page/provider/text_chapter_layout.dart'; // FontMetrics
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
 
@@ -104,21 +105,10 @@ class TextLine {
     lineTop = ChapterProvider.paddingTop.toDouble() + durY;
     lineBottom = lineTop + textHeight;
 
-    // 从 fontMetrics 获取 descent（Android 的 FontMetrics.descent）
-    // Flutter 的 FontMetrics 没有 descent 字段，使用 bottom 近似
-    if (fontMetrics != null) {
-      // 尝试通过 MirrorSystem 或其他方式获取 bottom 字段
-      // 由于 Dart 限制，这里简化处理：假设 fontMetrics 是 Map 或有 bottom 属性
-      double descent = 0.0;
-
-      // 方法 1: 如果是 Map，尝试获取 'bottom' 键
-      if (fontMetrics is Map) {
-        descent = (fontMetrics['bottom'] as num?)?.toDouble() ?? 0.0;
-      }
-      // 方法 2: 如果有 bottom getter，需要通过反射或其他方式访问
-      // 这里简化为使用默认值
-
-      lineBase = lineBottom - descent;
+    // 对应原项目 Line 96: lineBase = lineBottom - fontMetrics.descent
+    // fontMetrics 是 FontMetrics 对象（来自 text_chapter_layout.dart）
+    if (fontMetrics is FontMetrics) {
+      lineBase = lineBottom - fontMetrics.descent;
     } else {
       lineBase = lineBottom;
     }

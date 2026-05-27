@@ -139,7 +139,7 @@ class ReadViewModel extends StateNotifier<ReadState> {
           state.book!,
           chapter,
           content,
-          includeTitle: true,
+          includeTitle: false,
         );
 
         // 将 BookContent 的 contents 列表转换为字符串

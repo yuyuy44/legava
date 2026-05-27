@@ -58,8 +58,13 @@ class TextColumn extends BaseColumn {
       textColor = ReadBookConfig().textColor;
     }
 
-    // 计算 Y 坐标（对应原项目 Line 59）
-    final y = textLine.lineBase - textLine.lineTop;
+    // 计算 Y 坐标
+    // Flutter 的 TextPainter.paint() 使用左上角作为偏移点，而非基线
+    // 需要从基线位置减去 ascent（ascent 在 FontMetrics 中为负值，所以用 +）
+    final fontMetrics = textLine.isTitle
+        ? ChapterProvider.titlePaintFontMetrics
+        : ChapterProvider.contentPaintFontMetrics;
+    final y = (textLine.lineBase - textLine.lineTop) + (fontMetrics?.ascent ?? 0);
 
     // 创建 TextSpan 并绘制（Flutter 优化：使用 TextPainter）
     final span = TextSpan(
@@ -98,7 +103,7 @@ class TextColumn extends BaseColumn {
       }
 
       canvas.drawRect(
-        Rect.fromLTWH(start, 0, end - start, textLine.height),
+        Rect.fromLTWH(start, y, end - start, textLine.height),
         selectedPaint,
       );
     }

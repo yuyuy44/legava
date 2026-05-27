@@ -249,29 +249,17 @@ class PageViewState extends ConsumerState<PageView> {
 
   /// 移动选择起始位置（对应原项目 ContentTextView Line 498-500）
   void selectStartMoveIndex(TextPos textPos) {
-    // 对应原项目: selectStartMoveIndex(textPos.relativePagePos, textPos.lineIndex, textPos.columnIndex)
     final state = contentTextViewKey.currentState;
     if (state != null) {
-      // 调用 ContentTextView 的 selectStartMoveIndex 方法
-      (state as dynamic).selectStartMoveIndex(
-        textPos.relativePagePos,
-        textPos.lineIndex,
-        textPos.columnIndex,
-      );
+      (state as dynamic).selectStartMoveIndex(textPos);
     }
   }
 
   /// 移动选择结束位置（对应原项目 ContentTextView Line 522-524）
   void selectEndMoveIndex(TextPos textPos) {
-    // 对应原项目: selectEndMoveIndex(textPos.relativePagePos, textPos.lineIndex, textPos.columnIndex)
     final state = contentTextViewKey.currentState;
     if (state != null) {
-      // 调用 ContentTextView 的 selectEndMoveIndex 方法
-      (state as dynamic).selectEndMoveIndex(
-        textPos.relativePagePos,
-        textPos.lineIndex,
-        textPos.columnIndex,
-      );
+      (state as dynamic).selectEndMoveIndex(textPos);
     }
   }
 
@@ -341,6 +329,7 @@ class PageViewState extends ConsumerState<PageView> {
               : null,
         ),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // 状态栏占位（对应原项目 vwStatusBar）
             if (!hideStatusBar) SizedBox(height: headerHeight),

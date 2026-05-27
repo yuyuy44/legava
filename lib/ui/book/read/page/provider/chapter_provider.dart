@@ -100,16 +100,18 @@ class ChapterProvider {
     // 创建 TextPainter
     _createTextPainters();
 
-    // 间距 - 从配置读取
+    // 间距 - 从配置读取（对应原项目 Line 863-864）
+    // 注意：必须使用 shareConfig.lineSpacingExtra（默认12），不是 ReadBookConfig().lineSpacing（默认1.5）
+    // Android: lineSpacingExtra = ReadBookConfig.lineSpacingExtra / 10f = 12 / 10 = 1.2
     lineSpacingExtra =
-        ReadBookConfig().lineSpacing /
-        10.0; // 使用 lineSpacing 替代 lineSpacingExtra
-    paragraphSpacing = ReadBookConfig().paragraphSpacing.toInt();
+        (ReadBookConfig.shareConfig?.lineSpacingExtra ?? 12) / 10.0;
+    // 同理：paragraphSpacing 使用 shareConfig（默认2），不是 ReadBookConfig().paragraphSpacing（默认12.0）
+    paragraphSpacing = ReadBookConfig.shareConfig?.paragraphSpacing ?? 2;
 
     // 标题间距 - 从 Config 加载（对应原项目 Line 865-866）
     final config = ReadBookConfig.shareConfig;
-    titleTopSpacing = _dpToPx(config?.titleTopSpacing ?? 0);
-    titleBottomSpacing = _dpToPx(config?.titleBottomSpacing ?? 0);
+    titleTopSpacing = config?.titleTopSpacing ?? 0;
+    titleBottomSpacing = config?.titleBottomSpacing ?? 0;
 
     final bodyIndent = ReadBookConfig().paragraphIndent;
     indentCharWidth = bodyIndent.isNotEmpty
@@ -152,7 +154,8 @@ class ChapterProvider {
       );
     }
 
-    // 测量标题高度
+    // 测量标题高度（对应原项目 titlePaintTextHeight = titlePaint.textHeight）
+    // Android 的 textHeight = descent - ascent + leading
     if (titlePaint != null) {
       titlePaint!.text = TextSpan(
         text: '测',
@@ -162,14 +165,24 @@ class ChapterProvider {
         ),
       );
       titlePaint!.layout();
-      titlePaintTextHeight = titlePaint!.height;
-      titlePaintFontMetrics = FontMetrics(
-        top: -titlePaint!.height * 0.8,
-        bottom: titlePaint!.height * 0.2,
-      );
+      // 使用 preferredLineHeight 获取标准行高（等价于 Android 的 descent - ascent + leading）
+      titlePaintTextHeight = titlePaint!.preferredLineHeight;
+      // 从 computeLineMetrics 获取实际字体度量
+      final titleMetrics = titlePaint!.computeLineMetrics();
+      if (titleMetrics.isNotEmpty) {
+        titlePaintFontMetrics = FontMetrics(
+          ascent: -titleMetrics.first.ascent,
+          descent: titleMetrics.first.descent,
+          top: -titleMetrics.first.ascent, // Flutter 没有 top 概念，用 ascent 近似
+          bottom: titleMetrics.first.descent, // Flutter 没有 bottom 概念，用 descent 近似
+          leading: 0.0,
+        );
+      } else {
+        titlePaintFontMetrics = FontMetrics();
+      }
     }
 
-    // 测量正文高度
+    // 测量正文高度（对应原项目 contentPaintTextHeight = contentPaint.textHeight）
     if (contentPaint != null) {
       contentPaint!.text = TextSpan(
         text: '测',
@@ -178,11 +191,21 @@ class ChapterProvider {
         ),
       );
       contentPaint!.layout();
-      contentPaintTextHeight = contentPaint!.height;
-      contentPaintFontMetrics = FontMetrics(
-        top: -contentPaint!.height * 0.8,
-        bottom: contentPaint!.height * 0.2,
-      );
+      // 使用 preferredLineHeight 获取标准行高
+      contentPaintTextHeight = contentPaint!.preferredLineHeight;
+      // 从 computeLineMetrics 获取实际字体度量
+      final contentMetrics = contentPaint!.computeLineMetrics();
+      if (contentMetrics.isNotEmpty) {
+        contentPaintFontMetrics = FontMetrics(
+          ascent: -contentMetrics.first.ascent,
+          descent: contentMetrics.first.descent,
+          top: -contentMetrics.first.ascent,
+          bottom: contentMetrics.first.descent,
+          leading: 0.0,
+        );
+      } else {
+        contentPaintFontMetrics = FontMetrics();
+      }
     }
   }
 
@@ -196,48 +219,63 @@ class ChapterProvider {
     return painter.width;
   }
 
-  /// dp 转 px（对应原项目 dpToPx）
-  static int _dpToPx(int dp) {
-    // 使用 WidgetsBinding 获取 devicePixelRatio
-    final devicePixelRatio =
-        WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
-    return (dp * devicePixelRatio).round();
-  }
-
   /// 更新布局尺寸（对应原项目 Line 990-1035）
   static void upLayout() {
+    if (viewWidth <= 0 || viewHeight <= 0) {
+      return;
+    }
+
+    // 边距 - 先设置边距，后续双列判断需要用到（对应原项目 Line 1009-1012）
+    final shareConfig = ReadBookConfig.shareConfig;
+    paddingLeft = shareConfig?.paddingLeft ?? 16;
+    paddingTop = shareConfig?.paddingTop ?? 6;
+    paddingRight = shareConfig?.paddingRight ?? 16;
+    paddingBottom = shareConfig?.paddingBottom ?? 6;
+
     // 判断是否双页（对应原项目 Line 991-1003）
+    // Flutter 优化：原项目用 viewWidth > viewHeight 判断横屏，
+    // 但桌面窗口始终横屏，简单判断会导致小窗口也启用双列。
+    // 改用宽高比阈值（>= 1.4）动态判断，窗口调整时自动切换单/双列。
+    // 同时保留原项目的 pageAnim != 3 检查（滚动模式不支持双列）。
+    const double aspectRatioThreshold = 1.4; // 宽高比阈值
+    const double minColumnWidth = 300.0; // 双列时每列最小可读宽度（dp）
+    final isScrollMode = ReadBookConfig.instance.pageAnimation == 3;
+
     final doublePageMode = AppConfig.instance.doublePageHorizontal;
     switch (doublePageMode) {
       case "0":
         doublePage = false;
         break;
       case "1":
-        doublePage = true;
+        doublePage = !isScrollMode;
         break;
       case "2":
-        doublePage = (viewWidth > viewHeight);
+        // 横屏时自动双页：宽高比达标 + 非滚动模式 + 每列宽度足够
+        final aspectRatio = viewWidth / viewHeight;
+        final columnWidth =
+            (viewWidth - paddingLeft - paddingRight) / 2 - paddingRight;
+        doublePage =
+            aspectRatio >= aspectRatioThreshold &&
+            !isScrollMode &&
+            columnWidth >= minColumnWidth;
         break;
       case "3":
         // 横屏或平板时自动双页
+        final aspectRatio = viewWidth / viewHeight;
         final isPad = SystemUtils.isTablet(
           viewWidth.toDouble(),
           viewHeight.toDouble(),
         );
-        doublePage = (viewWidth > viewHeight || isPad);
+        final columnWidth =
+            (viewWidth - paddingLeft - paddingRight) / 2 - paddingRight;
+        doublePage =
+            (aspectRatio >= aspectRatioThreshold || isPad) &&
+            !isScrollMode &&
+            columnWidth >= minColumnWidth;
         break;
       default:
         doublePage = false;
     }
-
-    if (viewWidth <= 0 || viewHeight <= 0) {
-      return;
-    }
-
-    paddingLeft = _dpToPx(ReadBookConfig().paddingLeft.toInt());
-    paddingTop = _dpToPx(ReadBookConfig().paddingTop.toInt());
-    paddingRight = _dpToPx(ReadBookConfig().paddingRight.toInt());
-    paddingBottom = _dpToPx(ReadBookConfig().paddingBottom.toInt());
 
     visibleWidth = doublePage
         ? viewWidth ~/ 2 - paddingLeft - paddingRight
@@ -256,10 +294,10 @@ class ChapterProvider {
 
   /// 设置备用布局（对应原项目 Line 1037-1051）
   static void setFallbackLayout() {
-    paddingLeft = _dpToPx(20);
-    paddingTop = _dpToPx(5);
-    paddingRight = _dpToPx(20);
-    paddingBottom = _dpToPx(5);
+    paddingLeft = 20;
+    paddingTop = 5;
+    paddingRight = 20;
+    paddingBottom = 5;
 
     visibleWidth = doublePage
         ? viewWidth ~/ 2 - paddingLeft - paddingRight
@@ -277,9 +315,11 @@ class ChapterProvider {
     }
 
     if (width != viewWidth || height != viewHeight) {
-      // 先更新样式（确保 TextPainter 被初始化）
-      upStyle();
-      notifyViewSizeChange(width, height);
+      // 先更新视图尺寸，再更新样式和布局
+      viewWidth = width;
+      viewHeight = height;
+      upStyle(); // upStyle() 内部会调用 upLayout()，此时使用正确的 viewWidth/viewHeight
+      postEvent(EventBus.upConfig, [5]);
     }
   }
 
@@ -470,7 +510,7 @@ class ChapterProvider {
 
     // 设置最后一页高度
     final textPage = textPages.last;
-    final endPadding = _dpToPx(20).toDouble();
+    final endPadding = 20.0;
     final durYPadding = durY + endPadding;
 
     if (textPage.height < durYPadding) {

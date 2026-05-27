@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/entities/book.dart'; // Book
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ✅ 新增 - 读取配置
+import 'package:legado_flutter/helpers/config/read_tip_config.dart'; // ReadTipConfig
 import 'package:legado_flutter/models/read_book.dart';
 import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
 
@@ -57,6 +60,9 @@ abstract class ReadViewCallBack {
 
   /// 停止自动翻页（对应原项目 ReadView.kt Line 750）
   void autoPageStop();
+
+  /// 显示正文编辑对话框（对应原项目 ReadView 点击动作 8）
+  void Function()? get showContentEditDialog;
 
   // ========== ReadBookNotifier 相关方法 ==========
 
@@ -192,6 +198,8 @@ class _ReadViewState extends ConsumerState<ReadView>
 
   // 长按相关
   bool longPressed = false;
+  Timer? _longPressTimer;
+  static const int _longPressTimeout = 500; // ms
 
   // 文本选择相关（对应原项目 ReadView Line 67-68）
   bool isTextSelected = false;
@@ -271,11 +279,10 @@ class _ReadViewState extends ConsumerState<ReadView>
     return false;
   }
 
-  // 滑动距离阈值
-  final int _slopSquare = 8;
-
+  // 滑动距离阈值 - 使用 18 替代原来的 8，解决 Windows 鼠标抖动误判
+  // 对应 Flutter 的 kTouchSlop (18 logical pixels)
   @override
-  int get slopSquare => _slopSquare;
+  int get slopSquare => 18;
 
   // 九宫格点击区域
   Rect tlRect = Rect.zero;
@@ -441,7 +448,6 @@ class _ReadViewState extends ConsumerState<ReadView>
   }
 
   /// 更新内容（对应原项目 Line 565-587）
-  @override
   void upContent({int relativePosition = 0, bool resetPageOffset = true}) {
     // 更新页面内容
     curPageKey.currentState?.setContent(
@@ -535,28 +541,28 @@ class _ReadViewState extends ConsumerState<ReadView>
 
   /// 单击处理（对应原项目 Line 391-430）
   void _onSingleTapUp() {
-    // 根据点击区域执行不同动作
+    if (isAbortAnim) return;
     final offset = Offset(startX, startY);
+    final appConfig = AppConfig.instance;
 
     if (mcRect.contains(offset)) {
-      // 中间区域 - 显示菜单
-      _click(0);
-    } else if (tlRect.contains(offset) ||
-        tcRect.contains(offset) ||
-        trRect.contains(offset)) {
-      // 上部区域 - 上一页
-      _click(2);
-    } else if (blRect.contains(offset) ||
-        bcRect.contains(offset) ||
-        brRect.contains(offset)) {
-      // 下部区域 - 下一页
-      _click(1);
+      _click(appConfig.clickActionMC);
+    } else if (tlRect.contains(offset)) {
+      _click(appConfig.clickActionTL);
+    } else if (tcRect.contains(offset)) {
+      _click(appConfig.clickActionTC);
+    } else if (trRect.contains(offset)) {
+      _click(appConfig.clickActionTR);
     } else if (mlRect.contains(offset)) {
-      // 左侧区域 - 上一页
-      _click(2);
+      _click(appConfig.clickActionML);
     } else if (mrRect.contains(offset)) {
-      // 右侧区域 - 下一页
-      _click(1);
+      _click(appConfig.clickActionMR);
+    } else if (blRect.contains(offset)) {
+      _click(appConfig.clickActionBL);
+    } else if (bcRect.contains(offset)) {
+      _click(appConfig.clickActionBC);
+    } else if (brRect.contains(offset)) {
+      _click(appConfig.clickActionBR);
     }
   }
 
@@ -572,8 +578,32 @@ class _ReadViewState extends ConsumerState<ReadView>
       case 2: // 上一页
         _pageDelegate?.prevPageByAnim(defaultAnimationSpeed);
         break;
+      case 3: // 下一章
+        widget.callBack.moveToNextChapter(
+          upContent: true,
+          upContentInPlace: false,
+        );
+        break;
+      case 4: // 上一章
+        widget.callBack.moveToPrevChapter(
+          upContent: true,
+          upContentInPlace: false,
+        );
+        break;
+      case 5: // 上一朗读段落
+        // TODO: 朗读功能 实现上一朗读段落
+        break;
+      case 6: // 下一朗读段落
+        // TODO: 朗读功能 实现下一朗读段落
+        break;
       case 7: // 添加书签
         widget.callBack.addBookmark();
+        break;
+      case 8: // 正文编辑
+        widget.callBack.showContentEditDialog?.call();
+        break;
+      case 9: // 替换切换
+        // TODO: 替换规则切换 实现替换状态切换
         break;
       case 10: // 打开章节列表
         widget.callBack.openChapterList();
@@ -584,8 +614,10 @@ class _ReadViewState extends ConsumerState<ReadView>
       case 12: // 替换规则
         widget.callBack.changeReplaceRuleState();
         break;
+      case 13: // 朗读暂停/恢复
+        // TODO: 朗读功能 实现朗读暂停/恢复
+        break;
       default:
-        // 其他动作
         break;
     }
   }
@@ -739,6 +771,7 @@ class _ReadViewState extends ConsumerState<ReadView>
 
   @override
   void dispose() {
+    _longPressTimer?.cancel();
     onDestroy();
     autoPager.dispose(); // ✅ 停止自动翻页并释放资源
     super.dispose();
@@ -746,11 +779,7 @@ class _ReadViewState extends ConsumerState<ReadView>
 
   @override
   Widget build(BuildContext context) {
-    // 必须先初始化 ChapterProvider，否则章节内容无法排版
-    final size = MediaQuery.of(context).size;
-    ChapterProvider.upViewSize(size.width.toInt(), size.height.toInt());
-    _ensurePageFactory();
-
+    // ref.listen 必须在 build 方法的直接作用域内调用，不能在 LayoutBuilder 的 builder 内
     ref.listen<ReadBookState>(readBookProvider, (previous, next) {
       if (previous?.curTextChapter != next.curTextChapter ||
           previous?.prevTextChapter != next.prevTextChapter ||
@@ -765,116 +794,188 @@ class _ReadViewState extends ConsumerState<ReadView>
       }
     });
 
-    final readState = ref.watch(readBookProvider);
-    if (!readState.isInitFinish) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (readState.msg != null && readState.msg!.isNotEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(readState.msg!, textAlign: TextAlign.center),
-        ),
-      );
-    }
+    // 使用 LayoutBuilder 获取实际可用尺寸，而非 MediaQuery（MediaQuery 包含系统 UI 区域）
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.toInt();
+        // 计算 PageView 内容区域的实际高度
+        // PageView 包含：状态栏占位 + Header(Padding+TipRow+Divider) + 内容 + Footer(Padding+TipRow+Divider) + 导航栏占位
+        // 需要从总高度中减去这些非内容区域的高度，否则文本排版会超出底部边界
+        final hideStatusBar = ReadBookConfig.instance.hideStatusBar;
+        final hideNavigationBar = ReadBookConfig.instance.hideNavigationBar;
+        final padding = MediaQuery.of(context).padding;
+        final statusBarHeight = hideStatusBar ? 0.0 : padding.top;
+        final navBarHeight = hideNavigationBar ? 0.0 : padding.bottom;
+        // Header/Footer 区域高度 = Padding + SizedBox(20.0) + Divider(0.5)
+        final shareConfig = ReadBookConfig.shareConfig;
+        final headerMode = ReadTipConfig.headerMode;
+        final showHeader = headerMode == 1
+            ? true
+            : headerMode == 2
+            ? false
+            : hideStatusBar;
+        final footerMode = ReadTipConfig.footerMode;
+        final showFooter = footerMode != 1;
+        final headerHeight = showHeader
+            ? (shareConfig?.headerPaddingTop ?? 0) +
+                  20.0 +
+                  0.5 +
+                  (shareConfig?.headerPaddingBottom ?? 0)
+            : 0.0;
+        final footerHeight = showFooter
+            ? (shareConfig?.footerPaddingTop ?? 6) +
+                  20.0 +
+                  0.5 +
+                  (shareConfig?.footerPaddingBottom ?? 6)
+            : 0.0;
+        final contentHeight =
+            (constraints.maxHeight -
+                    statusBarHeight -
+                    navBarHeight -
+                    headerHeight -
+                    footerHeight)
+                .toInt();
+        // 必须先初始化 ChapterProvider，否则章节内容无法排版
+        ChapterProvider.upViewSize(
+          width,
+          contentHeight > 0 ? contentHeight : constraints.maxHeight.toInt(),
+        );
+        _ensurePageFactory();
 
-    // 设置九宫格区域
-    _setRect9x(size.width, size.height);
+        final readState = ref.watch(readBookProvider);
+        if (!readState.isInitFinish) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (readState.msg != null && readState.msg!.isNotEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(readState.msg!, textAlign: TextAlign.center),
+            ),
+          );
+        }
 
-    return Stack(
-      children: [
-        // 下一页（底层）- 对应原项目 Line 32
-        Positioned.fill(child: nextPageWidget),
+        // 设置九宫格区域
+        _setRect9x(constraints.maxWidth, constraints.maxHeight);
 
-        // 当前页（中层）- 对应原项目 Line 33
-        Positioned.fill(child: curPageWidget),
+        return Stack(
+          children: [
+            // 下一页（底层）- 对应原项目 Line 32
+            Positioned.fill(child: nextPageWidget),
 
-        // 上一页（顶层，初始隐藏）- 对应原项目 Line 34
-        Positioned.fill(child: Offstage(offstage: true, child: prevPageWidget)),
+            // 当前页（中层）- 对应原项目 Line 33
+            Positioned.fill(child: curPageWidget),
 
-        // 手势检测层
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTapUp: (details) {
-              widget.callBack.screenOffTimerStart();
+            // 上一页（顶层，初始隐藏）- 对应原项目 Line 34
+            Positioned.fill(
+              child: Offstage(offstage: true, child: prevPageWidget),
+            ),
 
-              if (!pressDown) return;
-              pressDown = false;
+            // 手势检测层
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onPanStart: (details) {
+                  widget.callBack.screenOffTimerStart();
 
-              // 处理单击（对应原项目 Line 391-430）
-              _onSingleTapUp();
+                  if (isTextSelected) {
+                    curPage?.cancelSelect();
+                    isTextSelected = false;
+                    pressOnTextSelected = true;
+                  } else {
+                    pressOnTextSelected = false;
+                  }
 
-              // 重置文本选择状态（对应原项目 Line 393）
-              if (isTextSelected) {
-                pressOnTextSelected = false;
-              }
-            },
-            onPanStart: (details) {
-              widget.callBack.screenOffTimerStart();
+                  longPressed = false;
+                  pressDown = true;
+                  isMove = false;
 
-              pressDown = true;
-              isMove = false;
+                  setStartPoint(
+                    details.localPosition.dx,
+                    details.localPosition.dy,
+                  );
 
-              setStartPoint(details.localPosition.dx, details.localPosition.dy);
+                  // 启动长按计时器（替代 onLongPress，避免手势冲突）
+                  _longPressTimer?.cancel();
+                  _longPressTimer = Timer(
+                    const Duration(milliseconds: _longPressTimeout),
+                    () {
+                      if (pressDown && !isMove) {
+                        longPressed = true;
+                        _onLongPress();
+                      }
+                    },
+                  );
 
-              // 调用 delegate.onDown（对应原项目 Line 207）
-              _pageDelegate?.onDown();
+                  // 调用 delegate.onDown（对应原项目 Line 207）
+                  _pageDelegate?.onDown();
 
-              // 调用 delegate.onTouch 处理按下事件（对应原项目 Line 206）
-              _pageDelegate?.onTouch({'action': 'down'});
-            },
-            onPanUpdate: (details) {
-              if (!pressDown) return;
+                  // 调用 delegate.onTouch 处理按下事件（对应原项目 Line 206）
+                  _pageDelegate?.onTouch({'action': 'down'});
+                },
+                onPanUpdate: (details) {
+                  if (!pressDown) return;
 
-              final absX = (startX - details.localPosition.dx).abs();
-              final absY = (startY - details.localPosition.dy).abs();
+                  final absX = (startX - details.localPosition.dx).abs();
+                  final absY = (startY - details.localPosition.dy).abs();
 
-              if (!isMove) {
-                isMove = absX > slopSquare || absY > slopSquare;
-              }
+                  if (!isMove) {
+                    isMove = absX > slopSquare || absY > slopSquare;
+                  }
 
-              if (isMove) {
-                // 处理滑动（对应原项目 Line 218-225）
-                longPressed = false;
+                  if (isMove) {
+                    // 处理滑动（对应原项目 Line 218-225）
+                    longPressed = false;
+                    // 检测到移动，取消长按计时器
+                    _longPressTimer?.cancel();
 
-                // 设置触摸点并触发重绘（对应原项目 Line 108）
-                setTouchPoint(
-                  details.localPosition.dx,
-                  details.localPosition.dy,
-                );
+                    // 设置触摸点并触发重绘（对应原项目 Line 108）
+                    setTouchPoint(
+                      details.localPosition.dx,
+                      details.localPosition.dy,
+                    );
 
-                // 调用 delegate.onTouch 处理滑动事件（对应原项目 ReadView.kt Line 224）
-                _pageDelegate?.onTouch({
-                  'action': 'move',
-                  'x': details.localPosition.dx,
-                  'y': details.localPosition.dy,
-                });
-              }
-            },
-            onLongPress: () {
-              longPressed = true;
-              _onLongPress();
-            },
-            onPanEnd: (details) {
-              widget.callBack.screenOffTimerStart();
+                    // 调用 delegate.onTouch 处理滑动事件（对应原项目 ReadView.kt Line 224）
+                    _pageDelegate?.onTouch({
+                      'action': 'move',
+                      'x': details.localPosition.dx,
+                      'y': details.localPosition.dy,
+                    });
+                  }
+                },
+                onPanEnd: (details) {
+                  widget.callBack.screenOffTimerStart();
 
-              if (!pressDown) return;
-              pressDown = false;
+                  // 取消长按计时器
+                  _longPressTimer?.cancel();
 
-              // 如果已经移动过，调用 delegate.onTouch 处理抬起事件（对应原项目 Line 244-246）
-              if (_pageDelegate != null && _pageDelegate!.isMoved) {
-                _pageDelegate!.onTouch({'action': 'up'});
-              }
+                  if (!pressDown) return;
+                  pressDown = false;
 
-              // 重置文本选择状态（对应原项目 Line 247）
-              if (isTextSelected) {
-                pressOnTextSelected = false;
-              }
-            },
-          ),
-        ),
-      ],
+                  // 单击检测：没有移动、没有长按、没有按在文本选择区域上
+                  if (!isMove && !longPressed && !pressOnTextSelected) {
+                    // 检查页面内容是否处理了点击（图片、按钮等）
+                    if (!(curPage?.onClick(startX, startY) ?? false)) {
+                      _onSingleTapUp();
+                    }
+                    return;
+                  }
+
+                  // 文本选择结束
+                  if (isTextSelected) {
+                    pressOnTextSelected = false;
+                    // 选择完成后显示文本操作菜单
+                    widget.callBack.showTextActionMenu();
+                  } else if (_pageDelegate != null && _pageDelegate!.isMoved) {
+                    // 如果已经移动过，调用 delegate.onTouch 处理抬起事件（对应原项目 Line 244-246）
+                    _pageDelegate!.onTouch({'action': 'up'});
+                  }
+                },
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
