@@ -7,9 +7,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
-import '../../../../models/local_book/epub_file.dart'; // EpubFile
-import '../../../../models/local_book/local_book.dart'; // LocalBookUtils
-import '../../../main/bookshelf/bookshelf_view_model.dart'; // BookshelfViewModel
+import 'package:legado_flutter/models/local_book/epub_file.dart'; // EpubFile
+import 'package:legado_flutter/models/local_book/local_book.dart'; // LocalBookUtils
+import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart'; // BookshelfViewModel
 import 'package:legado_flutter/constants/constants.dart';
 
 /// 本地书籍导入界面 - 使用系统原生文件选择器

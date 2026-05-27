@@ -9,15 +9,15 @@ import 'dart:io'; // File
 import 'package:async/async.dart'; // CancelableOperation
 import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
 import 'package:semaphore/semaphore.dart'; // LocalSemaphore
-import '../../../data/app_database.dart';
-import '../../../data/entities/book.dart';
-import '../../../data/entities/book_source.dart'; // BookSource
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legado_flutter/data/entities/book_source.dart'; // BookSource
 // BookSourcePart
-import '../../../models/web_book/web_book.dart'; // WebBook.preciseSearchAwait, WebBook.getBookInfoAwait, WebBook.getChapterListAwait
-import '../../../helpers/config/app_config.dart'; // AppConfig.threadCount
-import '../../../helpers/http/http_helper.dart'; // HttpHelper
-import '../../../utils/network_utils.dart'; // NetworkUtils.getBaseUrl
-import '../../../constants/event_bus.dart'; // EventBus
+import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook.preciseSearchAwait, WebBook.getBookInfoAwait, WebBook.getChapterListAwait
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig.threadCount
+import 'package:legado_flutter/helpers/http/http_helper.dart'; // HttpHelper
+import 'package:legado_flutter/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
+import 'package:legado_flutter/constants/event_bus.dart'; // EventBus
 
 /// 书架状态
 class BookshelfState {

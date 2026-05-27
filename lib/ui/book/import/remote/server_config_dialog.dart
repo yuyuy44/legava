@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../data/entities/server.dart';
+import 'package:legado_flutter/data/entities/server.dart';
 import 'server_config_view_model.dart';
 
 /// 服务器配置对话框 - 对应原 Android 项目的 ServerConfigDialog

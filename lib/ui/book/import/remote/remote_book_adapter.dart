@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../../../models/remote/remote_book.dart';
+import 'package:legado_flutter/models/remote/remote_book.dart';
 
 /// 远程书籍列表项 - 对应原 Android 项目的 RemoteBookAdapter
 class RemoteBookAdapter extends StatelessWidget {

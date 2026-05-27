@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/legacy.dart';
-import '../../../../data/app_database.dart';
-import '../../../../data/entities/server.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/server.dart';
 
 /// 服务器配置状态
 class ServerConfigState {
