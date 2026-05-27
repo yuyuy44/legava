@@ -93,6 +93,9 @@ class ReadBookState {
   /// 用于通过 API 更新当前正在阅读的书籍的进度
   final BookProgress? webBookProgress;
 
+  /// 当前书源（对应原项目 ReadBook.bookSource）
+  final BookSource? bookSource;
+
   const ReadBookState({
     this.book,
     this.durChapterIndex = 0,
@@ -110,6 +113,7 @@ class ReadBookState {
     this.msg,
     this.isInitFinish = false,
     this.webBookProgress,
+    this.bookSource,
   });
 
   /// 内容是否加载完成（对应原项目 ReadBook.contentLoadFinish）
@@ -133,6 +137,7 @@ class ReadBookState {
     String? msg,
     bool? isInitFinish,
     BookProgress? webBookProgress,
+    BookSource? bookSource,
     bool clearTextChapters = false,
     bool clearMsg = false,
   }) {
@@ -159,6 +164,7 @@ class ReadBookState {
       msg: clearMsg ? null : (msg ?? this.msg),
       isInitFinish: isInitFinish ?? this.isInitFinish,
       webBookProgress: webBookProgress ?? this.webBookProgress,
+      bookSource: bookSource ?? this.bookSource,
     );
   }
 
@@ -1143,12 +1149,26 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     _inBookshelf = inBookshelf;
     _lastBookProgress = null;
 
+    // 加载书源（对应原项目 ReadBook.bookSource）
+    BookSource? bookSource;
+    if (!book.isLocal) {
+      bookSource = await _getBookSource(book);
+    }
+
     final isSameBook = state.book?.bookUrl == book.bookUrl;
     if (isSameBook) {
-      state = state.copyWith(book: book, isInitFinish: false, clearMsg: true);
+      state = state.copyWith(
+        book: book,
+        bookSource: bookSource,
+        isInitFinish: false,
+        clearMsg: true,
+      );
       await loadChapterList(book.bookUrl);
     } else {
       await resetData(book);
+      if (bookSource != null) {
+        state = state.copyWith(bookSource: bookSource);
+      }
     }
 
     if (!chapterChanged) {

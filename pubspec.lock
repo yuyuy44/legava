@@ -859,6 +859,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "0.4.3"
+  flutter_open_chinese_convert:
+    dependency: "direct main"
+    description:
+      name: flutter_open_chinese_convert
+      sha256: c2624f0e612d72b73df7336e1e75f20d2c54d19ce0b47a5b7f4f15c7b319f2a9
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "0.9.0"
   flutter_plugin_android_lifecycle:
     dependency: transitive
     description:
@@ -1365,14 +1373,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "1.0.5"
-  native_assets_cli:
-    dependency: transitive
-    description:
-      name: native_assets_cli
-      sha256: db902509468ec2a6c6d11fa9ce02805ede280e8dbfb5f0014ef3de8483cadfce
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "0.8.0"
   native_toolchain_c:
     dependency: transitive
     description:
@@ -1477,14 +1477,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "0.0.3"
-  opencc:
-    dependency: "direct main"
-    description:
-      name: opencc
-      sha256: "7c3212eb21febcdfdc43c995be4e02f4054e18c74a91729ae491da305112c596"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.1.0"
   package_config:
     dependency: transitive
     description:

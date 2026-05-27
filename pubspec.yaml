@@ -108,7 +108,7 @@ dependencies:
   flutter_markdown_plus: ^1.0.7        # Markdown渲染（更新日志，替代 flutter_markdown）
   
   # ==================== 简繁转换 ====================
-  opencc: ^1.1.0                     # OpenCC 简繁转换引擎
+  flutter_open_chinese_convert: ^0.9.0  # OpenCC 简繁转换（原生平台插件）
   
   # ==================== 网络和电池监听 ====================
   connectivity_plus: ^7.1.1            # 网络连接状态监听

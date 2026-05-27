@@ -1,226 +1,561 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // Clipboard
-import 'package:share_plus/share_plus.dart'; // Share
-import 'package:url_launcher/url_launcher.dart'; // launchUrl
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../../constants/prefer_key.dart';
+import '../../../helpers/config/app_config.dart';
 
 /// 文本操作菜单 - 对应原 Android 项目的 TextActionMenu.kt
 ///
-/// 提供文本选择后的操作菜单，包括：复制、书签、笔记、分享、浏览器搜索等功能
-class TextActionMenu extends StatefulWidget {
-  final String selectedText;
-  final VoidCallback? onCopy;
-  final VoidCallback? onBookmark;
-  final VoidCallback? onNote;
-  final VoidCallback? onShare;
-  final VoidCallback? onReplace;
-  final VoidCallback? onReadAloud;
-  final VoidCallback? onDict;
-  final VoidCallback? onSearchContent;
+/// 提供文本选择后的操作菜单，包括：复制、书签、朗读、字典、替换、
+/// 全文搜索、浏览器搜索、分享等功能。
+/// 支持展开/折叠切换，以及根据选区位置智能定位弹出窗口。
+class TextActionMenu {
+  OverlayEntry? _overlayEntry;
+  bool _isShowing = false;
 
-  const TextActionMenu({
-    super.key,
+  /// 选中的文本
+  final String selectedText;
+
+  /// 回调接口 - 对应原项目 CallBack
+  final TextActionMenuCallback callback;
+
+  /// 是否展开文本菜单 - 对应原项目 expandTextMenu
+  bool get _expandTextMenu =>
+      AppConfig.instance.prefs.getBool(PreferKey.expandTextMenu) ?? false;
+
+  TextActionMenu({
     required this.selectedText,
-    this.onCopy,
-    this.onBookmark,
-    this.onNote,
-    this.onShare,
-    this.onReplace,
-    this.onReadAloud,
-    this.onDict,
-    this.onSearchContent,
+    required this.callback,
   });
 
-  @override
-  State<TextActionMenu> createState() => _TextActionMenuState();
-}
+  bool get isShowing => _isShowing;
 
-class _TextActionMenuState extends State<TextActionMenu> {
-  bool _showMore = false; // 是否显示更多菜单
+  /// 显示文本操作菜单 - 对应原项目 show()
+  ///
+  /// [overlayState] Overlay状态
+  /// [selectionRect] 选区在屏幕上的位置
+  /// [viewportHeight] 视口高度（对应原项目 windowHeight）
+  void show(
+    OverlayState overlayState,
+    Rect selectionRect, {
+    double viewportHeight = 0,
+  }) {
+    dismiss();
+    _isShowing = true;
 
-  /// 复制文本到剪贴板（对应原项目 Line 215）
-  Future<void> _copyToClipboard() async {
-    await Clipboard.setData(ClipboardData(text: widget.selectedText));
+    _overlayEntry = OverlayEntry(
+      builder: (context) => _TextActionMenuWidget(
+        selectedText: selectedText,
+        expandTextMenu: _expandTextMenu,
+        selectionRect: selectionRect,
+        viewportHeight: viewportHeight,
+        onAction: _handleAction,
+        onDismiss: dismiss,
+      ),
+    );
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('已复制到剪贴板'),
-          duration: Duration(seconds: 1),
-        ),
-      );
+    overlayState.insert(_overlayEntry!);
+  }
+
+  /// 关闭菜单 - 对应原项目 dismiss()
+  void dismiss() {
+    if (_overlayEntry != null) {
+      _overlayEntry!.remove();
+      _overlayEntry = null;
     }
-
-    widget.onCopy?.call();
+    _isShowing = false;
   }
 
-  /// 分享文本（对应原项目 Line 216）
-  Future<void> _shareText() async {
-    await SharePlus.instance.share(ShareParams(text: widget.selectedText));
-    widget.onShare?.call();
+  /// 更新菜单 - 对应原项目 upMenu()
+  void upMenu(OverlayState overlayState, Rect selectionRect,
+      {double viewportHeight = 0}) {
+    if (_isShowing) {
+      dismiss();
+      show(overlayState, selectionRect, viewportHeight: viewportHeight);
+    }
   }
 
-  /// 在浏览器中搜索（对应原项目 Line 217-233）
+  /// 处理菜单项点击 - 对应原项目 onMenuItemSelected + CallBack.onMenuItemSelected
+  void _handleAction(TextAction action) {
+    // 先让外部处理，如果外部返回 true 则不再内部处理
+    final handled = callback.onMenuItemSelected(action);
+    if (!handled) {
+      _onMenuItemSelected(action);
+    }
+    callback.onMenuActionFinally();
+  }
+
+  /// 内部处理菜单项 - 对应原项目 onMenuItemSelected()
+  void _onMenuItemSelected(TextAction action) {
+    switch (action) {
+      case TextAction.copy:
+        Clipboard.setData(ClipboardData(text: selectedText));
+        break;
+      case TextAction.share:
+        SharePlus.instance.share(ShareParams(text: selectedText));
+        break;
+      case TextAction.browser:
+        _openInBrowser();
+        break;
+      // 其他操作由外部 callback 处理
+      default:
+        break;
+    }
+  }
+
+  /// 在浏览器中搜索 - 对应原项目 menu_browser
   Future<void> _openInBrowser() async {
-    final text = widget.selectedText.trim();
-
+    final text = selectedText.trim();
     try {
       Uri url;
-
-      // 检查是否为 URL
-      if (_isAbsoluteUrl(text)) {
+      if (_isAbsUrl(text)) {
         url = Uri.parse(text);
       } else {
-        // 使用搜索引擎搜索
         url = Uri.parse(
           'https://www.google.com/search?q=${Uri.encodeComponent(text)}',
         );
       }
-
       if (await canLaunchUrl(url)) {
         await launchUrl(url, mode: LaunchMode.externalApplication);
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('无法打开链接: $text')));
-        }
       }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('打开浏览器失败: $e')));
-      }
+    } catch (_) {
+      // 对应原项目 toastOnUi
     }
   }
 
-  /// 检查是否为绝对 URL（对应原项目 isAbsUrl）
-  bool _isAbsoluteUrl(String text) {
+  /// 检查是否为绝对 URL - 对应原项目 isAbsUrl
+  bool _isAbsUrl(String text) {
     final urlPattern = RegExp(
       r'^(https?|ftp)://[^\s/$.?#].[^\s]*$',
       caseSensitive: false,
     );
     return urlPattern.hasMatch(text);
   }
+}
 
-  /// 替换文本（对应原项目 menu_replace）
-  void _replaceText() {
-    widget.onReplace?.call();
+/// 菜单操作枚举 - 对应原项目菜单项 ID
+enum TextAction {
+  /// 替换 - menu_replace
+  replace,
+
+  /// 复制 - menu_copy
+  copy,
+
+  /// 书签 - menu_bookmark
+  bookmark,
+
+  /// 朗读 - menu_aloud
+  aloud,
+
+  /// 字典 - menu_dict
+  dict,
+
+  /// 全文搜索 - menu_search_content
+  searchContent,
+
+  /// 浏览器搜索 - menu_browser
+  browser,
+
+  /// 分享 - menu_share_str
+  share,
+}
+
+/// 回调接口 - 对应原项目 TextActionMenu.CallBack
+abstract class TextActionMenuCallback {
+  /// 当前选中的文本
+  String get selectedText;
+
+  /// 菜单项被选中回调，返回 true 表示已处理，不再内部处理
+  /// 对应原项目 CallBack.onMenuItemSelected
+  bool onMenuItemSelected(TextAction action);
+
+  /// 菜单操作结束回调 - 对应原项目 CallBack.onMenuActionFinally
+  void onMenuActionFinally();
+}
+
+/// 菜单项数据
+class _MenuItemData {
+  final TextAction action;
+  final String label;
+  final IconData icon;
+
+  const _MenuItemData({
+    required this.action,
+    required this.label,
+    required this.icon,
+  });
+}
+
+/// 所有菜单项 - 对应原项目 content_select_action.xml 中的菜单项顺序
+const _allMenuItems = [
+  _MenuItemData(action: TextAction.replace, label: '替换', icon: Icons.find_replace),
+  _MenuItemData(action: TextAction.copy, label: '复制', icon: Icons.copy),
+  _MenuItemData(action: TextAction.bookmark, label: '书签', icon: Icons.bookmark_add),
+  _MenuItemData(action: TextAction.aloud, label: '朗读', icon: Icons.volume_up),
+  _MenuItemData(action: TextAction.dict, label: '字典', icon: Icons.menu_book),
+  _MenuItemData(action: TextAction.searchContent, label: '全文搜索', icon: Icons.search),
+  _MenuItemData(action: TextAction.browser, label: '浏览器', icon: Icons.language),
+  _MenuItemData(action: TextAction.share, label: '分享', icon: Icons.share),
+];
+
+/// 可见菜单项（前5项） - 对应原项目 visibleMenuItems
+const _visibleMenuItems = [
+  _MenuItemData(action: TextAction.replace, label: '替换', icon: Icons.find_replace),
+  _MenuItemData(action: TextAction.copy, label: '复制', icon: Icons.copy),
+  _MenuItemData(action: TextAction.bookmark, label: '书签', icon: Icons.bookmark_add),
+  _MenuItemData(action: TextAction.aloud, label: '朗读', icon: Icons.volume_up),
+  _MenuItemData(action: TextAction.dict, label: '字典', icon: Icons.menu_book),
+];
+
+/// 更多菜单项（第6项起） - 对应原项目 moreMenuItems
+const _moreMenuItems = [
+  _MenuItemData(action: TextAction.searchContent, label: '全文搜索', icon: Icons.search),
+  _MenuItemData(action: TextAction.browser, label: '浏览器', icon: Icons.language),
+  _MenuItemData(action: TextAction.share, label: '分享', icon: Icons.share),
+];
+
+/// 文本操作菜单 Widget - 对应原项目 popup_action_menu.xml 布局
+class _TextActionMenuWidget extends StatefulWidget {
+  final String selectedText;
+  final bool expandTextMenu;
+  final Rect selectionRect;
+  final double viewportHeight;
+  final ValueChanged<TextAction> onAction;
+  final VoidCallback onDismiss;
+
+  const _TextActionMenuWidget({
+    required this.selectedText,
+    required this.expandTextMenu,
+    required this.selectionRect,
+    required this.viewportHeight,
+    required this.onAction,
+    required this.onDismiss,
+  });
+
+  @override
+  State<_TextActionMenuWidget> createState() => _TextActionMenuWidgetState();
+}
+
+class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
+  /// 是否显示更多菜单 - 对应原项目 recyclerViewMore.isVisible
+  bool _showMore = false;
+
+  /// 朗读模式 - 对应原项目 AppConfig.contentSelectSpeakMod
+  /// 0: 朗读选择内容, 1: 从选择的地方开始一直朗读
+  int _contentSelectSpeakMod = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _contentSelectSpeakMod =
+        AppConfig.instance.prefs.getInt(PreferKey.contentSelectSpeakMod) ?? 0;
   }
 
-  /// 添加书签（对应原项目 menu_bookmark）
-  void _addBookmark() {
-    widget.onBookmark?.call();
+  /// 计算弹出菜单位置 - 对应原项目 show() 中的定位逻辑
+  _MenuPosition _calculateMenuPosition(BoxConstraints constraints) {
+    final selectionRect = widget.selectionRect;
+    final expandTextMenu = widget.expandTextMenu;
+
+    // 估算菜单高度
+    // 非展开模式: 一行菜单约 48px + padding
+    // 展开模式: 两行菜单约 96px + padding
+    final double menuHeight = expandTextMenu ? 100.0 : 52.0;
+    final double menuWidth = expandTextMenu ? 360.0 : 280.0;
+
+    double left;
+    double top;
+
+    if (expandTextMenu) {
+      // 展开模式 - 对应原项目 expandTextMenu == true 的逻辑
+      if (selectionRect.top > 500) {
+        // 选区上方有足够空间，显示在选区上方
+        left = selectionRect.left;
+        top = (widget.viewportHeight > 0
+                ? widget.viewportHeight
+                : constraints.maxHeight) -
+            selectionRect.top;
+        // 转换为从顶部计算的坐标
+        top = selectionRect.top - menuHeight;
+      } else if (selectionRect.bottom - selectionRect.top > 500) {
+        // 选区高度足够，显示在选区顶部下方
+        left = selectionRect.left;
+        top = selectionRect.top;
+      } else {
+        // 显示在选区底部下方
+        left = selectionRect.right;
+        top = selectionRect.bottom;
+      }
+    } else {
+      // 折叠模式 - 对应原项目 expandTextMenu == false 的逻辑
+      if (selectionRect.bottom > 500) {
+        // 选区下方有足够空间，显示在选区上方
+        left = selectionRect.left;
+        top = selectionRect.top - menuHeight;
+      } else if (selectionRect.bottom - selectionRect.top > 500) {
+        left = selectionRect.left;
+        top = selectionRect.top;
+      } else {
+        left = selectionRect.right;
+        top = selectionRect.bottom;
+      }
+    }
+
+    // 确保菜单不超出屏幕边界
+    final screenWidth = constraints.maxWidth;
+    final screenHeight = constraints.maxHeight;
+
+    if (left + menuWidth > screenWidth) {
+      left = screenWidth - menuWidth - 8;
+    }
+    if (left < 8) {
+      left = 8;
+    }
+    if (top + menuHeight > screenHeight) {
+      top = screenHeight - menuHeight - 8;
+    }
+    if (top < 8) {
+      top = 8;
+    }
+
+    return _MenuPosition(left: left, top: top);
   }
 
-  /// 朗读选中文本（对应原项目 menu_aloud）
-  void _readAloud() {
-    widget.onReadAloud?.call();
+  /// 处理菜单项点击 - 对应原项目 Adapter.registerListener
+  void _onItemTap(TextAction action) {
+    widget.onAction(action);
   }
 
-  /// 查词典（对应原项目 menu_dict）
-  void _openDict() {
-    widget.onDict?.call();
+  /// 处理朗读按钮长按 - 对应原项目长按朗读按钮切换模式
+  void _onAloudLongPress() {
+    setState(() {
+      if (_contentSelectSpeakMod == 0) {
+        _contentSelectSpeakMod = 1;
+        AppConfig.instance.prefs
+            .setInt(PreferKey.contentSelectSpeakMod, 1);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('切换为从选择的地方开始一直朗读'),
+            duration: Duration(seconds: 1),
+          ),
+        );
+      } else {
+        _contentSelectSpeakMod = 0;
+        AppConfig.instance.prefs
+            .setInt(PreferKey.contentSelectSpeakMod, 0);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('切换为朗读选择内容'),
+            duration: Duration(seconds: 1),
+          ),
+        );
+      }
+    });
   }
 
-  /// 搜索内容（对应原项目 menu_search_content）
-  void _searchContent() {
-    widget.onSearchContent?.call();
-  }
-
-  /// 添加笔记（对应原项目 menu_note）
-  void _addNote() {
-    widget.onNote?.call();
+  /// 切换更多菜单 - 对应原项目 ivMenuMore.setOnClickListener
+  void _toggleMore() {
+    setState(() {
+      _showMore = !_showMore;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 4,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 主菜单
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.copy),
-                onPressed: _copyToClipboard,
-                tooltip: '复制',
-              ),
-              IconButton(
-                icon: const Icon(Icons.bookmark_add),
-                onPressed: _addBookmark,
-                tooltip: '添加书签',
-              ),
-              IconButton(
-                icon: const Icon(Icons.volume_up),
-                onPressed: _readAloud,
-                tooltip: '朗读',
-              ),
-              IconButton(
-                icon: const Icon(Icons.menu_book),
-                onPressed: _openDict,
-                tooltip: '词典',
-              ),
-              // 更多按钮
-              IconButton(
-                icon: Icon(_showMore ? Icons.arrow_back : Icons.more_vert),
-                onPressed: () {
-                  setState(() {
-                    _showMore = !_showMore;
-                  });
-                },
-                tooltip: _showMore ? '返回' : '更多',
-              ),
-            ],
-          ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final position = _calculateMenuPosition(constraints);
 
-          // 更多菜单
-          if (_showMore)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.find_replace),
-                  onPressed: _replaceText,
-                  tooltip: '替换',
-                ),
-                IconButton(
-                  icon: const Icon(Icons.search),
-                  onPressed: _searchContent,
-                  tooltip: '搜索内容',
-                ),
-                IconButton(
-                  icon: const Icon(Icons.language),
-                  onPressed: _openInBrowser,
-                  tooltip: '浏览器',
-                ),
-                IconButton(
-                  icon: const Icon(Icons.share),
-                  onPressed: _shareText,
-                  tooltip: '分享',
-                ),
-                IconButton(
-                  icon: const Icon(Icons.note_add),
-                  onPressed: _addNote,
-                  tooltip: '添加笔记',
-                ),
-              ],
+        return Stack(
+          children: [
+            // 点击空白区域关闭菜单
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: widget.onDismiss,
+                behavior: HitTestBehavior.opaque,
+                child: const SizedBox.expand(),
+              ),
             ),
-        ],
+
+            // 菜单弹出层
+            Positioned(
+              left: position.left,
+              top: position.top,
+              child: _buildMenu(context),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// 构建菜单 - 对应原项目 popup_action_menu.xml
+  Widget _buildMenu(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Material(
+      elevation: 8,
+      borderRadius: BorderRadius.circular(8),
+      color: colorScheme.surface,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+          ),
+        ),
+        child: widget.expandTextMenu
+            ? _buildExpandedMenu(context)
+            : _buildCollapsedMenu(context),
       ),
     );
   }
+
+  /// 构建展开模式菜单 - 对应原项目 expandTextMenu == true
+  /// 所有菜单项在一行中显示（使用 Wrap 自动换行）
+  Widget _buildExpandedMenu(BuildContext context) {
+    return Wrap(
+      spacing: 0,
+      runSpacing: 0,
+      children: _allMenuItems.map((item) {
+        return _buildMenuItem(
+          context: context,
+          item: item,
+          isAloud: item.action == TextAction.aloud,
+        );
+      }).toList(),
+    );
+  }
+
+  /// 构建折叠模式菜单 - 对应原项目 expandTextMenu == false
+  /// 显示前5项 + 更多按钮，点击更多显示剩余项
+  Widget _buildCollapsedMenu(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 主菜单行 - 对应原项目 recyclerView
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ..._visibleMenuItems.map((item) {
+              return _buildMenuItem(
+                context: context,
+                item: item,
+                isAloud: item.action == TextAction.aloud,
+              );
+            }),
+            // 更多按钮 - 对应原项目 ivMenuMore
+            _buildMoreButton(context),
+          ],
+        ),
+
+        // 更多菜单 - 对应原项目 recyclerViewMore
+        if (_showMore)
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: _moreMenuItems.map((item) {
+              return _buildMenuItem(
+                context: context,
+                item: item,
+                isAloud: item.action == TextAction.aloud,
+                isVertical: true,
+              );
+            }).toList(),
+          ),
+      ],
+    );
+  }
+
+  /// 构建单个菜单项 - 对应原项目 item_text.xml
+  Widget _buildMenuItem({
+    required BuildContext context,
+    required _MenuItemData item,
+    bool isAloud = false,
+    bool isVertical = false,
+  }) {
+    final theme = Theme.of(context);
+    final textStyle = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurface,
+    );
+
+    Widget child = InkWell(
+      onTap: () => _onItemTap(item.action),
+      onLongPress: isAloud ? _onAloudLongPress : null,
+      borderRadius: BorderRadius.circular(4),
+      child: isVertical
+          ? Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(item.icon, size: 18, color: theme.colorScheme.onSurface),
+                  const SizedBox(width: 8),
+                  Text(item.label, style: textStyle),
+                ],
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(item.icon, size: 20, color: theme.colorScheme.onSurface),
+                  const SizedBox(height: 2),
+                  Text(
+                    item.label,
+                    style: textStyle?.copyWith(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+    );
+
+    return child;
+  }
+
+  /// 构建更多按钮 - 对应原项目 ivMenuMore
+  Widget _buildMoreButton(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: _toggleMore,
+      borderRadius: BorderRadius.circular(4),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              _showMore ? Icons.arrow_back : Icons.more_vert,
+              size: 20,
+              color: theme.colorScheme.onSurface,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              _showMore ? '返回' : '更多',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurface,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 菜单位置
+class _MenuPosition {
+  final double left;
+  final double top;
+
+  const _MenuPosition({required this.left, required this.top});
 }

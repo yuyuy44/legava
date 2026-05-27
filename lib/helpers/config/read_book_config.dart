@@ -1144,6 +1144,48 @@ class Config {
     }
   }
 
+  /// 获取当前文字颜色（对应原项目 Config.curTextColor Line 624-633）
+  int curTextColor() {
+    if (AppConfig.instance.isEInkMode) {
+      return _parseColor(textColorEInk);
+    } else if (AppConfig.instance.isNightTheme) {
+      return _parseColor(textColorNight);
+    } else {
+      return _parseColor(textColor);
+    }
+  }
+
+  /// 获取当前翻页动画类型（对应原项目 Config.curPageAnim Line 658-666）
+  int curPageAnim() {
+    if (AppConfig.instance.isEInkMode) {
+      return pageAnimEInk;
+    } else {
+      return pageAnim;
+    }
+  }
+
+  /// 设置当前翻页动画类型（对应原项目 Config.setCurPageAnim Line 651-656）
+  void setCurPageAnim(int anim) {
+    if (AppConfig.instance.isEInkMode) {
+      pageAnimEInk = anim;
+    } else {
+      pageAnim = anim;
+    }
+  }
+
+  /// 解析颜色字符串为 int 值
+  static int _parseColor(String colorStr) {
+    try {
+      final hex = colorStr.startsWith('#') ? colorStr.substring(1) : colorStr;
+      if (hex.length == 6) {
+        return 0xFF000000 | int.parse(hex, radix: 16);
+      }
+      return int.parse(hex, radix: 16);
+    } catch (e) {
+      return 0xFF000000;
+    }
+  }
+
   @override
   String toString() {
     return 'Config{name: $name, textSize: $textSize, textColor: $textColor}';

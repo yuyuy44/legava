@@ -24,6 +24,7 @@ import '../models/analyze_rule/analyze_url.dart';
 import '../models/analyze_rule/query_ttf.dart';
 import '../ui/app_router.dart';
 import '../utils/archive_utils.dart';
+import '../utils/chinese_utils.dart';
 import '../utils/encoder_utils.dart';
 import '../utils/file_utils.dart';
 import '../utils/string_extensions.dart';
@@ -419,16 +420,17 @@ mixin JsExtensions {
   }
 
   /// 繁体转简体（对应原项目 t2s L547-549）
-  String t2s(String text) {
-    // 使用 opencc 包进行转换
-    // TODO: 需要集成 opencc 包实现繁简转换
-    return text;
+  /// 使用 ChineseUtils 的完整 OpenCC 转换
+  Future<String> t2s(String text) async {
+    if (text.isEmpty) return text;
+    return ChineseUtils.t2sConvert(text);
   }
 
   /// 简体转繁体（对应原项目 s2t L551-553）
-  String s2t(String text) {
-    // TODO: 需要集成 opencc 包实现简繁转换
-    return text;
+  /// 使用 ChineseUtils 的完整 OpenCC 转换
+  Future<String> s2t(String text) async {
+    if (text.isEmpty) return text;
+    return ChineseUtils.s2tConvert(text);
   }
 
   /// Hex解码为字节数组（对应原项目 hexDecodeToByteArray L495-497）

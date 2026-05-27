@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/data/entities/book.dart';
 import 'entities/page_direction.dart';
+import 'entities/text_page.dart';
 import 'page_view.dart' as legado_page;
 import 'provider/text_page_factory.dart';
 
@@ -52,4 +54,23 @@ abstract class ReadViewStateInterface {
 
   // TickerProvider（用于动画控制，对应原项目 Android 的 Choreographer）
   TickerProvider get vsync;
+
+  // 滚动动画开始（对应原项目 ReadView.onScrollAnimStart Line 694-696）
+  void onScrollAnimStart();
+
+  // 滚动动画结束（对应原项目 ReadView.onScrollAnimStop Line 698-700）
+  void onScrollAnimStop();
+
+  // 动画中止标志（对应原项目 ReadView.isAbortAnim）
+  bool get isAbortAnim;
+  set isAbortAnim(bool value);
+
+  // 默认动画速度（对应原项目 ReadView.defaultAnimationSpeed）
+  int get defaultAnimationSpeed;
+
+  // 获取当前可见页面（对应原项目 ReadView.getCurVisiblePage）
+  TextPage getCurVisiblePage();
+
+  // 当前书籍（对应原项目 ReadBook.book）
+  Book? get book;
 }

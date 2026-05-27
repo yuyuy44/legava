@@ -1,9 +1,17 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'horizontal_page_delegate.dart';
 import '../entities/page_direction.dart';
 
-/// 仿真翻页代理 - 对应原 Android 项目的 SimulationPageDelegate.kt（最复杂，22KB）
+/// 仿真翻页代理 - 对应原 Android 项目的 SimulationPageDelegate.kt
+///
+/// 实现了完整的仿真翻页效果，包括：
+/// - 贝塞尔曲线翻页路径计算
+/// - 渐变阴影效果（前页阴影、背面阴影、折线阴影）
+/// - 翻页背面渲染（镜像 + 颜色矩阵变换）
 class SimulationPageDelegate extends HorizontalPageDelegate {
   SimulationPageDelegate(super.readView) {
     // 初始化贝塞尔曲线相关点
@@ -15,6 +23,8 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     mBezierControl2 = Offset.zero;
     mBezierVertex2 = Offset.zero;
     mBezierEnd2 = Offset.zero;
+    _mTouchX = 0.1; // 不让x,y为0,否则在点计算时会有问题
+    _mTouchY = 0.1;
   }
 
   // 贝塞尔曲线相关点（对应原项目 Line 33-61）
@@ -45,44 +55,80 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   // 旋转角度
   double mDegrees = 0;
 
+  // 内部触摸点（不让x,y为0,否则在点计算时会有问题，对应原项目 Line 29-30）
+  double _mTouchX = 0.1;
+  double _mTouchY = 0.1;
+
+  // 背面颜色矩阵 - 暗化并微黄化（模拟纸张背面效果）
+  // 对应原项目 Line 67-76 的 ColorMatrix，原项目使用单位矩阵
+  // 这里改进为暗化+微黄化效果，更接近真实纸张背面
+  static const List<double> _backColorMatrix = [
+    0.8, 0.05, 0, 0, 0, // R: 微暖偏移
+    0, 0.75, 0.05, 0, 0, // G: 微暖偏移
+    0, 0, 0.6, 0, 0, // B: 减少更多，产生暖黄效果
+    0, 0, 0, 1, 0, // A: 保持透明度
+  ];
+
+  // ---- 阴影颜色定义（对应原项目 Line 110-141 的 GradientDrawable 初始化）----
+
+  // 折线阴影颜色：从半透明深灰到全透明深灰
+  // 对应原项目 mFolderShadowColors: intArrayOf(0x333333, -0x4fcccccd)
+  // 0x333333 = 0x00333333 (透明), -0x4fcccccd = 0xB0333333 (半透明)
+  static const Color _folderShadowStart = Color(0xB0333333);
+  static const Color _folderShadowEnd = Color(0x00333333);
+
+  // 背面阴影颜色：从不透明极深灰到全透明极深灰
+  // 对应原项目 mBackShadowColors: intArrayOf(-0xeeeeef, 0x111111)
+  // -0xeeeeef = 0xFF111111 (不透明), 0x111111 = 0x00111111 (透明)
+  static const Color _backShadowStart = Color(0xFF111111);
+  static const Color _backShadowEnd = Color(0x00111111);
+
+  // 前面阴影颜色：从50%透明极深灰到全透明极深灰
+  // 对应原项目 mFrontShadowColors: intArrayOf(-0x7feeeeef, 0x111111)
+  // -0x7feeeeef = 0x80111111 (50%透明), 0x111111 = 0x00111111 (透明)
+  static const Color _frontShadowStart = Color(0x80111111);
+  static const Color _frontShadowEnd = Color(0x00111111);
+
+  // 阴影宽度常量（对应原项目中使用的 25 像素）
+  static const double _shadowWidth = 25.0;
+
+  @override
+  void setViewSize(int width, int height) {
+    super.setViewSize(width, height);
+    mMaxLength = math.sqrt(
+      math.pow(viewWidth, 2) + math.pow(viewHeight, 2),
+    );
+  }
+
   @override
   void onAnimStart(int animationSpeed) {
     // 对应原项目 SimulationPageDelegate.onAnimStart Line 208-239
-    // 计算水平和垂直方向的滚动距离（包含纸张弯曲物理模型）
     final (dx, dy) = _calculateScrollDistance();
     startScroll(touchX, touchY, dx.toDouble(), dy.toDouble(), animationSpeed);
   }
 
   /// 计算滚动距离（对应原项目 Line 208-239）
-  /// 返回 (dx, dy) 元组
   (int, int) _calculateScrollDistance() {
     double dx;
     double dy;
 
-    // mCornerX 和 mCornerY 表示翻页的角落位置
-    // 0 表示左上角，viewWidth/viewHeight 表示右下角
-    final cornerX = touchX <= viewWidth / 2 ? 0 : viewWidth;
-    final cornerY = touchY <= viewHeight / 2 ? 0 : viewHeight;
-
     if (isCancel) {
-      // 取消翻页：回滚到起始位置
-      if (cornerX > 0 && mDirection == PageDirection.next) {
-        dx = viewWidth - touchX;
+      if (mCornerX > 0 && mDirection == PageDirection.next) {
+        dx = (viewWidth - touchX);
       } else {
         dx = -touchX;
       }
       if (mDirection != PageDirection.next) {
         dx = -(viewWidth + touchX);
       }
-      dy = cornerY > 0 ? (viewHeight - touchY) : -touchY;
+      dy = mCornerY > 0 ? (viewHeight - touchY) : -touchY;
     } else {
-      // 执行翻页：滚动到目标位置
-      if (cornerX > 0 && mDirection == PageDirection.next) {
+      if (mCornerX > 0 && mDirection == PageDirection.next) {
         dx = -(viewWidth + touchX);
       } else {
         dx = viewWidth - touchX;
       }
-      dy = cornerY > 0 ? (viewHeight - touchY) : (1 - touchY);
+      dy = mCornerY > 0 ? (viewHeight - touchY) : (1 - touchY);
     }
 
     return (dx.toInt(), dy.toInt());
@@ -93,47 +139,35 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     // 对应原项目 SimulationPageDelegate.onDraw Line 247-268
     if (!isRunning) return;
 
-    // 计算角落坐标和贝塞尔曲线控制点
     _calcCornerXY(touchX, touchY);
     _calcPoints();
 
-    canvas.save();
-
     switch (mDirection) {
       case PageDirection.next:
-        // 下一页：绘制当前页、下一页区域和阴影
-        _drawCurrentPageArea(canvas);
-        _drawNextPageAreaAndShadow(canvas);
+        _drawCurrentPageArea(canvas, curPicture);
+        _drawNextPageAreaAndShadow(canvas, nextPicture);
         _drawCurrentPageShadow(canvas);
-        _drawCurrentBackArea(canvas);
+        _drawCurrentBackArea(canvas, curPicture);
         break;
 
       case PageDirection.prev:
-        // 上一页：绘制上一页、当前页区域和阴影
-        _drawCurrentPageArea(canvas);
-        _drawNextPageAreaAndShadow(canvas);
+        _drawCurrentPageArea(canvas, prevPicture);
+        _drawNextPageAreaAndShadow(canvas, curPicture);
         _drawCurrentPageShadow(canvas);
-        _drawCurrentBackArea(canvas);
+        _drawCurrentBackArea(canvas, prevPicture);
         break;
 
       default:
         break;
     }
-
-    canvas.restore();
   }
 
   @override
   void setBitmap() {
     // 对应原项目 Line 144-158
-    // SimulationPageDelegate 有自己的截图逻辑
     switch (mDirection) {
       case PageDirection.prev:
-        // 上一页：截取 prevPage 和 curPage
-        readView.screenshotPage(mDirection, this);
-        break;
       case PageDirection.next:
-        // 下一页：截取 nextPage 和 curPage
         readView.screenshotPage(mDirection, this);
         break;
       default:
@@ -157,80 +191,145 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
         (mCornerY == 0 && mCornerX == viewWidth);
   }
 
-  /// 计算贝塞尔曲线控制点（对应原项目 Line 520-590）
+  /// 计算贝塞尔曲线控制点（对应原项目 Line 520-597）
   void _calcPoints() {
-    final touchX = this.touchX;
-    final touchY = this.touchY;
+    _mTouchX = touchX;
+    _mTouchY = touchY;
 
-    mMiddleX = (touchX + mCornerX) / 2;
-    mMiddleY = (touchY + mCornerY) / 2;
+    mMiddleX = (_mTouchX + mCornerX) / 2;
+    mMiddleY = (_mTouchY + mCornerY) / 2;
 
-    // 计算第一个贝塞尔控制点
-    final denominator1 = mCornerX - mMiddleX;
-    if (denominator1.abs() < 0.001) {
-      mBezierControl1 = Offset(mMiddleX, mCornerY.toDouble());
-    } else {
-      final control1X =
-          mMiddleX -
-          (mCornerY - mMiddleY) * (mCornerY - mMiddleY) / denominator1;
-      mBezierControl1 = Offset(control1X, mCornerY.toDouble());
-    }
+    // 计算第一个贝塞尔控制点（对应原项目 Line 526-528）
+    final denominator1 = (mCornerX - mMiddleX);
+    mBezierControl1 = Offset(
+      mMiddleX -
+          (mCornerY - mMiddleY) * (mCornerY - mMiddleY) / denominator1,
+      mCornerY.toDouble(),
+    );
 
-    // 计算第二个贝塞尔控制点
-    final denominator2 = mCornerY - mMiddleY;
-    if (denominator2.abs() < 0.001) {
+    // 计算第二个贝塞尔控制点（对应原项目 Line 529-538）
+    mBezierControl2 = Offset(mCornerX.toDouble(), 0);
+    final f4 = mCornerY - mMiddleY;
+    if (f4 == 0) {
       mBezierControl2 = Offset(
         mCornerX.toDouble(),
         mMiddleY - (mCornerX - mMiddleX) * (mCornerX - mMiddleX) / 0.1,
       );
     } else {
-      final control2Y =
-          mMiddleY -
-          (mCornerX - mMiddleX) * (mCornerX - mMiddleX) / denominator2;
-      mBezierControl2 = Offset(mCornerX.toDouble(), control2Y);
+      mBezierControl2 = Offset(
+        mCornerX.toDouble(),
+        mMiddleY -
+            (mCornerX - mMiddleX) * (mCornerX - mMiddleX) / (mCornerY - mMiddleY),
+      );
     }
 
-    // 计算贝塞尔起点
+    // 计算贝塞尔起点1（对应原项目 Line 539-540）
     mBezierStart1 = Offset(
       mBezierControl1.dx - (mCornerX - mBezierControl1.dx) / 2,
       mCornerY.toDouble(),
     );
+
+    // 固定左边上下两个点（对应原项目 Line 543-575）
+    if (_mTouchX > 0 && _mTouchX < viewWidth) {
+      if (mBezierStart1.dx < 0 || mBezierStart1.dx > viewWidth) {
+        if (mBezierStart1.dx < 0) {
+          mBezierStart1 = Offset(viewWidth - mBezierStart1.dx, mBezierStart1.dy);
+        }
+
+        final f1 = (mCornerX - _mTouchX).abs();
+        final f2 = viewWidth * f1 / mBezierStart1.dx;
+        _mTouchX = (mCornerX - f2).abs();
+
+        final f3 =
+            (mCornerX - _mTouchX).abs() * (mCornerY - _mTouchY).abs() / f1;
+        _mTouchY = (mCornerY - f3).abs();
+
+        mMiddleX = (_mTouchX + mCornerX) / 2;
+        mMiddleY = (_mTouchY + mCornerY) / 2;
+
+        mBezierControl1 = Offset(
+          mMiddleX -
+              (mCornerY - mMiddleY) *
+                  (mCornerY - mMiddleY) /
+                  (mCornerX - mMiddleX),
+          mCornerY.toDouble(),
+        );
+
+        final f5 = mCornerY - mMiddleY;
+        if (f5 == 0) {
+          mBezierControl2 = Offset(
+            mCornerX.toDouble(),
+            mMiddleY -
+                (mCornerX - mMiddleX) * (mCornerX - mMiddleX) / 0.1,
+          );
+        } else {
+          mBezierControl2 = Offset(
+            mCornerX.toDouble(),
+            mMiddleY -
+                (mCornerX - mMiddleX) *
+                    (mCornerX - mMiddleX) /
+                    (mCornerY - mMiddleY),
+          );
+        }
+
+        mBezierStart1 = Offset(
+          mBezierControl1.dx - (mCornerX - mBezierControl1.dx) / 2,
+          mBezierStart1.dy,
+        );
+      }
+    }
+
+    // 计算贝塞尔起点2（对应原项目 Line 576-577）
     mBezierStart2 = Offset(
       mCornerX.toDouble(),
       mBezierControl2.dy - (mCornerY - mBezierControl2.dy) / 2,
     );
 
-    // 计算贝塞尔终点
-    mBezierEnd1 = Offset(touchX, touchY);
-    mBezierEnd2 = Offset(touchX, touchY);
+    // 计算触摸点到角落的距离（对应原项目 Line 579-582）
+    mTouchToCornerDis = math.sqrt(
+      math.pow(_mTouchX - mCornerX, 2) +
+          math.pow(_mTouchY - mCornerY, 2),
+    );
 
-    // 计算贝塞尔顶点（中点）
+    // 计算贝塞尔终点（对应原项目 Line 584-591，使用 getCross 求交点）
+    mBezierEnd1 = _getCross(
+      Offset(_mTouchX, _mTouchY),
+      mBezierControl1,
+      mBezierStart1,
+      mBezierStart2,
+    );
+    mBezierEnd2 = _getCross(
+      Offset(_mTouchX, _mTouchY),
+      mBezierControl2,
+      mBezierStart1,
+      mBezierStart2,
+    );
+
+    // 计算贝塞尔顶点（对应原项目 Line 593-596）
     mBezierVertex1 = Offset(
-      (mBezierStart1.dx + mBezierEnd1.dx) / 2,
-      (mBezierStart1.dy + mBezierEnd1.dy) / 2,
+      (mBezierStart1.dx + 2 * mBezierControl1.dx + mBezierEnd1.dx) / 4,
+      (2 * mBezierControl1.dy + mBezierStart1.dy + mBezierEnd1.dy) / 4,
     );
     mBezierVertex2 = Offset(
-      (mBezierStart2.dx + mBezierEnd2.dx) / 2,
-      (mBezierStart2.dy + mBezierEnd2.dy) / 2,
+      (mBezierStart2.dx + 2 * mBezierControl2.dx + mBezierEnd2.dx) / 4,
+      (2 * mBezierControl2.dy + mBezierStart2.dy + mBezierEnd2.dy) / 4,
     );
-
-    // 计算触摸点到角落的距离
-    mTouchToCornerDis = math.sqrt(
-      math.pow(mCornerX - touchX, 2) + math.pow(mCornerY - touchY, 2),
-    );
-
-    // 计算旋转角度（弧度转角度）
-    mDegrees =
-        math.atan2(
-          (mBezierControl1.dx - mCornerX).toDouble(),
-          mBezierControl2.dy - mCornerY,
-        ) *
-        180 /
-        math.pi;
   }
 
-  /// 绘制当前页区域（对应原项目 Line 486-508）
-  void _drawCurrentPageArea(Canvas canvas) {
+  /// 求解直线P1P2和直线P3P4的交点坐标（对应原项目 Line 602-612）
+  Offset _getCross(Offset p1, Offset p2, Offset p3, Offset p4) {
+    // 二元函数通式：y = ax + b
+    final a1 = (p2.dy - p1.dy) / (p2.dx - p1.dx);
+    final b1 = (p1.dx * p2.dy - p2.dx * p1.dy) / (p1.dx - p2.dx);
+    final a2 = (p4.dy - p3.dy) / (p4.dx - p3.dx);
+    final b2 = (p3.dx * p4.dy - p4.dx * p3.dy) / (p3.dx - p4.dx);
+    final crossX = (b2 - b1) / (a1 - a2);
+    final crossY = a1 * crossX + b1;
+    return Offset(crossX, crossY);
+  }
+
+  /// 构建当前页翻转区域的路径（对应原项目 mPath0）
+  Path _buildPath0() {
     final path = Path();
     path.moveTo(mBezierStart1.dx, mBezierStart1.dy);
     path.quadraticBezierTo(
@@ -239,7 +338,7 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       mBezierEnd1.dx,
       mBezierEnd1.dy,
     );
-    path.lineTo(touchX, touchY);
+    path.lineTo(_mTouchX, _mTouchY);
     path.lineTo(mBezierEnd2.dx, mBezierEnd2.dy);
     path.quadraticBezierTo(
       mBezierControl2.dx,
@@ -249,75 +348,423 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     );
     path.lineTo(mCornerX.toDouble(), mCornerY.toDouble());
     path.close();
+    return path;
+  }
+
+  /// 构建当前页翻转区域外的路径（对应原项目 clipOutPath / XOR）
+  ///
+  /// Flutter 的 clipPath 不支持 ClipOp.difference，
+  /// 因此使用 Path.combine(PathOperation.difference) 来实现差集裁剪
+  Path _buildPath0Difference() {
+    final path0 = _buildPath0();
+    final fullRect = Path()
+      ..addRect(
+        Rect.fromLTWH(0, 0, viewWidth.toDouble(), viewHeight.toDouble()),
+      );
+    return Path.combine(PathOperation.difference, fullRect, path0);
+  }
+
+  /// 围绕指定中心点旋转画布
+  ///
+  /// Flutter 的 Canvas.rotate 只接受弧度参数，不支持指定旋转中心，
+  /// 因此需要先平移到原点、旋转、再平移回来
+  void _rotateCanvas(Canvas canvas, double radians, double cx, double cy) {
+    canvas.translate(cx, cy);
+    canvas.rotate(radians);
+    canvas.translate(-cx, -cy);
+  }
+
+  /// 绘制当前页区域（对应原项目 Line 486-508）
+  ///
+  /// 在翻转区域外绘制当前页内容
+  void _drawCurrentPageArea(Canvas canvas, ui.Picture? picture) {
+    if (picture == null) return;
 
     canvas.save();
-    // 裁剪出当前页区域外的部分（使用 difference 逻辑）
-    // 注意：Flutter 不直接支持 clipOp.difference，这里简化为直接绘制
-    if (curPicture != null) {
-      canvas.drawPicture(curPicture!);
-    }
+    // 裁剪出翻转区域外的部分（对应原项目 clipOutPath / XOR）
+    canvas.clipPath(_buildPath0Difference());
+    canvas.drawPicture(picture);
     canvas.restore();
   }
 
   /// 绘制下一页区域和阴影（对应原项目 Line 438-483）
-  void _drawNextPageAreaAndShadow(Canvas canvas) {
-    final path = Path();
-    path.moveTo(mBezierStart1.dx, mBezierStart1.dy);
-    path.lineTo(mBezierVertex1.dx, mBezierVertex1.dy);
-    path.lineTo(mBezierVertex2.dx, mBezierVertex2.dy);
-    path.lineTo(mBezierStart2.dx, mBezierStart2.dy);
-    path.lineTo(mCornerX.toDouble(), mCornerY.toDouble());
-    path.close();
+  ///
+  /// 绘制翻页后露出的下一页内容，并在折线处添加渐变阴影
+  void _drawNextPageAreaAndShadow(Canvas canvas, ui.Picture? picture) {
+    if (picture == null) return;
 
-    canvas.save();
-    canvas.clipPath(path, doAntiAlias: true);
-    // 绘制下一页截图
-    if (nextPicture != null && mDirection == PageDirection.next) {
-      canvas.drawPicture(nextPicture!);
-    } else if (prevPicture != null && mDirection == PageDirection.prev) {
-      canvas.drawPicture(prevPicture!);
+    // 构建 path1：下一页可见区域（对应原项目 Line 443-449）
+    final path1 = Path();
+    path1.moveTo(mBezierStart1.dx, mBezierStart1.dy);
+    path1.lineTo(mBezierVertex1.dx, mBezierVertex1.dy);
+    path1.lineTo(mBezierVertex2.dx, mBezierVertex2.dy);
+    path1.lineTo(mBezierStart2.dx, mBezierStart2.dy);
+    path1.lineTo(mCornerX.toDouble(), mCornerY.toDouble());
+    path1.close();
+
+    // 计算旋转角度（对应原项目 Line 450-455）
+    mDegrees =
+        math.atan2(
+          (mBezierControl1.dx - mCornerX).toDouble(),
+          mBezierControl2.dy - mCornerY,
+        ) *
+        180 /
+        math.pi;
+
+    // 计算阴影边界（对应原项目 Line 456-467）
+    double leftX;
+    double rightX;
+    LinearGradient backShadowGradient;
+    if (mIsRtOrLb) {
+      // 左下及右上
+      leftX = mBezierStart1.dx;
+      rightX = mBezierStart1.dx + mTouchToCornerDis / 4;
+      backShadowGradient = const LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [_backShadowStart, _backShadowEnd],
+      );
+    } else {
+      leftX = mBezierStart1.dx - mTouchToCornerDis / 4;
+      rightX = mBezierStart1.dx;
+      backShadowGradient = const LinearGradient(
+        begin: Alignment.centerRight,
+        end: Alignment.centerLeft,
+        colors: [_backShadowStart, _backShadowEnd],
+      );
     }
 
-    // 绘制简单的阴影效果
+    final path0 = _buildPath0();
+
+    canvas.save();
+    // 先裁剪到翻转区域内（对应原项目 clipPath(mPath0)）
+    canvas.clipPath(path0, doAntiAlias: true);
+    // 再裁剪到下一页可见区域（对应原项目 clipPath(mPath1, INTERSECT)）
+    canvas.clipPath(path1, doAntiAlias: true);
+
+    // 绘制下一页截图
+    canvas.drawPicture(picture);
+
+    // 绘制背面渐变阴影（对应原项目 Line 476-481）
+    canvas.save();
+    _rotateCanvas(
+      canvas,
+      mDegrees * math.pi / 180,
+      mBezierStart1.dx,
+      mBezierStart1.dy,
+    );
+    final shadowRect = Rect.fromLTRB(
+      leftX,
+      mBezierStart1.dy,
+      rightX,
+      mMaxLength + mBezierStart1.dy,
+    );
     final shadowPaint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.3)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
-    canvas.drawPath(path, shadowPaint);
+      ..shader = backShadowGradient.createShader(shadowRect);
+    canvas.drawRect(shadowRect, shadowPaint);
+    canvas.restore();
 
     canvas.restore();
   }
 
-  /// 绘制当前页阴影（对应原项目 Line 340-435）
+  /// 绘制翻起页的阴影（对应原项目 Line 340-435）
+  ///
+  /// 在翻起的纸张边缘绘制渐变阴影，增加立体感
   void _drawCurrentPageShadow(Canvas canvas) {
-    // 简化的阴影绘制
-    final path = Path();
-    path.moveTo(touchX, touchY);
-    path.lineTo(mBezierControl1.dx, mBezierControl1.dy);
-    path.lineTo(mBezierStart1.dx, mBezierStart1.dy);
-    path.close();
+    // 计算阴影角度（对应原项目 Line 341-345）
+    final double degree;
+    if (mIsRtOrLb) {
+      degree = math.pi / 4 -
+          math.atan2(
+            mBezierControl1.dy - _mTouchY,
+            _mTouchX - mBezierControl1.dx,
+          );
+    } else {
+      degree = math.pi / 4 -
+          math.atan2(
+            _mTouchY - mBezierControl1.dy,
+            _mTouchX - mBezierControl1.dx,
+          );
+    }
+
+    // 翻起页阴影顶点与touch点的距离（对应原项目 Line 347-354）
+    final d1 = _shadowWidth * 1.414 * math.cos(degree);
+    final d2 = _shadowWidth * 1.414 * math.sin(degree);
+    final x = _mTouchX + d1;
+    final double y;
+    if (mIsRtOrLb) {
+      y = _mTouchY + d2;
+    } else {
+      y = _mTouchY - d2;
+    }
+
+    // ---- 第一段阴影：沿第一条贝塞尔曲线（对应原项目 Line 355-390）----
+    final shadowPath1 = Path();
+    shadowPath1.moveTo(x, y);
+    shadowPath1.lineTo(_mTouchX, _mTouchY);
+    shadowPath1.lineTo(mBezierControl1.dx, mBezierControl1.dy);
+    shadowPath1.lineTo(mBezierStart1.dx, mBezierStart1.dy);
+    shadowPath1.close();
 
     canvas.save();
-    final shadowPaint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.2)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
-    canvas.drawPath(path, shadowPaint);
+    // 裁剪到翻转区域外（对应原项目 clipOutPath(mPath0)）
+    canvas.clipPath(_buildPath0Difference());
+    // 再裁剪到阴影区域（对应原项目 clipPath(mPath1, INTERSECT)）
+    canvas.clipPath(shadowPath1);
+
+    double leftX1;
+    double rightX1;
+    LinearGradient frontShadowGradient1;
+    if (mIsRtOrLb) {
+      leftX1 = mBezierControl1.dx;
+      rightX1 = mBezierControl1.dx + _shadowWidth;
+      frontShadowGradient1 = const LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [_frontShadowStart, _frontShadowEnd],
+      );
+    } else {
+      leftX1 = mBezierControl1.dx - _shadowWidth;
+      rightX1 = mBezierControl1.dx + 1;
+      frontShadowGradient1 = const LinearGradient(
+        begin: Alignment.centerRight,
+        end: Alignment.centerLeft,
+        colors: [_frontShadowStart, _frontShadowEnd],
+      );
+    }
+
+    final rotateDegrees1 = math.atan2(
+          _mTouchX - mBezierControl1.dx,
+          mBezierControl1.dy - _mTouchY,
+        ) *
+        180 /
+        math.pi;
+
+    _rotateCanvas(
+      canvas,
+      rotateDegrees1 * math.pi / 180,
+      mBezierControl1.dx,
+      mBezierControl1.dy,
+    );
+    final shadowRect1 = Rect.fromLTRB(
+      leftX1,
+      mBezierControl1.dy - mMaxLength,
+      rightX1,
+      mBezierControl1.dy,
+    );
+    final shadowPaint1 = Paint()
+      ..shader = frontShadowGradient1.createShader(shadowRect1);
+    canvas.drawRect(shadowRect1, shadowPaint1);
+    canvas.restore();
+
+    // ---- 第二段阴影：沿第二条贝塞尔曲线（对应原项目 Line 392-434）----
+    final shadowPath2 = Path();
+    shadowPath2.moveTo(x, y);
+    shadowPath2.lineTo(_mTouchX, _mTouchY);
+    shadowPath2.lineTo(mBezierControl2.dx, mBezierControl2.dy);
+    shadowPath2.lineTo(mBezierStart2.dx, mBezierStart2.dy);
+    shadowPath2.close();
+
+    canvas.save();
+    // 裁剪到翻转区域外
+    canvas.clipPath(_buildPath0Difference());
+    // 再裁剪到阴影区域
+    canvas.clipPath(shadowPath2);
+
+    double leftX2;
+    double rightX2;
+    LinearGradient frontShadowGradient2;
+    if (mIsRtOrLb) {
+      leftX2 = mBezierControl2.dy;
+      rightX2 = mBezierControl2.dy + _shadowWidth;
+      frontShadowGradient2 = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [_frontShadowStart, _frontShadowEnd],
+      );
+    } else {
+      leftX2 = mBezierControl2.dy - _shadowWidth;
+      rightX2 = mBezierControl2.dy + 1;
+      frontShadowGradient2 = const LinearGradient(
+        begin: Alignment.bottomCenter,
+        end: Alignment.topCenter,
+        colors: [_frontShadowStart, _frontShadowEnd],
+      );
+    }
+
+    final rotateDegrees2 = math.atan2(
+          mBezierControl2.dy - _mTouchY,
+          mBezierControl2.dx - _mTouchX,
+        ) *
+        180 /
+        math.pi;
+
+    _rotateCanvas(
+      canvas,
+      rotateDegrees2 * math.pi / 180,
+      mBezierControl2.dx,
+      mBezierControl2.dy,
+    );
+
+    // 对应原项目 Line 419-432：处理 hmg > mMaxLength 的情况
+    final temp =
+        mBezierControl2.dy < 0
+            ? mBezierControl2.dy - viewHeight
+            : mBezierControl2.dy;
+    final hmg = math.sqrt(
+      math.pow(mBezierControl2.dx, 2) + math.pow(temp, 2),
+    );
+
+    Rect shadowRect2;
+    if (hmg > mMaxLength) {
+      shadowRect2 = Rect.fromLTRB(
+        mBezierControl2.dx - _shadowWidth - hmg,
+        leftX2,
+        mBezierControl2.dx + mMaxLength - hmg,
+        rightX2,
+      );
+    } else {
+      shadowRect2 = Rect.fromLTRB(
+        mBezierControl2.dx - mMaxLength,
+        leftX2,
+        mBezierControl2.dx,
+        rightX2,
+      );
+    }
+    final shadowPaint2 = Paint()
+      ..shader = frontShadowGradient2.createShader(shadowRect2);
+    canvas.drawRect(shadowRect2, shadowPaint2);
     canvas.restore();
   }
 
   /// 绘制翻起页背面（对应原项目 Line 273-335）
-  void _drawCurrentBackArea(Canvas canvas) {
-    final path = Path();
-    path.moveTo(mBezierVertex2.dx, mBezierVertex2.dy);
-    path.lineTo(mBezierVertex1.dx, mBezierVertex1.dy);
-    path.lineTo(mBezierEnd1.dx, mBezierEnd1.dy);
-    path.lineTo(touchX, touchY);
-    path.lineTo(mBezierEnd2.dx, mBezierEnd2.dy);
-    path.close();
+  ///
+  /// 翻起的纸张背面显示镜像+颜色矩阵变换后的内容，
+  /// 并在折线处添加渐变阴影，模拟真实纸张效果
+  void _drawCurrentBackArea(Canvas canvas, ui.Picture? picture) {
+    if (picture == null) return;
+
+    // 计算折线阴影宽度（对应原项目 Line 278-282）
+    final i = ((mBezierStart1.dx + mBezierControl1.dx) / 2).toInt();
+    final f1 = (i - mBezierControl1.dx).abs();
+    final i1 = ((mBezierStart2.dy + mBezierControl2.dy) / 2).toInt();
+    final f2 = (i1 - mBezierControl2.dy).abs();
+    final f3 = math.min(f1, f2);
+
+    // 构建背面区域路径（对应原项目 Line 283-289）
+    final backPath = Path();
+    backPath.moveTo(mBezierVertex2.dx, mBezierVertex2.dy);
+    backPath.lineTo(mBezierVertex1.dx, mBezierVertex1.dy);
+    backPath.lineTo(mBezierEnd1.dx, mBezierEnd1.dy);
+    backPath.lineTo(_mTouchX, _mTouchY);
+    backPath.lineTo(mBezierEnd2.dx, mBezierEnd2.dy);
+    backPath.close();
+
+    // 计算折线阴影边界（对应原项目 Line 290-301）
+    double folderLeft;
+    double folderRight;
+    LinearGradient folderShadowGradient;
+    if (mIsRtOrLb) {
+      folderLeft = mBezierStart1.dx - 1;
+      folderRight = mBezierStart1.dx + f3 + 1;
+      folderShadowGradient = const LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [_folderShadowStart, _folderShadowEnd],
+      );
+    } else {
+      folderLeft = mBezierStart1.dx - f3 - 1;
+      folderRight = mBezierStart1.dx + 1;
+      folderShadowGradient = const LinearGradient(
+        begin: Alignment.centerRight,
+        end: Alignment.centerLeft,
+        colors: [_folderShadowStart, _folderShadowEnd],
+      );
+    }
+
+    final path0 = _buildPath0();
 
     canvas.save();
-    // 绘制背面（使用灰色背景模拟）
-    final backPaint = Paint()..color = Colors.grey.withValues(alpha: 0.5);
-    canvas.drawPath(path, backPaint);
+    // 先裁剪到翻转区域内（对应原项目 clipPath(mPath0)）
+    canvas.clipPath(path0, doAntiAlias: true);
+    // 再裁剪到背面区域（对应原项目 clipPath(mPath1, INTERSECT)）
+    canvas.clipPath(backPath, doAntiAlias: true);
+
+    // ---- 绘制背景色（对应原项目 Line 325: canvas.drawColor(ReadBookConfig.bgMeanColor)）----
+    final bgMeanColor = ReadBookConfig.bgMeanColor;
+    canvas.drawColor(
+      Color(bgMeanColor | 0xFF000000), // 确保不透明
+      BlendMode.srcOver,
+    );
+
+    // ---- 计算镜像变换矩阵（对应原项目 Line 311-324）----
+    final dis = math.sqrt(
+      math.pow(mCornerX - mBezierControl1.dx, 2) +
+          math.pow(mBezierControl2.dy - mCornerY, 2),
+    );
+    final f8 = (mCornerX - mBezierControl1.dx) / dis;
+    final f9 = (mBezierControl2.dy - mCornerY) / dis;
+
+    // 反射矩阵元素（对应原项目 mMatrixArray）
+    final a = 1 - 2 * f9 * f9;
+    final b = 2 * f8 * f9;
+    final d = 2 * f8 * f9; // 与 b 相同
+    final e = 1 - 2 * f8 * f8;
+
+    // 计算平移分量（preTranslate + postTranslate 的结果）
+    final cx = mBezierControl1.dx;
+    final cy = mBezierControl1.dy;
+    final tx = cx * (a - 1) + b * cy;
+    final ty = d * cx + cy * (e - 1);
+
+    // 构建 Flutter 4x4 变换矩阵（列优先顺序）
+    // 3x3 Android Matrix:
+    // | a  b  tx |
+    // | d  e  ty |
+    // | 0  0  1  |
+    // 映射到 4x4 Flutter Matrix:
+    // | a  b  0  tx |
+    // | d  e  0  ty |
+    // | 0  0  1   0 |
+    // | 0  0  0   1 |
+    // 列优先: [a, d, 0, 0, b, e, 0, 0, 0, 0, 1, 0, tx, ty, 0, 1]
+    final matrix = Float64List.fromList([
+      a, d, 0, 0, //
+      b, e, 0, 0, //
+      0, 0, 1, 0, //
+      tx, ty, 0, 1,
+    ]);
+
+    // ---- 绘制镜像+颜色矩阵变换后的页面内容（对应原项目 Line 326: canvas.drawBitmap(bitmap, mMatrix, mPaint)）----
+    // Flutter 的 drawPicture 不接受 Paint 参数，需要通过 saveLayer 应用 ColorFilter
+    canvas.save();
+    canvas.transform(matrix);
+    final backPaint = Paint()
+      ..colorFilter = const ColorFilter.matrix(_backColorMatrix);
+    canvas.saveLayer(null, backPaint);
+    canvas.drawPicture(picture);
+    canvas.restore();
+    canvas.restore();
+
+    // ---- 绘制折线阴影（对应原项目 Line 328-333）----
+    canvas.save();
+    _rotateCanvas(
+      canvas,
+      mDegrees * math.pi / 180,
+      mBezierStart1.dx,
+      mBezierStart1.dy,
+    );
+    final folderShadowRect = Rect.fromLTRB(
+      folderLeft,
+      mBezierStart1.dy,
+      folderRight,
+      mBezierStart1.dy + mMaxLength,
+    );
+    final folderShadowPaint = Paint()
+      ..shader = folderShadowGradient.createShader(folderShadowRect);
+    canvas.drawRect(folderShadowRect, folderShadowPaint);
+    canvas.restore();
+
     canvas.restore();
   }
 }

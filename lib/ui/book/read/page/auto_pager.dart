@@ -1,18 +1,17 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'entities/page_direction.dart';
-// 导入 ReadView 类型
-import 'package:legado_flutter/helpers/config/app_config.dart'; // 导入 AppConfig
-import 'package:legado_flutter/helpers/config/read_book_config.dart'; // 导入 ReadBookConfig
-import 'package:legado_flutter/res/values/app_colors.dart'; // 导入 AppColors
-import 'package:legado_flutter/utils/canvasrecorder/canvas_recorder.dart'; // 导入 CanvasRecorder
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/res/values/app_colors.dart';
+import 'package:legado_flutter/utils/canvasrecorder/canvas_recorder.dart';
 
 /// 自动翻页 - 对应原 Android 项目的 AutoPager.kt
 ///
-/// 注意：这是一个简化版本，完整功能需要以下模块支持：
-/// - ReadView（阅读视图）
-/// - PageView（页面视图）
-/// - ReadBookConfig.autoReadSpeed（自动阅读速度配置）
+/// 支持两种自动翻页模式：
+/// 1. 普通模式：进度条从页面顶部逐渐向底部增长（裁剪区域逐渐扩大），
+///    到达底部时翻页。使用 AnimationController 驱动平滑动画。
+/// 2. 墨水屏模式：固定延时后直接翻页（无动画）。
 class AutoPager {
   final dynamic readView; // _ReadViewState 类型（由于是私有类，使用 dynamic）
 
@@ -24,11 +23,28 @@ class AutoPager {
   int scrollOffset = 0;
   int lastTimeMillis = 0;
 
-  Timer? _timer;
   final CanvasRecorder canvasRecorder = CanvasRecorder(); // 对应原项目 Line 26
   bool _isRecording = false; // 标记是否正在录制
 
+  // AnimationController 用于进度条模式（非滚动、非墨水屏）
+  AnimationController? _progressController;
+
+  // 墨水屏模式定时器
+  Timer? _eInkTimer;
+
+  // 进度线画笔（对应原项目 private val paint by lazy { Paint() }）
+  final Paint _paint = Paint()..strokeWidth = 1.0;
+
   AutoPager(this.readView);
+
+  /// 设置 TickerProvider，用于 AnimationController 的 vsync
+  /// 必须在 start() 之前调用（非墨水屏模式下）
+  /// 如果未设置，会尝试将 readView 作为 TickerProvider 使用
+  void setVsync(TickerProvider vsync) {
+    _vsync = vsync;
+  }
+
+  TickerProvider? _vsync;
 
   /// 开始自动翻页（对应原项目 Line 30-41）
   void start() {
@@ -41,18 +57,14 @@ class AutoPager {
     readView.curPage?.upSelectAble(false);
 
     if (_isEInkMode) {
-      // E-Ink 模式：定时翻页
-      final speed = ReadBookConfig.instance.autoReadSpeed; // 对应原项目 Line 35
-      _timer = Timer.periodic(Duration(seconds: speed), (_) {
-        run();
-      });
+      // E-Ink 模式：延时翻页（对应原项目 Line 35）
+      _scheduleEInkPageTurn();
     } else {
-      // 普通模式：平滑滚动
+      // 普通模式：进度条动画
+      _paint.color = AppColors.accent; // 对应原项目 Line 37: ThemeStore.accentColor
       lastTimeMillis = DateTime.now().millisecondsSinceEpoch;
-
-      // 异步录制 nextPage（对应原项目 Line 109）
-      _recordNextPage();
-
+      _ensureVsync();
+      _startProgressAnimation();
       readView.invalidate();
     }
   }
@@ -65,13 +77,14 @@ class AutoPager {
     _isPausing = false;
     _isEInkMode = false;
 
-    _timer?.cancel();
-    _timer = null;
+    // 对应原项目 readView.removeCallbacks(this)
+    _eInkTimer?.cancel();
+    _eInkTimer = null;
+
+    _disposeProgressController();
 
     // 恢复文本选择
-    readView.curPage?.upSelectAble(
-      AppConfig.instance.prefs.getBool('textSelectAble') ?? true,
-    ); // 对应原项目 Line 51
+    readView.curPage?.upSelectAble(AppConfig.instance.textSelectAble);
     readView.invalidate();
 
     reset();
@@ -83,8 +96,13 @@ class AutoPager {
     if (!isRunning) return;
 
     _isPausing = true;
-    _timer?.cancel();
-    _timer = null;
+
+    // 对应原项目 readView.removeCallbacks(this)
+    _eInkTimer?.cancel();
+    _eInkTimer = null;
+
+    // 暂停进度条动画（保留当前进度，不重置）
+    _progressController?.stop(canceled: false);
   }
 
   /// 恢复自动翻页（对应原项目 Line 65-76）
@@ -94,12 +112,10 @@ class AutoPager {
     _isPausing = false;
 
     if (_isEInkMode) {
-      final speed = ReadBookConfig.instance.autoReadSpeed; // 对应原项目 Line 71
-      _timer = Timer.periodic(Duration(seconds: speed), (_) {
-        run();
-      });
+      _scheduleEInkPageTurn(); // 对应原项目 Line 71
     } else {
       lastTimeMillis = DateTime.now().millisecondsSinceEpoch;
+      _progressController?.forward();
       readView.invalidate();
     }
   }
@@ -107,26 +123,20 @@ class AutoPager {
   /// 重置（对应原项目 Line 78-88）
   void reset() {
     if (_isEInkMode) {
-      _timer?.cancel();
-      final speed = ReadBookConfig.instance.autoReadSpeed; // 对应原项目 Line 81
-      _timer = Timer.periodic(Duration(seconds: speed), (_) {
-        run();
-      });
+      _eInkTimer?.cancel();
+      _scheduleEInkPageTurn(); // 对应原项目 Line 81
     } else {
       progress = 0;
       scrollOffsetRemain = 0.0;
       scrollOffset = 0;
       canvasRecorder.invalidate(); // 对应原项目 Line 86
-
-      // 重新录制 nextPage
-      _recordNextPage();
+      _restartProgressAnimation();
     }
   }
 
   /// 更新录制器（对应原项目 Line 90-93）
   void upRecorder() {
     canvasRecorder.recycle(); // 对应原项目 Line 91
-    // CanvasRecorder 会在下次 needRecord 时自动创建新的录制器
   }
 
   /// 绘制（对应原项目 Line 95-124）
@@ -140,17 +150,15 @@ class AutoPager {
         scrollOffset = 0;
       }
     } else {
-      // 非滚动模式：绘制进度条
+      // 非滚动模式：绘制进度条覆盖层
       final bottom = progress.toDouble();
       final width = size.width;
 
-      // 对应原项目 Line 109-112: canvasRecorder.recordIfNeeded + canvas.withClip
-      // Flutter 实现：如果已录制 nextPage，则使用裁剪区域绘制
+      // 对应原项目 Line 109: canvasRecorder.recordIfNeeded(readView.nextPage)
       if (canvasRecorder.needRecord() && !_isRecording) {
-        // 录制器需要更新且未在录制中，触发异步录制
         _recordNextPage();
       } else if (!canvasRecorder.needRecord()) {
-        // 已有录制结果，使用裁剪区域绘制（对应原项目 Line 110-112）
+        // 对应原项目 Line 110-112: canvas.withClip + canvasRecorder.draw
         canvas.save();
         canvas.clipRect(Rect.fromLTRB(0, 0, width, bottom));
         canvasRecorder.draw(canvas);
@@ -158,20 +166,21 @@ class AutoPager {
       }
 
       // 绘制进度线（对应原项目 Line 114-120）
-      final paint = Paint()
-        ..color = AppColors
-            .accent // 对应原项目 Line 37: ThemeStore.accentColor
-        ..strokeWidth = 1.0;
+      canvas.drawRect(Rect.fromLTRB(0, bottom - 1, width, bottom), _paint);
 
-      canvas.drawRect(Rect.fromLTRB(0, bottom - 1, width, bottom), paint);
-
-      if (!_isPausing) {
-        readView.invalidate(); // 对应原项目 Line 121: readView.postInvalidate()
+      // 对应原项目 Line 121: if (!isPausing) readView.postInvalidate()
+      // 当 AnimationController 驱动时，不需要手动 invalidate（控制器已通过 listener 驱动重绘）
+      // 仅在无 AnimationController 的回退模式下手动 invalidate
+      if (!_isPausing && _progressController == null) {
+        readView.invalidate();
       }
     }
   }
 
   /// 计算偏移量（对应原项目 Line 126-153）
+  ///
+  /// 在滚动模式下由外部调用以更新滚动偏移；
+  /// 在非滚动模式且无 AnimationController 时，也用于更新进度。
   void computeOffset() {
     if (!isRunning || _isPausing || _isEInkMode) return;
 
@@ -190,33 +199,116 @@ class AutoPager {
     scrollOffset = scrollOffsetRemain.toInt();
     scrollOffsetRemain -= scrollOffset;
 
-    if (!(readView.isScroll ?? false)) {
-      progress += scrollOffset;
-      if (progress >= height) {
-        // 填充下一页
-        if (!readView.fillPage(PageDirection.next)) {
-          stop();
-        } else {
-          reset();
+    if (readView.isScroll ?? false) {
+      // 滚动模式：偏移量在 onDraw 中应用
+    } else {
+      // 非滚动模式：仅在无 AnimationController 时手动更新进度
+      if (_progressController == null) {
+        progress += scrollOffset;
+        if (progress >= height) {
+          if (!readView.fillPage(PageDirection.next)) {
+            stop();
+          } else {
+            reset();
+          }
         }
       }
     }
   }
 
-  /// 运行（对应原项目 Line 155-165）
+  /// 运行（对应原项目 Line 155-165）- E-Ink 翻页回调
   void run() {
     if (!isRunning || _isPausing) return;
 
-    // 填充下一页
     if (!readView.fillPage(PageDirection.next)) {
       stop();
     } else {
       if (_isEInkMode) {
-        final speed = ReadBookConfig.instance.autoReadSpeed; // 对应原项目 Line 163
-        _timer = Timer.periodic(Duration(seconds: speed), (_) {
-          run();
-        });
+        _scheduleEInkPageTurn(); // 对应原项目 Line 163
       }
+    }
+  }
+
+  /// 释放资源
+  void dispose() {
+    _eInkTimer?.cancel();
+    _eInkTimer = null;
+    _disposeProgressController();
+    canvasRecorder.recycle();
+  }
+
+  // ===== 私有方法 =====
+
+  /// 确保 vsync 可用（尝试从 readView 获取）
+  void _ensureVsync() {
+    if (_vsync == null && readView is TickerProvider) {
+      _vsync = readView as TickerProvider;
+    }
+  }
+
+  /// 启动进度条动画
+  void _startProgressAnimation() {
+    _disposeProgressController();
+    if (_vsync == null) return;
+
+    final speed = ReadBookConfig.instance.autoReadSpeed;
+    _progressController = AnimationController(
+      vsync: _vsync!,
+      duration: Duration(seconds: speed),
+    )..addListener(_onProgressTick)
+     ..addStatusListener(_onProgressStatus);
+
+    _progressController!.forward();
+  }
+
+  /// 重新启动进度条动画（翻页后调用）
+  void _restartProgressAnimation() {
+    _disposeProgressController();
+    if (_vsync == null) return;
+
+    final speed = ReadBookConfig.instance.autoReadSpeed;
+    _progressController = AnimationController(
+      vsync: _vsync!,
+      duration: Duration(seconds: speed),
+    )..addListener(_onProgressTick)
+     ..addStatusListener(_onProgressStatus);
+
+    _progressController!.forward();
+  }
+
+  /// 进度条动画每帧回调 - 更新 progress 值并触发重绘
+  void _onProgressTick() {
+    final height = readView.height ?? 0;
+    progress = (_progressController!.value * height).round();
+    readView.invalidate();
+  }
+
+  /// 进度条动画状态回调 - 动画完成时执行翻页
+  void _onProgressStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      // 进度条到达底部，执行翻页
+      if (!readView.fillPage(PageDirection.next)) {
+        stop();
+      } else {
+        reset();
+      }
+    }
+  }
+
+  /// 调度 E-Ink 翻页（对应原项目 readView.postDelayed）
+  void _scheduleEInkPageTurn() {
+    _eInkTimer?.cancel();
+    final speed = ReadBookConfig.instance.autoReadSpeed;
+    _eInkTimer = Timer(Duration(seconds: speed), run);
+  }
+
+  /// 释放进度条动画控制器
+  void _disposeProgressController() {
+    if (_progressController != null) {
+      _progressController!.removeListener(_onProgressTick);
+      _progressController!.removeStatusListener(_onProgressStatus);
+      _progressController!.dispose();
+      _progressController = null;
     }
   }
 

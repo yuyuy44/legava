@@ -6,14 +6,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_progress.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/models/read_aloud.dart';
 import 'package:legado_flutter/models/read_book.dart';
 import 'package:legado_flutter/ui/book/bookmark/bookmark_dialog.dart';
+import 'package:legado_flutter/ui/book/info/book_info_activity.dart';
 import 'package:legado_flutter/ui/book/read/base_read_book_activity.dart';
 import 'package:legado_flutter/ui/book/read/config/auto_read_dialog.dart';
 import 'package:legado_flutter/ui/book/read/config/more_config_dialog.dart';
 import 'package:legado_flutter/ui/book/read/config/read_aloud_dialog.dart';
 import 'package:legado_flutter/ui/book/read/config/read_style_dialog.dart';
+import 'package:legado_flutter/ui/book/read/effective_replaces_dialog.dart';
 import 'package:legado_flutter/ui/book/read/page/auto_pager.dart';
 import 'package:legado_flutter/ui/book/read/page/page_view.dart' as legado_page;
 import 'package:legado_flutter/ui/book/read/page/read_view.dart';
@@ -22,6 +26,9 @@ import 'package:legado_flutter/ui/book/read/read_menu.dart';
 import 'package:legado_flutter/ui/book/searchContent/search_content_activity.dart';
 import 'package:legado_flutter/ui/book/searchContent/search_content_view_model.dart';
 import 'package:legado_flutter/ui/book/searchContent/search_result.dart';
+import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
+import 'package:legado_flutter/ui/login/source_login_activity.dart';
+import 'package:legado_flutter/ui/replace/replace_rule_activity.dart';
 import '../toc/toc_activity_result.dart';
 
 /// 阅读界面 - 对应原 Android 项目的 ReadBookActivity.kt
@@ -123,20 +130,27 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   @override
   Widget build(BuildContext context) {
+    // 根据夜间模式确定状态栏图标亮度（对应原项目 upSystemUiVisibility）
+    final isNight = AppConfig.instance.isNightTheme;
+    final statusBarIconBrightness =
+        isNight ? Brightness.light : Brightness.dark;
+
     return PopScope(
-      canPop: true,
+      canPop: _canPop(),
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) {
           if (_isShowingSearchResult) {
             _exitSearchMode();
           }
           _readNotifier.saveProgress();
+          return;
         }
+        _handleBackPress();
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.dark,
+          statusBarIconBrightness: statusBarIconBrightness,
           systemNavigationBarColor: Theme.of(context).colorScheme.surface,
         ),
         child: Scaffold(
@@ -168,6 +182,55 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     );
   }
 
+  /// 是否可以直接退出（对应原项目 onBackPressedDispatcher）
+  bool _canPop() {
+    // 朗读中，不能直接退出
+    final aloud = ref.read(readAloudProvider);
+    if (aloud.isSpeaking) return false;
+    // 自动翻页中，不能直接退出
+    if (_isAutoPage) return false;
+    // 全文搜索模式，不能直接退出
+    if (_isShowingSearchResult) return false;
+    // 菜单可见，不能直接退出（先关闭菜单）
+    if (_showMenu) return false;
+    return true;
+  }
+
+  /// 处理返回键（对应原项目 onBackPressedDispatcher.addCallback）
+  Future<void> _handleBackPress() async {
+    if (!mounted) return;
+    // 全文搜索模式，先退出搜索
+    if (_isShowingSearchResult) {
+      _exitSearchMode();
+      return;
+    }
+    // 朗读中，暂停朗读
+    final aloud = ref.read(readAloudProvider);
+    if (aloud.isSpeaking) {
+      await ref.read(readAloudProvider.notifier).pause();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('朗读已暂停')),
+        );
+      }
+      return;
+    }
+    // 自动翻页中，停止自动翻页
+    if (_isAutoPage) {
+      autoPageStop();
+      return;
+    }
+    // 菜单可见，关闭菜单
+    if (_showMenu) {
+      setState(() {
+        _showMenu = false;
+        bottomDialog = 0;
+      });
+      upSystemUiVisibility(toolBarHide: true);
+      return;
+    }
+  }
+
   @override
   Widget buildReadContent(BuildContext context) {
     return ReadView(
@@ -184,8 +247,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final chapter = _readState.currentChapter;
 
     return ReadMenu(
+      bookName: book?.name,
       chapterName: chapter?.title ?? book?.durChapterTitle,
       chapterUrl: chapter?.url,
+      isLocalBook: book?.isLocal ?? false,
+      sourceName: _readState.bookSource?.bookSourceName,
       onClose: () => setState(() {
         _showMenu = false;
         bottomDialog = 0;
@@ -202,44 +268,123 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
           ? 0
           : _readState.durChapterIndex /
               (_readState.chapterList.length - 1).clamp(1, 999999),
+      totalChapters: _readState.chapterList.length,
+      currentChapterIndex: _readState.durChapterIndex,
       onPageProgressChanged: (value) {
         final max = _readState.chapterList.length - 1;
         if (max <= 0) return;
         final index = (value * max).round();
+        _readNotifier.saveCurrentBookProgress();
         _readNotifier.loadContentAwait(index, upContent: true);
       },
       onCatalog: _openChapterList,
       onReadAloud: _showReadAloudDialog,
       onSearchContent: () => openSearchActivity(null),
       onAutoPage: _autoPage,
-      onInterfaceSettings: () {
-        setState(() => _showMenu = false);
-        showDialog(
-          context: context,
-          builder: (_) => const ReadStyleDialog(),
-        );
-      },
-      onMoreSettings: () {
-        setState(() => _showMenu = false);
-        showDialog(
-          context: context,
-          builder: (_) => MoreConfigDialog(
-            readAloudCallBack: _readAloudCallBack,
-            autoReadCallBack: _autoReadCallBack,
-            onAutoPageStart: _autoPage,
-          ),
-        );
-      },
+      onNightMode: _toggleNightMode,
+      onReplaceRule: _openReplaceRule,
+      onBookInfo: _openBookInfo,
+      onInterfaceSettings: _showReadStyleDialog,
+      onMoreSettings: _showMoreConfigDialog,
+      onSourceLogin: _openSourceLogin,
+      onSourceEdit: _openSourceEdit,
+      onSourceDisable: _disableSource,
     );
   }
 
+  // ========== 夜间模式切换（对应原项目 ReadMenu.kt Line 452-456 fabNightTheme.setOnClickListener） ==========
+
+  void _toggleNightMode() {
+    // 对应原项目: AppConfig.isNightTheme = !AppConfig.isNightTheme
+    AppConfig.instance.isNightTheme = !AppConfig.instance.isNightTheme;
+    // 对应原项目: ThemeConfig.applyDayNight(context) -> postEvent(EventBus.UP_CONFIG, arrayListOf(0,1,2))
+    // 更新背景平均颜色（夜间/日间切换后背景色变化）
+    ReadBookConfig.upBg();
+    // 对应原项目 EventBus.UP_CONFIG 事件：0=upSystemUiVisibility, 1=upBg, 2=upStyle
+    // 通过 setState 重建界面，ReadView/ReadMenu 会根据 ReadBookConfig.durConfig 读取新的夜间/日间配置
+    setState(() {});
+    upSystemUiVisibility(toolBarHide: !_showMenu);
+  }
+
+  // ========== 替换规则（对应原项目 ReadMenu.CallBack.onReplaceRule / changeReplaceRuleState） ==========
+
+  void _openReplaceRule() {
+    setState(() => _showMenu = false);
+    // 对应原项目菜单中的"替换"按钮，打开替换规则管理页面
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ReplaceRuleActivity()),
+    );
+  }
+
+  @override
+  void changeReplaceRuleState() {
+    // 对应原项目 changeReplaceRuleState Line 1559-1566
+    final book = _readState.book;
+    if (book == null) return;
+    book.setUseReplaceRule(!book.getUseReplaceRule());
+    _readNotifier.saveProgress();
+    // 重新加载内容以应用替换规则变化
+    _readNotifier.loadContentAwait(
+      _readState.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+
+  // ========== 书籍信息（对应原项目 openBookInfoActivity） ==========
+
+  void _openBookInfo() {
+    setState(() => _showMenu = false);
+    final book = _readState.book;
+    if (book == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BookInfoActivity(
+          name: book.name,
+          author: book.author,
+        ),
+      ),
+    );
+  }
+
+  // ========== 阅读样式对话框（对应原项目 showReadStyle Line 1208-1210） ==========
+
+  void _showReadStyleDialog() {
+    // 对应原项目 showDialogFragment<ReadStyleDialog>()，不关闭菜单
+    showDialog(
+      context: context,
+      builder: (_) => const ReadStyleDialog(),
+    );
+  }
+
+  // ========== 更多设置对话框（对应原项目 showMoreSetting Line 1215-1217） ==========
+
+  void _showMoreConfigDialog() {
+    // 对应原项目 showDialogFragment<MoreConfigDialog>()，不关闭菜单
+    showDialog(
+      context: context,
+      builder: (_) => MoreConfigDialog(
+        readAloudCallBack: _readAloudCallBack,
+        autoReadCallBack: _autoReadCallBack,
+        onAutoPageStart: _autoPage,
+      ),
+    );
+  }
+
+  // ========== 自动翻页（对应原项目 autoPage Line 1127-1137 / autoPageStop Line 1139-1146） ==========
+
   void _autoPage() {
+    // 对应原项目: ReadAloud.stop(this)
     ref.read(readAloudProvider.notifier).stop();
     if (_isAutoPage) {
       autoPageStop();
     } else {
       _autoPager?.start();
+      // 对应原项目: binding.readMenu.setAutoPage(true)
       setState(() => _showMenu = false);
+      // 对应原项目: screenTimeOut = -1L; screenOffTimerStart()
       showDialog<void>(
         context: context,
         builder: (_) => AutoReadDialog(callBack: _autoReadCallBack),
@@ -248,13 +393,17 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   }
 
   void _showAutoReadDialog() {
+    // 对应原项目: showDialogFragment<AutoReadDialog>()
     showDialog<void>(
       context: context,
       builder: (_) => AutoReadDialog(callBack: _autoReadCallBack),
     );
   }
 
+  // ========== 朗读对话框（对应原项目 showReadAloudDialog Line 1120-1122 / onClickReadAloud Line 1326-1377） ==========
+
   void _showReadAloudDialog() {
+    // 对应原项目: showDialogFragment<ReadAloudDialog>()
     setState(() => _showMenu = false);
     showDialog<void>(
       context: context,
@@ -263,13 +412,16 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   }
 
   Future<void> _onClickReadAloud() async {
+    // 对应原项目 onClickReadAloud Line 1326-1377
     final aloud = ref.read(readAloudProvider);
     final notifier = ref.read(readAloudProvider.notifier);
 
     if (!aloud.isSpeaking) {
+      // 对应原项目: !BaseReadAloudService.isRun -> ReadAloud.upReadAloudClass(); ReadBook.readAloud()
       await _readNotifier.readAloud();
       return;
     }
+    // 对应原项目: BaseReadAloudService.pause -> ReadAloud.resume / else -> ReadAloud.pause
     await notifier.toggle();
   }
 
@@ -277,6 +429,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (!mounted) return;
     Navigator.pop(context);
   }
+
+  // ========== 目录（对应原项目 openChapterList） ==========
 
   void _openChapterList() {
     setState(() => _showMenu = false);
@@ -295,27 +449,87 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     });
   }
 
+  // ========== 书源操作（对应原项目 openSourceEditActivity Line 1148-1153 / showLogin Line 1265-1272 / disableSource Line 1201-1203） ==========
+
+  void _openSourceLogin() {
+    // 对应原项目: showLogin() -> startActivity<SourceLoginActivity>
+    setState(() => _showMenu = false);
+    final bookSource = _readState.bookSource;
+    if (bookSource == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SourceLoginActivity(
+          sourceType: 'bookSource',
+          sourceKey: bookSource.bookSourceUrl,
+        ),
+      ),
+    );
+  }
+
+  void _openSourceEdit() {
+    // 对应原项目: openSourceEditActivity() -> sourceEditActivity.launch
+    setState(() => _showMenu = false);
+    final bookSource = _readState.bookSource;
+    if (bookSource == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BookSourceEditActivity(
+          bookSourceUrl: bookSource.bookSourceUrl,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _disableSource() async {
+    // 对应原项目: disableSource() -> viewModel.disableSource()
+    setState(() => _showMenu = false);
+    final bookSource = _readState.bookSource;
+    if (bookSource == null) return;
+    bookSource.enabled = false;
+    await appDb.bookSourceDao.updateBookSource(bookSource);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已禁用书源')),
+      );
+    }
+  }
+
+  // ========== 菜单显示/隐藏（对应原项目 showActionMenu Line 1108-1115） ==========
+
   @override
   void showActionMenu() {
     final aloud = ref.read(readAloudProvider);
+    // 对应原项目: BaseReadAloudService.isRun -> showReadAloudDialog()
     if (aloud.isSpeaking) {
       _showReadAloudDialog();
       return;
     }
+    // 对应原项目: isAutoPage -> showDialogFragment<AutoReadDialog>()
     if (_isAutoPage) {
       _showAutoReadDialog();
       return;
     }
+    // 对应原项目: isShowingSearchResult -> binding.searchMenu.runMenuIn()
     if (_isShowingSearchResult) {
+      // 搜索模式下切换搜索栏显示
+      setState(() {
+        _showMenu = !_showMenu;
+        bottomDialog = _showMenu ? 1 : 0;
+      });
       return;
     }
 
+    // 对应原项目: else -> binding.readMenu.runMenuIn()
     setState(() {
       _showMenu = !_showMenu;
       bottomDialog = _showMenu ? 1 : 0;
     });
     upSystemUiVisibility(toolBarHide: !_showMenu);
   }
+
+  // ========== 书签（对应原项目 addBookmark） ==========
 
   @override
   void addBookmark() {
@@ -345,8 +559,68 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     );
   }
 
+  // ========== 文本选择操作菜单（对应原项目 showTextActionMenu / TextActionMenu.CallBack） ==========
+
   @override
-  void changeReplaceRuleState() {}
+  void showTextActionMenu() {
+    // 对应原项目 ReadBookActivity.showTextActionMenu Line 823-836
+    // 在 Flutter 中，文本选择操作由系统或自定义 SelectionArea 处理
+    // 此处提供简化实现：显示底部操作菜单
+    final modalBottomSheet = showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.volume_up),
+              title: const Text('朗读选中'),
+              onTap: () {
+                Navigator.pop(context);
+                _readNotifier.readAloud();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.bookmark_border),
+              title: const Text('添加书签'),
+              onTap: () {
+                Navigator.pop(context);
+                addBookmark();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.find_replace),
+              title: const Text('替换规则'),
+              onTap: () {
+                Navigator.pop(context);
+                _showEffectiveReplacesDialog();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.search),
+              title: const Text('搜索全文'),
+              onTap: () {
+                Navigator.pop(context);
+                openSearchActivity(null);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+    unawaited(modalBottomSheet);
+  }
+
+  // ========== 生效替换规则对话框（对应原项目 EffectiveReplacesDialog） ==========
+
+  void _showEffectiveReplacesDialog() {
+    showDialog(
+      context: context,
+      builder: (_) => const EffectiveReplacesDialog(),
+    );
+  }
+
+  // ========== 搜索内容（对应原项目 openSearchActivity / searchContentActivity） ==========
 
   @override
   void openChapterList() => _openChapterList();
@@ -363,6 +637,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final searchNotifier = ref.read(searchContentViewModelProvider.notifier);
     await searchNotifier.initBook(book.bookUrl);
 
+    if (!mounted) return;
     final result = await Navigator.push<SearchResult>(
       context,
       MaterialPageRoute(
@@ -433,6 +708,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _readNotifier.clearSearchResult();
   }
 
+  // ========== 进度同步（对应原项目 sureNewProgress） ==========
+
   @override
   void sureNewProgress(dynamic progress) {
     if (progress is! BookProgress) return;
@@ -460,8 +737,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     );
   }
 
-  @override
-  void showTextActionMenu() {}
+  // ========== 系统UI可见性（对应原项目 upSystemUiVisibility） ==========
 
   @override
   void upSystemUiVisibility({
@@ -479,12 +755,19 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   @override
   void screenOffTimerStart() {}
 
+  // ========== 自动翻页停止（对应原项目 autoPageStop Line 1139-1146） ==========
+
   @override
   void autoPageStop() {
     if (_isAutoPage) {
       _autoPager?.stop();
+      // 对应原项目: binding.readMenu.setAutoPage(false)
+      // 对应原项目: upScreenTimeOut()
+      setState(() {});
     }
   }
+
+  // ========== ReadViewCallBack 实现 ==========
 
   @override
   bool hasPrevChapter() => _readState.hasPrevChapter;

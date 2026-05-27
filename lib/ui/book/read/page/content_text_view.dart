@@ -18,12 +18,21 @@ import 'package:legado_flutter/ui/widget/dialog/photo_dialog.dart'; // PhotoDial
 import 'package:legado_flutter/data/entities/bookmark.dart'; // Bookmark
 import 'package:legado_flutter/data/entities/book.dart'; // Book
 
+/// 选择手柄拖拽状态
+enum _DraggingHandle { none, start, end }
+
 /// 内容文本视图 - 对应原 Android 项目的 ContentTextView.kt
 class ContentTextView extends StatefulWidget {
   final TextPage textPage;
   final double fontSize;
   final Color textColor;
   final double lineHeight;
+
+  /// 选择手柄半径（对应原项目 cursorWidth = 24.dpToPx()）
+  static const double handleRadius = 12.0;
+
+  /// 选择手柄触摸命中区域半径
+  static const double handleHitRadius = 24.0;
 
   const ContentTextView({
     super.key,
@@ -43,6 +52,18 @@ class _ContentTextViewState extends State<ContentTextView> {
   bool selectAble = true; // 对应原项目 Line 38，默认允许选择
   TextPos selectStart = TextPos(); // 对应原项目 Line 47
   TextPos selectEnd = TextPos(); // 对应原项目 Line 48
+
+  // 选择手柄拖拽状态（对应原项目 ReadBookActivity.onTouch）
+  _DraggingHandle _draggingHandle = _DraggingHandle.none;
+
+  // 反转光标标志（对应原项目 Line 53-54）
+  bool reverseStartCursor = false;
+  bool reverseEndCursor = false;
+
+  // 选择手柄位置缓存（用于绘制和命中检测）
+  Offset? _startHandlePosition;
+  Offset? _endHandlePosition;
+  double? _startHandleTop;
 
   // CallBack 接口（对应原项目 Line 705-719）
   ContentTextViewCallBack? callBack;
@@ -375,7 +396,7 @@ class _ContentTextViewState extends State<ContentTextView> {
             selectStart.columnIndex,
           )
       ..chapterName = chapter.title
-      ..bookText = selectedText;
+      ..bookText = getSelectedText();
   }
 
   /// 获取选中文字（对应原项目 ContentTextView Line 653-668）
@@ -464,7 +485,7 @@ class _ContentTextViewState extends State<ContentTextView> {
     callBack?.upSelectedStart(x, y, top);
 
     // 更新选中字符高亮
-    _upSelectChars();
+    upSelectChars();
   }
 
   /// 移动选择结束位置（对应原项目 ContentTextView Line 505-524）
@@ -501,11 +522,248 @@ class _ContentTextViewState extends State<ContentTextView> {
     }
 
     // 调用 upSelectChars 更新选中字符高亮
-    _upSelectChars();
+    upSelectChars();
+  }
+
+  /// 开始选择符移动（对应原项目 ContentTextView Line 275-294）
+  void selectStartMove(double x, double y) {
+    final textPos = _touchRough(x, y);
+    if (textPos == null) return;
+
+    if (selectStart.compare(textPos) == 0) {
+      return;
+    }
+    if (textPos.compare(selectEnd) <= 0) {
+      selectStartMoveIndex(
+        textPos.relativePagePos,
+        textPos.lineIndex,
+        textPos.columnIndex,
+      );
+    } else {
+      // 拖过结束位置，尝试反转（对应原项目 Line 283-293）
+      final adjustedPos = _touchRough(
+        x - 2 * ContentTextView.handleRadius,
+        y,
+      );
+      if (adjustedPos != null && adjustedPos.compare(selectEnd) > 0) {
+        reverseStartCursor = true;
+        reverseEndCursor = false;
+        selectEnd.columnIndex++;
+        selectStartMoveIndex(
+          selectEnd.relativePagePos,
+          selectEnd.lineIndex,
+          selectEnd.columnIndex,
+        );
+        selectEndMoveIndex(
+          adjustedPos.relativePagePos,
+          adjustedPos.lineIndex,
+          adjustedPos.columnIndex,
+        );
+      }
+    }
+  }
+
+  /// 结束选择符移动（对应原项目 ContentTextView Line 299-318）
+  void selectEndMove(double x, double y) {
+    final textPos = _touchRough(x, y);
+    if (textPos == null) return;
+
+    if (textPos.compare(selectEnd) == 0) {
+      return;
+    }
+    if (textPos.compare(selectStart) >= 0) {
+      selectEndMoveIndex(
+        textPos.relativePagePos,
+        textPos.lineIndex,
+        textPos.columnIndex,
+      );
+    } else {
+      // 拖过开始位置，尝试反转（对应原项目 Line 307-316）
+      final adjustedPos = _touchRough(
+        x + 2 * ContentTextView.handleRadius,
+        y,
+      );
+      if (adjustedPos != null && adjustedPos.compare(selectStart) < 0) {
+        reverseEndCursor = true;
+        reverseStartCursor = false;
+        selectStart.columnIndex--;
+        selectEndMoveIndex(
+          selectStart.relativePagePos,
+          selectStart.lineIndex,
+          selectStart.columnIndex,
+        );
+        selectStartMoveIndex(
+          adjustedPos.relativePagePos,
+          adjustedPos.lineIndex,
+          adjustedPos.columnIndex,
+        );
+      }
+    }
+  }
+
+  /// 重置反转光标标志（对应原项目 ContentTextView Line 567-570）
+  void resetReverseCursor() {
+    reverseStartCursor = false;
+    reverseEndCursor = false;
+  }
+
+  /// 获取选中文字（对应原项目 ContentTextView Line 594-635）
+  /// 完整版，包含段落换行处理
+  String getSelectedText() {
+    if (!selectStart.isSelected() || !selectEnd.isSelected()) {
+      return '';
+    }
+
+    final buffer = StringBuffer();
+    final textPos = TextPos();
+
+    for (
+      var relativePos = selectStart.relativePagePos;
+      relativePos <= selectEnd.relativePagePos;
+      relativePos++
+    ) {
+      final textPage = getRelativePage(relativePos);
+      if (textPage == null) continue;
+
+      textPos.relativePagePos = relativePos;
+
+      for (
+        var lineIndex = 0;
+        lineIndex < textPage.textLines.length;
+        lineIndex++
+      ) {
+        textPos.lineIndex = lineIndex;
+        final textLine = textPage.textLines[lineIndex];
+
+        for (
+          var charIndex = 0;
+          charIndex < textLine.columns.length;
+          charIndex++
+        ) {
+          textPos.columnIndex = charIndex;
+          final column = textLine.columns[charIndex];
+          final compareStart = textPos.compare(selectStart);
+          final compareEnd = textPos.compare(selectEnd);
+
+          if (column is TextColumn) {
+            if (compareStart == -1) {
+              // 在选择起始位置之前
+              if (selectStart.columnIndex == textLine.columns.length &&
+                  charIndex == textLine.columns.length - 1) {
+                buffer.write('\n');
+              }
+            } else if (compareEnd == 1) {
+              // 在选择结束位置之后
+              if (selectEnd.columnIndex == -1 && charIndex == 0) {
+                buffer.write('\n');
+              }
+            } else if (compareStart >= 0 && compareEnd <= 0) {
+              // 在选择范围内
+              buffer.write(column.charData);
+              if (textLine.isParagraphEnd &&
+                  charIndex == textLine.columns.length - 1 &&
+                  compareEnd != 0) {
+                buffer.write('\n');
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return buffer.toString();
+  }
+
+  /// 计算选择起始手柄位置（对应原项目 upSelectedStart）
+  Offset? _getStartHandlePosition() {
+    if (!selectStart.isSelected()) return null;
+
+    final textPage = getRelativePage(selectStart.relativePagePos);
+    if (textPage == null || selectStart.lineIndex >= textPage.textLines.length) {
+      return null;
+    }
+
+    final textLine = textPage.textLines[selectStart.lineIndex];
+    final relativeOffset = _getRelativeOffset(selectStart.relativePagePos);
+
+    double x;
+    if (selectStart.columnIndex < textLine.columns.length) {
+      final column = textLine.getColumn(selectStart.columnIndex);
+      x = column.start;
+    } else if (textLine.columns.isNotEmpty) {
+      x = textLine.columns.last.end;
+    } else {
+      return null;
+    }
+
+    final y = textLine.lineBottom + relativeOffset;
+    _startHandleTop = textLine.lineTop + relativeOffset;
+
+    return Offset(x, y);
+  }
+
+  /// 计算选择结束手柄位置（对应原项目 upSelectedEnd）
+  Offset? _getEndHandlePosition() {
+    if (!selectEnd.isSelected()) return null;
+
+    final textPage = getRelativePage(selectEnd.relativePagePos);
+    if (textPage == null || selectEnd.lineIndex >= textPage.textLines.length) {
+      return null;
+    }
+
+    final textLine = textPage.textLines[selectEnd.lineIndex];
+    final relativeOffset = _getRelativeOffset(selectEnd.relativePagePos);
+
+    double x;
+    if (selectEnd.columnIndex > -1 && selectEnd.columnIndex < textLine.columns.length) {
+      final column = textLine.getColumn(selectEnd.columnIndex);
+      x = column.end;
+    } else if (selectEnd.columnIndex >= textLine.columns.length && textLine.columns.isNotEmpty) {
+      x = textLine.columns.last.end;
+    } else if (textLine.columns.isNotEmpty) {
+      x = textLine.columns.first.start;
+    } else {
+      return null;
+    }
+
+    final y = textLine.lineBottom + relativeOffset;
+
+    return Offset(x, y);
+  }
+
+  /// 检测触摸点是否命中选择手柄
+  _DraggingHandle _hitTestHandle(Offset position) {
+    if (!isSelecting) return _DraggingHandle.none;
+
+    // 检测起始手柄
+    final startPos = _startHandlePosition;
+    if (startPos != null) {
+      final handleCenter = Offset(
+        startPos.dx - ContentTextView.handleRadius,
+        startPos.dy + ContentTextView.handleRadius,
+      );
+      if ((position - handleCenter).distance <= ContentTextView.handleHitRadius) {
+        return _DraggingHandle.start;
+      }
+    }
+
+    // 检测结束手柄
+    final endPos = _endHandlePosition;
+    if (endPos != null) {
+      final handleCenter = Offset(
+        endPos.dx + ContentTextView.handleRadius,
+        endPos.dy + ContentTextView.handleRadius,
+      );
+      if ((position - handleCenter).distance <= ContentTextView.handleHitRadius) {
+        return _DraggingHandle.end;
+      }
+    }
+
+    return _DraggingHandle.none;
   }
 
   /// 更新选中字符高亮（对应原项目 ContentTextView Line 526-553）
-  void _upSelectChars() {
+  void upSelectChars() {
     if (!selectStart.isSelected() && !selectEnd.isSelected()) {
       return;
     }
@@ -647,11 +905,24 @@ class _ContentTextViewState extends State<ContentTextView> {
     // 预加载当前页面的图片
     _preloadImages(widget.textPage);
 
+    // 更新手柄位置缓存
+    _startHandlePosition = _getStartHandlePosition();
+    _endHandlePosition = _getEndHandlePosition();
+
     return LayoutBuilder(
       builder: (context, constraints) {
         return GestureDetector(
           onTapDown: (details) {
             _handleTap(details.localPosition, constraints.maxWidth);
+          },
+          onPanStart: (details) {
+            _handlePanStart(details.localPosition);
+          },
+          onPanUpdate: (details) {
+            _handlePanUpdate(details.localPosition);
+          },
+          onPanEnd: (details) {
+            _handlePanEnd();
           },
           child: CustomPaint(
             painter: _ContentTextViewPainter(
@@ -669,12 +940,56 @@ class _ContentTextViewState extends State<ContentTextView> {
               clickableAreas: _clickableAreas,
               callBack: callBack, // 传递回调接口
               imageCache: _imageCache, // 传递图片缓存
+              startHandlePosition: _startHandlePosition,
+              endHandlePosition: _endHandlePosition,
+              startHandleTop: _startHandleTop,
             ),
             size: Size(constraints.maxWidth, constraints.maxHeight),
           ),
         );
       },
     );
+  }
+
+  /// 处理拖拽开始（选择手柄）
+  void _handlePanStart(Offset position) {
+    final hitHandle = _hitTestHandle(position);
+    if (hitHandle != _DraggingHandle.none) {
+      _draggingHandle = hitHandle;
+    }
+  }
+
+  /// 处理拖拽更新（选择手柄移动）
+  void _handlePanUpdate(Offset position) {
+    if (_draggingHandle == _DraggingHandle.none) return;
+
+    setState(() {
+      if (_draggingHandle == _DraggingHandle.start) {
+        if (!reverseStartCursor) {
+          selectStartMove(position.dx, position.dy);
+        } else {
+          selectEndMove(position.dx, position.dy);
+        }
+      } else if (_draggingHandle == _DraggingHandle.end) {
+        if (!reverseEndCursor) {
+          selectEndMove(position.dx, position.dy);
+        } else {
+          selectStartMove(position.dx, position.dy);
+        }
+      }
+    });
+  }
+
+  /// 处理拖拽结束（选择手柄释放）
+  void _handlePanEnd() {
+    if (_draggingHandle != _DraggingHandle.none) {
+      _draggingHandle = _DraggingHandle.none;
+      resetReverseCursor();
+      // 更新手柄位置缓存
+      _startHandlePosition = _getStartHandlePosition();
+      _endHandlePosition = _getEndHandlePosition();
+      setState(() {});
+    }
   }
 
   /// 处理点击事件（检测是否点击了按钮或段评）
@@ -714,6 +1029,9 @@ class _ContentTextViewPainter extends CustomPainter {
   final List<_ClickableArea>? clickableAreas;
   final ContentTextViewCallBack? callBack; // 新增：回调接口
   final Map<String, ui.Image>? imageCache; // 新增：图片缓存
+  final Offset? startHandlePosition; // 选择起始手柄位置
+  final Offset? endHandlePosition; // 选择结束手柄位置
+  final double? startHandleTop; // 选择起始手柄顶部位置
 
   _ContentTextViewPainter({
     required this.textPage,
@@ -728,6 +1046,9 @@ class _ContentTextViewPainter extends CustomPainter {
     this.clickableAreas,
     this.callBack, // 新增：回调接口
     this.imageCache, // 新增：图片缓存
+    this.startHandlePosition,
+    this.endHandlePosition,
+    this.startHandleTop,
   });
 
   @override
@@ -755,6 +1076,71 @@ class _ContentTextViewPainter extends CustomPainter {
           _drawPage(canvas, nextPlusPage, relativeOffset);
         }
       }
+    }
+
+    // 绘制选择手柄（对应原项目 ReadBookActivity 中的 cursorLeft/cursorRight）
+    if (isSelecting) {
+      _drawSelectionHandles(canvas);
+    }
+  }
+
+  /// 绘制选择手柄（对应原项目 ic_cursor_left / ic_cursor_right）
+  void _drawSelectionHandles(Canvas canvas) {
+    final handleRadius = ContentTextView.handleRadius;
+    final handleColor = Colors.blue;
+
+    // 绘制起始手柄（左侧，对应原项目 cursorLeft）
+    if (startHandlePosition != null) {
+      final pos = startHandlePosition!;
+      // 手柄圆心在文字下方偏左
+      final handleCenter = Offset(
+        pos.dx - handleRadius,
+        pos.dy + handleRadius,
+      );
+
+      // 绘制连接线（从文字底部到手柄圆心）
+      final linePaint = Paint()
+        ..color = handleColor
+        ..strokeWidth = 2.0
+        ..style = PaintingStyle.stroke;
+      canvas.drawLine(
+        Offset(pos.dx, pos.dy),
+        handleCenter,
+        linePaint,
+      );
+
+      // 绘制圆形手柄
+      final handlePaint = Paint()
+        ..color = handleColor
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(handleCenter, handleRadius, handlePaint);
+    }
+
+    // 绘制结束手柄（右侧，对应原项目 cursorRight）
+    if (endHandlePosition != null) {
+      final pos = endHandlePosition!;
+      // 手柄圆心在文字下方偏右
+      final handleCenter = Offset(
+        pos.dx + handleRadius,
+        pos.dy + handleRadius,
+      );
+
+      // 绘制连接线（从文字底部到手柄圆心）
+      final linePaint = Paint()
+        ..color = handleColor
+        ..strokeWidth = 2.0
+        ..style = PaintingStyle.stroke;
+      canvas.drawLine(
+        Offset(pos.dx, pos.dy),
+        handleCenter,
+        linePaint,
+      );
+
+      // 绘制圆形手柄
+      final handlePaint = Paint()
+        ..color = handleColor
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(handleCenter, handleRadius, handlePaint);
     }
   }
 
@@ -987,7 +1373,9 @@ class _ContentTextViewPainter extends CustomPainter {
     return oldDelegate.textPage != textPage ||
         oldDelegate.selectStart != selectStart ||
         oldDelegate.selectEnd != selectEnd ||
-        oldDelegate.isSelecting != isSelecting;
+        oldDelegate.isSelecting != isSelecting ||
+        oldDelegate.startHandlePosition != startHandlePosition ||
+        oldDelegate.endHandlePosition != endHandlePosition;
   }
 }
 

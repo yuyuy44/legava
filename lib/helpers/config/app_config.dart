@@ -870,4 +870,40 @@ class AppConfig {
       prefs.getBool(PreferKey.readBarStyleFollowPage) ?? false;
   set readBarStyleFollowPage(bool value) =>
       prefs.setBool(PreferKey.readBarStyleFollowPage, value);
+
+  /// 是否显示阅读标题栏附加信息（对应原项目 AppConfig.showReadTitleBarAddition Line 570-574）
+  bool get showReadTitleBarAddition =>
+      prefs.getBool(PreferKey.showReadTitleAddition) ?? true;
+  set showReadTitleBarAddition(bool value) =>
+      prefs.setBool(PreferKey.showReadTitleAddition, value);
+
+  /// 进度条行为模式（对应原项目 AppConfig.progressBarBehavior Line 503-504）
+  /// "page" = 按页进度, "chapter" = 按章节进度
+  String get progressBarBehavior =>
+      prefs.getString(PreferKey.progressBarBehavior) ?? 'page';
+  set progressBarBehavior(String value) =>
+      prefs.setString(PreferKey.progressBarBehavior, value);
+
+  /// 阅读亮度值 0-255（对应原项目 AppConfig.readBrightness Line 135-147）
+  int get readBrightness {
+    if (isNightTheme) {
+      return prefs.getInt(PreferKey.nightBrightness) ?? 100;
+    }
+    return prefs.getInt(PreferKey.brightness) ?? 100;
+  }
+
+  set readBrightness(int value) {
+    if (isNightTheme) {
+      prefs.setInt(PreferKey.nightBrightness, value);
+    } else {
+      prefs.setInt(PreferKey.brightness, value);
+    }
+  }
+
+  /// 亮度面板位置（对应原项目 AppConfig.brightnessVwPos Line 599-602）
+  /// true = 左侧, false = 右侧
+  bool get brightnessVwPos =>
+      prefs.getBool(PreferKey.brightnessVwPos) ?? true;
+  set brightnessVwPos(bool value) =>
+      prefs.setBool(PreferKey.brightnessVwPos, value);
 }

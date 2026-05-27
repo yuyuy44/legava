@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/data/entities/book.dart'; // Book
 import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ✅ 新增 - 读取配置
 import 'package:legado_flutter/models/read_book.dart';
 import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
@@ -17,6 +18,7 @@ import 'entities/column/text_column.dart'; // ✅ 新增 - TextColumn
 // DataSource
 import 'entities/page_direction.dart';
 import 'entities/text_chapter.dart';
+import 'entities/text_page.dart'; // TextPage
 import 'entities/text_pos.dart'; // ✅ 新增 - TextPos
 //import 'package:characters/characters.dart'; // ✅ 新增 - Unicode 字符处理
 import 'page_view.dart' as legado_page;
@@ -185,6 +187,7 @@ class _ReadViewState extends ConsumerState<ReadView>
 
   bool pressDown = false;
   bool isMove = false;
+  @override
   bool isAbortAnim = false;
 
   // 长按相关
@@ -285,17 +288,14 @@ class _ReadViewState extends ConsumerState<ReadView>
   Rect bcRect = Rect.zero;
   Rect brRect = Rect.zero;
 
-  // 默认动画速度
-  static const defaultAnimationSpeed = 300;
-
   // 是否滚动模式
-  @override
   bool isScroll = false;
 
   @override
   void initState() {
     super.initState();
     autoPager = AutoPager(this);
+    autoPager.setVsync(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.onAutoPagerReady?.call(autoPager);
     });
@@ -507,6 +507,32 @@ class _ReadViewState extends ConsumerState<ReadView>
     setState(() {});
   }
 
+  /// 滚动动画开始（对应原项目 ReadView.onScrollAnimStart Line 694-696）
+  @override
+  void onScrollAnimStart() {
+    autoPager.pause();
+  }
+
+  /// 滚动动画结束（对应原项目 ReadView.onScrollAnimStop Line 698-700）
+  @override
+  void onScrollAnimStop() {
+    autoPager.resume();
+  }
+
+  /// 默认动画速度（对应原项目 ReadView.defaultAnimationSpeed）
+  @override
+  int get defaultAnimationSpeed => 300;
+
+  /// 获取当前可见页面（对应原项目 ReadView.getCurVisiblePage）
+  @override
+  TextPage getCurVisiblePage() {
+    return curPage?.getCurVisiblePage() ?? TextPage();
+  }
+
+  /// 当前书籍（对应原项目 ReadBook.book）
+  @override
+  Book? get book => ref.read(readBookProvider).book;
+
   /// 单击处理（对应原项目 Line 391-430）
   void _onSingleTapUp() {
     // 根据点击区域执行不同动作
@@ -714,7 +740,7 @@ class _ReadViewState extends ConsumerState<ReadView>
   @override
   void dispose() {
     onDestroy();
-    autoPager.stop(); // ✅ 停止自动翻页
+    autoPager.dispose(); // ✅ 停止自动翻页并释放资源
     super.dispose();
   }
 

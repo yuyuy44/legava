@@ -5,8 +5,10 @@ import 'package:flutter/services.dart'; // Clipboard, ClipboardData
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../models/read_book.dart'; // ReadBook
 import '../../../../helpers/config/read_book_config.dart'; // ReadBookConfig
+import '../../../../helpers/config/read_tip_config.dart'; // ReadTipConfig
 import '../../../../helpers/config/app_config.dart'; // AppConfig
 import '../../../../data/entities/book.dart'; // Book
+import '../../../../ui/widget/battery_view.dart'; // BatteryView
 import 'entities/text_page.dart';
 import 'entities/text_pos.dart';
 import 'entities/text_chapter.dart'; // TextChapter
@@ -44,10 +46,6 @@ class PageViewState extends ConsumerState<PageView> {
   // Header/Footer 高度
   double headerHeight = 0.0;
   double footerHeight = 0.0;
-
-  // 是否显示状态栏/导航栏
-  bool showStatusBar = true;
-  bool showNavigationBar = true;
 
   // RepaintBoundary key（用于截图）
   final GlobalKey repaintKey = GlobalKey();
@@ -303,134 +301,299 @@ class PageViewState extends ConsumerState<PageView> {
 
   @override
   Widget build(BuildContext context) {
+    // 对应原项目 upTipStyle 中 headerMode/footerMode 逻辑
+    final config = ReadBookConfig.durConfig;
+    final hideStatusBar = ReadBookConfig.instance.hideStatusBar;
+    final hideNavigationBar = ReadBookConfig.instance.hideNavigationBar;
+
+    // headerMode: 0=状态栏显示时隐藏, 1=始终显示, 2=始终隐藏
+    final headerMode = ReadTipConfig.headerMode;
+    final showHeader = headerMode == 1
+        ? true
+        : headerMode == 2
+            ? false
+            : hideStatusBar; // 0: 状态栏隐藏时才显示header
+
+    // footerMode: 0=始终显示, 1=始终隐藏
+    final footerMode = ReadTipConfig.footerMode;
+    final showFooter = footerMode != 1;
+
+    // 状态栏高度
+    headerHeight = hideStatusBar ? 0.0 : MediaQuery.of(context).padding.top;
+    footerHeight = hideNavigationBar ? 0.0 : MediaQuery.of(context).padding.bottom;
+
+    // 提示文字颜色（对应原项目 upStyle 中 tipColor 逻辑）
+    final tipColor = _getTipColor();
+
+    // 分隔线颜色（对应原项目 upStyle 中 tipDividerColor 逻辑）
+    final tipDividerColor = _getTipDividerColor();
+
     return RepaintBoundary(
       key: repaintKey,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // 计算 header/footer 高度
-          headerHeight = showStatusBar ? 24.0 : 0.0; // 状态栏高度
-          footerHeight = 0.0; // 导航栏高度
+      child: Container(
+        decoration: BoxDecoration(
+          color: _getBackgroundColor(),
+          image: ReadBookConfig.instance.backgroundImage != null
+              ? DecorationImage(
+                  image: AssetImage(ReadBookConfig.instance.backgroundImage!),
+                  fit: BoxFit.cover,
+                )
+              : null,
+        ),
+        child: Column(
+          children: [
+            // 状态栏占位（对应原项目 vwStatusBar）
+            if (!hideStatusBar) SizedBox(height: headerHeight),
 
-          return Container(
-            decoration: BoxDecoration(
-              // 从 ReadBookConfig 获取背景配置
-              color: _getBackgroundColor(),
-              // 背景图片支持（对应原项目 ReadBookConfig.bg）
-              image: ReadBookConfig.instance.backgroundImage != null
-                  ? DecorationImage(
-                      image: AssetImage(
-                        ReadBookConfig.instance.backgroundImage!,
-                      ),
-                      fit: BoxFit.cover,
-                    )
-                  : null,
-            ),
-            child: Column(
-              children: [
-                // 状态栏占位
-                if (showStatusBar) SizedBox(height: headerHeight),
-
-                // Header 区域（标题、时间、电池等）
-                _buildHeader(),
-
-                // 分隔线
-                if (!showStatusBar) Divider(height: 1, thickness: 1),
-
-                // 主要内容区域
-                Expanded(
-                  child: ContentTextView(
-                    key: contentTextViewKey,
-                    textPage: textPage,
-                    isMainView: widget.isMainView,
-                    isScroll: widget.isScroll,
-                    callBack: _buildCallBack(),
-                  ),
+            // Header 区域（对应原项目 llHeader）
+            if (showHeader)
+              Padding(
+                padding: EdgeInsets.only(
+                  left: config.headerPaddingLeft.toDouble(),
+                  top: config.headerPaddingTop.toDouble(),
+                  right: config.headerPaddingRight.toDouble(),
+                  bottom: config.headerPaddingBottom.toDouble(),
                 ),
+                child: _buildTipRow(
+                  leftType: ReadTipConfig.tipHeaderLeft,
+                  middleType: ReadTipConfig.tipHeaderMiddle,
+                  rightType: ReadTipConfig.tipHeaderRight,
+                  tipColor: tipColor,
+                  isHeader: true,
+                ),
+              ),
 
-                // Footer 区域（页码、进度等）
-                _buildFooter(),
+            // 顶部分隔线（对应原项目 vwTopDivider）
+            if (showHeader && config.showHeaderLine)
+              Divider(height: 0.5, thickness: 0.5, color: tipDividerColor),
 
-                // 导航栏占位
-                if (showNavigationBar) SizedBox(height: footerHeight),
-              ],
+            // 主要内容区域
+            Expanded(
+              child: ContentTextView(
+                key: contentTextViewKey,
+                textPage: textPage,
+                isMainView: widget.isMainView,
+                isScroll: widget.isScroll,
+                callBack: _buildCallBack(),
+              ),
             ),
-          );
-        },
+
+            // 底部分隔线（对应原项目 vwBottomDivider）
+            if (showFooter && config.showFooterLine)
+              Divider(height: 0.5, thickness: 0.5, color: tipDividerColor),
+
+            // Footer 区域（对应原项目 llFooter）
+            if (showFooter)
+              Padding(
+                padding: EdgeInsets.only(
+                  left: config.footerPaddingLeft.toDouble(),
+                  top: config.footerPaddingTop.toDouble(),
+                  right: config.footerPaddingRight.toDouble(),
+                  bottom: config.footerPaddingBottom.toDouble(),
+                ),
+                child: _buildTipRow(
+                  leftType: ReadTipConfig.tipFooterLeft,
+                  middleType: ReadTipConfig.tipFooterMiddle,
+                  rightType: ReadTipConfig.tipFooterRight,
+                  tipColor: tipColor,
+                  isHeader: false,
+                ),
+              ),
+
+            // 导航栏占位（对应原项目 vwNavigationBar）
+            if (!hideNavigationBar) SizedBox(height: footerHeight),
+          ],
+        ),
       ),
     );
   }
 
-  /// 构建 Header（对应原项目 Line 80-122）
-  Widget _buildHeader() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  /// 构建 Header/Footer 提示行（对应原项目布局 llHeader/llFooter）
+  ///
+  /// 使用 Stack 实现左-中-右三栏布局：
+  /// - 左侧：Expanded 占据剩余空间
+  /// - 中间：居中显示
+  /// - 右侧：右对齐
+  Widget _buildTipRow({
+    required int leftType,
+    required int middleType,
+    required int rightType,
+    required Color tipColor,
+    required bool isHeader,
+  }) {
+    final leftVisible = leftType != ReadTipConfig.none;
+    final middleVisible = middleType != ReadTipConfig.none;
+    final rightVisible = rightType != ReadTipConfig.none;
+
+    // 对应原项目：tvFooterLeft.isInvisible = tipFooterLeft == none
+    // footerLeft 使用 invisible（保留空间），其他使用 gone（不保留空间）
+    final leftMaintainSpace = !isHeader;
+
+    return SizedBox(
+      height: 20.0,
+      child: Stack(
         children: [
-          // 左侧：章节标题
-          Expanded(
-            child: Text(
-              textPage.title,
-              style: const TextStyle(fontSize: 12),
-              overflow: TextOverflow.ellipsis,
+          // 左侧和右侧
+          Row(
+            children: [
+              // 左侧提示（对应原项目 tvHeaderLeft/tvFooterLeft）
+              if (leftMaintainSpace)
+                Expanded(
+                  child: Visibility(
+                    visible: leftVisible,
+                    maintainSize: true,
+                    maintainAnimation: true,
+                    maintainState: true,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _buildTipWidget(leftType, tipColor),
+                    ),
+                  ),
+                )
+              else if (leftVisible)
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _buildTipWidget(leftType, tipColor),
+                  ),
+                )
+              else
+                const Expanded(child: SizedBox.shrink()),
+
+              // 右侧提示（对应原项目 tvHeaderRight/tvFooterRight，marginLeft=3dp）
+              if (rightVisible)
+                Padding(
+                  padding: const EdgeInsets.only(left: 3),
+                  child: _buildTipWidget(rightType, tipColor),
+                ),
+            ],
+          ),
+
+          // 中间提示（对应原项目 tvHeaderMiddle/tvFooterMiddle，居中）
+          if (middleVisible)
+            Center(
+              child: _buildTipWidget(middleType, tipColor),
             ),
-          ),
-
-          // 中间：时间
-          Text(
-            _formatTime(DateTime.now()),
-            style: const TextStyle(fontSize: 12),
-          ),
-
-          // 右侧：电池
-          Text('$battery%', style: const TextStyle(fontSize: 11)),
         ],
       ),
     );
   }
 
-  /// 构建 Footer（对应原项目 Line 80-122）
-  Widget _buildFooter() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          // 左侧：书籍名称（对应原项目 tvBookName）
-          Expanded(
-            child: Consumer(
-              builder: (context, ref, child) {
-                final bookName =
-                    ref.watch(readBookProvider).book?.name ?? '未知书籍';
-                return Text(
-                  bookName,
-                  style: const TextStyle(fontSize: 12),
-                  overflow: TextOverflow.ellipsis,
-                );
-              },
-            ),
-          ),
+  /// 根据提示类型构建对应的 Widget（对应原项目 upTipStyle 中各 tipView 赋值逻辑）
+  Widget _buildTipWidget(int tipType, Color tipColor) {
+    final style = TextStyle(fontSize: 12, color: tipColor);
 
-          // 中间：页码 + 总进度（对应原项目 tvPageAndTotal）
-          Consumer(
-            builder: (context, ref, child) {
-              final totalProgress = textPage.readProgress;
+    switch (tipType) {
+      case ReadTipConfig.none:
+        return const SizedBox.shrink();
 
-              return Text(
-                '${textPage.index + 1}/${textPage.pageSize}  $totalProgress',
-                style: const TextStyle(fontSize: 12),
-              );
-            },
-          ),
+      case ReadTipConfig.chapterTitle:
+        // 对应原项目 tvTitle
+        return Text(
+          textPage.title,
+          style: style,
+          overflow: TextOverflow.ellipsis,
+          maxLines: 1,
+        );
 
-          // 右侧：章节进度（对应原项目 tvTotalProgress1）
-          Text(
-            '${textPage.chapterIndex + 1}/${textPage.chapterSize}',
-            style: const TextStyle(fontSize: 12),
-          ),
-        ],
-      ),
-    );
+      case ReadTipConfig.time:
+        // 对应原项目 tvTime
+        return Text(_formatTime(DateTime.now()), style: style);
+
+      case ReadTipConfig.battery:
+        // 对应原项目 tvBattery（电池图标模式）
+        return BatteryView(
+          battery: battery,
+          isBattery: true,
+          color: tipColor,
+        );
+
+      case ReadTipConfig.page:
+        // 对应原项目 tvPage
+        return Text(_getPageText(), style: style);
+
+      case ReadTipConfig.totalProgress:
+        // 对应原项目 tvTotalProgress
+        return Text(textPage.readProgress, style: style);
+
+      case ReadTipConfig.pageAndTotal:
+        // 对应原项目 tvPageAndTotal
+        return Text('${_getPageText()}  ${textPage.readProgress}', style: style);
+
+      case ReadTipConfig.bookName:
+        // 对应原项目 tvBookName
+        return Text(
+          ref.watch(readBookProvider).book?.name ?? '',
+          style: style,
+          overflow: TextOverflow.ellipsis,
+          maxLines: 1,
+        );
+
+      case ReadTipConfig.timeBattery:
+        // 对应原项目 tvTimeBattery（时间+电池图标）
+        return BatteryView(
+          battery: battery,
+          isBattery: true,
+          text: _formatTime(DateTime.now()),
+          color: tipColor,
+        );
+
+      case ReadTipConfig.timeBatteryPercentage:
+        // 对应原项目 tvTimeBatteryP（时间+电池百分比）
+        return Text('${_formatTime(DateTime.now())} $battery%', style: style);
+
+      case ReadTipConfig.batteryPercentage:
+        // 对应原项目 tvBatteryP（电池百分比）
+        return Text('$battery%', style: style);
+
+      case ReadTipConfig.totalProgress1:
+        // 对应原项目 tvTotalProgress1（章节进度 chapterIndex+1/chapterSize）
+        return Text(
+          '${textPage.chapterIndex + 1}/${textPage.chapterSize}',
+          style: style,
+        );
+
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
+  /// 获取页码文本（对应原项目 setProgress 中 tvPage/tvPageAndTotal 的页码部分）
+  String _getPageText() {
+    if (textPage.isCompleted) {
+      return '${textPage.index + 1}/${textPage.pageSize}';
+    } else {
+      final pageSizeInt = textPage.pageSize;
+      final pageSize = pageSizeInt <= 0 ? '-' : '~$pageSizeInt';
+      return '${textPage.index + 1}/$pageSize';
+    }
+  }
+
+  /// 获取提示文字颜色（对应原项目 upStyle 中 tipColor 逻辑）
+  ///
+  /// tipColor == 0 时使用 textColor，否则使用 tipColor
+  Color _getTipColor() {
+    final tipColorInt = ReadTipConfig.tipColor;
+    if (tipColorInt == 0) {
+      return Color(ReadBookConfig.instance.textColor);
+    }
+    return Color(tipColorInt);
+  }
+
+  /// 获取分隔线颜色（对应原项目 upStyle 中 tipDividerColor 逻辑）
+  ///
+  /// tipDividerColor == -1 时使用默认分隔线颜色
+  /// tipDividerColor == 0 时使用文字颜色
+  /// 其他值直接作为颜色值
+  Color _getTipDividerColor() {
+    final dividerColorInt = ReadTipConfig.tipDividerColor;
+    if (dividerColorInt == -1) {
+      // 默认分隔线颜色（对应原项目 R.color.divider）
+      return const Color(0x1F000000);
+    } else if (dividerColorInt == 0) {
+      return Color(ReadBookConfig.instance.textColor);
+    }
+    return Color(dividerColorInt);
   }
 
   /// 格式化时间
@@ -469,13 +632,14 @@ class _PageViewCallBack implements CallBack {
     // h2 = if (binding.llHeader.isGone) 0 else binding.llHeader.height
     // return h1 + h2 + binding.vwRoot.paddingTop
 
-    final statusBarHeight = pageViewState.showStatusBar ? 24.0 : 0.0;
-    final headerHeight = pageViewState.headerHeight;
-    final footerHeight = pageViewState.footerHeight;
+    final hideStatusBar = ReadBookConfig.instance.hideStatusBar;
+    final statusBarHeight = hideStatusBar ? 0.0 : MediaQuery.of(pageViewState.context).padding.top;
+    final headerHeightVal = pageViewState.headerHeight;
+    final footerHeightVal = pageViewState.footerHeight;
 
     // 使用 MediaQuery 获取屏幕高度并减去 header 和 footer
     final screenHeight = MediaQuery.of(pageViewState.context).size.height;
-    return screenHeight - statusBarHeight - headerHeight - footerHeight;
+    return screenHeight - statusBarHeight - headerHeightVal - footerHeightVal;
   }
 
   @override
