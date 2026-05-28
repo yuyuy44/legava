@@ -147,34 +147,35 @@ class ChapterProvider {
 
   /// 计算文本高度
   static void _calculateTextHeight() {
-    // 初始化 TextMeasure（对应原项目 measureTextSplit）
+    final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
+
     if (contentPaint != null) {
       textMeasure = TextMeasure(
-        TextStyle(fontSize: ReadBookConfig().textSize.toDouble()),
+        TextStyle(
+          fontSize: ReadBookConfig().textSize.toDouble(),
+          letterSpacing: letterSpacing,
+        ),
       );
     }
 
-    // 测量标题高度（对应原项目 titlePaintTextHeight = titlePaint.textHeight）
-    // Android 的 textHeight = descent - ascent + leading
     if (titlePaint != null) {
       titlePaint!.text = TextSpan(
         text: '测',
         style: TextStyle(
-          fontSize: ReadBookConfig().textSize.toDouble(), // 从配置读取
+          fontSize: ReadBookConfig().textSize.toDouble(),
           fontWeight: FontWeight.bold,
+          letterSpacing: letterSpacing,
         ),
       );
       titlePaint!.layout();
-      // 使用 preferredLineHeight 获取标准行高（等价于 Android 的 descent - ascent + leading）
       titlePaintTextHeight = titlePaint!.preferredLineHeight;
-      // 从 computeLineMetrics 获取实际字体度量
       final titleMetrics = titlePaint!.computeLineMetrics();
       if (titleMetrics.isNotEmpty) {
         titlePaintFontMetrics = FontMetrics(
           ascent: -titleMetrics.first.ascent,
           descent: titleMetrics.first.descent,
-          top: -titleMetrics.first.ascent, // Flutter 没有 top 概念，用 ascent 近似
-          bottom: titleMetrics.first.descent, // Flutter 没有 bottom 概念，用 descent 近似
+          top: -titleMetrics.first.ascent,
+          bottom: titleMetrics.first.descent,
           leading: 0.0,
         );
       } else {
@@ -182,18 +183,16 @@ class ChapterProvider {
       }
     }
 
-    // 测量正文高度（对应原项目 contentPaintTextHeight = contentPaint.textHeight）
     if (contentPaint != null) {
       contentPaint!.text = TextSpan(
         text: '测',
         style: TextStyle(
-          fontSize: ReadBookConfig().textSize.toDouble(), // 从配置读取
+          fontSize: ReadBookConfig().textSize.toDouble(),
+          letterSpacing: letterSpacing,
         ),
       );
       contentPaint!.layout();
-      // 使用 preferredLineHeight 获取标准行高
       contentPaintTextHeight = contentPaint!.preferredLineHeight;
-      // 从 computeLineMetrics 获取实际字体度量
       final contentMetrics = contentPaint!.computeLineMetrics();
       if (contentMetrics.isNotEmpty) {
         contentPaintFontMetrics = FontMetrics(
@@ -211,12 +210,19 @@ class ChapterProvider {
 
   /// 测量缩进宽度
   static double _measureIndentWidth(String bodyIndent) {
+    final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
     final painter = TextPainter(
-      text: TextSpan(text: bodyIndent),
+      text: TextSpan(
+        text: bodyIndent,
+        style: TextStyle(
+          fontSize: ReadBookConfig().textSize.toDouble(),
+          letterSpacing: letterSpacing,
+        ),
+      ),
       textDirection: TextDirection.ltr,
     );
     painter.layout();
-    return painter.width;
+    return painter.width / bodyIndent.length;
   }
 
   /// 更新布局尺寸（对应原项目 Line 990-1035）

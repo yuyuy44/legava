@@ -8,6 +8,7 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_progress.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/ui/book/read/text_action_menu.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/models/read_aloud.dart';
 import 'package:legado_flutter/models/read_book.dart';
@@ -63,6 +64,15 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   AutoPager? _autoPager;
   void Function()? _cancelUpConfigListener;
+  final _readViewKey = GlobalKey();
+
+  String _readViewSelectedText() {
+    try {
+      return (_readViewKey.currentState as dynamic).getSelectText() as String;
+    } catch (_) {
+      return '';
+    }
+  }
 
   ReadBookState get _readState => ref.watch(readBookProvider);
   ReadBookNotifier get _readNotifier => ref.read(readBookProvider.notifier);
@@ -248,6 +258,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   @override
   Widget buildReadContent(BuildContext context) {
     return ReadView(
+      key: _readViewKey,
       callBack: this,
       onAutoPagerReady: (pager) => _autoPager = pager,
     );
@@ -573,54 +584,85 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   // ========== 文本选择操作菜单（对应原项目 showTextActionMenu / TextActionMenu.CallBack） ==========
 
+  TextActionMenu? _textActionMenu;
+
   @override
-  void showTextActionMenu() {
-    // 对应原项目 ReadBookActivity.showTextActionMenu Line 823-836
-    // 在 Flutter 中，文本选择操作由系统或自定义 SelectionArea 处理
-    // 此处提供简化实现：显示底部操作菜单
-    final modalBottomSheet = showModalBottomSheet<void>(
+  void showTextActionMenu(Rect selectionRect) {
+    print('DEBUG: showTextActionMenu called, rect=$selectionRect, mounted=$mounted');
+    _textActionMenu?.dismiss();
+    if (!mounted) return;
+    final selectedText = _readViewSelectedText();
+    print('DEBUG: selectedText="$selectedText"');
+    _textActionMenu = TextActionMenu(
+      selectedText: selectedText,
+      callback: _TextActionMenuCallback(this),
+    );
+    try {
+      final overlayState = Overlay.of(context);
+      print('DEBUG: Overlay.of(context) obtained, inserting...');
+      _textActionMenu!.show(
+        overlayState,
+        selectionRect,
+        viewportHeight: MediaQuery.of(context).size.height,
+      );
+      print('DEBUG: Overlay insert done');
+    } catch (e) {
+      print('DEBUG: Overlay insert failed: $e');
+      _textActionMenu = null;
+    }
+  }
+
+  void _dismissTextActionMenu() {
+    _textActionMenu?.dismiss();
+    _textActionMenu = null;
+  }
+
+  // ========== TextActionMenu 回调实现 ==========
+
+  void _onTextAction(TextAction action) {
+    _dismissTextActionMenu();
+    switch (action) {
+      case TextAction.copy:
+        break;
+      case TextAction.replace:
+        _showEffectiveReplacesDialog();
+        break;
+      case TextAction.bookmark:
+        addBookmark();
+        break;
+      case TextAction.aloud:
+        _readNotifier.readAloud();
+        break;
+      case TextAction.dict:
+        _showDictDialog();
+        break;
+      case TextAction.searchContent:
+        final selectedText = _readViewSelectedText();
+        openSearchActivity(selectedText);
+        break;
+      case TextAction.browser:
+        break;
+      case TextAction.share:
+        break;
+    }
+  }
+
+  void _showDictDialog() {
+    final selectedText = _readViewSelectedText();
+    if (selectedText.isEmpty) return;
+    showDialog(
       context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.volume_up),
-              title: const Text('朗读选中'),
-              onTap: () {
-                Navigator.pop(context);
-                _readNotifier.readAloud();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.bookmark_border),
-              title: const Text('添加书签'),
-              onTap: () {
-                Navigator.pop(context);
-                addBookmark();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.find_replace),
-              title: const Text('替换规则'),
-              onTap: () {
-                Navigator.pop(context);
-                _showEffectiveReplacesDialog();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.search),
-              title: const Text('搜索全文'),
-              onTap: () {
-                Navigator.pop(context);
-                openSearchActivity(null);
-              },
-            ),
-          ],
-        ),
+      builder: (_) => AlertDialog(
+        title: Text(selectedText),
+        content: const Text('字典功能开发中'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('确定'),
+          ),
+        ],
       ),
     );
-    unawaited(modalBottomSheet);
   }
 
   // ========== 生效替换规则对话框（对应原项目 EffectiveReplacesDialog） ==========
@@ -828,4 +870,23 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       builder: (context) => const ContentEditDialog(),
     );
   }
+}
+
+class _TextActionMenuCallback implements TextActionMenuCallback {
+  final _ReadBookActivityState _activity;
+
+  _TextActionMenuCallback(this._activity);
+
+  @override
+  String get selectedText =>
+      _activity._readViewSelectedText();
+
+  @override
+  bool onMenuItemSelected(TextAction action) {
+    _activity._onTextAction(action);
+    return true;
+  }
+
+  @override
+  void onMenuActionFinally() {}
 }

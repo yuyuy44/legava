@@ -60,18 +60,28 @@ class TextColumn extends BaseColumn {
 
     // 计算 Y 坐标
     // Flutter 的 TextPainter.paint() 使用左上角作为偏移点，而非基线
-    // 需要从基线位置减去 ascent（ascent 在 FontMetrics 中为负值，所以用 +）
+    // canvas.translate(0, line.lineTop) 已经偏移了 lineTop
+    // fontMetrics.ascent = -flutterAscent（正值），flutterAscent 是负值
+    // 文本顶部 = 基线 + flutterAscent = lineBase + flutterAscent
+    // 相对 lineTop: y = (lineBase - lineTop) + flutterAscent = (lineBase - lineTop) - fontMetrics.ascent
+    // 但 preferredLineHeight ≈ -flutterAscent + flutterDescent
+    // 所以 (lineBase - lineTop) = textHeight - descent = preferredLineHeight - descent
+    // y = preferredLineHeight - descent - ascent ≈ 0
+    // 实际使用 +ascent 是因为 lineBase 计算中 descent 的处理方式
     final fontMetrics = textLine.isTitle
         ? ChapterProvider.titlePaintFontMetrics
         : ChapterProvider.contentPaintFontMetrics;
     final y = (textLine.lineBase - textLine.lineTop) + (fontMetrics?.ascent ?? 0);
 
-    // 创建 TextSpan 并绘制（Flutter 优化：使用 TextPainter）
+    // 创建 TextSpan 并绘制
+    // letterSpacing 必须与排版测量时一致，否则字符位置会偏移
+    final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
     final span = TextSpan(
       text: charData,
       style: TextStyle(
         fontSize: textPainter.text?.style?.fontSize ?? 16.0,
         color: Color(textColor),
+        letterSpacing: letterSpacing,
       ),
     );
 

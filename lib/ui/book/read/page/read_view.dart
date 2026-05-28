@@ -7,6 +7,7 @@ import 'package:legado_flutter/data/entities/book.dart'; // Book
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ✅ 新增 - 读取配置
 import 'package:legado_flutter/helpers/config/read_tip_config.dart'; // ReadTipConfig
+import 'package:legado_flutter/helpers/config/theme_config.dart'; // ThemeConfig
 import 'package:legado_flutter/models/read_book.dart';
 import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
 
@@ -50,7 +51,8 @@ abstract class ReadViewCallBack {
   void sureNewProgress(dynamic progress);
 
   /// 显示文本操作菜单
-  void showTextActionMenu();
+  /// [selectionRect] 选区在阅读视图中的位置
+  void showTextActionMenu(Rect selectionRect);
 
   /// 更新系统 UI 可见性
   void upSystemUiVisibility();
@@ -169,6 +171,8 @@ class _ReadViewState extends ConsumerState<ReadView>
     key: curPageKey,
     isMainView: true,
     isScroll: isScroll,
+    onSelectedStartChanged: _onSelectedStartChanged,
+    onSelectedEndChanged: _onSelectedEndChanged,
   );
 
   legado_page.PageView get nextPageWidget => legado_page.PageView(
@@ -206,6 +210,15 @@ class _ReadViewState extends ConsumerState<ReadView>
   bool pressOnTextSelected = false;
   TextPos initialTextPos =
       TextPos(); // 对应原项目 Line 68: val initialTextPos = TextPos()
+
+  // 选择指针位置（对应原项目 cursorLeft/cursorRight ImageView）
+  Offset? selectionStartHandlePos;
+  Offset? selectionEndHandlePos;
+  bool _draggingStartHandle = false;
+  bool _draggingEndHandle = false;
+  bool reverseStartCursor = false;
+  bool reverseEndCursor = false;
+  static const double _handleSize = 24.0;
 
   /// 查找单词边界（对应原项目 Line 348-359: boundary.setText...boundary.next()）
   ///
@@ -624,7 +637,7 @@ class _ReadViewState extends ConsumerState<ReadView>
 
   /// 长按处理（对应原项目 Line 317-386）
   void _onLongPress() {
-    // 对应原项目 ReadView.onLongClick
+    print('DEBUG: _onLongPress called at ($startX, $startY)');
     try {
       curPage?.longPress(startX, startY, (textPos) {
         setState(() {
@@ -757,9 +770,90 @@ class _ReadViewState extends ConsumerState<ReadView>
   }
 
   void onChapterLoadError(String msg) {
-    // 对应原项目 ReadView.onChapterLoadError
-    // 章节加载错误回调，显示错误信息
     showSnackBar(msg);
+  }
+
+  Offset _convertToReadViewLocal(double x, double y) {
+    final pageState = curPageKey.currentState;
+    if (pageState != null) {
+      final headerH = pageState.headerHeight;
+      return Offset(x, y + headerH);
+    }
+    return Offset(x, y);
+  }
+
+  void _onSelectedStartChanged(double x, double y, double top) {
+    final pos = _convertToReadViewLocal(x, y);
+    print('DEBUG: _onSelectedStartChanged raw=($x, $y) converted=$pos');
+    setState(() {
+      selectionStartHandlePos = pos;
+    });
+  }
+
+  void _onSelectedEndChanged(double x, double y) {
+    final pos = _convertToReadViewLocal(x, y);
+    print('DEBUG: _onSelectedEndChanged raw=($x, $y) converted=$pos');
+    setState(() {
+      selectionEndHandlePos = pos;
+    });
+  }
+
+  bool _hitTestStartHandle(double x, double y) {
+    if (selectionStartHandlePos == null) return false;
+    final handleRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(
+          selectionStartHandlePos!.dx - _handleSize / 2,
+          selectionStartHandlePos!.dy + _handleSize / 2,
+        ),
+        width: _handleSize * 2,
+        height: _handleSize * 2,
+      ),
+      Radius.circular(_handleSize),
+    );
+    return handleRect.contains(Offset(x, y));
+  }
+
+  bool _hitTestEndHandle(double x, double y) {
+    if (selectionEndHandlePos == null) return false;
+    final handleRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(
+          selectionEndHandlePos!.dx + _handleSize / 2,
+          selectionEndHandlePos!.dy + _handleSize / 2,
+        ),
+        width: _handleSize * 2,
+        height: _handleSize * 2,
+      ),
+      Radius.circular(_handleSize),
+    );
+    return handleRect.contains(Offset(x, y));
+  }
+
+  Rect _getSelectionRect() {
+    if (selectionStartHandlePos != null && selectionEndHandlePos != null) {
+      final left = selectionStartHandlePos!.dx;
+      final top = selectionStartHandlePos!.dy;
+      final right = selectionEndHandlePos!.dx;
+      final bottom = selectionEndHandlePos!.dy;
+      final localRect = Rect.fromLTRB(
+        left < right ? left : right,
+        top < bottom ? top : bottom,
+        left < right ? right : left,
+        top < bottom ? bottom : top,
+      );
+      final renderBox = context.findRenderObject() as RenderBox?;
+      if (renderBox != null && renderBox.hasSize) {
+        final offset = renderBox.localToGlobal(Offset.zero);
+        return localRect.shift(offset);
+      }
+      return localRect;
+    }
+    return Rect.zero;
+  }
+
+  String getSelectText() {
+    return curPage?.getSelectedText() ?? '';
   }
 
   /// 销毁（对应原项目 Line 495-499）
@@ -871,6 +965,24 @@ class _ReadViewState extends ConsumerState<ReadView>
               child: Offstage(offstage: true, child: prevPageWidget),
             ),
 
+            // 选择指针层（对应原项目 cursorLeft/cursorRight ImageView）
+            // 始终存在于 Stack 中，避免条件插入导致 GestureDetector 重建丢失手势
+            Positioned.fill(
+              child: CustomPaint(
+                painter:
+                    isTextSelected &&
+                        selectionStartHandlePos != null &&
+                        selectionEndHandlePos != null
+                    ? _SelectionHandlePainter(
+                        startPos: selectionStartHandlePos!,
+                        endPos: selectionEndHandlePos!,
+                        handleSize: _handleSize,
+                        color: Color(ThemeConfig().accentColor),
+                      )
+                    : null,
+              ),
+            ),
+
             // 手势检测层
             Positioned.fill(
               child: GestureDetector(
@@ -878,9 +990,25 @@ class _ReadViewState extends ConsumerState<ReadView>
                 onPanStart: (details) {
                   widget.callBack.screenOffTimerStart();
 
+                  // 检测是否触摸到选择指针（对应原项目 ReadBookActivity.onTouch）
                   if (isTextSelected) {
+                    final touchX = details.localPosition.dx;
+                    final touchY = details.localPosition.dy;
+                    if (_hitTestStartHandle(touchX, touchY)) {
+                      _draggingStartHandle = true;
+                      _draggingEndHandle = false;
+                      return;
+                    } else if (_hitTestEndHandle(touchX, touchY)) {
+                      _draggingEndHandle = true;
+                      _draggingStartHandle = false;
+                      return;
+                    }
+
+                    // 未触摸到指针，取消选择
                     curPage?.cancelSelect();
                     isTextSelected = false;
+                    selectionStartHandlePos = null;
+                    selectionEndHandlePos = null;
                     pressOnTextSelected = true;
                   } else {
                     pressOnTextSelected = false;
@@ -895,7 +1023,6 @@ class _ReadViewState extends ConsumerState<ReadView>
                     details.localPosition.dy,
                   );
 
-                  // 启动长按计时器（替代 onLongPress，避免手势冲突）
                   _longPressTimer?.cancel();
                   _longPressTimer = Timer(
                     const Duration(milliseconds: _longPressTimeout),
@@ -907,13 +1034,31 @@ class _ReadViewState extends ConsumerState<ReadView>
                     },
                   );
 
-                  // 调用 delegate.onDown（对应原项目 Line 207）
                   _pageDelegate?.onDown();
-
-                  // 调用 delegate.onTouch 处理按下事件（对应原项目 Line 206）
                   _pageDelegate?.onTouch({'action': 'down'});
                 },
                 onPanUpdate: (details) {
+                  if (_draggingStartHandle) {
+                    final x = details.localPosition.dx + _handleSize;
+                    final y = details.localPosition.dy - _handleSize;
+                    if (!reverseStartCursor) {
+                      curPage?.selectStartMove(x, y);
+                    } else {
+                      curPage?.selectEndMove(x, y);
+                    }
+                    return;
+                  }
+                  if (_draggingEndHandle) {
+                    final x = details.localPosition.dx - _handleSize;
+                    final y = details.localPosition.dy - _handleSize;
+                    if (!reverseEndCursor) {
+                      curPage?.selectEndMove(x, y);
+                    } else {
+                      curPage?.selectStartMove(x, y);
+                    }
+                    return;
+                  }
+
                   if (!pressDown) return;
 
                   final absX = (startX - details.localPosition.dx).abs();
@@ -924,18 +1069,14 @@ class _ReadViewState extends ConsumerState<ReadView>
                   }
 
                   if (isMove) {
-                    // 处理滑动（对应原项目 Line 218-225）
                     longPressed = false;
-                    // 检测到移动，取消长按计时器
                     _longPressTimer?.cancel();
 
-                    // 设置触摸点并触发重绘（对应原项目 Line 108）
                     setTouchPoint(
                       details.localPosition.dx,
                       details.localPosition.dy,
                     );
 
-                    // 调用 delegate.onTouch 处理滑动事件（对应原项目 ReadView.kt Line 224）
                     _pageDelegate?.onTouch({
                       'action': 'move',
                       'x': details.localPosition.dx,
@@ -944,30 +1085,43 @@ class _ReadViewState extends ConsumerState<ReadView>
                   }
                 },
                 onPanEnd: (details) {
+                  print(
+                    'DEBUG: onPanEnd called, isTextSelected=$isTextSelected, pressDown=$pressDown, isMove=$isMove, longPressed=$longPressed, pressOnTextSelected=$pressOnTextSelected, draggingStart=$_draggingStartHandle, draggingEnd=$_draggingEndHandle',
+                  );
                   widget.callBack.screenOffTimerStart();
-
-                  // 取消长按计时器
                   _longPressTimer?.cancel();
+
+                  if (_draggingStartHandle || _draggingEndHandle) {
+                    _draggingStartHandle = false;
+                    _draggingEndHandle = false;
+                    reverseStartCursor = false;
+                    reverseEndCursor = false;
+                    final rect = _getSelectionRect();
+                    print(
+                      'DEBUG: onPanEnd handle drag, rect=$rect, start=$selectionStartHandlePos, end=$selectionEndHandlePos',
+                    );
+                    widget.callBack.showTextActionMenu(rect);
+                    return;
+                  }
 
                   if (!pressDown) return;
                   pressDown = false;
 
-                  // 单击检测：没有移动、没有长按、没有按在文本选择区域上
                   if (!isMove && !longPressed && !pressOnTextSelected) {
-                    // 检查页面内容是否处理了点击（图片、按钮等）
                     if (!(curPage?.onClick(startX, startY) ?? false)) {
                       _onSingleTapUp();
                     }
                     return;
                   }
 
-                  // 文本选择结束
                   if (isTextSelected) {
                     pressOnTextSelected = false;
-                    // 选择完成后显示文本操作菜单
-                    widget.callBack.showTextActionMenu();
+                    final rect = _getSelectionRect();
+                    print(
+                      'DEBUG: onPanEnd isTextSelected, rect=$rect, start=$selectionStartHandlePos, end=$selectionEndHandlePos',
+                    );
+                    widget.callBack.showTextActionMenu(rect);
                   } else if (_pageDelegate != null && _pageDelegate!.isMoved) {
-                    // 如果已经移动过，调用 delegate.onTouch 处理抬起事件（对应原项目 Line 244-246）
                     _pageDelegate!.onTouch({'action': 'up'});
                   }
                 },
@@ -977,5 +1131,94 @@ class _ReadViewState extends ConsumerState<ReadView>
         );
       },
     );
+  }
+}
+
+class _SelectionHandlePainter extends CustomPainter {
+  final Offset startPos;
+  final Offset endPos;
+  final double handleSize;
+  final Color color;
+
+  _SelectionHandlePainter({
+    required this.startPos,
+    required this.endPos,
+    required this.handleSize,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+
+    _drawLeftHandle(canvas, paint, startPos);
+    _drawRightHandle(canvas, paint, endPos);
+  }
+
+  void _drawLeftHandle(Canvas canvas, Paint paint, Offset pos) {
+    final cx = pos.dx - handleSize / 2;
+    final cy = pos.dy + handleSize / 2;
+    final r = handleSize / 2;
+
+    final path = Path();
+    path.moveTo(cx, cy - r);
+    path.arcToPoint(
+      Offset(cx, cy + r),
+      radius: Radius.circular(r),
+      clockwise: true,
+    );
+    path.arcToPoint(
+      Offset(cx, cy - r),
+      radius: Radius.circular(r),
+      clockwise: true,
+    );
+    path.close();
+
+    canvas.drawPath(path, paint);
+
+    canvas.drawLine(
+      Offset(pos.dx, pos.dy - r),
+      Offset(pos.dx, pos.dy),
+      Paint()
+        ..color = color
+        ..strokeWidth = 2.0,
+    );
+  }
+
+  void _drawRightHandle(Canvas canvas, Paint paint, Offset pos) {
+    final cx = pos.dx + handleSize / 2;
+    final cy = pos.dy + handleSize / 2;
+    final r = handleSize / 2;
+
+    final path = Path();
+    path.moveTo(cx, cy - r);
+    path.arcToPoint(
+      Offset(cx, cy + r),
+      radius: Radius.circular(r),
+      clockwise: true,
+    );
+    path.arcToPoint(
+      Offset(cx, cy - r),
+      radius: Radius.circular(r),
+      clockwise: true,
+    );
+    path.close();
+
+    canvas.drawPath(path, paint);
+
+    canvas.drawLine(
+      Offset(pos.dx, pos.dy - r),
+      Offset(pos.dx, pos.dy),
+      Paint()
+        ..color = color
+        ..strokeWidth = 2.0,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SelectionHandlePainter oldDelegate) {
+    return startPos != oldDelegate.startPos ||
+        endPos != oldDelegate.endPos ||
+        color != oldDelegate.color;
   }
 }

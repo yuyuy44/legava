@@ -46,17 +46,24 @@ class TextActionMenu {
     _isShowing = true;
 
     _overlayEntry = OverlayEntry(
-      builder: (context) => _TextActionMenuWidget(
-        selectedText: selectedText,
-        expandTextMenu: _expandTextMenu,
-        selectionRect: selectionRect,
-        viewportHeight: viewportHeight,
-        onAction: _handleAction,
-        onDismiss: dismiss,
-      ),
+      builder: (context) {
+        return _TextActionMenuWidget(
+          selectedText: selectedText,
+          expandTextMenu: _expandTextMenu,
+          selectionRect: selectionRect,
+          viewportHeight: viewportHeight,
+          onAction: _handleAction,
+          onDismiss: dismiss,
+        );
+      },
     );
 
-    overlayState.insert(_overlayEntry!);
+    try {
+      overlayState.insert(_overlayEntry!);
+    } catch (e) {
+      _isShowing = false;
+      _overlayEntry = null;
+    }
   }
 
   /// 关闭菜单 - 对应原项目 dismiss()
@@ -254,69 +261,42 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
   }
 
   /// 计算弹出菜单位置 - 对应原项目 show() 中的定位逻辑
-  _MenuPosition _calculateMenuPosition(BoxConstraints constraints) {
+  _MenuPosition _calculateMenuPosition() {
     final selectionRect = widget.selectionRect;
     final expandTextMenu = widget.expandTextMenu;
 
-    // 估算菜单高度
-    // 非展开模式: 一行菜单约 48px + padding
-    // 展开模式: 两行菜单约 96px + padding
     final double menuHeight = expandTextMenu ? 100.0 : 52.0;
     final double menuWidth = expandTextMenu ? 360.0 : 280.0;
+    final screenSize = MediaQuery.of(context).size;
+    final screenWidth = screenSize.width;
+    final screenHeight =
+        widget.viewportHeight > 0 ? widget.viewportHeight : screenSize.height;
 
-    double left;
+    double left = (selectionRect.left + selectionRect.right) / 2 - menuWidth / 2;
     double top;
 
-    if (expandTextMenu) {
-      // 展开模式 - 对应原项目 expandTextMenu == true 的逻辑
-      if (selectionRect.top > 500) {
-        // 选区上方有足够空间，显示在选区上方
-        left = selectionRect.left;
-        top = (widget.viewportHeight > 0
-                ? widget.viewportHeight
-                : constraints.maxHeight) -
-            selectionRect.top;
-        // 转换为从顶部计算的坐标
-        top = selectionRect.top - menuHeight;
-      } else if (selectionRect.bottom - selectionRect.top > 500) {
-        // 选区高度足够，显示在选区顶部下方
-        left = selectionRect.left;
-        top = selectionRect.top;
-      } else {
-        // 显示在选区底部下方
-        left = selectionRect.right;
-        top = selectionRect.bottom;
-      }
+    final spaceAbove = selectionRect.top;
+    final spaceBelow = screenHeight - selectionRect.bottom;
+
+    if (spaceAbove > menuHeight + 8) {
+      top = selectionRect.top - menuHeight - 4;
+    } else if (spaceBelow > menuHeight + 8) {
+      top = selectionRect.bottom + 4;
     } else {
-      // 折叠模式 - 对应原项目 expandTextMenu == false 的逻辑
-      if (selectionRect.bottom > 500) {
-        // 选区下方有足够空间，显示在选区上方
-        left = selectionRect.left;
-        top = selectionRect.top - menuHeight;
-      } else if (selectionRect.bottom - selectionRect.top > 500) {
-        left = selectionRect.left;
-        top = selectionRect.top;
-      } else {
-        left = selectionRect.right;
-        top = selectionRect.bottom;
-      }
+      top = (screenHeight - menuHeight) / 2;
     }
 
-    // 确保菜单不超出屏幕边界
-    final screenWidth = constraints.maxWidth;
-    final screenHeight = constraints.maxHeight;
-
-    if (left + menuWidth > screenWidth) {
+    if (left + menuWidth > screenWidth - 8) {
       left = screenWidth - menuWidth - 8;
     }
     if (left < 8) {
       left = 8;
     }
-    if (top + menuHeight > screenHeight) {
-      top = screenHeight - menuHeight - 8;
-    }
     if (top < 8) {
       top = 8;
+    }
+    if (top + menuHeight > screenHeight - 8) {
+      top = screenHeight - menuHeight - 8;
     }
 
     return _MenuPosition(left: left, top: top);
@@ -363,30 +343,27 @@ class _TextActionMenuWidgetState extends State<_TextActionMenuWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final position = _calculateMenuPosition(constraints);
+    final position = _calculateMenuPosition();
 
-        return Stack(
-          children: [
-            // 点击空白区域关闭菜单
-            Positioned.fill(
-              child: GestureDetector(
-                onTap: widget.onDismiss,
-                behavior: HitTestBehavior.opaque,
-                child: const SizedBox.expand(),
-              ),
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: widget.onDismiss,
+              behavior: HitTestBehavior.translucent,
+              child: const SizedBox.expand(),
             ),
-
-            // 菜单弹出层
-            Positioned(
-              left: position.left,
-              top: position.top,
-              child: _buildMenu(context),
-            ),
-          ],
-        );
-      },
+          ),
+          Positioned(
+            left: position.left,
+            top: position.top,
+            child: _buildMenu(context),
+          ),
+        ],
+      ),
     );
   }
 

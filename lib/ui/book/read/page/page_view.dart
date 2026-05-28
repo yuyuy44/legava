@@ -27,12 +27,16 @@ class PageView extends ConsumerStatefulWidget {
   final bool isMainView;
   final bool isScroll;
   final VoidCallback? onSizeChanged;
+  final void Function(double x, double y, double top)? onSelectedStartChanged;
+  final void Function(double x, double y)? onSelectedEndChanged;
 
   const PageView({
     super.key,
     this.isMainView = false,
     this.isScroll = false,
     this.onSizeChanged,
+    this.onSelectedStartChanged,
+    this.onSelectedEndChanged,
   });
 
   @override
@@ -255,12 +259,37 @@ class PageViewState extends ConsumerState<PageView> {
     }
   }
 
-  /// 移动选择结束位置（对应原项目 ContentTextView Line 522-524）
   void selectEndMoveIndex(TextPos textPos) {
     final state = contentTextViewKey.currentState;
     if (state != null) {
       (state as dynamic).selectEndMoveIndex(textPos);
     }
+  }
+
+  void selectStartMove(double x, double y) {
+    final state = contentTextViewKey.currentState;
+    if (state != null) {
+      (state as dynamic).selectStartMove(x, y - headerHeight);
+    }
+  }
+
+  void selectEndMove(double x, double y) {
+    final state = contentTextViewKey.currentState;
+    if (state != null) {
+      (state as dynamic).selectEndMove(x, y - headerHeight);
+    }
+  }
+
+  String getSelectedText() {
+    final state = contentTextViewKey.currentState;
+    if (state != null) {
+      try {
+        return (state as dynamic).getSelectedText() as String;
+      } catch (_) {
+        return '';
+      }
+    }
+    return '';
   }
 
   /// 截取页面图像（对应原项目 ViewExtensions.kt Line 189-195）
@@ -599,7 +628,10 @@ class PageViewState extends ConsumerState<PageView> {
 
   /// 构建 CallBack（对应原项目 ContentTextView 需要的回调）
   CallBack _buildCallBack() {
-    return _PageViewCallBack(this, pageFactory: pageFactory);
+    final cb = _PageViewCallBack(this, pageFactory: pageFactory);
+    cb.onSelectedStartChanged = widget.onSelectedStartChanged;
+    cb.onSelectedEndChanged = widget.onSelectedEndChanged;
+    return cb;
   }
 }
 
@@ -607,6 +639,9 @@ class PageViewState extends ConsumerState<PageView> {
 class _PageViewCallBack implements CallBack {
   final PageViewState pageViewState;
   final TextPageFactory _pageFactory;
+
+  void Function(double x, double y, double top)? onSelectedStartChanged;
+  void Function(double x, double y)? onSelectedEndChanged;
 
   _PageViewCallBack(this.pageViewState, {required TextPageFactory pageFactory})
     : _pageFactory = pageFactory;
@@ -655,10 +690,14 @@ class _PageViewCallBack implements CallBack {
   bool get isSelectingSearchResult => false;
 
   @override
-  void upSelectedStart(double x, double y, double top) {}
+  void upSelectedStart(double x, double y, double top) {
+    onSelectedStartChanged?.call(x, y, top);
+  }
 
   @override
-  void upSelectedEnd(double x, double y) {}
+  void upSelectedEnd(double x, double y) {
+    onSelectedEndChanged?.call(x, y);
+  }
 
   @override
   void onImageLongPress(double x, double y, String src) {}

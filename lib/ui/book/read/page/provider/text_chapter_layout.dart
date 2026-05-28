@@ -227,8 +227,14 @@ class TextChapterLayout {
     // 使用 ChapterProvider.titlePaint 和 contentPaint
     // 使用 TextMeasure 测量文本宽度（通过 calculateLineWidth 方法）
 
-    final textHeight = isTitle ? 20.0 : 16.0; // 模拟字体高度
-    final fontMetrics = FontMetrics(top: -18.0, bottom: 4.0);
+    final textHeight = isTitle
+        ? ChapterProvider.titlePaintTextHeight
+        : ChapterProvider.contentPaintTextHeight;
+    final fontMetrics = isTitle
+        ? ChapterProvider.titlePaintFontMetrics
+        : ChapterProvider.contentPaintFontMetrics;
+    final lineSpacingExtra = ChapterProvider.lineSpacingExtra;
+    final paragraphSpacing = ChapterProvider.paragraphSpacing;
 
     // 计算起始 Y 坐标
     durY = calculateStartY(isTitle, emptyContent, textHeight);
@@ -283,7 +289,7 @@ class TextChapterLayout {
 
       // 添加到当前页
       pendingTextPage.addLine(textLine);
-      durY += textHeight * 1.2; // lineSpacingExtra
+      durY += textHeight * lineSpacingExtra;
 
       // 更新页面高度
       if (pendingTextPage.height < durY) {
@@ -291,7 +297,7 @@ class TextChapterLayout {
       }
     }
 
-    durY += textHeight * 0.5; // paragraphSpacing
+    durY += textHeight * paragraphSpacing / 10.0;
   }
 
   /// 计算起始 Y 坐标（对应原项目 Line 430-464）

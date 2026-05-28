@@ -1,4 +1,5 @@
 import 'package:flutter/painting.dart'; // TextPainter, TextSpan
+import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
 
 /// 文本测量工具 - 对应原 Android 项目的 TextMeasure.kt
 ///
@@ -12,7 +13,9 @@ class TextMeasure {
 
   TextMeasure(TextStyle textStyle)
     : _painter = TextPainter(textDirection: TextDirection.ltr) {
-    _painter.text = TextSpan(text: '', style: textStyle);
+    final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
+    final styleWithSpacing = textStyle.copyWith(letterSpacing: letterSpacing);
+    _painter.text = TextSpan(text: '', style: styleWithSpacing);
     _chineseCommonWidth = _measureSingleChar('一');
   }
 
