@@ -15,6 +15,7 @@ class ReadMenu extends StatefulWidget {
   final String? sourceName;
   final bool isLocalBook;
   final VoidCallback? onClose;
+  final VoidCallback? onDismiss;
   final VoidCallback? onSourceAction;
   final VoidCallback? onSourceLogin;
   final VoidCallback? onSourceEdit;
@@ -49,6 +50,7 @@ class ReadMenu extends StatefulWidget {
     this.sourceName,
     this.isLocalBook = false,
     this.onClose,
+    this.onDismiss,
     this.onSourceAction,
     this.onSourceLogin,
     this.onSourceEdit,
@@ -318,7 +320,7 @@ class _ReadMenuState extends State<ReadMenu>
       animation: _animController,
       builder: (context, child) {
         return GestureDetector(
-          onTap: widget.onClose,
+          onTap: widget.onDismiss,
           child: Container(
             color: Colors.black54.withValues(alpha: _bgOpacityAnim.value * 0.54),
             child: Column(

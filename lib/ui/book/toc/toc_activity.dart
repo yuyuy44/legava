@@ -235,7 +235,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
 }
 
 /// 章节列表标签页 - 对应 ChapterListFragment
-class ChapterListTab extends StatelessWidget {
+class ChapterListTab extends StatefulWidget {
   final List<BookChapter> chapters;
   final int? currentChapterIndex;
   final Function(BookChapter) onChapterTap;
@@ -248,41 +248,84 @@ class ChapterListTab extends StatelessWidget {
   });
 
   @override
+  State<ChapterListTab> createState() => _ChapterListTabState();
+}
+
+class _ChapterListTabState extends State<ChapterListTab> {
+  final _scrollController = ScrollController();
+  bool _hasScrolledToCurrent = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToCurrentChapter());
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToCurrentChapter() {
+    if (_hasScrolledToCurrent || widget.currentChapterIndex == null) return;
+    _hasScrolledToCurrent = true;
+    final index = widget.currentChapterIndex!;
+    if (index < widget.chapters.length && _scrollController.hasClients) {
+      _scrollController.jumpTo(index * 48.0);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (chapters.isEmpty) {
+    if (widget.chapters.isEmpty) {
       return const Center(child: Text('暂无章节'));
     }
 
-    return ListView.builder(
-      itemCount: chapters.length,
-      itemBuilder: (context, index) {
-        final chapter = chapters[index];
-        final isCurrent = index == currentChapterIndex;
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    final bodyMedium = Theme.of(context).textTheme.bodyMedium;
 
-        return ListTile(
-          leading: isCurrent
-              ? Icon(
-                  Icons.play_circle_fill,
-                  color: Theme.of(context).colorScheme.primary,
-                )
-              : null,
-          title: Text(
-            chapter.title,
-            style: TextStyle(
-              color: isCurrent ? Theme.of(context).colorScheme.primary : null,
-              fontWeight: isCurrent ? FontWeight.bold : null,
+    return ListView.builder(
+      controller: _scrollController,
+      itemCount: widget.chapters.length,
+      itemExtent: 48.0,
+      addAutomaticKeepAlives: false,
+      addRepaintBoundaries: false,
+      itemBuilder: (context, index) {
+        final chapter = widget.chapters[index];
+        final isCurrent = index == widget.currentChapterIndex;
+
+        return InkWell(
+          onTap: () => widget.onChapterTap(chapter),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Row(
+                children: [
+                  if (isCurrent)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8.0),
+                      child: Icon(Icons.play_circle_fill,
+                          size: 18, color: primaryColor),
+                    ),
+                  Expanded(
+                    child: Text(
+                      chapter.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: isCurrent
+                          ? bodyMedium?.copyWith(
+                              color: primaryColor,
+                              fontWeight: FontWeight.bold,
+                            )
+                          : bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          subtitle: isCurrent
-              ? Text(
-                  '当前阅读',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                )
-              : null,
-          onTap: () => onChapterTap(chapter),
         );
       },
     );

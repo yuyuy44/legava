@@ -10,14 +10,20 @@ class PageKeyDialog extends StatefulWidget {
 }
 
 class _PageKeyDialogState extends State<PageKeyDialog> {
-  late bool _volumeKeyPageTurn;
+  late bool _volumeKeyPage;
+  late bool _volumeKeyPageOnPlay;
+  late bool _keyPageOnLongPress;
+  late bool _mouseWheelPage;
   late bool _backKeyExit;
 
   @override
   void initState() {
     super.initState();
     final config = AppConfig.instance;
-    _volumeKeyPageTurn = config.volumeKeyPageTurn;
+    _volumeKeyPage = config.volumeKeyPage;
+    _volumeKeyPageOnPlay = config.volumeKeyPageOnPlay;
+    _keyPageOnLongPress = config.keyPageOnLongPress;
+    _mouseWheelPage = config.mouseWheelPage;
     _backKeyExit = config.backKeyExit;
   }
 
@@ -31,10 +37,37 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
           SwitchListTile(
             title: const Text('音量键翻页'),
             subtitle: const Text('使用音量上下键进行翻页'),
-            value: _volumeKeyPageTurn,
+            value: _volumeKeyPage,
             onChanged: (value) {
-              setState(() => _volumeKeyPageTurn = value);
-              AppConfig.instance.volumeKeyPageTurn = value;
+              setState(() => _volumeKeyPage = value);
+              AppConfig.instance.volumeKeyPage = value;
+            },
+          ),
+          SwitchListTile(
+            title: const Text('朗读时音量键翻页'),
+            subtitle: const Text('朗读播放时仍允许音量键翻页'),
+            value: _volumeKeyPageOnPlay,
+            onChanged: (value) {
+              setState(() => _volumeKeyPageOnPlay = value);
+              AppConfig.instance.volumeKeyPageOnPlay = value;
+            },
+          ),
+          SwitchListTile(
+            title: const Text('长按按键翻页'),
+            subtitle: const Text('长按按键时才翻页，否则仅首次按下翻页'),
+            value: _keyPageOnLongPress,
+            onChanged: (value) {
+              setState(() => _keyPageOnLongPress = value);
+              AppConfig.instance.keyPageOnLongPress = value;
+            },
+          ),
+          SwitchListTile(
+            title: const Text('鼠标滚轮翻页'),
+            subtitle: const Text('使用鼠标滚轮进行翻页'),
+            value: _mouseWheelPage,
+            onChanged: (value) {
+              setState(() => _mouseWheelPage = value);
+              AppConfig.instance.mouseWheelPage = value;
             },
           ),
           SwitchListTile(

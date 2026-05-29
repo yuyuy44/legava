@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,7 +9,6 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_progress.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/ui/book/read/text_action_menu.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/models/read_aloud.dart';
 import 'package:legado_flutter/models/read_book.dart';
@@ -22,16 +22,19 @@ import 'package:legado_flutter/ui/book/read/config/read_style_dialog.dart';
 import 'package:legado_flutter/ui/book/read/content_edit_dialog.dart';
 import 'package:legado_flutter/ui/book/read/effective_replaces_dialog.dart';
 import 'package:legado_flutter/ui/book/read/page/auto_pager.dart';
+import 'package:legado_flutter/ui/book/read/page/entities/page_direction.dart';
 import 'package:legado_flutter/ui/book/read/page/page_view.dart' as legado_page;
 import 'package:legado_flutter/ui/book/read/page/read_view.dart';
 import 'package:legado_flutter/ui/book/read/read_book_search_bar.dart';
 import 'package:legado_flutter/ui/book/read/read_menu.dart';
+import 'package:legado_flutter/ui/book/read/text_action_menu.dart';
 import 'package:legado_flutter/ui/book/searchContent/search_content_activity.dart';
 import 'package:legado_flutter/ui/book/searchContent/search_content_view_model.dart';
 import 'package:legado_flutter/ui/book/searchContent/search_result.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
 import 'package:legado_flutter/ui/replace/replace_rule_activity.dart';
+import 'package:legado_flutter/utils/debounce.dart';
 
 import '../toc/toc_activity.dart';
 import '../toc/toc_activity_result.dart';
@@ -65,6 +68,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   AutoPager? _autoPager;
   void Function()? _cancelUpConfigListener;
   final _readViewKey = GlobalKey();
+  final FocusNode _focusNode = FocusNode();
+  late final LeadingTrailingDebounce _nextPageDebounce;
+  late final LeadingTrailingDebounce _prevPageDebounce;
 
   String _readViewSelectedText() {
     try {
@@ -75,7 +81,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   }
 
   ReadBookState get _readState => ref.watch(readBookProvider);
-  ReadBookNotifier get _readNotifier => ref.read(readBookProvider.notifier);
+  late final ReadBookNotifier _readNotifier;
 
   bool get _isAutoPage => _autoPager?.isRunning ?? false;
 
@@ -95,7 +101,18 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   @override
   void initState() {
     super.initState();
-    // 监听 EventBus.upConfig 事件，当值为 5 时触发重新排版
+    _readNotifier = ref.read(readBookProvider.notifier);
+    _nextPageDebounce = LeadingTrailingDebounce(
+      wait: 600,
+      leading: true,
+      trailing: false,
+    );
+    _prevPageDebounce = LeadingTrailingDebounce(
+      wait: 600,
+      leading: true,
+      trailing: false,
+    );
+    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     _cancelUpConfigListener = observeEvent(EventBus.upConfig, (data) {
       if (data is List && data.contains(5)) {
         _readNotifier.loadContentAwait(
@@ -105,7 +122,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         );
       }
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initRead());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _focusNode.requestFocus();
+      _initRead();
+    });
   }
 
   Future<void> _initRead() async {
@@ -135,6 +155,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
+    _nextPageDebounce.dispose();
+    _prevPageDebounce.dispose();
+    _focusNode.dispose();
     _cancelUpConfigListener?.call();
     autoPageStop();
     _readNotifier.saveProgress();
@@ -251,16 +275,24 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         bottomDialog = 0;
       });
       upSystemUiVisibility(toolBarHide: true);
+      _focusNode.requestFocus();
       return;
     }
   }
 
   @override
   Widget buildReadContent(BuildContext context) {
-    return ReadView(
-      key: _readViewKey,
-      callBack: this,
-      onAutoPagerReady: (pager) => _autoPager = pager,
+    return Listener(
+      onPointerSignal: _onPointerSignal,
+      child: Focus(
+        focusNode: _focusNode,
+        autofocus: true,
+        child: ReadView(
+          key: _readViewKey,
+          callBack: this,
+          onAutoPagerReady: (pager) => _autoPager = pager,
+        ),
+      ),
     );
   }
 
@@ -278,8 +310,15 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       isLocalBook: book?.isLocal ?? false,
       sourceName: _readState.bookSource?.bookSourceName,
       onClose: () {
-        // 返回按钮：关闭阅读页（对应原项目 onBackPressed）
         Navigator.pop(context);
+      },
+      onDismiss: () {
+        setState(() {
+          _showMenu = false;
+          bottomDialog = 0;
+        });
+        upSystemUiVisibility(toolBarHide: true);
+        _focusNode.requestFocus();
       },
       onPreviousChapter: () {
         _readNotifier.moveToPrevChapter(false);
@@ -458,17 +497,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
     Navigator.push<TocActivityResult>(
       context,
-      MaterialPageRoute(
-        builder: (_) => TocScreen(bookUrl: book.bookUrl),
-      ),
+      MaterialPageRoute(builder: (_) => TocScreen(bookUrl: book.bookUrl)),
     ).then((result) {
       if (result != null && mounted) {
-        _readNotifier.saveCurrentBookProgress();
-        _readNotifier.loadContentAwait(
-          result.index,
-          upContent: true,
-          resetPageOffset: true,
-        );
+        _readNotifier.openChapter(result.index);
       }
     });
   }
@@ -550,6 +582,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       bottomDialog = _showMenu ? 1 : 0;
     });
     upSystemUiVisibility(toolBarHide: !_showMenu);
+    if (!_showMenu) {
+      _focusNode.requestFocus();
+    }
   }
 
   // ========== 书签（对应原项目 addBookmark） ==========
@@ -588,26 +623,21 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   @override
   void showTextActionMenu(Rect selectionRect) {
-    print('DEBUG: showTextActionMenu called, rect=$selectionRect, mounted=$mounted');
     _textActionMenu?.dismiss();
     if (!mounted) return;
     final selectedText = _readViewSelectedText();
-    print('DEBUG: selectedText="$selectedText"');
     _textActionMenu = TextActionMenu(
       selectedText: selectedText,
       callback: _TextActionMenuCallback(this),
     );
     try {
       final overlayState = Overlay.of(context);
-      print('DEBUG: Overlay.of(context) obtained, inserting...');
       _textActionMenu!.show(
         overlayState,
         selectionRect,
         viewportHeight: MediaQuery.of(context).size.height,
       );
-      print('DEBUG: Overlay insert done');
     } catch (e) {
-      print('DEBUG: Overlay insert failed: $e');
       _textActionMenu = null;
     }
   }
@@ -863,6 +893,132 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   @override
   void Function()? get showContentEditDialog => _showContentEditDialog;
 
+  // ========== 按键/鼠标滚轮/音量键翻页（对应原项目 ReadBookActivity.onKeyDown/onKeyUp/onGenericMotionEvent） ==========
+
+  bool _handleKeyEvent(KeyEvent event) {
+    if (event is KeyUpEvent) {
+      if (event.logicalKey == LogicalKeyboardKey.audioVolumeUp ||
+          event.logicalKey == LogicalKeyboardKey.audioVolumeDown) {
+        if (AppConfig.instance.volumeKeyPage) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return false;
+
+    final isLongPress = event is KeyRepeatEvent;
+
+    if (menuLayoutIsVisible) return false;
+
+    if (_isPrevKey(event.logicalKey)) {
+      _handleKeyPage(PageDirection.prev, isLongPress);
+      return true;
+    }
+    if (_isNextKey(event.logicalKey)) {
+      _handleKeyPage(PageDirection.next, isLongPress);
+      return true;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.audioVolumeUp) {
+      if (_volumeKeyPage(PageDirection.prev, isLongPress)) return true;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.audioVolumeDown) {
+      if (_volumeKeyPage(PageDirection.next, isLongPress)) return true;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.pageUp ||
+        event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+      _handleKeyPage(PageDirection.prev, isLongPress);
+      return true;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.pageDown ||
+        event.logicalKey == LogicalKeyboardKey.arrowRight ||
+        event.logicalKey == LogicalKeyboardKey.space) {
+      _handleKeyPage(PageDirection.next, isLongPress);
+      return true;
+    }
+
+    return false;
+  }
+
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    if (menuLayoutIsVisible || !AppConfig.instance.mouseWheelPage) return;
+
+    if (event.scrollDelta.dy > 0) {
+      _keyPageDebounce(PageDirection.next, mouseWheel: true);
+    } else if (event.scrollDelta.dy < 0) {
+      _keyPageDebounce(PageDirection.prev, mouseWheel: true);
+    }
+  }
+
+  bool _volumeKeyPage(PageDirection direction, bool longPress) {
+    if (!AppConfig.instance.volumeKeyPage) return false;
+    if (!AppConfig.instance.volumeKeyPageOnPlay &&
+        ref.read(readAloudProvider).isSpeaking) {
+      return false;
+    }
+    if (direction == PageDirection.none) return true;
+    _handleKeyPage(direction, longPress);
+    return true;
+  }
+
+  void _handleKeyPage(PageDirection direction, bool longPress) {
+    if (AppConfig.instance.keyPageOnLongPress) {
+      _keyPage(direction);
+    } else {
+      _keyPageDebounce(direction, longPress: longPress);
+    }
+  }
+
+  void _keyPageDebounce(
+    PageDirection direction, {
+    bool mouseWheel = false,
+    bool longPress = false,
+  }) {
+    if (longPress) return;
+
+    final wait = mouseWheel ? 200 : 600;
+    final leading = !mouseWheel;
+    final trailing = mouseWheel;
+
+    _nextPageDebounce.wait = wait;
+    _nextPageDebounce.leading = leading;
+    _nextPageDebounce.trailing = trailing;
+    _prevPageDebounce.wait = wait;
+    _prevPageDebounce.leading = leading;
+    _prevPageDebounce.trailing = trailing;
+
+    switch (direction) {
+      case PageDirection.next:
+        _nextPageDebounce.call(() => _keyPage(PageDirection.next));
+      case PageDirection.prev:
+        _prevPageDebounce.call(() => _keyPage(PageDirection.prev));
+      default:
+        break;
+    }
+  }
+
+  void _keyPage(PageDirection direction) {
+    try {
+      (_readViewKey.currentState as dynamic).keyTurnPage(direction);
+    } catch (_) {}
+  }
+
+  bool _isPrevKey(LogicalKeyboardKey key) {
+    final prevKeysStr = AppConfig.instance.prevKeys;
+    if (prevKeysStr == null || prevKeysStr.isEmpty) return false;
+    return prevKeysStr.split(',').contains(key.keyId.toString());
+  }
+
+  bool _isNextKey(LogicalKeyboardKey key) {
+    final nextKeysStr = AppConfig.instance.nextKeys;
+    if (nextKeysStr == null || nextKeysStr.isEmpty) return false;
+    return nextKeysStr.split(',').contains(key.keyId.toString());
+  }
+
   void _showContentEditDialog() {
     if (!mounted) return;
     showDialog(
@@ -878,8 +1034,7 @@ class _TextActionMenuCallback implements TextActionMenuCallback {
   _TextActionMenuCallback(this._activity);
 
   @override
-  String get selectedText =>
-      _activity._readViewSelectedText();
+  String get selectedText => _activity._readViewSelectedText();
 
   @override
   bool onMenuItemSelected(TextAction action) {

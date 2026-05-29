@@ -188,10 +188,59 @@ class AppConfig {
 
   // ==================== 物理按键配置 ====================
 
-  /// 音量键翻页（对应原项目 PreferKey.volumeKeyPageTurn）
-  bool get volumeKeyPageTurn => prefs.getBool('volumeKeyPageTurn') ?? false;
-  set volumeKeyPageTurn(bool value) =>
-      prefs.setBool('volumeKeyPageTurn', value);
+  /// 音量键翻页（对应原项目 PreferKey.volumeKeyPage）
+  bool get volumeKeyPage => prefs.getBool(PreferKey.volumeKeyPage) ?? true;
+  set volumeKeyPage(bool value) =>
+      prefs.setBool(PreferKey.volumeKeyPage, value);
+
+  /// 朗读时音量键翻页（对应原项目 PreferKey.volumeKeyPageOnPlay）
+  bool get volumeKeyPageOnPlay =>
+      prefs.getBool(PreferKey.volumeKeyPageOnPlay) ?? true;
+  set volumeKeyPageOnPlay(bool value) =>
+      prefs.setBool(PreferKey.volumeKeyPageOnPlay, value);
+
+  /// 长按按键翻页（对应原项目 PreferKey.keyPageOnLongPress）
+  bool get keyPageOnLongPress =>
+      prefs.getBool(PreferKey.keyPageOnLongPress) ?? false;
+  set keyPageOnLongPress(bool value) =>
+      prefs.setBool(PreferKey.keyPageOnLongPress, value);
+
+  /// 鼠标滚轮翻页（对应原项目 PreferKey.mouseWheelPage）
+  bool get mouseWheelPage => prefs.getBool(PreferKey.mouseWheelPage) ?? true;
+  set mouseWheelPage(bool value) =>
+      prefs.setBool(PreferKey.mouseWheelPage, value);
+
+  /// 自定义上一页按键（对应原项目 PreferKey.prevKeys）
+  /// 逗号分隔的 LogicalKeyboardKey.keyId 字符串
+  String? get prevKeys => prefs.getString(PreferKey.prevKeys);
+  set prevKeys(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.prevKeys);
+    } else {
+      prefs.setString(PreferKey.prevKeys, value);
+    }
+  }
+
+  /// 自定义下一页按键（对应原项目 PreferKey.nextKeys）
+  /// 逗号分隔的 LogicalKeyboardKey.keyId 字符串
+  String? get nextKeys => prefs.getString(PreferKey.nextKeys);
+  set nextKeys(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.nextKeys);
+    } else {
+      prefs.setString(PreferKey.nextKeys, value);
+    }
+  }
+
+  /// 翻页触摸灵敏度（对应原项目 PreferKey.pageTouchSlop）
+  int get pageTouchSlop => prefs.getInt(PreferKey.pageTouchSlop) ?? 0;
+  set pageTouchSlop(int value) => prefs.setInt(PreferKey.pageTouchSlop, value);
+
+  /// 滚动翻页无动画（对应原项目 PreferKey.noAnimScrollPage）
+  bool get noAnimScrollPage =>
+      prefs.getBool(PreferKey.noAnimScrollPage) ?? false;
+  set noAnimScrollPage(bool value) =>
+      prefs.setBool(PreferKey.noAnimScrollPage, value);
 
   /// 返回键退出阅读器（对应原项目 PreferKey.backKeyExit）
   bool get backKeyExit => prefs.getBool('backKeyExit') ?? true;

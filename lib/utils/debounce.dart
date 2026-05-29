@@ -97,6 +97,56 @@ class AsyncDebounce {
   }
 }
 
+/// 支持前缘/后缘触发的防抖工具类 - 对应原 Android 项目的 Debounce.kt
+///
+/// 前缘触发（leading）：首次调用时立即执行
+/// 后缘触发（trailing）：等待时间结束后执行最后一次调用
+/// 适用于按键翻页防抖、鼠标滚轮防抖等场景
+class LeadingTrailingDebounce {
+  Timer? _timer;
+  bool _leadingExecuted = false;
+  VoidCallback? _pendingAction;
+
+  int wait;
+  bool leading;
+  bool trailing;
+
+  LeadingTrailingDebounce({
+    this.wait = 600,
+    this.leading = true,
+    this.trailing = false,
+  });
+
+  void call(VoidCallback action) {
+    _pendingAction = action;
+
+    if (leading && !_leadingExecuted) {
+      _leadingExecuted = true;
+      action();
+    }
+
+    _timer?.cancel();
+    _timer = Timer(Duration(milliseconds: wait), () {
+      _leadingExecuted = false;
+      if (trailing && _pendingAction != null) {
+        _pendingAction!();
+      }
+      _pendingAction = null;
+    });
+  }
+
+  void cancel() {
+    _timer?.cancel();
+    _timer = null;
+    _leadingExecuted = false;
+    _pendingAction = null;
+  }
+
+  void dispose() {
+    cancel();
+  }
+}
+
 /// 函数扩展 - 便捷使用防抖和节流
 extension DebounceExtension on VoidCallback {
   /// 创建防抖函数

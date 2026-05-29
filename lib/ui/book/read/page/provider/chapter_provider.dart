@@ -347,11 +347,10 @@ class ChapterProvider {
     required Book book,
     required BookChapter bookChapter,
     required String displayTitle,
-    required BookContent bookContent, // 添加 bookContent 参数（对应原项目 Line 167）
+    required BookContent bookContent,
     required int chapterSize,
   }) async {
-    final contents =
-        bookContent.contents; // 从 bookContent 获取文本列表（对应原项目 Line 170）
+    final contents = bookContent.contents;
     final textPages = <TextPage>[];
     final stringBuilder = StringBuffer();
 
@@ -527,7 +526,6 @@ class ChapterProvider {
 
     textPage.text = stringBuilder.toString();
 
-    // 设置页面信息
     for (var index = 0; index < textPages.length; index++) {
       final item = textPages[index];
       item.index = index;

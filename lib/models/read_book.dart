@@ -789,9 +789,6 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   }
 
   /// 切换到上一章（对应原项目 ReadBook.moveToPrevChapter Line 393-419）
-  ///
-  /// [showToast] 是否显示提示（原项目参数，暂未使用）
-  /// 返回：是否成功切换
   /// 切换到上一章（对应原项目 ReadBook.moveToPrevChapter Line 393-419）
   Future<bool> moveToPrevChapter(
     bool showToast, {
@@ -1102,7 +1099,10 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     await _bookDao.updateBook(book: book);
   }
 
-  /// 打开指定章节（对应原项目 ReadBookViewModel.openChapter）
+  /// 打开指定章节（对应原项目 ReadBook.openChapter Line 452-468）
+  ///
+  /// 从目录跳转、进度条跳转等场景使用
+  /// 先更新 durChapterIndex，再加载内容
   Future<void> openChapter(int index, {VoidCallback? success}) async {
     if (state.book == null) return;
     if (index < 0 || index >= state.chapterList.length) return;
@@ -1117,13 +1117,26 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       durChapterPos: 0,
       durPageIndex: 0,
       clearTextChapters: true,
+      isLoadingChapter: true,
+      isInitFinish: false,
+      clearMsg: true,
     );
+
+    await saveProgress();
+
     await loadContentAwait(
       index,
       upContent: true,
       resetPageOffset: true,
       success: success,
     );
+
+    if (index > 0) {
+      unawaited(loadContentAwait(index - 1, upContent: false));
+    }
+    if (index < state.chapterList.length - 1) {
+      unawaited(loadContentAwait(index + 1, upContent: false));
+    }
   }
 
   /// 清除文本章节缓存（对应原项目 ReadBook.clearTextChapter Line 224）

@@ -214,6 +214,7 @@ class _ReadViewState extends ConsumerState<ReadView>
   // 选择指针位置（对应原项目 cursorLeft/cursorRight ImageView）
   Offset? selectionStartHandlePos;
   Offset? selectionEndHandlePos;
+  double? selectionTopPos;
   bool _draggingStartHandle = false;
   bool _draggingEndHandle = false;
   bool reverseStartCursor = false;
@@ -225,67 +226,70 @@ class _ReadViewState extends ConsumerState<ReadView>
   /// 使用 characters 包模拟 Java 的 BreakIterator.getWordInstance()
   (int start, int end) _findWordBoundary(String text, int position) {
     if (text.isEmpty || position < 0 || position >= text.length) {
-      return (0, 0);
+      return (position, position + 1);
     }
 
-    final chars = text.characters;
-    var charIndex = 0;
-    var currentPos = 0;
+    final runes = text.runes.toList();
+    if (position >= runes.length) {
+      return (position, position);
+    }
 
-    // 找到 position 所在的字符索引
-    for (final char in chars) {
-      if (currentPos <= position && position < currentPos + char.length) {
-        break;
+    final charAtPos = String.fromCharCode(runes[position]);
+
+    if (_isCJKChar(charAtPos)) {
+      return (position, position + 1);
+    }
+
+    if (_isWordCharacter(charAtPos)) {
+      var start = position;
+      while (start > 0) {
+        final prevChar = String.fromCharCode(runes[start - 1]);
+        if (!_isWordCharacter(prevChar) || _isCJKChar(prevChar)) break;
+        start--;
       }
-      currentPos += char.length;
-      charIndex++;
+      var end = position + 1;
+      while (end < runes.length) {
+        final nextChar = String.fromCharCode(runes[end]);
+        if (!_isWordCharacter(nextChar) || _isCJKChar(nextChar)) break;
+        end++;
+      }
+      return (start, end);
     }
 
-    // 向前查找单词开始位置
-    var start = charIndex;
-    while (start > 0 && _isWordCharacter(chars.elementAt(start - 1))) {
-      start--;
-    }
-
-    // 向后查找单词结束位置
-    var end = charIndex;
-    while (end < chars.length && _isWordCharacter(chars.elementAt(end))) {
-      end++;
-    }
-
-    // 转换为字节位置
-    final startPos = chars.take(start).toString().length;
-    final endPos = chars.take(end).toString().length;
-
-    return (startPos, endPos);
+    return (position, position + 1);
   }
 
-  /// 判断字符是否是单词字符（对应原项目的 BreakIterator 逻辑）
+  bool _isCJKChar(String char) {
+    if (char.isEmpty) return false;
+    final codeUnit = char.codeUnitAt(0);
+    return (codeUnit >= 0x4E00 && codeUnit <= 0x9FFF) ||
+        (codeUnit >= 0x3400 && codeUnit <= 0x4DBF) ||
+        (codeUnit >= 0x20000 && codeUnit <= 0x2A6DF) ||
+        (codeUnit >= 0x2A700 && codeUnit <= 0x2B73F) ||
+        (codeUnit >= 0xF900 && codeUnit <= 0xFAFF) ||
+        (codeUnit >= 0x2F800 && codeUnit <= 0x2FA1F) ||
+        (codeUnit >= 0x3000 && codeUnit <= 0x303F) ||
+        (codeUnit >= 0xFF00 && codeUnit <= 0xFFEF) ||
+        (codeUnit >= 0x3040 && codeUnit <= 0x309F) ||
+        (codeUnit >= 0x30A0 && codeUnit <= 0x30FF) ||
+        (codeUnit >= 0xAC00 && codeUnit <= 0xD7AF);
+  }
+
   bool _isWordCharacter(String char) {
     if (char.isEmpty) return false;
 
     final codeUnit = char.codeUnitAt(0);
 
-    // 英文字母
-    if ((codeUnit >= 65 && codeUnit <= 90) || // A-Z
+    if ((codeUnit >= 65 && codeUnit <= 90) ||
         (codeUnit >= 97 && codeUnit <= 122)) {
-      // a-z
       return true;
     }
 
-    // 数字
     if (codeUnit >= 48 && codeUnit <= 57) {
-      // 0-9
       return true;
     }
 
-    // 中文汉字（基本范围）
-    if (codeUnit >= 0x4E00 && codeUnit <= 0x9FFF) {
-      return true;
-    }
-
-    // 其他 Unicode 字母
-    if (char.contains(RegExp(r'[\w]'))) {
+    if (codeUnit == 0x5F) {
       return true;
     }
 
@@ -637,7 +641,6 @@ class _ReadViewState extends ConsumerState<ReadView>
 
   /// 长按处理（对应原项目 Line 317-386）
   void _onLongPress() {
-    print('DEBUG: _onLongPress called at ($startX, $startY)');
     try {
       curPage?.longPress(startX, startY, (textPos) {
         setState(() {
@@ -661,22 +664,18 @@ class _ReadViewState extends ConsumerState<ReadView>
         );
 
         // 对应原项目 Line 325: val page = curPage.relativePage(textPos.relativePagePos)
-        // relativePagePos: -1=上一页, 0=当前页, 1=下一页
+        // relativePagePos: 0=当前页, 1=下一页, 2=下下页
         legado_page.PageViewState? targetPage;
-        if (textPos.relativePagePos == -1) {
-          targetPage = prevPage;
-        } else if (textPos.relativePagePos == 0) {
+        if (textPos.relativePagePos == 0) {
           targetPage = curPage;
         } else if (textPos.relativePagePos == 1) {
           targetPage = nextPage;
         } else {
-          print('警告：无效的 relativePagePos: ${textPos.relativePagePos}');
           return;
         }
 
         final page = targetPage?.textPage;
         if (page == null) {
-          print('警告：目标页面为空 (relativePagePos=${textPos.relativePagePos})');
           return;
         }
 
@@ -784,15 +783,15 @@ class _ReadViewState extends ConsumerState<ReadView>
 
   void _onSelectedStartChanged(double x, double y, double top) {
     final pos = _convertToReadViewLocal(x, y);
-    print('DEBUG: _onSelectedStartChanged raw=($x, $y) converted=$pos');
+    final topPos = _convertToReadViewLocal(x, top);
     setState(() {
       selectionStartHandlePos = pos;
+      selectionTopPos = topPos.dy;
     });
   }
 
   void _onSelectedEndChanged(double x, double y) {
     final pos = _convertToReadViewLocal(x, y);
-    print('DEBUG: _onSelectedEndChanged raw=($x, $y) converted=$pos');
     setState(() {
       selectionEndHandlePos = pos;
     });
@@ -833,9 +832,9 @@ class _ReadViewState extends ConsumerState<ReadView>
   Rect _getSelectionRect() {
     if (selectionStartHandlePos != null && selectionEndHandlePos != null) {
       final left = selectionStartHandlePos!.dx;
-      final top = selectionStartHandlePos!.dy;
       final right = selectionEndHandlePos!.dx;
       final bottom = selectionEndHandlePos!.dy;
+      final top = selectionTopPos ?? selectionStartHandlePos!.dy;
       final localRect = Rect.fromLTRB(
         left < right ? left : right,
         top < bottom ? top : bottom,
@@ -854,6 +853,27 @@ class _ReadViewState extends ConsumerState<ReadView>
 
   String getSelectText() {
     return curPage?.getSelectedText() ?? '';
+  }
+
+  void cancelSelect() {
+    if (isTextSelected) {
+      curPage?.cancelSelect();
+      isTextSelected = false;
+      selectionStartHandlePos = null;
+      selectionEndHandlePos = null;
+      selectionTopPos = null;
+      pressOnTextSelected = false;
+      _draggingStartHandle = false;
+      _draggingEndHandle = false;
+      reverseStartCursor = false;
+      reverseEndCursor = false;
+    }
+  }
+
+  void keyTurnPage(PageDirection direction) {
+    cancelSelect();
+    _pageDelegate?.isCancel = false;
+    _pageDelegate?.keyTurnPage(direction);
   }
 
   /// 销毁（对应原项目 Line 495-499）
@@ -1009,6 +1029,7 @@ class _ReadViewState extends ConsumerState<ReadView>
                     isTextSelected = false;
                     selectionStartHandlePos = null;
                     selectionEndHandlePos = null;
+                    selectionTopPos = null;
                     pressOnTextSelected = true;
                   } else {
                     pressOnTextSelected = false;
@@ -1085,9 +1106,6 @@ class _ReadViewState extends ConsumerState<ReadView>
                   }
                 },
                 onPanEnd: (details) {
-                  print(
-                    'DEBUG: onPanEnd called, isTextSelected=$isTextSelected, pressDown=$pressDown, isMove=$isMove, longPressed=$longPressed, pressOnTextSelected=$pressOnTextSelected, draggingStart=$_draggingStartHandle, draggingEnd=$_draggingEndHandle',
-                  );
                   widget.callBack.screenOffTimerStart();
                   _longPressTimer?.cancel();
 
@@ -1096,11 +1114,7 @@ class _ReadViewState extends ConsumerState<ReadView>
                     _draggingEndHandle = false;
                     reverseStartCursor = false;
                     reverseEndCursor = false;
-                    final rect = _getSelectionRect();
-                    print(
-                      'DEBUG: onPanEnd handle drag, rect=$rect, start=$selectionStartHandlePos, end=$selectionEndHandlePos',
-                    );
-                    widget.callBack.showTextActionMenu(rect);
+                    widget.callBack.showTextActionMenu(_getSelectionRect());
                     return;
                   }
 
@@ -1116,11 +1130,7 @@ class _ReadViewState extends ConsumerState<ReadView>
 
                   if (isTextSelected) {
                     pressOnTextSelected = false;
-                    final rect = _getSelectionRect();
-                    print(
-                      'DEBUG: onPanEnd isTextSelected, rect=$rect, start=$selectionStartHandlePos, end=$selectionEndHandlePos',
-                    );
-                    widget.callBack.showTextActionMenu(rect);
+                    widget.callBack.showTextActionMenu(_getSelectionRect());
                   } else if (_pageDelegate != null && _pageDelegate!.isMoved) {
                     _pageDelegate!.onTouch({'action': 'up'});
                   }
