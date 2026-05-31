@@ -201,8 +201,6 @@ class ScrollPageDelegate extends HorizontalPageDelegate {
 
   @override
   void setBitmap() {
-    // 调用父类的截图方法
-    super.setBitmap();
   }
 
   /// 启动惯性滚动 - 对应原项目 PageDelegate.fling() Line 62-70

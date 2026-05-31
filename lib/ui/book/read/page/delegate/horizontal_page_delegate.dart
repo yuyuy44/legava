@@ -1,7 +1,9 @@
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
-import 'page_delegate.dart';
+
 import '../entities/page_direction.dart';
+import 'page_delegate.dart';
 
 /// 水平翻页代理基类 - 对应原 Android 项目的 HorizontalPageDelegate.kt
 ///
@@ -101,14 +103,23 @@ abstract class HorizontalPageDelegate extends PageDelegate {
 
   @override
   void nextPageByAnim(int animationSpeed) {
+    abortAnim();
+    isCancel = false;
+    if (!hasNext()) return;
     setDirection(PageDirection.next);
-    onAnimStart(animationSpeed);
+    final y = startY > viewHeight / 2 ? viewHeight.toDouble() * 0.9 : 1.0;
+    readView.setStartPoint(viewWidth.toDouble() * 0.9, y, invalidate: false);
+    _asyncSetBitmap().then((_) => onAnimStart(animationSpeed));
   }
 
   @override
   void prevPageByAnim(int animationSpeed) {
+    abortAnim();
+    isCancel = false;
+    if (!hasPrev()) return;
     setDirection(PageDirection.prev);
-    onAnimStart(animationSpeed);
+    readView.setStartPoint(0.0, viewHeight.toDouble(), invalidate: false);
+    _asyncSetBitmap().then((_) => onAnimStart(animationSpeed));
   }
 
   @override
@@ -134,8 +145,11 @@ abstract class HorizontalPageDelegate extends PageDelegate {
 
         case 'up':
         case 'cancel':
-          // ACTION_UP/CANCEL - 开始动画（对应原项目 Line 56-58）
-          onAnimStart(300); // defaultAnimationSpeed = 300
+          if (isMoved && !noNext) {
+            _asyncSetBitmap().then((_) => onAnimStart(300));
+          } else {
+            onAnimStart(300);
+          }
           break;
       }
     }

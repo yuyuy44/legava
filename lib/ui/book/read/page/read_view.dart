@@ -955,6 +955,10 @@ class _ReadViewState extends ConsumerState<ReadView>
           contentHeight > 0 ? contentHeight : constraints.maxHeight.toInt(),
         );
         _ensurePageFactory();
+        _pageDelegate?.setViewSize(
+          width,
+          contentHeight > 0 ? contentHeight : constraints.maxHeight.toInt(),
+        );
 
         final readState = ref.watch(readBookProvider);
         if (!readState.isInitFinish) {
@@ -983,6 +987,11 @@ class _ReadViewState extends ConsumerState<ReadView>
             // 上一页（顶层，初始隐藏）- 对应原项目 Line 34
             Positioned.fill(
               child: Offstage(offstage: true, child: prevPageWidget),
+            ),
+
+            // 翻页动画绘制层（对应原项目 ReadView.onDraw 调用 pageDelegate.onDraw）
+            Positioned.fill(
+              child: CustomPaint(painter: _PageAnimPainter(_pageDelegate)),
             ),
 
             // 选择指针层（对应原项目 cursorLeft/cursorRight ImageView）
@@ -1230,5 +1239,22 @@ class _SelectionHandlePainter extends CustomPainter {
     return startPos != oldDelegate.startPos ||
         endPos != oldDelegate.endPos ||
         color != oldDelegate.color;
+  }
+}
+
+class _PageAnimPainter extends CustomPainter {
+  final PageDelegate? delegate;
+
+  _PageAnimPainter(this.delegate);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    delegate?.onDraw(canvas);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PageAnimPainter oldDelegate) {
+    return delegate?.isRunning == true ||
+        oldDelegate.delegate?.isRunning == true;
   }
 }

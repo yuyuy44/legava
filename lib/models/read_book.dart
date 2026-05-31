@@ -1328,6 +1328,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         content,
         upContent,
         resetPageOffset,
+        chapterIndex: index,
       );
 
       // 执行成功回调
@@ -1802,14 +1803,16 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     BookChapter chapter,
     String content,
     bool upContent,
-    bool resetPageOffset,
-  ) async {
+    bool resetPageOffset, {
+    int? chapterIndex,
+  }) async {
     try {
       final textChapter = await _buildTextChapter(book, chapter, content);
       if (!mounted) return;
-      _assignTextChapter(chapter.index, textChapter);
+      final effectiveIndex = chapterIndex ?? chapter.index;
+      _assignTextChapter(effectiveIndex, textChapter);
 
-      if (chapter.index == state.durChapterIndex) {
+      if (effectiveIndex == state.durChapterIndex) {
         state = state.copyWith(
           durPageIndex: resetPageOffset ? 0 : state.durPageIndex,
           isLoadingChapter: false,
@@ -1824,8 +1827,8 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       }
     } catch (e) {
       if (!mounted) rethrow;
-      // 即使失败也要设置 isInitFinish，避免卡住
-      if (chapter.index == state.durChapterIndex) {
+      final effectiveIndex = chapterIndex ?? chapter.index;
+      if (effectiveIndex == state.durChapterIndex) {
         state = state.copyWith(
           isLoadingChapter: false,
           isInitFinish: true,

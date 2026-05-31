@@ -181,6 +181,11 @@ class BookChapterListParser {
         uniqueChapters = uniqueChapters.reversed.toList();
       }
 
+      // 设置章节序号（对应原项目 BookChapterList.kt Line 131-132）
+      for (int i = 0; i < uniqueChapters.length; i++) {
+        uniqueChapters[i].index = i;
+      }
+
       Debug.log(sourceUrl: book.origin, msg: '◇目录总数:${uniqueChapters.length}');
 
       // 执行formatJs格式化章节标题（对应原项目 Line 134-152）
