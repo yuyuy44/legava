@@ -47,7 +47,6 @@ class BooksFragmentState extends State<BooksFragment> {
     super.dispose();
   }
 
-  /// 回到顶部（对应原项目 Line 134-136: gotoTop）
   void gotoTop() {
     if (_scrollController.hasClients) {
       _scrollController.animateTo(
@@ -73,7 +72,6 @@ class BooksFragmentState extends State<BooksFragment> {
       );
     }
 
-    // 根据样式选择适配器
     final BaseBooksAdapter adapter;
     if (widget.style == BookshelfStyle.grid) {
       adapter = BooksAdapterGrid(

@@ -651,8 +651,18 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   void _onTextAction(TextAction action) {
     _dismissTextActionMenu();
+    final selectedText = _readViewSelectedText();
     switch (action) {
       case TextAction.copy:
+        if (selectedText.isNotEmpty) {
+          Clipboard.setData(ClipboardData(text: selectedText));
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('已复制到剪贴板'),
+              duration: Duration(seconds: 1),
+            ),
+          );
+        }
         break;
       case TextAction.replace:
         _showEffectiveReplacesDialog();

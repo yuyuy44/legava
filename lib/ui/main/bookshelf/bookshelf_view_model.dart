@@ -14,6 +14,7 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_source.dart'; // BookSource
 // BookSourcePart
 import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook.preciseSearchAwait, WebBook.getBookInfoAwait, WebBook.getChapterListAwait
+import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig.threadCount
 import 'package:legado_flutter/helpers/http/http_helper.dart'; // HttpHelper
 import 'package:legado_flutter/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
@@ -52,17 +53,29 @@ class BookshelfState {
 class BookshelfViewModel extends StateNotifier<BookshelfState> {
   BookshelfViewModel() : super(const BookshelfState());
 
-  /// 添加书籍任务（对应原项目 Line 36: var addBookJob: Coroutine<*>? = null）
   CancelableOperation<int>? addBookJob;
 
-  /// 加载所有书籍（对应原项目 BookDao.getAll）
+  bool _isLoadingBooks = false;
+  bool _needsReload = false;
+
   Future<void> loadBooks() async {
+    if (_isLoadingBooks) {
+      _needsReload = true;
+      return;
+    }
+    _isLoadingBooks = true;
     state = state.copyWith(isLoading: true);
     try {
       final books = await appDb.bookDao.all;
       state = state.copyWith(books: books, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载书籍失败: $e');
+    } finally {
+      _isLoadingBooks = false;
+      if (_needsReload) {
+        _needsReload = false;
+        await loadBooks();
+      }
     }
   }
 
@@ -81,8 +94,12 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   Future<void> deleteBook(Book book) async {
     try {
       await appDb.bookDao.deleteBook(book: book);
-      await loadBooks(); // 重新加载列表
-      postEvent(EventBus.upBookShelf, null); // 发出刷新事件
+      await appDb.bookChapterDao.deleteByBook(book.bookUrl);
+      if (book.isLocal) {
+        await BookHelp.clearCacheByBook(book);
+      }
+      await loadBooks();
+      postEvent(EventBus.upBookShelf, null);
     } catch (e) {
       state = state.copyWith(error: '删除书籍失败: $e');
     }

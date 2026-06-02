@@ -71,8 +71,6 @@ abstract class PageDelegate {
     _animation =
         Tween<double>(begin: 0.0, end: 1.0).animate(_animationController!)
           ..addListener(() {
-            // 对应原项目 PageDelegate.computeScroll Line 100-101
-            // 在动画过程中更新触摸点位置
             if (_animation != null) {
               final progress = _animation!.value;
               final currX = startX + dx * progress;
@@ -80,6 +78,16 @@ abstract class PageDelegate {
               readView.setTouchPoint(currX, currY);
             }
           });
+
+    _animationController!.addStatusListener((status) {
+      if (status == AnimationStatus.completed ||
+          status == AnimationStatus.dismissed) {
+        if (isStarted) {
+          onAnimStop();
+          stopScroll();
+        }
+      }
+    });
 
     isRunning = true;
     isStarted = true;

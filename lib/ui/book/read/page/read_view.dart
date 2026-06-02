@@ -301,6 +301,11 @@ class _ReadViewState extends ConsumerState<ReadView>
   @override
   int get slopSquare => 18;
 
+  // 滑动距离阈值平方 - 对应原项目 ReadView.pageSlopSquare2
+  // 用于 deltaX² + deltaY² > slopSquare2 的比较
+  @override
+  int get slopSquare2 => slopSquare * slopSquare;
+
   // 九宫格点击区域
   Rect tlRect = Rect.zero;
   Rect tcRect = Rect.zero;
@@ -458,9 +463,9 @@ class _ReadViewState extends ConsumerState<ReadView>
   @override
   bool fillPage(PageDirection direction) {
     if (direction == PageDirection.prev) {
-      return pageFactory.moveToPrev();
+      return pageFactory.moveToPrev(upContent: true);
     } else {
-      return pageFactory.moveToNext();
+      return pageFactory.moveToNext(upContent: true);
     }
   }
 
@@ -1254,7 +1259,6 @@ class _PageAnimPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PageAnimPainter oldDelegate) {
-    return delegate?.isRunning == true ||
-        oldDelegate.delegate?.isRunning == true;
+    return true;
   }
 }

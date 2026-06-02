@@ -85,8 +85,19 @@ abstract class HorizontalPageDelegate extends PageDelegate {
 
   @override
   void abortAnim() {
-    isCancel = true;
-    scroller?.stop();
+    isStarted = false;
+    isMoved = false;
+    isRunning = false;
+    if (scroller != null && scroller!.isAnimating) {
+      readView.isAbortAnim = true;
+      scroller!.stop();
+      if (!isCancel) {
+        readView.fillPage(mDirection);
+        readView.invalidate();
+      }
+    } else {
+      readView.isAbortAnim = false;
+    }
   }
 
   @override
@@ -104,7 +115,6 @@ abstract class HorizontalPageDelegate extends PageDelegate {
   @override
   void nextPageByAnim(int animationSpeed) {
     abortAnim();
-    isCancel = false;
     if (!hasNext()) return;
     setDirection(PageDirection.next);
     final y = startY > viewHeight / 2 ? viewHeight.toDouble() * 0.9 : 1.0;
@@ -115,7 +125,6 @@ abstract class HorizontalPageDelegate extends PageDelegate {
   @override
   void prevPageByAnim(int animationSpeed) {
     abortAnim();
-    isCancel = false;
     if (!hasPrev()) return;
     setDirection(PageDirection.prev);
     readView.setStartPoint(0.0, viewHeight.toDouble(), invalidate: false);
@@ -162,7 +171,7 @@ abstract class HorizontalPageDelegate extends PageDelegate {
       final deltaX = (x - startX).toInt();
       final deltaY = (y - startY).toInt();
       final distance = deltaX * deltaX + deltaY * deltaY;
-      isMoved = distance > readView.slopSquare;
+      isMoved = distance > readView.slopSquare2;
 
       if (isMoved) {
         // 判断翻页方向（对应原项目 Line 86-100）

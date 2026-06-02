@@ -15,7 +15,6 @@ import 'package:legado_flutter/data/entities/book_group.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/helpers/book/book_extensions.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/helpers/config/local_config.dart';
 import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart';
 import 'package:legado_flutter/ui/book/group/group_select_dialog.dart';
 import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart';

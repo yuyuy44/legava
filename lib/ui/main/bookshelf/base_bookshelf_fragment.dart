@@ -1007,7 +1007,11 @@ class _BookshelfPageCallback implements BaseBooksAdapterCallback {
   @override
   void clickBook(BookItem book) async {
     final fullBook = await appDb.bookDao.getBook(book.bookUrl);
-    if (fullBook == null) return;
+    if (fullBook == null) {
+      // 书籍已被删除，从书架刷新列表
+      ref.read(bookshelfProvider.notifier).loadBooks();
+      return;
+    }
     final ctx = context;
     if (!ctx.mounted) return;
     await openReadBook(ctx, book: fullBook);

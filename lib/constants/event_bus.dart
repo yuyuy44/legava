@@ -165,12 +165,9 @@ void postEvent(String tag, dynamic event) {
     () => StreamController<dynamic>.broadcast(),
   );
 
-  // 异步发送，避免阻塞
-  Future.microtask(() {
-    if (!controller.isClosed) {
-      controller.add(event);
-    }
-  });
+  if (!controller.isClosed) {
+    controller.add(event);
+  }
 }
 
 /// 监听事件（对应原项目 observeEvent）

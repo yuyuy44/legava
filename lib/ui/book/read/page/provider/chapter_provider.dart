@@ -1,25 +1,26 @@
 import 'package:flutter/widgets.dart'; // WidgetsBinding
+import 'package:legado_flutter/constants/app_pattern.dart'; // AppPattern
+// AppLog
+import 'package:legado_flutter/constants/event_bus.dart'; // EventBus, postEvent
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/helpers/book/book_content.dart'; // BookContent
-import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/utils/system_utils.dart'; // SystemUtils
-// AppLog
-import 'package:legado_flutter/constants/event_bus.dart'; // EventBus, postEvent
-import 'package:legado_flutter/constants/app_pattern.dart'; // AppPattern
-import 'package:legado_flutter/utils/font_loader_service.dart'; // FontLoaderService
+import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/models/image_provider.dart'; // ImageProviderManager
-import '../entities/text_chapter.dart';
-import '../entities/text_page.dart';
-import '../entities/text_line.dart';
+import 'package:legado_flutter/utils/font_loader_service.dart'; // FontLoaderService
+import 'package:legado_flutter/utils/system_utils.dart'; // SystemUtils
+
 import '../entities/column/base_column.dart'; // BaseColumn
 import '../entities/column/image_column.dart'; // ImageColumn
-import '../entities/column/text_column.dart'; // TextColumn
 import '../entities/column/review_column.dart'; // ReviewColumn
-import 'zh_layout.dart';
+import '../entities/column/text_column.dart'; // TextColumn
+import '../entities/text_chapter.dart';
+import '../entities/text_line.dart';
+import '../entities/text_page.dart';
 import 'text_chapter_layout.dart'; // 导入 FontMetrics
 import 'text_measure.dart'; // TextMeasure
+import 'zh_layout.dart';
 
 /// 章节提供者 - 对应原 Android 项目的 ChapterProvider.kt
 ///
@@ -68,6 +69,9 @@ class ChapterProvider {
 
   // TextMeasure - 用于测量字符宽度
   static TextMeasure? textMeasure;
+
+  // TextMeasure - 用于标题字符宽度测量
+  static TextMeasure? titleTextMeasure;
 
   // Paint
   static TextPainter? titlePaint;
@@ -148,11 +152,21 @@ class ChapterProvider {
   /// 计算文本高度
   static void _calculateTextHeight() {
     final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
+    final titleSize = ReadBookConfig.shareConfig?.titleSize ?? 0;
+    final textSize = ReadBookConfig().textSize.toDouble();
+    final titleFontSize = (textSize + titleSize).toInt().toDouble();
 
     if (contentPaint != null) {
       textMeasure = TextMeasure(
+        TextStyle(fontSize: textSize, letterSpacing: letterSpacing),
+      );
+    }
+
+    if (contentPaint != null) {
+      titleTextMeasure = TextMeasure(
         TextStyle(
-          fontSize: ReadBookConfig().textSize.toDouble(),
+          fontSize: titleFontSize,
+          fontWeight: FontWeight.bold,
           letterSpacing: letterSpacing,
         ),
       );
@@ -162,7 +176,7 @@ class ChapterProvider {
       titlePaint!.text = TextSpan(
         text: '测',
         style: TextStyle(
-          fontSize: ReadBookConfig().textSize.toDouble(),
+          fontSize: titleFontSize,
           fontWeight: FontWeight.bold,
           letterSpacing: letterSpacing,
         ),
@@ -186,10 +200,7 @@ class ChapterProvider {
     if (contentPaint != null) {
       contentPaint!.text = TextSpan(
         text: '测',
-        style: TextStyle(
-          fontSize: ReadBookConfig().textSize.toDouble(),
-          letterSpacing: letterSpacing,
-        ),
+        style: TextStyle(fontSize: textSize, letterSpacing: letterSpacing),
       );
       contentPaint!.layout();
       contentPaintTextHeight = contentPaint!.preferredLineHeight;
@@ -211,13 +222,11 @@ class ChapterProvider {
   /// 测量缩进宽度
   static double _measureIndentWidth(String bodyIndent) {
     final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
+    final textSize = ReadBookConfig().textSize.toDouble();
     final painter = TextPainter(
       text: TextSpan(
         text: bodyIndent,
-        style: TextStyle(
-          fontSize: ReadBookConfig().textSize.toDouble(),
-          letterSpacing: letterSpacing,
-        ),
+        style: TextStyle(fontSize: textSize, letterSpacing: letterSpacing),
       ),
       textDirection: TextDirection.ltr,
     );
@@ -379,6 +388,9 @@ class ChapterProvider {
           isTitle: true,
           emptyContent: contents.isEmpty,
           isVolumeTitle: bookChapter.isVolume,
+          textHeight: titlePaintTextHeight,
+          fontMetrics: titlePaintFontMetrics,
+          measureForLayout: titleTextMeasure,
         );
 
         absStartX = result.$1;
@@ -566,21 +578,33 @@ class ChapterProvider {
     required bool isTitle,
     bool emptyContent = false,
     bool isVolumeTitle = false,
-    List<String>? srcList, // 图片 URL 列表（对应原项目 Line 481）
+    List<String>? srcList,
+    double? textHeight,
+    FontMetrics? fontMetrics,
+    TextMeasure? measureForLayout,
   }) async {
     var absStartX = x;
 
-    // 使用 ZhLayout 进行中文排版
+    final effectiveTextHeight = textHeight ?? contentPaintTextHeight;
+    final effectiveFontMetrics = fontMetrics ?? contentPaintFontMetrics;
+    final effectiveMeasure = measureForLayout ?? textMeasure;
+
     final useZhLayout = ReadBookConfig().useZhLayout;
+    final cnCharWidth = effectiveMeasure?.chineseCharWidth ?? 0.0;
     final layout = useZhLayout
         ? ZhLayout.layout(
             text,
             _splitWords(text),
-            _measureWidths(text),
+            _measureWidthsWith(text, effectiveMeasure),
             visibleWidth.toDouble(),
             ReadBookConfig().paragraphIndent.length,
+            cnCharWidth,
           )
-        : _layoutWithTextPainter(text, visibleWidth.toDouble(), contentPaint!);
+        : _layoutWithTextPainter(
+            text,
+            visibleWidth.toDouble(),
+            isTitle ? titlePaint! : contentPaint!,
+          );
 
     var durY = y;
 
@@ -588,11 +612,11 @@ class ChapterProvider {
     if (emptyContent && textPages.length == 1) {
       final textPage = textPages.last;
       if (textPage.lines.isEmpty) {
-        final ty = (visibleHeight - layout.length * contentPaintTextHeight) / 2;
+        final ty = (visibleHeight - layout.length * effectiveTextHeight) / 2;
         durY = ty > titleTopSpacing ? ty : titleTopSpacing.toDouble();
       } else {
         // 调整已有行的位置（对应原项目 Line 500-511）
-        var textLayoutHeight = layout.length * contentPaintTextHeight;
+        var textLayoutHeight = layout.length * effectiveTextHeight;
         final firstLine = textPage.lines.first;
 
         if (firstLine.lineTop < textLayoutHeight + titleTopSpacing) {
@@ -620,7 +644,7 @@ class ChapterProvider {
       final breakResult = layout[lineIndex];
 
       // 检查是否需要换页（对应原项目 Line 521-542）
-      if (durY + contentPaintTextHeight > visibleHeight) {
+      if (durY + effectiveTextHeight > visibleHeight) {
         final textPage = textPages.last;
 
         if (doublePage && absStartX < viewWidth ~/ 2) {
@@ -647,13 +671,15 @@ class ChapterProvider {
       }
 
       // 获取行文本（对应原项目 Line 543-547）
-      final lineStart = lineIndex == 0 ? 0 : layout[lineIndex - 1].lineStart;
-      final lineEnd = breakResult.lineStart;
+      final lineStart = breakResult.lineStart;
+      final lineEnd = lineIndex + 1 < layout.length
+          ? layout[lineIndex + 1].lineStart
+          : text.length;
       final lineText = text.substring(lineStart, lineEnd);
 
       // 分割文本为单词列表并测量宽度
       final words = _splitWords(lineText);
-      final widths = _measureWidths(lineText);
+      final widths = _measureWidthsWith(lineText, effectiveMeasure);
       final desiredWidth = widths.fold(0.0, (sum, w) => sum + w);
 
       // 根据行类型添加字符到行（对应原项目 Line 548-596）
@@ -736,24 +762,20 @@ class ChapterProvider {
       stringBuilder.write(lineText);
 
       // 设置行的上下位置（对应原项目 Line 602）
-      textLine.upTopBottom(
-        durY,
-        contentPaintTextHeight,
-        contentPaintFontMetrics,
-      );
+      textLine.upTopBottom(durY, effectiveTextHeight, effectiveFontMetrics);
 
       // 添加到页面（对应原项目 Line 603-604）
       final textPage = textPages.last;
       textPage.addLine(textLine);
 
-      durY += contentPaintTextHeight * lineSpacingExtra;
+      durY += effectiveTextHeight * lineSpacingExtra;
 
       if (textPage.height < durY) {
         textPage.height = durY;
       }
     }
 
-    durY += contentPaintTextHeight * paragraphSpacing / 10.0;
+    durY += effectiveTextHeight * paragraphSpacing / 10.0;
 
     return (absStartX, durY);
   }
@@ -803,19 +825,20 @@ class ChapterProvider {
 
   /// 分割文本为单词列表
   static List<String> _splitWords(String text) {
-    return text.split('');
+    final result = <String>[];
+    final runes = text.runes;
+    for (final rune in runes) {
+      result.add(String.fromCharCode(rune));
+    }
+    return result;
   }
 
-  /// 测量每个字符的宽度（对应原项目 measureTextSplit）
-  static List<double> _measureWidths(String text) {
-    if (textMeasure == null) {
-      // 如果 TextMeasure 未初始化，返回默认值
+  static List<double> _measureWidthsWith(String text, TextMeasure? measure) {
+    if (measure == null) {
       return List.filled(text.length, contentPaintTextHeight);
     }
-
-    // 使用 TextMeasure 测量文本
-    final result = textMeasure!.measureTextSplit(text);
-    return result.second; // 返回宽度列表
+    final result = measure.measureTextSplit(text);
+    return result.second;
   }
 
   /// 排版图片（对应原项目 Line 345-463）
@@ -1203,80 +1226,45 @@ class ChapterProvider {
   ) {
     final results = <BreakResult>[];
 
-    // 创建 TextPainter 并设置文本
+    final textStyle = painter.text?.style;
     final textPainter = TextPainter(
-      text: TextSpan(text: text, style: painter.text?.style),
+      text: TextSpan(text: text, style: textStyle),
       textDirection: TextDirection.ltr,
       maxLines: null,
     );
-
-    // 设置最大宽度
     textPainter.layout(maxWidth: lineWidth);
 
-    // 获取行数
     final lineCount = textPainter.computeLineMetrics().length;
+    if (lineCount == 0) return results;
 
-    if (lineCount == 0) {
-      return results;
-    }
-
-    // 逐行计算断行位置
-    var charIndex = 0;
+    // 使用 getLineBoundary 获取每行的精确字符范围
+    var currentOffset = 0;
     for (var lineIndex = 0; lineIndex < lineCount; lineIndex++) {
-      final lineMetrics = textPainter.computeLineMetrics()[lineIndex];
+      final boundary = textPainter.getLineBoundary(
+        TextPosition(offset: currentOffset),
+      );
+      final lineStart = boundary.start;
+      final lineEnd = boundary.end;
 
-      // 计算这一行的字符范围
-      // Flutter 没有直接提供每行的字符范围，需要通过位置估算
-      final lineStart = charIndex;
-      final lineEnd = lineIndex == lineCount - 1
-          ? text.length
-          : _estimateLineEnd(text, lineStart, lineMetrics.width, painter);
+      final lineText = text.substring(lineStart, lineEnd);
+      final lineW = lineText.isNotEmpty
+          ? (textMeasure?.measureText(lineText) ?? 0.0)
+          : 0.0;
 
-      // 创建 BreakResult
       results.add(
         BreakResult(
-          lineStart: lineEnd,
-          lineWidth: lineMetrics.width,
-          breakCharCount: lineEnd - lineStart,
+          lineStart: lineStart,
+          lineWidth: lineW,
+          breakCharCount: 0,
           offset: 0.0,
         ),
       );
 
-      charIndex = lineEnd;
+      currentOffset = lineEnd;
+      if (currentOffset >= text.length) break;
     }
 
     return results;
-  }
-
-  /// 估算行结束的字符位置
-  static int _estimateLineEnd(
-    String text,
-    int lineStart,
-    double lineWidth,
-    TextPainter painter,
-  ) {
-    // 简化实现：逐个字符测量，直到超过行宽
-    var currentWidth = 0.0;
-    var charIndex = lineStart;
-
-    while (charIndex < text.length) {
-      final char = text[charIndex];
-      final charPainter = TextPainter(
-        text: TextSpan(text: char, style: painter.text?.style),
-        textDirection: TextDirection.ltr,
-      );
-      charPainter.layout();
-
-      currentWidth += charPainter.width;
-
-      if (currentWidth > lineWidth) {
-        return charIndex;
-      }
-
-      charIndex++;
-    }
-
-    return text.length;
   }
 
   /// 超出边界处理（对应原项目 Line 813-826）

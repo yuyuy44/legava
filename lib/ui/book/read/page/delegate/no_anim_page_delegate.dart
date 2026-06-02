@@ -17,12 +17,9 @@ class NoAnimPageDelegate extends HorizontalPageDelegate {
   @override
   void setBitmap() {}
 
-  Future<void> _asyncSetBitmap() async {}
-
   @override
   void nextPageByAnim(int animationSpeed) {
     abortAnim();
-    isCancel = false;
     if (!hasNext()) return;
     setDirection(PageDirection.next);
     onAnimStart(animationSpeed);
@@ -31,7 +28,6 @@ class NoAnimPageDelegate extends HorizontalPageDelegate {
   @override
   void prevPageByAnim(int animationSpeed) {
     abortAnim();
-    isCancel = false;
     if (!hasPrev()) return;
     setDirection(PageDirection.prev);
     onAnimStart(animationSpeed);

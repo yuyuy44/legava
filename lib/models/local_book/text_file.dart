@@ -20,22 +20,12 @@ class TextFile implements BaseLocalBookParse {
   // 单例模式
   static TextFile? _instance;
 
-  // 默认缓冲区大小
-  static const int txtBufferSize = 8 * 1024 * 1024;
-  static const int bufferSize = 512000;
+  // 默认分章长度
   static const int maxLengthWithNoToc = 10 * 1024;
   static const int maxLengthWithToc = 102400;
 
-  // 空白字节
-  static const int blankByte = 0x0a;
-
   // 编码
   Encoding _charset = utf8;
-
-  // 文本缓冲区
-  Uint8List? _txtBuffer;
-  int _bufferStart = -1;
-  int _bufferEnd = -1;
 
   TextFile._(this._book);
 
@@ -143,7 +133,10 @@ class TextFile implements BaseLocalBookParse {
     }
   }
 
-  /// 内部方法：获取章节内容（使用缓冲读取优化，完全对齐原项目）
+  /// 内部方法：获取章节内容
+  ///
+  /// 注意：chapter.start 和 chapter.end 是字符索引（由 _analyzeChapters 设置），
+  /// 不是字节偏移量。因此需要先解码整个文件内容，再用字符索引截取。
   Future<String?> _getContent(BookChapter chapter) async {
     try {
       final file = File(_book.bookUrl);
@@ -159,91 +152,32 @@ class TextFile implements BaseLocalBookParse {
         return await _findContentByTitle(file, chapter.title);
       }
 
-      // 检查缓冲区是否有效（与原项目逻辑一致）
-      // 如果缓冲区为空，或者章节不在缓冲区内，需要重新加载缓冲区
-      if (_txtBuffer == null || start > _bufferEnd || end < _bufferStart) {
-        await _loadBuffer(file, start);
-      }
-
-      // 计算需要读取的字节数
-      final count = end - start;
-
-      // 判断章节是否在缓冲区交界处（与原项目逻辑一致）
-      // 条件：start < bufferEnd && end > bufferEnd || start < bufferStart && end > bufferStart
-      if ((start < _bufferEnd && end > _bufferEnd) ||
-          (start < _bufferStart && end > _bufferStart)) {
-        // 章节内容在缓冲区交界处，直接读取文件
-        return await _readFromPosition(file, start, count);
+      // start/end 是字符索引，需要从解码后的字符串中截取
+      final bytes = await file.readAsBytes();
+      String content;
+      if (_charset == gbk) {
+        content = gbk.decode(bytes);
+      } else if (_charset == utf16) {
+        content = utf16.decode(bytes);
+      } else if (_charset == utf32) {
+        content = utf32.decode(bytes);
       } else {
-        // 章节内容在缓冲区内，从缓冲区复制
-        final buffer = Uint8List(count);
-        buffer.setRange(0, count, _txtBuffer!, start - _bufferStart);
-
-        // 解码并返回
-        String content;
-        if (_charset == gbk) {
-          content = gbk.decode(buffer);
-        } else if (_charset == utf16) {
-          content = utf16.decode(buffer);
-        } else if (_charset == utf32) {
-          content = utf32.decode(buffer);
-        } else {
-          content = utf8.decode(buffer, allowMalformed: true);
-        }
-
-        // 去除章节标题和填充空白（与原项目一致）
-        return content
-            .split(chapter.title)
-            .last
-            .replaceAll(RegExp(r'^[\n\s]+'), '  ');
+        content = utf8.decode(bytes, allowMalformed: true);
       }
+
+      // 用字符索引截取章节内容
+      final safeStart = start.clamp(0, content.length);
+      final safeEnd = end.clamp(safeStart, content.length);
+      final chapterContent = content.substring(safeStart, safeEnd);
+
+      // 去除章节标题和填充空白（与原项目一致）
+      return chapterContent
+          .split(chapter.title)
+          .last
+          .replaceAll(RegExp(r'^[\n\s]+'), '  ');
     } catch (e) {
       print('获取章节内容失败: $e');
       return null;
-    }
-  }
-
-  /// 加载缓冲区（完全对齐原项目的缓冲机制）
-  Future<void> _loadBuffer(File file, int position) async {
-    // 计算缓冲区起始位置（按 txtBufferSize 对齐）
-    _bufferStart = txtBufferSize * (position ~/ txtBufferSize);
-
-    // 读取文件
-    final allBytes = await file.readAsBytes();
-
-    // 计算缓冲区大小（不超过剩余文件大小）
-    final availableSize = allBytes.length - _bufferStart;
-    final bufferSize = txtBufferSize < availableSize
-        ? txtBufferSize
-        : availableSize;
-
-    // 创建缓冲区并复制数据
-    _txtBuffer = Uint8List(bufferSize);
-    _txtBuffer!.setRange(0, bufferSize, allBytes, _bufferStart);
-    _bufferEnd = _bufferStart + bufferSize;
-  }
-
-  /// 从指定位置直接读取文件（用于缓冲区交界处的情况）
-  Future<String> _readFromPosition(File file, int start, int count) async {
-    final allBytes = await file.readAsBytes();
-    final end = start + count;
-
-    if (start >= allBytes.length) {
-      return '';
-    }
-
-    final actualEnd = end.clamp(start, allBytes.length);
-    final buffer = allBytes.sublist(start, actualEnd);
-
-    // 解码
-    if (_charset == gbk) {
-      return gbk.decode(buffer);
-    } else if (_charset == utf16) {
-      return utf16.decode(buffer);
-    } else if (_charset == utf32) {
-      return utf32.decode(buffer);
-    } else {
-      return utf8.decode(buffer, allowMalformed: true);
     }
   }
 

@@ -459,13 +459,13 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
     if (book == null) return;
 
     try {
-      await book.delete();
-
+      await appDb.bookDao.deleteBook(book: book);
+      await appDb.bookChapterDao.deleteByBook(book.bookUrl);
       if (book.isLocal) {
-        // 删除本地文件（对应原项目 Line 451）
+        await BookHelp.clearCacheByBook(book);
         await LocalBookUtils.deleteBook(book, deleteFile: true);
       }
-
+      postEvent(EventBus.upBookShelf, book.bookUrl);
       state = state.copyWith(book: null, chapterList: [], inBookshelf: false);
     } catch (e) {
       state = state.copyWith(error: '删除书籍失败: $e');

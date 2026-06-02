@@ -17,8 +17,11 @@ abstract class ReadViewStateInterface {
   double get touchX;
   double get touchY;
 
-  // 滑动阈值（对应原项目 Line 125）
+  // 滑动阈值（对应原项目 ReadView.pageSlopSquare）
   int get slopSquare;
+
+  // 滑动阈值平方（对应原项目 ReadView.pageSlopSquare2）
+  int get slopSquare2;
 
   // 页面视图（对应原项目 Line 32-34）
   legado_page.PageViewState? get prevPage;

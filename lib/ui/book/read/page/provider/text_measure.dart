@@ -1,27 +1,27 @@
-import 'package:flutter/painting.dart'; // TextPainter, TextSpan
-import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:flutter/painting.dart';
 
 /// 文本测量工具 - 对应原 Android 项目的 TextMeasure.kt
 ///
 /// 用于缓存字符宽度以提高排版性能
 class TextMeasure {
   final TextPainter _painter;
+  TextStyle _textStyle;
 
   double _chineseCommonWidth = 0.0;
   final Map<int, double> _asciiWidths = {};
   final Map<int, double> _codePointWidths = {};
 
+  double get chineseCharWidth => _chineseCommonWidth;
+
   TextMeasure(TextStyle textStyle)
-    : _painter = TextPainter(textDirection: TextDirection.ltr) {
-    final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
-    final styleWithSpacing = textStyle.copyWith(letterSpacing: letterSpacing);
-    _painter.text = TextSpan(text: '', style: styleWithSpacing);
+    : _painter = TextPainter(textDirection: TextDirection.ltr),
+      _textStyle = textStyle {
+    _painter.text = TextSpan(text: '', style: _textStyle);
     _chineseCommonWidth = _measureSingleChar('一');
   }
 
-  /// 测量单个字符的宽度
   double _measureSingleChar(String char) {
-    _painter.text = TextSpan(text: char);
+    _painter.text = TextSpan(text: char, style: _textStyle);
     _painter.layout();
     return _painter.width;
   }
@@ -41,17 +41,15 @@ class TextMeasure {
   /// 批量测量 code points
   void _measureCodePoints(List<int> codePoints) {
     final text = String.fromCharCodes(codePoints);
-    _painter.text = TextSpan(text: text);
+    _painter.text = TextSpan(text: text, style: _textStyle);
     _painter.layout();
 
     final widths = <double>[];
     for (int i = 0; i < codePoints.length; i++) {
-      // Flutter 不支持直接获取每个字符的宽度，需要逐个测量
       final char = String.fromCharCode(codePoints[i]);
       final width = _measureSingleChar(char).ceilToDouble();
       widths.add(width);
 
-      // 处理不可见字符
       if (width == 0.0 && widths.length > 1) {
         final lastIndex = widths.length - 1;
         final prevChar = String.fromCharCode(codePoints[lastIndex - 1]);
@@ -137,13 +135,12 @@ class TextMeasure {
     return textWidth;
   }
 
-  /// 设置新的 TextStyle（对应原项目 Line 132-135）
   void setPaint(TextStyle textStyle) {
-    _painter.text = TextSpan(text: '', style: textStyle);
+    _textStyle = textStyle;
+    _painter.text = TextSpan(text: '', style: _textStyle);
     _invalidate();
   }
 
-  /// 清除缓存（对应原项目 Line 137-141）
   void _invalidate() {
     _chineseCommonWidth = _measureSingleChar('一');
     _codePointWidths.clear();

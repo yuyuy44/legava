@@ -241,8 +241,8 @@ class TextChapterLayout {
 
     // 使用 ZhLayout 或自然布局
     final layout = useZhLayout
-        ? createZhLayout(text, visibleWidth, isFirstLine)
-        : createNaturalLayout(text, visibleWidth);
+        ? createZhLayout(text, visibleWidth, isFirstLine, isTitle: isTitle)
+        : createNaturalLayout(text, visibleWidth, isTitle: isTitle);
 
     // 逐行处理
     for (int lineIndex = 0; lineIndex < layout.lineCount; lineIndex++) {
@@ -258,18 +258,18 @@ class TextChapterLayout {
       // 根据行类型选择不同的排版方式
       if (lineIndex == 0 && layout.lineCount > 1 && !isTitle && isFirstLine) {
         // 多行的第一行，非标题
-        await addCharsToLineFirst(textLine, lineText, textHeight);
+        await addCharsToLineFirst(textLine, lineText, textHeight, isTitle: isTitle);
       } else if (lineIndex == layout.lineCount - 1) {
         // 最后一行或单行
         final startX = shouldCenterTitle(isTitle, emptyContent, isVolumeTitle)
-            ? (visibleWidth - calculateLineWidth(lineText)) / 2
+            ? (visibleWidth - calculateLineWidth(lineText, isTitle: isTitle)) / 2
             : 0.0;
-        await addCharsToLineNatural(textLine, lineText, startX);
+        await addCharsToLineNatural(textLine, lineText, startX, isTitle: isTitle);
       } else {
         // 中间行
         if (shouldCenterTitle(isTitle, emptyContent, isVolumeTitle)) {
-          final startX = (visibleWidth - calculateLineWidth(lineText)) / 2;
-          await addCharsToLineNatural(textLine, lineText, startX);
+          final startX = (visibleWidth - calculateLineWidth(lineText, isTitle: isTitle)) / 2;
+          await addCharsToLineNatural(textLine, lineText, startX, isTitle: isTitle);
         } else {
           await addCharsToLineMiddle(textLine, lineText);
         }
@@ -323,43 +323,43 @@ class TextChapterLayout {
   }
 
   /// 计算行宽（对应原项目 Line 421-422）
-  double calculateLineWidth(String text) {
-    final textMeasure = ChapterProvider.textMeasure;
-    if (textMeasure == null) {
-      // 如果 TextMeasure 未初始化，使用简单估算
-      return text.length * 16.0; // 默认每个字符 16px
+  double calculateLineWidth(String text, {bool isTitle = false}) {
+    final measure = isTitle
+        ? ChapterProvider.titleTextMeasure
+        : ChapterProvider.textMeasure;
+    if (measure == null) {
+      return text.length * 16.0;
     }
-    return textMeasure.measureText(text);
+    return measure.measureText(text);
   }
 
   /// 创建 ZhLayout（对应原项目 Line 423-426）
-  SimpleLayout createZhLayout(String text, double width, bool isFirstLine) {
-    // 使用 TextMeasure.measureTextSplit 测量文本
-    final textMeasure = ChapterProvider.textMeasure;
-    if (textMeasure == null) {
-      // 如果 TextMeasure 未初始化，返回简化布局
+  SimpleLayout createZhLayout(String text, double width, bool isFirstLine, {bool isTitle = false}) {
+    final measure = isTitle
+        ? ChapterProvider.titleTextMeasure
+        : ChapterProvider.textMeasure;
+    if (measure == null) {
       final indentSize = isFirstLine ? paragraphIndent.length : 0;
       return SimpleLayout(text, width, indentSize);
     }
 
-    // 调用 measureTextSplit 获取字符列表和宽度列表
-    final result = textMeasure.measureTextSplit(text);
+    final result = measure.measureTextSplit(text);
     final words = result.first;
     final widths = result.second;
 
-    // 计算首行缩进大小
     final indentSize = isFirstLine ? paragraphIndent.length : 0;
 
-    // 使用 ZhLayout 进行中文排版
+    final cnCharWidth = measure.chineseCharWidth;
+
     final breakResults = ZhLayout.layout(
       text,
       words,
       widths,
       width,
       indentSize,
+      cnCharWidth,
     );
 
-    // 返回包装后的布局
     return ZhLayoutWrapper(
       text: text,
       width: width,
@@ -369,25 +369,30 @@ class TextChapterLayout {
   }
 
   /// 创建自然布局（对应原项目 Line 428）
-  SimpleLayout createNaturalLayout(String text, double width) {
-    return SimpleLayout(text, width, 0);
+  SimpleLayout createNaturalLayout(String text, double width, {bool isTitle = false}) {
+    return SimpleLayout(text, width, 0, isTitle: isTitle);
   }
 
   /// 有缩进，两端对齐（对应原项目 Line 561-602）
   Future<void> addCharsToLineFirst(
     TextLine textLine,
     String text,
-    double textHeight,
-  ) async {
+    double textHeight, {
+    bool isTitle = false,
+  }) async {
     if (!textFullJustify) {
-      await addCharsToLineNatural(textLine, text, 0.0);
+      await addCharsToLineNatural(textLine, text, 0.0, isTitle: isTitle);
       return;
     }
 
-    // 添加缩进
+    final measure = isTitle
+        ? ChapterProvider.titleTextMeasure
+        : ChapterProvider.textMeasure;
+    final indentCharWidth = measure?.chineseCharWidth ?? 16.0;
+
     var x = 0.0;
     for (int i = 0; i < paragraphIndent.length; i++) {
-      final x1 = x + 16.0; // indentCharWidth
+      final x1 = x + indentCharWidth;
       textLine.addColumn(
         TextColumn(
           charData: ' ',
@@ -400,45 +405,42 @@ class TextChapterLayout {
     }
     textLine.indentSize = paragraphIndent.length;
 
-    // 添加剩余文本
     if (text.length > paragraphIndent.length) {
       final remainingText = text.substring(paragraphIndent.length);
-      await addCharsToLineMiddle(textLine, remainingText);
+      await addCharsToLineMiddle(textLine, remainingText, isTitle: isTitle);
     }
   }
 
   /// 无缩进，两端对齐（对应原项目 Line 607-666）
-  Future<void> addCharsToLineMiddle(TextLine textLine, String text) async {
+  Future<void> addCharsToLineMiddle(TextLine textLine, String text, {bool isTitle = false}) async {
     if (!textFullJustify) {
-      await addCharsToLineNatural(textLine, text, 0.0);
+      await addCharsToLineNatural(textLine, text, 0.0, isTitle: isTitle);
       return;
     }
 
-    // 计算文本总宽度
-    final textMeasure = ChapterProvider.textMeasure;
-    if (textMeasure == null) {
-      // 如果 TextMeasure 未初始化，降级为自然排列
-      await addCharsToLineNatural(textLine, text, 0.0);
+    final measure = isTitle
+        ? ChapterProvider.titleTextMeasure
+        : ChapterProvider.textMeasure;
+    if (measure == null) {
+      await addCharsToLineNatural(textLine, text, 0.0, isTitle: isTitle);
       return;
     }
 
-    final desiredWidth = textMeasure.measureText(text);
+    final desiredWidth = measure.measureText(text);
     final residualWidth = visibleWidth - desiredWidth;
 
-    // 统计空格数量
     final spaceSize = text.split(' ').length - 1;
 
     textLine.startX = absStartX.toDouble();
 
     if (spaceSize > 1) {
-      // 方案 1：在空格处均匀分布剩余宽度
       final d = residualWidth / spaceSize;
       textLine.wordSpacing = d;
 
       var x = 0.0;
       for (int i = 0; i < text.length; i++) {
         final char = text[i];
-        final cw = textMeasure.measureText(char);
+        final cw = measure.measureText(char);
         final x1 = char == ' '
             ? (i != text.length - 1 ? (x + cw + d) : (x + cw))
             : (x + cw);
@@ -447,16 +449,18 @@ class TextChapterLayout {
         x = x1;
       }
     } else {
-      // 方案 2：在所有字符之间均匀分布剩余宽度
       final gapCount = text.length - 1;
       final d = gapCount > 0 ? residualWidth / gapCount : 0.0;
+      final textHeight = isTitle
+          ? ChapterProvider.titlePaintTextHeight
+          : ChapterProvider.contentPaintTextHeight;
       textLine.extraLetterSpacingOffsetX = -d / 2;
-      textLine.extraLetterSpacing = d / ChapterProvider.contentPaintTextHeight;
+      textLine.extraLetterSpacing = d / textHeight;
 
       var x = 0.0;
       for (int i = 0; i < text.length; i++) {
         final char = text[i];
-        final cw = textMeasure.measureText(char);
+        final cw = measure.measureText(char);
         final x1 = i != text.length - 1 ? (x + cw + d) : (x + cw);
 
         await addCharToLine(textLine, char, x, x1, i + 1 == text.length);
@@ -471,14 +475,19 @@ class TextChapterLayout {
   Future<void> addCharsToLineNatural(
     TextLine textLine,
     String text,
-    double startX,
-  ) async {
+    double startX, {
+    bool isTitle = false,
+  }) async {
     var x = startX;
     textLine.startX = absStartX.toDouble() + startX;
 
+    final measure = isTitle
+        ? ChapterProvider.titleTextMeasure
+        : ChapterProvider.textMeasure;
+
     for (int i = 0; i < text.length; i++) {
       final char = text[i];
-      final cw = 16.0; // 字符宽度
+      final cw = measure?.measureText(char) ?? 16.0;
       final x1 = x + cw;
 
       await addCharToLine(textLine, char, x, x1, i + 1 == text.length);
@@ -639,31 +648,30 @@ class SimpleLayout {
   final String text;
   final double width;
   final int indentSize;
+  final bool isTitle;
 
-  // 缓存计算结果
   int? _cachedLineCount;
   List<int>? _cachedLineStarts;
   List<int>? _cachedLineEnds;
 
-  SimpleLayout(this.text, this.width, this.indentSize);
+  SimpleLayout(this.text, this.width, this.indentSize, {this.isTitle = false});
 
   /// 实际计算行数（对应原项目 StaticLayout.getLineCount）
   int get lineCount {
     if (_cachedLineCount != null) return _cachedLineCount!;
 
-    // 使用 TextPainter 计算实际行数
+    final textStyle = isTitle
+        ? (ChapterProvider.titlePaint?.text as TextSpan?)?.style
+        : (ChapterProvider.contentPaint?.text as TextSpan?)?.style;
     final textPainter = TextPainter(
-      text: TextSpan(text: text),
+      text: TextSpan(text: text, style: textStyle),
       textDirection: TextDirection.ltr,
     );
     textPainter.layout(maxWidth: width);
 
-    // 使用 computeLineMetrics 获取所有行的信息
     final lineMetrics = textPainter.computeLineMetrics();
     _cachedLineCount = lineMetrics.length;
 
-    // 缓存每行的起始和结束位置
-    // 通过 TextPainter.getPositionForOffset 来获取准确的字符位置
     _cachedLineStarts = <int>[];
     _cachedLineEnds = <int>[];
 

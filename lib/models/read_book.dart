@@ -15,9 +15,10 @@ import '../constants/event_bus.dart' as event_bus;
 import '../data/app_database.dart';
 import '../data/dao/book_chapter_dao.dart';
 import '../data/dao/book_dao.dart';
-import '../data/dao/read_record_dao.dart'; // ReadRecordDao - 阅读记录DAO
+import '../data/dao/read_record_dao.dart';
 import '../data/entities/book.dart';
 import '../data/entities/book_chapter.dart';
+import '../helpers/book/book_help.dart';
 import '../data/entities/book_progress.dart'; // BookProgress
 import '../data/entities/book_source.dart';
 import '../data/entities/read_record.dart'; // ReadRecord - 阅读记录
@@ -1881,16 +1882,15 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   /// [book] 要删除的书籍
   Future<void> deleteBook(Book book) async {
     try {
-      // Step 1: 检查是否是当前阅读的书籍（对应原项目 ReadBook.book?.bookUrl == bookUrl）
       if (state.book?.bookUrl == book.bookUrl) {
-        // Step 2: 清除阅读状态（对应原项目 ReadBook.book = null）
         closeBook();
-        print('ReadBookNotifier.deleteBook - 已清除阅读状态');
       }
-
-      // Step 3: 删除书籍（对应原项目 appDb.bookDao.delete(this)）
       await _bookDao.deleteBook(book: book);
-      print('ReadBookNotifier.deleteBook - 删除成功: ${book.name}');
+      await appDb.bookChapterDao.deleteByBook(book.bookUrl);
+      if (book.isLocal) {
+        await BookHelp.clearCacheByBook(book);
+      }
+      event_bus.postEvent(event_bus.EventBus.upBookShelf, book.bookUrl);
     } catch (e) {
       print('ReadBookNotifier.deleteBook - 删除失败: $e');
       rethrow;

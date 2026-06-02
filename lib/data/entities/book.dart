@@ -1,19 +1,20 @@
 import 'package:json_annotation/json_annotation.dart';
-import 'package:flutter/foundation.dart'; // VoidCallback
+import 'package:flutter/foundation.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'dart:convert';
 import '../../constants/constants.dart';
+import '../../helpers/book/book_help.dart';
 import '../../helpers/rule_big_data_help.dart';
 import '../../models/analyze_rule/rule_data_interface.dart';
 import '../../utils/network_utils.dart';
 import '../../utils/md5_utils.dart';
 import '../../helpers/config/app_config.dart';
 import '../../helpers/config/read_book_config.dart';
-import '../../models/local_book/local_book.dart'; // LocalBookUtils
+import '../../models/local_book/local_book.dart';
 import 'search_book.dart';
 import 'book_chapter.dart';
 import 'bookmark.dart';
-import 'base_book.dart'; // 添加 BaseBook 导入
+import 'base_book.dart';
 
 part 'book.g.dart';
 
@@ -856,13 +857,15 @@ class Book with RuleDataInterface, BaseBook {
     VoidCallback? onClearReadState,
   }) async {
     try {
-      // 对应原项目 Line 376-378: 如果正在阅读该书，清除阅读状态
       if (clearReadState && onClearReadState != null) {
         onClearReadState();
       }
-
-      // 删除书籍（对应原项目 appDb.bookDao.delete(this)）
       await appDb.bookDao.deleteBook(book: this);
+      await appDb.bookChapterDao.deleteByBook(bookUrl);
+      if (isLocal) {
+        await BookHelp.clearCacheByBook(this);
+      }
+      postEvent(EventBus.upBookShelf, bookUrl);
     } catch (e) {
       print('Book.delete - 删除失败: $e');
       rethrow;

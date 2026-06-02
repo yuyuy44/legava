@@ -93,7 +93,7 @@ class ScrollPageDelegate extends HorizontalPageDelegate {
   bool noAnim = false;
 
   // 对应原项目 slopSquare = readView.pageSlopSquare2
-  int get _slopSquare => readView.slopSquare;
+  int get _slopSquare => readView.slopSquare2;
 
   @override
   void onAnimStart(int animationSpeed) {
