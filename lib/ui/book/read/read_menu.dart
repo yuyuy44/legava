@@ -265,14 +265,13 @@ class _ReadMenuState extends State<ReadMenu>
     setState(() {});
   }
 
-  /// 切换翻页动画类型
-  void _cyclePageAnim() {
+  /// 设置翻页动画类型（对应原项目 rgPageAnim.setOnCheckedChangeListener）
+  void _setPageAnim(int anim) {
     final config = ReadBookConfig.durConfig;
-    final currentAnim = config.curPageAnim();
-    final nextAnim = (currentAnim + 1) % 5;
-    config.setCurPageAnim(nextAnim);
+    if (config.curPageAnim() == anim) return;
+    config.setCurPageAnim(anim);
     ReadBookConfig.saveConfigList();
-    widget.onPageAnimChanged?.call(nextAnim);
+    widget.onPageAnimChanged?.call(anim);
     setState(() {});
   }
 
@@ -550,8 +549,11 @@ class _ReadMenuState extends State<ReadMenu>
             // 浮动按钮栏（对应原项目 Line 128-212）
             _buildFloatingButtons(),
 
-            // 字体/行距/翻页动画调节行
+            // 字体/行距调节行
             _buildFontAdjustRow(),
+
+            // 翻页动画选择行（对应原项目 ReadStyleDialog 中的 rgPageAnim）
+            _buildPageAnimRow(),
 
             // 底部背景区域（对应原项目 Line 215-465）
             _buildBottomSettings(context),
@@ -595,10 +597,9 @@ class _ReadMenuState extends State<ReadMenu>
     );
   }
 
-  /// 构建字体/行距/翻页动画调节行（对应原项目 ReadStyleDialog 中的快速调节）
+  /// 构建字体/行距调节行（对应原项目 ReadStyleDialog 中的快速调节）
   Widget _buildFontAdjustRow() {
     final config = ReadBookConfig.instance;
-    final currentAnim = ReadBookConfig.durConfig.curPageAnim();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Row(
@@ -649,24 +650,63 @@ class _ReadMenuState extends State<ReadMenu>
             label: '距+',
             onPressed: () => _adjustLineSpacing(0.1),
           ),
-          const SizedBox(width: 12),
-          // 翻页动画类型选择
-          GestureDetector(
-            onTap: _cyclePageAnim,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                border: Border.all(color: _textColor.withValues(alpha: 0.3)),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                PageAnim.getAnimName(currentAnim),
-                style: TextStyle(
-                  color: _textColor,
-                  fontSize: 12,
-                ),
+        ],
+      ),
+    );
+  }
+
+  /// 构建翻页动画选择行（对应原项目 ReadStyleDialog 中的 rgPageAnim RadioGroup）
+  Widget _buildPageAnimRow() {
+    final currentAnim = ReadBookConfig.durConfig.curPageAnim();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 标签
+          Padding(
+            padding: const EdgeInsets.only(left: 5, bottom: 4),
+            child: Text(
+              '翻页动画',
+              style: TextStyle(
+                color: _textColor.withValues(alpha: 0.75),
+                fontSize: 12,
               ),
             ),
+          ),
+          // 动画选项（水平排列，对应原项目 RadioGroup）
+          Row(
+            children: List.generate(5, (index) {
+              final isSelected = index == currentAnim;
+              return Expanded(
+                child: GestureDetector(
+                  onTap: () => _setPageAnim(index),
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? _textColor.withValues(alpha: 0.2)
+                          : Colors.transparent,
+                      border: Border.all(
+                        color: isSelected
+                            ? _textColor.withValues(alpha: 0.6)
+                            : _textColor.withValues(alpha: 0.2),
+                      ),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    child: Text(
+                      PageAnim.getAnimName(index),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: _textColor,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
           ),
         ],
       ),

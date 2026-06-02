@@ -70,6 +70,13 @@ void main() async {
   // 初始化配置管理
   await AppConfig.instance.init();
 
+  // 初始化阅读配置（对应原项目 ReadBookConfig.init 块中的 initConfigs + initShareConfig）
+  await ReadBookConfig.initConfigs();
+  await ReadBookConfig.initShareConfig();
+
+  // 初始化主题配置（对应原项目 ThemeConfig.init 块中的 initConfigs）
+  await ThemeConfig.initConfigs();
+
   // 初始化图片提供者（缓存管理）
   ImageProviderManager.init();
 
@@ -174,7 +181,7 @@ void _initMediaButtonCallbacks() {
   MediaButtonReceiver.onReadBookMoveToPrevChapter = (showToast) async {
     await container
         .read(readBookProvider.notifier)
-        .moveToPrevChapter(showToast);
+        .moveToPrevChapter(showToast, toLast: false);
   };
 
   MediaButtonReceiver.onReadBookMoveToNextChapter = (showToast) async {

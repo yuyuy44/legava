@@ -8,9 +8,11 @@ library;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../constants/prefer_key.dart';
 import '../../utils/bitmap_utils.dart';
 import '../../utils/zip_utils.dart';
@@ -24,17 +26,26 @@ class ReadBookConfig {
   /// 共享配置文件名（对应原项目的 const val shareConfigFileName）
   static const String shareConfigFileName = 'shareReadConfig.json';
 
+  /// 获取配置文件基础目录
+  ///
+  /// 桌面平台（Windows/Linux/macOS）：使用可执行文件所在目录下的 config 子目录
+  /// 移动平台（Android/iOS）：使用应用文档目录下的 legado/config 子目录
+  static Future<String> get _configBaseDir async {
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      final executablePath = Platform.resolvedExecutable;
+      return path.join(path.dirname(executablePath), 'config');
+    } else {
+      final appDocDir = await getApplicationDocumentsDirectory();
+      return path.join(appDocDir.path, 'legado', 'config');
+    }
+  }
+
   /// 配置文件路径（对应原项目的 val configFilePath）
   static String? _configFilePath;
   static Future<String> get configFilePath async {
     if (_configFilePath == null) {
-      final appDocDir = await getApplicationDocumentsDirectory();
-      _configFilePath = path.join(
-        appDocDir.path,
-        'legado',
-        'config',
-        configFileName,
-      );
+      final baseDir = await _configBaseDir;
+      _configFilePath = path.join(baseDir, configFileName);
     }
     return _configFilePath!;
   }
@@ -43,13 +54,8 @@ class ReadBookConfig {
   static String? _shareConfigFilePath;
   static Future<String> get shareConfigFilePath async {
     if (_shareConfigFilePath == null) {
-      final appDocDir = await getApplicationDocumentsDirectory();
-      _shareConfigFilePath = path.join(
-        appDocDir.path,
-        'legado',
-        'config',
-        shareConfigFileName,
-      );
+      final baseDir = await _configBaseDir;
+      _shareConfigFilePath = path.join(baseDir, shareConfigFileName);
     }
     return _shareConfigFilePath!;
   }
@@ -649,6 +655,11 @@ class ReadBookConfig {
       // 保存 configList
       final configPath = await configFilePath;
       final configFile = File(configPath);
+      // 确保父目录存在
+      final configDir = path.dirname(configPath);
+      if (!Directory(configDir).existsSync()) {
+        Directory(configDir).createSync(recursive: true);
+      }
       final configJson = jsonEncode(
         configList.map((config) => config.toJson()).toList(),
       );
@@ -657,6 +668,10 @@ class ReadBookConfig {
       // 保存 shareConfig
       if (shareConfig != null) {
         final sharePath = await shareConfigFilePath;
+        final shareDir = path.dirname(sharePath);
+        if (!Directory(shareDir).existsSync()) {
+          Directory(shareDir).createSync(recursive: true);
+        }
         final shareFile = File(sharePath);
         final shareJson = jsonEncode(shareConfig!.toJson());
         await shareFile.writeAsString(shareJson);

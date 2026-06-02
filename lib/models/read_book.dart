@@ -790,25 +790,31 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   }
 
   /// 切换到上一章（对应原项目 ReadBook.moveToPrevChapter Line 393-419）
-  /// 切换到上一章（对应原项目 ReadBook.moveToPrevChapter Line 393-419）
   Future<bool> moveToPrevChapter(
     bool showToast, {
+    bool toLast = true,
     bool upContentInPlace = true,
   }) async {
     if (state.book == null || state.durChapterIndex <= 0) {
       return false;
     }
 
-    final newPos = state.prevTextChapter?.lastReadLength ?? 0;
+    final prevChapter = state.prevTextChapter;
+    final newPos = toLast
+        ? (prevChapter?.lastReadLength ?? 0)
+        : 0;
+    final lastPageIndex = toLast
+        ? (prevChapter != null ? prevChapter.pageSize - 1 : 0)
+        : 0;
 
     state = state.copyWith(
       durChapterPos: newPos,
       durChapterIndex: state.durChapterIndex - 1,
-      durPageIndex: 0,
+      durPageIndex: lastPageIndex,
       nextTextChapter: state.curTextChapter,
       curTextChapter: state.prevTextChapter,
       prevTextChapter: null,
-      totalPages: state.prevTextChapter?.pageSize ?? 1,
+      totalPages: prevChapter?.pageSize ?? 1,
     );
 
     if (state.curTextChapter == null) {

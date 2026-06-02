@@ -578,6 +578,11 @@ class Restore {
       if (await srcFile.exists()) {
         // 获取目标文件路径
         final destPath = await ReadBookConfig.configFilePath;
+        // 确保父目录存在
+        final destDir = path.dirname(destPath);
+        if (!Directory(destDir).existsSync()) {
+          Directory(destDir).createSync(recursive: true);
+        }
         final destFile = File(destPath);
 
         // 删除旧配置文件并复制新文件
@@ -601,6 +606,11 @@ class Restore {
       if (await srcFile.exists()) {
         // 获取目标文件路径
         final destPath = await ReadBookConfig.shareConfigFilePath;
+        // 确保父目录存在
+        final destDir = path.dirname(destPath);
+        if (!Directory(destDir).existsSync()) {
+          Directory(destDir).createSync(recursive: true);
+        }
         final destFile = File(destPath);
 
         // 删除旧配置文件并复制新文件

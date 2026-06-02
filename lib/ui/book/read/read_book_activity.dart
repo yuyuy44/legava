@@ -321,7 +321,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         _focusNode.requestFocus();
       },
       onPreviousChapter: () {
-        _readNotifier.moveToPrevChapter(false);
+        _readNotifier.moveToPrevChapter(false, toLast: false);
         setState(() => _showMenu = false);
       },
       onNextChapter: () {
@@ -413,8 +413,13 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   // ========== 阅读样式对话框（对应原项目 showReadStyle Line 1208-1210） ==========
 
   void _showReadStyleDialog() {
-    // 对应原项目 showDialogFragment<ReadStyleDialog>()，不关闭菜单
-    showDialog(context: context, builder: (_) => const ReadStyleDialog());
+    // 对应原项目 showDialogFragment<ReadStyleDialog>()，底部弹出
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const ReadStyleDialog(),
+    );
   }
 
   // ========== 更多设置对话框（对应原项目 showMoreSetting Line 1215-1217） ==========
@@ -885,7 +890,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     required bool upContent,
     required bool upContentInPlace,
   }) {
-    _readNotifier.moveToPrevChapter(false, upContentInPlace: upContentInPlace);
+    _readNotifier.moveToPrevChapter(false, toLast: false, upContentInPlace: upContentInPlace);
   }
 
   @override

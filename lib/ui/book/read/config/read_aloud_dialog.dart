@@ -95,7 +95,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                     onPressed: () async {
                       await ref
                           .read(readBookProvider.notifier)
-                          .moveToPrevChapter(true);
+                          .moveToPrevChapter(true, toLast: false);
                     },
                     child: const Text('上一章'),
                   ),

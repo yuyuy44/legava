@@ -20,17 +20,26 @@ class ThemeConfig {
   /// 配置文件名（对应原项目的 const val configFileName）
   static const String configFileName = 'themeConfig.json';
 
+  /// 获取配置文件基础目录
+  ///
+  /// 桌面平台（Windows/Linux/macOS）：使用可执行文件所在目录下的 config 子目录
+  /// 移动平台（Android/iOS）：使用应用文档目录下的 legado/config 子目录
+  static Future<String> get _configBaseDir async {
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      final executablePath = Platform.resolvedExecutable;
+      return path.join(path.dirname(executablePath), 'config');
+    } else {
+      final appDocDir = await getApplicationDocumentsDirectory();
+      return path.join(appDocDir.path, 'legado', 'config');
+    }
+  }
+
   /// 配置文件路径（对应原项目的 val configFilePath）
   static String? _configFilePath;
   static Future<String> get configFilePath async {
     if (_configFilePath == null) {
-      final appDocDir = await getApplicationDocumentsDirectory();
-      _configFilePath = path.join(
-        appDocDir.path,
-        'legado',
-        'config',
-        configFileName,
-      );
+      final baseDir = await _configBaseDir;
+      _configFilePath = path.join(baseDir, configFileName);
     }
     return _configFilePath!;
   }
@@ -212,6 +221,47 @@ class ThemeConfig {
 
   // ==================== 配置文件管理（对应原项目的 upConfig）====================
 
+  /// 初始化主题配置（对应原项目 ThemeConfig 的 lazy 初始化）
+  static Future<void> initConfigs() async {
+    try {
+      final configPath = await configFilePath;
+      final configFile = File(configPath);
+
+      if (await configFile.exists()) {
+        final json = await configFile.readAsString();
+        final list = jsonDecode(json) as List;
+        configList.clear();
+        configList.addAll(
+          list.map((item) => Config.fromJson(item as Map<String, dynamic>)),
+        );
+        print('ThemeConfig.initConfigs - 已加载 ${configList.length} 个主题配置');
+      } else {
+        // 使用默认配置
+        configList.clear();
+        configList.add(Config(
+          themeName: '默认',
+          isNightTheme: false,
+          primaryColor: '#4A6FA5',
+          accentColor: '#FF6B6B',
+          backgroundColor: '#FFFFFF',
+          bottomBackground: '#F5F5F5',
+        ));
+        print('ThemeConfig.initConfigs - 使用默认主题配置');
+      }
+    } catch (e) {
+      print('ThemeConfig.initConfigs - 读取配置出错: $e');
+      configList.clear();
+      configList.add(Config(
+        themeName: '默认',
+        isNightTheme: false,
+        primaryColor: '#4A6FA5',
+        accentColor: '#FF6B6B',
+        backgroundColor: '#FFFFFF',
+        bottomBackground: '#F5F5F5',
+      ));
+    }
+  }
+
   /// 更新配置（对应原项目的 fun upConfig()）
   ///
   /// 从配置文件加载所有主题配置并添加到列表中
@@ -341,6 +391,12 @@ class ThemeConfig {
     try {
       final configPath = await configFilePath;
       final configFile = File(configPath);
+
+      // 确保父目录存在
+      final configDir = path.dirname(configPath);
+      if (!Directory(configDir).existsSync()) {
+        Directory(configDir).createSync(recursive: true);
+      }
 
       // 删除旧文件
       if (await configFile.exists()) {
