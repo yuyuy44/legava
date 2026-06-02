@@ -103,12 +103,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     super.initState();
     _readNotifier = ref.read(readBookProvider.notifier);
     _nextPageDebounce = LeadingTrailingDebounce(
-      wait: 600,
+      wait: 300,
       leading: true,
       trailing: false,
     );
     _prevPageDebounce = LeadingTrailingDebounce(
-      wait: 600,
+      wait: 300,
       leading: true,
       trailing: false,
     );
@@ -990,9 +990,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   }) {
     if (longPress) return;
 
-    final wait = mouseWheel ? 200 : 600;
-    final leading = !mouseWheel;
-    final trailing = mouseWheel;
+    final wait = mouseWheel ? 200 : 300;
+    final leading = true;
+    final trailing = false;
 
     _nextPageDebounce.wait = wait;
     _nextPageDebounce.leading = leading;
