@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
-import 'package:legado_flutter/constants/page_anim.dart';
 
 /// 阅读菜单 - 对应原 Android 项目的 ReadMenu.kt
 ///
@@ -41,6 +40,10 @@ class ReadMenu extends StatefulWidget {
   final ValueChanged<double>? onLineSpacingChanged;
   final ValueChanged<int>? onPageAnimChanged;
   final VoidCallback? onSkipToChapter;
+  final bool isAutoPaging;
+  final VoidCallback? onReadAloudLongPress;
+  final bool hasVipChapter;
+  final VoidCallback? onChapterPay;
 
   const ReadMenu({
     super.key,
@@ -76,6 +79,10 @@ class ReadMenu extends StatefulWidget {
     this.onLineSpacingChanged,
     this.onPageAnimChanged,
     this.onSkipToChapter,
+    this.isAutoPaging = false,
+    this.onReadAloudLongPress,
+    this.hasVipChapter = false,
+    this.onChapterPay,
   });
 
   @override
@@ -247,34 +254,6 @@ class _ReadMenuState extends State<ReadMenu>
     setState(() {});
   }
 
-  /// 调整字体大小
-  void _adjustFontSize(int delta) {
-    final config = ReadBookConfig.instance;
-    final newSize = (config.textSize + delta).clamp(10, 60);
-    config.textSize = newSize;
-    widget.onFontSizeChanged?.call(newSize);
-    setState(() {});
-  }
-
-  /// 调整行间距
-  void _adjustLineSpacing(double delta) {
-    final config = ReadBookConfig.instance;
-    final newSpacing = (config.lineSpacing + delta).clamp(0.5, 5.0);
-    config.lineSpacing = newSpacing;
-    widget.onLineSpacingChanged?.call(newSpacing);
-    setState(() {});
-  }
-
-  /// 设置翻页动画类型（对应原项目 rgPageAnim.setOnCheckedChangeListener）
-  void _setPageAnim(int anim) {
-    final config = ReadBookConfig.durConfig;
-    if (config.curPageAnim() == anim) return;
-    config.setCurPageAnim(anim);
-    ReadBookConfig.saveConfigList();
-    widget.onPageAnimChanged?.call(anim);
-    setState(() {});
-  }
-
   /// 显示书源操作弹出菜单（对应原项目 ReadMenu.kt Line 104-117, 369-377）
   void _showSourceMenu() {
     final overlay = Overlay.of(context);
@@ -293,8 +272,13 @@ class _ReadMenuState extends State<ReadMenu>
           entry.remove();
           widget.onSourceDisable?.call();
         },
+        onChapterPay: () {
+          entry.remove();
+          widget.onChapterPay?.call();
+        },
         onDismiss: () => entry.remove(),
         sourceName: widget.sourceName,
+        hasVipChapter: widget.hasVipChapter,
       ),
     );
     overlay.insert(entry);
@@ -356,6 +340,10 @@ class _ReadMenuState extends State<ReadMenu>
 
   /// 构建中间区域（亮度面板 + 空白区域）
   Widget _buildMiddleArea() {
+    final showBrightness = AppConfig.instance.showBrightnessView;
+    if (!showBrightness) {
+      return const SizedBox.shrink();
+    }
     final brightnessOnLeft = AppConfig.instance.brightnessVwPos;
     return Stack(
       children: [
@@ -549,12 +537,6 @@ class _ReadMenuState extends State<ReadMenu>
             // 浮动按钮栏（对应原项目 Line 128-212）
             _buildFloatingButtons(),
 
-            // 字体/行距调节行
-            _buildFontAdjustRow(),
-
-            // 翻页动画选择行（对应原项目 ReadStyleDialog 中的 rgPageAnim）
-            _buildPageAnimRow(),
-
             // 底部背景区域（对应原项目 Line 215-465）
             _buildBottomSettings(context),
           ],
@@ -572,24 +554,20 @@ class _ReadMenuState extends State<ReadMenu>
         children: [
           _buildMiniFab(
             icon: Icons.search,
-            label: '搜索',
             onPressed: widget.onSearchContent,
           ),
           _buildMiniFab(
-            icon: Icons.auto_awesome,
-            label: '自动',
+            icon: widget.isAutoPaging ? Icons.stop_circle : Icons.auto_awesome,
             onPressed: widget.onAutoPage,
           ),
           _buildMiniFab(
             icon: Icons.find_replace,
-            label: '替换',
             onPressed: widget.onReplaceRule,
           ),
           _buildMiniFab(
             icon: AppConfig.instance.isNightTheme
                 ? Icons.light_mode
                 : Icons.dark_mode,
-            label: AppConfig.instance.isNightTheme ? '日间' : '夜间',
             onPressed: widget.onNightMode,
           ),
         ],
@@ -597,174 +575,18 @@ class _ReadMenuState extends State<ReadMenu>
     );
   }
 
-  /// 构建字体/行距调节行（对应原项目 ReadStyleDialog 中的快速调节）
-  Widget _buildFontAdjustRow() {
-    final config = ReadBookConfig.instance;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Row(
-        children: [
-          // A- 减小字体
-          _buildAdjustButton(
-            label: 'A-',
-            onPressed: () => _adjustFontSize(-1),
-          ),
-          // 字体大小显示
-          Container(
-            constraints: const BoxConstraints(minWidth: 36),
-            alignment: Alignment.center,
-            child: Text(
-              '${config.textSize}',
-              style: TextStyle(
-                color: _textColor,
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          // A+ 增大字体
-          _buildAdjustButton(
-            label: 'A+',
-            onPressed: () => _adjustFontSize(1),
-          ),
-          const SizedBox(width: 12),
-          // 行间距 -
-          _buildAdjustButton(
-            label: '距-',
-            onPressed: () => _adjustLineSpacing(-0.1),
-          ),
-          // 行间距显示
-          Container(
-            constraints: const BoxConstraints(minWidth: 36),
-            alignment: Alignment.center,
-            child: Text(
-              config.lineSpacing.toStringAsFixed(1),
-              style: TextStyle(
-                color: _textColor,
-                fontSize: 12,
-              ),
-            ),
-          ),
-          // 行间距 +
-          _buildAdjustButton(
-            label: '距+',
-            onPressed: () => _adjustLineSpacing(0.1),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 构建翻页动画选择行（对应原项目 ReadStyleDialog 中的 rgPageAnim RadioGroup）
-  Widget _buildPageAnimRow() {
-    final currentAnim = ReadBookConfig.durConfig.curPageAnim();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 标签
-          Padding(
-            padding: const EdgeInsets.only(left: 5, bottom: 4),
-            child: Text(
-              '翻页动画',
-              style: TextStyle(
-                color: _textColor.withValues(alpha: 0.75),
-                fontSize: 12,
-              ),
-            ),
-          ),
-          // 动画选项（水平排列，对应原项目 RadioGroup）
-          Row(
-            children: List.generate(5, (index) {
-              final isSelected = index == currentAnim;
-              return Expanded(
-                child: GestureDetector(
-                  onTap: () => _setPageAnim(index),
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? _textColor.withValues(alpha: 0.2)
-                          : Colors.transparent,
-                      border: Border.all(
-                        color: isSelected
-                            ? _textColor.withValues(alpha: 0.6)
-                            : _textColor.withValues(alpha: 0.2),
-                      ),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                    child: Text(
-                      PageAnim.getAnimName(index),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: _textColor,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 构建调节按钮
-  Widget _buildAdjustButton({
-    required String label,
-    required VoidCallback onPressed,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(4),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            border: Border.all(color: _textColor.withValues(alpha: 0.3)),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: _textColor,
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   /// 构建迷你浮动按钮
   Widget _buildMiniFab({
     required IconData icon,
-    required String label,
     required VoidCallback? onPressed,
   }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        FloatingActionButton.small(
-          heroTag: label,
-          backgroundColor: _bgColor,
-          foregroundColor: _textColor,
-          elevation: 2,
-          onPressed: onPressed,
-          child: Icon(icon, size: 20),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: TextStyle(color: _textColor.withValues(alpha: 0.7), fontSize: 10),
-        ),
-      ],
+    return FloatingActionButton.small(
+      heroTag: icon.toString(),
+      backgroundColor: _bgColor,
+      foregroundColor: _textColor,
+      elevation: 2,
+      onPressed: onPressed,
+      child: Icon(icon, size: 20),
     );
   }
 
@@ -789,11 +611,14 @@ class _ReadMenuState extends State<ReadMenu>
 
   /// 构建章节导航（对应原项目 Line 223-273, 402-433）
   Widget _buildChapterNavigation(BuildContext context) {
+    final hasPrev = (widget.currentChapterIndex ?? -1) > 0;
+    final hasNext = (widget.currentChapterIndex ?? -1) <
+        ((widget.totalChapters ?? 0) - 1);
     return Row(
       children: [
         // 上一章按钮
         TextButton(
-          onPressed: widget.onPreviousChapter,
+          onPressed: hasPrev ? widget.onPreviousChapter : null,
           style: TextButton.styleFrom(
             foregroundColor: _textColor,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -829,7 +654,7 @@ class _ReadMenuState extends State<ReadMenu>
 
         // 下一章按钮
         TextButton(
-          onPressed: widget.onNextChapter,
+          onPressed: hasNext ? widget.onNextChapter : null,
           style: TextButton.styleFrom(
             foregroundColor: _textColor,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -854,6 +679,7 @@ class _ReadMenuState extends State<ReadMenu>
           icon: Icons.volume_up,
           label: '朗读',
           onPressed: widget.onReadAloud,
+          onLongPress: widget.onReadAloudLongPress,
         ),
         _buildMenuButton(
           icon: Icons.text_fields,
@@ -874,9 +700,11 @@ class _ReadMenuState extends State<ReadMenu>
     required IconData icon,
     required String label,
     required VoidCallback? onPressed,
+    VoidCallback? onLongPress,
   }) {
     return InkWell(
       onTap: onPressed,
+      onLongPress: onLongPress,
       borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
@@ -903,15 +731,19 @@ class _SourcePopupMenu extends StatelessWidget {
   final VoidCallback onLogin;
   final VoidCallback onEditSource;
   final VoidCallback onDisableSource;
+  final VoidCallback onChapterPay;
   final VoidCallback onDismiss;
   final String? sourceName;
+  final bool hasVipChapter;
 
   const _SourcePopupMenu({
     required this.onLogin,
     required this.onEditSource,
     required this.onDisableSource,
+    required this.onChapterPay,
     required this.onDismiss,
     this.sourceName,
+    this.hasVipChapter = false,
   });
 
   @override
@@ -964,6 +796,16 @@ class _SourcePopupMenu extends StatelessWidget {
                     label: '禁用书源',
                     onTap: onDisableSource,
                   ),
+                  if (hasVipChapter) ...[
+                    const Divider(height: 1),
+                    // 章节付费
+                    _buildMenuItem(
+                      context: context,
+                      icon: Icons.payment,
+                      label: '章节付费',
+                      onTap: onChapterPay,
+                    ),
+                  ],
                 ],
               ),
             ),

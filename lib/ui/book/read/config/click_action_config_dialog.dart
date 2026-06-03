@@ -57,81 +57,108 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Container(
-        color: Colors.black.withValues(alpha: 0.5),
-        child: Column(
-          children: [
-            // 顶部栏
-            AppBar(
-              title: const Text('点击动作配置'),
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              leading: IconButton(
-                icon: const Icon(Icons.close, color: Colors.white),
-                onPressed: () => Navigator.pop(context),
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final bgColor =
+        isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+    final textColor = isLight ? Colors.black87 : Colors.white70;
+
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Material(
+        color: bgColor,
+        borderRadius:
+            const BorderRadius.vertical(top: Radius.circular(12)),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 顶部标题栏
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                child: Row(
+                  children: [
+                    Text(
+                      '点击动作配置',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: Icon(Icons.close, color: textColor, size: 20),
+                      onPressed: () => Navigator.pop(context),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            // 3x3 网格布局
-            Expanded(
-              child: GridView.count(
-                crossAxisCount: 3,
-                padding: const EdgeInsets.all(16),
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                children: [
-                  _buildClickZone('左上', _clickActionTL, (action) {
-                    setState(() => _clickActionTL = action);
-                    AppConfig.instance.clickActionTL = action;
-                  }),
-                  _buildClickZone('中上', _clickActionTC, (action) {
-                    setState(() => _clickActionTC = action);
-                    AppConfig.instance.clickActionTC = action;
-                  }),
-                  _buildClickZone('右上', _clickActionTR, (action) {
-                    setState(() => _clickActionTR = action);
-                    AppConfig.instance.clickActionTR = action;
-                  }),
-                  _buildClickZone('左中', _clickActionML, (action) {
-                    setState(() => _clickActionML = action);
-                    AppConfig.instance.clickActionML = action;
-                  }),
-                  _buildClickZone('中间', _clickActionMC, (action) {
-                    setState(() => _clickActionMC = action);
-                    AppConfig.instance.clickActionMC = action;
-                  }),
-                  _buildClickZone('右中', _clickActionMR, (action) {
-                    setState(() => _clickActionMR = action);
-                    AppConfig.instance.clickActionMR = action;
-                  }),
-                  _buildClickZone('左下', _clickActionBL, (action) {
-                    setState(() => _clickActionBL = action);
-                    AppConfig.instance.clickActionBL = action;
-                  }),
-                  _buildClickZone('中下', _clickActionBC, (action) {
-                    setState(() => _clickActionBC = action);
-                    AppConfig.instance.clickActionBC = action;
-                  }),
-                  _buildClickZone('右下', _clickActionBR, (action) {
-                    setState(() => _clickActionBR = action);
-                    AppConfig.instance.clickActionBR = action;
-                  }),
-                ],
+              // 3x3 网格布局
+              Flexible(
+                child: GridView.count(
+                  crossAxisCount: 3,
+                  padding: const EdgeInsets.all(16),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  children: [
+                    _buildClickZone('左上', _clickActionTL, (action) {
+                      setState(() => _clickActionTL = action);
+                      AppConfig.instance.clickActionTL = action;
+                    }),
+                    _buildClickZone('中上', _clickActionTC, (action) {
+                      setState(() => _clickActionTC = action);
+                      AppConfig.instance.clickActionTC = action;
+                    }),
+                    _buildClickZone('右上', _clickActionTR, (action) {
+                      setState(() => _clickActionTR = action);
+                      AppConfig.instance.clickActionTR = action;
+                    }),
+                    _buildClickZone('左中', _clickActionML, (action) {
+                      setState(() => _clickActionML = action);
+                      AppConfig.instance.clickActionML = action;
+                    }),
+                    _buildClickZone('中间', _clickActionMC, (action) {
+                      setState(() => _clickActionMC = action);
+                      AppConfig.instance.clickActionMC = action;
+                    }),
+                    _buildClickZone('右中', _clickActionMR, (action) {
+                      setState(() => _clickActionMR = action);
+                      AppConfig.instance.clickActionMR = action;
+                    }),
+                    _buildClickZone('左下', _clickActionBL, (action) {
+                      setState(() => _clickActionBL = action);
+                      AppConfig.instance.clickActionBL = action;
+                    }),
+                    _buildClickZone('中下', _clickActionBC, (action) {
+                      setState(() => _clickActionBC = action);
+                      AppConfig.instance.clickActionBC = action;
+                    }),
+                    _buildClickZone('右下', _clickActionBR, (action) {
+                      setState(() => _clickActionBR = action);
+                      AppConfig.instance.clickActionBR = action;
+                    }),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildClickZone(String label, int action, Function(int) onTap) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
     return GestureDetector(
       onTap: () => _showActionSelector(label, action, onTap),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.9),
+          color: isLight
+              ? Colors.white.withValues(alpha: 0.9)
+              : Colors.white.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Column(
@@ -139,12 +166,19 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
           children: [
             Text(
               label,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: isLight ? Colors.black87 : Colors.white70,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               actions[action] ?? '无动作',
-              style: const TextStyle(fontSize: 12, color: Colors.blue),
+              style: TextStyle(
+                fontSize: 12,
+                color: isLight ? Colors.blue : Colors.lightBlue,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -158,33 +192,78 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
     int currentAction,
     Function(int) onSelect,
   ) {
-    showDialog(
+    showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (context) {
-        return AlertDialog(
-          title: Text('$label - 选择动作'),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: actions.length,
-              itemBuilder: (context, index) {
-                final entry = actions.entries.elementAt(index);
-                final isSelected = entry.key == currentAction;
-                return ListTile(
-                  leading: Icon(
-                    isSelected
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    color: isSelected ? Theme.of(context).primaryColor : null,
+        final isLight = Theme.of(context).brightness == Brightness.light;
+        final bgColor =
+            isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+        final textColor = isLight ? Colors.black87 : Colors.white70;
+
+        return Align(
+          alignment: Alignment.bottomCenter,
+          child: Material(
+            color: bgColor,
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(12)),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // 顶部标题栏
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                    child: Row(
+                      children: [
+                        Text(
+                          '$label - 选择动作',
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          icon:
+                              Icon(Icons.close, color: textColor, size: 20),
+                          onPressed: () => Navigator.pop(context),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                        ),
+                      ],
+                    ),
                   ),
-                  title: Text(entry.value),
-                  onTap: () {
-                    Navigator.pop(context);
-                    onSelect(entry.key);
-                  },
-                );
-              },
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: actions.length,
+                      itemBuilder: (context, index) {
+                        final entry = actions.entries.elementAt(index);
+                        final isSelected = entry.key == currentAction;
+                        return ListTile(
+                          leading: Icon(
+                            isSelected
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_unchecked,
+                            color: isSelected
+                                ? Theme.of(context).primaryColor
+                                : null,
+                          ),
+                          title: Text(entry.value),
+                          onTap: () {
+                            Navigator.pop(context);
+                            onSelect(entry.key);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );

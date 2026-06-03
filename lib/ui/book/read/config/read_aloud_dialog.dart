@@ -79,191 +79,250 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     final isPlaying = readAloudState.isSpeaking;
     final speechRateEnabled = !_ttsFollowSys;
     final speechRateLabel = ((_ttsSpeechRate + 5) / 10).toStringAsFixed(1);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final bgColor =
+        isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+    final textColor = isLight ? Colors.black87 : Colors.white70;
 
-    return AlertDialog(
-      title: const Text('朗读控制'),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: SingleChildScrollView(
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Material(
+        color: bgColor,
+        borderRadius:
+            const BorderRadius.vertical(top: Radius.circular(12)),
+        child: SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  TextButton(
-                    onPressed: () async {
-                      await ref
-                          .read(readBookProvider.notifier)
-                          .moveToPrevChapter(true, toLast: false);
-                    },
-                    child: const Text('上一章'),
-                  ),
-                  TextButton(
-                    onPressed: () async {
-                      await ref
-                          .read(readBookProvider.notifier)
-                          .moveToNextChapter(true);
-                    },
-                    child: const Text('下一章'),
-                  ),
-                ],
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.skip_previous),
-                    onPressed: () =>
-                        ref.read(readAloudProvider.notifier).prevParagraph(),
-                    tooltip: '上一段',
-                  ),
-                  IconButton(
-                    icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow),
-                    iconSize: 40,
-                    onPressed: () {
-                      final cb = widget.callBack?.onClickReadAloud;
-                      if (cb != null) {
-                        cb();
-                        if (mounted) setState(() {});
-                      } else if (isPlaying) {
-                        ref.read(readAloudProvider.notifier).pause();
-                      } else {
-                        ref.read(readAloudProvider.notifier).resume();
-                      }
-                    },
-                    tooltip: isPlaying ? '暂停' : '播放',
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.skip_next),
-                    onPressed: () =>
-                        ref.read(readAloudProvider.notifier).nextParagraph(),
-                    tooltip: '下一段',
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.stop),
-                    onPressed: () async {
-                      final navigator = Navigator.of(context);
-                      await ref.read(readAloudProvider.notifier).stop();
-                      navigator.pop();
-                    },
-                    tooltip: '停止',
-                  ),
-                ],
-              ),
-              const Divider(),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('跟随系统语速'),
-                value: _ttsFollowSys,
-                onChanged: (value) {
-                  if (value == null) return;
-                  setState(() {
-                    _ttsFollowSys = value;
-                    AppConfig.instance.ttsFollowSys = value;
-                  });
-                  ref.read(readAloudProvider.notifier).upTtsSpeechRate();
-                },
-              ),
-              Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.remove),
-                    onPressed: speechRateEnabled && _ttsSpeechRate > 0
-                        ? () => _changeSpeechRate(_ttsSpeechRate - 1)
-                        : null,
-                  ),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text('语速 $speechRateLabel'),
-                        Slider(
-                          value: _ttsSpeechRate.toDouble(),
-                          min: 0,
-                          max: 20,
-                          divisions: 20,
-                          onChanged: speechRateEnabled
-                              ? (v) => _changeSpeechRate(v.toInt())
-                              : null,
-                        ),
-                      ],
+              // 顶部标题栏
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                child: Row(
+                  children: [
+                    Text(
+                      '朗读控制',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.add),
-                    onPressed: speechRateEnabled && _ttsSpeechRate < 20
-                        ? () => _changeSpeechRate(_ttsSpeechRate + 1)
-                        : null,
-                  ),
-                ],
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('定时关闭（$_ttsTimer 分钟）'),
-                subtitle: Slider(
-                  value: _ttsTimer.toDouble(),
-                  min: 0,
-                  max: 180,
-                  divisions: 180,
-                  label: '$_ttsTimer 分钟',
-                  onChanged: (value) {
-                    final minute = value.toInt();
-                    setState(() => _ttsTimer = minute);
-                    AppConfig.instance.ttsTimer = minute;
-                    ref.read(readAloudProvider.notifier).setTimer(minute);
-                    postEvent(EventBus.readAloudDs, minute);
-                  },
-                ),
-                trailing: IconButton(
-                  icon: const Icon(Icons.timer),
-                  onPressed: _showTimerSelector,
+                    const Spacer(),
+                    IconButton(
+                      icon: Icon(Icons.close, color: textColor, size: 20),
+                      onPressed: _closeDialog,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                    ),
+                  ],
                 ),
               ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.menu, size: 18),
-                    label: const Text('菜单'),
-                    onPressed: widget.callBack?.showMenuBar == null
-                        ? null
-                        : () => _runCallback(widget.callBack!.showMenuBar),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          TextButton(
+                            onPressed: () async {
+                              await ref
+                                  .read(readBookProvider.notifier)
+                                  .moveToPrevChapter(true, toLast: false);
+                            },
+                            child: const Text('上一章'),
+                          ),
+                          TextButton(
+                            onPressed: () async {
+                              await ref
+                                  .read(readBookProvider.notifier)
+                                  .moveToNextChapter(true);
+                            },
+                            child: const Text('下一章'),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.skip_previous),
+                            onPressed: () => ref
+                                .read(readAloudProvider.notifier)
+                                .prevParagraph(),
+                            tooltip: '上一段',
+                          ),
+                          IconButton(
+                            icon: Icon(
+                                isPlaying ? Icons.pause : Icons.play_arrow),
+                            iconSize: 40,
+                            onPressed: () {
+                              final cb = widget.callBack?.onClickReadAloud;
+                              if (cb != null) {
+                                cb();
+                                if (mounted) setState(() {});
+                              } else if (isPlaying) {
+                                ref.read(readAloudProvider.notifier).pause();
+                              } else {
+                                ref.read(readAloudProvider.notifier).resume();
+                              }
+                            },
+                            tooltip: isPlaying ? '暂停' : '播放',
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.skip_next),
+                            onPressed: () => ref
+                                .read(readAloudProvider.notifier)
+                                .nextParagraph(),
+                            tooltip: '下一段',
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.stop),
+                            onPressed: () async {
+                              final navigator = Navigator.of(context);
+                              await ref
+                                  .read(readAloudProvider.notifier)
+                                  .stop();
+                              navigator.pop();
+                            },
+                            tooltip: '停止',
+                          ),
+                        ],
+                      ),
+                      const Divider(),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('跟随系统语速'),
+                        value: _ttsFollowSys,
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() {
+                            _ttsFollowSys = value;
+                            AppConfig.instance.ttsFollowSys = value;
+                          });
+                          ref
+                              .read(readAloudProvider.notifier)
+                              .upTtsSpeechRate();
+                        },
+                      ),
+                      Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.remove),
+                            onPressed: speechRateEnabled &&
+                                    _ttsSpeechRate > 0
+                                ? () =>
+                                    _changeSpeechRate(_ttsSpeechRate - 1)
+                                : null,
+                          ),
+                          Expanded(
+                            child: Column(
+                              children: [
+                                Text('语速 $speechRateLabel'),
+                                Slider(
+                                  value: _ttsSpeechRate.toDouble(),
+                                  min: 0,
+                                  max: 20,
+                                  divisions: 20,
+                                  onChanged: speechRateEnabled
+                                      ? (v) =>
+                                          _changeSpeechRate(v.toInt())
+                                      : null,
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.add),
+                            onPressed: speechRateEnabled &&
+                                    _ttsSpeechRate < 20
+                                ? () =>
+                                    _changeSpeechRate(_ttsSpeechRate + 1)
+                                : null,
+                          ),
+                        ],
+                      ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('定时关闭（$_ttsTimer 分钟）'),
+                        subtitle: Slider(
+                          value: _ttsTimer.toDouble(),
+                          min: 0,
+                          max: 180,
+                          divisions: 180,
+                          label: '$_ttsTimer 分钟',
+                          onChanged: (value) {
+                            final minute = value.toInt();
+                            setState(() => _ttsTimer = minute);
+                            AppConfig.instance.ttsTimer = minute;
+                            ref
+                                .read(readAloudProvider.notifier)
+                                .setTimer(minute);
+                            postEvent(EventBus.readAloudDs, minute);
+                          },
+                        ),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.timer),
+                          onPressed: _showTimerSelector,
+                        ),
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.menu, size: 18),
+                            label: const Text('菜单'),
+                            onPressed:
+                                widget.callBack?.showMenuBar == null
+                                    ? null
+                                    : () => _runCallback(
+                                        widget.callBack!.showMenuBar),
+                          ),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.list, size: 18),
+                            label: const Text('目录'),
+                            onPressed:
+                                widget.callBack?.openChapterList == null
+                                    ? null
+                                    : () => _runCallback(
+                                        widget.callBack!.openChapterList),
+                          ),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.settings, size: 18),
+                            label: const Text('朗读配置'),
+                            onPressed: () {
+                              _closeDialog();
+                              showModalBottomSheet(
+                                context: context,
+                                isScrollControlled: true,
+                                backgroundColor: Colors.transparent,
+                                builder: (_) =>
+                                    const ReadAloudConfigDialog(),
+                              );
+                            },
+                          ),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.minimize, size: 18),
+                            label: const Text('后台'),
+                            onPressed: widget.callBack?.finish == null
+                                ? _closeDialog
+                                : () =>
+                                    _runCallback(widget.callBack!.finish),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                   ),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.list, size: 18),
-                    label: const Text('目录'),
-                    onPressed: widget.callBack?.openChapterList == null
-                        ? null
-                        : () => _runCallback(widget.callBack!.openChapterList),
-                  ),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.settings, size: 18),
-                    label: const Text('朗读配置'),
-                    onPressed: () {
-                      _closeDialog();
-                      showDialog(
-                        context: context,
-                        builder: (_) => const ReadAloudConfigDialog(),
-                      );
-                    },
-                  ),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.minimize, size: 18),
-                    label: const Text('后台'),
-                    onPressed: widget.callBack?.finish == null
-                        ? _closeDialog
-                        : () => _runCallback(widget.callBack!.finish),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
         ),
       ),
-      actions: [
-        TextButton(onPressed: _closeDialog, child: const Text('关闭')),
-      ],
     );
   }
 
@@ -275,19 +334,65 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
 
   Future<void> _showTimerSelector() async {
     const times = [0, 5, 10, 15, 30, 60, 90, 180];
-    final selected = await showDialog<int>(
+    final selected = await showModalBottomSheet<int>(
       context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('设定时间'),
-        children: times
-            .map(
-              (m) => SimpleDialogOption(
-                onPressed: () => Navigator.pop(dialogContext, m),
-                child: Text('$m 分钟'),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (dialogContext) {
+        final isLight =
+            Theme.of(dialogContext).brightness == Brightness.light;
+        final bgColor =
+            isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+        final textColor =
+            isLight ? Colors.black87 : Colors.white70;
+
+        return Align(
+          alignment: Alignment.bottomCenter,
+          child: Material(
+            color: bgColor,
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(12)),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // 顶部标题栏
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                    child: Row(
+                      children: [
+                        Text(
+                          '设定时间',
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          icon: Icon(Icons.close,
+                              color: textColor, size: 20),
+                          onPressed: () => Navigator.pop(dialogContext),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  ...times.map(
+                    (m) => ListTile(
+                      title: Text('$m 分钟'),
+                      onTap: () => Navigator.pop(dialogContext, m),
+                    ),
+                  ),
+                ],
               ),
-            )
-            .toList(),
-      ),
+            ),
+          ),
+        );
+      },
     );
     if (selected == null || !mounted) return;
     setState(() => _ttsTimer = selected);

@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legado_flutter/helpers/config/read_book_config.dart';
 
 /// 边距配置对话框 - 对应原 Android 项目的 PaddingConfigDialog.kt
+///
+/// 对齐原项目 dialog_read_padding.xml 布局：
+/// 1. 页眉边距：显示分隔线开关 + 上/下/左/右边距滑块
+/// 2. 正文边距：上/下/左/右边距滑块
+/// 3. 页脚边距：显示分隔线开关 + 上/下/左/右边距滑块
+///
+/// 关闭对话框时自动保存配置（对应原项目 onDismiss 中 ReadBookConfig.save()）
 class PaddingConfigDialog extends StatefulWidget {
   const PaddingConfigDialog({super.key});
 
@@ -10,86 +17,374 @@ class PaddingConfigDialog extends StatefulWidget {
 }
 
 class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
-  late double _paddingTop;
-  late double _paddingBottom;
-  late double _paddingLeft;
-  late double _paddingRight;
+  // 页眉边距（对应原项目 cbShowTopLine / dsbHeaderPadding*）
+  late bool _showHeaderLine;
+  late int _headerPaddingTop;
+  late int _headerPaddingBottom;
+  late int _headerPaddingLeft;
+  late int _headerPaddingRight;
+
+  // 正文边距（对应原项目 dsbPadding*）
+  late int _paddingTop;
+  late int _paddingBottom;
+  late int _paddingLeft;
+  late int _paddingRight;
+
+  // 页脚边距（对应原项目 cbShowBottomLine / dsbFooterPadding*）
+  late bool _showFooterLine;
+  late int _footerPaddingTop;
+  late int _footerPaddingBottom;
+  late int _footerPaddingLeft;
+  late int _footerPaddingRight;
 
   @override
   void initState() {
     super.initState();
-    final config = ReadBookConfig.instance;
+    final config = ReadBookConfig.durConfig;
+    // 页眉
+    _showHeaderLine = config.showHeaderLine;
+    _headerPaddingTop = config.headerPaddingTop;
+    _headerPaddingBottom = config.headerPaddingBottom;
+    _headerPaddingLeft = config.headerPaddingLeft;
+    _headerPaddingRight = config.headerPaddingRight;
+    // 正文
     _paddingTop = config.paddingTop;
     _paddingBottom = config.paddingBottom;
     _paddingLeft = config.paddingLeft;
     _paddingRight = config.paddingRight;
+    // 页脚
+    _showFooterLine = config.showFooterLine;
+    _footerPaddingTop = config.footerPaddingTop;
+    _footerPaddingBottom = config.footerPaddingBottom;
+    _footerPaddingLeft = config.footerPaddingLeft;
+    _footerPaddingRight = config.footerPaddingRight;
+  }
+
+  @override
+  void dispose() {
+    // 对应原项目 onDismiss 中 ReadBookConfig.save()
+    ReadBookConfig.saveConfigList();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('边距配置'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildSlider('上边距', _paddingTop, (value) {
-              setState(() => _paddingTop = value);
-              ReadBookConfig.instance.paddingTop = value;
-            }),
-            _buildSlider('下边距', _paddingBottom, (value) {
-              setState(() => _paddingBottom = value);
-              ReadBookConfig.instance.paddingBottom = value;
-            }),
-            _buildSlider('左边距', _paddingLeft, (value) {
-              setState(() => _paddingLeft = value);
-              ReadBookConfig.instance.paddingLeft = value;
-            }),
-            _buildSlider('右边距', _paddingRight, (value) {
-              setState(() => _paddingRight = value);
-              ReadBookConfig.instance.paddingRight = value;
-            }),
-          ],
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final textColor = isLight ? Colors.black87 : Colors.white70;
+    final bgColor = isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Material(
+        color: bgColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 页眉边距（对应原项目 ll_header_padding）
+                _buildHeaderPaddingSection(textColor),
+                _buildDivider(),
+                // 正文边距（对应原项目 tv_body_padding + dsbPadding*）
+                _buildBodyPaddingSection(textColor),
+                _buildDivider(),
+                // 页脚边距（对应原项目 footer 区域）
+                _buildFooterPaddingSection(textColor),
+              ],
+            ),
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
-        ),
-        ElevatedButton(
-          onPressed: () {
-            // 提前捕获 Navigator（对应原项目 Line 39）
-            final navigator = Navigator.of(context);
-            ReadBookConfig.instance.save().then((_) {
-              if (!mounted) return;
-              navigator.pop();
-            });
-          },
-          child: const Text('确定'),
-        ),
-      ],
     );
   }
 
-  Widget _buildSlider(
-    String label,
-    double value,
-    ValueChanged<double> onChanged,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label),
-        Slider(
-          value: value,
-          min: 0,
-          max: 100,
-          divisions: 100,
-          label: value.toInt().toString(),
-          onChanged: onChanged,
-        ),
-      ],
+  /// 构建页眉边距区域（对应原项目 ll_header_padding）
+  Widget _buildHeaderPaddingSection(Color textColor) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 标题行 + 显示分隔线开关（对应原项目 tv_header_padding + cb_show_top_line）
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '页眉',
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Text(
+                '显示线',
+                style: TextStyle(color: textColor, fontSize: 14),
+              ),
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: Checkbox(
+                  value: _showHeaderLine,
+                  onChanged: (value) {
+                    setState(() => _showHeaderLine = value ?? false);
+                    ReadBookConfig.durConfig.showHeaderLine = _showHeaderLine;
+                  },
+                ),
+              ),
+            ],
+          ),
+          // 上边距（对应原项目 dsb_header_padding_top, max=100）
+          _buildSeekBar(
+            title: '上边距',
+            value: _headerPaddingTop.toDouble(),
+            max: 100,
+            textColor: textColor,
+            onChanged: (value) {
+              setState(() => _headerPaddingTop = value.toInt());
+              ReadBookConfig.durConfig.headerPaddingTop = _headerPaddingTop;
+            },
+          ),
+          // 下边距（对应原项目 dsb_header_padding_bottom, max=100）
+          _buildSeekBar(
+            title: '下边距',
+            value: _headerPaddingBottom.toDouble(),
+            max: 100,
+            textColor: textColor,
+            onChanged: (value) {
+              setState(() => _headerPaddingBottom = value.toInt());
+              ReadBookConfig.durConfig.headerPaddingBottom = _headerPaddingBottom;
+            },
+          ),
+          // 左边距（对应原项目 dsb_header_padding_left, max=100）
+          _buildSeekBar(
+            title: '左边距',
+            value: _headerPaddingLeft.toDouble(),
+            max: 100,
+            textColor: textColor,
+            onChanged: (value) {
+              setState(() => _headerPaddingLeft = value.toInt());
+              ReadBookConfig.durConfig.headerPaddingLeft = _headerPaddingLeft;
+            },
+          ),
+          // 右边距（对应原项目 dsb_header_padding_right, max=100）
+          _buildSeekBar(
+            title: '右边距',
+            value: _headerPaddingRight.toDouble(),
+            max: 100,
+            textColor: textColor,
+            onChanged: (value) {
+              setState(() => _headerPaddingRight = value.toInt());
+              ReadBookConfig.durConfig.headerPaddingRight = _headerPaddingRight;
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 构建正文边距区域（对应原项目 tv_body_padding + dsbPadding*）
+  Widget _buildBodyPaddingSection(Color textColor) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 标题（对应原项目 tv_body_padding）
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              '正文',
+              style: TextStyle(
+                color: textColor,
+                fontSize: 18,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          // 上边距（对应原项目 dsb_padding_top, max=200）
+          _buildSeekBar(
+            title: '上边距',
+            value: _paddingTop.toDouble(),
+            max: 200,
+            textColor: textColor,
+            onChanged: (value) {
+              setState(() => _paddingTop = value.toInt());
+              ReadBookConfig.durConfig.paddingTop = _paddingTop;
+            },
+          ),
+          // 下边距（对应原项目 dsb_padding_bottom, max=100）
+          _buildSeekBar(
+            title: '下边距',
+            value: _paddingBottom.toDouble(),
+            max: 100,
+            textColor: textColor,
+            onChanged: (value) {
+              setState(() => _paddingBottom = value.toInt());
+              ReadBookConfig.durConfig.paddingBottom = _paddingBottom;
+            },
+          ),
+          // 左边距（对应原项目 dsb_padding_left, max=100）
+          _buildSeekBar(
+            title: '左边距',
+            value: _paddingLeft.toDouble(),
+            max: 100,
+            textColor: textColor,
+            onChanged: (value) {
+              setState(() => _paddingLeft = value.toInt());
+              ReadBookConfig.durConfig.paddingLeft = _paddingLeft;
+            },
+          ),
+          // 右边距（对应原项目 dsb_padding_right, max=100）
+          _buildSeekBar(
+            title: '右边距',
+            value: _paddingRight.toDouble(),
+            max: 100,
+            textColor: textColor,
+            onChanged: (value) {
+              setState(() => _paddingRight = value.toInt());
+              ReadBookConfig.durConfig.paddingRight = _paddingRight;
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 构建页脚边距区域（对应原项目 footer 区域）
+  Widget _buildFooterPaddingSection(Color textColor) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 标题行 + 显示分隔线开关（对应原项目 footer 标题 + cb_show_bottom_line）
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '页脚',
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Text(
+                '显示线',
+                style: TextStyle(color: textColor, fontSize: 14),
+              ),
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: Checkbox(
+                  value: _showFooterLine,
+                  onChanged: (value) {
+                    setState(() => _showFooterLine = value ?? false);
+                    ReadBookConfig.durConfig.showFooterLine = _showFooterLine;
+                  },
+                ),
+              ),
+            ],
+          ),
+          // 上边距（对应原项目 dsb_footer_padding_top, max=100）
+          _buildSeekBar(
+            title: '上边距',
+            value: _footerPaddingTop.toDouble(),
+            max: 100,
+            textColor: textColor,
+            onChanged: (value) {
+              setState(() => _footerPaddingTop = value.toInt());
+              ReadBookConfig.durConfig.footerPaddingTop = _footerPaddingTop;
+            },
+          ),
+          // 下边距（对应原项目 dsb_footer_padding_bottom, max=100）
+          _buildSeekBar(
+            title: '下边距',
+            value: _footerPaddingBottom.toDouble(),
+            max: 100,
+            textColor: textColor,
+            onChanged: (value) {
+              setState(() => _footerPaddingBottom = value.toInt());
+              ReadBookConfig.durConfig.footerPaddingBottom = _footerPaddingBottom;
+            },
+          ),
+          // 左边距（对应原项目 dsb_footer_padding_left, max=100）
+          _buildSeekBar(
+            title: '左边距',
+            value: _footerPaddingLeft.toDouble(),
+            max: 100,
+            textColor: textColor,
+            onChanged: (value) {
+              setState(() => _footerPaddingLeft = value.toInt());
+              ReadBookConfig.durConfig.footerPaddingLeft = _footerPaddingLeft;
+            },
+          ),
+          // 右边距（对应原项目 dsb_footer_padding_right, max=100）
+          _buildSeekBar(
+            title: '右边距',
+            value: _footerPaddingRight.toDouble(),
+            max: 100,
+            textColor: textColor,
+            onChanged: (value) {
+              setState(() => _footerPaddingRight = value.toInt());
+              ReadBookConfig.durConfig.footerPaddingRight = _footerPaddingRight;
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 构建滑块（对应原项目 DetailSeekBar）
+  Widget _buildSeekBar({
+    required String title,
+    required double value,
+    required double max,
+    required Color textColor,
+    required ValueChanged<double> onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                title,
+                style: TextStyle(color: textColor, fontSize: 13),
+              ),
+              const Spacer(),
+              Text(
+                value.toInt().toString(),
+                style: TextStyle(color: textColor, fontSize: 13),
+              ),
+            ],
+          ),
+          Slider(
+            value: value.clamp(0, max),
+            min: 0,
+            max: max,
+            divisions: max.toInt(),
+            onChanged: onChanged,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 构建分隔线
+  Widget _buildDivider() {
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Divider(height: 0.8, thickness: 0.8),
     );
   }
 }

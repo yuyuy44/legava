@@ -287,6 +287,19 @@ class ReadBookConfig {
   bool get textFullJustify => _prefs.getBool('textFullJustify') ?? true;
   set textFullJustify(bool value) => _prefs.setBool('textFullJustify', value);
 
+  /// 是否共享排版（对应原项目 ReadBookConfig.shareLayout Line 222-227）
+  /// 共享排版时，文字大小/间距/边距等共用 shareConfig
+  bool get shareLayout => _prefs.getBool('shareLayout') ?? false;
+  set shareLayout(bool value) {
+    if (_prefs.getBool('shareLayout') != value) {
+      _prefs.setBool('shareLayout', value);
+    }
+  }
+
+  /// 获取当前生效的配置（对应原项目 ReadBookConfig.config Line 243）
+  /// 共享排版时使用 shareConfig，否则使用 durConfig
+  Config get activeConfig => shareLayout ? (shareConfig ?? durConfig) : durConfig;
+
   // ==================== 状态栏和导航栏隐藏 ====================
 
   /// 是否隐藏状态栏（对应原项目 ReadBookConfig.hideStatusBar Line 239）

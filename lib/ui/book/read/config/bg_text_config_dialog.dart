@@ -1,156 +1,1107 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/helpers/default_data.dart';
+import 'package:legado_flutter/utils/md5_utils.dart';
+import 'package:legado_flutter/utils/zip_utils.dart';
 
 /// 背景文本配置对话框 - 对应原 Android 项目的 BgTextConfigDialog.kt
+///
+/// 对齐原项目 dialog_read_bg_text.xml 布局：
+/// 1. 配置名称编辑 (tvName + ivEdit)
+/// 2. 恢复预设按钮 (tvRestore)
+/// 3. 暗色状态栏图标开关 (swDarkStatusIcon)
+/// 4. 下划线开关 (swUnderline)
+/// 5. 文字颜色选择 (tvTextColor)
+/// 6. 背景颜色选择 (tvBgColor)
+/// 7. 导入配置 (ivImport)
+/// 8. 导出配置 (ivExport)
+/// 9. 删除配置 (ivDelete)
+/// 10. 背景透明度滑块 (sbBgAlpha)
+/// 11. 背景图片横向列表 (recyclerView)
 class BgTextConfigDialog extends StatefulWidget {
-  const BgTextConfigDialog({super.key});
+  /// 配置索引
+  final int configIndex;
+
+  const BgTextConfigDialog({super.key, required this.configIndex});
 
   @override
   State<BgTextConfigDialog> createState() => _BgTextConfigDialogState();
 }
 
 class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
-  late int _bgColorInt;
-  late int _textColorInt;
+  late Config _config;
+  late bool _isEditingName;
+  late TextEditingController _nameController;
+  late FocusNode _nameFocusNode;
+
+  /// 预设背景颜色列表（对应原项目 assets/bg 中的颜色项）
+  static const List<Color> _presetBgColors = [
+    Color(0xFFFFFFFF), // 白色
+    Color(0xFFEEEEEE), // 浅灰
+    Color(0xFFC0EDC6), // 浅绿（微信读书）
+    Color(0xFFDDC090), // 浅棕
+    Color(0xFFC2D8AA), // 绿色
+    Color(0xFFDBB8E2), // 紫色
+    Color(0xFFABCEE0), // 蓝色
+    Color(0xFFFCE4EC), // 粉色
+    Color(0xFFFFF9C4), // 黄色
+    Color(0xFF000000), // 黑色（夜间）
+    Color(0xFF3C3F43), // 深灰（夜间）
+  ];
+
+  /// 预设文字颜色列表
+  static const List<Color> _presetTextColors = [
+    Color(0xFF000000), // 黑色
+    Color(0xFF3E3D3B), // 深灰
+    Color(0xFF0B0B0B), // 微信读书
+    Color(0xFF3E3422), // 棕色
+    Color(0xFF596C44), // 绿色
+    Color(0xFF68516C), // 紫色
+    Color(0xFF3D4C54), // 蓝色
+    Color(0xFFADADAD), // 浅灰（夜间）
+    Color(0xFFFFFFFF), // 白色（夜间）
+    Color(0xFFDCDFE1), // 浅色（夜间）
+    Color(0xFF88C16F), // 亮绿（夜间）
+  ];
 
   @override
   void initState() {
     super.initState();
-    _bgColorInt = ReadBookConfig.instance.backgroundColor;
-    _textColorInt = ReadBookConfig.instance.textColor;
+    _isEditingName = false;
+    _nameController = TextEditingController();
+    _nameFocusNode = FocusNode();
+    _loadConfig();
   }
 
-  Color get _bgColor => Color(_bgColorInt);
-  Color get _textColor => Color(_textColorInt);
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _nameFocusNode.dispose();
+    super.dispose();
+  }
+
+  /// 加载当前配置
+  void _loadConfig() {
+    final index = widget.configIndex.clamp(0, ReadBookConfig.configList.length - 1);
+    _config = ReadBookConfig.configList[index];
+    _nameController.text = _config.name;
+  }
+
+  /// 获取当前主题的背景颜色值
+  Color _getCurBgColor() {
+    final bgStr = _config.curBgStr();
+    if (bgStr.startsWith('#')) {
+      try {
+        final hex = bgStr.substring(1);
+        if (hex.length == 6) {
+          return Color(0xFF000000 | int.parse(hex, radix: 16));
+        }
+        return Color(int.parse(hex, radix: 16));
+      } catch (_) {}
+    }
+    return const Color(0xFFEEEEEE);
+  }
+
+  /// 获取当前主题的文字颜色值
+  Color _getCurTextColor() {
+    return Color(_config.curTextColor());
+  }
+
+  /// 获取当前主题的暗色状态栏图标
+  bool _getCurDarkStatusIcon() {
+    if (AppConfig.instance.isEInkMode) {
+      return _config.darkStatusIconEInk;
+    } else if (AppConfig.instance.isNightTheme) {
+      return _config.darkStatusIconNight;
+    } else {
+      return _config.darkStatusIcon;
+    }
+  }
+
+  /// 设置当前主题的暗色状态栏图标
+  void _setCurDarkStatusIcon(bool value) {
+    if (AppConfig.instance.isEInkMode) {
+      _config.darkStatusIconEInk = value;
+    } else if (AppConfig.instance.isNightTheme) {
+      _config.darkStatusIconNight = value;
+    } else {
+      _config.darkStatusIcon = value;
+    }
+  }
+
+  /// 设置当前主题的背景字符串
+  void _setCurBgStr(String value) {
+    if (AppConfig.instance.isEInkMode) {
+      _config.bgStrEInk = value;
+    } else if (AppConfig.instance.isNightTheme) {
+      _config.bgStrNight = value;
+    } else {
+      _config.bgStr = value;
+    }
+  }
+
+  /// 设置当前主题的背景类型
+  void _setCurBgType(int value) {
+    if (AppConfig.instance.isEInkMode) {
+      _config.bgTypeEInk = value;
+    } else if (AppConfig.instance.isNightTheme) {
+      _config.bgTypeNight = value;
+    } else {
+      _config.bgType = value;
+    }
+  }
+
+  /// 设置当前主题的文字颜色
+  void _setCurTextColor(String value) {
+    if (AppConfig.instance.isEInkMode) {
+      _config.textColorEInk = value;
+    } else if (AppConfig.instance.isNightTheme) {
+      _config.textColorNight = value;
+    } else {
+      _config.textColor = value;
+    }
+  }
+
+  /// 通知配置变更并保存
+  void _notifyConfigChanged() {
+    ReadBookConfig.saveConfigList();
+    ReadBookConfig.upBg();
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('背景与文本配置'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 背景颜色选择
-          ListTile(
-            leading: Container(width: 40, height: 40, color: _bgColor),
-            title: const Text('背景颜色'),
-            trailing: IconButton(
-              icon: const Icon(Icons.color_lens),
-              onPressed: () async {
-                final color = await _showColorPicker('选择背景颜色', _bgColor);
-                if (color != null && mounted) {
-                  setState(() => _bgColorInt = color.toARGB32());
-                }
-              },
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final dialogTextColor = isLight ? Colors.black87 : Colors.white70;
+    final dialogBgColor = isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Material(
+        color: dialogBgColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 顶部标题栏（对应原项目 tvName + ivEdit + ivDelete + ivImport + ivExport）
+                _buildTitleBar(dialogTextColor),
+
+                // 配置内容区域
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // 恢复预设按钮（对应原项目 tvRestore）
+                      _buildRestoreButton(dialogTextColor),
+
+                      const SizedBox(height: 8),
+
+                      // 暗色状态栏图标开关（对应原项目 swDarkStatusIcon）
+                      _buildDarkStatusIconSwitch(dialogTextColor),
+
+                      // 下划线开关（对应原项目 swUnderline，图片书籍时隐藏）
+                      if (!ReadBookConfig.isComic)
+                        _buildUnderlineSwitch(dialogTextColor),
+
+                      const SizedBox(height: 8),
+
+                      // 文字颜色选择（对应原项目 tvTextColor）
+                      _buildTextColorRow(dialogTextColor),
+
+                      const SizedBox(height: 8),
+
+                      // 背景颜色选择（对应原项目 tvBgColor）
+                      _buildBgColorRow(dialogTextColor),
+
+                      const SizedBox(height: 8),
+
+                      // 背景透明度滑块（对应原项目 sbBgAlpha）
+                      _buildBgAlphaSlider(dialogTextColor),
+
+                      const SizedBox(height: 12),
+
+                      // 背景图片横向列表（对应原项目 recyclerView）
+                      _buildBgImageList(dialogTextColor),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+              ],
             ),
           ),
-          // 文本颜色选择
-          ListTile(
-            leading: Container(width: 40, height: 40, color: _textColor),
-            title: const Text('文本颜色'),
-            trailing: IconButton(
-              icon: const Icon(Icons.color_lens),
-              onPressed: () async {
-                final color = await _showColorPicker('选择文本颜色', _textColor);
-                if (color != null && mounted) {
-                  setState(() => _textColorInt = color.toARGB32());
-                }
-              },
-            ),
+        ),
+      ),
+    );
+  }
+
+  /// 构建顶部标题栏（对应原项目 tvName + ivEdit + ivDelete + ivImport + ivExport）
+  Widget _buildTitleBar(Color textColor) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
+      child: Row(
+        children: [
+          // 关闭按钮
+          IconButton(
+            icon: Icon(Icons.close, color: textColor, size: 20),
+            onPressed: () => Navigator.pop(context),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          ),
+          const SizedBox(width: 4),
+          // 配置名称（对应原项目 tvName + ivEdit）
+          Expanded(
+            child: _isEditingName
+                ? TextField(
+                    controller: _nameController,
+                    focusNode: _nameFocusNode,
+                    style: TextStyle(color: textColor, fontSize: 16),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    onSubmitted: (_) => _finishEditingName(),
+                  )
+                : GestureDetector(
+                    onTap: _startEditingName,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            _config.name.isEmpty ? '未命名' : _config.name,
+                            style: TextStyle(
+                              color: textColor,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(Icons.edit, color: textColor.withValues(alpha: 0.6), size: 16),
+                      ],
+                    ),
+                  ),
+          ),
+          // 导入配置（对应原项目 ivImport）
+          IconButton(
+            icon: Icon(Icons.file_download, color: textColor.withValues(alpha: 0.7), size: 20),
+            onPressed: _importConfig,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            tooltip: '导入配置',
+          ),
+          // 导出配置（对应原项目 ivExport）
+          IconButton(
+            icon: Icon(Icons.file_upload, color: textColor.withValues(alpha: 0.7), size: 20),
+            onPressed: _exportConfig,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            tooltip: '导出配置',
+          ),
+          // 删除配置（对应原项目 ivDelete）
+          IconButton(
+            icon: Icon(Icons.delete_outline, color: textColor.withValues(alpha: 0.7), size: 20),
+            onPressed: _deleteConfig,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            tooltip: '删除配置',
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+    );
+  }
+
+  /// 构建恢复预设按钮（对应原项目 tvRestore）
+  Widget _buildRestoreButton(Color textColor) {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        icon: const Icon(Icons.restore, size: 16),
+        label: const Text('恢复预设'),
+        onPressed: _restorePreset,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: textColor,
+          side: BorderSide(color: textColor.withValues(alpha: 0.3)),
+          padding: const EdgeInsets.symmetric(vertical: 6),
         ),
-        ElevatedButton(
-          onPressed: () {
-            // 保存配置（对应原项目 Line 125）
-            ReadBookConfig.instance.backgroundColor = _bgColorInt;
-            ReadBookConfig.instance.textColor = _textColorInt;
-            final navigator = Navigator.of(context);
-            ReadBookConfig.instance.save().then((_) {
-              if (!mounted) return;
-              navigator.pop();
-            });
-          },
-          child: const Text('确定'),
+      ),
+    );
+  }
+
+  /// 构建暗色状态栏图标开关（对应原项目 swDarkStatusIcon）
+  Widget _buildDarkStatusIconSwitch(Color textColor) {
+    return SwitchListTile(
+      title: Text('暗色状态栏图标', style: TextStyle(color: textColor, fontSize: 14)),
+      subtitle: Text(
+        '状态栏使用深色图标',
+        style: TextStyle(color: textColor.withValues(alpha: 0.6), fontSize: 12),
+      ),
+      value: _getCurDarkStatusIcon(),
+      onChanged: (value) {
+        _setCurDarkStatusIcon(value);
+        _notifyConfigChanged();
+      },
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+    );
+  }
+
+  /// 构建下划线开关（对应原项目 swUnderline）
+  Widget _buildUnderlineSwitch(Color textColor) {
+    return SwitchListTile(
+      title: Text('文字下划线', style: TextStyle(color: textColor, fontSize: 14)),
+      subtitle: Text(
+        '为文字添加下划线',
+        style: TextStyle(color: textColor.withValues(alpha: 0.6), fontSize: 12),
+      ),
+      value: _config.underline,
+      onChanged: (value) {
+        _config.underline = value;
+        _notifyConfigChanged();
+      },
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+    );
+  }
+
+  /// 构建文字颜色选择行（对应原项目 tvTextColor）
+  Widget _buildTextColorRow(Color textColor) {
+    final curColor = _getCurTextColor();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('文字颜色', style: TextStyle(color: textColor, fontSize: 13)),
+            const Spacer(),
+            // 当前颜色预览
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: curColor,
+                border: Border.all(color: textColor.withValues(alpha: 0.3)),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        // 预设颜色网格
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: _presetTextColors.map((color) {
+            final isSelected = _colorMatch(color, curColor);
+            return GestureDetector(
+              onTap: () => _setTextColor(color),
+              child: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: color,
+                  border: Border.all(
+                    color: isSelected
+                        ? Theme.of(context).colorScheme.primary
+                        : textColor.withValues(alpha: 0.2),
+                    width: isSelected ? 2.5 : 1,
+                  ),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: isSelected
+                    ? Icon(Icons.check, size: 16, color: _isColorLight(color) ? Colors.black : Colors.white)
+                    : null,
+              ),
+            );
+          }).toList(),
         ),
       ],
     );
   }
 
-  /// 显示颜色选择器
-  Future<Color?> _showColorPicker(String title, Color initialColor) async {
-    return showDialog<Color>(
-      context: context,
-      builder: (context) {
-        Color selectedColor = initialColor;
-        return AlertDialog(
-          title: Text(title),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 预设颜色网格
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children:
-                    [
-                      Colors.white,
-                      Colors.black,
-                      const Color(0xFFF5F5DC), // 米黄色
-                      const Color(0xFFE8DCC4), // 浅棕色
-                      const Color(0xFFC7EDCC), // 绿色
-                      const Color(0xFFD4E6F1), // 蓝色
-                      const Color(0xFFFFF9C4), // 黄色
-                      const Color(0xFFFCE4EC), // 粉色
-                    ].map((color) {
-                      return GestureDetector(
-                        onTap: () {
-                          Navigator.pop(context, color);
-                        },
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: color,
-                            border: Border.all(
-                              color: selectedColor == color
-                                  ? Theme.of(context).primaryColor
-                                  : Colors.grey,
-                              width: selectedColor == color ? 3 : 1,
-                            ),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                      );
-                    }).toList(),
+  /// 构建背景颜色选择行（对应原项目 tvBgColor）
+  Widget _buildBgColorRow(Color textColor) {
+    final curColor = _getCurBgColor();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('背景颜色', style: TextStyle(color: textColor, fontSize: 13)),
+            const Spacer(),
+            // 当前颜色预览
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: curColor,
+                border: Border.all(color: textColor.withValues(alpha: 0.3)),
+                borderRadius: BorderRadius.circular(4),
               ),
-              const SizedBox(height: 16),
-              // 自定义颜色预览
-              Row(
-                children: [
-                  const Text('当前颜色: '),
-                  Container(width: 40, height: 40, color: selectedColor),
-                ],
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, selectedColor),
-              child: const Text('确定'),
             ),
           ],
-        );
-      },
+        ),
+        const SizedBox(height: 8),
+        // 预设颜色网格
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: _presetBgColors.map((color) {
+            final isSelected = _colorMatch(color, curColor);
+            return GestureDetector(
+              onTap: () => _setBgColor(color),
+              child: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: color,
+                  border: Border.all(
+                    color: isSelected
+                        ? Theme.of(context).colorScheme.primary
+                        : textColor.withValues(alpha: 0.2),
+                    width: isSelected ? 2.5 : 1,
+                  ),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: isSelected
+                    ? Icon(Icons.check, size: 16, color: _isColorLight(color) ? Colors.black : Colors.white)
+                    : null,
+              ),
+            );
+          }).toList(),
+        ),
+      ],
     );
+  }
+
+  /// 构建背景透明度滑块（对应原项目 sbBgAlpha，范围 0-100）
+  Widget _buildBgAlphaSlider(Color textColor) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('背景透明度', style: TextStyle(color: textColor, fontSize: 13)),
+            const Spacer(),
+            Text(
+              '${_config.bgAlpha}%',
+              style: TextStyle(color: textColor, fontSize: 13),
+            ),
+          ],
+        ),
+        Slider(
+          value: _config.bgAlpha.toDouble(),
+          min: 0,
+          max: 100,
+          divisions: 100,
+          onChanged: (value) {
+            _config.bgAlpha = value.toInt();
+            _notifyConfigChanged();
+          },
+        ),
+      ],
+    );
+  }
+
+  /// 构建背景图片横向列表（对应原项目 recyclerView）
+  ///
+  /// 第一项是"选择图片"按钮，后续为预设背景色块
+  Widget _buildBgImageList(Color textColor) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '背景图片',
+          style: TextStyle(color: textColor, fontSize: 13),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 64,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              // "选择图片"按钮（对应原项目 recyclerView 第一项）
+              _buildAddImageItem(textColor),
+              const SizedBox(width: 8),
+              // 预设背景色块
+              ..._presetBgColors.map((color) {
+                final curBgType = _config.curBgType();
+                final curBgStr = _config.curBgStr();
+                final isSelected = curBgType == 0 && _colorStrMatch(color, curBgStr);
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: GestureDetector(
+                    onTap: () => _setBgColor(color),
+                    child: Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: color,
+                        border: Border.all(
+                          color: isSelected
+                              ? Theme.of(context).colorScheme.primary
+                              : textColor.withValues(alpha: 0.2),
+                          width: isSelected ? 2.5 : 1,
+                        ),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 构建"选择图片"按钮（对应原项目 recyclerView 第一项）
+  Widget _buildAddImageItem(Color textColor) {
+    return GestureDetector(
+      onTap: _pickCustomImage,
+      child: Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          border: Border.all(color: textColor.withValues(alpha: 0.3)),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.add_photo_alternate, color: textColor, size: 20),
+            const SizedBox(height: 2),
+            Text(
+              '选图',
+              style: TextStyle(color: textColor, fontSize: 10),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ==================== 操作方法 ====================
+
+  /// 开始编辑配置名称
+  void _startEditingName() {
+    setState(() {
+      _isEditingName = true;
+      _nameController.text = _config.name;
+      _nameController.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _nameController.text.length,
+      );
+    });
+    _nameFocusNode.requestFocus();
+  }
+
+  /// 完成编辑配置名称
+  void _finishEditingName() {
+    final newName = _nameController.text.trim();
+    if (newName.isNotEmpty) {
+      _config.name = newName;
+      _notifyConfigChanged();
+    }
+    setState(() => _isEditingName = false);
+  }
+
+  /// 恢复预设（对应原项目 tvRestore.setOnClickListener）
+  ///
+  /// 从 DefaultData.readConfigs 恢复当前索引的预设配置
+  Future<void> _restorePreset() async {
+    final presetConfigs = await DefaultData.readConfigs;
+    final index = widget.configIndex;
+    if (index < presetConfigs.length) {
+      final preset = presetConfigs[index];
+      // 保留 name 不变，恢复其他属性
+      final name = _config.name;
+      _config.bgStr = preset.bgStr;
+      _config.bgStrNight = preset.bgStrNight;
+      _config.bgStrEInk = preset.bgStrEInk;
+      _config.bgType = preset.bgType;
+      _config.bgTypeNight = preset.bgTypeNight;
+      _config.bgTypeEInk = preset.bgTypeEInk;
+      _config.textColor = preset.textColor;
+      _config.textColorNight = preset.textColorNight;
+      _config.textColorEInk = preset.textColorEInk;
+      _config.darkStatusIcon = preset.darkStatusIcon;
+      _config.darkStatusIconNight = preset.darkStatusIconNight;
+      _config.darkStatusIconEInk = preset.darkStatusIconEInk;
+      _config.bgAlpha = preset.bgAlpha;
+      _config.underline = preset.underline;
+      _config.name = name;
+      _notifyConfigChanged();
+    } else {
+      // 超出预设范围，使用默认值
+      final name = _config.name;
+      final newConfig = Config();
+      _config.bgStr = newConfig.bgStr;
+      _config.bgStrNight = newConfig.bgStrNight;
+      _config.bgStrEInk = newConfig.bgStrEInk;
+      _config.bgType = newConfig.bgType;
+      _config.bgTypeNight = newConfig.bgTypeNight;
+      _config.bgTypeEInk = newConfig.bgTypeEInk;
+      _config.textColor = newConfig.textColor;
+      _config.textColorNight = newConfig.textColorNight;
+      _config.textColorEInk = newConfig.textColorEInk;
+      _config.darkStatusIcon = newConfig.darkStatusIcon;
+      _config.darkStatusIconNight = newConfig.darkStatusIconNight;
+      _config.darkStatusIconEInk = newConfig.darkStatusIconEInk;
+      _config.bgAlpha = newConfig.bgAlpha;
+      _config.underline = newConfig.underline;
+      _config.name = name;
+      _notifyConfigChanged();
+    }
+  }
+
+  /// 设置文字颜色
+  void _setTextColor(Color color) {
+    _setCurTextColor(_colorToHex(color));
+    _notifyConfigChanged();
+  }
+
+  /// 设置背景颜色
+  void _setBgColor(Color color) {
+    _setCurBgStr(_colorToHex(color));
+    _setCurBgType(0);
+    _notifyConfigChanged();
+  }
+
+  /// 选择自定义图片作为背景（对应原项目 recyclerView 第一项点击 + setBgFromUri）
+  Future<void> _pickCustomImage() async {
+    try {
+      // 使用 file_selector 选择图片文件（对应原项目 selectBgImage.launch IMAGE 模式）
+      const typeGroup = XTypeGroup(
+        label: '图片文件',
+        extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif'],
+      );
+      final xFile = await openFile(acceptedTypeGroups: [typeGroup]);
+      if (xFile == null) return;
+
+      final filePath = xFile.path;
+      final file = File(filePath);
+      if (!await file.exists()) return;
+
+      // 读取文件字节，计算 MD5 作为文件名（对应原项目 MD5Utils.md5Encode + suffix）
+      final bytes = await file.readAsBytes();
+      final suffix = filePath.substring(filePath.lastIndexOf('.'));
+      final fileName = '${MD5Utils.md5EncodeBytes(bytes)}$suffix';
+
+      // 获取 bg 目录路径并复制文件（对应原项目 externalFiles/bg/fileName）
+      final appDocDir = await getApplicationDocumentsDirectory();
+      final bgDir = Directory('${appDocDir.path}/legado/bg');
+      if (!await bgDir.exists()) {
+        await bgDir.create(recursive: true);
+      }
+      final bgPath = '${bgDir.path}/$fileName';
+
+      // 如果目标文件不存在，复制过去
+      if (!await File(bgPath).exists()) {
+        await file.copy(bgPath);
+      }
+
+      // 设置当前背景为图片类型（对应原项目 ReadBookConfig.durConfig.setCurBg(2, fileName)）
+      _setCurBgType(2);
+      _setCurBgStr(bgPath);
+      _notifyConfigChanged();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('选择背景图片失败: $e'), duration: const Duration(seconds: 2)),
+      );
+    }
+  }
+
+  /// 导入配置（对应原项目 ivImport.setOnClickListener + selectImportDoc + importConfig）
+  ///
+  /// 支持从 ZIP 文件或 URL 导入配置
+  Future<void> _importConfig() async {
+    // 弹出选择对话框：文件导入 / 网络导入（对应原项目 selectImportDoc 的 otherActions）
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('导入配置'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'file'),
+            child: const ListTile(
+              leading: Icon(Icons.folder_open),
+              title: Text('从文件导入'),
+              subtitle: Text('选择 ZIP 配置文件'),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'url'),
+            child: const ListTile(
+              leading: Icon(Icons.language),
+              title: Text('网络导入'),
+              subtitle: Text('从 URL 下载配置'),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted) return;
+
+    if (result == 'file') {
+      await _importFromFile();
+    } else if (result == 'url') {
+      await _importFromUrl();
+    }
+  }
+
+  /// 从 ZIP 文件导入配置（对应原项目 importConfig(uri)）
+  Future<void> _importFromFile() async {
+    try {
+      const typeGroup = XTypeGroup(
+        label: 'ZIP 文件',
+        extensions: ['zip'],
+      );
+      final xFile = await openFile(acceptedTypeGroups: [typeGroup]);
+      if (xFile == null) return;
+
+      final bytes = await xFile.readAsBytes();
+      await _doImport(bytes);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('导入失败: $e'), duration: const Duration(seconds: 2)),
+      );
+    }
+  }
+
+  /// 从 URL 导入配置（对应原项目 importNetConfigAlert + importNetConfig）
+  Future<void> _importFromUrl() async {
+    final urlController = TextEditingController();
+    final url = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('输入地址'),
+        content: TextField(
+          controller: urlController,
+          decoration: const InputDecoration(
+            hintText: '请输入配置文件 URL',
+            isDense: true,
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, urlController.text.trim()),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+    urlController.dispose();
+
+    if (url == null || url.isEmpty || !mounted) return;
+
+    try {
+      // 下载 ZIP 文件（对应原项目 okHttpClient.newCallResponseBody）
+      final response = await Dio().get<List<int>>(
+        url,
+        options: Options(responseType:ResponseType.bytes),
+      );
+      final bytes = Uint8List.fromList(response.data!);
+      await _doImport(bytes);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('网络导入失败: $e'), duration: const Duration(seconds: 2)),
+      );
+    }
+  }
+
+  /// 执行导入操作（对应原项目 importConfig(byteArray)）
+  Future<void> _doImport(Uint8List bytes) async {
+    try {
+      final config = await ReadBookConfig.import(bytes);
+      // 将导入的配置添加到列表并设为当前配置
+      ReadBookConfig.configList.add(config);
+      ReadBookConfig.styleSelect = ReadBookConfig.configList.length - 1;
+      ReadBookConfig.saveConfigList();
+      ReadBookConfig.upBg();
+      if (!mounted) return;
+      setState(() {
+        _loadConfig();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('导入成功'), duration: Duration(seconds: 1)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('导入失败: $e'), duration: const Duration(seconds: 2)),
+      );
+    }
+  }
+
+  /// 导出配置（对应原项目 ivExport.setOnClickListener + exportConfig）
+  ///
+  /// 将当前配置导出为 ZIP 文件，包含 readConfig.json、字体文件和背景图片
+  Future<void> _exportConfig() async {
+    try {
+      // 获取导出配置（对应原项目 ReadBookConfig.getExportConfig()）
+      final exportConfig = _getExportConfig();
+
+      // 导出文件名（对应原项目 exportFileName）
+      final exportFileName = exportConfig.name.isEmpty
+          ? 'readConfig.zip'
+          : '${exportConfig.name}.zip';
+
+      // 让用户选择保存位置
+      final saveLocation = await getSaveLocation(
+        suggestedName: exportFileName,
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'ZIP 文件', extensions: ['zip']),
+        ],
+      );
+      if (saveLocation == null) return;
+
+      // 创建临时目录用于打包（对应原项目 externalCache/readConfig）
+      final cacheDir = await getTemporaryDirectory();
+      final configDir = Directory('${cacheDir.path}/readConfig');
+      if (await configDir.exists()) {
+        await configDir.delete(recursive: true);
+      }
+      await configDir.create(recursive: true);
+
+      final exportFiles = <File>[];
+
+      // 1. 写入配置 JSON 文件（对应原项目 configFile.writeText）
+      final configFile = File('${configDir.path}/readConfig.json');
+      await configFile.writeAsString(jsonEncode(exportConfig.toJson()));
+      exportFiles.add(configFile);
+
+      // 2. 处理字体文件（对应原项目 fontPath 处理）
+      if (exportConfig.textFont.isNotEmpty) {
+        final fontFile = File(exportConfig.textFont);
+        if (await fontFile.exists()) {
+          final fontName = path.basename(exportConfig.textFont);
+          final fontExportFile = File('${configDir.path}/$fontName');
+          await fontFile.copy(fontExportFile.path);
+          exportConfig.textFont = fontName;
+          exportFiles.add(fontExportFile);
+          // 更新配置文件中的字体路径为相对文件名
+          await configFile.writeAsString(jsonEncode(exportConfig.toJson()));
+        } else {
+          exportConfig.textFont = '';
+          await configFile.writeAsString(jsonEncode(exportConfig.toJson()));
+        }
+      }
+
+      // 3. 处理背景图片（对应原项目 repeat(3) { copyBgImage }）
+      final bgPaths = _getBgPaths(exportConfig);
+      for (final bgPath in bgPaths) {
+        final bgFile = File(bgPath);
+        if (await bgFile.exists()) {
+          final bgName = path.basename(bgPath);
+          final bgExportFile = File('${configDir.path}/$bgName');
+          if (!await bgExportFile.exists()) {
+            await bgFile.copy(bgExportFile.path);
+            exportFiles.add(bgExportFile);
+          }
+        }
+      }
+
+      // 4. 压缩为 ZIP 文件（对应原项目 ZipUtils.zipFiles）
+      final configZipPath = '${cacheDir.path}/readConfig.zip';
+      final oldZipFile = File(configZipPath);
+      if (await oldZipFile.exists()) {
+        await oldZipFile.delete();
+      }
+      await ZipUtils.zipFiles(
+        exportFiles.map((f) => f as FileSystemEntity).toList(),
+        File(configZipPath),
+      );
+
+      // 5. 将 ZIP 文件写入用户选择的位置（对应原项目 exportDir.createFileIfNotExist）
+      final zipBytes = await File(configZipPath).readAsBytes();
+      final destFile = File(saveLocation.path);
+      await destFile.writeAsBytes(zipBytes);
+
+      // 清理临时文件
+      if (await configDir.exists()) {
+        await configDir.delete(recursive: true);
+      }
+      if (await File(configZipPath).exists()) {
+        await File(configZipPath).delete();
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('导出成功, 文件名为 $exportFileName'), duration: const Duration(seconds: 2)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('导出失败: $e'), duration: const Duration(seconds: 2)),
+      );
+    }
+  }
+
+  /// 获取导出配置（对应原项目 ReadBookConfig.getExportConfig()）
+  ///
+  /// 复制当前配置，如果共享排版则合并 shareConfig 的排版属性
+  Config _getExportConfig() {
+    final exportConfig = _config.copyWith();
+    if (ReadBookConfig.instance.shareLayout && ReadBookConfig.shareConfig != null) {
+      final shareConfig = ReadBookConfig.shareConfig!;
+      exportConfig.textFont = shareConfig.textFont;
+      exportConfig.textBold = shareConfig.textBold;
+      exportConfig.textSize = shareConfig.textSize;
+      exportConfig.letterSpacing = shareConfig.letterSpacing;
+      exportConfig.lineSpacingExtra = shareConfig.lineSpacingExtra;
+      exportConfig.paragraphSpacing = shareConfig.paragraphSpacing;
+      exportConfig.titleMode = shareConfig.titleMode;
+      exportConfig.titleSize = shareConfig.titleSize;
+      exportConfig.titleTopSpacing = shareConfig.titleTopSpacing;
+      exportConfig.titleBottomSpacing = shareConfig.titleBottomSpacing;
+      exportConfig.paddingBottom = shareConfig.paddingBottom;
+      exportConfig.paddingLeft = shareConfig.paddingLeft;
+      exportConfig.paddingRight = shareConfig.paddingRight;
+      exportConfig.paddingTop = shareConfig.paddingTop;
+      exportConfig.headerPaddingBottom = shareConfig.headerPaddingBottom;
+      exportConfig.headerPaddingLeft = shareConfig.headerPaddingLeft;
+      exportConfig.headerPaddingRight = shareConfig.headerPaddingRight;
+      exportConfig.headerPaddingTop = shareConfig.headerPaddingTop;
+      exportConfig.footerPaddingBottom = shareConfig.footerPaddingBottom;
+      exportConfig.footerPaddingLeft = shareConfig.footerPaddingLeft;
+      exportConfig.footerPaddingRight = shareConfig.footerPaddingRight;
+      exportConfig.footerPaddingTop = shareConfig.footerPaddingTop;
+      exportConfig.showHeaderLine = shareConfig.showHeaderLine;
+      exportConfig.showFooterLine = shareConfig.showFooterLine;
+      exportConfig.tipHeaderLeft = shareConfig.tipHeaderLeft;
+      exportConfig.tipHeaderMiddle = shareConfig.tipHeaderMiddle;
+      exportConfig.tipHeaderRight = shareConfig.tipHeaderRight;
+      exportConfig.tipFooterLeft = shareConfig.tipFooterLeft;
+      exportConfig.tipFooterMiddle = shareConfig.tipFooterMiddle;
+      exportConfig.tipFooterRight = shareConfig.tipFooterRight;
+      exportConfig.tipColor = shareConfig.tipColor;
+      exportConfig.headerMode = shareConfig.headerMode;
+      exportConfig.footerMode = shareConfig.footerMode;
+    }
+    return exportConfig;
+  }
+
+  /// 获取配置中所有背景图片路径（对应原项目 getBgPath）
+  List<String> _getBgPaths(Config config) {
+    final paths = <String>[];
+    // 日间模式背景
+    if (config.bgType == 2 && config.bgStr.isNotEmpty) {
+      paths.add(config.bgStr);
+    }
+    // 夜间模式背景
+    if (config.bgTypeNight == 2 && config.bgStrNight.isNotEmpty) {
+      paths.add(config.bgStrNight);
+    }
+    // EInk 模式背景
+    if (config.bgTypeEInk == 2 && config.bgStrEInk.isNotEmpty) {
+      paths.add(config.bgStrEInk);
+    }
+    return paths;
+  }
+
+  /// 删除配置（对应原项目 ivDelete.setOnClickListener）
+  ///
+  /// 最少保留 5 个配置
+  void _deleteConfig() {
+    if (ReadBookConfig.configList.length <= 5) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('至少保留5个配置'), duration: Duration(seconds: 1)),
+      );
+      return;
+    }
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('删除配置'),
+        content: Text('确定删除配置"${_config.name}"吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              ReadBookConfig.configList.removeAt(widget.configIndex);
+              // 调整 styleSelect 索引
+              if (ReadBookConfig.styleSelect >= ReadBookConfig.configList.length) {
+                ReadBookConfig.styleSelect = ReadBookConfig.configList.length - 1;
+              }
+              ReadBookConfig.saveConfigList();
+              ReadBookConfig.upBg();
+              if (mounted) {
+                Navigator.pop(context); // 关闭 BgTextConfigDialog
+              }
+            },
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==================== 辅助方法 ====================
+
+  /// Color 转 hex 字符串（带 # 前缀，8位 ARGB）
+  String _colorToHex(Color color) {
+    return '#${color.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase()}';
+  }
+
+  /// 判断两个颜色是否匹配（用于选中状态判断）
+  bool _colorMatch(Color a, Color b) {
+    return a.toARGB32() == b.toARGB32();
+  }
+
+  /// 判断颜色字符串是否与 Color 匹配
+  bool _colorStrMatch(Color color, String colorStr) {
+    try {
+      final hex = colorStr.startsWith('#') ? colorStr.substring(1) : colorStr;
+      final intValue = int.parse(hex, radix: 16);
+      return intValue == color.toARGB32();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 判断颜色是否为浅色
+  bool _isColorLight(Color color) {
+    final r = (color.toARGB32() >> 16) & 0xFF;
+    final g = (color.toARGB32() >> 8) & 0xFF;
+    final b = color.toARGB32() & 0xFF;
+    final luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance > 0.5;
   }
 }

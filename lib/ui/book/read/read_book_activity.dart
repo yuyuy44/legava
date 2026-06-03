@@ -343,8 +343,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       },
       onCatalog: _openChapterList,
       onReadAloud: _showReadAloudDialog,
+      onReadAloudLongPress: _showReadAloudDialog,
       onSearchContent: () => openSearchActivity(null),
       onAutoPage: _autoPage,
+      isAutoPaging: _isAutoPage,
       onNightMode: _toggleNightMode,
       onReplaceRule: _openReplaceRule,
       onBookInfo: _openBookInfo,
@@ -353,6 +355,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       onSourceLogin: _openSourceLogin,
       onSourceEdit: _openSourceEdit,
       onSourceDisable: _disableSource,
+      hasVipChapter: _hasVipChapter(),
+      onChapterPay: _chapterPay,
     );
   }
 
@@ -425,9 +429,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   // ========== 更多设置对话框（对应原项目 showMoreSetting Line 1215-1217） ==========
 
   void _showMoreConfigDialog() {
-    // 对应原项目 showDialogFragment<MoreConfigDialog>()，不关闭菜单
-    showDialog(
+    // 对应原项目 showDialogFragment<MoreConfigDialog>()，底部弹出
+    showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (_) => MoreConfigDialog(
         readAloudCallBack: _readAloudCallBack,
         autoReadCallBack: _autoReadCallBack,
@@ -554,6 +560,24 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         context,
       ).showSnackBar(const SnackBar(content: Text('已禁用书源')));
     }
+  }
+
+  /// 是否有VIP未付费章节（对应原项目 ReadMenu 章节付费判断逻辑）
+  bool _hasVipChapter() {
+    final bookSource = _readState.bookSource;
+    if (bookSource == null) return false;
+    // 需要有 loginUrl 且当前章节为 VIP 且未付费
+    if (bookSource.loginUrl == null || bookSource.loginUrl!.isEmpty) {
+      return false;
+    }
+    final chapter = _readState.currentChapter;
+    if (chapter == null) return false;
+    return chapter.isVip && !chapter.isPay;
+  }
+
+  /// 章节付费（对应原项目 ReadMenu 章节付费选项）
+  void _chapterPay() {
+    // TODO: 章节付费 需实现具体功能
   }
 
   // ========== 菜单显示/隐藏（对应原项目 showActionMenu Line 1108-1115） ==========

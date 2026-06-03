@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:legado_flutter/constants/page_anim.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/ui/book/read/config/bg_text_config_dialog.dart';
+import 'package:legado_flutter/ui/book/read/config/padding_config_dialog.dart';
+import 'package:legado_flutter/ui/book/read/config/tip_config_dialog.dart';
+import 'package:legado_flutter/ui/font/font_select_dialog.dart';
 
 /// 阅读样式对话框 - 对应原 Android 项目的 ReadStyleDialog.kt
 ///
@@ -335,9 +339,12 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                 width: 20,
                 height: 20,
                 child: Checkbox(
-                  value: ReadBookConfig.shareConfig != null,
+                  value: ReadBookConfig.instance.shareLayout,
                   onChanged: (value) {
-                    // TODO: [ReadBookConfig] 需实现 shareLayout 属性
+                    setState(() {
+                      ReadBookConfig.instance.shareLayout = value ?? false;
+                    });
+                    _notifyConfigChanged();
                   },
                 ),
               ),
@@ -434,9 +441,13 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
 
   /// 显示字体选择（对应原项目 tvTextFont.setOnClickListener）
   void _showFontSelect() {
-    // TODO: [FontSelectDialog] 需实现字体选择对话框
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('字体选择功能待实现'), duration: Duration(seconds: 1)),
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => FontSelectDialog(
+        callback: _FontSelectCallback(this),
+      ),
     );
   }
 
@@ -500,17 +511,22 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
 
   /// 显示边距配置（对应原项目 tvPadding.setOnClickListener）
   void _showPaddingConfig() {
-    // TODO: [PaddingConfig] 需实现边距配置对话框
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('边距配置功能待实现'), duration: Duration(seconds: 1)),
+    Navigator.pop(context);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const PaddingConfigDialog(),
     );
   }
 
   /// 显示提示信息配置（对应原项目 tvTip.setOnClickListener）
   void _showTipConfig() {
-    // TODO: [TipConfigDialog] 需实现提示信息配置对话框
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('提示信息配置功能待实现'), duration: Duration(seconds: 1)),
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const TipConfigDialog(),
     );
   }
 
@@ -544,9 +560,11 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   /// 显示背景文字配置（对应原项目 showBgTextConfig）
   void _showBgTextConfig(int index) {
     _changeStyleSelect(index);
-    // TODO: [BgTextConfigDialog] 需实现背景文字配置对话框
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('背景文字配置功能待实现'), duration: Duration(seconds: 1)),
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => BgTextConfigDialog(configIndex: index),
     );
   }
 
@@ -573,5 +591,23 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   /// 解析配置文字颜色
   Color _parseConfigTextColor(Config config) {
     return Color(config.curTextColor());
+  }
+}
+
+/// 字体选择回调（对应原项目 ReadStyleDialog 实现 FontSelectDialog.CallBack）
+class _FontSelectCallback implements FontSelectDialogCallback {
+  final _ReadStyleDialogState _dialog;
+
+  _FontSelectCallback(this._dialog);
+
+  @override
+  String get curFontPath => ReadBookConfig.durConfig.textFont;
+
+  @override
+  void selectFont(String path) {
+    if (path != ReadBookConfig.durConfig.textFont || path.isEmpty) {
+      ReadBookConfig.durConfig.textFont = path;
+      _dialog._notifyConfigChanged();
+    }
   }
 }

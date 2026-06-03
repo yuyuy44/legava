@@ -241,5 +241,6 @@ class PreferKey {
   static const String audioPlayWakeLock = 'audioPlayWakeLock';
   static const String readAloudWakeLock = 'readAloudWakeLock';
   static const String expandTextMenu = 'expandTextMenu';
+  static const String disableReturnKey = 'disableReturnKey';
   static const String updateToVariant = 'updateToVariant';
 }

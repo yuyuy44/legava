@@ -1,16 +1,28 @@
-import 'package:flutter/material.dart';
-import 'read_style_dialog.dart'; // ReadStyleDialog
-import 'padding_config_dialog.dart'; // PaddingConfigDialog
-import 'tip_config_dialog.dart'; // TipConfigDialog
-import 'bg_text_config_dialog.dart'; // BgTextConfigDialog
-import 'click_action_config_dialog.dart'; // ClickActionConfigDialog
-import 'page_key_dialog.dart'; // PageKeyDialog
-import 'auto_read_dialog.dart'; // AutoReadDialog
-import 'read_aloud_dialog.dart'; // ReadAloudDialog
-import 'speak_engine_dialog.dart'; // SpeakEngineDialog
-
 /// 更多配置对话框 - 对应原 Android 项目的 MoreConfigDialog.kt
-class MoreConfigDialog extends StatelessWidget {
+///
+/// 对齐原项目 pref_config_read.xml 中的所有设置项：
+/// - 下拉选择：屏幕方向、屏幕超时、横屏双页、进度条行为
+/// - 开关设置：隐藏状态栏、隐藏导航栏、全屏布局、中文排版等
+/// - 点击项：点击区域配置、自定义翻页键
+/// - 保留原有入口：边距配置、提示信息、背景与文本、自动滚动、朗读控制、朗读引擎
+///
+/// 使用底部弹出样式（与 ReadStyleDialog 一致）
+library;
+
+import 'package:flutter/material.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/read_book_config.dart';
+
+import 'padding_config_dialog.dart';
+import 'tip_config_dialog.dart';
+import 'bg_text_config_dialog.dart';
+import 'click_action_config_dialog.dart';
+import 'page_key_dialog.dart';
+import 'auto_read_dialog.dart';
+import 'read_aloud_dialog.dart';
+import 'speak_engine_dialog.dart';
+
+class MoreConfigDialog extends StatefulWidget {
   final ReadAloudDialogCallBack? readAloudCallBack;
   final AutoReadDialogCallBack? autoReadCallBack;
   final VoidCallback? onAutoPageStart;
@@ -23,137 +35,594 @@ class MoreConfigDialog extends StatelessWidget {
   });
 
   @override
+  State<MoreConfigDialog> createState() => _MoreConfigDialogState();
+}
+
+class _MoreConfigDialogState extends State<MoreConfigDialog> {
+  // ==================== 下拉选择项定义 ====================
+
+  /// 屏幕方向选项
+  static const _screenOrientationOptions = [
+    _Option(key: '0', label: '跟随系统'),
+    _Option(key: '1', label: '竖屏'),
+    _Option(key: '2', label: '横屏'),
+    _Option(key: '3', label: '传感器'),
+  ];
+
+  /// 屏幕超时选项
+  static const _keepLightOptions = [
+    _Option(key: '0', label: '默认'),
+    _Option(key: '1', label: '常亮'),
+    _Option(key: '2', label: '阅读时常亮'),
+  ];
+
+  /// 横屏双页选项
+  static const _doubleHorizontalPageOptions = [
+    _Option(key: '0', label: '关闭'),
+    _Option(key: '1', label: '仅横屏'),
+    _Option(key: '2', label: '始终'),
+  ];
+
+  /// 进度条行为选项
+  static const _progressBarBehaviorOptions = [
+    _Option(key: 'page', label: '按页'),
+    _Option(key: 'chapter', label: '按章节'),
+  ];
+
+  @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('更多配置'),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.text_fields),
-              title: const Text('阅读样式'),
-              subtitle: const Text('字体、字号、行距、段落间距'),
-              onTap: () {
-                Navigator.pop(context);
-                showDialog(
-                  context: context,
-                  builder: (context) => const ReadStyleDialog(),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.padding),
-              title: const Text('边距配置'),
-              subtitle: const Text('上下左右页边距'),
-              onTap: () {
-                Navigator.pop(context);
-                showDialog(
-                  context: context,
-                  builder: (context) => const PaddingConfigDialog(),
-                );
-              },
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.info_outline),
-              title: const Text('提示信息'),
-              subtitle: const Text('显示章节名、时间等'),
-              onTap: () {
-                Navigator.pop(context);
-                showDialog(
-                  context: context,
-                  builder: (context) => const TipConfigDialog(),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.palette),
-              title: const Text('背景与文本'),
-              subtitle: const Text('背景颜色、文本颜色'),
-              onTap: () {
-                Navigator.pop(context);
-                showDialog(
-                  context: context,
-                  builder: (context) => const BgTextConfigDialog(),
-                );
-              },
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.touch_app),
-              title: const Text('点击区域'),
-              subtitle: const Text('9宫格点击动作配置'),
-              onTap: () {
-                Navigator.pop(context);
-                showDialog(
-                  context: context,
-                  builder: (context) => const ClickActionConfigDialog(),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.keyboard),
-              title: const Text('翻页按键'),
-              subtitle: const Text('音量键、返回键配置'),
-              onTap: () {
-                Navigator.pop(context);
-                showDialog(
-                  context: context,
-                  builder: (context) => const PageKeyDialog(),
-                );
-              },
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.auto_awesome),
-              title: const Text('自动滚动'),
-              subtitle: const Text('定时自动翻页'),
-              onTap: () {
-                Navigator.pop(context);
-                onAutoPageStart?.call();
-                showDialog(
-                  context: context,
-                  builder: (context) => AutoReadDialog(callBack: autoReadCallBack),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.volume_up),
-              title: const Text('朗读控制'),
-              subtitle: const Text('开始/暂停朗读'),
-              onTap: () {
-                Navigator.pop(context);
-                showDialog(
-                  context: context,
-                  builder: (context) => ReadAloudDialog(
-                    callBack: readAloudCallBack,
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final textColor = isLight ? Colors.black87 : Colors.white70;
+    final bgColor = isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+    final dividerColor = isLight ? Colors.black12 : Colors.white12;
+
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Material(
+        color: bgColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 顶部标题栏
+              _buildHeader(textColor),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // ===== 屏幕设置区域 =====
+                      _buildSectionTitle('屏幕设置', textColor),
+                      _buildListPreference(
+                        title: '屏幕方向',
+                        options: _screenOrientationOptions,
+                        currentValue: AppConfig.instance.screenOrientation ?? '0',
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.screenOrientation = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildListPreference(
+                        title: '屏幕超时',
+                        options: _keepLightOptions,
+                        currentValue: AppConfig.instance.keepLight,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.keepLight = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '隐藏状态栏',
+                        value: AppConfig.instance.hideStatusBar,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.hideStatusBar = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '隐藏导航栏',
+                        value: AppConfig.instance.hideNavigationBar,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.hideNavigationBar = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '全屏布局',
+                        value: AppConfig.instance.readBodyToLh,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.readBodyToLh = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildDivider(dividerColor),
+
+                      // ===== 排版设置区域 =====
+                      _buildSectionTitle('排版设置', textColor),
+                      _buildListPreference(
+                        title: '横屏双页',
+                        options: _doubleHorizontalPageOptions,
+                        currentValue: AppConfig.instance.doublePageHorizontal,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.doublePageHorizontal = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '中文排版',
+                        value: AppConfig.instance.useZhLayout,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.useZhLayout = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '两端对齐',
+                        value: AppConfig.instance.textFullJustify,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.textFullJustify = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '底部对齐',
+                        value: AppConfig.instance.textBottomJustify,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.textBottomJustify = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildDivider(dividerColor),
+
+                      // ===== 翻页设置区域 =====
+                      _buildSectionTitle('翻页设置', textColor),
+                      _buildSwitchTile(
+                        title: '鼠标滚轮翻页',
+                        value: AppConfig.instance.mouseWheelPage,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.mouseWheelPage = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '音量键翻页',
+                        value: AppConfig.instance.volumeKeyPage,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.volumeKeyPage = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '播放时音量键翻页',
+                        value: AppConfig.instance.volumeKeyPageOnPlay,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.volumeKeyPageOnPlay = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '长按翻页',
+                        value: AppConfig.instance.keyPageOnLongPress,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.keyPageOnLongPress = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '滚动翻页无动画',
+                        value: AppConfig.instance.noAnimScrollPage,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.noAnimScrollPage = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildDivider(dividerColor),
+
+                      // ===== 阅读行为区域 =====
+                      _buildSectionTitle('阅读行为', textColor),
+                      _buildSwitchTile(
+                        title: '自动换源',
+                        value: AppConfig.instance.autoChangeSource,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.autoChangeSource = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '文字可选择',
+                        value: AppConfig.instance.textSelectAble,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.textSelectAble = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '显示亮度视图',
+                        value: AppConfig.instance.showBrightnessView,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.showBrightnessView = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '点击预览图片',
+                        value: AppConfig.instance.previewImageByClick,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.previewImageByClick = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '禁用返回键',
+                        value: AppConfig.instance.disableReturnKey,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.disableReturnKey = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '展开文字菜单',
+                        value: AppConfig.instance.expandTextMenu,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.expandTextMenu = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildListPreference(
+                        title: '进度条行为',
+                        options: _progressBarBehaviorOptions,
+                        currentValue: AppConfig.instance.progressBarBehavior,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.progressBarBehavior = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '显示标题栏附加信息',
+                        value: AppConfig.instance.showReadTitleBarAddition,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.showReadTitleBarAddition = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildSwitchTile(
+                        title: '菜单栏跟随页面风格',
+                        value: AppConfig.instance.readBarStyleFollowPage,
+                        textColor: textColor,
+                        onChanged: (value) {
+                          AppConfig.instance.readBarStyleFollowPage = value;
+                          setState(() {});
+                        },
+                      ),
+                      _buildDivider(dividerColor),
+
+                      // ===== 点击区域与按键 =====
+                      _buildSectionTitle('点击与按键', textColor),
+                      _buildTapTile(
+                        title: '点击区域配置',
+                        subtitle: '9宫格点击动作配置',
+                        textColor: textColor,
+                        onTap: () {
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (context) =>
+                                const ClickActionConfigDialog(),
+                          );
+                        },
+                      ),
+                      _buildTapTile(
+                        title: '自定义翻页键',
+                        subtitle: '音量键、返回键配置',
+                        textColor: textColor,
+                        onTap: () {
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (context) => const PageKeyDialog(),
+                          );
+                        },
+                      ),
+                      _buildDivider(dividerColor),
+
+                      // ===== 外观配置入口 =====
+                      _buildSectionTitle('外观配置', textColor),
+                      _buildTapTile(
+                        title: '边距配置',
+                        subtitle: '上下左右页边距',
+                        textColor: textColor,
+                        onTap: () {
+                          Navigator.pop(context);
+                          showDialog(
+                            context: context,
+                            builder: (context) =>
+                                const PaddingConfigDialog(),
+                          );
+                        },
+                      ),
+                      _buildTapTile(
+                        title: '提示信息',
+                        subtitle: '显示章节名、时间等',
+                        textColor: textColor,
+                        onTap: () {
+                          Navigator.pop(context);
+                          showDialog(
+                            context: context,
+                            builder: (context) => const TipConfigDialog(),
+                          );
+                        },
+                      ),
+                      _buildTapTile(
+                        title: '背景与文本',
+                        subtitle: '背景颜色、文本颜色',
+                        textColor: textColor,
+                        onTap: () {
+                          Navigator.pop(context);
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (_) => BgTextConfigDialog(
+                              configIndex: ReadBookConfig.styleSelect,
+                            ),
+                          );
+                        },
+                      ),
+                      _buildDivider(dividerColor),
+
+                      // ===== 自动与朗读 =====
+                      _buildSectionTitle('自动与朗读', textColor),
+                      _buildTapTile(
+                        title: '自动滚动',
+                        subtitle: '定时自动翻页',
+                        textColor: textColor,
+                        onTap: () {
+                          widget.onAutoPageStart?.call();
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (context) => AutoReadDialog(
+                                callBack: widget.autoReadCallBack),
+                          );
+                        },
+                      ),
+                      _buildTapTile(
+                        title: '朗读控制',
+                        subtitle: '开始/暂停朗读',
+                        textColor: textColor,
+                        onTap: () {
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (context) => ReadAloudDialog(
+                              callBack: widget.readAloudCallBack,
+                            ),
+                          );
+                        },
+                      ),
+                      _buildTapTile(
+                        title: '朗读引擎',
+                        subtitle: 'TTS引擎选择与配置',
+                        textColor: textColor,
+                        onTap: () {
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (context) =>
+                                const SpeakEngineDialog(),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                   ),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.settings_voice),
-              title: const Text('朗读引擎'),
-              subtitle: const Text('TTS引擎选择与配置'),
-              onTap: () {
-                Navigator.pop(context);
-                showDialog(
-                  context: context,
-                  builder: (context) => const SpeakEngineDialog(),
-                );
-              },
-            ),
-          ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
-        ),
-      ],
     );
   }
+
+  // ==================== 构建方法 ====================
+
+  /// 构建顶部标题栏
+  Widget _buildHeader(Color textColor) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+      child: Row(
+        children: [
+          Text(
+            '更多配置',
+            style: TextStyle(
+              color: textColor,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const Spacer(),
+          IconButton(
+            icon: Icon(Icons.close, color: textColor, size: 20),
+            onPressed: () => Navigator.pop(context),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 构建区域标题
+  Widget _buildSectionTitle(String title, Color textColor) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          title,
+          style: TextStyle(
+            color: textColor.withValues(alpha: 0.6),
+            fontSize: 12,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 构建分隔线
+  Widget _buildDivider(Color dividerColor) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Divider(height: 0.5, thickness: 0.5, color: dividerColor),
+    );
+  }
+
+  /// 构建开关设置项（对应原项目 SwitchPreference）
+  Widget _buildSwitchTile({
+    required String title,
+    required bool value,
+    required Color textColor,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return SwitchListTile(
+      title: Text(title, style: TextStyle(color: textColor, fontSize: 14)),
+      value: value,
+      onChanged: onChanged,
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      activeThumbColor: textColor.withValues(alpha: 0.7),
+    );
+  }
+
+  /// 构建下拉选择设置项（对应原项目 ListPreference）
+  Widget _buildListPreference({
+    required String title,
+    required List<_Option> options,
+    required String currentValue,
+    required Color textColor,
+    required ValueChanged<String> onChanged,
+  }) {
+    final currentLabel = options
+            .where((o) => o.key == currentValue)
+            .map((o) => o.label)
+            .firstOrNull ??
+        currentValue;
+
+    return ListTile(
+      title: Text(title, style: TextStyle(color: textColor, fontSize: 14)),
+      trailing: Text(
+        currentLabel,
+        style: TextStyle(color: textColor.withValues(alpha: 0.6), fontSize: 13),
+      ),
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      onTap: () => _showListPreferenceDialog(
+        title: title,
+        options: options,
+        currentValue: currentValue,
+        textColor: textColor,
+        onChanged: onChanged,
+      ),
+    );
+  }
+
+  /// 构建点击项（对应原项目 Preference）
+  Widget _buildTapTile({
+    required String title,
+    String? subtitle,
+    required Color textColor,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      title: Text(title, style: TextStyle(color: textColor, fontSize: 14)),
+      subtitle: subtitle != null
+          ? Text(
+              subtitle,
+              style: TextStyle(
+                  color: textColor.withValues(alpha: 0.5), fontSize: 12),
+            )
+          : null,
+      trailing:
+          Icon(Icons.chevron_right, color: textColor.withValues(alpha: 0.4)),
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      onTap: onTap,
+    );
+  }
+
+  /// 显示下拉选择对话框
+  void _showListPreferenceDialog({
+    required String title,
+    required List<_Option> options,
+    required String currentValue,
+    required Color textColor,
+    required ValueChanged<String> onChanged,
+  }) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(title),
+        children: options.map((option) {
+          final isSelected = option.key == currentValue;
+          return SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(ctx);
+              if (!isSelected) {
+                onChanged(option.key);
+              }
+            },
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  child: isSelected
+                      ? Icon(Icons.check, size: 16, color: textColor)
+                      : null,
+                ),
+                const SizedBox(width: 8),
+                Text(option.label),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+/// 下拉选项数据类
+class _Option {
+  final String key;
+  final String label;
+  const _Option({required this.key, required this.label});
 }

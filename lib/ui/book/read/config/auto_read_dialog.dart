@@ -35,69 +35,127 @@ class _AutoReadDialogState extends State<AutoReadDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('自动阅读'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 自动阅读速度控制（秒/页）
-          Slider(
-            value: _autoReadSpeed.toDouble(),
-            min: 1.0,
-            max: 60.0,
-            divisions: 59,
-            label: '$_autoReadSpeed秒',
-            onChanged: (value) {
-              setState(() => _autoReadSpeed = value.toInt());
-              ReadBookConfig.instance.autoReadSpeed = _autoReadSpeed;
-            },
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final bgColor =
+        isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+    final textColor = isLight ? Colors.black87 : Colors.white70;
+
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Material(
+        color: bgColor,
+        borderRadius:
+            const BorderRadius.vertical(top: Radius.circular(12)),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 顶部标题栏
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                child: Row(
+                  children: [
+                    Text(
+                      '自动阅读',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: Icon(Icons.close, color: textColor, size: 20),
+                      onPressed: () => Navigator.pop(context),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // 自动阅读速度控制（秒/页）
+                      Slider(
+                        value: _autoReadSpeed.toDouble(),
+                        min: 1.0,
+                        max: 60.0,
+                        divisions: 59,
+                        label: '$_autoReadSpeed秒',
+                        onChanged: (value) {
+                          setState(() => _autoReadSpeed = value.toInt());
+                          ReadBookConfig.instance.autoReadSpeed =
+                              _autoReadSpeed;
+                        },
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Text('翻页间隔: $_autoReadSpeed秒/页'),
+                      ),
+                      const SizedBox(height: 8),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16),
+                        child: Text(
+                          '提示：启动自动阅读后，将按设定间隔自动翻页',
+                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            if (widget.callBack?.openChapterList != null)
+                              TextButton(
+                                onPressed:
+                                    widget.callBack!.openChapterList,
+                                child: const Text('目录'),
+                              ),
+                            if (widget.callBack?.showMenuBar != null)
+                              TextButton(
+                                onPressed: () {
+                                  widget.callBack!.showMenuBar!();
+                                  Navigator.pop(context);
+                                },
+                                child: const Text('菜单'),
+                              ),
+                            if (widget.callBack?.autoPageStop != null)
+                              TextButton(
+                                onPressed: () {
+                                  widget.callBack!.autoPageStop!();
+                                  Navigator.pop(context);
+                                },
+                                child: const Text('停止'),
+                              ),
+                            ElevatedButton(
+                              onPressed: () {
+                                ReadBookConfig.instance.autoReadSpeed =
+                                    _autoReadSpeed;
+                                final navigator = Navigator.of(context);
+                                ReadBookConfig.instance.save().then((_) {
+                                  if (!mounted) return;
+                                  navigator.pop(_autoReadSpeed);
+                                });
+                              },
+                              child: const Text('确定'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-          Text('翻页间隔: $_autoReadSpeed秒/页'),
-          const SizedBox(height: 8),
-          const Text(
-            '提示：启动自动阅读后，将按设定间隔自动翻页',
-            style: TextStyle(fontSize: 12, color: Colors.grey),
-          ),
-        ],
+        ),
       ),
-      actions: [
-        if (widget.callBack?.openChapterList != null)
-          TextButton(
-            onPressed: widget.callBack!.openChapterList,
-            child: const Text('目录'),
-          ),
-        if (widget.callBack?.showMenuBar != null)
-          TextButton(
-            onPressed: () {
-              widget.callBack!.showMenuBar!();
-              Navigator.pop(context);
-            },
-            child: const Text('菜单'),
-          ),
-        if (widget.callBack?.autoPageStop != null)
-          TextButton(
-            onPressed: () {
-              widget.callBack!.autoPageStop!();
-              Navigator.pop(context);
-            },
-            child: const Text('停止'),
-          ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
-        ),
-        ElevatedButton(
-          onPressed: () {
-            ReadBookConfig.instance.autoReadSpeed = _autoReadSpeed;
-            final navigator = Navigator.of(context);
-            ReadBookConfig.instance.save().then((_) {
-              if (!mounted) return;
-              navigator.pop(_autoReadSpeed);
-            });
-          },
-          child: const Text('确定'),
-        ),
-      ],
     );
   }
 }

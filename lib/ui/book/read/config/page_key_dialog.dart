@@ -29,64 +29,103 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('翻页按键配置'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SwitchListTile(
-            title: const Text('音量键翻页'),
-            subtitle: const Text('使用音量上下键进行翻页'),
-            value: _volumeKeyPage,
-            onChanged: (value) {
-              setState(() => _volumeKeyPage = value);
-              AppConfig.instance.volumeKeyPage = value;
-            },
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final bgColor =
+        isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+    final textColor = isLight ? Colors.black87 : Colors.white70;
+
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Material(
+        color: bgColor,
+        borderRadius:
+            const BorderRadius.vertical(top: Radius.circular(12)),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 顶部标题栏
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                child: Row(
+                  children: [
+                    Text(
+                      '翻页按键配置',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: Icon(Icons.close, color: textColor, size: 20),
+                      onPressed: () => Navigator.pop(context),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SwitchListTile(
+                        title: const Text('音量键翻页'),
+                        subtitle: const Text('使用音量上下键进行翻页'),
+                        value: _volumeKeyPage,
+                        onChanged: (value) {
+                          setState(() => _volumeKeyPage = value);
+                          AppConfig.instance.volumeKeyPage = value;
+                        },
+                      ),
+                      SwitchListTile(
+                        title: const Text('朗读时音量键翻页'),
+                        subtitle: const Text('朗读播放时仍允许音量键翻页'),
+                        value: _volumeKeyPageOnPlay,
+                        onChanged: (value) {
+                          setState(() => _volumeKeyPageOnPlay = value);
+                          AppConfig.instance.volumeKeyPageOnPlay = value;
+                        },
+                      ),
+                      SwitchListTile(
+                        title: const Text('长按按键翻页'),
+                        subtitle: const Text('长按按键时才翻页，否则仅首次按下翻页'),
+                        value: _keyPageOnLongPress,
+                        onChanged: (value) {
+                          setState(() => _keyPageOnLongPress = value);
+                          AppConfig.instance.keyPageOnLongPress = value;
+                        },
+                      ),
+                      SwitchListTile(
+                        title: const Text('鼠标滚轮翻页'),
+                        subtitle: const Text('使用鼠标滚轮进行翻页'),
+                        value: _mouseWheelPage,
+                        onChanged: (value) {
+                          setState(() => _mouseWheelPage = value);
+                          AppConfig.instance.mouseWheelPage = value;
+                        },
+                      ),
+                      SwitchListTile(
+                        title: const Text('返回键退出'),
+                        subtitle: const Text('按返回键退出阅读器'),
+                        value: _backKeyExit,
+                        onChanged: (value) {
+                          setState(() => _backKeyExit = value);
+                          AppConfig.instance.backKeyExit = value;
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-          SwitchListTile(
-            title: const Text('朗读时音量键翻页'),
-            subtitle: const Text('朗读播放时仍允许音量键翻页'),
-            value: _volumeKeyPageOnPlay,
-            onChanged: (value) {
-              setState(() => _volumeKeyPageOnPlay = value);
-              AppConfig.instance.volumeKeyPageOnPlay = value;
-            },
-          ),
-          SwitchListTile(
-            title: const Text('长按按键翻页'),
-            subtitle: const Text('长按按键时才翻页，否则仅首次按下翻页'),
-            value: _keyPageOnLongPress,
-            onChanged: (value) {
-              setState(() => _keyPageOnLongPress = value);
-              AppConfig.instance.keyPageOnLongPress = value;
-            },
-          ),
-          SwitchListTile(
-            title: const Text('鼠标滚轮翻页'),
-            subtitle: const Text('使用鼠标滚轮进行翻页'),
-            value: _mouseWheelPage,
-            onChanged: (value) {
-              setState(() => _mouseWheelPage = value);
-              AppConfig.instance.mouseWheelPage = value;
-            },
-          ),
-          SwitchListTile(
-            title: const Text('返回键退出'),
-            subtitle: const Text('按返回键退出阅读器'),
-            value: _backKeyExit,
-            onChanged: (value) {
-              setState(() => _backKeyExit = value);
-              AppConfig.instance.backKeyExit = value;
-            },
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
         ),
-      ],
+      ),
     );
   }
 }

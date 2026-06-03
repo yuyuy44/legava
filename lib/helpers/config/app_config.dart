@@ -125,6 +125,61 @@ class AppConfig {
   set readUrlInBrowser(bool value) =>
       prefs.setBool(PreferKey.readUrlOpenInBrowser, value);
 
+  /// 隐藏状态栏（对应原项目 AppConfig.hideStatusBar）
+  bool get hideStatusBar => prefs.getBool(PreferKey.hideStatusBar) ?? false;
+  set hideStatusBar(bool value) =>
+      prefs.setBool(PreferKey.hideStatusBar, value);
+
+  /// 隐藏导航栏（对应原项目 AppConfig.hideNavigationBar）
+  bool get hideNavigationBar =>
+      prefs.getBool(PreferKey.hideNavigationBar) ?? false;
+  set hideNavigationBar(bool value) =>
+      prefs.setBool(PreferKey.hideNavigationBar, value);
+
+  /// 全屏布局（对应原项目 AppConfig.readBodyToLh）
+  bool get readBodyToLh => prefs.getBool(PreferKey.readBodyToLh) ?? true;
+  set readBodyToLh(bool value) =>
+      prefs.setBool(PreferKey.readBodyToLh, value);
+
+  /// 中文排版（对应原项目 AppConfig.useZhLayout）
+  bool get useZhLayout => prefs.getBool(PreferKey.useZhLayout) ?? false;
+  set useZhLayout(bool value) =>
+      prefs.setBool(PreferKey.useZhLayout, value);
+
+  /// 两端对齐（对应原项目 AppConfig.textFullJustify）
+  bool get textFullJustify => prefs.getBool(PreferKey.textFullJustify) ?? true;
+  set textFullJustify(bool value) =>
+      prefs.setBool(PreferKey.textFullJustify, value);
+
+  /// 底部对齐（对应原项目 AppConfig.textBottomJustify）
+  bool get textBottomJustify =>
+      prefs.getBool(PreferKey.textBottomJustify) ?? true;
+  set textBottomJustify(bool value) =>
+      prefs.setBool(PreferKey.textBottomJustify, value);
+
+  /// 屏幕超时（对应原项目 AppConfig.keepLight）
+  /// "0" = 默认, "1" = 常亮, "2" = 阅读时常亮
+  String get keepLight => prefs.getString(PreferKey.keepLight) ?? '0';
+  set keepLight(String value) =>
+      prefs.setString(PreferKey.keepLight, value);
+
+  /// 显示亮度视图（对应原项目 AppConfig.showBrightnessView）
+  bool get showBrightnessView =>
+      prefs.getBool(PreferKey.showBrightnessView) ?? true;
+  set showBrightnessView(bool value) =>
+      prefs.setBool(PreferKey.showBrightnessView, value);
+
+  /// 禁用返回键（对应原项目 AppConfig.disableReturnKey）
+  bool get disableReturnKey =>
+      prefs.getBool(PreferKey.disableReturnKey) ?? false;
+  set disableReturnKey(bool value) =>
+      prefs.setBool(PreferKey.disableReturnKey, value);
+
+  /// 展开文字菜单（对应原项目 AppConfig.expandTextMenu）
+  bool get expandTextMenu => prefs.getBool(PreferKey.expandTextMenu) ?? false;
+  set expandTextMenu(bool value) =>
+      prefs.setBool(PreferKey.expandTextMenu, value);
+
   // ==================== 亮度调节 ====================
 
   /// 是否启用自动亮度（对应原项目 ReadMenu.kt Line 320-321）
