@@ -102,16 +102,19 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
           ),
 
           // 日间显示作者（对应原项目 XML Line 52-59）
+          // enabled 状态依赖"显示书名"的开关状态（对应原项目 CoverConfigFragment Line 50-51）
           SwitchListTile(
             title: const Text('显示作者'),
             subtitle: const Text('在封面上显示作者名称'),
             value: AppConfig.instance.coverShowAuthor,
-            onChanged: (value) {
-              setState(() {
-                AppConfig.instance.coverShowAuthor = value;
-                BookCover.updateDefaultCover(null);
-              });
-            },
+            onChanged: AppConfig.instance.coverShowName
+                ? (value) {
+                      setState(() {
+                        AppConfig.instance.coverShowAuthor = value;
+                        BookCover.updateDefaultCover(null);
+                      });
+                    }
+                : null,
           ),
 
           const Divider(),
@@ -149,16 +152,19 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
           ),
 
           // 夜间显示作者（对应原项目 XML Line 87-94）
+          // enabled 状态依赖"显示书名"的开关状态（对应原项目 CoverConfigFragment Line 52-53）
           SwitchListTile(
             title: const Text('显示作者'),
             subtitle: const Text('在封面上显示作者名称'),
             value: AppConfig.instance.coverShowAuthorN,
-            onChanged: (value) {
-              setState(() {
-                AppConfig.instance.coverShowAuthorN = value;
-                BookCover.updateDefaultCover(null);
-              });
-            },
+            onChanged: AppConfig.instance.coverShowNameN
+                ? (value) {
+                      setState(() {
+                        AppConfig.instance.coverShowAuthorN = value;
+                        BookCover.updateDefaultCover(null);
+                      });
+                    }
+                : null,
           ),
         ],
       ),

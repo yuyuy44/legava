@@ -10,11 +10,14 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_progress.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/helpers/intent_help.dart';
+import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
 import 'package:legado_flutter/models/read_aloud.dart';
 import 'package:legado_flutter/models/read_book.dart';
 import 'package:legado_flutter/ui/book/bookmark/bookmark_dialog.dart';
 import 'package:legado_flutter/ui/book/info/book_info_activity.dart';
 import 'package:legado_flutter/ui/book/read/base_read_book_activity.dart';
+import 'package:legado_flutter/ui/book/read/chapter_web_view_page.dart';
 import 'package:legado_flutter/ui/book/read/config/auto_read_dialog.dart';
 import 'package:legado_flutter/ui/book/read/config/more_config_dialog.dart';
 import 'package:legado_flutter/ui/book/read/config/read_aloud_dialog.dart';
@@ -408,11 +411,33 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   // ========== 章节URL打开（对应原项目 ReadMenu.kt 章节名点击用浏览器打开） ==========
 
-  void _openChapterUrl() {
+  void _openChapterUrl() async {
     final chapter = _readState.currentChapter;
     final url = chapter?.url;
     if (url == null || url.isEmpty) return;
-    // TODO: 使用浏览器打开章节URL
+    final book = _readState.book;
+    if (book?.isLocal ?? true) return;
+
+    // 获取绝对URL（对应原项目 chapter.getAbsoluteURL()）
+    final absoluteUrl = url.split(',{').first;
+
+    // 检查配置：readUrlInBrowser 决定使用外部浏览器还是应用内WebView
+    if (AppConfig.instance.readUrlInBrowser) {
+      // 使用外部浏览器打开
+      await IntentHelp.openBrowser(absoluteUrl);
+    } else {
+      // 使用应用内 WebView 打开
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChapterWebViewPage(
+            url: absoluteUrl,
+            title: chapter?.title ?? '',
+          ),
+        ),
+      );
+    }
   }
 
   // ========== 书籍信息（对应原项目 openBookInfoActivity） ==========
@@ -591,8 +616,82 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   }
 
   /// 章节付费（对应原项目 ReadMenu 章节付费选项）
-  void _chapterPay() {
-    // TODO: 章节付费 需实现具体功能
+  void _chapterPay() async {
+    final book = _readState.book;
+    if (book == null || book.isLocal) return;
+
+    final chapter = _readState.currentChapter;
+    if (chapter == null) return;
+
+    // 弹出确认对话框（对应原项目 ReadBookActivity.payAction）
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('章节付费'),
+        content: Text(chapter.title),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('确认'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      final bookSource = _readState.bookSource;
+      if (bookSource == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('无书源信息')),
+        );
+        return;
+      }
+
+      final payAction = bookSource.ruleContent?.payAction;
+      if (payAction == null || payAction.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('书源未配置付费规则')),
+        );
+        return;
+      }
+
+      // 使用 AnalyzeRule 执行付费 JS
+      final analyzeRule = AnalyzeRule(source: book);
+      analyzeRule.setContent(chapter, baseUrl: chapter.url);
+      final result = (await analyzeRule.evalJS(payAction)).toString();
+
+      if (!mounted) return;
+
+      if (result.startsWith('http://') || result.startsWith('https://')) {
+        // 打开付费页面
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ChapterWebViewPage(url: result, title: '章节付费'),
+          ),
+        );
+      } else if (result.toLowerCase() == 'true') {
+        // 购买成功，刷新目录和内容
+        _readNotifier.loadChapterList(book.bookUrl);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('购买成功')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('付费操作返回: $result')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('执行购买操作出错: $e')),
+      );
+    }
   }
 
   // ========== 菜单显示/隐藏（对应原项目 showActionMenu Line 1108-1115） ==========

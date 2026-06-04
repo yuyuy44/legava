@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
-import 'package:legado_flutter/data/entities/bookmark.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/ui/about/app_log_dialog.dart';
+import 'package:legado_flutter/ui/book/toc/rule/txt_toc_rule_dialog.dart';
 import 'toc_view_model.dart';
 import 'bookmark_fragment.dart';
 import 'toc_activity_result.dart';
@@ -73,51 +75,128 @@ class _TocScreenState extends ConsumerState<TocScreen>
           ),
           PopupMenuButton<String>(
             onSelected: (value) {
-              switch (value) {
-                case 'reverse':
-                  notifier.reverseToc();
-                  break;
-                case 'export_bookmark':
-                  notifier.exportBookmarks(context, false); // 导出为文本
-                  break;
-                case 'export_md':
-                  notifier.exportBookmarks(context, true); // 导出为 Markdown
-                  break;
-              }
+              _onMenuSelected(value, notifier);
             },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'reverse',
-                child: Row(
-                  children: [
-                    Icon(Icons.swap_vert),
-                    SizedBox(width: 8),
-                    Text('倒序'),
-                  ],
+            itemBuilder: (context) {
+              final isBookmarkTab = _tabController.index == 1;
+              final book = ref.read(tocViewModelProvider).book;
+              final isLocalTxt = book?.isLocal ?? false;
+
+              return [
+                // ===== menu_group_text（仅本地 TXT 书籍显示，对应原项目 menu_group_text）=====
+                if (isLocalTxt && !isBookmarkTab) ...[
+                  // 目录正则规则（对应原项目 menu_toc_regex）
+                  const PopupMenuItem(
+                    value: 'toc_regex',
+                    child: Row(
+                      children: [
+                        Icon(Icons.rule),
+                        SizedBox(width: 8),
+                        Text('目录正则规则'),
+                      ],
+                    ),
+                  ),
+                  // 分割长章节（对应原项目 menu_split_long_chapter，checkable）
+                  PopupMenuItem(
+                    value: 'split_long_chapter',
+                    child: Row(
+                      children: [
+                        Icon(
+                          (book?.getSplitLongChapter() ?? true)
+                              ? Icons.check_box
+                              : Icons.check_box_outline_blank,
+                        ),
+                        const SizedBox(width: 8),
+                        const Text('分割长章节'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuDivider(),
+                ],
+
+                // ===== menu_group_toc（章节列表标签页显示，对应原项目 menu_group_toc）=====
+                if (!isBookmarkTab) ...[
+                  // 倒序（对应原项目 menu_reverse_toc）
+                  const PopupMenuItem(
+                    value: 'reverse',
+                    child: Row(
+                      children: [
+                        Icon(Icons.swap_vert),
+                        SizedBox(width: 8),
+                        Text('倒序'),
+                      ],
+                    ),
+                  ),
+                  // 使用替换规则（对应原项目 menu_use_replace，checkable）
+                  PopupMenuItem(
+                    value: 'use_replace',
+                    child: Row(
+                      children: [
+                        Icon(
+                          AppConfig.instance.tocUiUseReplace
+                              ? Icons.check_box
+                              : Icons.check_box_outline_blank,
+                        ),
+                        const SizedBox(width: 8),
+                        const Text('使用替换规则'),
+                      ],
+                    ),
+                  ),
+                  // 加载字数（对应原项目 menu_load_word_count，checkable）
+                  PopupMenuItem(
+                    value: 'load_word_count',
+                    child: Row(
+                      children: [
+                        Icon(
+                          AppConfig.instance.tocCountWords
+                              ? Icons.check_box
+                              : Icons.check_box_outline_blank,
+                        ),
+                        const SizedBox(width: 8),
+                        const Text('加载字数'),
+                      ],
+                    ),
+                  ),
+                ],
+
+                // ===== menu_group_bookmark（书签标签页显示，对应原项目 menu_group_bookmark）=====
+                if (isBookmarkTab) ...[
+                  const PopupMenuItem(
+                    value: 'export_bookmark',
+                    child: Row(
+                      children: [
+                        Icon(Icons.file_download),
+                        SizedBox(width: 8),
+                        Text('导出书签'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'export_md',
+                    child: Row(
+                      children: [
+                        Icon(Icons.description),
+                        SizedBox(width: 8),
+                        Text('导出为Markdown'),
+                      ],
+                    ),
+                  ),
+                ],
+
+                // ===== 日志（对应原项目 menu_log）=====
+                const PopupMenuDivider(),
+                const PopupMenuItem(
+                  value: 'log',
+                  child: Row(
+                    children: [
+                      Icon(Icons.article),
+                      SizedBox(width: 8),
+                      Text('日志'),
+                    ],
+                  ),
                 ),
-              ),
-              const PopupMenuDivider(),
-              const PopupMenuItem(
-                value: 'export_bookmark',
-                child: Row(
-                  children: [
-                    Icon(Icons.file_download),
-                    SizedBox(width: 8),
-                    Text('导出书签'),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'export_md',
-                child: Row(
-                  children: [
-                    Icon(Icons.description),
-                    SizedBox(width: 8),
-                    Text('导出为Markdown'),
-                  ],
-                ),
-              ),
-            ],
+              ];
+            },
           ),
         ],
       ),
@@ -167,6 +246,74 @@ class _TocScreenState extends ConsumerState<TocScreen>
     );
   }
 
+  /// 菜单选择处理（对应原项目 TocActivity.onCompatOptionsItemSelected Line 127-171）
+  Future<void> _onMenuSelected(String value, TocNotifier notifier) async {
+    switch (value) {
+      // 目录正则规则（对应原项目 Line 129-131）
+      case 'toc_regex':
+        final book = ref.read(tocViewModelProvider).book;
+        final result = await showDialog<String>(
+          context: context,
+          builder: (context) => TxtTocRuleDialog(tocRegex: book?.tocUrl),
+        );
+        if (result != null && book != null) {
+          // 对应原项目 onTocRegexDialogResult
+          book.tocUrl = result;
+          await notifier.upBookAndToc(book);
+        }
+        break;
+
+      // 分割长章节（对应原项目 Line 133-139，checkable 切换）
+      case 'split_long_chapter':
+        final book = ref.read(tocViewModelProvider).book;
+        if (book != null) {
+          final newValue = !book.getSplitLongChapter();
+          book.setSplitLongChapter(newValue);
+          await notifier.upBookAndToc(book);
+        }
+        break;
+
+      // 倒序（对应原项目 Line 141-147）
+      case 'reverse':
+        notifier.reverseToc();
+        break;
+
+      // 使用替换规则（对应原项目 Line 149-153，checkable 切换）
+      case 'use_replace':
+        AppConfig.instance.tocUiUseReplace = !AppConfig.instance.tocUiUseReplace;
+        // 刷新章节列表显示
+        notifier.refreshChapterDisplay();
+        break;
+
+      // 加载字数（对应原项目 Line 155-158，checkable 切换）
+      case 'load_word_count':
+        AppConfig.instance.tocCountWords = !AppConfig.instance.tocCountWords;
+        // 刷新章节列表显示
+        notifier.refreshChapterDisplay();
+        break;
+
+      // 导出书签
+      case 'export_bookmark':
+        notifier.exportBookmarks(context, false);
+        break;
+
+      // 导出为 Markdown
+      case 'export_md':
+        notifier.exportBookmarks(context, true);
+        break;
+
+      // 日志（对应原项目 Line 168: showDialogFragment<AppLogDialog>()）
+      case 'log':
+        if (mounted) {
+          showDialog(
+            context: context,
+            builder: (context) => const AppLogDialog(),
+          );
+        }
+        break;
+    }
+  }
+
   /// 显示搜索对话框
   void _showSearchDialog(TocNotifier notifier) {
     _searchController ??= TextEditingController();
@@ -198,35 +345,6 @@ class _TocScreenState extends ConsumerState<TocScreen>
               Navigator.pop(context);
             },
             child: const Text('取消'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 显示书签编辑对话框
-  void _showBookmarkDialog(Bookmark bookmark, TocNotifier notifier) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('书签操作'),
-        content: Text(
-          '章节: ${bookmark.chapterName}\n位置: ${bookmark.chapterPos}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () async {
-              final navigator = Navigator.of(context);
-              await notifier.deleteBookmark(bookmark.time);
-              if (!context.mounted) return;
-              navigator.pop();
-            },
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('删除'),
           ),
         ],
       ),

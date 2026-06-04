@@ -286,6 +286,22 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
 
     await searchOtherSources(book);
   }
+
+  /// 置顶书源（对应原项目 ChangeBookSourceViewModel.topSource Line 495-506）
+  void topSource(SearchBook searchBook) {
+    final results = List<SearchBook>.from(state.searchResults);
+    results.remove(searchBook);
+    results.insert(0, searchBook);
+    state = state.copyWith(searchResults: results);
+  }
+
+  /// 置底书源（对应原项目 ChangeBookSourceViewModel.bottomSource Line 508-519）
+  void bottomSource(SearchBook searchBook) {
+    final results = List<SearchBook>.from(state.searchResults);
+    results.remove(searchBook);
+    results.add(searchBook);
+    state = state.copyWith(searchResults: results);
+  }
 }
 
 /// ChangeSource Provider

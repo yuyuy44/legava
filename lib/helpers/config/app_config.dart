@@ -507,6 +507,11 @@ class AppConfig {
   set bitmapCacheSize(int value) =>
       prefs.setInt(PreferKey.bitmapCacheSize, value);
 
+  /// 图片保留数量（对应原项目 AppConfig.imageRetainNum）
+  int get imageRetainNum => prefs.getInt(PreferKey.imageRetainNum) ?? 0;
+  set imageRetainNum(int value) =>
+      prefs.setInt(PreferKey.imageRetainNum, value);
+
   // ==================== WebDAV 相关 ====================
 
   /// WebDAV 服务器 URL（对应原项目 PreferKey.webDavUrl）
@@ -687,6 +692,12 @@ class AppConfig {
   bool get tocCountWords => prefs.getBool(PreferKey.tocCountWords) ?? false;
   set tocCountWords(bool value) =>
       prefs.setBool(PreferKey.tocCountWords, value);
+
+  /// 目录是否使用替换规则（对应原项目 AppConfig.tocUiUseReplace）
+  bool get tocUiUseReplace =>
+      prefs.getBool(PreferKey.tocUiUseReplace) ?? true;
+  set tocUiUseReplace(bool value) =>
+      prefs.setBool(PreferKey.tocUiUseReplace, value);
 
   // ==================== 搜索相关 ====================
 
@@ -929,6 +940,24 @@ class AppConfig {
 
   // ==================== 换源相关 ====================
 
+  /// 换源时检查作者（对应原项目 AppConfig.changeSourceCheckAuthor）
+  bool get changeSourceCheckAuthor =>
+      prefs.getBool('changeSourceCheckAuthor') ?? true;
+  set changeSourceCheckAuthor(bool value) =>
+      prefs.setBool('changeSourceCheckAuthor', value);
+
+  /// 换源时加载详情（对应原项目 AppConfig.changeSourceLoadInfo）
+  bool get changeSourceLoadInfo =>
+      prefs.getBool('changeSourceLoadInfo') ?? false;
+  set changeSourceLoadInfo(bool value) =>
+      prefs.setBool('changeSourceLoadInfo', value);
+
+  /// 换源时加载目录（对应原项目 AppConfig.changeSourceLoadToc）
+  bool get changeSourceLoadToc =>
+      prefs.getBool('changeSourceLoadToc') ?? false;
+  set changeSourceLoadToc(bool value) =>
+      prefs.setBool('changeSourceLoadToc', value);
+
   /// 换源时加载字数（对应原项目 AppConfig.changeSourceLoadWordCount）
   bool get changeSourceLoadWordCount =>
       prefs.getBool('changeSourceLoadWordCount') ?? true;
@@ -1010,4 +1039,101 @@ class AppConfig {
       prefs.getBool(PreferKey.brightnessVwPos) ?? true;
   set brightnessVwPos(bool value) =>
       prefs.setBool(PreferKey.brightnessVwPos, value);
+
+  // ==================== 其他设置 ====================
+
+  /// 书源编辑最大行数（对应原项目 AppConfig.sourceEditMaxLine）
+  int get sourceEditMaxLine =>
+      prefs.getInt(PreferKey.sourceEditMaxLine) ?? 100;
+  set sourceEditMaxLine(int value) =>
+      prefs.setInt(PreferKey.sourceEditMaxLine, value);
+
+  /// 是否启用Web服务（对应原项目 AppConfig.webServiceEnable）
+  bool get webServiceEnable =>
+      prefs.getBool(PreferKey.webService) ?? false;
+  set webServiceEnable(bool value) =>
+      prefs.setBool(PreferKey.webService, value);
+
+  /// Web 端口（对应原项目 AppConfig.webPort）
+  int get webPort => prefs.getInt(PreferKey.webPort) ?? 1122;
+  set webPort(int value) => prefs.setInt(PreferKey.webPort, value);
+
+  /// Web 服务唤醒锁（对应原项目 AppConfig.webServiceWakeLock）
+  bool get webServiceWakeLock =>
+      prefs.getBool(PreferKey.webServiceWakeLock) ?? false;
+  set webServiceWakeLock(bool value) =>
+      prefs.setBool(PreferKey.webServiceWakeLock, value);
+
+  /// 自动清除过期（对应原项目 AppConfig.autoClearExpired）
+  bool get autoClearExpired =>
+      prefs.getBool(PreferKey.autoClearExpired) ?? true;
+  set autoClearExpired(bool value) =>
+      prefs.setBool(PreferKey.autoClearExpired, value);
+
+  /// 显示加入书架提示（对应原项目 AppConfig.showAddToShelfAlert）
+  bool get showAddToShelfAlert =>
+      prefs.getBool(PreferKey.showAddToShelfAlert) ?? true;
+  set showAddToShelfAlert(bool value) =>
+      prefs.setBool(PreferKey.showAddToShelfAlert, value);
+
+  /// 默认首页（对应原项目 AppConfig.defaultHomePage）
+  String get defaultHomePage =>
+      prefs.getString(PreferKey.defaultHomePage) ?? 'bookshelf';
+  set defaultHomePage(String value) =>
+      prefs.setString(PreferKey.defaultHomePage, value);
+
+  /// 语言设置（对应原项目 AppConfig.language）
+  String get language => prefs.getString(PreferKey.language) ?? 'auto';
+  set language(String value) => prefs.setString(PreferKey.language, value);
+
+  /// 添加到文本上下文菜单（对应原项目 AppConfig.processText）
+  bool get processText => prefs.getBool(PreferKey.processText) ?? true;
+  set processText(bool value) =>
+      prefs.setBool(PreferKey.processText, value);
+
+  // ==================== 主题背景图片 ====================
+
+  /// 日间背景图片路径（对应原项目 PreferKey.bgImage）
+  String? get bgImage => prefs.getString(PreferKey.bgImage);
+  set bgImage(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.bgImage);
+    } else {
+      prefs.setString(PreferKey.bgImage, value);
+    }
+  }
+
+  /// 日间背景图片模糊度（对应原项目 PreferKey.bgImageBlurring）
+  int get bgImageBlurring => prefs.getInt(PreferKey.bgImageBlurring) ?? 0;
+  set bgImageBlurring(int value) =>
+      prefs.setInt(PreferKey.bgImageBlurring, value);
+
+  /// 夜间背景图片路径（对应原项目 PreferKey.bgImageN）
+  String? get bgImageN => prefs.getString(PreferKey.bgImageN);
+  set bgImageN(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.bgImageN);
+    } else {
+      prefs.setString(PreferKey.bgImageN, value);
+    }
+  }
+
+  /// 夜间背景图片模糊度（对应原项目 PreferKey.bgImageNBlurring）
+  int get bgImageNBlurring =>
+      prefs.getInt(PreferKey.bgImageNBlurring) ?? 0;
+  set bgImageNBlurring(int value) =>
+      prefs.setInt(PreferKey.bgImageNBlurring, value);
+
+  // ==================== 工具栏高度 ====================
+
+  /// 工具栏高度/阴影（对应原项目 AppConfig.elevation / PreferKey.barElevation）
+  int get elevation => prefs.getInt(PreferKey.barElevation) ?? 3;
+  set elevation(int value) => prefs.setInt(PreferKey.barElevation, value);
+
+  // ==================== 字体缩放 ====================
+
+  /// 字体缩放（对应原项目 PreferKey.fontScale）
+  /// 0 = 跟随系统, 8-16 = 自定义缩放
+  int get fontScale => prefs.getInt(PreferKey.fontScale) ?? 0;
+  set fontScale(int value) => prefs.setInt(PreferKey.fontScale, value);
 }

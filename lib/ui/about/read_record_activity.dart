@@ -5,6 +5,8 @@
 /// - 支持排序（按名称、阅读时长、阅读时间）
 /// - 支持搜索
 /// - 支持启用/禁用阅读记录功能
+/// - 支持清除全部记录（对应原项目菜单项）
+/// - 支持单条删除记录（对应原项目滑动删除）
 library;
 
 import 'package:flutter/material.dart';
@@ -146,6 +148,21 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                   ],
                 ),
               ),
+              const PopupMenuDivider(),
+              // 清除全部记录（对应原项目菜单项）
+              PopupMenuItem<int>(
+                value: 4,
+                child: Row(
+                  children: [
+                    const Icon(Icons.delete_sweep, size: 20, color: Colors.red),
+                    const SizedBox(width: 8),
+                    const Text(
+                      '清除全部记录',
+                      style: TextStyle(color: Colors.red),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ],
@@ -197,14 +214,33 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                     itemCount: _filteredRecords.length,
                     itemBuilder: (context, index) {
                       final record = _filteredRecords[index];
-                      return ListTile(
-                        title: Text(record.bookName),
-                        subtitle: Text(
-                          '阅读时长: ${_formatDuration(record.readTime)}\n'
-                          '最后阅读: ${_formatTime(record.lastRead)}',
+                      return Dismissible(
+                        key: Key(record.bookName),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 20),
+                          color: Colors.red,
+                          child: const Icon(
+                            Icons.delete,
+                            color: Colors.white,
+                          ),
                         ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => _openBook(record),
+                        confirmDismiss: (direction) => _confirmDeleteRecord(record),
+                        onDismissed: (direction) => _deleteRecord(record),
+                        child: ListTile(
+                          title: Text(record.bookName),
+                          subtitle: Text(
+                            '阅读时长: ${_formatDuration(record.readTime)}\n'
+                            '最后阅读: ${_formatTime(record.lastRead)}',
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.close, size: 18),
+                            tooltip: '删除记录',
+                            onPressed: () => _deleteRecordWithConfirm(record),
+                          ),
+                          onTap: () => _openBook(record),
+                        ),
                       );
                     },
                   ),
@@ -248,6 +284,104 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
         _sortMode = value - 1;
         _records = _sortRecords(_records);
       });
+    } else if (value == 4) {
+      // 清除全部记录
+      _clearAllRecords();
+    }
+  }
+
+  /// 清除全部记录（对应原项目菜单项）
+  Future<void> _clearAllRecords() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('清除全部记录'),
+        content: const Text('确定要清除所有阅读记录吗？此操作不可撤销。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(
+              '清除',
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        await appDb.readRecordDao.clear();
+        if (mounted) {
+          setState(() {
+            _records.clear();
+          });
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('已清除所有阅读记录')));
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('清除失败: $e')));
+        }
+      }
+    }
+  }
+
+  /// 确认删除单条记录（Dismissible 滑动删除确认）
+  Future<bool> _confirmDeleteRecord(ReadRecordShow record) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('删除记录'),
+        content: Text('确定要删除「${record.bookName}」的阅读记录吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('删除', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  /// 删除单条记录
+  Future<void> _deleteRecord(ReadRecordShow record) async {
+    try {
+      await appDb.readRecordDao.deleteByName(record.bookName);
+      if (mounted) {
+        setState(() {
+          _records.removeWhere((r) => r.bookName == record.bookName);
+        });
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('已删除「${record.bookName}」的阅读记录')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('删除失败: $e')));
+      }
+    }
+  }
+
+  /// 点击删除按钮删除单条记录（带确认对话框）
+  Future<void> _deleteRecordWithConfirm(ReadRecordShow record) async {
+    final confirmed = await _confirmDeleteRecord(record);
+    if (confirmed) {
+      await _deleteRecord(record);
     }
   }
 
@@ -283,19 +417,32 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     );
   }
 
-  /// 格式化时长（秒 -> 可读格式）
+  /// 格式化时长（秒 -> 可读格式，支持天）
   String _formatDuration(int seconds) {
-    final hours = seconds ~/ 3600;
+    if (seconds <= 0) return '0秒';
+
+    final days = seconds ~/ 86400;
+    final hours = (seconds % 86400) ~/ 3600;
     final minutes = (seconds % 3600) ~/ 60;
     final secs = seconds % 60;
 
-    if (hours > 0) {
-      return '$hours小时$minutes分钟';
-    } else if (minutes > 0) {
-      return '$minutes分钟$secs秒';
-    } else {
-      return '$secs秒';
+    final parts = <String>[];
+
+    if (days > 0) {
+      parts.add('$days天');
     }
+    if (hours > 0) {
+      parts.add('$hours小时');
+    }
+    if (minutes > 0) {
+      parts.add('$minutes分钟');
+    }
+    if (secs > 0 && days == 0) {
+      // 仅在不超过1天时显示秒
+      parts.add('$secs秒');
+    }
+
+    return parts.join('');
   }
 
   /// 格式化时间

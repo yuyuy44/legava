@@ -12,6 +12,10 @@ class BookItem {
   final int durChapterIndex;
   final int totalChapterNum;
   final bool isLocal;
+  final String? durChapterTitle; // 当前阅读章节标题
+  final String? latestChapterTitle; // 最新章节标题
+  final int durChapterTime; // 最近阅读时间
+  final int latestChapterTime; // 最新章节更新时间
 
   const BookItem({
     required this.bookUrl,
@@ -21,6 +25,10 @@ class BookItem {
     this.durChapterIndex = 0,
     this.totalChapterNum = 0,
     this.isLocal = false,
+    this.durChapterTitle,
+    this.latestChapterTitle,
+    this.durChapterTime = 0,
+    this.latestChapterTime = 0,
   });
 }
 

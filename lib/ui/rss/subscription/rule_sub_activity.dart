@@ -1,6 +1,7 @@
 /// 规则订阅主页面 - 对应原项目的 RuleSubActivity.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rule_sub.dart';
@@ -20,20 +21,29 @@ class RuleSubActivity extends StatefulWidget {
 class _RuleSubActivityState extends State<RuleSubActivity>
     implements RuleSubCallback {
   List<RuleSub> subscriptions = [];
+  StreamSubscription<List<RuleSub>>? _subscriptionsStream;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _listenSubscriptionsStream();
   }
 
-  /// 加载数据
-  Future<void> _loadData() async {
-    final subs = await appDb.ruleSubDao.all;
-    if (!mounted) return;
+  @override
+  void dispose() {
+    _subscriptionsStream?.cancel();
+    super.dispose();
+  }
 
-    setState(() {
-      subscriptions = subs;
+  /// 监听规则订阅数据变化，使用 Stream 替代 .first
+  void _listenSubscriptionsStream() {
+    _subscriptionsStream?.cancel();
+    _subscriptionsStream = appDb.ruleSubDao.flowAll().listen((subs) {
+      if (mounted) {
+        setState(() {
+          subscriptions = subs;
+        });
+      }
     });
   }
 
@@ -122,8 +132,7 @@ class _RuleSubActivityState extends State<RuleSubActivity>
     }
     await appDb.ruleSubDao.insertRuleSub(ruleSub: newRuleSub);
 
-    if (!mounted) return;
-    _loadData();
+    // Stream 监听会自动更新 UI
   }
 
   /// 打开订阅（导入）（对应原项目 Line 80-92）
@@ -186,15 +195,13 @@ class _RuleSubActivityState extends State<RuleSubActivity>
   @override
   Future<void> delSubscription(RuleSub ruleSub) async {
     await appDb.ruleSubDao.deleteRuleSub(ruleSub: ruleSub);
-    if (!mounted) return;
-    _loadData();
+    // Stream 监听会自动更新 UI
   }
 
   @override
   Future<void> updateSourceSub(List<RuleSub> ruleSubs) async {
     await appDb.ruleSubDao.updateRuleSub(ruleSubList: ruleSubs);
-    if (!mounted) return;
-    _loadData();
+    // Stream 监听会自动更新 UI
   }
 
   @override
@@ -203,7 +210,6 @@ class _RuleSubActivityState extends State<RuleSubActivity>
       subscriptions[i].customOrder = i + 1;
     }
     await appDb.ruleSubDao.updateRuleSub(ruleSubList: subscriptions);
-    if (!mounted) return;
-    _loadData();
+    // Stream 监听会自动更新 UI
   }
 }

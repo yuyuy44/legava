@@ -32,71 +32,94 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
     );
   }
 
-  /// 构建列表书籍项
+  /// 构建列表书籍项（对齐原项目：显示最新章节、阅读进度为章节标题）
   Widget _buildBookListItem(BookItem book) {
+    // 阅读进度显示为章节标题（对应原项目 durChapterTitle）
+    final readProgress = book.durChapterTitle ?? '';
+    // 最新章节标题
+    final latestChapter = book.latestChapterTitle;
+
     return GestureDetector(
       onTap: () => widget.callback.clickBook(book),
       onLongPress: () => widget.callback.longClickBook(book),
-      child: Card(
-        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              // 封面图片
-              SizedBox(
-                width: 60,
-                height: 80,
-                child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                    ? Image.network(
-                        book.coverUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            // 封面图片
+            SizedBox(
+              width: 50,
+              height: 70,
+              child: book.coverUrl != null && book.coverUrl!.isNotEmpty
+                  ? Image.network(
+                      book.coverUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          color: Colors.grey[200],
+                          child: const Icon(
                             Icons.book,
-                            size: 48,
+                            size: 36,
                             color: Colors.grey,
-                          );
-                        },
-                      )
-                    : const Icon(Icons.book, size: 48, color: Colors.grey),
-              ),
+                          ),
+                        );
+                      },
+                    )
+                  : Container(
+                      color: Colors.grey[200],
+                      child: const Icon(Icons.book, size: 36, color: Colors.grey),
+                    ),
+            ),
 
-              const SizedBox(width: 12),
+            const SizedBox(width: 12),
 
-              // 书籍信息
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+            // 书籍信息
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 书名
+                  Text(
+                    book.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  // 作者
+                  Text(
+                    book.author,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 2),
+                  // 阅读进度（显示为章节标题，对应原项目）
+                  if (readProgress.isNotEmpty)
                     Text(
-                      book.name,
+                      readProgress,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      book.author,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14, color: Colors.grey),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // 阅读进度
-                    Text(
-                      '已读: ${book.durChapterIndex}/${book.totalChapterNum}',
                       style: const TextStyle(fontSize: 12, color: Colors.blue),
                     ),
+                  // 最新章节
+                  if (latestChapter != null && latestChapter.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      latestChapter,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    ),
                   ],
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

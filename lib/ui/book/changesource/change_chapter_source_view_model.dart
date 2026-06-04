@@ -160,6 +160,22 @@ class ChangeChapterSourceViewModel
     }
   }
 
+  /// 置顶书源（对应原项目 ChangeBookSourceViewModel.topSource）
+  void topSource(SearchBook searchBook) {
+    final results = List<SearchBook>.from(state.searchResults);
+    results.remove(searchBook);
+    results.insert(0, searchBook);
+    state = state.copyWith(searchResults: results);
+  }
+
+  /// 置底书源（对应原项目 ChangeBookSourceViewModel.bottomSource）
+  void bottomSource(SearchBook searchBook) {
+    final results = List<SearchBook>.from(state.searchResults);
+    results.remove(searchBook);
+    results.add(searchBook);
+    state = state.copyWith(searchResults: results);
+  }
+
   /// 获取章节内容（对应原项目 getContent Line 28-44）
   Future<String?> getContent(
     Book book,

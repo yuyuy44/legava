@@ -25,6 +25,14 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       appBar: AppBar(title: const Text('其他设置')),
       body: ListView(
         children: [
+          // ==================== 语言设置（对应原项目 XML Line 5-10）====================
+          ListTile(
+            title: const Text('语言'),
+            subtitle: Text(_getLanguageName(AppConfig.instance.language)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showLanguageDialog(),
+          ),
+
           // ==================== 主界面设置（对应原项目 XML Line 12-54）====================
           Padding(
             padding: const EdgeInsets.all(16.0),
@@ -82,6 +90,14 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             },
           ),
 
+          // 默认首页（对应原项目 XML Line 45-52）
+          ListTile(
+            title: const Text('默认首页'),
+            subtitle: Text(_getHomePageName(AppConfig.instance.defaultHomePage)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showDefaultHomePageDialog(),
+          ),
+
           const Divider(),
 
           // ==================== 其他设置（对应原项目 XML Line 56-226）====================
@@ -95,6 +111,68 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             ),
           ),
 
+          // 设置本地密码（对应原项目 XML Line 62-65）
+          ListTile(
+            title: const Text('设置本地密码'),
+            subtitle: const Text('设置应用启动密码'),
+            trailing: const Icon(Icons.lock),
+            onTap: () => _showLocalPasswordDialog(),
+          ),
+
+          // UserAgent（对应原项目 XML Line 67-69）
+          ListTile(
+            title: const Text('UserAgent'),
+            subtitle: Text(
+              AppConfig.instance.userAgent,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showUserAgentDialog(),
+          ),
+
+          // Web服务唤醒锁（对应原项目 XML Line 71-75）
+          SwitchListTile(
+            title: const Text('Web服务唤醒锁'),
+            subtitle: const Text('保持Web服务在后台运行'),
+            value: AppConfig.instance.webServiceWakeLock,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.webServiceWakeLock = value;
+              });
+            },
+          ),
+
+          // 书籍存储目录（对应原项目 XML Line 77-80）
+          ListTile(
+            title: const Text('书籍存储目录'),
+            subtitle: Text(
+              AppConfig.instance.defaultBookTreeUri ?? '未设置',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(Icons.folder),
+            onTap: () => _showBookTreeUriDialog(),
+          ),
+
+          // 书源编辑最大行数（对应原项目 XML Line 82-84）
+          ListTile(
+            title: const Text('书源编辑最大行数'),
+            subtitle: Text('当前: ${AppConfig.instance.sourceEditMaxLine}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showNumberPickerDialog(
+              title: '书源编辑最大行数',
+              currentValue: AppConfig.instance.sourceEditMaxLine,
+              minValue: 10,
+              maxValue: 99999,
+              onSave: (value) {
+                setState(() {
+                  AppConfig.instance.sourceEditMaxLine = value;
+                });
+              },
+            ),
+          ),
+
           // 书源校验配置（对应原项目 XML Line 86-88）
           ListTile(
             title: const Text('书源校验配置'),
@@ -105,6 +183,203 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
                 builder: (context) => const CheckSourceConfigDialog(),
               );
             },
+          ),
+
+          // 直链上传规则（对应原项目 XML Line 90-93）
+          ListTile(
+            title: const Text('直链上传规则'),
+            subtitle: const Text('配置直链上传规则'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              // TODO: [DirectLinkUploadConfig] 需实现直链上传规则配置对话框
+            },
+          ),
+
+          // Cronet（对应原项目 XML Line 95-99）
+          SwitchListTile(
+            title: const Text('Cronet'),
+            subtitle: const Text('使用Cronet网络引擎'),
+            value: AppConfig.instance.isCronet,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.isCronet = value;
+              });
+            },
+          ),
+
+          // 抗锯齿（对应原项目 XML Line 101-105）
+          SwitchListTile(
+            title: const Text('抗锯齿'),
+            subtitle: const Text('启用文字抗锯齿渲染'),
+            value: AppConfig.instance.useAntiAlias,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.useAntiAlias = value;
+              });
+            },
+          ),
+
+          // 位图缓存大小（对应原项目 XML Line 107-110）
+          ListTile(
+            title: const Text('位图缓存大小'),
+            subtitle: Text('当前: ${AppConfig.instance.bitmapCacheSize}MB'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showNumberPickerDialog(
+              title: '位图缓存大小',
+              currentValue: AppConfig.instance.bitmapCacheSize,
+              minValue: 1,
+              maxValue: 1024,
+              onSave: (value) {
+                setState(() {
+                  AppConfig.instance.bitmapCacheSize = value;
+                });
+              },
+            ),
+          ),
+
+          // 图片保留数量（对应原项目 XML Line 112-115）
+          ListTile(
+            title: const Text('图片保留数量'),
+            subtitle: Text('当前: ${AppConfig.instance.imageRetainNum}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showNumberPickerDialog(
+              title: '图片保留数量',
+              currentValue: AppConfig.instance.imageRetainNum,
+              minValue: 0,
+              maxValue: 999,
+              onSave: (value) {
+                setState(() {
+                  AppConfig.instance.imageRetainNum = value;
+                });
+              },
+            ),
+          ),
+
+          // 预下载数量（对应原项目 XML Line 117-120）
+          ListTile(
+            title: const Text('预下载'),
+            subtitle: Text('预下载章节数量: ${AppConfig.instance.preDownloadNum}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showNumberPickerDialog(
+              title: '预下载',
+              currentValue: AppConfig.instance.preDownloadNum,
+              minValue: 0,
+              maxValue: 9999,
+              onSave: (value) {
+                setState(() {
+                  AppConfig.instance.preDownloadNum = value;
+                });
+              },
+            ),
+          ),
+
+          // 替换规则默认启用（对应原项目 XML Line 122-127）
+          SwitchListTile(
+            title: const Text('替换规则默认启用'),
+            subtitle: const Text('新建替换规则时默认启用'),
+            value: AppConfig.instance.replaceEnableDefault,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.replaceEnableDefault = value;
+              });
+            },
+          ),
+
+          // 退出时媒体按钮（对应原项目 XML Line 129-134）
+          SwitchListTile(
+            title: const Text('退出时媒体按钮'),
+            subtitle: const Text('退出阅读后仍响应媒体按钮'),
+            value: AppConfig.instance.mediaButtonOnExit,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.mediaButtonOnExit = value;
+              });
+            },
+          ),
+
+          // 媒体按钮朗读（对应原项目 XML Line 136-141）
+          SwitchListTile(
+            title: const Text('媒体按钮朗读'),
+            subtitle: const Text('通过媒体按钮触发朗读'),
+            value: AppConfig.instance.readAloudByMediaButton,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.readAloudByMediaButton = value;
+              });
+            },
+          ),
+
+          // 忽略音频焦点（对应原项目 XML Line 143-147）
+          SwitchListTile(
+            title: const Text('忽略音频焦点'),
+            subtitle: const Text('朗读时不暂停其他音频'),
+            value: AppConfig.instance.ignoreAudioFocus,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.ignoreAudioFocus = value;
+              });
+            },
+          ),
+
+          // 自动清除过期（对应原项目 XML Line 149-153）
+          SwitchListTile(
+            title: const Text('自动清除过期'),
+            subtitle: const Text('自动清除过期的缓存和数据'),
+            value: AppConfig.instance.autoClearExpired,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.autoClearExpired = value;
+              });
+            },
+          ),
+
+          // 显示加入书架提示（对应原项目 XML Line 155-159）
+          SwitchListTile(
+            title: const Text('显示加入书架提示'),
+            subtitle: const Text('阅读未加入书架的书籍时显示提示'),
+            value: AppConfig.instance.showAddToShelfAlert,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.showAddToShelfAlert = value;
+              });
+            },
+          ),
+
+          // 更新目标版本（对应原项目 XML Line 161-169）
+          ListTile(
+            title: const Text('更新目标版本'),
+            subtitle: Text(_getUpdateVariantName(AppConfig.instance.updateToVariant)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showUpdateVariantDialog(),
+          ),
+
+          // 显示漫画UI（对应原项目 XML Line 171-175）
+          SwitchListTile(
+            title: const Text('显示漫画UI'),
+            value: AppConfig.instance.showMangaUi,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.showMangaUi = value;
+              });
+            },
+          ),
+
+          // Web端口（对应原项目 XML Line 177-180）
+          ListTile(
+            title: const Text('Web端口'),
+            subtitle: Text('当前: ${AppConfig.instance.webPort}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showNumberPickerDialog(
+              title: 'Web端口',
+              currentValue: AppConfig.instance.webPort,
+              minValue: 1024,
+              maxValue: 60000,
+              onSave: (value) {
+                setState(() {
+                  AppConfig.instance.webPort = value;
+                });
+              },
+            ),
           ),
 
           // 清除缓存（对应原项目 XML Line 183-186）
@@ -129,6 +404,383 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             subtitle: const Text('优化数据库存储空间'),
             trailing: const Icon(Icons.storage),
             onTap: () => _showShrinkDatabaseDialog(viewModel),
+          ),
+
+          // 线程数（对应原项目 XML Line 200-203）
+          ListTile(
+            title: const Text('线程数'),
+            subtitle: Text('当前: ${AppConfig.instance.threadCount}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showNumberPickerDialog(
+              title: '线程数',
+              currentValue: AppConfig.instance.threadCount,
+              minValue: 1,
+              maxValue: 999,
+              onSave: (value) {
+                setState(() {
+                  AppConfig.instance.threadCount = value;
+                });
+              },
+            ),
+          ),
+
+          // 添加到文本上下文菜单（对应原项目 XML Line 205-210）
+          SwitchListTile(
+            title: const Text('添加到文本上下文菜单'),
+            subtitle: const Text('在文本选择菜单中添加搜索选项'),
+            value: AppConfig.instance.processText,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.processText = value;
+              });
+            },
+          ),
+
+          // 记录日志（对应原项目 XML Line 212-217）
+          SwitchListTile(
+            title: const Text('记录日志'),
+            subtitle: const Text('记录调试日志'),
+            value: AppConfig.instance.recordLog,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.recordLog = value;
+              });
+            },
+          ),
+
+          // 记录堆转储（对应原项目 XML Line 219-224）
+          SwitchListTile(
+            title: const Text('记录堆转储'),
+            subtitle: const Text('记录内存堆转储用于调试'),
+            value: AppConfig.instance.recordHeapDump,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.recordHeapDump = value;
+              });
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 获取语言名称
+  String _getLanguageName(String code) {
+    switch (code) {
+      case 'auto':
+        return '跟随系统';
+      case 'zh':
+        return '中文';
+      case 'zh_rCN':
+        return '简体中文';
+      case 'zh_rTW':
+        return '繁体中文';
+      case 'en':
+        return 'English';
+      default:
+        return code;
+    }
+  }
+
+  /// 获取默认首页名称
+  String _getHomePageName(String code) {
+    switch (code) {
+      case 'bookshelf':
+        return '书架';
+      case 'discovery':
+        return '发现';
+      case 'rss':
+        return '订阅';
+      default:
+        return code;
+    }
+  }
+
+  /// 获取更新目标版本名称
+  String _getUpdateVariantName(String code) {
+    switch (code) {
+      case 'default_version':
+        return '默认';
+      case 'official_version':
+        return '官方';
+      case 'beta_release_version':
+        return 'Beta';
+      case 'beta_releaseA_version':
+        return 'BetaA';
+      default:
+        return code;
+    }
+  }
+
+  /// 显示语言选择对话框（对应原项目 XML Line 5-10）
+  void _showLanguageDialog() {
+    final languages = [
+      ('跟随系统', 'auto'),
+      ('中文', 'zh'),
+      ('简体中文', 'zh_rCN'),
+      ('繁体中文', 'zh_rTW'),
+      ('English', 'en'),
+    ];
+
+    showDialog(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('语言'),
+        children: languages.map((item) {
+          return SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(context);
+              setState(() {
+                AppConfig.instance.language = item.$2;
+              });
+            },
+            child: Row(
+              children: [
+                Expanded(child: Text(item.$1)),
+                if (AppConfig.instance.language == item.$2)
+                  const Icon(Icons.check, size: 20),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  /// 显示默认首页选择对话框（对应原项目 XML Line 45-52）
+  void _showDefaultHomePageDialog() {
+    final pages = [
+      ('书架', 'bookshelf'),
+      ('发现', 'discovery'),
+      ('订阅', 'rss'),
+    ];
+
+    showDialog(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('默认首页'),
+        children: pages.map((item) {
+          return SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(context);
+              setState(() {
+                AppConfig.instance.defaultHomePage = item.$2;
+              });
+            },
+            child: Row(
+              children: [
+                Expanded(child: Text(item.$1)),
+                if (AppConfig.instance.defaultHomePage == item.$2)
+                  const Icon(Icons.check, size: 20),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  /// 显示更新目标版本选择对话框（对应原项目 XML Line 161-169）
+  void _showUpdateVariantDialog() {
+    final variants = [
+      ('默认', 'default_version'),
+      ('官方', 'official_version'),
+      ('Beta', 'beta_release_version'),
+      ('BetaA', 'beta_releaseA_version'),
+    ];
+
+    showDialog(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('更新目标版本'),
+        children: variants.map((item) {
+          return SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(context);
+              setState(() {
+                AppConfig.instance.updateToVariant = item.$2;
+              });
+            },
+            child: Row(
+              children: [
+                Expanded(child: Text(item.$1)),
+                if (AppConfig.instance.updateToVariant == item.$2)
+                  const Icon(Icons.check, size: 20),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  /// 显示本地密码设置对话框（对应原项目 OtherConfigFragment.alertLocalPassword Line 321-334）
+  void _showLocalPasswordDialog() {
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('设置本地密码'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: 'password',
+          ),
+          obscureText: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              // TODO: [LocalConfig] 需实现本地密码存储
+              Navigator.pop(context);
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示 UserAgent 编辑对话框（对应原项目 OtherConfigFragment.showUserAgentDialog Line 254-271）
+  void _showUserAgentDialog() {
+    final controller = TextEditingController(
+      text: AppConfig.instance.userAgent,
+    );
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('UserAgent'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: 'UserAgent',
+          ),
+          maxLines: 3,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              final value = controller.text.trim();
+              if (value.isEmpty) {
+                AppConfig.instance.prefs.remove('userAgent');
+              } else {
+                AppConfig.instance.userAgent = value;
+              }
+              Navigator.pop(context);
+              setState(() {});
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示书籍存储目录对话框（对应原项目 XML Line 77-80）
+  void _showBookTreeUriDialog() {
+    final controller = TextEditingController(
+      text: AppConfig.instance.defaultBookTreeUri ?? '',
+    );
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('书籍存储目录'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: '输入目录路径',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              final value = controller.text.trim();
+              AppConfig.instance.defaultBookTreeUri =
+                  value.isEmpty ? null : value;
+              Navigator.pop(context);
+              setState(() {});
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示数字选择对话框（对应原项目 NumberPickerDialog）
+  void _showNumberPickerDialog({
+    required String title,
+    required int currentValue,
+    required int minValue,
+    required int maxValue,
+    required ValueChanged<int> onSave,
+  }) {
+    int selectedValue = currentValue;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.remove),
+                      onPressed: () {
+                        if (selectedValue > minValue) {
+                          setDialogState(() => selectedValue--);
+                        }
+                      },
+                    ),
+                    Container(
+                      width: 80,
+                      alignment: Alignment.center,
+                      child: Text(
+                        '$selectedValue',
+                        style: const TextStyle(fontSize: 24),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.add),
+                      onPressed: () {
+                        if (selectedValue < maxValue) {
+                          setDialogState(() => selectedValue++);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              onSave(selectedValue);
+              Navigator.pop(context);
+            },
+            child: const Text('确定'),
           ),
         ],
       ),

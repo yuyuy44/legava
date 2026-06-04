@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_selector/file_selector.dart';
@@ -32,58 +33,52 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   List<RssSource> _sources = [];
   Set<int> _selectedIndices = {}; // 选中的索引集合
   bool _isSelectionMode = false; // 是否在选择模式
+  StreamSubscription<List<RssSource>>? _sourcesSubscription;
+  String _currentSearchKey = '';
 
   @override
   void initState() {
     super.initState();
-    _loadSources();
+    _listenSourcesStream();
   }
 
   @override
   void dispose() {
+    _sourcesSubscription?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  /// 加载源列表（对应原项目 Line 301-340）
-  Future<void> _loadSources({String? searchKey}) async {
-    try {
-      List<RssSource> sources;
+  /// 监听源列表数据变化，使用 Stream 替代 .first
+  void _listenSourcesStream({String? searchKey}) {
+    _sourcesSubscription?.cancel();
+    _currentSearchKey = searchKey ?? _currentSearchKey;
 
-      if (searchKey == null || searchKey.isEmpty) {
-        // 加载所有源
-        sources = await appDb.rssSourceDao.all;
-      } else if (searchKey == 'enabled') {
-        // 加载启用的源
-        sources = await appDb.rssSourceDao.flowEnabled().first;
-      } else if (searchKey == 'disabled') {
-        // 加载禁用的源
-        sources = await appDb.rssSourceDao.flowDisabled().first;
-      } else if (searchKey == 'need_login') {
-        // 加载需要登录的源
-        sources = await appDb.rssSourceDao.flowLogin().first;
-      } else if (searchKey == 'no_group') {
-        // 加载无分组的源
-        sources = await appDb.rssSourceDao.flowNoGroup().first;
-      } else if (searchKey.startsWith('group:')) {
-        // 按分组搜索
-        final group = searchKey.substring(6);
-        sources = await appDb.rssSourceDao.flowGroupSearch(group).first;
-      } else {
-        // 普通搜索
-        sources = await appDb.rssSourceDao.flowSearch(searchKey).first;
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _sources = sources;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('加载失败: $e')));
+    Stream<List<RssSource>> stream;
+    if (_currentSearchKey.isEmpty) {
+      stream = appDb.rssSourceDao.flowAll();
+    } else if (_currentSearchKey == 'enabled') {
+      stream = appDb.rssSourceDao.flowEnabled();
+    } else if (_currentSearchKey == 'disabled') {
+      stream = appDb.rssSourceDao.flowDisabled();
+    } else if (_currentSearchKey == 'need_login') {
+      stream = appDb.rssSourceDao.flowLogin();
+    } else if (_currentSearchKey == 'no_group') {
+      stream = appDb.rssSourceDao.flowNoGroup();
+    } else if (_currentSearchKey.startsWith('group:')) {
+      final group = _currentSearchKey.substring(6);
+      stream = appDb.rssSourceDao.flowGroupSearch(group);
+    } else {
+      stream = appDb.rssSourceDao.flowSearch(_currentSearchKey);
     }
+
+    _sourcesSubscription = stream.listen((sources) {
+      if (mounted) {
+        setState(() {
+          _sources = sources;
+        });
+      }
+    });
   }
 
   @override
@@ -134,13 +129,13 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
                         icon: const Icon(Icons.clear),
                         onPressed: () {
                           _searchController.clear();
-                          _loadSources();
+                          _listenSourcesStream();
                         },
                       )
                     : null,
               ),
               onChanged: (value) {
-                _loadSources(searchKey: value.isEmpty ? null : value);
+                _listenSourcesStream(searchKey: value.isEmpty ? null : value);
               },
             ),
           ),
@@ -313,25 +308,25 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       case 'enabled_group':
         // 显示已启用（对应原项目 Line 130-132）
         _searchController.text = 'enabled';
-        _loadSources(searchKey: 'enabled');
+        _listenSourcesStream(searchKey: 'enabled');
         break;
 
       case 'disabled_group':
         // 显示已禁用（对应原项目 Line 134-136）
         _searchController.text = 'disabled';
-        _loadSources(searchKey: 'disabled');
+        _listenSourcesStream(searchKey: 'disabled');
         break;
 
       case 'group_login':
         // 显示需要登录（对应原项目 Line 138-140）
         _searchController.text = 'need_login';
-        _loadSources(searchKey: 'need_login');
+        _listenSourcesStream(searchKey: 'need_login');
         break;
 
       case 'group_null':
         // 显示无分组（对应原项目 Line 142-144）
         _searchController.text = 'no_group';
-        _loadSources(searchKey: 'no_group');
+        _listenSourcesStream(searchKey: 'no_group');
         break;
 
       case 'help':
@@ -408,7 +403,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         await ref
             .read(rssSourceViewModelProvider.notifier)
             .enableSelection(selectedSources);
-        _loadSources();
+        _listenSourcesStream();
         break;
 
       case 'disable':
@@ -416,7 +411,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         await ref
             .read(rssSourceViewModelProvider.notifier)
             .disableSelection(selectedSources);
-        _loadSources();
+        _listenSourcesStream();
         break;
 
       case 'add_group':
@@ -451,7 +446,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
                         .read(rssSourceViewModelProvider.notifier)
                         .selectionAddToGroups(selectedSources, group);
                     if (!mounted) return;
-                    _loadSources();
+                    _listenSourcesStream();
                     messenger.showSnackBar(
                       const SnackBar(content: Text('已添加到分组')),
                     );
@@ -496,7 +491,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
                         .read(rssSourceViewModelProvider.notifier)
                         .selectionRemoveFromGroups(selectedSources, group);
                     if (!mounted) return;
-                    _loadSources();
+                    _listenSourcesStream();
                     messenger.showSnackBar(
                       const SnackBar(content: Text('已从分组移除')),
                     );
@@ -514,7 +509,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         await ref
             .read(rssSourceViewModelProvider.notifier)
             .topSource(selectedSources);
-        _loadSources();
+        _listenSourcesStream();
         break;
 
       case 'bottom':
@@ -522,7 +517,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         await ref
             .read(rssSourceViewModelProvider.notifier)
             .bottomSource(selectedSources);
-        _loadSources();
+        _listenSourcesStream();
         break;
 
       case 'export':
@@ -604,7 +599,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       _selectedIndices.clear();
       _isSelectionMode = false;
     });
-    _loadSources();
+    _listenSourcesStream();
   }
 
   /// 显示删除确认对话框
@@ -654,14 +649,14 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   /// 删除源
   Future<void> _deleteSource(RssSource source) async {
     await ref.read(rssSourceViewModelProvider.notifier).del([source]);
-    _loadSources();
+    _listenSourcesStream();
   }
 
   /// 切换启用状态
   Future<void> _toggleEnabled(RssSource source, bool enabled) async {
     source.enabled = enabled;
     await appDb.rssSourceDao.updateRssSource(rssSource: source);
-    _loadSources();
+    _listenSourcesStream();
   }
 
   /// 跳转到编辑页面（对应原项目 Line 392-396）
@@ -674,7 +669,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
     if (result == true && mounted) {
       // 刷新列表
-      _loadSources();
+      _listenSourcesStream();
     }
   }
 
@@ -829,7 +824,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       if (!mounted) return;
 
       // 刷新列表
-      _loadSources();
+      _listenSourcesStream();
 
       ScaffoldMessenger.of(
         context,

@@ -1,6 +1,7 @@
 /// RSS 收藏夹主页面 - 对应原项目的 RssFavoritesActivity.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/app_database.dart';
@@ -19,24 +20,26 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
     with SingleTickerProviderStateMixin {
   List<String> _groups = [];
   late TabController _tabController;
+  StreamSubscription<List<String>>? _groupsSubscription;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 0, vsync: this);
-    _loadGroups();
+    _listenGroupsStream();
   }
 
   @override
   void dispose() {
+    _groupsSubscription?.cancel();
     _tabController.dispose();
     super.dispose();
   }
 
-  /// 加载分组列表
-  Future<void> _loadGroups() async {
-    try {
-      final groups = await appDb.rssStarDao.flowGroups().first;
+  /// 监听分组数据变化，使用 Stream 替代 .first
+  void _listenGroupsStream() {
+    _groupsSubscription?.cancel();
+    _groupsSubscription = appDb.rssStarDao.flowGroups().listen((groups) {
       if (mounted) {
         setState(() {
           _groups = groups;
@@ -45,9 +48,7 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
           _tabController.addListener(_onTabChanged);
         });
       }
-    } catch (e) {
-      debugPrint('加载分组失败: $e');
-    }
+    });
   }
 
   /// 标签页切换监听
@@ -80,7 +81,7 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
 
     if (confirmed == true && mounted) {
       await appDb.rssStarDao.deleteByGroup(_groups[_tabController.index]);
-      await _loadGroups();
+      // Stream 监听会自动更新 UI
     }
   }
 
@@ -106,7 +107,7 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
 
     if (confirmed == true && mounted) {
       await appDb.rssStarDao.deleteAll();
-      await _loadGroups();
+      // Stream 监听会自动更新 UI
     }
   }
 

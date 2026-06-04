@@ -1,8 +1,10 @@
 /// 分组管理对话框 - 对应原项目的 GroupManageDialog.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/ui/rss/source/manage/rss_source_view_model.dart';
 
 /// 分组管理对话框
@@ -15,23 +17,30 @@ class GroupManageDialog extends ConsumerStatefulWidget {
 
 class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
   List<String> _groups = [];
+  StreamSubscription<List<String>>? _groupsSubscription;
 
   @override
   void initState() {
     super.initState();
-    _loadGroups();
+    _listenGroupsStream();
   }
 
-  /// 加载分组列表（对应原项目 Line 64-70）
-  Future<void> _loadGroups() async {
-    final groups = await ref
-        .read(rssSourceViewModelProvider.notifier)
-        .getGroups();
-    if (mounted) {
-      setState(() {
-        _groups = groups;
-      });
-    }
+  @override
+  void dispose() {
+    _groupsSubscription?.cancel();
+    super.dispose();
+  }
+
+  /// 监听分组数据变化，使用 Stream 替代 .first
+  void _listenGroupsStream() {
+    _groupsSubscription?.cancel();
+    _groupsSubscription = appDb.rssSourceDao.flowGroups().listen((groups) {
+      if (mounted) {
+        setState(() {
+          _groups = groups;
+        });
+      }
+    });
   }
 
   /// 添加分组（对应原项目 Line 80-95）
@@ -63,7 +72,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
                     .addGroup(groupName);
                 if (mounted) {
                   navigator.pop();
-                  _loadGroups(); // 重新加载分组列表
+                  // Stream 监听会自动更新 UI
                 }
               }
             },
@@ -103,7 +112,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
                     .upGroup(oldGroupName, newGroupName);
                 if (mounted) {
                   navigator.pop();
-                  _loadGroups(); // 重新加载分组列表
+                  // Stream 监听会自动更新 UI
                 }
               }
             },
@@ -135,7 +144,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
                   .delGroup(groupName);
               if (mounted) {
                 navigator.pop();
-                _loadGroups(); // 重新加载分组列表
+                // Stream 监听会自动更新 UI
               }
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),

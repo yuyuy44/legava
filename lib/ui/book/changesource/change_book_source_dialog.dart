@@ -3,7 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
 import 'package:legado_flutter/data/app_database.dart'; // appDb
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/helpers/config/source_config.dart'; // SourceConfig
 import 'package:legado_flutter/models/web_book/web_book.dart';
+import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
+import 'change_source_adapter.dart';
 import '../info/book_info_view_model.dart';
 
 /// 换源对话框 - 对应原 Android 项目的 ChangeBookSourceDialog
@@ -22,11 +26,21 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
   bool _isLoading = false;
   String? _error;
   bool _checkAuthor = true; // 是否检查作者
+  bool _loadInfo = false; // 是否加载详情
+  bool _loadToc = false; // 是否加载目录
+  bool _loadWordCount = true; // 是否加载字数
+  // 搜索完成回调（对应原项目 searchFinishCallback）
+  Function(bool isEmpty)? _searchFinishCallback;
 
   @override
   void initState() {
     super.initState();
     _searchController.text = widget.currentBook.name;
+    // 从配置加载选项（对应原项目 initMenu Line 130-142）
+    _checkAuthor = AppConfig().changeSourceCheckAuthor;
+    _loadInfo = AppConfig().changeSourceLoadInfo;
+    _loadToc = AppConfig().changeSourceLoadToc;
+    _loadWordCount = AppConfig().changeSourceLoadWordCount;
     // 自动开始搜索
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _startSearch();
@@ -93,6 +107,9 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
           _searchResults = results;
           _isLoading = false;
         });
+
+        // 搜索完成回调（对应原项目 searchFinishCallback Line 86-99）
+        _searchFinishCallback?.call(results.isEmpty);
       }
     } catch (e) {
       if (mounted) {
@@ -197,7 +214,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
         height: MediaQuery.of(context).size.height * 0.8,
         child: Column(
           children: [
-            // 标题栏
+            // 标题栏（对应原项目 toolBar）
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -222,6 +239,58 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                         ),
                       ],
                     ),
+                  ),
+                  // 开始/停止搜索按钮（对应原项目 menu_start_stop）
+                  IconButton(
+                    icon: Icon(_isLoading ? Icons.stop : Icons.refresh),
+                    onPressed: _isLoading ? null : _startSearch,
+                  ),
+                  // 菜单按钮（对应原项目 toolBar menu）
+                  PopupMenuButton<String>(
+                    onSelected: (value) => _handleMenuAction(value),
+                    itemBuilder: (context) => [
+                      // 检查作者（对应原项目 menu_check_author）
+                      CheckedPopupMenuItem(
+                        value: 'check_author',
+                        checked: _checkAuthor,
+                        child: const Text('检查作者'),
+                      ),
+                      // 加载字数（对应原项目 menu_load_word_count）
+                      CheckedPopupMenuItem(
+                        value: 'load_word_count',
+                        checked: _loadWordCount,
+                        child: const Text('加载字数'),
+                      ),
+                      // 加载详情（对应原项目 menu_load_info）
+                      CheckedPopupMenuItem(
+                        value: 'load_info',
+                        checked: _loadInfo,
+                        child: const Text('加载详情'),
+                      ),
+                      // 加载目录（对应原项目 menu_load_toc）
+                      CheckedPopupMenuItem(
+                        value: 'load_toc',
+                        checked: _loadToc,
+                        child: const Text('加载目录'),
+                      ),
+                      const PopupMenuDivider(),
+                      // 书源管理（对应原项目 menu_source_manage）
+                      const PopupMenuItem(
+                        value: 'source_manage',
+                        child: Text('书源管理'),
+                      ),
+                      // 刷新列表（对应原项目 menu_refresh_list）
+                      const PopupMenuItem(
+                        value: 'refresh_list',
+                        child: Text('刷新列表'),
+                      ),
+                      const PopupMenuDivider(),
+                      // 关闭（对应原项目 menu_close）
+                      const PopupMenuItem(
+                        value: 'close',
+                        child: Text('关闭'),
+                      ),
+                    ],
                   ),
                   IconButton(
                     icon: const Icon(Icons.close),
@@ -266,23 +335,19 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
               ),
             ),
 
-            // 选项
+            // 选项和结果统计
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  Checkbox(
-                    value: _checkAuthor,
-                    onChanged: (value) {
-                      setState(() {
-                        _checkAuthor = value ?? true;
-                      });
-                      _startSearch();
-                    },
-                  ),
-                  const Text('检查作者'),
-                  const Spacer(),
                   Text('找到 ${_searchResults.length} 个结果'),
+                  const Spacer(),
+                  if (_isLoading)
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
                 ],
               ),
             ),
@@ -291,7 +356,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
 
             // 搜索结果列表
             Expanded(
-              child: _isLoading
+              child: _isLoading && _searchResults.isEmpty
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
                   ? Center(
@@ -319,35 +384,39 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                       itemCount: _searchResults.length,
                       itemBuilder: (context, index) {
                         final searchBook = _searchResults[index];
-                        return ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: Theme.of(
-                              context,
-                            ).colorScheme.primaryContainer,
-                            child: Text(
-                              '${index + 1}',
-                              style: TextStyle(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onPrimaryContainer,
-                              ),
-                            ),
-                          ),
-                          title: Text(searchBook.name),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('作者: ${searchBook.author}'),
-                              Text('书源: ${searchBook.originName}'),
-                              if (searchBook.latestChapterTitle != null)
-                                Text('最新: ${searchBook.latestChapterTitle}'),
-                            ],
-                          ),
-                          trailing: const Icon(
-                            Icons.arrow_forward_ios,
-                            size: 16,
-                          ),
+                        final isChecked = searchBook.origin == widget.currentBook.origin;
+                        final bookScore = SourceConfig.getBookScore(
+                          searchBook.origin,
+                          searchBook.name,
+                          searchBook.author,
+                        );
+
+                        return ChangeSourceAdapter(
+                          searchBook: searchBook,
+                          isChecked: isChecked,
+                          bookScore: bookScore,
                           onTap: () => _selectSource(searchBook),
+                          onLongPress: () => _showLongPressMenu(searchBook),
+                          onViewSource: () {
+                            Navigator.pop(context);
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => BookSourceEditActivity(
+                                  bookSourceUrl: searchBook.origin,
+                                ),
+                              ),
+                            );
+                          },
+                          onEditSource: () {
+                            Navigator.pop(context);
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => BookSourceEditActivity(
+                                  bookSourceUrl: searchBook.origin,
+                                ),
+                              ),
+                            );
+                          },
                         );
                       },
                     ),
@@ -356,5 +425,145 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
         ),
       ),
     );
+  }
+
+  /// 处理菜单操作（对应原项目 onMenuItemClick）
+  void _handleMenuAction(String action) {
+    switch (action) {
+      case 'check_author':
+        setState(() {
+          _checkAuthor = !_checkAuthor;
+        });
+        AppConfig().changeSourceCheckAuthor = _checkAuthor;
+        _startSearch();
+        break;
+      case 'load_word_count':
+        setState(() {
+          _loadWordCount = !_loadWordCount;
+        });
+        AppConfig().changeSourceLoadWordCount = _loadWordCount;
+        break;
+      case 'load_info':
+        setState(() {
+          _loadInfo = !_loadInfo;
+        });
+        AppConfig().changeSourceLoadInfo = _loadInfo;
+        break;
+      case 'load_toc':
+        setState(() {
+          _loadToc = !_loadToc;
+        });
+        AppConfig().changeSourceLoadToc = _loadToc;
+        break;
+      case 'source_manage':
+        Navigator.of(context).pushNamed('/book/source/manage');
+        break;
+      case 'refresh_list':
+        _startSearch();
+        break;
+      case 'close':
+        Navigator.pop(context);
+        break;
+    }
+  }
+
+  /// 长按菜单（对应原项目 ChangeBookSourceAdapter 长按菜单，包含置顶/置底/评分）
+  void _showLongPressMenu(SearchBook searchBook) {
+    final bookScore = SourceConfig.getBookScore(
+      searchBook.origin,
+      searchBook.name,
+      searchBook.author,
+    );
+
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 置顶（对应原项目 topSource）
+            ListTile(
+              leading: const Icon(Icons.arrow_upward),
+              title: const Text('置顶'),
+              onTap: () {
+                Navigator.pop(context);
+                _topSource(searchBook);
+              },
+            ),
+            // 置底（对应原项目 bottomSource）
+            ListTile(
+              leading: const Icon(Icons.arrow_downward),
+              title: const Text('置底'),
+              onTap: () {
+                Navigator.pop(context);
+                _bottomSource(searchBook);
+              },
+            ),
+            const Divider(),
+            // 好评（对应原项目 setBookScore 1）
+            ListTile(
+              leading: Icon(
+                Icons.thumb_up,
+                color: bookScore > 0 ? Colors.red : null,
+              ),
+              title: const Text('好评'),
+              onTap: () {
+                Navigator.pop(context);
+                _setBookScore(searchBook, 1);
+              },
+            ),
+            // 差评（对应原项目 setBookScore -1）
+            ListTile(
+              leading: Icon(
+                Icons.thumb_down,
+                color: bookScore < 0 ? Colors.blue : null,
+              ),
+              title: const Text('差评'),
+              onTap: () {
+                Navigator.pop(context);
+                _setBookScore(searchBook, -1);
+              },
+            ),
+            // 取消评分（对应原项目 setBookScore 0）
+            if (bookScore != 0)
+              ListTile(
+                leading: const Icon(Icons.remove_circle_outline),
+                title: const Text('取消评分'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _setBookScore(searchBook, 0);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 置顶书源（对应原项目 ChangeBookSourceViewModel.topSource）
+  void _topSource(SearchBook searchBook) {
+    setState(() {
+      _searchResults.remove(searchBook);
+      _searchResults.insert(0, searchBook);
+    });
+  }
+
+  /// 置底书源（对应原项目 ChangeBookSourceViewModel.bottomSource）
+  void _bottomSource(SearchBook searchBook) {
+    setState(() {
+      _searchResults.remove(searchBook);
+      _searchResults.add(searchBook);
+    });
+  }
+
+  /// 设置书源评分（对应原项目 ChangeBookSourceViewModel.setBookScore）
+  void _setBookScore(SearchBook searchBook, int score) {
+    SourceConfig.setBookScore(
+      searchBook.origin,
+      searchBook.name,
+      searchBook.author,
+      score,
+    );
+    setState(() {});
   }
 }

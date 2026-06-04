@@ -3,7 +3,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/ui/rss/read/visible_web_view.dart';
 import 'package:legado_flutter/ui/rss/read/read_rss_view_model.dart';
@@ -101,19 +103,41 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       appBar: AppBar(
         title: Text(widget.title ?? 'RSS 阅读'),
         actions: [
-          // 收藏按钮
+          // 收藏按钮（对应原项目 Line 163-180）
           IconButton(
             icon: Icon(
               state.isStarred ? Icons.star : Icons.star_border,
               color: state.isStarred ? Colors.amber : null,
             ),
-            onPressed: () => notifier.favorite(),
-            tooltip: state.isStarred ? '取消收藏' : '收藏',
+            onPressed: () {
+              // 收藏时弹出 RssFavoritesDialog（对应原项目 Line 189-199）
+              if (state.isStarred) {
+                // 已收藏，弹出配置对话框
+                _showFavoriteDialog();
+              } else {
+                // 未收藏，先添加收藏再弹出配置对话框
+                notifier.addFavorite();
+                _showFavoriteDialog();
+              }
+            },
+            tooltip: state.isStarred ? '收藏配置' : '收藏',
           ),
           // 更多菜单
           PopupMenuButton<String>(
             itemBuilder: (context) => [
               const PopupMenuItem(value: 'refresh', child: Text('刷新')),
+              // 浏览器打开（对应原项目 Line 164-167）
+              const PopupMenuItem(
+                value: 'open_in_browser',
+                child: Text('浏览器打开'),
+              ),
+              // 登录（对应原项目 Line 178-180）
+              if (getSource()?.loginUrl != null &&
+                  getSource()!.loginUrl!.isNotEmpty)
+                const PopupMenuItem(
+                  value: 'login',
+                  child: Text('登录'),
+                ),
               const PopupMenuItem(
                 value: 'favorite_config',
                 child: Text('收藏配置'),
@@ -138,6 +162,37 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
               switch (value) {
                 case 'refresh':
                   notifier.refresh();
+                  break;
+                case 'open_in_browser':
+                  // 浏览器打开（对应原项目 Line 164-167）
+                  final url = notifier.rssArticle?.link ?? state.url;
+                  final messenger = ScaffoldMessenger.of(context);
+                  if (url != null && url.isNotEmpty) {
+                    final uri = Uri.tryParse(url);
+                    if (uri != null && await canLaunchUrl(uri)) {
+                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                    } else {
+                      if (!mounted) return;
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('无法打开链接')),
+                      );
+                    }
+                  } else {
+                    if (!mounted) return;
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('URL 为空')),
+                    );
+                  }
+                  break;
+                case 'login':
+                  // 登录（对应原项目 Line 178-180）
+                  final loginUrl = getSource()?.loginUrl;
+                  if (loginUrl != null && loginUrl.isNotEmpty) {
+                    final uri = Uri.tryParse(loginUrl);
+                    if (uri != null) {
+                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                    }
+                  }
                   break;
                 case 'favorite_config':
                   _showFavoriteDialog();
@@ -184,16 +239,10 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       ),
       body: Stack(
         children: [
-          // 内容区域
+          // 内容区域（对应原项目 Line 368-392）
           if (state.content != null)
-            // HTML 内容
-            SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: SelectableText(
-                state.content!,
-                style: const TextStyle(fontSize: 16),
-              ),
-            )
+            // HTML 内容使用 WebView 渲染（对应原项目使用 WebView 加载 HTML）
+            _buildContentWebView(state, notifier)
           else if (state.url != null)
             // WebView
             VisibleWebView(
@@ -205,11 +254,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           else
             // 加载中
             const Center(child: CircularProgressIndicator()),
-
-          // 自定义视频播放器覆盖层（对应原项目 Line 368-392）
-          // 说明：Flutter 的 webview_flutter 已内置支持全屏视频播放
-          // 原项目的 CustomWebChromeClient 在 Flutter 中由 webview_flutter 自动处理
-          // 如需自定义控制，可在 VisibleWebView 中添加全屏监听
         ],
       ),
       floatingActionButton: _isFullScreen
@@ -222,6 +266,46 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
               child: const Icon(Icons.fullscreen_exit),
             )
           : null,
+    );
+  }
+
+  /// 构建 HTML 内容 WebView（对应原项目使用 WebView 加载 HTML 内容）
+  Widget _buildContentWebView(ReadRssState state, ReadRssViewModel notifier) {
+    final source = notifier.rssSource;
+    final content = state.content ?? '';
+    final styledContent = notifier.clHtml(content);
+
+    // 判断是否使用 baseUrl 加载（对应原项目 loadWithBaseUrl）
+    final loadWithBaseUrl = source?.loadWithBaseUrl ?? true;
+    final baseUrl = source?.sourceUrl ?? '';
+
+    return InAppWebView(
+      initialData: InAppWebViewInitialData(
+        data: styledContent,
+        baseUrl: loadWithBaseUrl && baseUrl.isNotEmpty ? WebUri(baseUrl) : null,
+      ),
+      initialSettings: InAppWebViewSettings(
+        javaScriptEnabled: source?.enableJs ?? true,
+        useShouldOverrideUrlLoading: true,
+        supportZoom: false,
+        useWideViewPort: false,
+      ),
+      shouldOverrideUrlLoading: (controller, navigationAction) async {
+        // 对应原项目 shouldOverrideUrlLoading 规则
+        final rule = source?.shouldOverrideUrlLoading;
+        if (rule != null && rule.isNotEmpty) {
+          // TODO: [shouldOverrideUrlLoading] 需实现 JS 规则判断
+        }
+        // 默认允许导航
+        return NavigationActionPolicy.ALLOW;
+      },
+      onLoadStop: (controller, url) async {
+        // 注入自定义 JS（对应原项目 injectJs）
+        final injectJs = source?.injectJs;
+        if (injectJs != null && injectJs.isNotEmpty) {
+          await controller.evaluateJavascript(source: injectJs);
+        }
+      },
     );
   }
 }

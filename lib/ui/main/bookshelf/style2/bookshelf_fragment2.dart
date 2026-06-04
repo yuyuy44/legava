@@ -15,6 +15,7 @@ import 'dart:io'; // File
 import 'package:file_selector/file_selector.dart'; // XFile, getSaveLocation
 import 'package:legado_flutter/data/entities/book.dart'; // Book
 import 'package:legado_flutter/data/app_database.dart'; // appDb
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/ui/main/bookshelf/base_bookshelf_fragment.dart'; // BaseBookshelfFragmentMixin, BookItem
 import 'package:legado_flutter/ui/main/main_view_model.dart'; // MainViewModel
 import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart'; // bookshelfProvider
@@ -338,7 +339,9 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       body: books_frag.BooksFragment(
         key: _booksFragmentKey,
         books: widget.books,
-        style: widget.style,
+        style: AppConfig.instance.bookshelfLayout == 1
+            ? books_frag.BookshelfStyle.list
+            : books_frag.BookshelfStyle.grid,
         callback: widget.callback,
       ),
     );

@@ -1,13 +1,12 @@
 /// 书源排序方式 - 对应原 Android 项目的 BookSourceSort.kt
+///
+/// 原项目定义: enum class BookSourceSort { Default, Name, Url, Weight, Update, Enable, Respond }
 enum BookSourceSort {
-  name, // 按名称排序
-  url, // 按URL排序
-  updateTime, // 按更新时间排序
-  lastUseTime, // 按最后使用时间排序
-}
-
-/// 排序方向
-enum SortOrder {
-  ascending, // 升序
-  descending, // 降序
+  defaultSort, // 手动排序（Default）- 按 customOrder
+  name, // 按名称排序（Name）
+  url, // 按URL排序（Url）
+  weight, // 按权重排序（Weight）
+  update, // 按更新时间排序（Update）
+  enable, // 按启用状态排序（Enable）
+  respond, // 按响应时间排序（Respond）
 }

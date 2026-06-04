@@ -10,6 +10,8 @@ import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/models/web_book/search_model.dart'; // SearchModelNotifier, searchModelProvider
 import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
 import 'package:legado_flutter/ui/book/changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
+import 'search_scope.dart'; // SearchScope
+import 'search_scope_dialog.dart'; // SearchScopeDialog
 
 /// 书籍搜索界面 - 对应原 Android 项目的 SearchActivity
 class SearchScreen extends ConsumerStatefulWidget {
@@ -30,14 +32,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   List<String> _searchHistory = [];
   bool _isSearching = false;
   bool _showHistory = true;
+  late SearchScope _searchScope; // 搜索范围（对应原项目 SearchScope）
+  // 按书名+作者分组统计源数量（对应原项目 SearchAdapter 中的源数量显示）
+  Map<String, int> _sourceCountMap = {};
 
   @override
   void initState() {
     super.initState();
-    // 处理传入的搜索范围（对应原项目 receiptIntent Line 329-331）
+    // 初始化搜索范围（对应原项目 SearchActivity.receiptIntent Line 329-331）
+    _searchScope = SearchScope(AppConfig().searchScope);
     if (widget.searchScope != null && widget.searchScope!.isNotEmpty) {
-      // 更新 AppConfig 中的 searchScope
-      AppConfig().searchScope = widget.searchScope!;
+      _searchScope.update(widget.searchScope!, postValue: false);
     }
     _loadSearchHistory();
   }
@@ -64,14 +69,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       _isSearching = true;
       _showHistory = false;
       _searchResults = []; // 清空之前的结果
+      _sourceCountMap = {}; // 清空源数量统计
     });
 
     // 提前捕获 ScaffoldMessenger（避免 async gap 问题）
     final messenger = ScaffoldMessenger.of(context);
 
     try {
-      // 1. 获取所有启用的书源部分信息（对应原项目 SearchScope.getBookSourceParts Line 104-138）
-      final sources = await appDb.bookSourceDao.allEnabledPart;
+      // 1. 获取搜索范围对应的书源列表（对应原项目 SearchScope.getBookSourceParts）
+      final sources = await _searchScope.getBookSourceParts();
 
       if (sources.isEmpty) {
         if (!context.mounted) return;
@@ -88,8 +94,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       // 3. 设置搜索成功回调（对应原项目 SearchModel.CallBack.onSearchSuccess）
       searchModel.onSearchSuccess = (results) {
         if (!context.mounted) return;
+        // 统计每个书名+作者的源数量（对应原项目 SearchAdapter 中的源数量显示）
+        final countMap = <String, int>{};
+        for (final book in results) {
+          final key = '${book.name}-${book.author}';
+          countMap[key] = (countMap[key] ?? 0) + 1;
+        }
         setState(() {
           _searchResults = results;
+          _sourceCountMap = countMap;
         });
       };
 
@@ -98,7 +111,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         keyword,
         sources,
         page: 1,
-        precision: AppConfig.instance.precisionSearch, // 精确搜索模式
+        precision: AppConfig().precisionSearch, // 精确搜索模式
       );
 
       if (!context.mounted) return;
@@ -108,7 +121,36 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         _isSearching = false;
       });
 
-      // 6. 保存搜索历史
+      // 6. 搜索结束空结果提示（对应原项目 searchFinishLiveData.observe Line 437-457）
+      if (_searchResults.isEmpty && !_searchScope.isAll()) {
+        final precisionSearch = AppConfig().precisionSearch;
+        final displayScope = _searchScope.displayNames.join(', ');
+        if (precisionSearch) {
+          _showEmptyResultDialog(
+            '$displayScope 分组搜索结果为空，是否关闭精准搜索？',
+            onConfirm: () {
+              AppConfig().precisionSearch = false;
+              setState(() {
+                _isSearching = true;
+              });
+              _performSearch(keyword);
+            },
+          );
+        } else {
+          _showEmptyResultDialog(
+            '$displayScope 分组搜索结果为空，是否切换到全部分组？',
+            onConfirm: () {
+              _searchScope.update('');
+              setState(() {
+                _isSearching = true;
+              });
+              _performSearch(keyword);
+            },
+          );
+        }
+      }
+
+      // 7. 保存搜索历史
       _saveSearchHistory(keyword);
     } catch (e) {
       debugPrint('搜索失败: $e');
@@ -118,6 +160,30 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       });
       messenger.showSnackBar(SnackBar(content: Text('搜索失败: $e')));
     }
+  }
+
+  /// 搜索结束空结果提示对话框（对应原项目 searchFinishLiveData.observe Line 437-457）
+  void _showEmptyResultDialog(String message, {required VoidCallback onConfirm}) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('搜索结果为空'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('否'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              onConfirm();
+            },
+            child: const Text('是'),
+          ),
+        ],
+      ),
+    );
   }
 
   /// 搜索书架（对应原项目 upHistory Line 374-390）
@@ -267,6 +333,32 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               _performSearch(_searchController.text);
             },
           ),
+          // 菜单（对应原项目 book_search.xml 菜单项）
+          PopupMenuButton<String>(
+            onSelected: (value) => _handleMenuAction(value),
+            itemBuilder: (context) => [
+              // 精确搜索开关（对应原项目 menu_precision_search）
+              CheckedPopupMenuItem(
+                value: 'precision_search',
+                checked: AppConfig().precisionSearch,
+                child: const Text('精确搜索'),
+              ),
+              // 书源管理（对应原项目 menu_source_manage）
+              const PopupMenuItem(
+                value: 'source_manage',
+                child: Text('书源管理'),
+              ),
+              // 搜索范围（对应原项目 menu_search_scope）
+              PopupMenuItem(
+                value: 'search_scope',
+                child: Text(
+                  _searchScope.isAll()
+                      ? '搜索范围: 全部书源'
+                      : '搜索范围: ${_searchScope.displayNames.join(', ')}',
+                ),
+              ),
+            ],
+          ),
         ],
       ),
       body: Column(
@@ -291,6 +383,38 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               child: const Icon(Icons.stop),
             )
           : null,
+    );
+  }
+
+  /// 处理菜单操作（对应原项目 SearchActivity.onOptionsItemSelected）
+  void _handleMenuAction(String action) {
+    switch (action) {
+      case 'precision_search':
+        AppConfig().precisionSearch = !AppConfig().precisionSearch;
+        setState(() {});
+        break;
+      case 'source_manage':
+        // TODO: 书源管理页面跳转
+        Navigator.of(context).pushNamed('/book/source/manage');
+        break;
+      case 'search_scope':
+        _showSearchScopeDialog();
+        break;
+    }
+  }
+
+  /// 显示搜索范围对话框（对应原项目 alertSearchScope）
+  void _showSearchScopeDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => SearchScopeDialog(
+        currentScope: _searchScope,
+        onConfirm: (scope) {
+          setState(() {
+            _searchScope = scope;
+          });
+        },
+      ),
     );
   }
 
@@ -484,7 +608,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        // 书源数量徽章
+                        // 书源数量徽章（对应原项目 SearchAdapter 中的源数量显示）
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 6,
@@ -497,7 +621,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            '1个书源',
+                            '${_sourceCountMap['${book.name}-${book.author}'] ?? 1}个书源',
                             style: TextStyle(
                               fontSize: 10,
                               color: Theme.of(

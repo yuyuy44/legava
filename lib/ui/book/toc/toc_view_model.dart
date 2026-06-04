@@ -162,6 +162,30 @@ class TocNotifier extends StateNotifier<TocState> {
     state = state.copyWith(chapterList: reversedList);
   }
 
+  /// 更新书籍和目录规则（对应原项目 TocActivity.upBookAndToc Line 180-192）
+  Future<void> upBookAndToc(Book book) async {
+    state = state.copyWith(isLoading: true, error: null);
+
+    try {
+      // 更新书籍信息
+      await _bookDao.updateBook(book: book);
+
+      // 刷新目录
+      await refreshToc();
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: '更新目录失败: $e');
+      AppLog().put('Toc: 更新目录异常', error: e, toast: true);
+    }
+  }
+
+  /// 刷新章节列表显示（对应原项目 chapterListCallBack?.upChapterList）
+  /// 用于切换"使用替换规则"或"加载字数"后刷新显示
+  void refreshChapterDisplay() {
+    // 触发 UI 重建（对应原项目 chapterListCallBack?.clearDisplayTitle() + upChapterList()）
+    final currentList = List<BookChapter>.from(state.chapterList);
+    state = state.copyWith(chapterList: currentList);
+  }
+
   /// 搜索章节
   Future<void> searchChapters(String? key) async {
     final book = state.book;

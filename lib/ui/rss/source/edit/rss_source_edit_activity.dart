@@ -28,8 +28,12 @@ class RssSourceEditActivity extends ConsumerStatefulWidget {
       _RssSourceEditActivityState();
 }
 
-class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity> {
+class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
+    with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
+  late TabController _tabController;
+
+  // 基础字段
   late TextEditingController _sourceNameController;
   late TextEditingController _sourceUrlController;
   late TextEditingController _sourceIconController;
@@ -38,10 +42,44 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity> {
   late TextEditingController _sortUrlController;
   late TextEditingController _loginUrlController;
   late TextEditingController _headerController;
+  late TextEditingController _loginUiController;
+  late TextEditingController _loginCheckJsController;
+  late TextEditingController _coverDecodeJsController;
+  late TextEditingController _variableCommentController;
+  late TextEditingController _concurrentRateController;
+  late TextEditingController _jsLibController;
+  late TextEditingController _enabledCookieJarController;
+  late TextEditingController _singleUrlController;
+
+  // 列表字段
+  late TextEditingController _ruleArticlesController;
+  late TextEditingController _ruleNextPageController;
+  late TextEditingController _ruleTitleController;
+  late TextEditingController _rulePubDateController;
+  late TextEditingController _ruleDescriptionController;
+  late TextEditingController _ruleImageController;
+  late TextEditingController _ruleLinkController;
+
+  // WebView 字段
+  late TextEditingController _enableJsController;
+  late TextEditingController _loadWithBaseUrlController;
+  late TextEditingController _ruleContentController;
+  late TextEditingController _styleController;
+  late TextEditingController _injectJsController;
+  late TextEditingController _contentWhitelistController;
+  late TextEditingController _contentBlacklistController;
+  late TextEditingController _shouldOverrideUrlLoadingController;
+
+  bool _enableJs = true;
+  bool _loadWithBaseUrl = true;
+  bool _singleUrl = false;
+  bool _enabledCookieJar = true;
+  int _articleStyle = 0;
 
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 3, vsync: this);
     _initControllers();
 
     // 加载现有源（对应原项目 Line 83-85）
@@ -53,6 +91,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity> {
   }
 
   void _initControllers() {
+    // 基础字段
     _sourceNameController = TextEditingController();
     _sourceUrlController = TextEditingController();
     _sourceIconController = TextEditingController();
@@ -61,10 +100,39 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity> {
     _sortUrlController = TextEditingController();
     _loginUrlController = TextEditingController();
     _headerController = TextEditingController();
+    _loginUiController = TextEditingController();
+    _loginCheckJsController = TextEditingController();
+    _coverDecodeJsController = TextEditingController();
+    _variableCommentController = TextEditingController();
+    _concurrentRateController = TextEditingController();
+    _jsLibController = TextEditingController();
+    _enabledCookieJarController = TextEditingController();
+    _singleUrlController = TextEditingController();
+
+    // 列表字段
+    _ruleArticlesController = TextEditingController();
+    _ruleNextPageController = TextEditingController();
+    _ruleTitleController = TextEditingController();
+    _rulePubDateController = TextEditingController();
+    _ruleDescriptionController = TextEditingController();
+    _ruleImageController = TextEditingController();
+    _ruleLinkController = TextEditingController();
+
+    // WebView 字段
+    _enableJsController = TextEditingController();
+    _loadWithBaseUrlController = TextEditingController();
+    _ruleContentController = TextEditingController();
+    _styleController = TextEditingController();
+    _injectJsController = TextEditingController();
+    _contentWhitelistController = TextEditingController();
+    _contentBlacklistController = TextEditingController();
+    _shouldOverrideUrlLoadingController = TextEditingController();
   }
 
   @override
   void dispose() {
+    _tabController.dispose();
+    // 基础字段
     _sourceNameController.dispose();
     _sourceUrlController.dispose();
     _sourceIconController.dispose();
@@ -73,6 +141,31 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity> {
     _sortUrlController.dispose();
     _loginUrlController.dispose();
     _headerController.dispose();
+    _loginUiController.dispose();
+    _loginCheckJsController.dispose();
+    _coverDecodeJsController.dispose();
+    _variableCommentController.dispose();
+    _concurrentRateController.dispose();
+    _jsLibController.dispose();
+    _enabledCookieJarController.dispose();
+    _singleUrlController.dispose();
+    // 列表字段
+    _ruleArticlesController.dispose();
+    _ruleNextPageController.dispose();
+    _ruleTitleController.dispose();
+    _rulePubDateController.dispose();
+    _ruleDescriptionController.dispose();
+    _ruleImageController.dispose();
+    _ruleLinkController.dispose();
+    // WebView 字段
+    _enableJsController.dispose();
+    _loadWithBaseUrlController.dispose();
+    _ruleContentController.dispose();
+    _styleController.dispose();
+    _injectJsController.dispose();
+    _contentWhitelistController.dispose();
+    _contentBlacklistController.dispose();
+    _shouldOverrideUrlLoadingController.dispose();
     super.dispose();
   }
 
@@ -80,6 +173,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity> {
   void _updateUI(RssSource? source) {
     if (source == null) return;
 
+    // 基础字段
     _sourceNameController.text = source.sourceName;
     _sourceUrlController.text = source.sourceUrl;
     _sourceIconController.text = source.sourceIcon;
@@ -88,6 +182,39 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity> {
     _sortUrlController.text = source.sortUrl ?? '';
     _loginUrlController.text = source.loginUrl ?? '';
     _headerController.text = source.header ?? '';
+    _loginUiController.text = source.loginUi ?? '';
+    _loginCheckJsController.text = source.loginCheckJs ?? '';
+    _coverDecodeJsController.text = source.coverDecodeJs ?? '';
+    _variableCommentController.text = source.variableComment ?? '';
+    _concurrentRateController.text = source.concurrentRate ?? '';
+    _jsLibController.text = source.jsLib ?? '';
+
+    // 列表字段
+    _ruleArticlesController.text = source.ruleArticles ?? '';
+    _ruleNextPageController.text = source.ruleNextPage ?? '';
+    _ruleTitleController.text = source.ruleTitle ?? '';
+    _rulePubDateController.text = source.rulePubDate ?? '';
+    _ruleDescriptionController.text = source.ruleDescription ?? '';
+    _ruleImageController.text = source.ruleImage ?? '';
+    _ruleLinkController.text = source.ruleLink ?? '';
+
+    // WebView 字段
+    _ruleContentController.text = source.ruleContent ?? '';
+    _styleController.text = source.style ?? '';
+    _injectJsController.text = source.injectJs ?? '';
+    _contentWhitelistController.text = source.contentWhitelist ?? '';
+    _contentBlacklistController.text = source.contentBlacklist ?? '';
+    _shouldOverrideUrlLoadingController.text =
+        source.shouldOverrideUrlLoading ?? '';
+
+    // 布尔值
+    setState(() {
+      _enableJs = source.enableJs;
+      _loadWithBaseUrl = source.loadWithBaseUrl;
+      _singleUrl = source.singleUrl;
+      _enabledCookieJar = source.enabledCookieJar;
+      _articleStyle = source.articleStyle;
+    });
   }
 
   /// 从 UI 获取 RssSource
@@ -110,6 +237,58 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity> {
           ? null
           : _loginUrlController.text,
       header: _headerController.text.isEmpty ? null : _headerController.text,
+      loginUi: _loginUiController.text.isEmpty ? null : _loginUiController.text,
+      loginCheckJs: _loginCheckJsController.text.isEmpty
+          ? null
+          : _loginCheckJsController.text,
+      coverDecodeJs: _coverDecodeJsController.text.isEmpty
+          ? null
+          : _coverDecodeJsController.text,
+      variableComment: _variableCommentController.text.isEmpty
+          ? null
+          : _variableCommentController.text,
+      concurrentRate: _concurrentRateController.text.isEmpty
+          ? null
+          : _concurrentRateController.text,
+      jsLib: _jsLibController.text.isEmpty ? null : _jsLibController.text,
+      enabledCookieJar: _enabledCookieJar,
+      singleUrl: _singleUrl,
+      articleStyle: _articleStyle,
+      ruleArticles: _ruleArticlesController.text.isEmpty
+          ? null
+          : _ruleArticlesController.text,
+      ruleNextPage: _ruleNextPageController.text.isEmpty
+          ? null
+          : _ruleNextPageController.text,
+      ruleTitle:
+          _ruleTitleController.text.isEmpty ? null : _ruleTitleController.text,
+      rulePubDate: _rulePubDateController.text.isEmpty
+          ? null
+          : _rulePubDateController.text,
+      ruleDescription: _ruleDescriptionController.text.isEmpty
+          ? null
+          : _ruleDescriptionController.text,
+      ruleImage:
+          _ruleImageController.text.isEmpty ? null : _ruleImageController.text,
+      ruleLink:
+          _ruleLinkController.text.isEmpty ? null : _ruleLinkController.text,
+      ruleContent: _ruleContentController.text.isEmpty
+          ? null
+          : _ruleContentController.text,
+      contentWhitelist: _contentWhitelistController.text.isEmpty
+          ? null
+          : _contentWhitelistController.text,
+      contentBlacklist: _contentBlacklistController.text.isEmpty
+          ? null
+          : _contentBlacklistController.text,
+      shouldOverrideUrlLoading: _shouldOverrideUrlLoadingController.text.isEmpty
+          ? null
+          : _shouldOverrideUrlLoadingController.text,
+      style: _styleController.text.isEmpty ? null : _styleController.text,
+      enableJs: _enableJs,
+      loadWithBaseUrl: _loadWithBaseUrl,
+      injectJs:
+          _injectJsController.text.isEmpty ? null : _injectJsController.text,
     );
   }
 
@@ -199,100 +378,418 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity> {
             ],
           ),
         ],
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            TextFormField(
-              controller: _sourceNameController,
-              decoration: const InputDecoration(
-                labelText: '源名称',
-                hintText: '输入RSS源名称',
-                prefixIcon: Icon(Icons.title),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return '源名称不能为空';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _sourceUrlController,
-              decoration: const InputDecoration(
-                labelText: '源URL',
-                hintText: '输入RSS源URL',
-                prefixIcon: Icon(Icons.link),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return '源URL不能为空';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _sourceIconController,
-              decoration: const InputDecoration(
-                labelText: '源图标',
-                hintText: '输入图标URL（可选）',
-                prefixIcon: Icon(Icons.image),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _sourceGroupController,
-              decoration: const InputDecoration(
-                labelText: '源分组',
-                hintText: '输入分组名称（可选）',
-                prefixIcon: Icon(Icons.folder),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _sourceCommentController,
-              decoration: const InputDecoration(
-                labelText: '注释',
-                hintText: '输入注释（可选）',
-                prefixIcon: Icon(Icons.comment),
-              ),
-              maxLines: 3,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _sortUrlController,
-              decoration: const InputDecoration(
-                labelText: '分类URL',
-                hintText: '输入分类URL（可选）',
-                prefixIcon: Icon(Icons.list),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _loginUrlController,
-              decoration: const InputDecoration(
-                labelText: '登录URL',
-                hintText: '输入登录URL（可选）',
-                prefixIcon: Icon(Icons.login),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _headerController,
-              decoration: const InputDecoration(
-                labelText: '请求头',
-                hintText: '输入JSON格式的请求头（可选）',
-                prefixIcon: Icon(Icons.code),
-              ),
-              maxLines: 5,
-            ),
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: const [
+            Tab(text: '基础'),
+            Tab(text: '列表'),
+            Tab(text: 'WEB_VIEW'),
           ],
         ),
       ),
+      body: Form(
+        key: _formKey,
+        child: TabBarView(
+          controller: _tabController,
+          children: [
+            // 基础 Tab
+            _buildBasicTab(),
+            // 列表 Tab
+            _buildListTab(),
+            // WebView Tab
+            _buildWebViewTab(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 构建基础 Tab（对应原项目 RssSourceEditActivity 基础编辑区域）
+  Widget _buildBasicTab() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        TextFormField(
+          controller: _sourceNameController,
+          decoration: const InputDecoration(
+            labelText: '源名称',
+            hintText: '输入RSS源名称',
+            prefixIcon: Icon(Icons.title),
+          ),
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return '源名称不能为空';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _sourceUrlController,
+          decoration: const InputDecoration(
+            labelText: '源URL',
+            hintText: '输入RSS源URL',
+            prefixIcon: Icon(Icons.link),
+          ),
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return '源URL不能为空';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _sourceIconController,
+          decoration: const InputDecoration(
+            labelText: '源图标',
+            hintText: '输入图标URL（可选）',
+            prefixIcon: Icon(Icons.image),
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _sourceGroupController,
+          decoration: const InputDecoration(
+            labelText: '源分组',
+            hintText: '输入分组名称（可选）',
+            prefixIcon: Icon(Icons.folder),
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _sourceCommentController,
+          decoration: const InputDecoration(
+            labelText: '注释',
+            hintText: '输入注释（可选）',
+            prefixIcon: Icon(Icons.comment),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _sortUrlController,
+          decoration: const InputDecoration(
+            labelText: '分类URL',
+            hintText: '输入分类URL（可选）',
+            prefixIcon: Icon(Icons.list),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _loginUrlController,
+          decoration: const InputDecoration(
+            labelText: '登录URL',
+            hintText: '输入登录URL（可选）',
+            prefixIcon: Icon(Icons.login),
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _loginUiController,
+          decoration: const InputDecoration(
+            labelText: '登录界面',
+            hintText: '输入登录UI配置（可选）',
+            prefixIcon: Icon(Icons.login),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _loginCheckJsController,
+          decoration: const InputDecoration(
+            labelText: '登录检测JS',
+            hintText: '输入登录检测JS（可选）',
+            prefixIcon: Icon(Icons.code),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _coverDecodeJsController,
+          decoration: const InputDecoration(
+            labelText: '封面解密JS',
+            hintText: '输入封面解密JS（可选）',
+            prefixIcon: Icon(Icons.lock_open),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _variableCommentController,
+          decoration: const InputDecoration(
+            labelText: '变量说明',
+            hintText: '输入自定义变量说明（可选）',
+            prefixIcon: Icon(Icons.note),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _concurrentRateController,
+          decoration: const InputDecoration(
+            labelText: '并发率',
+            hintText: '输入并发率（可选）',
+            prefixIcon: Icon(Icons.speed),
+          ),
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _headerController,
+          decoration: const InputDecoration(
+            labelText: '请求头',
+            hintText: '输入JSON格式的请求头（可选）',
+            prefixIcon: Icon(Icons.code),
+          ),
+          maxLines: 5,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _jsLibController,
+          decoration: const InputDecoration(
+            labelText: 'JS库',
+            hintText: '输入JS库（可选）',
+            prefixIcon: Icon(Icons.library_books),
+          ),
+          maxLines: 5,
+        ),
+        const SizedBox(height: 16),
+        // 布尔开关
+        SwitchListTile(
+          title: const Text('启用CookieJar'),
+          subtitle: const Text('自动保存每次请求的Cookie'),
+          value: _enabledCookieJar,
+          onChanged: (value) {
+            setState(() {
+              _enabledCookieJar = value;
+            });
+          },
+        ),
+        SwitchListTile(
+          title: const Text('单URL源'),
+          subtitle: const Text('标记为单URL源'),
+          value: _singleUrl,
+          onChanged: (value) {
+            setState(() {
+              _singleUrl = value;
+            });
+          },
+        ),
+        // 列表样式选择
+        ListTile(
+          title: const Text('列表样式'),
+          subtitle: Text(
+            _articleStyle == 0
+                ? '默认样式'
+                : _articleStyle == 1
+                    ? '样式1'
+                    : '样式2',
+          ),
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: () {
+            showDialog(
+              context: context,
+              builder: (context) => SimpleDialog(
+                title: const Text('选择列表样式'),
+                children: [
+                  SimpleDialogOption(
+                    onPressed: () {
+                      Navigator.of(context).pop(0);
+                    },
+                    child: const Text('默认样式'),
+                  ),
+                  SimpleDialogOption(
+                    onPressed: () {
+                      Navigator.of(context).pop(1);
+                    },
+                    child: const Text('样式1'),
+                  ),
+                  SimpleDialogOption(
+                    onPressed: () {
+                      Navigator.of(context).pop(2);
+                    },
+                    child: const Text('样式2'),
+                  ),
+                ],
+              ),
+            ).then((value) {
+              if (value != null) {
+                setState(() {
+                  _articleStyle = value as int;
+                });
+              }
+            });
+          },
+        ),
+      ],
+    );
+  }
+
+  /// 构建列表 Tab（对应原项目 RssSourceEditActivity 列表规则编辑区域）
+  Widget _buildListTab() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        TextFormField(
+          controller: _ruleArticlesController,
+          decoration: const InputDecoration(
+            labelText: '列表规则',
+            hintText: '输入列表规则（可选）',
+            prefixIcon: Icon(Icons.list_alt),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _ruleNextPageController,
+          decoration: const InputDecoration(
+            labelText: '下一页规则',
+            hintText: '输入下一页规则（可选）',
+            prefixIcon: Icon(Icons.navigate_next),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _ruleTitleController,
+          decoration: const InputDecoration(
+            labelText: '标题规则',
+            hintText: '输入标题规则（可选）',
+            prefixIcon: Icon(Icons.title),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _rulePubDateController,
+          decoration: const InputDecoration(
+            labelText: '发布日期规则',
+            hintText: '输入发布日期规则（可选）',
+            prefixIcon: Icon(Icons.date_range),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _ruleDescriptionController,
+          decoration: const InputDecoration(
+            labelText: '描述规则',
+            hintText: '输入描述规则（可选）',
+            prefixIcon: Icon(Icons.description),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _ruleImageController,
+          decoration: const InputDecoration(
+            labelText: '图片规则',
+            hintText: '输入图片规则（可选）',
+            prefixIcon: Icon(Icons.image),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _ruleLinkController,
+          decoration: const InputDecoration(
+            labelText: '链接规则',
+            hintText: '输入链接规则（可选）',
+            prefixIcon: Icon(Icons.link),
+          ),
+          maxLines: 3,
+        ),
+      ],
+    );
+  }
+
+  /// 构建 WebView Tab（对应原项目 RssSourceEditActivity WebView 编辑区域）
+  Widget _buildWebViewTab() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        SwitchListTile(
+          title: const Text('启用JS'),
+          subtitle: const Text('在WebView中启用JavaScript'),
+          value: _enableJs,
+          onChanged: (value) {
+            setState(() {
+              _enableJs = value;
+            });
+          },
+        ),
+        SwitchListTile(
+          title: const Text('使用BaseUrl加载'),
+          subtitle: const Text('使用baseUrl方式加载内容'),
+          value: _loadWithBaseUrl,
+          onChanged: (value) {
+            setState(() {
+              _loadWithBaseUrl = value;
+            });
+          },
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _ruleContentController,
+          decoration: const InputDecoration(
+            labelText: '正文规则',
+            hintText: '输入正文规则（可选）',
+            prefixIcon: Icon(Icons.article),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _styleController,
+          decoration: const InputDecoration(
+            labelText: '样式',
+            hintText: '输入CSS样式（可选）',
+            prefixIcon: Icon(Icons.style),
+          ),
+          maxLines: 5,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _injectJsController,
+          decoration: const InputDecoration(
+            labelText: '注入JS',
+            hintText: '输入注入JS代码（可选）',
+            prefixIcon: Icon(Icons.code),
+          ),
+          maxLines: 5,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _contentWhitelistController,
+          decoration: const InputDecoration(
+            labelText: '正文URL白名单',
+            hintText: '输入正文URL白名单（可选）',
+            prefixIcon: Icon(Icons.check_circle),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _contentBlacklistController,
+          decoration: const InputDecoration(
+            labelText: '正文URL黑名单',
+            hintText: '输入正文URL黑名单（可选）',
+            prefixIcon: Icon(Icons.block),
+          ),
+          maxLines: 3,
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _shouldOverrideUrlLoadingController,
+          decoration: const InputDecoration(
+            labelText: '跳转URL拦截',
+            hintText: '输入URL拦截规则（可选）',
+            prefixIcon: Icon(Icons.open_in_browser),
+          ),
+          maxLines: 3,
+        ),
+      ],
     );
   }
 

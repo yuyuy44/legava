@@ -1,6 +1,7 @@
 /// RSS 收藏列表页面 - 对应原项目的 RssFavoritesFragment.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/app_database.dart';
@@ -21,25 +22,32 @@ class RssFavoritesScreen extends ConsumerStatefulWidget {
 class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
     implements RssFavoritesCallback {
   List<RssStar> _favorites = [];
+  StreamSubscription<List<RssStar>>? _favoritesSubscription;
 
   @override
   void initState() {
     super.initState();
-    _loadFavorites();
+    _listenFavoritesStream();
   }
 
-  /// 加载收藏列表
-  Future<void> _loadFavorites() async {
-    try {
-      final favorites = await appDb.rssStarDao.flowByGroup(widget.group).first;
+  @override
+  void dispose() {
+    _favoritesSubscription?.cancel();
+    super.dispose();
+  }
+
+  /// 监听数据库变化，使用 Stream 替代 .first
+  void _listenFavoritesStream() {
+    _favoritesSubscription?.cancel();
+    _favoritesSubscription = appDb.rssStarDao
+        .flowByGroup(widget.group)
+        .listen((favorites) {
       if (mounted) {
         setState(() {
           _favorites = favorites;
         });
       }
-    } catch (e) {
-      debugPrint('加载收藏失败: $e');
-    }
+    });
   }
 
   @override
@@ -80,7 +88,7 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
           origin: rssStar.origin,
           link: rssStar.link,
         );
-        await _loadFavorites();
+        // Stream 监听会自动更新 UI，无需手动 _loadFavorites
       }
     });
   }
@@ -89,7 +97,10 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       body: RefreshIndicator(
-        onRefresh: _loadFavorites,
+        onRefresh: () async {
+          // 重新订阅 Stream 以刷新数据
+          _listenFavoritesStream();
+        },
         child: RssFavoritesAdapter(favorites: _favorites, callback: this),
       ),
     );

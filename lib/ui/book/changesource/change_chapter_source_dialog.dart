@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart'; // 路由导航
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/helpers/config/source_config.dart'; // SourceConfig
+import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'change_chapter_source_view_model.dart';
 import 'change_source_adapter.dart';
 
@@ -49,11 +51,53 @@ class _ChangeChapterSourceDialogState
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('章节换源'),
-          const SizedBox(height: 4),
-          Text(
-            widget.chapterTitle,
-            style: Theme.of(context).textTheme.bodySmall,
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('章节换源'),
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.chapterTitle,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              // 菜单按钮（对应原项目 toolBar menu）
+              PopupMenuButton<String>(
+                onSelected: (value) => _handleMenuAction(value),
+                itemBuilder: (context) => [
+                  CheckedPopupMenuItem(
+                    value: 'check_author',
+                    checked: AppConfig().changeSourceCheckAuthor,
+                    child: const Text('检查作者'),
+                  ),
+                  CheckedPopupMenuItem(
+                    value: 'load_word_count',
+                    checked: AppConfig().changeSourceLoadWordCount,
+                    child: const Text('加载字数'),
+                  ),
+                  CheckedPopupMenuItem(
+                    value: 'load_info',
+                    checked: AppConfig().changeSourceLoadInfo,
+                    child: const Text('加载详情'),
+                  ),
+                  CheckedPopupMenuItem(
+                    value: 'load_toc',
+                    checked: AppConfig().changeSourceLoadToc,
+                    child: const Text('加载目录'),
+                  ),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
+                    value: 'source_manage',
+                    child: Text('书源管理'),
+                  ),
+                ],
+              ),
+            ],
           ),
         ],
       ),
@@ -92,8 +136,11 @@ class _ChangeChapterSourceDialogState
                 itemBuilder: (context, index) {
                   final searchBook = state.searchResults[index];
                   final isChecked = searchBook.bookUrl == state.book?.bookUrl;
-                  // 简化版：暂时返回 0，后续可集成书源评分系统
-                  final bookScore = 0;
+                  final bookScore = SourceConfig.getBookScore(
+                    searchBook.origin,
+                    searchBook.name,
+                    searchBook.author,
+                  );
 
                   return ChangeSourceAdapter(
                     searchBook: searchBook,
@@ -102,23 +149,43 @@ class _ChangeChapterSourceDialogState
                     onTap: () {
                       _onSelectSource(searchBook);
                     },
+                    onLongPress: () => _showLongPressMenu(searchBook),
                     onViewSource: () {
-                      // 查看书源详情（跳转到书源编辑页）
                       Navigator.pop(context);
-                      // 对应原项目 Line 336-340: editSourceResult.launch
-                      context.push(
-                        '/book/source/edit',
-                        extra: {'sourceUrl': searchBook.origin},
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) => BookSourceEditActivity(
+                            bookSourceUrl: searchBook.origin,
+                          ),
+                        ),
                       );
                     },
                     onEditSource: () {
-                      // 编辑书源（跳转到书源编辑页）
                       Navigator.pop(context);
-                      // 对应原项目 Line 336-340: editSourceResult.launch
-                      context.push(
-                        '/book/source/edit',
-                        extra: {'sourceUrl': searchBook.origin},
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) => BookSourceEditActivity(
+                            bookSourceUrl: searchBook.origin,
+                          ),
+                        ),
                       );
+                    },
+                    onTopSource: () {
+                      // 置顶
+                      ref.read(changeChapterSourceProvider.notifier).topSource(searchBook);
+                    },
+                    onBottomSource: () {
+                      // 置底
+                      ref.read(changeChapterSourceProvider.notifier).bottomSource(searchBook);
+                    },
+                    onSetScore: (score) {
+                      SourceConfig.setBookScore(
+                        searchBook.origin,
+                        searchBook.name,
+                        searchBook.author,
+                        score,
+                      );
+                      setState(() {});
                     },
                   );
                 },
@@ -130,6 +197,114 @@ class _ChangeChapterSourceDialogState
           child: const Text('取消'),
         ),
       ],
+    );
+  }
+
+  /// 处理菜单操作（对应原项目 onMenuItemClick）
+  void _handleMenuAction(String action) {
+    switch (action) {
+      case 'check_author':
+        AppConfig().changeSourceCheckAuthor = !AppConfig().changeSourceCheckAuthor;
+        ref.read(changeChapterSourceProvider.notifier).retrySearch();
+        break;
+      case 'load_word_count':
+        AppConfig().changeSourceLoadWordCount = !AppConfig().changeSourceLoadWordCount;
+        break;
+      case 'load_info':
+        AppConfig().changeSourceLoadInfo = !AppConfig().changeSourceLoadInfo;
+        break;
+      case 'load_toc':
+        AppConfig().changeSourceLoadToc = !AppConfig().changeSourceLoadToc;
+        break;
+      case 'source_manage':
+        Navigator.of(context).pushNamed('/book/source/manage');
+        break;
+    }
+  }
+
+  /// 长按菜单（对应原项目 ChangeChapterSourceAdapter 长按菜单）
+  void _showLongPressMenu(SearchBook searchBook) {
+    final bookScore = SourceConfig.getBookScore(
+      searchBook.origin,
+      searchBook.name,
+      searchBook.author,
+    );
+
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.arrow_upward),
+              title: const Text('置顶'),
+              onTap: () {
+                Navigator.pop(context);
+                ref.read(changeChapterSourceProvider.notifier).topSource(searchBook);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.arrow_downward),
+              title: const Text('置底'),
+              onTap: () {
+                Navigator.pop(context);
+                ref.read(changeChapterSourceProvider.notifier).bottomSource(searchBook);
+              },
+            ),
+            const Divider(),
+            ListTile(
+              leading: Icon(
+                Icons.thumb_up,
+                color: bookScore > 0 ? Colors.red : null,
+              ),
+              title: const Text('好评'),
+              onTap: () {
+                Navigator.pop(context);
+                SourceConfig.setBookScore(
+                  searchBook.origin,
+                  searchBook.name,
+                  searchBook.author,
+                  1,
+                );
+                setState(() {});
+              },
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.thumb_down,
+                color: bookScore < 0 ? Colors.blue : null,
+              ),
+              title: const Text('差评'),
+              onTap: () {
+                Navigator.pop(context);
+                SourceConfig.setBookScore(
+                  searchBook.origin,
+                  searchBook.name,
+                  searchBook.author,
+                  -1,
+                );
+                setState(() {});
+              },
+            ),
+            if (bookScore != 0)
+              ListTile(
+                leading: const Icon(Icons.remove_circle_outline),
+                title: const Text('取消评分'),
+                onTap: () {
+                  Navigator.pop(context);
+                  SourceConfig.setBookScore(
+                    searchBook.origin,
+                    searchBook.name,
+                    searchBook.author,
+                    0,
+                  );
+                  setState(() {});
+                },
+              ),
+          ],
+        ),
+      ),
     );
   }
 

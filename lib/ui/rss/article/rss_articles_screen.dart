@@ -1,6 +1,7 @@
 /// RSS 文章列表页面 - 对应原项目的 RssArticlesFragment.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/app_database.dart';
@@ -8,6 +9,8 @@ import 'package:legado_flutter/data/entities/rss_article.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/ui/rss/article/base_rss_articles_adapter.dart';
 import 'package:legado_flutter/ui/rss/article/rss_articles_adapter.dart';
+import 'package:legado_flutter/ui/rss/article/rss_articles_adapter1.dart';
+import 'package:legado_flutter/ui/rss/article/rss_articles_adapter2.dart';
 import 'package:legado_flutter/ui/rss/article/rss_articles_view_model.dart';
 import 'package:legado_flutter/ui/rss/article/rss_sort_view_model.dart';
 import 'package:legado_flutter/ui/rss/read/read_rss_activity.dart';
@@ -35,6 +38,7 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
     implements RssArticlesCallback {
   final ScrollController _scrollController = ScrollController();
   List<RssArticle> _articles = [];
+  StreamSubscription<List<RssArticle>>? _articlesSubscription;
 
   @override
   void initState() {
@@ -53,8 +57,26 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
 
   @override
   void dispose() {
+    _articlesSubscription?.cancel();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  /// 监听数据库变化，使用 Stream 替代 .first
+  void _listenArticlesStream() {
+    _articlesSubscription?.cancel();
+    final rssSource = widget.rssSource;
+    if (rssSource == null) return;
+
+    _articlesSubscription = appDb.rssArticleDao
+        .flowByOriginSort(rssSource.sourceUrl, widget.sortName)
+        .listen((articles) {
+      if (mounted) {
+        setState(() {
+          _articles = articles;
+        });
+      }
+    });
   }
 
   /// 监听滚动，实现加载更多
@@ -69,6 +91,9 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
   Future<void> _loadArticles() async {
     final rssSource = widget.rssSource;
     if (rssSource == null) return;
+
+    // 启动 Stream 监听
+    _listenArticlesStream();
 
     await ref
         .read(rssArticlesViewModelProvider.notifier)
@@ -91,29 +116,24 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
     await _loadArticles();
   }
 
+  /// 根据 articleStyle 选择不同的适配器（对应原项目 RssSortViewModel Line 37-48）
+  Widget _buildArticlesAdapter() {
+    final articleStyle = widget.rssSource?.articleStyle ?? 0;
+
+    switch (articleStyle) {
+      case 1:
+        return RssArticlesAdapter1(articles: _articles, callback: this);
+      case 2:
+        return RssArticlesAdapter2(articles: _articles, callback: this);
+      case 0:
+      default:
+        return RssArticlesAdapter(articles: _articles, callback: this);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(rssArticlesViewModelProvider);
-
-    // 监听数据库变化
-    ref.listenManual(
-      FutureProvider.autoDispose<List<RssArticle>>((ref) async {
-        final rssSource = widget.rssSource;
-        if (rssSource == null) {
-          return [];
-        }
-        return await appDb.rssArticleDao
-            .flowByOriginSort(rssSource.sourceUrl, widget.sortName)
-            .first;
-      }),
-      (previous, next) {
-        if (next.hasValue) {
-          setState(() {
-            _articles = next.value!;
-          });
-        }
-      },
-    );
 
     return Scaffold(
       appBar: AppBar(
@@ -132,7 +152,7 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
         onRefresh: _onRefresh,
         child: state.isLoading && _articles.isEmpty
             ? const Center(child: CircularProgressIndicator())
-            : RssArticlesAdapter(articles: _articles, callback: this),
+            : _buildArticlesAdapter(),
       ),
       bottomNavigationBar: state.isLoading
           ? const LinearProgressIndicator()

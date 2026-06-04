@@ -10,6 +10,9 @@ class ChangeSourceAdapter extends StatelessWidget {
   final VoidCallback? onLongPress;
   final VoidCallback? onViewSource;
   final VoidCallback? onEditSource;
+  final VoidCallback? onTopSource;
+  final VoidCallback? onBottomSource;
+  final Function(int score)? onSetScore;
 
   const ChangeSourceAdapter({
     super.key,
@@ -20,6 +23,9 @@ class ChangeSourceAdapter extends StatelessWidget {
     this.onLongPress,
     this.onViewSource,
     this.onEditSource,
+    this.onTopSource,
+    this.onBottomSource,
+    this.onSetScore,
   });
 
   @override
@@ -121,6 +127,21 @@ class ChangeSourceAdapter extends StatelessWidget {
                       case 'edit':
                         onEditSource?.call();
                         break;
+                      case 'top':
+                        onTopSource?.call();
+                        break;
+                      case 'bottom':
+                        onBottomSource?.call();
+                        break;
+                      case 'good':
+                        onSetScore?.call(1);
+                        break;
+                      case 'bad':
+                        onSetScore?.call(-1);
+                        break;
+                      case 'neutral':
+                        onSetScore?.call(0);
+                        break;
                     }
                   },
                   itemBuilder: (context) => [
@@ -132,6 +153,29 @@ class ChangeSourceAdapter extends StatelessWidget {
                       value: 'edit',
                       child: Text('编辑书源'),
                     ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem<String>(
+                      value: 'top',
+                      child: Text('置顶'),
+                    ),
+                    const PopupMenuItem<String>(
+                      value: 'bottom',
+                      child: Text('置底'),
+                    ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem<String>(
+                      value: 'good',
+                      child: Text('好评'),
+                    ),
+                    const PopupMenuItem<String>(
+                      value: 'bad',
+                      child: Text('差评'),
+                    ),
+                    if (bookScore != 0)
+                      const PopupMenuItem<String>(
+                        value: 'neutral',
+                        child: Text('取消评分'),
+                      ),
                   ],
                 ),
               ],

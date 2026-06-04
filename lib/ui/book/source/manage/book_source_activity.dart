@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Clipboard
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'book_source_view_model.dart';
+import 'book_source_sort.dart';
 import '../edit/book_source_edit_activity.dart'; // 书源编辑页面
 import 'package:legado_flutter/ui/association/import_book_source_dialog.dart'; // 导入书源对话框
 import 'package:legado_flutter/data/app_database.dart'; // appDb
@@ -11,13 +12,36 @@ import 'package:legado_flutter/services/check_source_service.dart'; // CheckSour
 import '../debug/book_source_debug_activity.dart'; // 书源调试页面
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart'; // 文本对话框
 import 'book_source_adapter.dart'; // BookSourceItem
+import 'package:legado_flutter/ui/login/source_login_activity.dart'; // 书源登录
+import 'package:legado_flutter/ui/book/search/search_scope.dart'; // SearchScope
+import 'package:legado_flutter/ui/book/search/book_search_activity.dart'; // SearchScreen
+import 'package:legado_flutter/data/entities/book_source_part.dart'; // BookSourcePart
 
 /// 书源管理界面 - 对应原 Android 项目的 BookSourceActivity.kt
-class BookSourceManageScreen extends ConsumerWidget {
+class BookSourceManageScreen extends ConsumerStatefulWidget {
   const BookSourceManageScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BookSourceManageScreen> createState() =>
+      _BookSourceManageScreenState();
+}
+
+class _BookSourceManageScreenState
+    extends ConsumerState<BookSourceManageScreen> {
+  /// 搜索控制器
+  final _searchController = TextEditingController();
+
+  /// 是否显示搜索栏
+  bool _showSearchBar = false;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final notifier = ref.watch(bookSourceManageProvider.notifier);
     final state = ref.watch(bookSourceManageProvider);
 
@@ -41,7 +65,7 @@ class BookSourceManageScreen extends ConsumerWidget {
     );
   }
 
-  /// 构建 AppBar（支持多选模式）
+  /// 构建 AppBar（支持多选模式和搜索模式）
   PreferredSizeWidget _buildAppBar(
     BuildContext context,
     BookSourceManageState state,
@@ -80,9 +104,52 @@ class BookSourceManageScreen extends ConsumerWidget {
               const PopupMenuItem(value: 'disable', child: Text('禁用')),
               const PopupMenuItem(value: 'top', child: Text('置顶')),
               const PopupMenuItem(value: 'bottom', child: Text('置底')),
+              const PopupMenuItem(value: 'enableExplore', child: Text('启用发现')),
+              const PopupMenuItem(
+                value: 'disableExplore',
+                child: Text('禁用发现'),
+              ),
               const PopupMenuItem(value: 'group', child: Text('分组')),
               const PopupMenuItem(value: 'delete', child: Text('删除')),
             ],
+          ),
+        ],
+      );
+    } else if (_showSearchBar) {
+      // 搜索模式 AppBar（对应原项目 SearchView）
+      return AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            _searchController.clear();
+            notifier.setSearchKey('');
+            setState(() {
+              _showSearchBar = false;
+            });
+          },
+        ),
+        title: TextField(
+          controller: _searchController,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: '搜索书源（支持"已启用"、"需要登录"、"group:分组名"等）',
+            border: InputBorder.none,
+          ),
+          // 实时搜索（对应原项目 onQueryTextChange）
+          onChanged: (value) {
+            notifier.setSearchKey(value);
+          },
+          onSubmitted: (value) {
+            // 对应原项目 onQueryTextSubmit 返回 false（不做额外操作）
+          },
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.clear),
+            onPressed: () {
+              _searchController.clear();
+              notifier.setSearchKey('');
+            },
           ),
         ],
       );
@@ -95,8 +162,9 @@ class BookSourceManageScreen extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.search),
             onPressed: () {
-              // 显示搜索对话框
-              _showSearchDialog(context, ref);
+              setState(() {
+                _showSearchBar = true;
+              });
             },
           ),
           // 更多操作菜单
@@ -110,6 +178,22 @@ class BookSourceManageScreen extends ConsumerWidget {
               const PopupMenuItem(value: 'sort', child: Text('排序')),
               const PopupMenuItem(value: 'group', child: Text('分组管理')),
               const PopupMenuItem(value: 'check', child: Text('校验书源')),
+              // 分组过滤（对应原项目菜单中的分组子菜单）
+              const PopupMenuItem(value: 'filter_enabled', child: Text('已启用')),
+              const PopupMenuItem(value: 'filter_disabled', child: Text('已禁用')),
+              const PopupMenuItem(
+                value: 'filter_need_login',
+                child: Text('需要登录'),
+              ),
+              const PopupMenuItem(value: 'filter_no_group', child: Text('未分组')),
+              const PopupMenuItem(
+                value: 'filter_enabled_explore',
+                child: Text('已启用发现'),
+              ),
+              const PopupMenuItem(
+                value: 'filter_disabled_explore',
+                child: Text('已禁用发现'),
+              ),
             ],
           ),
         ],
@@ -209,7 +293,7 @@ class BookSourceManageScreen extends ConsumerWidget {
             );
           },
           onMoreActions: () {
-            _showSourceActions(context, source, notifier);
+            _showSourceActions(context, source, notifier, state);
           },
         );
       },
@@ -232,6 +316,8 @@ class BookSourceManageScreen extends ConsumerWidget {
     String action,
     WidgetRef ref,
   ) async {
+    final notifier = ref.read(bookSourceManageProvider.notifier);
+
     switch (action) {
       case 'import':
         // 显示导入对话框（从剪贴板或 URL）
@@ -253,27 +339,139 @@ class BookSourceManageScreen extends ConsumerWidget {
         // 显示校验书源对话框
         await _showCheckSourceDialog(context, ref);
         break;
+      // 特殊关键字过滤（对应原项目分组子菜单 Line 233-255）
+      case 'filter_enabled':
+        _searchController.text = BookSourceSearchKey.enabled;
+        notifier.setSearchKey(BookSourceSearchKey.enabled);
+        setState(() {
+          _showSearchBar = true;
+        });
+        break;
+      case 'filter_disabled':
+        _searchController.text = BookSourceSearchKey.disabled;
+        notifier.setSearchKey(BookSourceSearchKey.disabled);
+        setState(() {
+          _showSearchBar = true;
+        });
+        break;
+      case 'filter_need_login':
+        _searchController.text = BookSourceSearchKey.needLogin;
+        notifier.setSearchKey(BookSourceSearchKey.needLogin);
+        setState(() {
+          _showSearchBar = true;
+        });
+        break;
+      case 'filter_no_group':
+        _searchController.text = BookSourceSearchKey.noGroup;
+        notifier.setSearchKey(BookSourceSearchKey.noGroup);
+        setState(() {
+          _showSearchBar = true;
+        });
+        break;
+      case 'filter_enabled_explore':
+        _searchController.text = BookSourceSearchKey.enabledExplore;
+        notifier.setSearchKey(BookSourceSearchKey.enabledExplore);
+        setState(() {
+          _showSearchBar = true;
+        });
+        break;
+      case 'filter_disabled_explore':
+        _searchController.text = BookSourceSearchKey.disabledExplore;
+        notifier.setSearchKey(BookSourceSearchKey.disabledExplore);
+        setState(() {
+          _showSearchBar = true;
+        });
+        break;
     }
   }
 
-  /// 显示书源操作菜单
+  /// 显示书源操作菜单（对应原项目 BookSourceAdapter.showMenu Line 164-206）
   void _showSourceActions(
     BuildContext context,
-    dynamic source,
+    BookSourcePart source,
     BookSourceManageNotifier notifier,
+    BookSourceManageState state,
   ) {
+    // 置顶/置底仅在手动排序时显示（对应原项目 Line 168-170）
+    final isDefaultSort = state.sortType == BookSourceSort.defaultSort;
+
     showModalBottomSheet(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // 置顶（对应原项目 menu_top，仅在手动排序时显示）
+            if (isDefaultSort)
+              ListTile(
+                leading: const Icon(Icons.vertical_align_top),
+                title: const Text('置顶'),
+                onTap: () {
+                  Navigator.pop(context);
+                  if (state.sortAscending) {
+                    notifier.topSource([source]);
+                  } else {
+                    notifier.bottomSource([source]);
+                  }
+                },
+              ),
+            // 置底（对应原项目 menu_bottom，仅在手动排序时显示）
+            if (isDefaultSort)
+              ListTile(
+                leading: const Icon(Icons.vertical_align_bottom),
+                title: const Text('置底'),
+                onTap: () {
+                  Navigator.pop(context);
+                  if (state.sortAscending) {
+                    notifier.bottomSource([source]);
+                  } else {
+                    notifier.topSource([source]);
+                  }
+                },
+              ),
+            // 登录（对应原项目 menu_login，仅在 hasLoginUrl 时显示）
+            if (source.hasLoginUrl)
+              ListTile(
+                leading: const Icon(Icons.login),
+                title: const Text('登录'),
+                onTap: () {
+                  Navigator.pop(context);
+                  // 跳转到书源登录页面（对应原项目 SourceLoginActivity）
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => SourceLoginActivity(
+                        sourceKey: source.bookSourceUrl,
+                        sourceType: 'bookSource',
+                      ),
+                    ),
+                  );
+                },
+              ),
+            // 搜索（对应原项目 menu_search）
+            ListTile(
+              leading: const Icon(Icons.search),
+              title: const Text('搜索'),
+              onTap: () {
+                Navigator.pop(context);
+                // 跳转到搜索页面（对应原项目 SearchActivity + SearchScope）
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => SearchScreen(
+                      searchScope:
+                          SearchScope.fromBookSourcePart(source).toString(),
+                    ),
+                  ),
+                );
+              },
+            ),
+            // 编辑
             ListTile(
               leading: const Icon(Icons.edit),
               title: const Text('编辑'),
               onTap: () {
                 Navigator.pop(context);
-                // 跳转到书源编辑页面（编辑模式）
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -284,12 +482,12 @@ class BookSourceManageScreen extends ConsumerWidget {
                 );
               },
             ),
+            // 调试
             ListTile(
               leading: const Icon(Icons.bug_report),
               title: const Text('调试'),
               onTap: () {
                 Navigator.pop(context);
-                // 跳转到书源调试页面（对应原项目 BookSourceDebugActivity）
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -300,12 +498,31 @@ class BookSourceManageScreen extends ConsumerWidget {
                 );
               },
             ),
+            // 启用/禁用发现（对应原项目 menu_enable_explore）
+            if (source.hasExploreUrl)
+              ListTile(
+                leading: Icon(
+                  source.enabledExplore
+                      ? Icons.explore_off
+                      : Icons.explore,
+                ),
+                title: Text(
+                  source.enabledExplore ? '禁用发现' : '启用发现',
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  notifier.enableExploreSources(
+                    !source.enabledExplore,
+                    [source],
+                  );
+                },
+              ),
+            // 删除
             ListTile(
               leading: const Icon(Icons.delete),
               title: const Text('删除'),
               onTap: () async {
                 Navigator.pop(context);
-                // 显示确认对话框
                 final confirmed = await showDialog<bool>(
                   context: context,
                   builder: (context) => AlertDialog(
@@ -328,7 +545,6 @@ class BookSourceManageScreen extends ConsumerWidget {
                 );
 
                 if (confirmed == true && context.mounted) {
-                  // 调用 ViewModel 删除方法
                   await notifier.deleteSources([source]);
                   if (context.mounted) {
                     ScaffoldMessenger.of(
@@ -386,48 +602,6 @@ class BookSourceManageScreen extends ConsumerWidget {
         barrierDismissible: false,
         builder: (context) => ImportBookSourceDialog(source: url),
       );
-    }
-  }
-
-  /// 显示搜索对话框（对应原项目 initSearchView + onQueryTextChange）
-  Future<void> _showSearchDialog(BuildContext context, WidgetRef ref) async {
-    final notifier = ref.read(bookSourceManageProvider.notifier);
-    final currentState = ref.read(bookSourceManageProvider);
-
-    final controller = TextEditingController(text: currentState.searchKey);
-
-    final searchKey = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('搜索书源'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            hintText: '输入书名、作者、分组或 URL',
-            border: OutlineInputBorder(),
-            prefixIcon: Icon(Icons.search),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, ''), // 清空搜索
-            child: const Text('清空'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, null), // 取消
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, controller.text), // 确认搜索
-            child: const Text('搜索'),
-          ),
-        ],
-      ),
-    );
-
-    if (searchKey != null && context.mounted) {
-      // 调用 ViewModel 的搜索方法
-      await notifier.setSearchKey(searchKey);
     }
   }
 
@@ -526,17 +700,17 @@ class BookSourceManageScreen extends ConsumerWidget {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // 排序方向切换
+            // 排序方向切换（对应原项目 menu_sort_desc）
             SwitchListTile(
               title: const Text('降序排列'),
               value: !currentState.sortAscending,
-              onChanged: (value) async {
+              onChanged: (value) {
                 Navigator.pop(context);
-                await notifier.toggleSortAscending();
+                notifier.toggleSortAscending();
               },
             ),
             const Divider(),
-            // 排序方式列表
+            // 排序方式列表（对应原项目 BookSourceSort 枚举）
             RadioGroup<BookSourceSort>(
               groupValue: currentState.sortType,
               onChanged: (value) {
@@ -597,7 +771,6 @@ class BookSourceManageScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
   ) async {
-    final notifier = ref.read(bookSourceManageProvider.notifier);
     final currentState = ref.read(bookSourceManageProvider);
 
     // 1. 获取选中的书源
@@ -656,13 +829,11 @@ class BookSourceManageScreen extends ConsumerWidget {
       }
     };
 
-    CheckSourceService.onComplete = () async {
+    CheckSourceService.onComplete = () {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('校验完成')));
-        // 重新加载书源列表以显示校验结果
-        await notifier.reloadSources();
       }
     };
 
@@ -730,6 +901,22 @@ class BookSourceManageScreen extends ConsumerWidget {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('已置底 ${selectedSources.length} 个书源')),
+        );
+        break;
+      case 'enableExplore':
+        // 批量启用发现
+        await notifier.enableExploreSources(true, selectedSources);
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('已启用 ${selectedSources.length} 个书源发现')),
+        );
+        break;
+      case 'disableExplore':
+        // 批量禁用发现
+        await notifier.enableExploreSources(false, selectedSources);
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('已禁用 ${selectedSources.length} 个书源发现')),
         );
         break;
       case 'group':

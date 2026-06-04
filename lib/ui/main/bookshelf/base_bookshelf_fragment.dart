@@ -46,7 +46,7 @@ import 'style1/books/books_fragment.dart'; // BooksFragment, BookshelfStyle
 
 export 'style1/books/base_books_adapter.dart' show BookItem;
 // 导出必要的类型
-export 'style1/books/books_fragment.dart' show BookshelfStyle;
+export 'style1/books/books_fragment.dart' show BookshelfStyle, BooksFragmentCallback;
 
 /// 基础书架 Fragment 回调接口
 abstract class BaseBookshelfFragmentCallback {
@@ -418,20 +418,38 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                           ListTile(
                             leading: Radio<int>(value: 0),
                             title: Text(
-                              'bookshelf_px0'.getString(context),
-                            ), // "最近阅读"
+                              'bookshelf_px_0'.getString(context),
+                            ), // "按阅读时间"
                           ),
                           ListTile(
                             leading: Radio<int>(value: 1),
                             title: Text(
-                              'bookshelf_px1'.getString(context),
-                            ), // "更新时间"
+                              'bookshelf_px_1'.getString(context),
+                            ), // "按更新时间"
                           ),
                           ListTile(
                             leading: Radio<int>(value: 2),
                             title: Text(
-                              'bookshelf_px2'.getString(context),
-                            ), // "书名"
+                              'bookshelf_px_2'.getString(context),
+                            ), // "按书名"
+                          ),
+                          ListTile(
+                            leading: Radio<int>(value: 3),
+                            title: Text(
+                              'bookshelf_px_3'.getString(context),
+                            ), // "手动排序"
+                          ),
+                          ListTile(
+                            leading: Radio<int>(value: 4),
+                            title: Text(
+                              'bookshelf_px_4'.getString(context),
+                            ), // "综合排序"
+                          ),
+                          ListTile(
+                            leading: Radio<int>(value: 5),
+                            title: Text(
+                              'bookshelf_px_5'.getString(context),
+                            ), // "按作者"
                           ),
                         ],
                       ),
@@ -867,12 +885,17 @@ class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
                   durChapterIndex: book.durChapterIndex,
                   totalChapterNum: book.totalChapterNum,
                   isLocal: book.isLocal,
+                  durChapterTitle: book.durChapterTitle,
+                  latestChapterTitle: book.latestChapterTitle,
+                  durChapterTime: book.durChapterTime,
+                  latestChapterTime: book.latestChapterTime,
                 );
               }).toList();
 
-              final layoutStyle = AppConfig.instance.bookshelfLayout == 0
-                  ? BookshelfStyle.grid
-                  : BookshelfStyle.list;
+              // bookshelfLayout: 0=网格3列, 1=列表, 2=网格4列
+              final layoutStyle = AppConfig.instance.bookshelfLayout == 1
+                  ? BookshelfStyle.list
+                  : BookshelfStyle.grid;
 
               return BooksFragment(
                 books: books,
@@ -998,7 +1021,7 @@ class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
 }
 
 /// 书架页面回调实现
-class _BookshelfPageCallback implements BaseBooksAdapterCallback {
+class _BookshelfPageCallback implements BaseBooksAdapterCallback, BooksFragmentCallback {
   final WidgetRef ref;
   final BuildContext context;
 
@@ -1033,5 +1056,11 @@ class _BookshelfPageCallback implements BaseBooksAdapterCallback {
         ),
       ),
     );
+  }
+
+  @override
+  Future<void> onRefresh() async {
+    // 下拉刷新：重新加载书籍列表（对应原项目 SwipeRefreshLayout.onRefresh）
+    await ref.read(bookshelfProvider.notifier).loadBooks();
   }
 }

@@ -1,11 +1,14 @@
 /// 替换规则管理页面 - 对应原 Android 项目的 ReplaceRuleActivity.kt
 library;
 
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:legado_flutter/data/entities/replace_rule.dart';
+import 'package:legado_flutter/helpers/book/content_processor.dart';
 import 'package:legado_flutter/ui/association/import_replace_rule_dialog.dart';
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
@@ -28,6 +31,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
   final Set<ReplaceRule> _selected = {};
   String _searchKeyword = '';
   bool _isSelectionMode = false;
+  List<String> _groups = []; // 分组列表（对应原项目 groups）
 
   @override
   void initState() {
@@ -35,7 +39,27 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
     // 加载数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(replaceRuleViewModelProvider.notifier).loadRules();
+      _loadGroups();
     });
+  }
+
+  @override
+  void dispose() {
+    // 对应原项目 onDestroy Line 314-317: ContentProcessor.upReplaceRules()
+    // 原项目调用伴生对象的静态方法更新所有处理器的替换规则
+    ContentProcessor.updateAllReplaceRules();
+    super.dispose();
+  }
+
+  /// 加载分组列表（对应原项目 observeGroupData）
+  Future<void> _loadGroups() async {
+    final groups =
+        await ref.read(replaceRuleViewModelProvider.notifier).getGroups();
+    if (mounted) {
+      setState(() {
+        _groups = groups;
+      });
+    }
   }
 
   @override
@@ -46,6 +70,48 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       appBar: AppBar(
         title: const Text('替换规则管理'),
         actions: [
+          // 分组过滤菜单（对应原项目 menu_group，showAsAction="always"）
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.group),
+            tooltip: '分组过滤',
+            onSelected: _onGroupSelected,
+            itemBuilder: (context) => [
+              // 分组管理（对应原项目 menu_group_manage）
+              const PopupMenuItem(
+                value: 'group_manage',
+                child: Row(
+                  children: [
+                    Icon(Icons.settings),
+                    SizedBox(width: 8),
+                    Text('分组管理'),
+                  ],
+                ),
+              ),
+              // 无分组（对应原项目 menu_group_null）
+              const PopupMenuItem(
+                value: 'group_null',
+                child: Row(
+                  children: [
+                    Icon(Icons.folder_off),
+                    SizedBox(width: 8),
+                    Text('无分组'),
+                  ],
+                ),
+              ),
+              const PopupMenuDivider(),
+              // 动态分组列表（对应原项目 replace_group）
+              ..._groups.map((group) => PopupMenuItem(
+                    value: 'group:$group',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.folder),
+                        const SizedBox(width: 8),
+                        Text(group),
+                      ],
+                    ),
+                  )),
+            ],
+          ),
           // 搜索框
           IconButton(
             icon: const Icon(Icons.search),
@@ -57,10 +123,6 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
           PopupMenuButton<String>(
             onSelected: _onMenuSelected,
             itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'group_manage',
-                child: Text('分组管理'),
-              ), // menu_group_manage
               const PopupMenuItem(
                 value: 'import_online',
                 child: Text('在线导入'),
@@ -107,7 +169,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
     );
   }
 
-  /// 构建选择操作栏
+  /// 构建选择操作栏（对应原项目 SelectActionBar + replace_rule_sel.xml）
   Widget _buildSelectActionBar() {
     return Container(
       padding: const EdgeInsets.all(8),
@@ -122,6 +184,69 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
           IconButton(
             icon: const Icon(Icons.deselect),
             onPressed: _revertSelection,
+          ),
+          // 更多选择操作菜单（对应原项目 replace_rule_sel.xml）
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
+            tooltip: '选择操作',
+            onSelected: _onSelectionMenuSelected,
+            itemBuilder: (context) => [
+              // 启用选中（对应原项目 menu_enable_selection）
+              const PopupMenuItem(
+                value: 'enable_selection',
+                child: Row(
+                  children: [
+                    Icon(Icons.check_circle),
+                    SizedBox(width: 8),
+                    Text('启用选中'),
+                  ],
+                ),
+              ),
+              // 禁用选中（对应原项目 menu_disable_selection）
+              const PopupMenuItem(
+                value: 'disable_selection',
+                child: Row(
+                  children: [
+                    Icon(Icons.block),
+                    SizedBox(width: 8),
+                    Text('禁用选中'),
+                  ],
+                ),
+              ),
+              // 置顶选中（对应原项目 menu_top_sel）
+              const PopupMenuItem(
+                value: 'top_selection',
+                child: Row(
+                  children: [
+                    Icon(Icons.vertical_align_top),
+                    SizedBox(width: 8),
+                    Text('置顶选中'),
+                  ],
+                ),
+              ),
+              // 置底选中（对应原项目 menu_bottom_sel）
+              const PopupMenuItem(
+                value: 'bottom_selection',
+                child: Row(
+                  children: [
+                    Icon(Icons.vertical_align_bottom),
+                    SizedBox(width: 8),
+                    Text('置底选中'),
+                  ],
+                ),
+              ),
+              // 导出选中（对应原项目 menu_export_selection）
+              const PopupMenuItem(
+                value: 'export_selection',
+                child: Row(
+                  children: [
+                    Icon(Icons.file_upload),
+                    SizedBox(width: 8),
+                    Text('导出选中'),
+                  ],
+                ),
+              ),
+            ],
           ),
           IconButton(
             icon: const Icon(Icons.delete),
@@ -187,10 +312,6 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
   /// 菜单选择处理（对应原项目 ReplaceRuleActivity.onCompatOptionsItemSelected Line 221-245）
   Future<void> _onMenuSelected(String value) async {
     switch (value) {
-      case 'group_manage':
-        _showGroupManageDialog();
-        break;
-
       case 'import_online':
         // 在线导入（对应原项目 Line 228, 273-303）
         await _showImportOnlineDialog();
@@ -217,6 +338,86 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       case 'help':
         // 显示帮助（对应原项目 Line 235）
         await _showHelp('replaceRuleHelp');
+        break;
+    }
+  }
+
+  /// 分组菜单选择处理（对应原项目 ReplaceRuleActivity.onCompatOptionsItemSelected Line 236-242）
+  Future<void> _onGroupSelected(String value) async {
+    switch (value) {
+      case 'group_manage':
+        await _showGroupManageDialog();
+        // 重新加载分组列表
+        await _loadGroups();
+        break;
+
+      case 'group_null':
+        // 无分组（对应原项目 searchView.setQuery(getString(R.string.no_group), true)）
+        ref.read(replaceRuleViewModelProvider.notifier).loadNoGroupRules();
+        break;
+
+      default:
+        // 动态分组项（对应原项目 else if (item.groupId == R.id.replace_group)）
+        if (value.startsWith('group:')) {
+          final group = value.substring(6);
+          ref.read(replaceRuleViewModelProvider.notifier).searchByGroup(group);
+        }
+        break;
+    }
+  }
+
+  /// 选择操作菜单选择处理（对应原项目 ReplaceRuleActivity.onMenuItemClick Line 247-263）
+  Future<void> _onSelectionMenuSelected(String value) async {
+    if (_selected.isEmpty) return;
+
+    switch (value) {
+      // 启用选中（对应原项目 Line 249）
+      case 'enable_selection':
+        await ref
+            .read(replaceRuleViewModelProvider.notifier)
+            .enableSelection(_selected.toList());
+        setState(() {
+          _selected.clear();
+          _isSelectionMode = false;
+        });
+        break;
+
+      // 禁用选中（对应原项目 Line 250）
+      case 'disable_selection':
+        await ref
+            .read(replaceRuleViewModelProvider.notifier)
+            .disableSelection(_selected.toList());
+        setState(() {
+          _selected.clear();
+          _isSelectionMode = false;
+        });
+        break;
+
+      // 置顶选中（对应原项目 Line 251）
+      case 'top_selection':
+        await ref
+            .read(replaceRuleViewModelProvider.notifier)
+            .topSelect(_selected.toList());
+        setState(() {
+          _selected.clear();
+          _isSelectionMode = false;
+        });
+        break;
+
+      // 置底选中（对应原项目 Line 252）
+      case 'bottom_selection':
+        await ref
+            .read(replaceRuleViewModelProvider.notifier)
+            .bottomSelect(_selected.toList());
+        setState(() {
+          _selected.clear();
+          _isSelectionMode = false;
+        });
+        break;
+
+      // 导出选中（对应原项目 Line 253-260）
+      case 'export_selection':
+        await _exportSelection();
         break;
     }
   }
@@ -376,6 +577,46 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
         _selected.clear();
         _isSelectionMode = false;
       });
+    }
+  }
+
+  /// 导出选中规则为 JSON（对应原项目 ReplaceRuleActivity.onMenuItemClick Line 253-260）
+  Future<void> _exportSelection() async {
+    if (_selected.isEmpty) return;
+
+    try {
+      // 生成 JSON 数据（对应原项目 GSON.toJson(adapter.selection)）
+      final jsonList = _selected.map((rule) => rule.toJson()).toList();
+      final jsonStr = JsonEncoder.withIndent('  ').convert(jsonList);
+
+      // 使用 file_selector 选择保存位置（对应原项目 exportResult.launch）
+      const fileName = 'exportReplaceRule.json';
+      final outputLocation = await getSaveLocation(
+        suggestedName: fileName,
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'JSON', extensions: ['json']),
+        ],
+      );
+
+      if (outputLocation == null) return;
+
+      // 写入文件
+      final file = File(outputLocation.path);
+      await file.writeAsString(jsonStr);
+
+      // 复制路径到剪贴板（对应原项目 sendToClip(uri.toString())）
+      await Clipboard.setData(ClipboardData(text: outputLocation.path));
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('导出成功，路径已复制: ${outputLocation.path}')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
     }
   }
 

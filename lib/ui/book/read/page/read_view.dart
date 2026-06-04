@@ -8,6 +8,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ✅ 新增 - 读取配置
 import 'package:legado_flutter/helpers/config/read_tip_config.dart'; // ReadTipConfig
 import 'package:legado_flutter/helpers/config/theme_config.dart'; // ThemeConfig
+import 'package:legado_flutter/models/read_aloud.dart';
 import 'package:legado_flutter/models/read_book.dart';
 import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
 
@@ -637,10 +638,10 @@ class _ReadViewState extends ConsumerState<ReadView>
         );
         break;
       case 5: // 上一朗读段落
-        // TODO: 朗读功能 实现上一朗读段落
+        ref.read(readAloudProvider.notifier).prevParagraph();
         break;
       case 6: // 下一朗读段落
-        // TODO: 朗读功能 实现下一朗读段落
+        ref.read(readAloudProvider.notifier).nextParagraph();
         break;
       case 7: // 添加书签
         widget.callBack.addBookmark();
@@ -649,7 +650,7 @@ class _ReadViewState extends ConsumerState<ReadView>
         widget.callBack.showContentEditDialog?.call();
         break;
       case 9: // 替换切换
-        // TODO: 替换规则切换 实现替换状态切换
+        widget.callBack.changeReplaceRuleState();
         break;
       case 10: // 打开章节列表
         widget.callBack.openChapterList();
@@ -661,7 +662,7 @@ class _ReadViewState extends ConsumerState<ReadView>
         widget.callBack.changeReplaceRuleState();
         break;
       case 13: // 朗读暂停/恢复
-        // TODO: 朗读功能 实现朗读暂停/恢复
+        ref.read(readAloudProvider.notifier).toggle();
         break;
       default:
         break;

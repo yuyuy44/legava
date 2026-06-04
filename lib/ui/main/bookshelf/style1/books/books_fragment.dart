@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'base_books_adapter.dart';
 import 'books_adapter_grid.dart';
 import 'books_adapter_list.dart';
@@ -19,6 +20,9 @@ abstract class BooksFragmentCallback {
 
   /// 长按书籍
   void longClickBook(BookItem book);
+
+  /// 下拉刷新（更新书籍目录）
+  Future<void> onRefresh();
 }
 
 /// 样式1书籍 Fragment
@@ -57,16 +61,24 @@ class BooksFragmentState extends State<BooksFragment> {
     }
   }
 
+  /// 下拉刷新回调
+  Future<void> _handleRefresh() async {
+    if (widget.callback is BooksFragmentCallback) {
+      await (widget.callback as BooksFragmentCallback).onRefresh();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.books.isEmpty) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.book, size: 64, color: Colors.grey),
-            SizedBox(height: 16),
-            Text('暂无书籍', style: TextStyle(fontSize: 18, color: Colors.grey)),
+            const Icon(Icons.book, size: 64, color: Colors.grey),
+            const SizedBox(height: 16),
+            Text('bookshelf_empty'.getString(context),
+                style: const TextStyle(fontSize: 18, color: Colors.grey)),
           ],
         ),
       );
@@ -87,6 +99,10 @@ class BooksFragmentState extends State<BooksFragment> {
       );
     }
 
-    return adapter;
+    // 包裹 RefreshIndicator 实现下拉刷新（对应原项目 SwipeRefreshLayout）
+    return RefreshIndicator(
+      onRefresh: _handleRefresh,
+      child: adapter,
+    );
   }
 }

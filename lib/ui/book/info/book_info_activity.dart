@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legado_flutter/data/entities/book_source.dart';
+import 'package:legado_flutter/constants/book_type.dart';
 import 'package:legado_flutter/ui/book/read/open_read_book.dart';
+import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
+import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
+import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'book_info_view_model.dart';
 import '../changesource/change_book_source_dialog.dart';
-import '../changecover/change_cover_dialog.dart';
-import '../group/group_manage_dialog.dart';
+import '../group/group_select_dialog.dart';
 import '../toc/chapter_list_fragment.dart';
 import 'edit/book_info_edit_activity.dart'; // BookInfoEditActivity
 
@@ -80,138 +85,247 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     }
 
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          // 折叠工具栏
-          SliverAppBar(
-            expandedHeight: 300,
-            pinned: true,
-            flexibleSpace: FlexibleSpaceBar(
-              background: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // 背景模糊图
-                  book.coverUrl != null && book.coverUrl!.isNotEmpty
-                      ? Image.network(
-                          book.coverUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainerHighest,
-                            );
-                          },
-                        )
-                      : Container(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHighest,
+      body: RefreshIndicator(
+        onRefresh: () => ref.read(bookInfoProvider.notifier).refreshBook(book),
+        child: CustomScrollView(
+          slivers: [
+            // 折叠工具栏
+            SliverAppBar(
+              expandedHeight: 300,
+              pinned: true,
+              flexibleSpace: FlexibleSpaceBar(
+                background: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // 背景模糊图
+                    book.coverUrl != null && book.coverUrl!.isNotEmpty
+                        ? Image.network(
+                            book.coverUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Container(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerHighest,
+                              );
+                            },
+                          )
+                        : Container(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainerHighest,
+                          ),
+                    // 渐变遮罩
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.7),
+                          ],
                         ),
-                  // 渐变遮罩
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    // 书籍信息
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 16,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          GestureDetector(
+                            onTap: () {
+                              // 点击书名搜索（对应原项目 tvName.setOnClickListener）
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (context) => SearchScreen(
+                                    searchScope: book.name,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Text(
+                              book.name,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          GestureDetector(
+                            onTap: () {
+                              // 点击作者搜索（对应原项目 tvAuthor.setOnClickListener）
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (context) => SearchScreen(
+                                    searchScope: book.author,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Text(
+                              book.author,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
+                          if (book.kind != null && book.kind!.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              book.kind!,
+                              style: const TextStyle(
+                                color: Colors.white60,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
+                  ],
+                ),
+              ),
+              actions: [
+                // 编辑按钮（对应原项目 menu_edit，仅书架内可见）
+                if (state.inBookshelf)
+                  IconButton(
+                    icon: const Icon(Icons.edit),
+                    onPressed: () => _editBookInfo(),
                   ),
-                  // 书籍信息
-                  Positioned(
-                    left: 16,
-                    right: 16,
-                    bottom: 16,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          book.name,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          book.author,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 16,
-                          ),
-                        ),
-                        if (book.kind != null && book.kind!.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            book.kind!,
-                            style: const TextStyle(
-                              color: Colors.white60,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ],
+                // 分享按钮（对应原项目 menu_share_it）
+                IconButton(
+                  icon: const Icon(Icons.share),
+                  onPressed: () => _shareBook(book),
+                ),
+                // 更多选项
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (value) => _handleMenuAction(value, book),
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(value: 'refresh', child: Text('刷新')),
+                    if (state.bookSource?.loginUrl != null &&
+                        state.bookSource!.loginUrl!.isNotEmpty)
+                      const PopupMenuItem(value: 'login', child: Text('登录')),
+                    const PopupMenuItem(value: 'top', child: Text('置顶')),
+                    if (state.bookSource != null)
+                      const PopupMenuItem(
+                        value: 'set_source_variable',
+                        child: Text('设置源变量'),
+                      ),
+                    if (state.bookSource != null)
+                      const PopupMenuItem(
+                        value: 'set_book_variable',
+                        child: Text('设置书籍变量'),
+                      ),
+                    const PopupMenuItem(
+                      value: 'copy_book_url',
+                      child: Text('复制书籍URL'),
                     ),
-                  ),
-                ],
+                    const PopupMenuItem(
+                      value: 'copy_toc_url',
+                      child: Text('复制目录URL'),
+                    ),
+                    if (state.bookSource != null)
+                      CheckedPopupMenuItem(
+                        value: 'can_update',
+                        checked: book.canUpdate,
+                        child: const Text('允许更新'),
+                      ),
+                    const PopupMenuItem(
+                      value: 'clear_cache',
+                      child: Text('清除缓存'),
+                    ),
+                    const PopupMenuItem(value: 'delete', child: Text('删除')),
+                  ],
+                ),
+              ],
+            ),
+
+            // 书籍详细信息
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 操作按钮
+                    _buildActionButtons(book),
+
+                    const SizedBox(height: 24),
+
+                    // 简介
+                    _buildIntroSection(book),
+
+                    const SizedBox(height: 24),
+
+                    // 最新章节
+                    _buildLatestChapterSection(book),
+
+                    const SizedBox(height: 24),
+
+                    // 阅读进度
+                    _buildReadingProgressSection(book),
+
+                    const SizedBox(height: 24),
+
+                    // 书籍信息
+                    _buildBookInfoSection(book, state.bookSource),
+                  ],
+                ),
               ),
             ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.more_vert),
-                onPressed: () {
-                  _showMoreOptions(book);
-                },
-              ),
-            ],
-          ),
-
-          // 书籍详细信息
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 操作按钮
-                  _buildActionButtons(book),
-
-                  const SizedBox(height: 24),
-
-                  // 简介
-                  _buildIntroSection(book),
-
-                  const SizedBox(height: 24),
-
-                  // 最新章节
-                  _buildLatestChapterSection(book),
-
-                  const SizedBox(height: 24),
-
-                  // 阅读进度
-                  _buildReadingProgressSection(book),
-
-                  const SizedBox(height: 24),
-
-                  // 书籍信息
-                  _buildBookInfoSection(book),
-                ],
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          _openReader();
-        },
-        icon: const Icon(Icons.menu_book),
-        label: const Text('开始阅读'),
+      // 底部操作栏（对应原项目 flAction，包含 tvShelf、tvChangeSource、tvTocView、tvChangeGroup）
+      bottomNavigationBar: BottomAppBar(
+        child: Row(
+          children: [
+            // 加入/移出书架按钮（对应原项目 tvShelf）
+            Expanded(
+              child: TextButton.icon(
+                onPressed: () => _toggleBookshelf(book, state.inBookshelf),
+                icon: Icon(
+                  state.inBookshelf ? Icons.remove_circle_outline : Icons.add_circle_outline,
+                ),
+                label: Text(
+                  state.inBookshelf ? '移出书架' : '加入书架',
+                ),
+              ),
+            ),
+            // 换源按钮（对应原项目 tvChangeSource）
+            Expanded(
+              child: TextButton.icon(
+                onPressed: () => _changeSource(book),
+                icon: const Icon(Icons.swap_horiz),
+                label: const Text('换源'),
+              ),
+            ),
+            // 目录按钮（对应原项目 tvTocView）
+            Expanded(
+              child: TextButton.icon(
+                onPressed: () => _viewToc(),
+                icon: const Icon(Icons.list),
+                label: const Text('目录'),
+              ),
+            ),
+            // 分组按钮（对应原项目 tvChangeGroup）
+            Expanded(
+              child: TextButton.icon(
+                onPressed: () => _changeGroup(book),
+                icon: const Icon(Icons.folder),
+                label: const Text('分组'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -220,33 +334,10 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     return Row(
       children: [
         Expanded(
-          child: OutlinedButton.icon(
-            onPressed: () {
-              // 换源
-              _changeSource(book);
-            },
-            icon: const Icon(Icons.swap_horiz),
-            label: const Text('换源'),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: () {
-              _updateChapters();
-            },
-            icon: const Icon(Icons.refresh),
-            label: const Text('更新'),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
           child: ElevatedButton.icon(
-            onPressed: () {
-              _viewToc();
-            },
-            icon: const Icon(Icons.list),
-            label: const Text('目录'),
+            onPressed: () => _openReader(),
+            icon: const Icon(Icons.menu_book),
+            label: const Text('开始阅读'),
           ),
         ),
       ],
@@ -384,7 +475,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     );
   }
 
-  Widget _buildBookInfoSection(Book book) {
+  Widget _buildBookInfoSection(Book book, BookSource? bookSource) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -396,7 +487,11 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         Card(
           child: Column(
             children: [
-              _buildInfoRow('书源', book.originName),
+              // 书源名称可点击跳转编辑（对应原项目 tvOrigin.setOnClickListener）
+              InkWell(
+                onTap: () => _editSource(book, bookSource),
+                child: _buildInfoRow('书源', book.originName),
+              ),
               const Divider(height: 1),
               _buildInfoRow('类型', book.kind ?? '未知'),
               const Divider(height: 1),
@@ -434,46 +529,155 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     );
   }
 
-  void _showMoreOptions(Book book) {
-    showModalBottomSheet(
+  /// 处理菜单操作（对应原项目 onCompatOptionsItemSelected）
+  void _handleMenuAction(String action, Book book) {
+    final notifier = ref.read(bookInfoProvider.notifier);
+    switch (action) {
+      case 'refresh':
+        notifier.refreshBook(book);
+        break;
+      case 'login':
+        // TODO: SourceLoginActivity 需实现
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('登录功能待实现')));
+        break;
+      case 'top':
+        notifier.topBook();
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('已置顶')));
+        break;
+      case 'set_source_variable':
+        _setSourceVariable();
+        break;
+      case 'set_book_variable':
+        _setBookVariable(book);
+        break;
+      case 'copy_book_url':
+        Clipboard.setData(ClipboardData(text: book.bookUrl));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('已复制书籍URL')));
+        break;
+      case 'copy_toc_url':
+        Clipboard.setData(ClipboardData(text: book.tocUrl));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('已复制目录URL')));
+        break;
+      case 'can_update':
+        book.canUpdate = !book.canUpdate;
+        if (ref.read(bookInfoProvider).inBookshelf) {
+          if (!book.canUpdate) {
+            book.removeType([BookType.updateError]);
+          }
+          notifier.saveBook(book);
+        }
+        setState(() {});
+        break;
+      case 'clear_cache':
+        notifier.clearCache();
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('缓存已清除')));
+        break;
+      case 'delete':
+        _confirmDelete(book);
+        break;
+    }
+  }
+
+  /// 分享书籍（对应原项目 menu_share_it）
+  void _shareBook(Book book) {
+    // TODO: 分享功能需实现二维码分享
+    final shareStr = book.bookUrl;
+    Clipboard.setData(ClipboardData(text: shareStr));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('书籍链接已复制到剪贴板')));
+  }
+
+  /// 设置源变量（对应原项目 menu_set_source_variable）
+  void _setSourceVariable() {
+    final source = ref.read(bookInfoProvider).bookSource;
+    if (source == null) return;
+
+    showDialog(
       context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit),
-              title: const Text('编辑'),
-              onTap: () {
-                Navigator.pop(context);
-                _editBookInfo();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.image),
-              title: const Text('更换封面'),
-              onTap: () {
-                Navigator.pop(context);
-                _changeCover();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.group),
-              title: const Text('分组管理'),
-              onTap: () {
-                Navigator.pop(context);
-                _manageGroups();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete),
-              title: const Text('删除'),
-              onTap: () {
-                Navigator.pop(context);
-                _confirmDelete(book);
-              },
-            ),
-          ],
+      builder: (context) => VariableDialog(
+        title: '设置源变量',
+        variableKey: source.bookSourceUrl,
+        variable: source.getVariable(),
+        comment: source.getDisplayVariableComment('源变量可在js中通过source.getVariable()获取'),
+        callback: _SourceVariableCallback(ref),
+      ),
+    );
+  }
+
+  /// 设置书籍变量（对应原项目 menu_set_book_variable）
+  void _setBookVariable(Book book) {
+    final source = ref.read(bookInfoProvider).bookSource;
+    if (source == null) return;
+
+    showDialog(
+      context: context,
+      builder: (context) => VariableDialog(
+        title: '设置书籍变量',
+        variableKey: book.bookUrl,
+        variable: book.getVariable('custom'),
+        comment: source.getDisplayVariableComment('书籍变量可在js中通过book.getVariable("custom")获取'),
+        callback: _BookVariableCallback(ref, book),
+      ),
+    );
+  }
+
+  /// 加入/移出书架（对应原项目 tvShelf.setOnClickListener）
+  Future<void> _toggleBookshelf(Book book, bool inBookshelf) async {
+    if (inBookshelf) {
+      // 移出书架
+      _confirmDelete(book);
+    } else {
+      // 加入书架
+      await ref.read(bookInfoProvider.notifier).addToBookshelf();
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('已加入书架')));
+      }
+    }
+  }
+
+  /// 分组选择（对应原项目 tvChangeGroup.setOnClickListener）
+  Future<void> _changeGroup(Book book) async {
+    final result = await showDialog<int>(
+      context: context,
+      builder: (context) => GroupSelectDialog(groupId: book.group),
+    );
+
+    if (result != null && mounted) {
+      book.group = result;
+      await ref.read(bookInfoProvider.notifier).saveBook(book);
+      if (mounted) {
+        setState(() {});
+      }
+    }
+  }
+
+  /// 点击书源名称跳转编辑（对应原项目 tvOrigin.setOnClickListener）
+  void _editSource(Book book, BookSource? bookSource) {
+    if (book.isLocal) return;
+    if (bookSource == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('书源不存在')));
+      return;
+    }
+    // 跳转到书源编辑页（对应原项目 editSourceResult.launch）
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => BookSourceEditActivity(
+          bookSourceUrl: book.origin,
         ),
       ),
     );
@@ -514,57 +718,6 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       context: context,
       builder: (context) => ChangeSourceDialog(currentBook: book),
     );
-  }
-
-  Future<void> _updateChapters() async {
-    final book = ref.read(bookInfoProvider).book;
-    if (book == null) return;
-
-    // 显示加载对话框
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => const Center(
-        child: Card(
-          child: Padding(
-            padding: EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(),
-                SizedBox(height: 16),
-                Text('更新目录中...'),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
-    try {
-      // 调用 Notifier 的 refreshToc 方法
-      await ref.read(bookInfoProvider.notifier).refreshToc();
-
-      // 关闭加载对话框
-      if (mounted) {
-        Navigator.of(context).pop();
-
-        // 显示成功提示
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('目录更新成功')));
-      }
-    } catch (e) {
-      // 关闭加载对话框
-      if (mounted) {
-        Navigator.of(context).pop();
-
-        // 显示错误提示
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('更新失败: $e')));
-      }
-    }
   }
 
   void _viewToc() {
@@ -609,54 +762,6 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     );
   }
 
-  /// 更换封面（对应原项目 Line 458）
-  Future<void> _changeCover() async {
-    final book = ref.read(bookInfoProvider).book;
-    if (book == null) return;
-
-    // 显示更换封面对话框
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => ChangeCoverDialog(
-        bookName: book.name,
-        bookAuthor: book.getRealAuthor(),
-      ),
-    );
-
-    if (result != null && mounted) {
-      // 更新书籍封面
-      final notifier = ref.read(bookInfoProvider.notifier);
-      await notifier.updateCover(result);
-
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('封面已更新')));
-      }
-    }
-  }
-
-  /// 分组管理（对应原项目 Line 466）
-  Future<void> _manageGroups() async {
-    final book = ref.read(bookInfoProvider).book;
-    if (book == null) return;
-
-    // 显示分组管理对话框
-    await showDialog(
-      context: context,
-      builder: (context) => const GroupManageDialog(),
-    );
-
-    if (mounted) {
-      // 刷新书籍信息以显示最新的分组
-      final currentBook = ref.read(bookInfoProvider).book;
-      if (currentBook != null) {
-        final notifier = ref.read(bookInfoProvider.notifier);
-        await notifier.loadBookInfo(currentBook);
-      }
-    }
-  }
-
   String _formatTime(int timestamp) {
     if (timestamp == 0) return '未知';
     final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
@@ -674,5 +779,29 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     } else {
       return '刚刚';
     }
+  }
+}
+
+/// 书源变量设置回调（对应原项目 VariableDialog.Callback）
+class _SourceVariableCallback implements VariableDialogCallback {
+  final WidgetRef ref;
+  _SourceVariableCallback(this.ref);
+
+  @override
+  void setVariable(String key, String? variable) {
+    final source = ref.read(bookInfoProvider).bookSource;
+    source?.setVariable(variable);
+  }
+}
+
+/// 书籍变量设置回调（对应原项目 VariableDialog.Callback）
+class _BookVariableCallback implements VariableDialogCallback {
+  final WidgetRef ref;
+  final Book book;
+  _BookVariableCallback(this.ref, this.book);
+
+  @override
+  void setVariable(String key, String? variable) {
+    book.putVariable('custom', variable);
   }
 }

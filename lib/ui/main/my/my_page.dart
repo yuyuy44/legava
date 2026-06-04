@@ -2,8 +2,9 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // rootBundle
+import 'package:flutter/services.dart'; // rootBundle, Clipboard
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:legado_flutter/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
 import 'package:legado_flutter/ui/book/toc/rule/txt_toc_rule_activity.dart'; // TxtTocRuleActivity
 import 'package:legado_flutter/ui/replace/replace_rule_activity.dart'; // ReplaceRuleActivity
@@ -14,13 +15,29 @@ import 'package:legado_flutter/ui/file/file_manage_activity.dart'; // FileManage
 import 'package:legado_flutter/ui/about/read_record_activity.dart'; // ReadRecordActivity
 import 'package:legado_flutter/ui/about/about_activity.dart'; // AboutActivity
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart'; // TextDialog, TextDialogMode
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/services/web_service.dart'; // WebService, webService
+import 'package:legado_flutter/constants/event_bus.dart'; // postEvent, EventBus
 
 /// 我的页面
-class MyPage extends ConsumerWidget {
+class MyPage extends ConsumerStatefulWidget {
   const MyPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyPage> createState() => _MyPageState();
+}
+
+class _MyPageState extends ConsumerState<MyPage> {
+  /// 主题模式选项（对应原项目 NameListPreference）
+  static const List<_ThemeOption> _themeOptions = [
+    _ThemeOption(key: '0', label: '跟随系统', icon: Icons.brightness_auto),
+    _ThemeOption(key: '1', label: '日间', icon: Icons.light_mode),
+    _ThemeOption(key: '2', label: '夜间', icon: Icons.dark_mode),
+    _ThemeOption(key: '3', label: 'E-Ink', icon: Icons.chrome_reader_mode),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('我的'),
@@ -36,6 +53,29 @@ class MyPage extends ConsumerWidget {
       ),
       body: ListView(
         children: [
+          // Web 服务开关（对应原项目 SwitchPreference webService）
+          // 使用 GestureDetector 包裹 SwitchListTile 以支持长按
+          GestureDetector(
+            onLongPress: () => _showWebServiceMenu(),
+            child: SwitchListTile(
+              secondary: const Icon(Icons.language),
+              title: const Text('Web服务'),
+              subtitle: Text(_webServiceSubtitle),
+              value: AppConfig.instance.webServiceEnable,
+              onChanged: (value) => _toggleWebService(value),
+            ),
+          ),
+
+          // 主题模式快捷切换（对应原项目 NameListPreference themeMode）
+          ListTile(
+            leading: Icon(_currentThemeIcon),
+            title: const Text('主题模式'),
+            subtitle: Text(_currentThemeLabel),
+            onTap: () => _showThemeModeDialog(),
+          ),
+
+          const Divider(),
+
           // 书源管理（对应原项目 Line 147: bookSourceManage）
           ListTile(
             leading: const Icon(Icons.source),
@@ -193,6 +233,207 @@ class MyPage extends ConsumerWidget {
     );
   }
 
+  // ==================== Web 服务相关 ====================
+
+  /// Web 服务副标题
+  String get _webServiceSubtitle {
+    if (webService.isRunning) {
+      return webService.httpUrl;
+    }
+    return AppConfig.instance.webServiceEnable ? '已启用（未运行）' : '未启用';
+  }
+
+  /// 切换 Web 服务开关
+  Future<void> _toggleWebService(bool enable) async {
+    setState(() {
+      AppConfig.instance.webServiceEnable = enable;
+    });
+
+    if (enable) {
+      // 启动 Web 服务
+      try {
+        final config = WebServiceConfig(
+          httpPort: AppConfig.instance.webPort,
+          enabled: true,
+        );
+        await webService.start(config);
+        if (mounted) {
+          setState(() {});
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Web服务已启动: ${webService.httpUrl}')));
+        }
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            AppConfig.instance.webServiceEnable = false;
+          });
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Web服务启动失败: $e')));
+        }
+      }
+    } else {
+      // 停止 Web 服务
+      try {
+        await webService.stop();
+        if (mounted) {
+          setState(() {});
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Web服务已停止')));
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Web服务停止失败: $e')));
+        }
+      }
+    }
+  }
+
+  /// 显示 Web 服务长按菜单（对应原项目长按复制地址或浏览器打开）
+  void _showWebServiceMenu() {
+    if (!webService.isRunning) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Web服务未运行')));
+      return;
+    }
+
+    // 捕获当前 context，避免异步后使用
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    final navContext = context;
+
+    showModalBottomSheet(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.copy),
+              title: const Text('复制地址'),
+              subtitle: Text(webService.httpUrl),
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: webService.httpUrl));
+                Navigator.pop(sheetContext);
+                scaffoldMessenger.showSnackBar(
+                  const SnackBar(content: Text('已复制到剪贴板')),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.open_in_browser),
+              title: const Text('浏览器打开'),
+              subtitle: Text(webService.httpUrl),
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                final uri = Uri.parse(webService.httpUrl);
+                if (await canLaunchUrl(uri)) {
+                  await launchUrl(uri);
+                } else {
+                  if (navContext.mounted) {
+                    ScaffoldMessenger.of(navContext).showSnackBar(
+                      const SnackBar(content: Text('无法打开浏览器')),
+                    );
+                  }
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ==================== 主题模式相关 ====================
+
+  /// 当前主题模式标签
+  String get _currentThemeLabel {
+    final mode = AppConfig.instance.themeMode;
+    return _themeOptions.firstWhere(
+      (opt) => opt.key == mode,
+      orElse: () => _themeOptions.first,
+    ).label;
+  }
+
+  /// 当前主题模式图标
+  IconData get _currentThemeIcon {
+    final mode = AppConfig.instance.themeMode;
+    return _themeOptions.firstWhere(
+      (opt) => opt.key == mode,
+      orElse: () => _themeOptions.first,
+    ).icon;
+  }
+
+  /// 显示主题模式选择对话框（对应原项目 NameListPreference）
+  void _showThemeModeDialog() {
+    final currentMode = AppConfig.instance.themeMode;
+    showDialog(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('主题模式'),
+        children: _themeOptions.map((option) {
+          return SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _changeThemeMode(option.key);
+            },
+            child: Row(
+              children: [
+                Icon(
+                  option.icon,
+                  size: 20,
+                  color: option.key == currentMode
+                      ? Theme.of(context).colorScheme.primary
+                      : null,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  option.label,
+                  style: option.key == currentMode
+                      ? TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                        )
+                      : null,
+                ),
+                const Spacer(),
+                if (option.key == currentMode)
+                  Icon(
+                    Icons.check,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  /// 切换主题模式
+  void _changeThemeMode(String mode) {
+    setState(() {
+      AppConfig.instance.themeMode = mode;
+    });
+
+    // 根据主题模式更新夜间模式状态
+    if (mode == '2') {
+      AppConfig.instance.isNightTheme = true;
+    } else if (mode == '1' || mode == '3') {
+      AppConfig.instance.isNightTheme = false;
+    }
+    // mode == '0' 跟随系统，不修改 isNightTheme
+
+    // 通知应用重建以应用新主题
+    postEvent(EventBus.recreate, '');
+  }
+
+  // ==================== 其他方法 ====================
+
   /// 显示帮助文档
   ///
   /// 对应原项目: FragmentExtensions.kt Line 108-111 (showHelp)
@@ -245,4 +486,17 @@ class MyPage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// 主题模式选项
+class _ThemeOption {
+  final String key;
+  final String label;
+  final IconData icon;
+
+  const _ThemeOption({
+    required this.key,
+    required this.label,
+    required this.icon,
+  });
 }

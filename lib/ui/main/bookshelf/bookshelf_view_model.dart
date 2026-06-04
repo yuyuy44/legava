@@ -26,12 +26,18 @@ class BookshelfState {
   final bool isLoading;
   final String? error;
   final int addBookProgress; // -1 表示未在进行中，>=0 表示进度
+  final int groupId; // 当前分组 ID
+  final int bookSort; // 排序方式（对应 AppConfig.bookshelfSort）
+  final bool sortAscending; // 排序方向
 
   const BookshelfState({
     this.books = const [],
     this.isLoading = false,
     this.error,
     this.addBookProgress = -1,
+    this.groupId = -1, // 默认 -1 = 全部
+    this.bookSort = 0,
+    this.sortAscending = false,
   });
 
   BookshelfState copyWith({
@@ -39,12 +45,18 @@ class BookshelfState {
     bool? isLoading,
     String? error,
     int? addBookProgress,
+    int? groupId,
+    int? bookSort,
+    bool? sortAscending,
   }) {
     return BookshelfState(
       books: books ?? this.books,
       isLoading: isLoading ?? this.isLoading,
       error: error,
       addBookProgress: addBookProgress ?? this.addBookProgress,
+      groupId: groupId ?? this.groupId,
+      bookSort: bookSort ?? this.bookSort,
+      sortAscending: sortAscending ?? this.sortAscending,
     );
   }
 }
@@ -58,6 +70,74 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   bool _isLoadingBooks = false;
   bool _needsReload = false;
 
+  /// 设置分组 ID（对应原项目切换分组时更新数据）
+  void setGroupId(int groupId) {
+    state = state.copyWith(groupId: groupId);
+    loadBooks();
+  }
+
+  /// 设置排序方式（对应原项目 upSort）
+  void setBookSort(int bookSort) {
+    state = state.copyWith(bookSort: bookSort);
+    loadBooks();
+  }
+
+  /// 切换排序方向
+  void toggleSortAscending() {
+    state = state.copyWith(sortAscending: !state.sortAscending);
+    loadBooks();
+  }
+
+  /// 对书籍列表排序（对应原项目 BookSort 排序逻辑）
+  ///
+  /// 排序方式：
+  /// 0 - 按 durChapterTime 降序（最近阅读，默认）
+  /// 1 - 按 latestChapterTime 降序（更新时间）
+  /// 2 - 按 name 排序（书名）
+  /// 3 - 按 order 升序（手动排序）
+  /// 4 - 综合排序
+  /// 5 - 按作者排序
+  List<Book> _sortBooks(List<Book> books, int bookSort, bool ascending) {
+    final sortedBooks = List<Book>.from(books);
+
+    switch (bookSort) {
+      case 0: // 最近阅读（按 durChapterTime）
+        sortedBooks.sort((a, b) => a.durChapterTime.compareTo(b.durChapterTime));
+        break;
+      case 1: // 更新时间（按 latestChapterTime）
+        sortedBooks.sort((a, b) => a.latestChapterTime.compareTo(b.latestChapterTime));
+        break;
+      case 2: // 书名（按 name 中文排序）
+        sortedBooks.sort((a, b) => a.name.compareTo(b.name));
+        break;
+      case 3: // 手动排序（按 order）
+        sortedBooks.sort((a, b) => a.order.compareTo(b.order));
+        break;
+      case 4: // 综合排序（按 durChapterTime + 最新章节时间综合）
+        sortedBooks.sort((a, b) {
+          final aTime = a.durChapterTime > a.latestChapterTime
+              ? a.durChapterTime
+              : a.latestChapterTime;
+          final bTime = b.durChapterTime > b.latestChapterTime
+              ? b.durChapterTime
+              : b.latestChapterTime;
+          return aTime.compareTo(bTime);
+        });
+        break;
+      case 5: // 按作者排序
+        sortedBooks.sort((a, b) => a.author.compareTo(b.author));
+        break;
+      default:
+        sortedBooks.sort((a, b) => a.durChapterTime.compareTo(b.durChapterTime));
+    }
+
+    if (ascending) {
+      return sortedBooks;
+    } else {
+      return sortedBooks.reversed.toList();
+    }
+  }
+
   Future<void> loadBooks() async {
     if (_isLoadingBooks) {
       _needsReload = true;
@@ -66,8 +146,28 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     _isLoadingBooks = true;
     state = state.copyWith(isLoading: true);
     try {
-      final books = await appDb.bookDao.all;
-      state = state.copyWith(books: books, isLoading: false);
+      // 根据分组获取书籍（对应原项目 flowByGroup）
+      final groupId = state.groupId;
+      List<Book> books;
+      if (groupId == -1) {
+        // 全部书籍
+        books = await appDb.bookDao.all;
+      } else {
+        // 按分组过滤
+        books = await appDb.bookDao.flowByGroup(groupId).first;
+      }
+
+      // 获取排序方式（优先使用分组自定义排序，否则使用全局排序）
+      final bookSort = await AppConfig.instance.getBookSortByGroupId(groupId);
+
+      // 排序
+      final sortedBooks = _sortBooks(books, bookSort, state.sortAscending);
+
+      state = state.copyWith(
+        books: sortedBooks,
+        isLoading: false,
+        bookSort: bookSort,
+      );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载书籍失败: $e');
     } finally {

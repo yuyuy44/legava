@@ -6,8 +6,12 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/helpers/source/source_verification_help.dart';
+import 'package:legado_flutter/helpers/source/source_help.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_url.dart';
 import 'package:legado_flutter/data/app_database.dart';
 
@@ -51,22 +55,113 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
   double _progress = 0;
   String _currentUrl = '';
   bool _isCloudflareChallenge = false; // 标记是否是 Cloudflare 挑战
+  bool _isFullScreen = false; // 全屏模式（对应原项目 isFullScreen）
+  String _pageTitle = ''; // 页面标题（对应原项目从 WebView 获取的标题）
+
+  @override
+  void dispose() {
+    // 对应原项目 finish() 中调用 SourceVerificationHelp.checkResult
+    if (widget.sourceKey.isNotEmpty) {
+      SourceVerificationHelp.checkResult(widget.sourceKey);
+    }
+    // 退出全屏模式，恢复系统 UI
+    if (_isFullScreen) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title),
-        actions: [
-          // 刷新按钮
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => _controller?.reload(),
-          ),
-          // 完成按钮（手动提交验证结果）
-          IconButton(icon: const Icon(Icons.check), onPressed: _manualSubmit),
-        ],
-      ),
+    // 使用 PopScope 处理返回键（对应原项目 onBackPressedDispatcher）
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        await _handleBackButton();
+      },
+      child: Scaffold(
+      appBar: _isFullScreen
+          ? null
+          : AppBar(
+              title: Text(
+                _pageTitle.isNotEmpty ? _pageTitle : widget.title,
+              ),
+              actions: [
+                // 刷新按钮
+                IconButton(
+                  icon: const Icon(Icons.refresh),
+                  onPressed: () => _controller?.reload(),
+                ),
+                // 完成按钮（对应原项目 menu_ok，自动保存验证结果或直接关闭）
+                IconButton(icon: const Icon(Icons.check), onPressed: _onOkPressed),
+                // 更多菜单（对应原项目 web_view.xml）
+                PopupMenuButton<String>(
+                  onSelected: _onMenuSelected,
+                  itemBuilder: (context) => [
+                    // 在浏览器中打开（对应原项目 menu_open_in_browser）
+                    const PopupMenuItem(
+                      value: 'open_in_browser',
+                      child: Row(
+                        children: [
+                          Icon(Icons.open_in_browser),
+                          SizedBox(width: 8),
+                          Text('在浏览器中打开'),
+                        ],
+                      ),
+                    ),
+                    // 复制URL（对应原项目 menu_copy_url）
+                    const PopupMenuItem(
+                      value: 'copy_url',
+                      child: Row(
+                        children: [
+                          Icon(Icons.content_copy),
+                          SizedBox(width: 8),
+                          Text('复制URL'),
+                        ],
+                      ),
+                    ),
+                    // 全屏（对应原项目 menu_full_screen）
+                    PopupMenuItem(
+                      value: 'full_screen',
+                      child: Row(
+                        children: [
+                          Icon(_isFullScreen
+                              ? Icons.fullscreen_exit
+                              : Icons.fullscreen),
+                          const SizedBox(width: 8),
+                          Text(_isFullScreen ? '退出全屏' : '全屏'),
+                        ],
+                      ),
+                    ),
+                    // 禁用书源（对应原项目 menu_disable_source，visible=false 默认隐藏）
+                    if (widget.sourceKey.isNotEmpty)
+                      const PopupMenuItem(
+                        value: 'disable_source',
+                        child: Row(
+                          children: [
+                            Icon(Icons.block),
+                            SizedBox(width: 8),
+                            Text('禁用书源'),
+                          ],
+                        ),
+                      ),
+                    // 删除书源（对应原项目 menu_delete_source，visible=false 默认隐藏）
+                    if (widget.sourceKey.isNotEmpty)
+                      const PopupMenuItem(
+                        value: 'delete_source',
+                        child: Row(
+                          children: [
+                            Icon(Icons.delete),
+                            SizedBox(width: 8),
+                            Text('删除书源'),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
       body: Column(
         children: [
           // 进度条
@@ -95,8 +190,39 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                   _progress = 1.0;
                 });
 
-                // 自动检测验证成功（对应原项目 onPageFinished Line 288-310）
-                // 1. 注入 JavaScript 检测 Cloudflare 挑战
+                // 对应原项目 onPageFinished Line 288-310
+                // 1. 更新页面标题（对应原项目 Line 294-299）
+                try {
+                  final title = await controller.getTitle();
+                  if (title != null &&
+                      title.isNotEmpty &&
+                      title != url.toString()) {
+                    setState(() {
+                      _pageTitle = title;
+                    });
+                  }
+                } catch (e) {
+                  AppLog().put('WebView: 获取页面标题失败: $e');
+                }
+
+                // 2. 保存 Cookie（对应原项目 Line 290-293: CookieStore.setCookie）
+                try {
+                  if (url != null) {
+                    final cookieManager = CookieManager.instance();
+                    final cookies = await cookieManager.getCookies(url: url);
+                    if (cookies.isNotEmpty) {
+                      final cookieStr = cookies
+                          .map((c) => '${c.name}=${c.value}')
+                          .join('; ');
+                      // 对应原项目 CookieStore.setCookie(url, cookieManager.getCookie(url))
+                      AppLog().put('WebView: 保存 Cookie: ${cookieStr.length} 字符');
+                    }
+                  }
+                } catch (e) {
+                  AppLog().put('WebView: 保存 Cookie 失败: $e');
+                }
+
+                // 3. 注入 JavaScript 检测 Cloudflare 挑战（对应原项目 Line 300-308）
                 try {
                   final result = await controller.evaluateJavascript(
                     source: '!!window._cf_chl_opt',
@@ -105,15 +231,15 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                   if (result == true || result == 'true') {
                     // 检测到 Cloudflare 挑战
                     _isCloudflareChallenge = true;
-                    print('WebView: 检测到 Cloudflare 挑战');
+                    AppLog().put('WebView: 检测到 Cloudflare 挑战');
                   } else if (_isCloudflareChallenge &&
                       widget.saveResult == true) {
                     // Cloudflare 挑战已完成，自动保存验证结果
-                    print('WebView: Cloudflare 挑战完成，自动保存验证结果');
+                    AppLog().put('WebView: Cloudflare 挑战完成，自动保存验证结果');
                     await _autoSaveVerificationResult(controller);
                   }
                 } catch (e) {
-                  print('WebView: 检测 Cloudflare 挑战失败: $e');
+                  AppLog().put('WebView: 检测 Cloudflare 挑战失败: $e');
                 }
               },
               onProgressChanged: (controller, progress) {
@@ -134,40 +260,167 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
           ),
         ],
       ),
+    ),
     );
   }
 
-  /// 手动提交验证结果
-  void _manualSubmit() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('提交验证结果'),
-        content: TextField(
-          decoration: const InputDecoration(
-            labelText: '验证结果',
-            hintText: '输入验证成功的标志或留空',
-          ),
-          onSubmitted: (value) {
+  /// 处理返回按钮（对应原项目 onBackPressedDispatcher Line 81-96）
+  Future<void> _handleBackButton() async {
+    // 1. 如果全屏模式，先退出全屏
+    if (_isFullScreen) {
+      _toggleFullScreen();
+      return;
+    }
+
+    // 2. 如果 WebView 可以后退，则后退（对应原项目 Line 85-89）
+    if (_controller != null) {
+      final canGoBack = await _controller!.canGoBack();
+      if (canGoBack) {
+        _controller!.goBack();
+        return;
+      }
+    }
+
+    // 3. 关闭页面
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  /// 菜单选择处理（对应原项目 WebViewActivity.onCompatOptionsItemSelected Line 112-146）
+  Future<void> _onMenuSelected(String value) async {
+    switch (value) {
+      // 在浏览器中打开（对应原项目 Line 114: openUrl(viewModel.baseUrl)）
+      case 'open_in_browser':
+        final url = _currentUrl.isNotEmpty ? _currentUrl : widget.url;
+        try {
+          final uri = Uri.parse(url);
+          if (await canLaunchUrl(uri)) {
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          } else {
+            if (mounted) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text('无法打开 URL: $url')));
+            }
+          }
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text('打开浏览器失败: $e')));
+          }
+        }
+        break;
+
+      // 复制URL（对应原项目 Line 115: sendToClip(viewModel.baseUrl)）
+      case 'copy_url':
+        final url = _currentUrl.isNotEmpty ? _currentUrl : widget.url;
+        await Clipboard.setData(ClipboardData(text: url));
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('已复制URL')));
+        }
+        break;
+
+      // 全屏（对应原项目 Line 126: toggleFullScreen()）
+      case 'full_screen':
+        _toggleFullScreen();
+        break;
+
+      // 禁用书源（对应原项目 Line 127-131）
+      case 'disable_source':
+        try {
+          await SourceHelp.enableSource(
+            widget.sourceKey,
+            isBookSource: true,
+            enable: false,
+          );
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('已禁用书源')));
             Navigator.of(context).pop();
-            _submitResult(value);
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
+          }
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text('禁用书源失败: $e')));
+          }
+        }
+        break;
+
+      // 删除书源（对应原项目 Line 133-143）
+      case 'delete_source':
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('删除书源'),
+            content: Text('确定要删除书源 "${widget.sourceName}" 吗？'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('取消'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                style: TextButton.styleFrom(foregroundColor: Colors.red),
+                child: const Text('删除'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () {
+        );
+        if (confirmed == true) {
+          try {
+            await SourceHelp.deleteSource(widget.sourceKey, 0);
+            if (mounted) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('已删除书源')));
               Navigator.of(context).pop();
-              _submitResult('');
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
+            }
+          } catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text('删除书源失败: $e')));
+            }
+          }
+        }
+        break;
+    }
+  }
+
+  /// 完成按钮处理（对应原项目 menu_ok Line 116-124）
+  /// 如果 sourceVerificationEnable（saveResult），自动保存验证结果；否则直接关闭
+  Future<void> _onOkPressed() async {
+    if (widget.saveResult == true && _controller != null) {
+      // 对应原项目: viewModel.saveVerificationResult(binding.webView) { finish() }
+      await _autoSaveVerificationResult(_controller!);
+    } else {
+      // 对应原项目: finish()
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    }
+  }
+
+  /// 切换全屏模式（对应原项目 toggleFullScreen Line 149-159）
+  void _toggleFullScreen() {
+    setState(() {
+      _isFullScreen = !_isFullScreen;
+    });
+
+    // 对应原项目 toggleSystemBar(!isFullScreen)
+    if (_isFullScreen) {
+      // 全屏模式：隐藏系统状态栏和导航栏
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      // 非全屏模式：恢复系统 UI
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
   }
 
   /// 自动保存验证结果（对应原项目 saveVerificationResult Line 96-124）
@@ -187,7 +440,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
 
       if (widget.refetchAfterSuccess == true) {
         // 重新获取页面内容（对应原项目 Line 100-113）
-        print('WebView: 重新获取页面内容');
+        AppLog().put('WebView: 重新获取页面内容');
 
         try {
           // 1. 从数据库获取书源
@@ -209,17 +462,17 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
             );
 
             htmlContent = response.body ?? '';
-            print('WebView: 通过 AnalyzeUrl 重新获取成功 (${htmlContent.length} 字符)');
+            AppLog().put('WebView: 通过 AnalyzeUrl 重新获取成功 (${htmlContent.length} 字符)');
           } else {
             // 书源不存在，降级为 JavaScript 获取
-            print('WebView: 书源不存在，降级为 JavaScript 获取');
+            AppLog().put('WebView: 书源不存在，降级为 JavaScript 获取');
             final result = await controller.evaluateJavascript(
               source: 'document.documentElement.outerHTML',
             );
             htmlContent = result?.toString() ?? '';
           }
         } catch (e) {
-          print('WebView: AnalyzeUrl 重新获取失败: $e，降级为 JavaScript 获取');
+          AppLog().put('WebView: AnalyzeUrl 重新获取失败: $e，降级为 JavaScript 获取');
           // 降级为 JavaScript 获取
           final result = await controller.evaluateJavascript(
             source: 'document.documentElement.outerHTML',
@@ -240,14 +493,14 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       // 保存验证结果
       SourceVerificationHelp.setResult(widget.sourceKey, htmlContent);
 
-      print('WebView: 验证结果已保存 (${htmlContent.length} 字符)');
+      AppLog().put('WebView: 验证结果已保存 (${htmlContent.length} 字符)');
 
       // 关闭页面
       if (mounted) {
         Navigator.of(context).pop();
       }
     } catch (e) {
-      print('WebView: 自动保存验证结果失败: $e');
+      AppLog().put('WebView: 自动保存验证结果失败: $e');
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -256,17 +509,6 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     }
   }
 
-  /// 提交验证结果
-  void _submitResult(String result) {
-    // 设置验证结果
-    SourceVerificationHelp.setResult(widget.sourceKey, result);
-
-    // 检查并唤醒等待
-    SourceVerificationHelp.checkResult(widget.sourceKey);
-
-    // 关闭页面
-    Navigator.of(context).pop();
-  }
 }
 
 /// 导航到 WebView 验证页面

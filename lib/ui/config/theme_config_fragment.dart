@@ -1,6 +1,7 @@
 /// 主题设置页面 - 对应原 Android 项目的 ThemeConfigFragment.kt
 library;
 
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
@@ -8,6 +9,11 @@ import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/theme_config.dart'
     as theme_config_helper;
 import 'package:legado_flutter/constants/event_bus.dart';
+import 'package:legado_flutter/models/book_cover.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
+import 'package:legado_flutter/utils/md5_utils.dart';
 import 'theme_list_dialog.dart';
 import 'cover_config_fragment.dart';
 
@@ -75,6 +81,22 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               // 重建 Activity（对应原项目 Line 67）
               postEvent('RECREATE', '');
             },
+          ),
+
+          // 工具栏高度（对应原项目 XML Line 34-38, barElevation）
+          ListTile(
+            title: const Text('工具栏高度'),
+            subtitle: Text('当前: ${AppConfig.instance.elevation}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showElevationDialog(),
+          ),
+
+          // 字体缩放（对应原项目 XML Line 40-44, fontScale）
+          ListTile(
+            title: const Text('字体缩放'),
+            subtitle: Text(_getFontScaleSummary(AppConfig.instance.fontScale)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showFontScaleDialog(),
           ),
 
           // 封面设置（对应原项目 XML Line 46-52）
@@ -178,6 +200,26 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
             onTap: () => _showColorPicker(false, false),
           ),
 
+          // 日间背景图片（对应原项目 XML Line 104-106）
+          ListTile(
+            title: const Text('背景图片'),
+            subtitle: Text(
+              AppConfig.instance.bgImage ?? '选择图片',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(Icons.image),
+            onTap: () => _selectBgAction(false),
+          ),
+
+          // 保存日间主题（对应原项目 XML Line 108-114）
+          ListTile(
+            title: const Text('保存主题配置'),
+            subtitle: const Text('保存当前日间主题配置'),
+            trailing: const Icon(Icons.save),
+            onTap: () => _alertSaveTheme(false),
+          ),
+
           const Divider(),
 
           // ==================== 夜间模式（对应原项目 XML Line 118-170）====================
@@ -252,9 +294,37 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
             ),
             onTap: () => _showColorPicker(false, false, isNight: true),
           ),
+
+          // 夜间背景图片（对应原项目 XML Line 158-160）
+          ListTile(
+            title: const Text('背景图片'),
+            subtitle: Text(
+              AppConfig.instance.bgImageN ?? '选择图片',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(Icons.image),
+            onTap: () => _selectBgAction(true),
+          ),
+
+          // 保存夜间主题（对应原项目 XML Line 162-168）
+          ListTile(
+            title: const Text('保存主题配置'),
+            subtitle: const Text('保存当前夜间主题配置'),
+            trailing: const Icon(Icons.save),
+            onTap: () => _alertSaveTheme(true),
+          ),
         ],
       ),
     );
+  }
+
+  /// 获取字体缩放描述
+  String _getFontScaleSummary(int value) {
+    if (value == 0) {
+      return '跟随系统';
+    }
+    return '${(value / 10).toStringAsFixed(1)}x';
   }
 
   /// 显示颜色选择器对话框（对应原项目 XML 中的颜色配置项）
@@ -308,6 +378,26 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
             TextButton(
               child: const Text('确定'),
               onPressed: () {
+                // 颜色校验（对应原项目 ThemeConfigFragment Line 83-101）
+                if (!isPrimary && isBackground) {
+                  if (!isNight) {
+                    // 日间背景不能太暗
+                    if (!_isColorLight(pickerColor.toARGB32())) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('日间背景色不能太暗')),
+                      );
+                      return;
+                    }
+                  } else {
+                    // 夜间背景不能太亮
+                    if (_isColorLight(pickerColor.toARGB32())) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('夜间背景色不能太亮')),
+                      );
+                      return;
+                    }
+                  }
+                }
                 _saveColor(
                   isPrimary,
                   isBackground,
@@ -323,6 +413,16 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
     );
   }
 
+  /// 判断颜色是否为亮色（对应原项目 ColorUtils.isColorLight）
+  bool _isColorLight(int color) {
+    final r = (color >> 16) & 0xFF;
+    final g = (color >> 8) & 0xFF;
+    final b = color & 0xFF;
+    // 使用相对亮度公式
+    final luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance > 0.5;
+  }
+
   /// 获取颜色选择器标题
   String _getColorPickerTitle(bool isPrimary, bool isBackground, bool isNight) {
     final mode = isNight ? '夜间模式' : '日间模式';
@@ -331,7 +431,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
     } else if (isBackground) {
       return '$mode - 背景色';
     } else {
-      return '$mode - ${isPrimary ? "主色调" : "导航栏颜色"}';
+      return '$mode - 导航栏颜色';
     }
   }
 
@@ -362,9 +462,403 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
       }
     });
 
-    // 显示成功提示
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('颜色设置成功')));
+    // 应用主题变更（对应原项目 upTheme）
+    _upTheme(isNight);
+  }
+
+  /// 应用主题变更（对应原项目 ThemeConfigFragment.upTheme Line 304-311）
+  void _upTheme(bool isNightTheme) {
+    if (AppConfig.instance.isNightTheme == isNightTheme) {
+      theme_config_helper.ThemeConfig.applyTheme(context);
+      postEvent('RECREATE', '');
+    }
+  }
+
+  /// 选择背景图片操作（对应原项目 ThemeConfigFragment.selectBgAction Line 238-274）
+  void _selectBgAction(bool isNight) {
+    final bgKey = isNight ? 'bgImageN' : 'bgImage';
+    final currentBgPath =
+        isNight ? AppConfig.instance.bgImageN : AppConfig.instance.bgImage;
+
+    final actions = [
+      '背景图片模糊',
+      '选择图片',
+    ];
+    if (currentBgPath != null && currentBgPath.isNotEmpty) {
+      actions.add('删除');
+    }
+
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: actions.asMap().entries.map((entry) {
+            return ListTile(
+              title: Text(entry.value),
+              onTap: () {
+                Navigator.pop(context);
+                switch (entry.key) {
+                  case 0:
+                    _alertImageBlurring(isNight);
+                    break;
+                  case 1:
+                    _pickBgImage(isNight);
+                    break;
+                  case 2:
+                    // 删除背景图片
+                    setState(() {
+                      if (isNight) {
+                        AppConfig.instance.bgImageN = null;
+                      } else {
+                        AppConfig.instance.bgImage = null;
+                      }
+                    });
+                    _upTheme(isNight);
+                    break;
+                }
+              },
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  /// 显示背景图片模糊度设置对话框（对应原项目 ThemeConfigFragment.alertImageBlurring Line 276-302）
+  void _alertImageBlurring(bool isNight) {
+    final blurringKey = isNight;
+    int currentValue = blurringKey
+        ? AppConfig.instance.bgImageNBlurring
+        : AppConfig.instance.bgImageBlurring;
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('背景图片模糊'),
+        content: StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Slider(
+                  value: currentValue.toDouble(),
+                  min: 0,
+                  max: 25,
+                  divisions: 25,
+                  label: '$currentValue',
+                  onChanged: (value) {
+                    setDialogState(() => currentValue = value.round());
+                  },
+                ),
+                Text('模糊度: $currentValue'),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              setState(() {
+                if (isNight) {
+                  AppConfig.instance.bgImageNBlurring = currentValue;
+                } else {
+                  AppConfig.instance.bgImageBlurring = currentValue;
+                }
+              });
+              _upTheme(isNight);
+              Navigator.pop(context);
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 选择背景图片（对应原项目 ThemeConfigFragment.setBgFromUri Line 339-357）
+  Future<void> _pickBgImage(bool isNight) async {
+    final typeGroup = XTypeGroup(
+      label: 'Images',
+      extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
+    );
+
+    final file = await openFile(acceptedTypeGroups: [typeGroup]);
+    if (file == null || !mounted) return;
+
+    try {
+      // 读取文件内容
+      final bytes = await File(file.path).readAsBytes();
+
+      // 计算 MD5 哈希值作为文件名（对应原项目 MD5Utils.md5Encode）
+      final md5Hash = MD5Utils.md5EncodeBytes(bytes);
+      final suffix = path.extension(file.path);
+      final fileName = '$md5Hash$suffix';
+
+      // 获取存储目录（对应原项目 externalFiles）
+      final appDocDir = await getApplicationDocumentsDirectory();
+      final bgDirName = isNight ? 'bgImageN' : 'bgImage';
+      final bgDir = Directory(path.join(appDocDir.path, 'legado', bgDirName));
+
+      // 创建目录（如果不存在）
+      if (!await bgDir.exists()) {
+        await bgDir.create(recursive: true);
+      }
+
+      // 保存文件
+      final bgFile = File(path.join(bgDir.path, fileName));
+      await bgFile.writeAsBytes(bytes);
+
+      // 更新配置
+      setState(() {
+        if (isNight) {
+          AppConfig.instance.bgImageN = bgFile.path;
+        } else {
+          AppConfig.instance.bgImage = bgFile.path;
+        }
+      });
+
+      // 应用主题变更
+      _upTheme(isNight);
+
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('背景图片设置成功')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('设置背景图片失败: $e')));
+      }
+    }
+  }
+
+  /// 保存主题配置（对应原项目 ThemeConfigFragment.alertSaveTheme Line 215-236）
+  void _alertSaveTheme(bool isNight) {
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('主题名称'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: 'name',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              final themeName = controller.text.trim();
+              if (themeName.isNotEmpty) {
+                if (isNight) {
+                  theme_config_helper.ThemeConfig.addConfig(
+                    theme_config_helper.Config(
+                      themeName: themeName,
+                      isNightTheme: true,
+                      primaryColor:
+                          '#${AppConfig.instance.colorPrimaryNight.toRadixString(16).padLeft(8, '').substring(2)}',
+                      accentColor:
+                          '#${AppConfig.instance.colorAccentNight.toRadixString(16).padLeft(8, '').substring(2)}',
+                      backgroundColor:
+                          '#${AppConfig.instance.colorBackgroundNight.toRadixString(16).padLeft(8, '').substring(2)}',
+                      bottomBackground:
+                          '#${AppConfig.instance.colorBottomBackgroundNight.toRadixString(16).padLeft(8, '').substring(2)}',
+                    ),
+                  );
+                } else {
+                  theme_config_helper.ThemeConfig.addConfig(
+                    theme_config_helper.Config(
+                      themeName: themeName,
+                      isNightTheme: false,
+                      primaryColor:
+                          '#${AppConfig.instance.colorPrimary.toRadixString(16).padLeft(8, '').substring(2)}',
+                      accentColor:
+                          '#${AppConfig.instance.colorAccent.toRadixString(16).padLeft(8, '').substring(2)}',
+                      backgroundColor:
+                          '#${AppConfig.instance.colorBackground.toRadixString(16).padLeft(8, '').substring(2)}',
+                      bottomBackground:
+                          '#${AppConfig.instance.colorBottomBackground.toRadixString(16).padLeft(8, '').substring(2)}',
+                    ),
+                  );
+                }
+                theme_config_helper.ThemeConfig.save();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('主题 "$themeName" 保存成功')),
+                  );
+                }
+              }
+              Navigator.pop(context);
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示工具栏高度设置对话框（对应原项目 ThemeConfigFragment barElevation Line 169-181）
+  void _showElevationDialog() {
+    int selectedValue = AppConfig.instance.elevation;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('工具栏高度'),
+        content: StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.remove),
+                      onPressed: () {
+                        if (selectedValue > 0) {
+                          setDialogState(() => selectedValue--);
+                        }
+                      },
+                    ),
+                    Container(
+                      width: 80,
+                      alignment: Alignment.center,
+                      child: Text(
+                        '$selectedValue',
+                        style: const TextStyle(fontSize: 24),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.add),
+                      onPressed: () {
+                        if (selectedValue < 32) {
+                          setDialogState(() => selectedValue++);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              // 恢复默认值（对应原项目 setCustomButton）
+              setState(() {
+                AppConfig.instance.elevation = 3;
+              });
+              postEvent('RECREATE', '');
+              Navigator.pop(context);
+            },
+            child: const Text('默认'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              setState(() {
+                AppConfig.instance.elevation = selectedValue;
+              });
+              postEvent('RECREATE', '');
+              Navigator.pop(context);
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示字体缩放设置对话框（对应原项目 ThemeConfigFragment fontScale Line 183-195）
+  void _showFontScaleDialog() {
+    int selectedValue = AppConfig.instance.fontScale;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('字体缩放'),
+        content: StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.remove),
+                      onPressed: () {
+                        if (selectedValue > 8) {
+                          setDialogState(() => selectedValue--);
+                        }
+                      },
+                    ),
+                    Container(
+                      width: 80,
+                      alignment: Alignment.center,
+                      child: Text(
+                        selectedValue == 0
+                            ? '跟随系统'
+                            : '${(selectedValue / 10).toStringAsFixed(1)}x',
+                        style: const TextStyle(fontSize: 20),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.add),
+                      onPressed: () {
+                        if (selectedValue < 16) {
+                          setDialogState(() => selectedValue++);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              // 恢复默认值（对应原项目 setCustomButton）
+              setState(() {
+                AppConfig.instance.fontScale = 0;
+              });
+              postEvent('RECREATE', '');
+              Navigator.pop(context);
+            },
+            child: const Text('默认'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              setState(() {
+                AppConfig.instance.fontScale = selectedValue;
+              });
+              postEvent('RECREATE', '');
+              Navigator.pop(context);
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
   }
 }

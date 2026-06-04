@@ -15,6 +15,7 @@ import 'dart:io'; // File
 import 'package:file_selector/file_selector.dart'; // XFile, getSaveLocation
 import 'package:legado_flutter/data/entities/book.dart'; // Book
 import 'package:legado_flutter/data/app_database.dart'; // appDb
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/ui/main/bookshelf/base_bookshelf_fragment.dart'; // BaseBookshelfFragmentMixin
 import 'package:legado_flutter/ui/main/main_view_model.dart'; // MainViewModel
 import 'package:legado_flutter/constants/event_bus.dart'; // EventBus, observeEvent
@@ -105,6 +106,10 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
         durChapterIndex: book.durChapterIndex,
         totalChapterNum: book.totalChapterNum,
         isLocal: book.isLocal,
+        durChapterTitle: book.durChapterTitle,
+        latestChapterTitle: book.latestChapterTitle,
+        durChapterTime: book.durChapterTime,
+        latestChapterTime: book.latestChapterTime,
       );
     }).toList();
     // 更新 mixin 中的 books 字段，供菜单操作使用
@@ -393,7 +398,9 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
       body: books_frag.BooksFragment(
         key: _booksFragmentKey,
         books: books,
-        style: widget.style,
+        style: AppConfig.instance.bookshelfLayout == 1
+            ? books_frag.BookshelfStyle.list
+            : books_frag.BookshelfStyle.grid,
         callback: widget.callback,
       ),
     );
