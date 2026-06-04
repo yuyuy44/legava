@@ -35,10 +35,10 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
   Future<List<rrs.ReadRecordShow>> get allShow async {
     final result = await customSelect(
       '''
-      SELECT bookName, SUM(readTime) as readTime, MAX(lastRead) as lastRead
-      FROM readRecords
-      GROUP BY bookName
-      ORDER BY bookName COLLATE NOCASE
+      SELECT book_name, SUM(read_time) as read_time, MAX(last_read) as last_read
+      FROM read_records
+      GROUP BY book_name
+      ORDER BY book_name COLLATE NOCASE
       ''',
       readsFrom: {readRecords},
     ).get();
@@ -73,11 +73,11 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
     // order by bookName collate localized
     final result = await customSelect(
       '''
-      SELECT bookName, SUM(readTime) as readTime, MAX(lastRead) as lastRead
-      FROM readRecords
-      WHERE bookName LIKE ?
-      GROUP BY bookName
-      ORDER BY bookName COLLATE NOCASE
+      SELECT book_name, SUM(read_time) as read_time, MAX(last_read) as last_read
+      FROM read_records
+      WHERE book_name LIKE ?
+      GROUP BY book_name
+      ORDER BY book_name COLLATE NOCASE
       ''',
       variables: [Variable.withString('%$searchKey%')],
       readsFrom: {readRecords},
@@ -114,7 +114,7 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
       // 对应原项目 ReadRecordDao.kt Line 35-36
       // select sum(readTime) from readRecord where bookName = :bookName
       final result = await customSelect(
-        'SELECT SUM(readTime) as totalTime FROM readRecords WHERE bookName = ?',
+        'SELECT SUM(read_time) as totalTime FROM read_records WHERE book_name = ?',
         variables: [Variable.withString(bookName)],
         readsFrom: {readRecords},
       ).getSingleOrNull();

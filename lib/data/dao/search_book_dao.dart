@@ -44,10 +44,10 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
     // order by originOrder limit 1
     final result = await customSelect(
       '''
-      SELECT * FROM searchBooks 
-      WHERE name = ? AND author = ? 
-      AND origin IN (SELECT bookSourceUrl FROM book_sources) 
-      ORDER BY originOrder LIMIT 1
+      SELECT * FROM search_books
+      WHERE name = ? AND author = ?
+      AND origin IN (SELECT book_source_url FROM book_sources)
+      ORDER BY origin_order LIMIT 1
       ''',
       variables: [Variable.withString(name), Variable.withString(author)],
       readsFrom: {searchBooks, bookSources},
@@ -70,14 +70,14 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
     // 复杂的 JOIN 查询，关联 searchBooks 和 book_sources
     final results = await customSelect(
       '''
-      SELECT t1.name, t1.author, t1.origin, t1.originName, t1.coverUrl, t1.bookUrl, 
-             t1.type, t1.time, t1.intro, t1.kind, t1.latestChapterTitle, t1.tocUrl, t1.variable, 
-             t1.wordCount, t2.customOrder as originOrder, t1.chapterWordCountText, t1.respondTime, t1.chapterWordCount
-      FROM searchBooks as t1 
-      INNER JOIN book_sources as t2 ON t1.origin = t2.bookSourceUrl 
-      WHERE t1.name = ? AND t1.author LIKE '%'||?||'%' 
-      AND t2.enabled = 1 AND t2.bookSourceGroup LIKE '%'||?||'%'
-      ORDER BY t2.customOrder
+      SELECT t1.name, t1.author, t1.origin, t1.origin_name, t1.cover_url, t1.book_url,
+             t1.type, t1.time, t1.intro, t1.kind, t1.latest_chapter_title, t1.toc_url, t1.variable,
+             t1.word_count, t2.custom_order as origin_order, t1.chapter_word_count_text, t1.respond_time, t1.chapter_word_count
+      FROM search_books as t1
+      INNER JOIN book_sources as t2 ON t1.origin = t2.book_source_url
+      WHERE t1.name = ? AND t1.author LIKE '%'||?||'%'
+      AND t2.enabled = 1 AND t2.book_source_group LIKE '%'||?||'%'
+      ORDER BY t2.custom_order
       ''',
       variables: [
         Variable.withString(name),
@@ -101,16 +101,16 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
     // 复杂的 JOIN 查询，支持关键词搜索
     final results = await customSelect(
       '''
-      SELECT t1.name, t1.author, t1.origin, t1.originName, t1.coverUrl, t1.bookUrl, 
-             t1.type, t1.time, t1.intro, t1.kind, t1.latestChapterTitle, t1.tocUrl, t1.variable, 
-             t1.wordCount, t2.customOrder as originOrder, t1.chapterWordCountText, t1.respondTime, t1.chapterWordCount
-      FROM searchBooks as t1 
-      INNER JOIN book_sources as t2 ON t1.origin = t2.bookSourceUrl 
+      SELECT t1.name, t1.author, t1.origin, t1.origin_name, t1.cover_url, t1.book_url,
+             t1.type, t1.time, t1.intro, t1.kind, t1.latest_chapter_title, t1.toc_url, t1.variable,
+             t1.word_count, t2.custom_order as origin_order, t1.chapter_word_count_text, t1.respond_time, t1.chapter_word_count
+      FROM search_books as t1
+      INNER JOIN book_sources as t2 ON t1.origin = t2.book_source_url
       WHERE t1.name = ? AND t1.author LIKE '%'||?||'%'
-      AND t2.bookSourceGroup LIKE '%'||?||'%'
-      AND (originName LIKE '%'||?||'%' OR t1.latestChapterTitle LIKE '%'||?||'%')
-      AND t2.enabled = 1 
-      ORDER BY t2.customOrder
+      AND t2.book_source_group LIKE '%'||?||'%'
+      AND (origin_name LIKE '%'||?||'%' OR t1.latest_chapter_title LIKE '%'||?||'%')
+      AND t2.enabled = 1
+      ORDER BY t2.custom_order
       ''',
       variables: [
         Variable.withString(name),
@@ -134,15 +134,15 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
     // 复杂的 JOIN 查询，筛选有封面且启用的书源
     final results = await customSelect(
       '''
-      SELECT t1.name, t1.author, t1.origin, t1.originName, t1.coverUrl, t1.bookUrl, 
-             t1.type, t1.time, t1.intro, t1.kind, t1.latestChapterTitle, t1.tocUrl, t1.variable, 
-             t1.wordCount, t2.customOrder as originOrder, t1.chapterWordCountText, t1.respondTime, t1.chapterWordCount
-      FROM searchBooks as t1 
-      INNER JOIN book_sources as t2 ON t1.origin = t2.bookSourceUrl 
-      WHERE t1.name = ? AND t1.author = ? 
-      AND t1.coverUrl IS NOT NULL AND t1.coverUrl <> '' 
+      SELECT t1.name, t1.author, t1.origin, t1.origin_name, t1.cover_url, t1.book_url,
+             t1.type, t1.time, t1.intro, t1.kind, t1.latest_chapter_title, t1.toc_url, t1.variable,
+             t1.word_count, t2.custom_order as origin_order, t1.chapter_word_count_text, t1.respond_time, t1.chapter_word_count
+      FROM search_books as t1
+      INNER JOIN book_sources as t2 ON t1.origin = t2.book_source_url
+      WHERE t1.name = ? AND t1.author = ?
+      AND t1.cover_url IS NOT NULL AND t1.cover_url <> ''
       AND t2.enabled = 1
-      ORDER BY t2.customOrder
+      ORDER BY t2.custom_order
       ''',
       variables: [Variable.withString(name), Variable.withString(author)],
       readsFrom: {searchBooks, bookSources},
@@ -306,34 +306,34 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
     final data = result.data;
 
     return sb.SearchBook(
-      bookUrl: data['bookUrl'] is String ? data['bookUrl'] as String : '',
+      bookUrl: data['book_url'] is String ? data['book_url'] as String : '',
       origin: data['origin'] is String ? data['origin'] as String : '',
-      originName: data['originName'] is String
-          ? data['originName'] as String
+      originName: data['origin_name'] is String
+          ? data['origin_name'] as String
           : '',
       type: data['type'] is int ? data['type'] as int : 0,
       name: data['name'] is String ? data['name'] as String : '',
       author: data['author'] is String ? data['author'] as String : '',
       kind: data['kind'] is String ? data['kind'] as String : null,
-      coverUrl: data['coverUrl'] is String ? data['coverUrl'] as String : null,
+      coverUrl: data['cover_url'] is String ? data['cover_url'] as String : null,
       intro: data['intro'] is String ? data['intro'] as String : null,
-      wordCount: data['wordCount'] is String
-          ? data['wordCount'] as String
+      wordCount: data['word_count'] is String
+          ? data['word_count'] as String
           : null,
-      latestChapterTitle: data['latestChapterTitle'] is String
-          ? data['latestChapterTitle'] as String
+      latestChapterTitle: data['latest_chapter_title'] is String
+          ? data['latest_chapter_title'] as String
           : null,
-      tocUrl: data['tocUrl'] is String ? data['tocUrl'] as String : '',
+      tocUrl: data['toc_url'] is String ? data['toc_url'] as String : '',
       time: data['time'] is int ? data['time'] as int : 0,
       variable: data['variable'] is String ? data['variable'] as String : null,
-      originOrder: data['originOrder'] is int ? data['originOrder'] as int : 0,
-      chapterWordCountText: data['chapterWordCountText'] is String
-          ? data['chapterWordCountText'] as String
+      originOrder: data['origin_order'] is int ? data['origin_order'] as int : 0,
+      chapterWordCountText: data['chapter_word_count_text'] is String
+          ? data['chapter_word_count_text'] as String
           : null,
-      chapterWordCount: data['chapterWordCount'] is int
-          ? data['chapterWordCount'] as int
+      chapterWordCount: data['chapter_word_count'] is int
+          ? data['chapter_word_count'] as int
           : -1,
-      respondTime: data['respondTime'] is int ? data['respondTime'] as int : -1,
+      respondTime: data['respond_time'] is int ? data['respond_time'] as int : -1,
     );
   }
 

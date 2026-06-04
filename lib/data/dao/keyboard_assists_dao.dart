@@ -68,7 +68,7 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
   ///对应原项目 KeyboardAssistsDao.kt - val maxSerialNo:Int
   Future<int> get maxSerialNo async {
     final result = await customSelect(
-      'SELECT MAX(serialNo) as maxSerialNo FROM keyboardAssists',
+      'SELECT MAX(serial_no) as maxSerialNo FROM keyboard_assists',
       readsFrom: {keyboardAssists},
     ).getSingleOrNull();
 

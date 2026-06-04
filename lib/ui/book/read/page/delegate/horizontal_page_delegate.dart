@@ -156,6 +156,9 @@ abstract class HorizontalPageDelegate extends PageDelegate {
         case 'cancel':
           if (isMoved && !noNext) {
             _asyncSetBitmap().then((_) => onAnimStart(300));
+          } else if (isMoved && noNext) {
+            // 边界限制导致无法翻页，直接停止（对应原项目 noNext 时不执行翻页动画）
+            stopScroll();
           } else {
             onAnimStart(300);
           }
@@ -196,7 +199,7 @@ abstract class HorizontalPageDelegate extends PageDelegate {
       }
     }
 
-    if (isMoved) {
+    if (isMoved && !noNext) {
       // 判断是否取消（对应原项目 Line 105）
       isCancel = (mDirection == PageDirection.next) ? (x > lastX) : (x < lastX);
       isRunning = true;

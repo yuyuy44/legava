@@ -225,7 +225,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   ///对应原项目 ReplaceRuleDao.kt - val minOrder:Int
   Future<int?> get minOrder async {
     final result = await customSelect(
-      'SELECT MIN(sortOrder) as result FROM replace_rules',
+      'SELECT MIN(sort_order) as result FROM replace_rules',
       readsFrom: {replaceRules},
     ).getSingleOrNull();
 
@@ -247,7 +247,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   ///对应原项目 ReplaceRuleDao.kt - val summary:Int
   Future<int> get summary async {
     final result = await customSelect(
-      'SELECT COUNT(*) - SUM(isEnabled) as result FROM replace_rules',
+      'SELECT COUNT(*) - SUM(is_enabled) as result FROM replace_rules',
       readsFrom: {replaceRules},
     ).getSingleOrNull();
 

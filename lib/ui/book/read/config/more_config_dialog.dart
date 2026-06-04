@@ -12,6 +12,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 
 import 'padding_config_dialog.dart';
 import 'tip_config_dialog.dart';
@@ -71,10 +72,31 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final textColor = isLight ? Colors.black87 : Colors.white70;
-    final bgColor = isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
-    final dividerColor = isLight ? Colors.black12 : Colors.white12;
+    // 跟随阅读配置的背景色和文字色（与 read_menu 沉浸式颜色一致）
+    final immersiveMenu = AppConfig.instance.readBarStyleFollowPage &&
+        ReadBookConfig.durConfig.curBgType() == 0;
+
+    Color bgColor;
+    Color textColor;
+    if (immersiveMenu) {
+      // 沉浸模式：使用阅读配置的背景色和文字色
+      try {
+        final bgStr = ReadBookConfig.durConfig.curBgStr();
+        final hex = bgStr.startsWith('#') ? bgStr.substring(1) : bgStr;
+        bgColor = Color(0xFF000000 | int.parse(hex, radix: 16));
+      } catch (e) {
+        bgColor = _getBottomBackgroundColor();
+      }
+      textColor = Color(ReadBookConfig.durConfig.curTextColor());
+    } else {
+      // 非沉浸模式：使用主题背景色
+      bgColor = _getBottomBackgroundColor();
+      textColor = ColorUtils.getContrastColor(bgColor);
+    }
+
+    final dividerColor = textColor.withValues(alpha: 0.12);
+    // 获取主题强调色
+    final accentColor = _getAccentColor();
 
     return Align(
       alignment: Alignment.bottomCenter,
@@ -87,19 +109,20 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               // 顶部标题栏
-              _buildHeader(textColor),
+              _buildHeader(textColor, accentColor),
               Flexible(
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       // ===== 屏幕设置区域 =====
-                      _buildSectionTitle('屏幕设置', textColor),
+                      _buildSectionTitle('屏幕设置', accentColor),
                       _buildListPreference(
                         title: '屏幕方向',
                         options: _screenOrientationOptions,
                         currentValue: AppConfig.instance.screenOrientation ?? '0',
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.screenOrientation = value;
                           setState(() {});
@@ -110,6 +133,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         options: _keepLightOptions,
                         currentValue: AppConfig.instance.keepLight,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.keepLight = value;
                           setState(() {});
@@ -119,6 +143,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '隐藏状态栏',
                         value: AppConfig.instance.hideStatusBar,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.hideStatusBar = value;
                           setState(() {});
@@ -128,6 +153,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '隐藏导航栏',
                         value: AppConfig.instance.hideNavigationBar,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.hideNavigationBar = value;
                           setState(() {});
@@ -137,6 +163,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '全屏布局',
                         value: AppConfig.instance.readBodyToLh,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.readBodyToLh = value;
                           setState(() {});
@@ -145,12 +172,13 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       _buildDivider(dividerColor),
 
                       // ===== 排版设置区域 =====
-                      _buildSectionTitle('排版设置', textColor),
+                      _buildSectionTitle('排版设置', accentColor),
                       _buildListPreference(
                         title: '横屏双页',
                         options: _doubleHorizontalPageOptions,
                         currentValue: AppConfig.instance.doublePageHorizontal,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.doublePageHorizontal = value;
                           setState(() {});
@@ -160,6 +188,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '中文排版',
                         value: AppConfig.instance.useZhLayout,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.useZhLayout = value;
                           setState(() {});
@@ -169,6 +198,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '两端对齐',
                         value: AppConfig.instance.textFullJustify,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.textFullJustify = value;
                           setState(() {});
@@ -178,6 +208,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '底部对齐',
                         value: AppConfig.instance.textBottomJustify,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.textBottomJustify = value;
                           setState(() {});
@@ -186,11 +217,12 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       _buildDivider(dividerColor),
 
                       // ===== 翻页设置区域 =====
-                      _buildSectionTitle('翻页设置', textColor),
+                      _buildSectionTitle('翻页设置', accentColor),
                       _buildSwitchTile(
                         title: '鼠标滚轮翻页',
                         value: AppConfig.instance.mouseWheelPage,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.mouseWheelPage = value;
                           setState(() {});
@@ -200,6 +232,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '音量键翻页',
                         value: AppConfig.instance.volumeKeyPage,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.volumeKeyPage = value;
                           setState(() {});
@@ -209,6 +242,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '播放时音量键翻页',
                         value: AppConfig.instance.volumeKeyPageOnPlay,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.volumeKeyPageOnPlay = value;
                           setState(() {});
@@ -218,6 +252,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '长按翻页',
                         value: AppConfig.instance.keyPageOnLongPress,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.keyPageOnLongPress = value;
                           setState(() {});
@@ -227,6 +262,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '滚动翻页无动画',
                         value: AppConfig.instance.noAnimScrollPage,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.noAnimScrollPage = value;
                           setState(() {});
@@ -235,11 +271,12 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       _buildDivider(dividerColor),
 
                       // ===== 阅读行为区域 =====
-                      _buildSectionTitle('阅读行为', textColor),
+                      _buildSectionTitle('阅读行为', accentColor),
                       _buildSwitchTile(
                         title: '自动换源',
                         value: AppConfig.instance.autoChangeSource,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.autoChangeSource = value;
                           setState(() {});
@@ -249,6 +286,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '文字可选择',
                         value: AppConfig.instance.textSelectAble,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.textSelectAble = value;
                           setState(() {});
@@ -258,6 +296,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '显示亮度视图',
                         value: AppConfig.instance.showBrightnessView,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.showBrightnessView = value;
                           setState(() {});
@@ -267,6 +306,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '点击预览图片',
                         value: AppConfig.instance.previewImageByClick,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.previewImageByClick = value;
                           setState(() {});
@@ -276,6 +316,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '禁用返回键',
                         value: AppConfig.instance.disableReturnKey,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.disableReturnKey = value;
                           setState(() {});
@@ -285,6 +326,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '展开文字菜单',
                         value: AppConfig.instance.expandTextMenu,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.expandTextMenu = value;
                           setState(() {});
@@ -295,6 +337,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         options: _progressBarBehaviorOptions,
                         currentValue: AppConfig.instance.progressBarBehavior,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.progressBarBehavior = value;
                           setState(() {});
@@ -304,6 +347,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '显示标题栏附加信息',
                         value: AppConfig.instance.showReadTitleBarAddition,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.showReadTitleBarAddition = value;
                           setState(() {});
@@ -313,6 +357,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '菜单栏跟随页面风格',
                         value: AppConfig.instance.readBarStyleFollowPage,
                         textColor: textColor,
+                        accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.readBarStyleFollowPage = value;
                           setState(() {});
@@ -321,11 +366,12 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       _buildDivider(dividerColor),
 
                       // ===== 点击区域与按键 =====
-                      _buildSectionTitle('点击与按键', textColor),
+                      _buildSectionTitle('点击与按键', accentColor),
                       _buildTapTile(
                         title: '点击区域配置',
                         subtitle: '9宫格点击动作配置',
                         textColor: textColor,
+                        accentColor: accentColor,
                         onTap: () {
                           showModalBottomSheet(
                             context: context,
@@ -340,6 +386,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '自定义翻页键',
                         subtitle: '音量键、返回键配置',
                         textColor: textColor,
+                        accentColor: accentColor,
                         onTap: () {
                           showModalBottomSheet(
                             context: context,
@@ -352,11 +399,12 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       _buildDivider(dividerColor),
 
                       // ===== 外观配置入口 =====
-                      _buildSectionTitle('外观配置', textColor),
+                      _buildSectionTitle('外观配置', accentColor),
                       _buildTapTile(
                         title: '边距配置',
                         subtitle: '上下左右页边距',
                         textColor: textColor,
+                        accentColor: accentColor,
                         onTap: () {
                           Navigator.pop(context);
                           showDialog(
@@ -370,6 +418,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '提示信息',
                         subtitle: '显示章节名、时间等',
                         textColor: textColor,
+                        accentColor: accentColor,
                         onTap: () {
                           Navigator.pop(context);
                           showDialog(
@@ -382,6 +431,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '背景与文本',
                         subtitle: '背景颜色、文本颜色',
                         textColor: textColor,
+                        accentColor: accentColor,
                         onTap: () {
                           Navigator.pop(context);
                           showModalBottomSheet(
@@ -397,11 +447,12 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       _buildDivider(dividerColor),
 
                       // ===== 自动与朗读 =====
-                      _buildSectionTitle('自动与朗读', textColor),
+                      _buildSectionTitle('自动与朗读', accentColor),
                       _buildTapTile(
                         title: '自动滚动',
                         subtitle: '定时自动翻页',
                         textColor: textColor,
+                        accentColor: accentColor,
                         onTap: () {
                           widget.onAutoPageStart?.call();
                           showModalBottomSheet(
@@ -417,6 +468,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '朗读控制',
                         subtitle: '开始/暂停朗读',
                         textColor: textColor,
+                        accentColor: accentColor,
                         onTap: () {
                           showModalBottomSheet(
                             context: context,
@@ -432,6 +484,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         title: '朗读引擎',
                         subtitle: 'TTS引擎选择与配置',
                         textColor: textColor,
+                        accentColor: accentColor,
                         onTap: () {
                           showModalBottomSheet(
                             context: context,
@@ -456,8 +509,28 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
 
   // ==================== 构建方法 ====================
 
+  /// 获取主题强调色（与 read_menu 一致）
+  Color _getAccentColor() {
+    final isNight = AppConfig.instance.isNightTheme;
+    if (isNight) {
+      return Color(AppConfig.instance.colorAccentNight);
+    } else {
+      return Color(AppConfig.instance.colorAccent);
+    }
+  }
+
+  /// 获取底部背景色（对应原项目 context.bottomBackground）
+  Color _getBottomBackgroundColor() {
+    final isNight = AppConfig.instance.isNightTheme;
+    if (isNight) {
+      return Color(AppConfig.instance.colorBottomBackgroundNight);
+    } else {
+      return Color(AppConfig.instance.colorBottomBackground);
+    }
+  }
+
   /// 构建顶部标题栏
-  Widget _buildHeader(Color textColor) {
+  Widget _buildHeader(Color textColor, Color accentColor) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
       child: Row(
@@ -465,7 +538,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
           Text(
             '更多配置',
             style: TextStyle(
-              color: textColor,
+              color: accentColor,
               fontSize: 16,
               fontWeight: FontWeight.bold,
             ),
@@ -483,7 +556,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
   }
 
   /// 构建区域标题
-  Widget _buildSectionTitle(String title, Color textColor) {
+  Widget _buildSectionTitle(String title, Color accentColor) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Align(
@@ -491,7 +564,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
         child: Text(
           title,
           style: TextStyle(
-            color: textColor.withValues(alpha: 0.6),
+            color: accentColor,
             fontSize: 12,
           ),
         ),
@@ -512,6 +585,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
     required String title,
     required bool value,
     required Color textColor,
+    required Color accentColor,
     required ValueChanged<bool> onChanged,
   }) {
     return SwitchListTile(
@@ -520,7 +594,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
       onChanged: onChanged,
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-      activeThumbColor: textColor.withValues(alpha: 0.7),
+      activeThumbColor: accentColor,
+      activeTrackColor: accentColor.withValues(alpha: 0.5),
     );
   }
 
@@ -530,6 +605,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
     required List<_Option> options,
     required String currentValue,
     required Color textColor,
+    required Color accentColor,
     required ValueChanged<String> onChanged,
   }) {
     final currentLabel = options
@@ -551,6 +627,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
         options: options,
         currentValue: currentValue,
         textColor: textColor,
+        accentColor: accentColor,
         onChanged: onChanged,
       ),
     );
@@ -561,6 +638,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
     required String title,
     String? subtitle,
     required Color textColor,
+    required Color accentColor,
     required VoidCallback onTap,
   }) {
     return ListTile(
@@ -572,8 +650,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                   color: textColor.withValues(alpha: 0.5), fontSize: 12),
             )
           : null,
-      trailing:
-          Icon(Icons.chevron_right, color: textColor.withValues(alpha: 0.4)),
+      trailing: Icon(Icons.chevron_right, color: accentColor),
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       onTap: onTap,
@@ -586,6 +663,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
     required List<_Option> options,
     required String currentValue,
     required Color textColor,
+    required Color accentColor,
     required ValueChanged<String> onChanged,
   }) {
     showDialog<void>(
@@ -606,7 +684,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                 SizedBox(
                   width: 24,
                   child: isSelected
-                      ? Icon(Icons.check, size: 16, color: textColor)
+                      ? Icon(Icons.check, size: 16, color: accentColor)
                       : null,
                 ),
                 const SizedBox(width: 8),

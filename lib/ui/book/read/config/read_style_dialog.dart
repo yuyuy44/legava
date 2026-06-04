@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/constants/page_anim.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
@@ -6,6 +7,7 @@ import 'package:legado_flutter/ui/book/read/config/bg_text_config_dialog.dart';
 import 'package:legado_flutter/ui/book/read/config/padding_config_dialog.dart';
 import 'package:legado_flutter/ui/book/read/config/tip_config_dialog.dart';
 import 'package:legado_flutter/ui/font/font_select_dialog.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 
 /// 阅读样式对话框 - 对应原 Android 项目的 ReadStyleDialog.kt
 ///
@@ -48,9 +50,10 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final textColor = isLight ? Colors.black87 : Colors.white70;
-    final bgColor = isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+    // 跟随阅读配置的背景色和文字色（与 read_menu 一致的沉浸式颜色）
+    final accentColor = Theme.of(context).colorScheme.primary;
+    final bgColor = _getDialogBgColor();
+    final textColor = _getDialogTextColor();
 
     return Align(
       alignment: Alignment.bottomCenter,
@@ -64,7 +67,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // 顶部按钮行（对应原项目第一行：字体粗细、字体、缩进、繁简转换、边距、提示信息）
-                _buildTopButtonRow(textColor),
+                _buildTopButtonRow(textColor, accentColor),
 
                 // 字号滑块（对应原项目 dsb_text_size）
                 _buildDetailSeekBar(
@@ -73,10 +76,11 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                   max: 45,
                   valueFormat: (_textSize - 5).toString(),
                   textColor: textColor,
+                  accentColor: accentColor,
                   onChanged: (value) {
                     setState(() => _textSize = value.toInt() + 5);
                     ReadBookConfig.durConfig.textSize = _textSize;
-                    _notifyConfigChanged();
+                    _notifyConfigChanged([8, 5]);
                   },
                 ),
 
@@ -87,10 +91,11 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                   max: 100,
                   valueFormat: _letterSpacing.toStringAsFixed(2),
                   textColor: textColor,
+                  accentColor: accentColor,
                   onChanged: (value) {
                     setState(() => _letterSpacing = (value - 50) / 100);
                     ReadBookConfig.durConfig.letterSpacing = _letterSpacing;
-                    _notifyConfigChanged();
+                    _notifyConfigChanged([8, 5]);
                   },
                 ),
 
@@ -101,10 +106,11 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                   max: 20,
                   valueFormat: ((_lineSpacingExtra - 10) / 10).toStringAsFixed(1),
                   textColor: textColor,
+                  accentColor: accentColor,
                   onChanged: (value) {
                     setState(() => _lineSpacingExtra = value.toInt());
                     ReadBookConfig.durConfig.lineSpacingExtra = _lineSpacingExtra;
-                    _notifyConfigChanged();
+                    _notifyConfigChanged([8, 5]);
                   },
                 ),
 
@@ -115,10 +121,11 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                   max: 20,
                   valueFormat: (_paragraphSpacing / 10).toStringAsFixed(1),
                   textColor: textColor,
+                  accentColor: accentColor,
                   onChanged: (value) {
                     setState(() => _paragraphSpacing = value.toInt());
                     ReadBookConfig.durConfig.paragraphSpacing = _paragraphSpacing;
-                    _notifyConfigChanged();
+                    _notifyConfigChanged([8, 5]);
                   },
                 ),
 
@@ -126,13 +133,13 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                 _buildDivider(),
 
                 // 翻页动画（对应原项目 tv_page_anim + rg_page_anim）
-                _buildPageAnimSection(textColor),
+                _buildPageAnimSection(textColor, accentColor),
 
                 // 分隔线
                 _buildDivider(),
 
                 // 背景主题样式（对应原项目 tv_bg_ts + rv_style）
-                _buildStyleSection(textColor),
+                _buildStyleSection(textColor, accentColor),
               ],
             ),
           ),
@@ -141,8 +148,37 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     );
   }
 
+  /// 获取对话框背景色（跟随阅读配置）
+  Color _getDialogBgColor() {
+    final immersiveMenu = AppConfig.instance.readBarStyleFollowPage &&
+        ReadBookConfig.durConfig.curBgType() == 0;
+    if (immersiveMenu) {
+      try {
+        final bgStr = ReadBookConfig.durConfig.curBgStr();
+        final hex = bgStr.startsWith('#') ? bgStr.substring(1) : bgStr;
+        return Color(0xFF000000 | int.parse(hex, radix: 16));
+      } catch (_) {}
+    }
+    // 非沉浸模式：使用主题 bottomBackground
+    final isNight = AppConfig.instance.isNightTheme;
+    if (isNight) {
+      return Color(AppConfig.instance.colorBottomBackgroundNight);
+    }
+    return Color(AppConfig.instance.colorBottomBackground);
+  }
+
+  /// 获取对话框文字色（跟随阅读配置）
+  Color _getDialogTextColor() {
+    final immersiveMenu = AppConfig.instance.readBarStyleFollowPage &&
+        ReadBookConfig.durConfig.curBgType() == 0;
+    if (immersiveMenu) {
+      return Color(ReadBookConfig.durConfig.curTextColor());
+    }
+    return ColorUtils.getContrastColor(_getDialogBgColor());
+  }
+
   /// 构建顶部按钮行（对应原项目第一行按钮）
-  Widget _buildTopButtonRow(Color textColor) {
+  Widget _buildTopButtonRow(Color textColor, Color accentColor) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Row(
@@ -151,6 +187,8 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           _buildTopButton(
             label: _textBold == 1 ? '粗体' : (_textBold == 2 ? '细体' : '正常'),
             textColor: textColor,
+            accentColor: accentColor,
+            isSelected: _textBold != 0,
             onTap: _cycleTextBold,
           ),
           const Spacer(),
@@ -158,6 +196,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           _buildTopButton(
             label: '字体',
             textColor: textColor,
+            accentColor: accentColor,
             onTap: _showFontSelect,
           ),
           const Spacer(),
@@ -165,6 +204,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           _buildTopButton(
             label: '缩进',
             textColor: textColor,
+            accentColor: accentColor,
             onTap: _showIndentSelect,
           ),
           const Spacer(),
@@ -172,6 +212,8 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           _buildTopButton(
             label: _getChineseConverterLabel(),
             textColor: textColor,
+            accentColor: accentColor,
+            isSelected: AppConfig.instance.chineseConverterType != 0,
             onTap: _cycleChineseConverter,
           ),
           const Spacer(),
@@ -179,6 +221,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           _buildTopButton(
             label: '边距',
             textColor: textColor,
+            accentColor: accentColor,
             onTap: _showPaddingConfig,
           ),
           const Spacer(),
@@ -186,6 +229,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           _buildTopButton(
             label: '提示',
             textColor: textColor,
+            accentColor: accentColor,
             onTap: _showTipConfig,
           ),
         ],
@@ -196,57 +240,104 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   Widget _buildTopButton({
     required String label,
     required Color textColor,
+    required Color accentColor,
     required VoidCallback onTap,
+    bool isSelected = false,
   }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         decoration: BoxDecoration(
-          border: Border.all(color: textColor.withValues(alpha: 0.3)),
+          border: Border.all(
+            color: isSelected ? accentColor : textColor.withValues(alpha: 0.3),
+          ),
           borderRadius: BorderRadius.circular(3),
         ),
         child: Text(
           label,
-          style: TextStyle(color: textColor, fontSize: 14),
+          style: TextStyle(
+            color: isSelected ? accentColor : textColor,
+            fontSize: 14,
+          ),
         ),
       ),
     );
   }
 
   /// 构建详细滑块（对应原项目 DetailSeekBar）
+  /// 布局：[标题] [减号按钮] [Slider] [加号按钮] [当前值]
   Widget _buildDetailSeekBar({
     required String title,
     required double value,
     required double max,
     required String valueFormat,
     required Color textColor,
+    required Color accentColor,
     required ValueChanged<double> onChanged,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Text(
-                title,
-                style: TextStyle(color: textColor, fontSize: 13),
-              ),
-              const Spacer(),
-              Text(
-                valueFormat,
-                style: TextStyle(color: textColor, fontSize: 13),
-              ),
-            ],
+          // 标题（对应原项目 tv_seek_title，宽度60dp）
+          SizedBox(
+            width: 60,
+            child: Text(
+              title,
+              style: TextStyle(color: textColor, fontSize: 13),
+            ),
           ),
-          Slider(
-            value: value.clamp(0, max),
-            min: 0,
-            max: max,
-            divisions: max.toInt(),
-            onChanged: onChanged,
+          // 减号按钮（对应原项目 iv_seek_reduce）
+          GestureDetector(
+            onTap: () {
+              final newValue = (value - 1).clamp(0.0, max);
+              onChanged(newValue);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Icon(Icons.remove, size: 20, color: textColor),
+            ),
+          ),
+          // 滑块（对应原项目 seek_bar，权重4）
+          Expanded(
+            flex: 4,
+            child: SliderTheme(
+              data: SliderThemeData(
+                activeTrackColor: accentColor,
+                thumbColor: accentColor,
+                inactiveTrackColor: textColor.withValues(alpha: 0.3),
+                overlayColor: accentColor.withValues(alpha: 0.12),
+                trackHeight: 3,
+              ),
+              child: Slider(
+                value: value.clamp(0, max),
+                min: 0,
+                max: max,
+                divisions: max.toInt(),
+                onChanged: onChanged,
+              ),
+            ),
+          ),
+          // 加号按钮（对应原项目 iv_seek_plus）
+          GestureDetector(
+            onTap: () {
+              final newValue = (value + 1).clamp(0.0, max);
+              onChanged(newValue);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Icon(Icons.add, size: 20, color: textColor),
+            ),
+          ),
+          // 当前值（对应原项目 tv_seek_value，宽度60dp，右对齐）
+          SizedBox(
+            width: 60,
+            child: Text(
+              valueFormat,
+              textAlign: TextAlign.right,
+              style: TextStyle(color: textColor, fontSize: 13),
+            ),
           ),
         ],
       ),
@@ -262,7 +353,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   }
 
   /// 构建翻页动画选择区域（对应原项目 tv_page_anim + rg_page_anim）
-  Widget _buildPageAnimSection(Color textColor) {
+  Widget _buildPageAnimSection(Color textColor, Color accentColor) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
@@ -289,11 +380,11 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                     padding: const EdgeInsets.symmetric(vertical: 5),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? textColor.withValues(alpha: 0.2)
+                          ? accentColor.withValues(alpha: 0.2)
                           : Colors.transparent,
                       border: Border.all(
                         color: isSelected
-                            ? textColor.withValues(alpha: 0.6)
+                            ? accentColor
                             : textColor.withValues(alpha: 0.2),
                       ),
                       borderRadius: BorderRadius.circular(3),
@@ -301,7 +392,10 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                     child: Text(
                       PageAnim.getAnimName(index),
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: textColor, fontSize: 12),
+                      style: TextStyle(
+                        color: isSelected ? accentColor : textColor,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ),
@@ -314,7 +408,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   }
 
   /// 构建背景主题样式区域（对应原项目 tv_bg_ts + cb_share_layout + rv_style）
-  Widget _buildStyleSection(Color textColor) {
+  Widget _buildStyleSection(Color textColor, Color accentColor) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       child: Column(
@@ -340,11 +434,12 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                 height: 20,
                 child: Checkbox(
                   value: ReadBookConfig.instance.shareLayout,
+                  activeColor: accentColor,
                   onChanged: (value) {
                     setState(() {
                       ReadBookConfig.instance.shareLayout = value ?? false;
                     });
-                    _notifyConfigChanged();
+                    _notifyConfigChanged([1, 2, 5]);
                   },
                 ),
               ),
@@ -360,9 +455,9 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
               itemBuilder: (context, index) {
                 if (index == ReadBookConfig.configList.length) {
                   // 添加按钮（对应原项目 styleAdapter.addFooterView）
-                  return _buildAddStyleItem(textColor);
+                  return _buildAddStyleItem(textColor, accentColor);
                 }
-                return _buildStyleItem(index, textColor);
+                return _buildStyleItem(index, textColor, accentColor);
               },
             ),
           ),
@@ -371,8 +466,8 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     );
   }
 
-  /// 构建样式项（对应原项目 item_read_style.xml）
-  Widget _buildStyleItem(int index, Color textColor) {
+  /// 构建样式项（对应原项目 item_read_style.xml 的 CircleImageView）
+  Widget _buildStyleItem(int index, Color textColor, Color accentColor) {
     final config = ReadBookConfig.configList[index];
     final isSelected = index == _styleSelect;
     final bgColor = _parseConfigBgColor(config);
@@ -382,33 +477,41 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
       onTap: () => _changeStyleSelect(index),
       onLongPress: () => _showBgTextConfig(index),
       child: Container(
-        width: 70,
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(
-            color: isSelected ? Theme.of(context).colorScheme.primary : fgColor.withValues(alpha: 0.3),
-            width: isSelected ? 2 : 1,
-          ),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          config.name.isEmpty ? '文字' : config.name,
-          style: TextStyle(
-            color: fgColor,
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        width: 60,
+        margin: const EdgeInsets.symmetric(horizontal: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 圆形预览（对应原项目 CircleImageView iv_style）
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: bgColor,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isSelected ? accentColor : fgColor.withValues(alpha: 0.3),
+                  width: isSelected ? 2 : 1,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                '文字',
+                style: TextStyle(
+                  color: fgColor,
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  /// 构建添加样式按钮
-  Widget _buildAddStyleItem(Color textColor) {
+  /// 构建添加样式按钮（对应原项目 styleAdapter.addFooterView，圆形样式）
+  Widget _buildAddStyleItem(Color textColor, Color accentColor) {
     return GestureDetector(
       onTap: () {
         ReadBookConfig.configList.add(Config());
@@ -416,14 +519,24 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
         setState(() {});
       },
       child: Container(
-        width: 70,
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: textColor.withValues(alpha: 0.3)),
+        width: 60,
+        margin: const EdgeInsets.symmetric(horizontal: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 圆形添加按钮（对应原项目 CircleImageView 添加按钮）
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: textColor.withValues(alpha: 0.3)),
+              ),
+              alignment: Alignment.center,
+              child: Icon(Icons.add, color: textColor, size: 24),
+            ),
+          ],
         ),
-        alignment: Alignment.center,
-        child: Icon(Icons.add, color: textColor, size: 24),
       ),
     );
   }
@@ -436,7 +549,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
       _textBold = (_textBold + 1) % 3;
       ReadBookConfig.durConfig.textBold = _textBold;
     });
-    _notifyConfigChanged();
+    _notifyConfigChanged([8, 9, 6]);
   }
 
   /// 显示字体选择（对应原项目 tvTextFont.setOnClickListener）
@@ -470,7 +583,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
               Navigator.pop(ctx);
               final indent = '\u3000' * entry.key;
               ReadBookConfig.durConfig.paragraphIndent = indent;
-              _notifyConfigChanged();
+              _notifyConfigChanged([8, 5]);
             },
             child: Row(
               children: [
@@ -506,7 +619,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     final type = AppConfig.instance.chineseConverterType;
     AppConfig.instance.chineseConverterType = (type + 1) % 3;
     setState(() {});
-    _notifyConfigChanged();
+    _notifyConfigChanged([5]);
   }
 
   /// 显示边距配置（对应原项目 tvPadding.setOnClickListener）
@@ -534,8 +647,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   void _setPageAnim(int anim) {
     setState(() => _pageAnim = anim);
     ReadBookConfig.durConfig.setCurPageAnim(anim);
-    ReadBookConfig.saveConfigList();
-    _notifyConfigChanged();
+    _notifyConfigChanged([1, 2, 5]);
   }
 
   /// 切换样式选择（对应原项目 changeBgTextConfig）
@@ -553,7 +665,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
         _textBold = config.textBold;
         _pageAnim = config.curPageAnim();
       });
-      _notifyConfigChanged();
+      _notifyConfigChanged([1, 2, 5]);
     }
   }
 
@@ -569,8 +681,12 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   }
 
   /// 通知配置变更（对应原项目 postEvent(EventBus.UP_CONFIG, ...)）
-  void _notifyConfigChanged() {
+  /// [upCodes] 更新类型列表，对应原项目的 arrayListOf：
+  /// 0=upSystemUiVisibility, 1=upBg, 2=upStyle, 5=upContent, 6=upTextSize,
+  /// 8=upTextLetterSpacing/lineSpacingExtra/paragraphSpacing, 9=upTextBold
+  void _notifyConfigChanged([List<int>? upCodes]) {
     ReadBookConfig.saveConfigList();
+    postEvent(EventBus.upConfig, upCodes ?? [1, 2, 5]);
   }
 
   /// 解析配置背景颜色
@@ -607,7 +723,7 @@ class _FontSelectCallback implements FontSelectDialogCallback {
   void selectFont(String path) {
     if (path != ReadBookConfig.durConfig.textFont || path.isEmpty) {
       ReadBookConfig.durConfig.textFont = path;
-      _dialog._notifyConfigChanged();
+      _dialog._notifyConfigChanged([2, 5]);
     }
   }
 }

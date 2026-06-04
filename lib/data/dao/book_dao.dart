@@ -39,10 +39,10 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   Future<int> get noGroupSize async {
     // select count(bookUrl) from books where (SELECT sum(groupId) FROM book_groups)
     final result = await customSelect(
-      'SELECT COUNT(bookUrl) FROM books WHERE (SELECT SUM(group_id) FROM book_groups) IS NULL OR (SELECT SUM(group_id) FROM book_groups) = 0',
+      'SELECT COUNT(book_url) FROM books WHERE (SELECT SUM(group_id) FROM book_groups) IS NULL OR (SELECT SUM(group_id) FROM book_groups) = 0',
       readsFrom: {books},
     ).getSingleOrNull();
-    return result?.data['COUNT(bookUrl)'] as int? ?? 0;
+    return result?.data['COUNT(book_url)'] as int? ?? 0;
   }
 
   /// 获取所有在线书籍（非本地书籍）
@@ -59,7 +59,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   ///对应原项目 BookDao.kt - val hasUpdateBooks:List< Book >
   Future<List<b.Book>> get hasUpdateBooks async {
     final rows = await customSelect(
-      'SELECT * FROM books WHERE (type & 256) = 0 AND canUpdate = 1',
+      'SELECT * FROM books WHERE (type & 256) = 0 AND can_update = 1',
       readsFrom: {books},
     ).get();
     return rows.map((row) => _mapRowToBook(row)).toList();
@@ -69,7 +69,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   ///对应原项目 BookDao.kt - val lastReadBook:Book?
   Future<b.Book?> get lastReadBook async {
     final rows = await customSelect(
-      'SELECT * FROM books WHERE (type & 8) > 0 ORDER BY durChapterTime DESC LIMIT 1',
+      'SELECT * FROM books WHERE (type & 8) > 0 ORDER BY dur_chapter_time DESC LIMIT 1',
       readsFrom: {books},
     ).get();
     if (rows.isEmpty) return null;
@@ -241,7 +241,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       AND type & ? = 0 
       AND ((SELECT COALESCE(SUM(group_id), 0) FROM book_groups WHERE group_id > 0) & `group`) = 0 
       AND (SELECT show FROM book_groups WHERE group_id = ?) != 1
-      ORDER BY durChapterTime DESC
+      ORDER BY dur_chapter_time DESC
       ''',
       variables: [
         Variable.withInt(BookType.text),
@@ -310,7 +310,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       WHERE type & ? = 0 
       AND type & ? = 0 
       AND ((SELECT COALESCE(SUM(group_id), 0) FROM book_groups WHERE group_id > 0) & `group`) = 0
-      ORDER BY durChapterTime DESC
+      ORDER BY dur_chapter_time DESC
       ''',
       variables: [
         Variable.withInt(BookType.audio),
@@ -335,7 +335,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       SELECT * FROM books 
       WHERE type & ? > 0 
       AND ((SELECT COALESCE(SUM(group_id), 0) FROM book_groups WHERE group_id > 0) & `group`) = 0
-      ORDER BY durChapterTime DESC
+      ORDER BY dur_chapter_time DESC
       ''',
       variables: [Variable.withInt(BookType.local)],
       readsFrom: {books},
@@ -480,7 +480,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       '''
       SELECT DISTINCT bs.* 
       FROM books, book_sources bs 
-      WHERE origin = bs.bookSourceUrl 
+      WHERE origin = bs.book_source_url 
       AND origin NOT LIKE ? 
       AND origin NOT LIKE ?
       ''',
@@ -511,7 +511,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     // 对应原项目 BookDao.kt Line 103-104
     // select count(bookUrl) from books where (SELECT sum(groupId) FROM book_groups)
     final query = customSelect(
-      'SELECT COUNT(bookUrl) as count FROM books WHERE (SELECT COALESCE(SUM(group_id), 0) FROM book_groups) = 0',
+      'SELECT COUNT(book_url) as count FROM books WHERE (SELECT COALESCE(SUM(group_id), 0) FROM book_groups) = 0',
       variables: [],
       readsFrom: {books},
     );
@@ -600,7 +600,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       SELECT EXISTS(
         SELECT 1 FROM books 
         WHERE type & ? > 0 
-        AND (originName = ? OR (origin != ? AND origin LIKE ?))
+        AND (origin_name = ? OR (origin != ? AND origin LIKE ?))
       ) as exists
       ''',
       variables: [
@@ -696,37 +696,37 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   /// 将 QueryRow（customSelect 查询结果）映射到 b.Book 实体
   b.Book _mapRowToBook(QueryRow row) {
     return b.Book(
-      bookUrl: row.read<String>('bookUrl'),
-      tocUrl: row.read<String>('tocUrl'),
+      bookUrl: row.read<String>('book_url'),
+      tocUrl: row.read<String>('toc_url'),
       origin: row.read<String>('origin'),
-      originName: row.read<String>('originName'),
+      originName: row.read<String>('origin_name'),
       name: row.read<String>('name'),
       author: row.read<String>('author'),
       kind: row.read<String?>('kind'),
-      customTag: row.read<String?>('customTag'),
-      coverUrl: row.read<String?>('coverUrl'),
-      customCoverUrl: row.read<String?>('customCoverUrl'),
+      customTag: row.read<String?>('custom_tag'),
+      coverUrl: row.read<String?>('cover_url'),
+      customCoverUrl: row.read<String?>('custom_cover_url'),
       intro: row.read<String?>('intro'),
-      customIntro: row.read<String?>('customIntro'),
+      customIntro: row.read<String?>('custom_intro'),
       charset: row.read<String?>('charset'),
       type: row.read<int>('type'),
       group: row.read<int>('group'),
-      latestChapterTitle: row.read<String?>('latestChapterTitle'),
-      latestChapterTime: row.read<int>('latestChapterTime'),
-      lastCheckTime: row.read<int>('lastCheckTime'),
-      lastCheckCount: row.read<int>('lastCheckCount'),
-      totalChapterNum: row.read<int>('totalChapterNum'),
-      durChapterTitle: row.read<String?>('durChapterTitle'),
-      durChapterIndex: row.read<int>('durChapterIndex'),
-      durChapterPos: row.read<int>('durChapterPos'),
-      durChapterTime: row.read<int>('durChapterTime'),
-      wordCount: row.read<String?>('wordCount'),
-      canUpdate: row.read<int>('canUpdate') == 1,
+      latestChapterTitle: row.read<String?>('latest_chapter_title'),
+      latestChapterTime: row.read<int>('latest_chapter_time'),
+      lastCheckTime: row.read<int>('last_check_time'),
+      lastCheckCount: row.read<int>('last_check_count'),
+      totalChapterNum: row.read<int>('total_chapter_num'),
+      durChapterTitle: row.read<String?>('dur_chapter_title'),
+      durChapterIndex: row.read<int>('dur_chapter_index'),
+      durChapterPos: row.read<int>('dur_chapter_pos'),
+      durChapterTime: row.read<int>('dur_chapter_time'),
+      wordCount: row.read<String?>('word_count'),
+      canUpdate: row.read<int>('can_update') == 1,
       order: row.read<int>('order'),
-      originOrder: row.read<int>('originOrder'),
+      originOrder: row.read<int>('origin_order'),
       variable: row.read<String?>('variable'),
-      readConfig: b.Book.stringToReadConfig(row.read<String?>('readConfig')),
-      syncTime: row.read<int>('syncTime'),
+      readConfig: b.Book.stringToReadConfig(row.read<String?>('read_config')),
+      syncTime: row.read<int>('sync_time'),
     );
   }
 

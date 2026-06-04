@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 
 /// 阅读菜单 - 对应原 Android 项目的 ReadMenu.kt
 ///
@@ -21,12 +22,18 @@ class ReadMenu extends StatefulWidget {
   final VoidCallback? onSourceDisable;
   final VoidCallback? onPreviousChapter;
   final VoidCallback? onNextChapter;
-  final ValueChanged<double>? onPageProgressChanged;
-  final double pageProgress;
-  final int? pageSize;
-  final int? currentPageIndex;
-  final int? totalChapters;
-  final int? currentChapterIndex;
+  /// 按页模式：跳转到指定页（对应原项目 ReadBook.skipToPage）
+  final ValueChanged<int>? onSkipToPage;
+  /// 按章节模式：跳转到指定章节（对应原项目 callBack.skipToChapter）
+  final ValueChanged<int>? onSkipToChapter;
+  /// 当前章节内的总页数（按页模式使用）
+  final int pageSize;
+  /// 当前章节内的页码索引（按页模式使用，从0开始）
+  final int currentPageIndex;
+  /// 模拟章节总数（对应原项目 ReadBook.simulatedChapterSize）
+  final int simulatedChapterSize;
+  /// 当前章节索引（从0开始）
+  final int currentChapterIndex;
   final VoidCallback? onCatalog;
   final VoidCallback? onReadAloud;
   final VoidCallback? onInterfaceSettings;
@@ -34,16 +41,15 @@ class ReadMenu extends StatefulWidget {
   final VoidCallback? onSearchContent;
   final VoidCallback? onAutoPage;
   final VoidCallback? onReplaceRule;
+  final VoidCallback? onReplaceRuleToggle;
+  final bool isReplaceRuleEnabled;
   final VoidCallback? onNightMode;
   final VoidCallback? onBookInfo;
-  final ValueChanged<int>? onFontSizeChanged;
-  final ValueChanged<double>? onLineSpacingChanged;
-  final ValueChanged<int>? onPageAnimChanged;
-  final VoidCallback? onSkipToChapter;
   final bool isAutoPaging;
   final VoidCallback? onReadAloudLongPress;
   final bool hasVipChapter;
   final VoidCallback? onChapterPay;
+  final VoidCallback? onChapterNameTap;
 
   const ReadMenu({
     super.key,
@@ -60,12 +66,12 @@ class ReadMenu extends StatefulWidget {
     this.onSourceDisable,
     this.onPreviousChapter,
     this.onNextChapter,
-    this.onPageProgressChanged,
-    this.pageProgress = 0.0,
-    this.pageSize,
-    this.currentPageIndex,
-    this.totalChapters,
-    this.currentChapterIndex,
+    this.onSkipToPage,
+    this.onSkipToChapter,
+    this.pageSize = 1,
+    this.currentPageIndex = 0,
+    this.simulatedChapterSize = 1,
+    this.currentChapterIndex = 0,
     this.onCatalog,
     this.onReadAloud,
     this.onInterfaceSettings,
@@ -73,16 +79,15 @@ class ReadMenu extends StatefulWidget {
     this.onSearchContent,
     this.onAutoPage,
     this.onReplaceRule,
+    this.onReplaceRuleToggle,
+    this.isReplaceRuleEnabled = false,
     this.onNightMode,
     this.onBookInfo,
-    this.onFontSizeChanged,
-    this.onLineSpacingChanged,
-    this.onPageAnimChanged,
-    this.onSkipToChapter,
     this.isAutoPaging = false,
     this.onReadAloudLongPress,
     this.hasVipChapter = false,
     this.onChapterPay,
+    this.onChapterNameTap,
   });
 
   @override
@@ -90,15 +95,24 @@ class ReadMenu extends StatefulWidget {
 }
 
 class _ReadMenuState extends State<ReadMenu>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   double _brightness = 0.5;
   bool _isBrightnessAuto = false;
   StreamSubscription<double>? _systemBrightnessSubscription;
 
-  // 动画控制器
-  late AnimationController _animController;
+  // 章节跳转确认状态（对应原项目 ReadMenu.kt Line 65）
+  bool _confirmSkipToChapter = false;
+
+  // 顶部栏动画控制器（入场200ms，出场200ms，对应原项目 anim_readbook_top_in.xml）
+  late AnimationController _topAnimController;
   late Animation<double> _topBarAnim;
+
+  // 底部栏动画控制器（入场150ms，出场200ms，对应原项目 anim_readbook_bottom_in.xml / anim_readbook_bottom_out.xml）
+  late AnimationController _bottomAnimController;
   late Animation<double> _bottomBarAnim;
+
+  // 背景遮罩透明度动画
+  late AnimationController _bgAnimController;
   late Animation<double> _bgOpacityAnim;
 
   // 沉浸式菜单颜色
@@ -121,33 +135,56 @@ class _ReadMenuState extends State<ReadMenu>
       _startSystemBrightnessListener();
     }
 
-    // 菜单入场动画
-    _animController.forward();
+    // 菜单入场动画（E-Ink模式禁用动画，直接显示）
+    if (AppConfig.instance.isEInkMode) {
+      _topAnimController.value = 1.0;
+      _bottomAnimController.value = 1.0;
+      _bgAnimController.value = 1.0;
+    } else {
+      _topAnimController.forward();
+      _bottomAnimController.forward();
+      _bgAnimController.forward();
+    }
   }
 
   @override
   void dispose() {
     _systemBrightnessSubscription?.cancel();
-    _animController.dispose();
+    _topAnimController.dispose();
+    _bottomAnimController.dispose();
+    _bgAnimController.dispose();
     super.dispose();
   }
 
   void _initAnimations() {
-    _animController = AnimationController(
-      duration: const Duration(milliseconds: 250),
+    // 顶部栏动画：入场200ms，出场200ms（对应原项目 anim_readbook_top_in.xml / anim_readbook_top_out.xml）
+    _topAnimController = AnimationController(
+      duration: const Duration(milliseconds: 200),
       vsync: this,
     );
 
     _topBarAnim = Tween<double>(begin: -1.0, end: 0.0).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeOut),
+      CurvedAnimation(parent: _topAnimController, curve: Curves.easeOut),
+    );
+
+    // 底部栏动画：入场150ms，出场200ms（对应原项目 anim_readbook_bottom_in.xml / anim_readbook_bottom_out.xml）
+    _bottomAnimController = AnimationController(
+      duration: const Duration(milliseconds: 150),
+      vsync: this,
     );
 
     _bottomBarAnim = Tween<double>(begin: 1.0, end: 0.0).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeOut),
+      CurvedAnimation(parent: _bottomAnimController, curve: Curves.easeOut),
+    );
+
+    // 背景遮罩透明度动画
+    _bgAnimController = AnimationController(
+      duration: const Duration(milliseconds: 200),
+      vsync: this,
     );
 
     _bgOpacityAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeOut),
+      CurvedAnimation(parent: _bgAnimController, curve: Curves.easeOut),
     );
   }
 
@@ -162,12 +199,25 @@ class _ReadMenuState extends State<ReadMenu>
         final hex = bgStr.startsWith('#') ? bgStr.substring(1) : bgStr;
         _bgColor = Color(0xFF000000 | int.parse(hex, radix: 16));
       } catch (e) {
-        _bgColor = const Color(0xFF2C2C2C);
+        // 沉浸模式解析失败时使用 bottomBackground
+        _bgColor = _getBottomBackgroundColor();
       }
       _textColor = Color(ReadBookConfig.durConfig.curTextColor());
     } else {
-      _bgColor = const Color(0xFF2C2C2C);
-      _textColor = Colors.white;
+      // 非沉浸模式：使用主题的 bottomBackground（对应原项目 context.bottomBackground）
+      _bgColor = _getBottomBackgroundColor();
+      // 文字色根据背景明暗自动选择（对应原项目 context.getPrimaryTextColor）
+      _textColor = ColorUtils.getContrastColor(_bgColor);
+    }
+  }
+
+  /// 获取底部背景色（对应原项目 context.bottomBackground）
+  Color _getBottomBackgroundColor() {
+    final isNight = AppConfig.instance.isNightTheme;
+    if (isNight) {
+      return Color(AppConfig.instance.colorBottomBackgroundNight);
+    } else {
+      return Color(AppConfig.instance.colorBottomBackground);
     }
   }
 
@@ -285,22 +335,46 @@ class _ReadMenuState extends State<ReadMenu>
   }
 
   /// 获取进度条显示文本
+  /// 对应原项目 PageView.setProgress 中的 tvTotalProgress1: "${chapterIndex.plus(1)}/${chapterSize}"
   String get _progressText {
     if (_isPageMode) {
-      final page = (widget.currentPageIndex ?? 0) + 1;
-      final total = widget.pageSize ?? 1;
+      final page = widget.currentPageIndex + 1;
+      final total = widget.pageSize;
       return '$page/$total';
     } else {
-      final chapter = (widget.currentChapterIndex ?? 0) + 1;
-      final total = widget.totalChapters ?? 1;
+      final chapter = widget.currentChapterIndex + 1;
+      final total = widget.simulatedChapterSize;
       return '$chapter/$total';
+    }
+  }
+
+  /// 获取 SeekBar 的当前值（对应原项目 upSeekBar 中的 progress）
+  int get _seekBarProgress {
+    if (_isPageMode) {
+      return widget.currentPageIndex;
+    } else {
+      return widget.currentChapterIndex;
+    }
+  }
+
+  /// 获取 SeekBar 的最大值（对应原项目 upSeekBar 中的 max）
+  int get _seekBarMax {
+    if (_isPageMode) {
+      return (widget.pageSize - 1).clamp(0, 999999);
+    } else {
+      return (widget.simulatedChapterSize - 1).clamp(0, 999999);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isEInkMode = AppConfig.instance.isEInkMode;
     return AnimatedBuilder(
-      animation: _animController,
+      animation: Listenable.merge([
+        _topAnimController,
+        _bottomAnimController,
+        _bgAnimController,
+      ]),
       builder: (context, child) {
         return GestureDetector(
           onTap: widget.onDismiss,
@@ -309,11 +383,11 @@ class _ReadMenuState extends State<ReadMenu>
             child: Column(
               children: [
                 // 顶部工具栏 - 从顶部滑入
-                _buildAnimatedTopBar(),
+                _buildAnimatedTopBar(isEInkMode),
                 // 中间区域 - 亮度面板
                 Expanded(child: _buildMiddleArea()),
                 // 底部控制栏 - 从底部滑入
-                _buildAnimatedBottomBar(),
+                _buildAnimatedBottomBar(isEInkMode),
               ],
             ),
           ),
@@ -323,18 +397,26 @@ class _ReadMenuState extends State<ReadMenu>
   }
 
   /// 构建带动画的顶部工具栏（对应原项目 Line 18-71, 289-301）
-  Widget _buildAnimatedTopBar() {
+  Widget _buildAnimatedTopBar(bool isEInkMode) {
+    // E-Ink模式禁用动画，直接显示
+    if (isEInkMode) {
+      return _buildTopBar(context, isEInkMode);
+    }
     return FractionalTranslation(
       translation: Offset(0.0, _topBarAnim.value),
-      child: _buildTopBar(context),
+      child: _buildTopBar(context, isEInkMode),
     );
   }
 
   /// 构建带动画的底部控制栏
-  Widget _buildAnimatedBottomBar() {
+  Widget _buildAnimatedBottomBar(bool isEInkMode) {
+    // E-Ink模式禁用动画，直接显示
+    if (isEInkMode) {
+      return _buildBottomBar(context, isEInkMode);
+    }
     return FractionalTranslation(
       translation: Offset(0.0, _bottomBarAnim.value),
-      child: _buildBottomBar(context),
+      child: _buildBottomBar(context, isEInkMode),
     );
   }
 
@@ -356,10 +438,22 @@ class _ReadMenuState extends State<ReadMenu>
   }
 
   /// 构建顶部工具栏（对应原项目 Line 18-71）
-  Widget _buildTopBar(BuildContext context) {
+  Widget _buildTopBar(BuildContext context, bool isEInkMode) {
     final showAddition = AppConfig.instance.showReadTitleBarAddition;
+    // 获取accentColor用于书源按钮背景
+    final accentColor = _getAccentColor();
+    // 书源按钮文字色根据accentColor明暗自动选择
+    final sourceBtnTextColor = ColorUtils.getContrastColor(accentColor);
+
     return Container(
-      color: _bgColor,
+      decoration: isEInkMode
+          ? BoxDecoration(
+              color: Colors.white,
+              border: Border(
+                bottom: BorderSide(color: Colors.black, width: 1),
+              ),
+            )
+          : BoxDecoration(color: _bgColor),
       child: SafeArea(
         bottom: false,
         child: Column(
@@ -370,7 +464,10 @@ class _ReadMenuState extends State<ReadMenu>
               children: [
                 // 返回按钮
                 IconButton(
-                  icon: Icon(Icons.arrow_back, color: _textColor),
+                  icon: Icon(
+                    Icons.arrow_back,
+                    color: isEInkMode ? Colors.black : _textColor,
+                  ),
                   onPressed: widget.onClose,
                   tooltip: '返回',
                 ),
@@ -383,14 +480,14 @@ class _ReadMenuState extends State<ReadMenu>
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: _textColor,
+                        color: isEInkMode ? Colors.black : _textColor,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),
-                // 书源按钮（对应原项目 Line 369-377）
+                // 书源按钮（对应原项目 Line 369-377, AccentBgTextView 圆角2dp padding6dp accentColor背景）
                 if (!widget.isLocalBook)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -398,24 +495,21 @@ class _ReadMenuState extends State<ReadMenu>
                       color: Colors.transparent,
                       child: InkWell(
                         onTap: _showSourceMenu,
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(2),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
+                            horizontal: 6,
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .primary
-                                .withValues(alpha: 0.8),
-                            borderRadius: BorderRadius.circular(4),
+                            color: accentColor,
+                            borderRadius: BorderRadius.circular(2),
                           ),
                           child: Text(
                             widget.sourceName ?? '书源',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: Colors.white,
+                              color: sourceBtnTextColor,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -425,24 +519,41 @@ class _ReadMenuState extends State<ReadMenu>
                     ),
                   ),
                 IconButton(
-                  icon: Icon(Icons.close, color: _textColor),
+                  icon: Icon(
+                    Icons.close,
+                    color: isEInkMode ? Colors.black : _textColor,
+                  ),
                   onPressed: widget.onClose,
                   tooltip: '关闭',
                 ),
               ],
             ),
             // 章节名称和URL（对应原项目 Line 219-223, 502-519）
-            if (showAddition) _buildTitleBarAddition(),
+            if (showAddition) _buildTitleBarAddition(isEInkMode),
           ],
         ),
       ),
     );
   }
 
+  /// 获取accentColor（对应原项目 context.accentColor）
+  Color _getAccentColor() {
+    final isNight = AppConfig.instance.isNightTheme;
+    if (isNight) {
+      return Color(AppConfig.instance.colorAccentNight);
+    } else {
+      return Color(AppConfig.instance.colorAccent);
+    }
+  }
+
   /// 构建标题栏附加信息（对应原项目 titleBarAddition）
-  Widget _buildTitleBarAddition() {
-    final lightTextColor =
-        Color(ReadBookConfig.durConfig.curTextColor()).withValues(alpha: 0.75);
+  Widget _buildTitleBarAddition(bool isEInkMode) {
+    // 章节名文字色：textColor变亮10%后75%不透明度（对应原项目 ColorUtils.lightenColor + withAlpha 0.75）
+    final baseTextColor = isEInkMode ? Colors.black : _textColor;
+    final lightTextColor = ColorUtils.withAlpha(
+      ColorUtils.lighten(baseTextColor, 0.1),
+      0.75,
+    );
     return Padding(
       padding: const EdgeInsets.only(left: 48, right: 48, bottom: 8),
       child: Column(
@@ -450,6 +561,7 @@ class _ReadMenuState extends State<ReadMenu>
         children: [
           if (widget.chapterName != null)
             GestureDetector(
+              onTap: widget.onChapterNameTap,
               child: Text(
                 widget.chapterName!,
                 style: TextStyle(fontSize: 13, color: lightTextColor),
@@ -459,6 +571,7 @@ class _ReadMenuState extends State<ReadMenu>
             ),
           if (widget.chapterUrl != null && !widget.isLocalBook)
             GestureDetector(
+              onTap: widget.onChapterNameTap,
               child: Text(
                 widget.chapterUrl!,
                 style: TextStyle(fontSize: 11, color: lightTextColor),
@@ -473,9 +586,13 @@ class _ReadMenuState extends State<ReadMenu>
 
   /// 构建亮度调节面板（对应原项目 Line 73-119）
   Widget _buildBrightnessPanel() {
+    final accentColor = _getAccentColor();
     return Container(
       width: 60,
-      height: 200,
+      constraints: BoxConstraints(
+        // 高度约束在顶部栏和底部栏之间
+        maxHeight: MediaQuery.of(context).size.height * 0.5,
+      ),
       decoration: BoxDecoration(
         color: _bgColor.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(8),
@@ -483,42 +600,64 @@ class _ReadMenuState extends State<ReadMenu>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // 自动亮度按钮（对应原项目 Line 379-382）
-          IconButton(
-            icon: Icon(
-              _isBrightnessAuto
-                  ? Icons.brightness_auto
-                  : Icons.brightness_low,
-              color: _isBrightnessAuto
-                  ? Theme.of(context).colorScheme.primary
-                  : _textColor.withValues(alpha: 0.5),
+          // 自动亮度按钮（对应原项目 Line 379-382，图标24dp margin 8dp）
+          SizedBox(
+            width: 40,
+            height: 40,
+            child: IconButton(
+              icon: Icon(
+                _isBrightnessAuto
+                    ? Icons.brightness_auto
+                    : Icons.brightness_low,
+                size: 24,
+                color: _isBrightnessAuto
+                    ? accentColor
+                    : _textColor.withValues(alpha: 0.5),
+              ),
+              padding: const EdgeInsets.all(8),
+              onPressed: _toggleBrightnessAuto,
+              tooltip: '自动亮度',
             ),
-            onPressed: _toggleBrightnessAuto,
-            tooltip: '自动亮度',
           ),
 
-          // 垂直亮度滑块（对应原项目 seekBrightness Line 384-396）
+          // 垂直亮度滑块（对应原项目 seekBrightness Line 384-396，着色accentColor）
           Expanded(
             child: Opacity(
               opacity: _isBrightnessAuto ? 0.4 : 1.0,
               child: RotatedBox(
                 quarterTurns: 3,
-                child: Slider(
-                  value: _brightness.clamp(0.0, 1.0),
-                  min: 0.0,
-                  max: 1.0,
-                  divisions: 255,
-                  onChanged: _isBrightnessAuto ? null : _setBrightness,
+                child: SliderTheme(
+                  data: SliderThemeData(
+                    activeTrackColor: accentColor,
+                    thumbColor: accentColor,
+                    inactiveTrackColor: accentColor.withValues(alpha: 0.3),
+                  ),
+                  child: Slider(
+                    value: _brightness.clamp(0.0, 1.0),
+                    min: 0.0,
+                    max: 1.0,
+                    divisions: 255,
+                    onChanged: _isBrightnessAuto ? null : _setBrightness,
+                  ),
                 ),
               ),
             ),
           ),
 
-          // 亮度位置调整按钮（对应原项目 vwBrightnessPosAdjust Line 397-400）
-          IconButton(
-            icon: Icon(Icons.swap_horiz, color: _textColor),
-            onPressed: _toggleBrightnessPosition,
-            tooltip: '调整位置',
+          // 亮度位置调整按钮（对应原项目 vwBrightnessPosAdjust Line 397-400，图标24dp margin 8dp）
+          SizedBox(
+            width: 40,
+            height: 40,
+            child: IconButton(
+              icon: Icon(
+                Icons.swap_horiz,
+                size: 24,
+                color: _textColor,
+              ),
+              padding: const EdgeInsets.all(8),
+              onPressed: _toggleBrightnessPosition,
+              tooltip: '调整位置',
+            ),
           ),
         ],
       ),
@@ -526,200 +665,355 @@ class _ReadMenuState extends State<ReadMenu>
   }
 
   /// 构建底部控制栏（对应原项目 Line 121-465）
-  Widget _buildBottomBar(BuildContext context) {
+  Widget _buildBottomBar(BuildContext context, bool isEInkMode) {
     return Container(
-      color: _bgColor,
+      decoration: isEInkMode
+          ? BoxDecoration(
+              color: Colors.white,
+              border: Border(
+                top: BorderSide(color: Colors.black, width: 1),
+              ),
+            )
+          : BoxDecoration(color: _bgColor),
       child: SafeArea(
         top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // 浮动按钮栏（对应原项目 Line 128-212）
-            _buildFloatingButtons(),
+            _buildFloatingButtons(isEInkMode),
 
             // 底部背景区域（对应原项目 Line 215-465）
-            _buildBottomSettings(context),
+            _buildBottomSettings(context, isEInkMode),
           ],
         ),
       ),
     );
   }
 
-  /// 构建浮动按钮栏
-  Widget _buildFloatingButtons() {
+  /// 构建浮动按钮栏（对应原项目 Line 128-212，FAB mini尺寸 margin 16dp elevation 2dp）
+  Widget _buildFloatingButtons(bool isEInkMode) {
+    final fabColor = isEInkMode ? Colors.white : _bgColor;
+    final fabIconColor = isEInkMode ? Colors.black : _textColor;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           _buildMiniFab(
             icon: Icons.search,
             onPressed: widget.onSearchContent,
+            fabColor: fabColor,
+            iconColor: fabIconColor,
           ),
           _buildMiniFab(
-            icon: widget.isAutoPaging ? Icons.stop_circle : Icons.auto_awesome,
+            icon: widget.isAutoPaging ? Icons.stop_circle : Icons.play_arrow,
             onPressed: widget.onAutoPage,
+            fabColor: fabColor,
+            iconColor: fabIconColor,
           ),
           _buildMiniFab(
-            icon: Icons.find_replace,
-            onPressed: widget.onReplaceRule,
+            icon: widget.isReplaceRuleEnabled
+                ? Icons.find_replace
+                : Icons.find_replace_outlined,
+            onPressed: widget.onReplaceRuleToggle ?? widget.onReplaceRule,
+            fabColor: fabColor,
+            iconColor: widget.isReplaceRuleEnabled
+                ? _getAccentColor()
+                : fabIconColor,
           ),
           _buildMiniFab(
             icon: AppConfig.instance.isNightTheme
                 ? Icons.light_mode
                 : Icons.dark_mode,
             onPressed: widget.onNightMode,
+            fabColor: fabColor,
+            iconColor: fabIconColor,
           ),
         ],
       ),
     );
   }
 
-  /// 构建迷你浮动按钮
+  /// 构建迷你浮动按钮（对应原项目 fabSize="mini"，margin 16dp，elevation 2dp）
   Widget _buildMiniFab({
     required IconData icon,
     required VoidCallback? onPressed,
+    required Color fabColor,
+    required Color iconColor,
   }) {
-    return FloatingActionButton.small(
-      heroTag: icon.toString(),
-      backgroundColor: _bgColor,
-      foregroundColor: _textColor,
-      elevation: 2,
-      onPressed: onPressed,
-      child: Icon(icon, size: 20),
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: FloatingActionButton.small(
+        heroTag: icon.toString(),
+        backgroundColor: fabColor,
+        foregroundColor: iconColor,
+        elevation: 2,
+        onPressed: onPressed,
+        child: Icon(icon, size: 20),
+      ),
     );
   }
 
-  /// 构建底部设置区域
-  Widget _buildBottomSettings(BuildContext context) {
+  /// 构建底部设置区域（对应原项目 ll_bottom_bg）
+  Widget _buildBottomSettings(BuildContext context, bool isEInkMode) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // 章节导航（对应原项目 Line 223-273, 402-433）
-          _buildChapterNavigation(context),
+          _buildChapterNavigation(context, isEInkMode),
 
           const SizedBox(height: 8),
 
           // 功能按钮栏（对应原项目 Line 275-464）
-          _buildFunctionButtons(context),
+          _buildFunctionButtons(context, isEInkMode),
         ],
       ),
     );
   }
 
   /// 构建章节导航（对应原项目 Line 223-273, 402-433）
-  Widget _buildChapterNavigation(BuildContext context) {
-    final hasPrev = (widget.currentChapterIndex ?? -1) > 0;
-    final hasNext = (widget.currentChapterIndex ?? -1) <
-        ((widget.totalChapters ?? 0) - 1);
-    return Row(
-      children: [
-        // 上一章按钮
-        TextButton(
-          onPressed: hasPrev ? widget.onPreviousChapter : null,
-          style: TextButton.styleFrom(
-            foregroundColor: _textColor,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          ),
-          child: const Text('上一章', style: TextStyle(fontSize: 14)),
-        ),
-
-        // 进度滑块 + 进度文本
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Slider(
-                value: widget.pageProgress.clamp(0.0, 1.0),
-                min: 0.0,
-                max: 1.0,
-                divisions: _isPageMode
-                    ? (widget.pageSize ?? 100) - 1
-                    : (widget.totalChapters ?? 100) - 1,
-                onChanged: widget.onPageProgressChanged,
+  /// margin left=20dp, top=5dp, right=20dp, bottom=5dp
+  /// 上一章/下一章：文字14sp，padding top/bottom 10dp，margin start/end 10dp
+  /// SeekBar：高度25dp，gravity center_vertical
+  /// 上一章 enabled: durChapterIndex != 0
+  /// 下一章 enabled: durChapterIndex != simulatedChapterSize - 1
+  Widget _buildChapterNavigation(BuildContext context, bool isEInkMode) {
+    final hasPrev = widget.currentChapterIndex > 0;
+    final hasNext =
+        widget.currentChapterIndex < widget.simulatedChapterSize - 1;
+    final textColor = isEInkMode ? Colors.black : _textColor;
+    final accentColor = _getAccentColor();
+    return Padding(
+      padding: const EdgeInsets.only(left: 20, top: 5, right: 20, bottom: 5),
+      child: Row(
+        children: [
+          // 上一章按钮
+          GestureDetector(
+            onTap: hasPrev ? widget.onPreviousChapter : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 10,
               ),
-              // 进度信息文本
-              Text(
-                _progressText,
+              child: Text(
+                '上一章',
                 style: TextStyle(
-                  color: _textColor.withValues(alpha: 0.7),
-                  fontSize: 11,
+                  fontSize: 14,
+                  color: hasPrev ? textColor : textColor.withValues(alpha: 0.4),
                 ),
               ),
-            ],
+            ),
           ),
-        ),
 
-        // 下一章按钮
-        TextButton(
-          onPressed: hasNext ? widget.onNextChapter : null,
-          style: TextButton.styleFrom(
-            foregroundColor: _textColor,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          // 进度滑块 + 进度文本（高度25dp，center_vertical）
+          // 对应原项目 upSeekBar: page模式 max=pageSize-1 progress=durPageIndex
+          //                        chapter模式 max=simulatedChapterSize-1 progress=durChapterIndex
+          Expanded(
+            child: SizedBox(
+              height: 25,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SliderTheme(
+                      data: SliderThemeData(
+                        activeTrackColor: accentColor,
+                        thumbColor: accentColor,
+                        inactiveTrackColor:
+                            textColor.withValues(alpha: 0.3),
+                        overlayColor:
+                            accentColor.withValues(alpha: 0.12),
+                      ),
+                      child: Slider(
+                        // 对应原项目 SeekBar 的 max 和 progress
+                        value: _seekBarMax > 0
+                            ? _seekBarProgress.clamp(0, _seekBarMax)
+                                .toDouble()
+                            : 0.0,
+                        min: 0,
+                        max: _seekBarMax > 0
+                            ? _seekBarMax.toDouble()
+                            : 1.0,
+                        divisions: _seekBarMax > 0 ? _seekBarMax : null,
+                        // 对应原项目：拖动过程中不实时跳转（onProgressChanged未覆写）
+                        onChanged: (value) {
+                          // 仅更新视觉位置，不执行跳转
+                          setState(() {});
+                        },
+                        // 对应原项目 onStopTrackingTouch：松手后才执行跳转
+                        onChangeEnd: _onSeekBarChangeEnd,
+                      ),
+                    ),
+                  ),
+                  // 进度信息文本
+                  SizedBox(
+                    width: 50,
+                    child: Text(
+                      _progressText,
+                      style: TextStyle(
+                        color: textColor.withValues(alpha: 0.7),
+                        fontSize: 11,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-          child: const Text('下一章', style: TextStyle(fontSize: 14)),
-        ),
-      ],
+
+          // 下一章按钮
+          GestureDetector(
+            onTap: hasNext ? widget.onNextChapter : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 10,
+              ),
+              child: Text(
+                '下一章',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: hasNext ? textColor : textColor.withValues(alpha: 0.4),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  /// 构建功能按钮栏
-  Widget _buildFunctionButtons(BuildContext context) {
+  /// 进度条拖动结束处理（对应原项目 onStopTrackingTouch Line 402-433）
+  /// 按页模式：ReadBook.skipToPage(seekBar.progress)
+  /// 按章节模式：首次弹出确认对话框，确认后 callBack.skipToChapter(seekBar.progress)
+  void _onSeekBarChangeEnd(double value) {
+    final progress = value.round();
+    if (_isPageMode) {
+      // 按页模式直接跳转
+      widget.onSkipToPage?.call(progress);
+    } else {
+      // 按章节模式：首次需要弹出确认对话框
+      if (_confirmSkipToChapter) {
+        widget.onSkipToChapter?.call(progress);
+      } else {
+        _showSkipToChapterConfirm(progress);
+      }
+    }
+  }
+
+  /// 显示章节跳转确认对话框（对应原项目 ReadMenu.kt Line 416-428）
+  void _showSkipToChapterConfirm(int progress) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('章节跳转确认'),
+        content: const Text('确定要跳转章节吗？'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              // 取消跳转，恢复进度条位置
+            },
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              _confirmSkipToChapter = true;
+              widget.onSkipToChapter?.call(progress);
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 构建功能按钮栏（对应原项目 Line 275-464）
+  /// 4个按钮等间距分布：[View weight=1] [按钮 60dp] [View weight=2] [按钮 60dp] [View weight=2] [按钮 60dp] [View weight=2] [按钮 60dp] [View weight=1]
+  Widget _buildFunctionButtons(BuildContext context, bool isEInkMode) {
+    final textColor = isEInkMode ? Colors.black : _textColor;
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
+        // 左侧间距 weight=1
+        const Expanded(flex: 1, child: SizedBox()),
+        // 目录按钮
         _buildMenuButton(
           icon: Icons.list,
           label: '目录',
           onPressed: widget.onCatalog,
+          textColor: textColor,
         ),
+        // 间距 weight=2
+        const Expanded(flex: 2, child: SizedBox()),
+        // 朗读按钮
         _buildMenuButton(
           icon: Icons.volume_up,
           label: '朗读',
           onPressed: widget.onReadAloud,
           onLongPress: widget.onReadAloudLongPress,
+          textColor: textColor,
         ),
+        // 间距 weight=2
+        const Expanded(flex: 2, child: SizedBox()),
+        // 界面按钮
         _buildMenuButton(
           icon: Icons.text_fields,
           label: '界面',
           onPressed: widget.onInterfaceSettings,
+          textColor: textColor,
         ),
+        // 间距 weight=2
+        const Expanded(flex: 2, child: SizedBox()),
+        // 设置按钮
         _buildMenuButton(
           icon: Icons.settings,
           label: '设置',
           onPressed: widget.onMoreSettings,
+          textColor: textColor,
         ),
+        // 右侧间距 weight=1
+        const Expanded(flex: 1, child: SizedBox()),
       ],
     );
   }
 
-  /// 构建菜单按钮
+  /// 构建菜单按钮（对应原项目 ll_catalog/ll_read_aloud/ll_font/ll_setting）
+  /// 宽度60dp，paddingBottom 7dp，图标 maxHeight 20dp，文字 marginTop 3dp，文字大小12sp
   Widget _buildMenuButton({
     required IconData icon,
     required String label,
     required VoidCallback? onPressed,
     VoidCallback? onLongPress,
+    required Color textColor,
   }) {
-    return InkWell(
-      onTap: onPressed,
-      onLongPress: onLongPress,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: _textColor, size: 20),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(color: _textColor, fontSize: 12),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+    return SizedBox(
+      width: 60,
+      child: InkWell(
+        onTap: onPressed,
+        onLongPress: onLongPress,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 7),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 20),
+                child: Icon(icon, color: textColor, size: 20),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: TextStyle(color: textColor, fontSize: 12),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -462,7 +462,10 @@ class _ReadViewState extends ConsumerState<ReadView>
   /// 翻页（对应原项目 Line 505-517）
   @override
   bool fillPage(PageDirection direction) {
-    if (direction == PageDirection.prev) {
+    if (direction == PageDirection.none) {
+      // 方向为无时不执行翻页（对应原项目 mDirection==NONE 时不翻页）
+      return false;
+    } else if (direction == PageDirection.prev) {
       return pageFactory.moveToPrev(upContent: true);
     } else {
       return pageFactory.moveToNext(upContent: true);
@@ -533,6 +536,27 @@ class _ReadViewState extends ConsumerState<ReadView>
   @override
   void invalidate() {
     setState(() {});
+  }
+
+  /// 显示"没有上一页/下一页"提示（对应原项目 PageDelegate.snackBar）
+  /// [isNext] true=没有下一页, false=没有上一页
+  @override
+  void showNoPageTip(bool isNext) {
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(isNext ? '没有下一页' : '没有上一页'),
+        duration: const Duration(seconds: 1),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.only(bottom: 100, left: 20, right: 20),
+      ),
+    );
+  }
+
+  /// 关闭"没有上一页/下一页"提示（对应原项目 PageDelegate.dismissSnackBar）
+  @override
+  void dismissNoPageTip() {
+    ScaffoldMessenger.of(context).clearSnackBars();
   }
 
   /// 滚动动画开始（对应原项目 ReadView.onScrollAnimStart Line 694-696）

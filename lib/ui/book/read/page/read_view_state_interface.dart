@@ -55,6 +55,12 @@ abstract class ReadViewStateInterface {
   // 显示 Snackbar（对应原项目 PageDelegate.snackBar）
   void showSnackBar(String message);
 
+  // 显示"没有上一页/下一页"提示（对应原项目 PageDelegate.hasPrev/hasNext 中的 Snackbar）
+  void showNoPageTip(bool isNext);
+
+  // 关闭"没有上一页/下一页"提示（对应原项目 PageDelegate.dismissSnackBar）
+  void dismissNoPageTip();
+
   // TickerProvider（用于动画控制，对应原项目 Android 的 Choreographer）
   TickerProvider get vsync;
 

@@ -34,7 +34,7 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
     // 对应原项目 RssStarDao.kt Line 13-14
     // select `group` from rssStars group by `group` order by `group`
     final query = customSelect(
-      'SELECT DISTINCT "group" FROM rssStars ORDER BY "group"',
+      'SELECT DISTINCT "group" FROM rss_stars ORDER BY "group"',
       readsFrom: {rssStars},
     );
 
@@ -48,7 +48,7 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
     // 对应原项目 RssStarDao.kt Line 16-17
     // select * from rssStars where `group` = :group order by starTime desc
     final query = customSelect(
-      'SELECT * FROM rssStars WHERE "group" = ? ORDER BY starTime DESC',
+      'SELECT * FROM rss_stars WHERE "group" = ? ORDER BY star_time DESC',
       variables: [Variable.withString(group)],
       readsFrom: {rssStars},
     );
@@ -231,9 +231,9 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
       origin: row.data['origin'] as String? ?? '',
       sort: row.data['sort'] as String? ?? '',
       title: row.data['title'] as String? ?? '',
-      starTime: row.data['starTime'] as int? ?? 0,
+      starTime: row.data['star_time'] as int? ?? 0,
       link: row.data['link'] as String? ?? '',
-      pubDate: row.data['pubDate'] as String?,
+      pubDate: row.data['pub_date'] as String?,
       description: row.data['description'] as String?,
       content: row.data['content'] as String?,
       image: row.data['image'] as String?,

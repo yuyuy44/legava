@@ -500,7 +500,7 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     // select exists (select 1
     // from book_sources group by customOrder having count(customOrder) > 1)
     final query = customSelect(
-      'SELECT EXISTS(SELECT 1 FROM book_sources GROUP BY customOrder HAVING COUNT(customOrder) > 1) AS has_dup',
+      'SELECT EXISTS(SELECT 1 FROM book_sources GROUP BY custom_order HAVING COUNT(custom_order) > 1) AS has_dup',
       readsFrom: {bookSources},
     );
 
@@ -897,13 +897,13 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Stream<List<BookSourcePart>> flowSearchEnabled(String searchKey) {
     // 对应原项目 BookSourceDao.kt Line 47-57
     final query = customSelect(
-      'SELECT b.bookSourceUrl, b.bookSourceName, b.bookSourceGroup, b.customOrder, b.enabled, b.enabledExplore, '
-      'CASE WHEN b.loginUrl IS NOT NULL AND TRIM(b.loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'b.lastUpdateTime, b.respondTime, b.weight, '
-      'CASE WHEN b.exploreUrl IS NOT NULL AND TRIM(b.exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'SELECT b.book_source_url, b.book_source_name, b.book_source_group, b.custom_order, b.enabled, b.enabled_explore, '
+      'CASE WHEN b.login_url IS NOT NULL AND TRIM(b.login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'b.last_update_time, b.respond_time, b.weight, '
+      'CASE WHEN b.explore_url IS NOT NULL AND TRIM(b.explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
       'FROM book_sources b '
-      'WHERE b.enabled = 1 AND (b.bookSourceName LIKE ? OR b.bookSourceGroup LIKE ? OR b.bookSourceUrl LIKE ? OR b.bookSourceComment LIKE ?) '
-      'ORDER BY b.customOrder ASC',
+      'WHERE b.enabled = 1 AND (b.book_source_name LIKE ? OR b.book_source_group LIKE ? OR b.book_source_url LIKE ? OR b.book_source_comment LIKE ?) '
+      'ORDER BY b.custom_order ASC',
       variables: [
         Variable.withString('%$searchKey%'),
         Variable.withString('%$searchKey%'),
@@ -922,13 +922,13 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Stream<List<BookSourcePart>> flowGroupSearch(String searchKey) {
     // 对应原项目 BookSourceDao.kt Line 59-67
     final query = customSelect(
-      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
-      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'lastUpdateTime, respondTime, weight, '
-      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
       'FROM book_sources '
-      'WHERE bookSourceGroup = ? OR bookSourceGroup LIKE ? OR bookSourceGroup LIKE ? OR bookSourceGroup LIKE ? '
-      'ORDER BY customOrder ASC',
+      'WHERE book_source_group = ? OR book_source_group LIKE ? OR book_source_group LIKE ? OR book_source_group LIKE ? '
+      'ORDER BY custom_order ASC',
       variables: [
         Variable.withString(searchKey),
         Variable.withString('$searchKey,%'),
@@ -947,11 +947,11 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Stream<List<BookSourcePart>> flowEnabledExplore() {
     // 对应原项目 BookSourceDao.kt Line 101-102
     final query = customSelect(
-      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
-      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'lastUpdateTime, respondTime, weight, '
-      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources WHERE enabledExplore = 1 ORDER BY customOrder ASC',
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE enabled_explore = 1 ORDER BY custom_order ASC',
       readsFrom: {bookSources},
     );
 
@@ -964,11 +964,11 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Stream<List<BookSourcePart>> flowDisabledExplore() {
     // 对应原项目 BookSourceDao.kt Line 104-105
     final query = customSelect(
-      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
-      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'lastUpdateTime, respondTime, weight, '
-      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources WHERE enabledExplore = 0 ORDER BY customOrder ASC',
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE enabled_explore = 0 ORDER BY custom_order ASC',
       readsFrom: {bookSources},
     );
 
@@ -981,14 +981,14 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Stream<List<BookSourcePart>> flowExploreByKey(String key) {
     // 对应原项目 BookSourceDao.kt Line 107-115
     final query = customSelect(
-      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
-      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'lastUpdateTime, respondTime, weight, '
-      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
       'FROM book_sources '
-      'WHERE enabledExplore = 1 AND (exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\') '
-      'AND (bookSourceGroup LIKE ? OR bookSourceName LIKE ?) '
-      'ORDER BY customOrder ASC',
+      'WHERE enabled_explore = 1 AND (explore_url IS NOT NULL AND TRIM(explore_url) <> \'\') '
+      'AND (book_source_group LIKE ? OR book_source_name LIKE ?) '
+      'ORDER BY custom_order ASC',
       variables: [Variable.withString('%$key%'), Variable.withString('%$key%')],
       readsFrom: {bookSources},
     );
@@ -1002,14 +1002,14 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Stream<List<BookSourcePart>> flowGroupExplore(String key) {
     // 对应原项目 BookSourceDao.kt Line 117-127
     final query = customSelect(
-      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
-      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'lastUpdateTime, respondTime, weight, '
-      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
       'FROM book_sources '
-      'WHERE enabledExplore = 1 AND (exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\') '
-      'AND (bookSourceGroup = ? OR bookSourceGroup LIKE ? OR bookSourceGroup LIKE ? OR bookSourceGroup LIKE ?) '
-      'ORDER BY customOrder ASC',
+      'WHERE enabled_explore = 1 AND (explore_url IS NOT NULL AND TRIM(explore_url) <> \'\') '
+      'AND (book_source_group = ? OR book_source_group LIKE ? OR book_source_group LIKE ? OR book_source_group LIKE ?) '
+      'ORDER BY custom_order ASC',
       variables: [
         Variable.withString(key),
         Variable.withString('$key,%'),
@@ -1028,13 +1028,13 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Future<List<BookSourcePart>> getEnabledPartByGroup(String group) async {
     // 对应原项目 BookSourceDao.kt Line 164-173
     final query = customSelect(
-      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
-      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'lastUpdateTime, respondTime, weight, '
-      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
       'FROM book_sources '
-      'WHERE enabled = 1 AND (bookSourceGroup = ? OR bookSourceGroup LIKE ? OR bookSourceGroup LIKE ? OR bookSourceGroup LIKE ?) '
-      'ORDER BY customOrder ASC',
+      'WHERE enabled = 1 AND (book_source_group = ? OR book_source_group LIKE ? OR book_source_group LIKE ? OR book_source_group LIKE ?) '
+      'ORDER BY custom_order ASC',
       variables: [
         Variable.withString(group),
         Variable.withString('$group,%'),
@@ -1052,11 +1052,11 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   ///对应原项目 BookSourceDao.kt - val allPart:List< BookSourcePart >
   Future<List<BookSourcePart>> get allPart async {
     final query = customSelect(
-      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
-      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'lastUpdateTime, respondTime, weight, '
-      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources ORDER BY customOrder ASC',
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources ORDER BY custom_order ASC',
       readsFrom: {bookSources},
     );
 
@@ -1071,11 +1071,11 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// val allEnabledPart: List< BookSourcePart >
   Future<List<BookSourcePart>> get allEnabledPart async {
     final query = customSelect(
-      'SELECT bookSourceUrl, bookSourceName, bookSourceGroup, customOrder, enabled, enabledExplore, '
-      'CASE WHEN loginUrl IS NOT NULL AND TRIM(loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'lastUpdateTime, respondTime, weight, '
-      'CASE WHEN exploreUrl IS NOT NULL AND TRIM(exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
-      'FROM book_sources WHERE enabled = 1 ORDER BY customOrder ASC',
+      'SELECT book_source_url, book_source_name, book_source_group, custom_order, enabled, enabled_explore, '
+      'CASE WHEN login_url IS NOT NULL AND TRIM(login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'last_update_time, respond_time, weight, '
+      'CASE WHEN explore_url IS NOT NULL AND TRIM(explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'FROM book_sources WHERE enabled = 1 ORDER BY custom_order ASC',
       readsFrom: {bookSources},
     );
 
@@ -1090,13 +1090,13 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// val hasBookUrlPattern: List< BookSourcePart >
   Future<List<BookSourcePart>> get hasBookUrlPattern async {
     final query = customSelect(
-      'SELECT b.bookSourceUrl, b.bookSourceName, b.bookSourceGroup, b.customOrder, b.enabled, b.enabledExplore, '
-      'CASE WHEN b.loginUrl IS NOT NULL AND TRIM(b.loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'b.lastUpdateTime, b.respondTime, b.weight, '
-      'CASE WHEN b.exploreUrl IS NOT NULL AND TRIM(b.exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'SELECT b.book_source_url, b.book_source_name, b.book_source_group, b.custom_order, b.enabled, b.enabled_explore, '
+      'CASE WHEN b.login_url IS NOT NULL AND TRIM(b.login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'b.last_update_time, b.respond_time, b.weight, '
+      'CASE WHEN b.explore_url IS NOT NULL AND TRIM(b.explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
       'FROM book_sources b '
-      'WHERE b.enabled = 1 AND TRIM(b.bookUrlPattern) <> \'\' AND TRIM(b.bookUrlPattern) <> \'NONE\' '
-      'ORDER BY b.customOrder',
+      'WHERE b.enabled = 1 AND TRIM(b.book_url_pattern) <> \'\' AND TRIM(b.book_url_pattern) <> \'NONE\' '
+      'ORDER BY b.custom_order',
       readsFrom: {bookSources},
     );
 
@@ -1108,13 +1108,13 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   ///对应原项目 BookSourceDao.kt - val allTextEnabledPart:List< BookSourcePart >
   Future<List<BookSourcePart>> get allTextEnabledPart async {
     final query = customSelect(
-      'SELECT b.bookSourceUrl, b.bookSourceName, b.bookSourceGroup, b.customOrder, b.enabled, b.enabledExplore, '
-      'CASE WHEN b.loginUrl IS NOT NULL AND TRIM(b.loginUrl) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
-      'b.lastUpdateTime, b.respondTime, b.weight, '
-      'CASE WHEN b.exploreUrl IS NOT NULL AND TRIM(b.exploreUrl) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
+      'SELECT b.book_source_url, b.book_source_name, b.book_source_group, b.custom_order, b.enabled, b.enabled_explore, '
+      'CASE WHEN b.login_url IS NOT NULL AND TRIM(b.login_url) <> \'\' THEN 1 ELSE 0 END AS hasLoginUrl, '
+      'b.last_update_time, b.respond_time, b.weight, '
+      'CASE WHEN b.explore_url IS NOT NULL AND TRIM(b.explore_url) <> \'\' THEN 1 ELSE 0 END AS hasExploreUrl '
       'FROM book_sources b '
-      'WHERE b.enabled = 1 AND b.bookSourceType = 0 '
-      'ORDER BY b.customOrder',
+      'WHERE b.enabled = 1 AND b.book_source_type = 0 '
+      'ORDER BY b.custom_order',
       readsFrom: {bookSources},
     );
 
@@ -1157,15 +1157,15 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 将 customSelect 查询结果映射到 BookSourcePart 实体
   BookSourcePart _mapToBookSourcePart(dynamic row) {
     return BookSourcePart(
-      bookSourceUrl: row.read<String>('bookSourceUrl'),
-      bookSourceName: row.read<String>('bookSourceName'),
-      bookSourceGroup: row.read<String?>('bookSourceGroup'),
-      customOrder: row.read<int>('customOrder'),
+      bookSourceUrl: row.read<String>('book_source_url'),
+      bookSourceName: row.read<String>('book_source_name'),
+      bookSourceGroup: row.read<String?>('book_source_group'),
+      customOrder: row.read<int>('custom_order'),
       enabled: row.read<int>('enabled') == 1,
-      enabledExplore: row.read<int>('enabledExplore') == 1,
+      enabledExplore: row.read<int>('enabled_explore') == 1,
       hasLoginUrl: row.read<int>('hasLoginUrl') == 1,
-      lastUpdateTime: row.read<int>('lastUpdateTime'),
-      respondTime: row.read<int>('respondTime'),
+      lastUpdateTime: row.read<int>('last_update_time'),
+      respondTime: row.read<int>('respond_time'),
       weight: row.read<int>('weight'),
       hasExploreUrl: row.read<int>('hasExploreUrl') == 1,
     );

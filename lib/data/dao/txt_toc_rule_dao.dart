@@ -68,7 +68,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
   ///对应原项目 TxtTocRuleDao.kt - val count:Int
   Future<int> get count async {
     final result = await customSelect(
-      'SELECT COUNT(*) as count FROM txtTocRules',
+      'SELECT COUNT(*) as count FROM txt_toc_rules',
       readsFrom: {txtTocRules},
     ).getSingle();
 
@@ -109,7 +109,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
   ///对应原项目 TxtTocRuleDao.kt - val maxOrder:Int
   Future<int> get maxOrder async {
     final result = await customSelect(
-      'SELECT IFNULL(MAX(serialNumber), 0) as maxOrder FROM txtTocRules',
+      'SELECT IFNULL(MAX(serial_number), 0) as maxOrder FROM txt_toc_rules',
       readsFrom: {txtTocRules},
     ).getSingle();
 

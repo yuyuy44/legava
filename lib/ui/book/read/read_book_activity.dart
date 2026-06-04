@@ -328,19 +328,22 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         _readNotifier.moveToNextChapter(false);
         setState(() => _showMenu = false);
       },
-      pageProgress: _readState.chapterList.isEmpty
-          ? 0
-          : _readState.durChapterIndex /
-                (_readState.chapterList.length - 1).clamp(1, 999999),
-      totalChapters: _readState.chapterList.length,
-      currentChapterIndex: _readState.durChapterIndex,
-      onPageProgressChanged: (value) {
-        final max = _readState.chapterList.length - 1;
-        if (max <= 0) return;
-        final index = (value * max).round();
-        _readNotifier.saveCurrentBookProgress();
-        _readNotifier.loadContentAwait(index, upContent: true);
+      // 按页模式跳转（对应原项目 ReadBook.skipToPage）
+      onSkipToPage: (pageIndex) {
+        _readNotifier.skipToPage(pageIndex);
       },
+      // 按章节模式跳转（对应原项目 callBack.skipToChapter）
+      onSkipToChapter: (chapterIndex) {
+        _readNotifier.saveCurrentBookProgress();
+        _readNotifier.loadContentAwait(chapterIndex, upContent: true);
+      },
+      // 当前章节页数和页码（对应原项目 curTextChapter.pageSize / durPageIndex）
+      pageSize: _readState.curTextChapter?.pageSize ?? 1,
+      currentPageIndex: _readState.durPageIndex,
+      // 模拟章节总数（对应原项目 ReadBook.simulatedChapterSize）
+      simulatedChapterSize: _readState.chapterList.length,
+      // 当前章节索引（对应原项目 ReadBook.durChapterIndex）
+      currentChapterIndex: _readState.durChapterIndex,
       onCatalog: _openChapterList,
       onReadAloud: _showReadAloudDialog,
       onReadAloudLongPress: _showReadAloudDialog,
@@ -349,6 +352,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       isAutoPaging: _isAutoPage,
       onNightMode: _toggleNightMode,
       onReplaceRule: _openReplaceRule,
+      onReplaceRuleToggle: changeReplaceRuleState,
+      isReplaceRuleEnabled: _readState.book?.getUseReplaceRule() ?? true,
+      onChapterNameTap: _openChapterUrl,
       onBookInfo: _openBookInfo,
       onInterfaceSettings: _showReadStyleDialog,
       onMoreSettings: _showMoreConfigDialog,
@@ -398,6 +404,15 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       upContent: true,
       resetPageOffset: false,
     );
+  }
+
+  // ========== 章节URL打开（对应原项目 ReadMenu.kt 章节名点击用浏览器打开） ==========
+
+  void _openChapterUrl() {
+    final chapter = _readState.currentChapter;
+    final url = chapter?.url;
+    if (url == null || url.isEmpty) return;
+    // TODO: 使用浏览器打开章节URL
   }
 
   // ========== 书籍信息（对应原项目 openBookInfoActivity） ==========

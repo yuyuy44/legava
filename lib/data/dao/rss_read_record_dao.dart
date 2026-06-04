@@ -31,7 +31,7 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
   ///对应原项目 RssReadRecordDao.kt - val countRecords:Int
   Future<int> get countRecords async {
     final result = await customSelect(
-      'SELECT COUNT(1) as count FROM rssReadRecords',
+      'SELECT COUNT(1) as count FROM rss_read_records',
       readsFrom: {rssReadRecords},
     ).getSingle();
 

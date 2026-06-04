@@ -47,10 +47,10 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
     final query = customSelect(
       '''
       SELECT t1.link, t1.sort, t1.origin, t1."order", t1.title, t1.content,
-             t1.description, t1.image, t1."group", t1.pubDate, t1.variable,
+             t1.description, t1.image, t1."group", t1.pub_date, t1.variable,
              COALESCE(t2.read, 0) as read
-      FROM rssArticles as t1
-      LEFT JOIN rssReadRecords as t2 ON t1.link = t2.record
+      FROM rss_articles as t1
+      LEFT JOIN rss_read_records as t2 ON t1.link = t2.record
       WHERE t1.origin = ? AND t1.sort = ?
       ORDER BY t1."order" DESC
       ''',
@@ -66,7 +66,7 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
           title: row.data['title'] as String? ?? '',
           order: row.data['order'] as int? ?? 0,
           link: row.data['link'] as String? ?? '',
-          pubDate: row.data['pubDate'] as String?,
+          pubDate: row.data['pub_date'] as String?,
           description: row.data['description'] as String?,
           content: row.data['content'] as String?,
           image: row.data['image'] as String?,

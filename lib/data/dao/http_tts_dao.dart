@@ -66,7 +66,7 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
     // 对应原项目 HttpTTSDao.kt Line 22-23
     // select name from httpTTS where id = :id
     final result = await customSelect(
-      'SELECT name FROM httpTTS WHERE id = ? LIMIT 1',
+      'SELECT name FROM http_t_t_s WHERE id = ? LIMIT 1',
       variables: [Variable.withInt(id)],
       readsFrom: {httpTTS},
     ).getSingleOrNull();

@@ -165,31 +165,28 @@ abstract class PageDelegate {
   }
 
   /// 判断是否有上一页（对应原项目 Line 160-169）
-  ///
-  /// 注意：移除了 SnackBar 显示逻辑，由调用处（Widget 层）负责显示提示
   bool hasPrev() {
-    // 对应原项目 Line 161: readView.pageFactory.hasPrev()
-    return readView.pageFactory.hasPrev();
+    final result = readView.pageFactory.hasPrev();
+    if (!result) {
+      // 对应原项目：显示"没有上一页"提示
+      readView.showNoPageTip(false);
+    }
+    return result;
   }
 
   /// 判断是否有下一页（对应原项目 Line 174-184）
-  ///
-  /// 注意：移除了 SnackBar 显示逻辑，由调用处（Widget 层）负责显示提示
   bool hasNext() {
-    // 对应原项目 Line 175: readView.pageFactory.hasNext()
-    final hasNext = readView.pageFactory.hasNext();
-    if (!hasNext) {
-      // 对应原项目 Line 177: readView.callBack.autoPageStop()
-      // 注意：callBack 由外部传入，需要确保已实现 autoPageStop()
-      // 这里无法直接调用，因为 PageDelegate 没有访问 callBack 的途径
-      // 实际使用时，ReadView 应该在检测到 hasNext() 返回 false 时调用 callBack.autoPageStop()
+    final result = readView.pageFactory.hasNext();
+    if (!result) {
+      // 对应原项目：显示"没有下一页"提示 + 停止自动翻页
+      readView.showNoPageTip(true);
     }
-    return hasNext;
+    return result;
   }
 
-  /// 关闭 Snackbar（对应原项目 Line 186-191）
+  /// 关闭提示（对应原项目 Line 186-191 dismissSnackBar）
   void dismissSnackBar() {
-    // 实现 Snackbar 关闭（需要在 ReadView 中实现）
+    readView.dismissNoPageTip();
   }
 
   /// 异步重绘（对应原项目 Line 193-202）

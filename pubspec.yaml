@@ -124,7 +124,7 @@ dependencies:
   talker_riverpod_logger: ^5.1.17      # Riverpod 状态管理日志
   
   # ==================== 应用图标管理 ====================
-  dynamic_app_icon_flutter_plus: ^0.0.8  # 动态更换应用图标（Android/iOS，现代API，自动发现图标）
+  dynamic_app_icon_flutter_plus: ^1.0.0  # 动态更换应用图标（Android/iOS，现代API，自动发现图标）
   flutter_launcher_icons: ^0.14.4        # 静态图标生成（构建时使用，生成默认图标）
   
   # ==================== 瀑布流布局 ====================
@@ -155,7 +155,7 @@ dependencies:
   flutter_js: ^0.8.7                   # JavaScript引擎（支持Flutter）
 
   # ==================== 代码编辑器 ====================
-  code_forge: ^9.10.0                  # 高级代码编辑器（语法高亮、LSP、自动缩进）
+  code_forge: ^10.4.1                  # 高级代码编辑器（语法高亮、LSP、自动缩进）
   re_highlight: ^0.0.3                 # 语法高亮库（code_forge 依赖，显式声明消除警告）
 
   # ==================== 通知 ====================

@@ -43,7 +43,7 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
   ///对应原项目 RuleSubDao.kt - val maxOrder:Int
   Future<int> get maxOrder async {
     final result = await customSelect(
-      'SELECT customOrder FROM ruleSubs ORDER BY customOrder LIMIT 1',
+      'SELECT custom_order FROM rule_subs ORDER BY custom_order LIMIT 1',
       readsFrom: {ruleSubs},
     ).getSingleOrNull();
 
@@ -51,7 +51,7 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
       return 0;
     }
 
-    final customOrder = result.data['customOrder'];
+    final customOrder = result.data['custom_order'];
     if (customOrder is int) {
       return customOrder;
     }
