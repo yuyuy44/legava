@@ -109,6 +109,8 @@ class PreferKey {
   static const String readAloudByMediaButton = 'readAloudByMediaButton';
   static const String mediaButtonPerNext = 'mediaButtonPerNext';
   static const String mediaButtonOnExit = 'mediaButtonOnExit';
+  static const String systemMediaControlCompatibilityChange =
+      'systemMediaControlCompatibilityChange';
   static const String contentSelectSpeakMod = 'contentReadAloudMod';
 
   // ==================== 按键控制 ====================

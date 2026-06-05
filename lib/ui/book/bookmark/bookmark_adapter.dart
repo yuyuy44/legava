@@ -37,7 +37,9 @@ class BookmarkAdapter {
   }
 
   /// 构建书签列表项 Widget
-  Widget buildItem(BuildContext context, int index) {
+  /// [showHeader] 是否在项内显示分组头部（使用粘性头部列表时应为 false）
+  /// 对应原项目 item_bookmark.xml 布局
+  Widget buildItem(BuildContext context, int index, {bool showHeader = true}) {
     if (index < 0 || index >= bookmarks.length) {
       return const SizedBox.shrink();
     }
@@ -48,8 +50,8 @@ class BookmarkAdapter {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 分组头部（如果需要）
-        if (isHeader)
+        // 分组头部（如果需要且未使用粘性头部）
+        if (showHeader && isHeader)
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -64,51 +66,57 @@ class BookmarkAdapter {
             ),
           ),
 
-        // 书签内容
+        // 书签内容（对应原项目 item_bookmark.xml）
         InkWell(
           onTap: () => callback.onItemClick(bookmark, index),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 章节名称
-                Text(
-                  bookmark.chapterName,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
+                // 章节名称（对应 tv_chapter_name，singleLine）
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text(
+                    bookmark.chapterName,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
 
-                const SizedBox(height: 8),
-
-                // 原文（如果有）
-                if (bookmark.bookText.isNotEmpty) ...[
-                  Text(
-                    '原文',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Theme.of(context).colorScheme.secondary,
+                // 原文（对应 tv_book_text，12sp，singleLine）
+                if (bookmark.bookText.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(
+                      bookmark.bookText,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).textTheme.bodySmall?.color,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(bookmark.bookText, style: const TextStyle(fontSize: 14)),
-                  const SizedBox(height: 8),
-                ],
 
-                // 摘要（如果有）
-                if (bookmark.content.isNotEmpty) ...[
-                  Text(
-                    '摘要',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Theme.of(context).colorScheme.secondary,
+                // 摘要（对应 tv_content，12sp，singleLine）
+                if (bookmark.content.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(
+                      bookmark.content,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).textTheme.bodySmall?.color,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(bookmark.content, style: const TextStyle(fontSize: 14)),
-                ],
               ],
             ),
           ),

@@ -97,6 +97,7 @@ dependencies:
   characters: ^1.4.1                   # Unicode 字符处理（文本选择边界检测）
   charset: ^2.0.1                      # 字符编码（GBK等）
   flutter_charset_detector: ^5.0.0     # 字符编码自动检测
+  lpinyin: ^2.0.3                      # 中文拼音排序
   crypto: ^3.0.7                       # 加密工具（MD5/SHA/HMAC）
   pointycastle: ^4.0.0                 # 加密算法（encrypter_plus 依赖）
   asn1lib: ^1.6.5                      # ASN.1 DER解析

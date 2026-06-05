@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
+import 'package:share_plus/share_plus.dart';
 import 'package:legado_flutter/helpers/config/theme_config.dart'
     as theme_config_helper;
 
@@ -112,13 +113,8 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
     final theme = theme_config_helper.ThemeConfig.configList[index];
     final json = jsonEncode(theme.toJson());
 
-    // 2. 复制到剪贴板
-    Clipboard.setData(ClipboardData(text: json));
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('主题已复制到剪贴板')));
+    // 2. 使用系统分享功能
+    SharePlus.instance.share(ShareParams(text: json));
   }
 
   /// 应用主题（对应原项目 Line 108-110）

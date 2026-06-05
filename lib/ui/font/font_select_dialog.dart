@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/utils/string_extensions.dart';
 // AppStrings
 import 'font_adapter.dart';
 
@@ -171,8 +172,8 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       }
     }
 
-    // 按名称排序（支持中文）
-    items.sort((a, b) => a.name.compareTo(b.name));
+    // 按名称排序（支持中文拼音排序，对应原项目 o1.name.cnCompare(o2.name)）
+    items.sort((a, b) => a.name.cnCompare(b.name));
 
     return items;
   }

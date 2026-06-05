@@ -3,6 +3,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
+import 'dart:convert';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/constants/prefer_key.dart';
 import 'package:legado_flutter/helpers/direct_link_upload.dart';
@@ -866,7 +868,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
     );
   }
 
-  /// 显示直链上传规则配置对话框（对应原项目 OtherConfigFragment.alertDirectLinkUploadConfig）
+  /// 显示直链上传规则配置对话框（对应原项目 DirectLinkUploadConfig.kt）
   void _showDirectLinkUploadConfig() async {
     // 获取当前配置
     final currentConfig = await DirectLinkUpload.getConfig();
@@ -885,7 +887,57 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('直链上传规则'),
+          title: Row(
+            children: [
+              const Text('直链上传规则'),
+              const Spacer(),
+              PopupMenuButton<String>(
+                onSelected: (value) async {
+                  switch (value) {
+                    case 'import_default':
+                      _importDefaultRule(
+                        ctx,
+                        (rule) {
+                          uploadUrlController.text = rule.uploadUrl;
+                          downloadUrlRuleController.text = rule.downloadUrlRule;
+                          summaryController.text = rule.summary;
+                          setDialogState(() => compress = rule.compress);
+                        },
+                      );
+                      break;
+                    case 'copy_rule':
+                      _copyRuleToClipboard(ctx);
+                      break;
+                    case 'paste_rule':
+                      _pasteRuleFromClipboard(
+                        ctx,
+                        (rule) {
+                          uploadUrlController.text = rule.uploadUrl;
+                          downloadUrlRuleController.text = rule.downloadUrlRule;
+                          summaryController.text = rule.summary;
+                          setDialogState(() => compress = rule.compress);
+                        },
+                      );
+                      break;
+                  }
+                },
+                itemBuilder: (ctx) => [
+                  const PopupMenuItem(
+                    value: 'import_default',
+                    child: Text('导入默认规则'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'copy_rule',
+                    child: Text('复制规则到剪贴板'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'paste_rule',
+                    child: Text('从剪贴板粘贴规则'),
+                  ),
+                ],
+              ),
+            ],
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -928,15 +980,42 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           ),
           actions: [
             TextButton(
+              onPressed: () => _testUploadRule(ctx),
+              child: const Text('测试'),
+            ),
+            TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: const Text('取消'),
             ),
             TextButton(
               onPressed: () async {
+                final uploadUrl = uploadUrlController.text.trim();
+                final downloadUrlRule = downloadUrlRuleController.text.trim();
+                final summary = summaryController.text.trim();
+
+                if (uploadUrl.isEmpty) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('上传Url不能为空')),
+                  );
+                  return;
+                }
+                if (downloadUrlRule.isEmpty) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('下载Url规则不能为空')),
+                  );
+                  return;
+                }
+                if (summary.isEmpty) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('注释不能为空')),
+                  );
+                  return;
+                }
+
                 final rule = UploadRule(
-                  uploadUrl: uploadUrlController.text.trim(),
-                  downloadUrlRule: downloadUrlRuleController.text.trim(),
-                  summary: summaryController.text.trim(),
+                  uploadUrl: uploadUrl,
+                  downloadUrlRule: downloadUrlRule,
+                  summary: summary,
                   compress: compress,
                 );
                 await DirectLinkUpload.putConfig(rule);
@@ -951,6 +1030,121 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// 导入默认规则（对应原项目 DirectLinkUploadConfig.importDefault）
+  void _importDefaultRule(
+    BuildContext dialogContext,
+    void Function(UploadRule rule) onSelected,
+  ) {
+    showDialog(
+      context: dialogContext,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('选择默认规则'),
+        children: DirectLinkUpload.defaultRules.map((rule) {
+          return SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(ctx);
+              onSelected(rule);
+            },
+            child: Text(rule.summary),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  /// 复制规则到剪贴板（对应原项目 DirectLinkUploadConfig.menu_copy_rule）
+  void _copyRuleToClipboard(BuildContext dialogContext) async {
+    final currentConfig = await DirectLinkUpload.getConfig();
+    if (currentConfig != null) {
+      final json = jsonEncode(currentConfig);
+      Clipboard.setData(ClipboardData(text: json));
+      if (dialogContext.mounted) {
+        ScaffoldMessenger.of(dialogContext).showSnackBar(
+          const SnackBar(content: Text('规则已复制到剪贴板')),
+        );
+      }
+    }
+  }
+
+  /// 从剪贴板粘贴规则（对应原项目 DirectLinkUploadConfig.menu_paste_rule）
+  void _pasteRuleFromClipboard(
+    BuildContext dialogContext,
+    void Function(UploadRule rule) onSelected,
+  ) async {
+    try {
+      final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
+      if (clipboardData == null || clipboardData.text == null) {
+        if (dialogContext.mounted) {
+          ScaffoldMessenger.of(dialogContext).showSnackBar(
+            const SnackBar(content: Text('剪贴板为空或格式不对')),
+          );
+        }
+        return;
+      }
+
+      final json = jsonDecode(clipboardData.text!) as Map<String, dynamic>;
+      final rule = UploadRule.fromJson(json);
+      onSelected(rule);
+    } catch (e) {
+      if (dialogContext.mounted) {
+        ScaffoldMessenger.of(dialogContext).showSnackBar(
+          const SnackBar(content: Text('剪贴板为空或格式不对')),
+        );
+      }
+    }
+  }
+
+  /// 测试上传规则（对应原项目 DirectLinkUploadConfig.test）
+  void _testUploadRule(BuildContext dialogContext) async {
+    // 获取当前对话框中的输入值
+    final currentConfig = await DirectLinkUpload.getConfig();
+    final currentRule = currentConfig != null
+        ? UploadRule.fromJson(currentConfig)
+        : DirectLinkUpload.defaultRules.first;
+
+    try {
+      final result = await DirectLinkUpload.upload(
+        'test.json',
+        '{}',
+        'application/json',
+        rule: currentRule,
+      );
+      if (dialogContext.mounted) {
+        _showTestResultDialog(dialogContext, result);
+      }
+    } catch (e) {
+      if (dialogContext.mounted) {
+        _showTestResultDialog(dialogContext, e.toString());
+      }
+    }
+  }
+
+  /// 显示测试结果对话框（对应原项目 DirectLinkUploadConfig.alertTestResult）
+  void _showTestResultDialog(BuildContext dialogContext, String result) {
+    showDialog(
+      context: dialogContext,
+      builder: (ctx) => AlertDialog(
+        title: const Text('result'),
+        content: SelectableText(result),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: result));
+              ScaffoldMessenger.of(ctx).showSnackBar(
+                const SnackBar(content: Text('已复制到剪贴板')),
+              );
+            },
+            child: const Text('复制'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('确定'),
+          ),
+        ],
       ),
     );
   }

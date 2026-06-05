@@ -5,6 +5,8 @@
 /// 提供字符串判断、转换、分割等扩展功能
 library;
 
+import 'package:lpinyin/lpinyin.dart';
+
 /// 字符串扩展
 extension StringExtensions on String? {
   /// 安全trim，如果为null或空白则返回null
@@ -121,10 +123,14 @@ extension StringExtensions on String? {
         .toList();
   }
 
-  /// 中文字符串比较（简化版，使用Unicode排序）
+  /// 中文字符串比较（使用拼音排序，对应原项目 Collator.getInstance(Locale.CHINA).compare）
+  /// 使用完整拼音进行比较，比仅用首字母排序更精确
   int cnCompare(String other) {
     if (this == null) return -1;
-    return this!.compareTo(other);
+    // 使用完整拼音进行比较，确保同首字母的汉字也能正确排序
+    final pinyin1 = PinyinHelper.getPinyin(this!, separator: '');
+    final pinyin2 = PinyinHelper.getPinyin(other, separator: '');
+    return pinyin1.toLowerCase().compareTo(pinyin2.toLowerCase());
   }
 
   /// 字符串所占内存大小（估算）

@@ -2,24 +2,32 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/event_bus.dart';
+import 'package:legado_flutter/helpers/app_webdav.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/local_config.dart';
+import 'package:legado_flutter/services/http_read_aloud_service.dart';
+import 'package:legado_flutter/services/tts_read_aloud_service.dart';
 import 'main_view_model.dart';
 import 'bookshelf/base_bookshelf_fragment.dart';
 import 'explore/explore_page.dart';
+import 'explore/explore_view_model.dart';
 import 'rss/rss_page.dart';
 import 'my/my_page.dart';
 
-/// 主界面标签页枚举
+/// 主界面标签页定义
 enum MainTab {
-  bookshelf(0, '书架'),
-  explore(1, '发现'),
-  rss(2, '订阅'),
-  my(3, '我的');
+  bookshelf('书架', Icons.book),
+  explore('发现', Icons.explore),
+  rss('订阅', Icons.rss_feed),
+  my('我的', Icons.person);
 
-  final int tabIndex;
   final String label;
+  final IconData icon;
 
-  const MainTab(this.tabIndex, this.label);
+  const MainTab(this.label, this.icon);
 }
 
 /// 主界面
@@ -30,86 +38,400 @@ class MainActivity extends ConsumerStatefulWidget {
   ConsumerState<MainActivity> createState() => _MainActivityState();
 }
 
-class _MainActivityState extends ConsumerState<MainActivity> {
+class _MainActivityState extends ConsumerState<MainActivity>
+    with WidgetsBindingObserver {
+  /// 当前选中的 Tab 索引（对应原项目 pagePosition）
   int _currentIndex = 0;
+
+  /// 双击退出计时（对应原项目 exitTime）
+  DateTime? _lastBackTime;
+
+  /// 双击退出间隔（对应原项目 EXIT_INTERVAL = 2000L）
+  static const Duration _exitInterval = Duration(seconds: 2);
+
+  /// 书架 Tab 重选计时（对应原项目 bookshelfReselected）
+  DateTime? _bookshelfReselected;
+
+  /// 发现 Tab 重选计时（对应原项目 exploreReselected）
+  DateTime? _exploreReselected;
+
+  /// Tab 重选间隔（对应原项目 300ms）
+  static const Duration _reselectInterval = Duration(milliseconds: 300);
+
+  /// EventBus 取消订阅函数列表
+  final List<void Function()> _eventUnsubscribes = [];
+
+  /// 是否已执行启动初始化
+  bool _hasPostCreated = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
 
     // 初始化加载
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(mainViewModelProvider.notifier);
+      _upBottomMenu();
+      _upHomePage();
+      _registerEventListeners();
+      // 对应原项目 onPostCreate
+      _onPostCreate();
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    for (final unsubscribe in _eventUnsubscribes) {
+      unsubscribe();
+    }
+    _eventUnsubscribes.clear();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 对应原项目 moveTaskToBack / finish 的 Flutter 实现
+    // 当 app 进入后台时，Flutter 通过 AppLifecycleState 感知
+  }
+
+  /// 构建动态 Tab 列表（对应原项目 upBottomMenu）
+  ///
+  /// 根据 AppConfig.showDiscovery 和 AppConfig.showRss 动态构建
+  List<MainTab> get _visibleTabs {
+    final tabs = <MainTab>[MainTab.bookshelf];
+    if (AppConfig.instance.showDiscovery) {
+      tabs.add(MainTab.explore);
+    }
+    if (AppConfig.instance.showRss) {
+      tabs.add(MainTab.rss);
+    }
+    tabs.add(MainTab.my);
+    return tabs;
+  }
+
+  /// 获取当前可见 Tab 对应的页面列表
+  List<Widget> get _visiblePages {
+    final pages = <Widget>[const BookshelfPageWidget()];
+    if (AppConfig.instance.showDiscovery) {
+      pages.add(const ExplorePage());
+    }
+    if (AppConfig.instance.showRss) {
+      pages.add(const RssPage());
+    }
+    pages.add(const MyPage());
+    return pages;
+  }
+
+  /// 更新底部菜单（对应原项目 upBottomMenu）
+  void _upBottomMenu() {
+    // 重建时 _visibleTabs 会自动根据配置变化
+    setState(() {});
+  }
+
+  /// 设置默认首页（对应原项目 upHomePage）
+  void _upHomePage() {
+    final defaultHomePage = AppConfig.instance.defaultHomePage;
+    final tabs = _visibleTabs;
+    int targetIndex = 0;
+
+    switch (defaultHomePage) {
+      case 'bookshelf':
+        targetIndex = 0;
+      case 'explore':
+        if (AppConfig.instance.showDiscovery) {
+          targetIndex = tabs.indexOf(MainTab.explore);
+          if (targetIndex < 0) targetIndex = 0;
+        }
+      case 'rss':
+        if (AppConfig.instance.showRss) {
+          targetIndex = tabs.indexOf(MainTab.rss);
+          if (targetIndex < 0) targetIndex = 0;
+        }
+      case 'my':
+        targetIndex = tabs.indexOf(MainTab.my);
+        if (targetIndex < 0) targetIndex = 0;
+    }
+
+    setState(() {
+      _currentIndex = targetIndex;
+    });
+  }
+
+  /// 注册 EventBus 事件监听（对应原项目 observeLiveBus）
+  void _registerEventListeners() {
+    // 监听 RECREATE 事件（对应原项目 observeEvent(EventBus.RECREATE)）
+    _eventUnsubscribes.add(
+      observeEvent(EventBus.recreate, (_) {
+        if (!mounted) return;
+        // 对应原项目 recreate()：重建界面
+        setState(() {});
+      }),
+    );
+
+    // 监听 NOTIFY_MAIN 事件（对应原项目 observeEvent(EventBus.NOTIFY_MAIN)）
+    _eventUnsubscribes.add(
+      observeEvent(EventBus.notifyMain, (data) {
+        if (!mounted) return;
+        final rebuild = data is bool && data;
+        setState(() {
+          _upBottomMenu();
+          if (rebuild) {
+            // 对应原项目 viewPagerMain.setCurrentItem(bottomMenuCount - 1, false)
+            _currentIndex = _visibleTabs.length - 1;
+          }
+        });
+      }),
+    );
+  }
+
+  /// 启动后初始化（对应原项目 onPostCreate）
+  Future<void> _onPostCreate() async {
+    if (_hasPostCreated) return;
+    _hasPostCreated = true;
+
+    // 崩溃日志提示（对应原项目 notifyAppCrash）
+    _notifyAppCrash();
+
+    // WebDav 备份同步检查（对应原项目 backupSync）
+    _backupSync();
+
+    // 自动更新书籍（对应原项目 autoRefreshBook）
+    if (AppConfig.instance.autoRefresh) {
+      Future.delayed(const Duration(seconds: 1), () {
+        if (!mounted) return;
+        ref.read(mainViewModelProvider.notifier).upAllBookToc();
+      });
+    }
+  }
+
+  /// 崩溃日志提示（对应原项目 notifyAppCrash）
+  void _notifyAppCrash() {
+    if (!LocalConfig.appCrash) return;
+    LocalConfig.appCrash = false;
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('提示'),
+        content: const Text('检测到阅读发生了崩溃，是否打开崩溃日志以便报告问题？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('否'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              // TODO: [CrashLogsDialog] 需实现崩溃日志对话框
+            },
+            child: const Text('是'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// WebDav 备份同步检查（对应原项目 backupSync）
+  Future<void> _backupSync() async {
+    if (!AppConfig.instance.autoCheckNewBackup) return;
+
+    try {
+      final lastBackupFile = await AppWebDav.lastBackUp();
+      if (lastBackupFile == null) return;
+
+      final lastModify = lastBackupFile['lastModify'] as int? ?? 0;
+      if (lastModify - LocalConfig.lastBackup >
+          const Duration(minutes: 1).inMilliseconds) {
+        LocalConfig.lastBackup = lastModify;
+        if (!mounted) return;
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('恢复'),
+            content: const Text('检测到有新的WebDav备份，是否恢复？'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('取消'),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  final name =
+                      lastBackupFile['name'] as String? ?? '';
+                  ref
+                      .read(mainViewModelProvider.notifier)
+                      .restoreWebDav(name);
+                },
+                child: const Text('确定'),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (e) {
+      // 忽略备份同步错误
+    }
+  }
+
+  /// 检查 TTS 是否暂停中（对应原项目 BaseReadAloudService.pause）
+  bool get _isTtsPaused {
+    final ttsStatus = TtsReadAloudService().status;
+    final httpStatus = HttpReadAloudService().status;
+    // TTS 暂停中 或 HTTP TTS 暂停中
+    return ttsStatus == TtsStatus.paused ||
+        httpStatus == ReadAloudStatus.paused;
+  }
+
+  /// 检查 TTS 是否正在运行（非空闲状态）
+  bool get _isTtsRunning {
+    final ttsStatus = TtsReadAloudService().status;
+    final httpStatus = HttpReadAloudService().status;
+    return ttsStatus != TtsStatus.idle ||
+        (httpStatus != ReadAloudStatus.idle &&
+            httpStatus != ReadAloudStatus.stopped);
+  }
+
+  /// 处理返回键（对应原项目 onBackPressedDispatcher.addCallback）
+  ///
+  /// 原项目逻辑：
+  /// 1. 非书架页先回到书架
+  /// 2. 书架页第一次按返回显示 Toast "再按一次退出"
+  /// 3. 2秒内再按返回退出
+  /// 4. 如果 TTS 暂停中则 finish()，否则 moveTaskToBack(true)
+  Future<bool> _handleBackPress() async {
+    final tabs = _visibleTabs;
+    final bookshelfIndex = tabs.indexOf(MainTab.bookshelf);
+
+    // 非书架页先回到书架（对应原项目 pagePosition != 0）
+    if (_currentIndex != bookshelfIndex) {
+      setState(() {
+        _currentIndex = bookshelfIndex;
+      });
+      return false;
+    }
+
+    // 书架页双击退出逻辑
+    final now = DateTime.now();
+    if (_lastBackTime == null ||
+        now.difference(_lastBackTime!) > _exitInterval) {
+      // 第一次按返回，显示 Toast
+      _lastBackTime = now;
+      if (mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('再按一次退出'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+      return false;
+    }
+
+    // 2秒内再按返回
+    if (_isTtsPaused) {
+      // TTS 暂停中则 finish()（对应原项目 finish()）
+      SystemNavigator.pop();
+    } else if (_isTtsRunning) {
+      // TTS 运行中则 moveTaskToBack（对应原项目 moveTaskToBack(true)）
+      // Flutter 中使用 moveToBackground，需要通过 platform channel 实现
+      // 退到后台
+      SystemChannels.platform.invokeMethod('SystemNavigator.pop');
+    } else {
+      // 无 TTS 运行，直接退出
+      SystemNavigator.pop();
+    }
+    return true;
+  }
+
+  /// 处理 Tab 点击（对应原项目 onNavigationItemSelected + onNavigationItemReselected）
+  void _onTabSelected(int index) {
+    final tabs = _visibleTabs;
+    if (index == _currentIndex) {
+      // Tab 重选行为（对应原项目 onNavigationItemReselected）
+      _onTabReselected(tabs[index]);
+      return;
+    }
+    setState(() {
+      _currentIndex = index;
+    });
+  }
+
+  /// Tab 重选行为（对应原项目 onNavigationItemReselected）
+  void _onTabReselected(MainTab tab) {
+    final now = DateTime.now();
+    switch (tab) {
+      case MainTab.bookshelf:
+        // 双击书架 Tab 回到顶部（对应原项目 300ms 间隔双击 gotoTop）
+        if (_bookshelfReselected == null ||
+            now.difference(_bookshelfReselected!) > _reselectInterval) {
+          _bookshelfReselected = now;
+        } else {
+          // 双击：回到顶部（通过 EventBus 通知书架页面）
+          postEvent(EventBus.bookshelfGotoTop, null);
+        }
+      case MainTab.explore:
+        // 双击发现 Tab 折叠分组（对应原项目 300ms 间隔双击 compressExplore）
+        if (_exploreReselected == null ||
+            now.difference(_exploreReselected!) > _reselectInterval) {
+          _exploreReselected = now;
+        } else {
+          // 双击：折叠分组
+          ref.read(exploreViewModelProvider.notifier).compressExplore();
+        }
+      default:
+        break;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(mainViewModelProvider);
+    final tabs = _visibleTabs;
+    final pages = _visiblePages;
 
-    return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: const [
-          // 书架页面
-          BookshelfPageWidget(),
-          // 发现页面
-          ExplorePage(),
-          // RSS 订阅页面
-          RssPage(),
-          // 我的页面
-          MyPage(),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        destinations: MainTab.values.map((tab) {
-          return NavigationDestination(
-            icon: Icon(_getTabIcon(tab)),
-            label: tab.label,
-          );
-        }).toList(),
-      ),
-
-      // 显示待更新书籍数量
-      floatingActionButton: state.upBooksCount > 0
-          ? FloatingActionButton(
-              onPressed: () {
-                // 触发批量更新（对应原项目 Line 133: viewModel.upAllBookToc()）
-                ref.read(mainViewModelProvider.notifier).upAllBookToc();
-
-                // 显示提示（Flutter 优化：提供用户反馈）
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('开始更新 ${state.upBooksCount} 本书籍'),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                }
-              },
-              child: Text('${state.upBooksCount}'),
-            )
-          : null,
-    );
-  }
-
-  /// 获取标签页图标
-  IconData _getTabIcon(MainTab tab) {
-    switch (tab) {
-      case MainTab.bookshelf:
-        return Icons.book;
-      case MainTab.explore:
-        return Icons.explore;
-      case MainTab.rss:
-        return Icons.rss_feed;
-      case MainTab.my:
-        return Icons.person;
+    // 确保当前索引不超出范围
+    if (_currentIndex >= tabs.length) {
+      _currentIndex = tabs.length - 1;
     }
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        await _handleBackPress();
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _currentIndex,
+          children: pages,
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: _onTabSelected,
+          destinations: tabs.map((tab) {
+            // 书架 Tab 显示更新数量角标（对应原项目 BadgeView）
+            if (tab == MainTab.bookshelf && state.upBooksCount > 0) {
+              return NavigationDestination(
+                icon: Badge(
+                  label: Text('${state.upBooksCount}'),
+                  child: Icon(tab.icon),
+                ),
+                label: tab.label,
+              );
+            }
+            // 发现 Tab 在当前选中时显示选中图标
+            return NavigationDestination(
+              icon: Icon(tab.icon),
+              selectedIcon: Icon(tab.icon),
+              label: tab.label,
+            );
+          }).toList(),
+        ),
+      ),
+    );
   }
 }

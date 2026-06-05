@@ -4,6 +4,8 @@ import 'package:legado_flutter/data/entities/bookmark.dart';
 import 'package:legado_flutter/ui/file/file_picker_dialog.dart';
 import 'package:legado_flutter/ui/file/handle_file_contract.dart';
 import 'all_bookmark_view_model.dart';
+import 'bookmark_adapter.dart';
+import 'bookmark_decoration.dart';
 import 'bookmark_dialog.dart';
 
 /// 所有书签界面 - 对应原 Android 项目的 AllBookmarkActivity
@@ -16,16 +18,6 @@ class AllBookmarkActivity extends ConsumerStatefulWidget {
 }
 
 class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
-  @override
-  void initState() {
-    super.initState();
-
-    // 加载所有书签
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(allBookmarkProvider.notifier).loadAllBookmarks();
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(allBookmarkProvider);
@@ -70,71 +62,19 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
             )
           : state.bookmarks.isEmpty
           ? const Center(child: Text('暂无书签'))
-          : ListView.builder(
-              itemCount: state.bookmarks.length,
-              itemBuilder: (context, index) {
-                final bookmark = state.bookmarks[index];
-                return _buildBookmarkAdapter(bookmark, index);
-              },
-            ),
+          : _buildStickyHeaderList(state.bookmarks),
     );
   }
 
-  /// 构建书签项
-  Widget _buildBookmarkAdapter(Bookmark bookmark, int index) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: ListTile(
-        title: Text(
-          bookmark.chapterName,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${bookmark.bookName} - ${bookmark.bookAuthor}'),
-            const SizedBox(height: 4),
-            Text(
-              bookmark.content,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-        trailing: IconButton(
-          icon: const Icon(Icons.delete),
-          onPressed: () {
-            _showDeleteConfirmDialog(bookmark, index);
-          },
-        ),
-        onTap: () async {
-          // 显示书签编辑对话框（对应原项目 Line 78-80）
-          await showDialog(
-            context: context,
-            builder: (context) => BookmarkDialog(
-              bookmark: bookmark,
-              position: index,
-              onDelete: () async {
-                await ref
-                    .read(allBookmarkProvider.notifier)
-                    .deleteBookmark(bookmark);
-                if (!context.mounted) return;
-                final navigator = Navigator.of(context);
-                navigator.pop();
-              },
-              onUpdate: (updatedBookmark) async {
-                await ref
-                    .read(allBookmarkProvider.notifier)
-                    .updateBookmark(updatedBookmark);
-                if (!context.mounted) return;
-                final navigator = Navigator.of(context);
-                navigator.pop();
-              },
-            ),
-          );
-        },
-      ),
+  /// 构建带粘性分组头部的书签列表（对应原项目 BookmarkDecoration + AllBookmarkActivity）
+  Widget _buildStickyHeaderList(List<Bookmark> bookmarks) {
+    final adapter = BookmarkAdapter(
+      bookmarks: bookmarks,
+      callback: _AllBookmarkCallback(this),
     );
+    final decoration = BookmarkDecoration(adapter: adapter);
+    final positions = List.generate(bookmarks.length, (i) => i);
+    return decoration.buildStickyHeaderList(context, positions);
   }
 
   /// 选择目录并导出
@@ -204,6 +144,29 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
       await ref.read(allBookmarkProvider.notifier).deleteBookmark(bookmark);
     }
   }
+
+  /// 显示书签编辑对话框（对应原项目 Line 78-80）
+  Future<void> _showBookmarkDialog(Bookmark bookmark, int position) async {
+    await showDialog(
+      context: context,
+      builder: (context) => BookmarkDialog(
+        bookmark: bookmark,
+        position: position,
+        onDelete: () async {
+          await ref.read(allBookmarkProvider.notifier).deleteBookmark(bookmark);
+          if (!context.mounted) return;
+          Navigator.of(context).pop();
+        },
+        onUpdate: (updatedBookmark) async {
+          await ref
+              .read(allBookmarkProvider.notifier)
+              .updateBookmark(updatedBookmark);
+          if (!context.mounted) return;
+          Navigator.of(context).pop();
+        },
+      ),
+    );
+  }
 }
 
 /// 文件选择器回调实现
@@ -215,5 +178,17 @@ class _FilePickerCallback implements FilePickerCallback {
   @override
   void onResult(String? path) {
     _callback(path);
+  }
+}
+
+/// 书签适配器回调实现 - 处理书签点击事件
+class _AllBookmarkCallback implements BookmarkAdapterCallback {
+  final _AllBookmarkActivityState _state;
+
+  _AllBookmarkCallback(this._state);
+
+  @override
+  void onItemClick(Bookmark bookmark, int position) {
+    _state._showBookmarkDialog(bookmark, position);
   }
 }

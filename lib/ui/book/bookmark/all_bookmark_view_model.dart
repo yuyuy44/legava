@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter_riverpod/legacy.dart';
@@ -33,20 +34,41 @@ class AllBookmarkState {
 /// 所有书签 Notifier（对应原项目 AllBookmarkViewModel）
 class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
   final _bookmarkDao = appDb.bookmarkDao;
+  StreamSubscription<List<Bookmark>>? _bookmarkSubscription;
 
-  AllBookmarkViewModel() : super(const AllBookmarkState());
+  AllBookmarkViewModel() : super(const AllBookmarkState()) {
+    _observeBookmarks();
+  }
 
-  /// 加载所有书签
-  Future<void> loadAllBookmarks() async {
+  /// 通过 Flow 实时监听书签数据变化（对应原项目使用 LiveData 观察数据）
+  void _observeBookmarks() {
     state = state.copyWith(isLoading: true, error: null);
 
+    _bookmarkSubscription = _bookmarkDao.flowAll().listen(
+      (bookmarks) {
+        state = state.copyWith(bookmarks: bookmarks, isLoading: false);
+      },
+      onError: (e) {
+        state = state.copyWith(isLoading: false, error: '加载书签失败: $e');
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _bookmarkSubscription?.cancel();
+    super.dispose();
+  }
+
+  /// 加载所有书签（手动刷新用）
+  Future<void> loadAllBookmarks() async {
+    // Flow 已自动监听，此方法保留用于手动刷新场景
+    state = state.copyWith(isLoading: true, error: null);
     try {
       final bookmarks = await _bookmarkDao.all;
-
       state = state.copyWith(bookmarks: bookmarks, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载书签失败: $e');
-      print('AllBookmark: 加载书签失败');
     }
   }
 

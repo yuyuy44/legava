@@ -141,6 +141,12 @@ class AppConfig {
   set readBodyToLh(bool value) =>
       prefs.setBool(PreferKey.readBodyToLh, value);
 
+  /// 刘海屏适配（对应原项目 AppConfig.paddingDisplayCutouts）
+  bool get paddingDisplayCutouts =>
+      prefs.getBool(PreferKey.paddingDisplayCutouts) ?? false;
+  set paddingDisplayCutouts(bool value) =>
+      prefs.setBool(PreferKey.paddingDisplayCutouts, value);
+
   /// 中文排版（对应原项目 AppConfig.useZhLayout）
   bool get useZhLayout => prefs.getBool(PreferKey.useZhLayout) ?? false;
   set useZhLayout(bool value) =>
@@ -623,6 +629,12 @@ class AppConfig {
       prefs.getBool(PreferKey.mediaButtonOnExit) ?? false;
   set mediaButtonOnExit(bool value) =>
       prefs.setBool(PreferKey.mediaButtonOnExit, value);
+
+  /// 系统媒体控制兼容性变更（对应原项目 systemMediaControlCompatibilityChange）
+  bool get systemMediaControlCompatibilityChange =>
+      prefs.getBool(PreferKey.systemMediaControlCompatibilityChange) ?? false;
+  set systemMediaControlCompatibilityChange(bool value) =>
+      prefs.setBool(PreferKey.systemMediaControlCompatibilityChange, value);
 
   // ==================== TTS朗读 ====================
 

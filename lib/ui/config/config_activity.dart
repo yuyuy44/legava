@@ -1,8 +1,11 @@
 /// 配置页面 - 对应原 Android 项目的 ConfigActivity.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/event_bus.dart' as event_bus_constants;
+import 'package:legado_flutter/utils/event_bus_extensions.dart';
 import 'config_tag.dart';
 import 'other_config_fragment.dart';
 import 'theme_config_fragment.dart';
@@ -22,6 +25,28 @@ class ConfigActivity extends ConsumerStatefulWidget {
 }
 
 class _ConfigActivityState extends ConsumerState<ConfigActivity> {
+  StreamSubscription? _recreateSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    // 监听 RECREATE 事件（对应原项目 ConfigActivity.observeLiveBus 中的 RECREATE 监听）
+    _recreateSubscription = eventBus.listen(
+      event_bus_constants.EventBus.recreate,
+      (_) {
+        if (mounted) {
+          setState(() {});
+        }
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _recreateSubscription?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(

@@ -13,9 +13,16 @@ import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'package:legado_flutter/utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import 'source_login_view_model.dart';
 
-/// 书源登录对话框
+/// 书源登录对话框 - 对应原 Android 项目的 SourceLoginDialog.kt
 class SourceLoginDialog extends ConsumerStatefulWidget {
-  const SourceLoginDialog({super.key});
+  /// 书源 key（对应原项目 intent.getStringExtra("key")）
+  final String? sourceKey;
+
+  /// 书源类型（对应原项目 intent.getStringExtra("type")）
+  /// 可选值: "bookSource", "rssSource", "httpTTS"
+  final String? sourceType;
+
+  const SourceLoginDialog({super.key, this.sourceKey, this.sourceType});
 
   @override
   ConsumerState<SourceLoginDialog> createState() => _SourceLoginDialogState();
@@ -23,6 +30,20 @@ class SourceLoginDialog extends ConsumerStatefulWidget {
 
 class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
   final Map<String, TextEditingController> _controllers = {};
+
+  @override
+  void initState() {
+    super.initState();
+    // 如果传入了 sourceKey 和 sourceType，初始化 ViewModel
+    // 对应原项目 SourceLoginActivity 中 initData(intent)
+    if (widget.sourceKey != null && widget.sourceType != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref
+            .read(sourceLoginViewModelProvider.notifier)
+            .initData(key: widget.sourceKey!, type: widget.sourceType!);
+      });
+    }
+  }
 
   @override
   void dispose() {

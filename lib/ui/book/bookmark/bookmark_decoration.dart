@@ -13,6 +13,7 @@ class BookmarkDecoration {
   /// 构建带粘性头部的书签列表
   ///
   /// 对应原项目的 onDrawOver 方法，实现粘性分组头部效果
+  /// 使用 SliverPersistentHeader(pinned: true) 实现粘性头部
   Widget buildStickyHeaderList(BuildContext context, List<int> positions) {
     return CustomScrollView(
       slivers: [
@@ -23,11 +24,15 @@ class BookmarkDecoration {
               pinned: true,
               delegate: _BookmarkHeaderDelegate(
                 headerText: adapter.getHeaderText(positions[i]),
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                textColor: Theme.of(context).colorScheme.primary,
               ),
             ),
 
-          // 添加书签项
-          SliverToBoxAdapter(child: adapter.buildItem(context, positions[i])),
+          // 添加书签项（不显示内嵌头部，由粘性头部处理）
+          SliverToBoxAdapter(
+            child: adapter.buildItem(context, positions[i], showHeader: false),
+          ),
         ],
       ],
     );
@@ -45,16 +50,23 @@ class BookmarkDecoration {
 }
 
 /// 书签头部委托 - 用于 SliverPersistentHeader
+/// 对应原项目 BookmarkDecoration 中 onDrawOver 绘制的粘性头部
 class _BookmarkHeaderDelegate extends SliverPersistentHeaderDelegate {
   final String headerText;
+  final Color color;
+  final Color textColor;
 
-  _BookmarkHeaderDelegate({required this.headerText});
+  _BookmarkHeaderDelegate({
+    required this.headerText,
+    required this.color,
+    required this.textColor,
+  });
 
   @override
-  double get minExtent => 32;
+  double get minExtent => 40;
 
   @override
-  double get maxExtent => 32;
+  double get maxExtent => 40;
 
   @override
   Widget build(
@@ -64,16 +76,16 @@ class _BookmarkHeaderDelegate extends SliverPersistentHeaderDelegate {
   ) {
     return Container(
       width: double.infinity,
-      height: 32,
+      height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      color: Theme.of(context).colorScheme.surface,
+      color: color,
       alignment: Alignment.centerLeft,
       child: Text(
         headerText,
         style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.bold,
-          color: Theme.of(context).colorScheme.primary,
+          color: textColor,
         ),
       ),
     );
@@ -81,6 +93,8 @@ class _BookmarkHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_BookmarkHeaderDelegate oldDelegate) {
-    return headerText != oldDelegate.headerText;
+    return headerText != oldDelegate.headerText ||
+        color != oldDelegate.color ||
+        textColor != oldDelegate.textColor;
   }
 }

@@ -21,6 +21,7 @@ import 'click_action_config_dialog.dart';
 import 'page_key_dialog.dart';
 import 'auto_read_dialog.dart';
 import 'read_aloud_dialog.dart';
+import 'read_aloud_config_dialog.dart';
 import 'speak_engine_dialog.dart';
 
 class MoreConfigDialog extends StatefulWidget {
@@ -169,6 +170,16 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                           setState(() {});
                         },
                       ),
+                      _buildSwitchTile(
+                        title: '刘海屏适配',
+                        value: AppConfig.instance.paddingDisplayCutouts,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.paddingDisplayCutouts = value;
+                          setState(() {});
+                        },
+                      ),
                       _buildDivider(dividerColor),
 
                       // ===== 排版设置区域 =====
@@ -268,6 +279,13 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                           setState(() {});
                         },
                       ),
+                      _buildTapTile(
+                        title: '翻页触摸灵敏度',
+                        subtitle: '当前: ${AppConfig.instance.pageTouchSlop}',
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onTap: () => _showPageTouchSlopDialog(),
+                      ),
                       _buildDivider(dividerColor),
 
                       // ===== 阅读行为区域 =====
@@ -363,6 +381,16 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                           setState(() {});
                         },
                       ),
+                      _buildSwitchTile(
+                        title: '优化渲染',
+                        value: AppConfig.instance.optimizeRender,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.optimizeRender = value;
+                          setState(() {});
+                        },
+                      ),
                       _buildDivider(dividerColor),
 
                       // ===== 点击区域与按键 =====
@@ -448,6 +476,19 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
 
                       // ===== 自动与朗读 =====
                       _buildSectionTitle('自动与朗读', accentColor),
+                      _buildTapTile(
+                        title: '朗读配置',
+                        subtitle: '来电暂停、唤醒锁、流式音频等',
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onTap: () {
+                          showDialog(
+                            context: context,
+                            builder: (context) =>
+                                const ReadAloudConfigDialog(),
+                          );
+                        },
+                      ),
                       _buildTapTile(
                         title: '自动滚动',
                         subtitle: '定时自动翻页',
@@ -654,6 +695,52 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       onTap: onTap,
+    );
+  }
+
+  /// 显示翻页触摸灵敏度对话框（对应原项目 pageTouchSlop Preference）
+  void _showPageTouchSlopDialog() {
+    int selectedValue = AppConfig.instance.pageTouchSlop;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('翻页触摸灵敏度'),
+        content: StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('当前值: $selectedValue (0=默认)'),
+                const SizedBox(height: 8),
+                Slider(
+                  value: selectedValue.toDouble(),
+                  min: 0,
+                  max: 100,
+                  divisions: 100,
+                  label: '$selectedValue',
+                  onChanged: (value) {
+                    setDialogState(() => selectedValue = value.toInt());
+                  },
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              AppConfig.instance.pageTouchSlop = selectedValue;
+              Navigator.pop(ctx);
+              setState(() {});
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
     );
   }
 

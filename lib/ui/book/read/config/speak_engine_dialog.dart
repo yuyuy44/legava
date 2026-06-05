@@ -1,24 +1,408 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/http_tts.dart'; // HttpTTS
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/helpers/default_data.dart'; // DefaultData
+import 'package:legado_flutter/models/read_aloud.dart'; // ReadAloudNotifier, readAloudProvider
+import 'package:legado_flutter/models/read_book.dart'; // readBookProvider
+import 'package:legado_flutter/ui/association/import_http_tts_dialog.dart'; // ImportHttpTtsDialog
+import 'package:legado_flutter/ui/login/source_login_dialog.dart'; // SourceLoginDialog
 import 'http_tts_edit_dialog.dart'; // HttpTtsEditDialog
 
 /// 朗读引擎对话框 - 对应原 Android 项目的 SpeakEngineDialog.kt
-class SpeakEngineDialog extends StatefulWidget {
+class SpeakEngineDialog extends ConsumerStatefulWidget {
   const SpeakEngineDialog({super.key});
 
   @override
-  State<SpeakEngineDialog> createState() => _SpeakEngineDialogState();
+  ConsumerState<SpeakEngineDialog> createState() => _SpeakEngineDialogState();
 }
 
-class _SpeakEngineDialogState extends State<SpeakEngineDialog> {
-  late String _selectedEngine;
+class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
+  /// 当前选中的TTS引擎（对应原项目 ttsEngine）
+  /// 空字符串或null=系统默认, 数字字符串=HTTP TTS id, 其他=系统引擎名
+  late String? _ttsEngine;
+
+  /// HTTP TTS 列表（对应原项目 adapter 的数据）
+  List<HttpTTS> _httpTtsList = [];
+
+  /// 系统 TTS 引擎列表
+  List<String> _sysEngines = [];
+
+  /// flowAll 的 StreamSubscription（对应原项目 flowAll().collect）
+  StreamSubscription<List<HttpTTS>>? _ttsSubscription;
+
+  /// 在线导入URL历史缓存key（对应原项目 ttsUrlKey）
+  static const String _ttsUrlKey = 'ttsUrlKey';
 
   @override
   void initState() {
     super.initState();
-    _selectedEngine = AppConfig.instance.ttsEngine;
+    // 对应原项目: var ttsEngine: String? = ReadAloud.ttsEngine
+    // ReadAloud.ttsEngine = ReadBook.book?.getTtsEngine() ?: AppConfig.ttsEngine
+    _initTtsEngine();
+    _loadSysEngines();
+    _subscribeHttpTts();
+  }
+
+  /// 初始化 TTS 引擎选择（对应原项目 ReadAloud.ttsEngine getter）
+  void _initTtsEngine() {
+    // 对应原项目: val ttsEngine get() = ReadBook.book?.getTtsEngine() ?: AppConfig.ttsEngine
+    final readBookState = ref.read(readBookProvider);
+    final bookTtsEngine = readBookState.book?.getTtsEngine();
+    _ttsEngine = bookTtsEngine ?? AppConfig.instance.ttsEngine;
+    // 如果是 'system' 或空字符串则视为空（系统默认）
+    if (_ttsEngine == 'system' || _ttsEngine == '') {
+      _ttsEngine = null;
+    }
+  }
+
+  /// 加载系统 TTS 引擎列表（对应原项目 viewModel.sysEngines）
+  Future<void> _loadSysEngines() async {
+    try {
+      final flutterTts = FlutterTts();
+      final engines = await flutterTts.getEngines;
+      if (mounted && engines != null) {
+        setState(() {
+          _sysEngines = engines.cast<String>();
+        });
+      }
+    } catch (e) {
+      // 获取失败则只显示系统默认
+    }
+  }
+
+  /// 订阅 HTTP TTS 数据流（对应原项目 initData: appDb.httpTTSDao.flowAll().collect）
+  void _subscribeHttpTts() {
+    _ttsSubscription = appDb.httpTTSDao.flowAll().listen((list) {
+      if (mounted) {
+        setState(() {
+          _httpTtsList = list;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _ttsSubscription?.cancel();
+    super.dispose();
+  }
+
+  /// 更新选中的 TTS 引擎（对应原项目 upTts）
+  void _upTts(String? tts) {
+    setState(() {
+      _ttsEngine = tts;
+    });
+  }
+
+  /// 判断系统默认是否被选中
+  bool get _isSystemDefaultSelected {
+    if (_ttsEngine == null || _ttsEngine!.isEmpty) return true;
+    // 对应原项目: ttsEngine!!.isJsonObject() && value.isNullOrEmpty()
+    // 非 HTTP TTS id（非纯数字）且非系统引擎名称时，视为系统默认
+    final value = int.tryParse(_ttsEngine!);
+    return value == null && !_sysEngines.contains(_ttsEngine);
+  }
+
+  /// 判断某个系统引擎是否被选中
+  bool _isSysEngineSelected(String engineName) {
+    return _ttsEngine == engineName;
+  }
+
+  /// 判断某个 HTTP TTS 是否被选中
+  bool _isHttpTtsSelected(HttpTTS httpTTS) {
+    return _ttsEngine == httpTTS.id.toString();
+  }
+
+  /// 显示菜单（对应原项目 initMenu + onMenuItemClick）
+  void _showMenu() {
+    final RenderBox button = context.findRenderObject() as RenderBox;
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final offset = button.localToGlobal(Offset.zero, ancestor: overlay);
+    final size = button.size;
+    final position = RelativeRect.fromLTRB(
+      offset.dx,
+      offset.dy + size.height,
+      offset.dx + 1,
+      offset.dy + size.height + 1,
+    );
+
+    showMenu<String>(
+      context: context,
+      position: position,
+      items: [
+        const PopupMenuItem(value: 'add', child: Text('添加TTS')),
+        const PopupMenuItem(value: 'default', child: Text('导入默认')),
+        const PopupMenuItem(value: 'import_local', child: Text('本地导入')),
+        const PopupMenuItem(value: 'import_online', child: Text('在线导入')),
+        const PopupMenuItem(value: 'export', child: Text('导出全部')),
+      ],
+    ).then((value) {
+      if (value == null || !mounted) return;
+      _onMenuItemClick(value);
+    });
+  }
+
+  /// 菜单项点击处理（对应原项目 onMenuItemClick）
+  void _onMenuItemClick(String itemId) {
+    switch (itemId) {
+      case 'add':
+        _showHttpTtsEditDialog();
+        break;
+      case 'default':
+        _importDefault();
+        break;
+      case 'import_local':
+        _importLocal();
+        break;
+      case 'import_online':
+        _importOnline();
+        break;
+      case 'export':
+        _exportAll();
+        break;
+    }
+  }
+
+  /// 添加 HTTP TTS（对应原项目 R.id.menu_add）
+  Future<void> _showHttpTtsEditDialog({HttpTTS? httpTTS}) async {
+    final result = await showDialog<HttpTTS>(
+      context: context,
+      builder: (context) => HttpTtsEditDialog(httpTTS: httpTTS),
+    );
+
+    if (result != null && mounted) {
+      await appDb.httpTTSDao.insertHttpTTS(tts: result);
+      setState(() {
+        _ttsEngine = result.id.toString();
+      });
+    }
+  }
+
+  /// 导入默认 HTTP TTS（对应原项目 R.id.menu_default）
+  Future<void> _importDefault() async {
+    await DefaultData.importDefaultHttpTts();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已导入默认TTS源')),
+      );
+    }
+  }
+
+  /// 本地导入（对应原项目 R.id.menu_import_local）
+  /// 原项目使用 HandleFileContract 选择文件，Flutter 使用 file_selector
+  Future<void> _importLocal() async {
+    try {
+      // 对应原项目: importDocResult.launch { mode = FILE; allowExtensions = arrayOf("txt", "json") }
+      const xTypeGroup = XTypeGroup(
+        label: 'TTS源文件',
+        extensions: <String>['txt', 'json'],
+      );
+      final file = await openFile(acceptedTypeGroups: [xTypeGroup]);
+      if (file == null) return;
+
+      final text = await file.readAsString();
+      if (text.trim().isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('文件内容为空')),
+          );
+        }
+        return;
+      }
+
+      // 尝试解析为 HttpTTS 列表
+      final trimmed = text.trim();
+      if (trimmed.startsWith('[')) {
+        final jsonList = jsonDecode(trimmed) as List<dynamic>;
+        final source = jsonEncode(jsonList);
+        if (mounted) {
+          showDialog(
+            context: context,
+            builder: (context) => ImportHttpTtsDialog(source: source),
+          );
+        }
+      } else if (trimmed.startsWith('{')) {
+        final jsonMap = jsonDecode(trimmed) as Map<String, dynamic>;
+        final source = jsonEncode([jsonMap]);
+        if (mounted) {
+          showDialog(
+            context: context,
+            builder: (context) => ImportHttpTtsDialog(source: source),
+          );
+        }
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('格式不对，必须是JSON对象或数组')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('导入失败: $e')),
+        );
+      }
+    }
+  }
+
+  /// 在线导入（对应原项目 R.id.menu_import_onLine + importAlert）
+  /// 支持URL历史记录（对应原项目 ACache 缓存URL列表）
+  void _importOnline() {
+    final controller = TextEditingController();
+
+    // 对应原项目: 从 ACache 读取历史URL列表
+    final prefs = AppConfig.instance.prefs;
+    final cachedUrls = prefs.getStringList(_ttsUrlKey) ?? <String>[];
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('在线导入'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: controller,
+              decoration: const InputDecoration(
+                hintText: 'url',
+                prefixIcon: Icon(Icons.link),
+              ),
+            ),
+            // 对应原项目: editView.setFilterValues(cacheUrls) 显示历史URL
+            if (cachedUrls.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const Divider(height: 1),
+              const SizedBox(height: 4),
+              Text('历史记录',
+                  style: Theme.of(dialogContext).textTheme.bodySmall),
+              const SizedBox(height: 4),
+              ...cachedUrls.map((url) => ListTile(
+                    dense: true,
+                    title: Text(url,
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.close, size: 16),
+                      onPressed: () {
+                        // 对应原项目: editView.delCallBack 删除历史URL
+                        cachedUrls.remove(url);
+                        prefs.setStringList(_ttsUrlKey, cachedUrls);
+                        Navigator.of(dialogContext).pop();
+                        _importOnline();
+                      },
+                    ),
+                    onTap: () {
+                      controller.text = url;
+                    },
+                  )),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('取消'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final url = controller.text.trim();
+              Navigator.of(dialogContext).pop();
+              if (url.isNotEmpty && Uri.tryParse(url)?.hasScheme == true) {
+                // 对应原项目: 缓存URL到 ACache
+                if (!cachedUrls.contains(url)) {
+                  cachedUrls.insert(0, url);
+                  prefs.setStringList(_ttsUrlKey, cachedUrls);
+                }
+                if (mounted) {
+                  showDialog(
+                    context: context,
+                    builder: (context) => ImportHttpTtsDialog(source: url),
+                  );
+                }
+              }
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 导出全部（对应原项目 R.id.menu_export）
+  Future<void> _exportAll() async {
+    try {
+      final allTts = await appDb.httpTTSDao.all;
+      final jsonStr = const JsonEncoder.withIndent('  ')
+          .convert(allTts.map((e) => e.toJson()).toList());
+      await Clipboard.setData(ClipboardData(text: jsonStr));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('已复制到剪贴板')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('导出失败: $e')),
+        );
+      }
+    }
+  }
+
+  /// 选择 HTTP TTS 时的处理（对应原项目 Adapter.registerListener cbName.setOnClickListener）
+  Future<void> _onSelectHttpTts(HttpTTS httpTTS) async {
+    final id = httpTTS.id.toString();
+    _upTts(id);
+
+    // 对应原项目: 判断是否需要登录
+    if ((httpTTS.loginUrl?.isNotEmpty ?? false) &&
+        (httpTTS.getLoginInfo()?.isEmpty ?? true)) {
+      if (mounted) {
+        // 打开登录对话框（对应原项目 startActivity<SourceLoginActivity>）
+        // 传入 type 和 key 参数（对应原项目 putExtra("type", "httpTts"), putExtra("key", id)）
+        showDialog(
+          context: context,
+          builder: (context) => SourceLoginDialog(
+            sourceKey: id,
+            sourceType: 'httpTTS',
+          ),
+        );
+      }
+    }
+  }
+
+  /// "本书"按钮点击（对应原项目 tvFooterLeft: ReadBook.book?.setTtsEngine(ttsEngine)）
+  void _onBookClick() {
+    // 对应原项目:
+    // ReadBook.book?.setTtsEngine(ttsEngine)
+    // callBack?.upSpeakEngineSummary()
+    // ReadAloud.upReadAloudClass()
+    final readBookState = ref.read(readBookProvider);
+    readBookState.book?.setTtsEngine(_ttsEngine);
+    ref.read(readAloudProvider.notifier).upReadAloudClass();
+    Navigator.of(context).pop(_ttsEngine);
+  }
+
+  /// "通用"按钮点击（对应原项目 tvOk: ReadBook.book?.setTtsEngine(null); AppConfig.ttsEngine = ttsEngine）
+  void _onGeneralClick() {
+    // 对应原项目:
+    // ReadBook.book?.setTtsEngine(null)
+    // AppConfig.ttsEngine = ttsEngine
+    // callBack?.upSpeakEngineSummary()
+    // ReadAloud.upReadAloudClass()
+    final readBookState = ref.read(readBookProvider);
+    readBookState.book?.setTtsEngine(null);
+    AppConfig.instance.ttsEngine = _ttsEngine ?? 'system';
+    ref.read(readAloudProvider.notifier).upReadAloudClass();
+    Navigator.of(context).pop(_ttsEngine);
   }
 
   @override
@@ -27,6 +411,7 @@ class _SpeakEngineDialogState extends State<SpeakEngineDialog> {
     final bgColor =
         isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
     final textColor = isLight ? Colors.black87 : Colors.white70;
+    final primaryColor = Theme.of(context).primaryColor;
 
     return Align(
       alignment: Alignment.bottomCenter,
@@ -39,7 +424,7 @@ class _SpeakEngineDialogState extends State<SpeakEngineDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // 顶部标题栏
+              // 顶部标题栏（对应原项目 toolBar）
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
                 child: Row(
@@ -53,6 +438,13 @@ class _SpeakEngineDialogState extends State<SpeakEngineDialog> {
                       ),
                     ),
                     const Spacer(),
+                    // 菜单按钮（对应原项目 toolBar.inflateMenu(R.menu.speak_engine)）
+                    IconButton(
+                      icon: Icon(Icons.more_vert, color: textColor, size: 20),
+                      onPressed: _showMenu,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                    ),
                     IconButton(
                       icon: Icon(Icons.close, color: textColor, size: 20),
                       onPressed: () => Navigator.pop(context),
@@ -62,87 +454,153 @@ class _SpeakEngineDialogState extends State<SpeakEngineDialog> {
                   ],
                 ),
               ),
+              // TTS 引擎列表（对应原项目 recyclerView + adapter）
               Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ListTile(
-                        leading: Icon(
-                          _selectedEngine == 'system'
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_unchecked,
-                          color: _selectedEngine == 'system'
-                              ? Theme.of(context).primaryColor
-                              : null,
-                        ),
-                        title: const Text('系统默认'),
-                        subtitle: const Text('使用系统 TTS 引擎'),
-                        onTap: () =>
-                            setState(() => _selectedEngine = 'system'),
-                      ),
-                      const Divider(),
-                      ListTile(
-                        leading: const Icon(Icons.http),
-                        title: const Text('HTTP TTS'),
-                        subtitle: const Text('使用在线 TTS 服务'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () async {
-                          // 打开 HTTP TTS 编辑对话框（底部弹窗可叠加，无需先关闭）
-                          final result =
-                              await showModalBottomSheet<Map<String, dynamic>>(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: Colors.transparent,
-                            builder: (context) => const HttpTtsEditDialog(),
-                          );
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    // 系统默认（对应原项目 adapter.addHeaderView: cbName.text = "系统默认"）
+                    _buildSystemDefaultItem(primaryColor, textColor),
+                    const Divider(height: 1),
 
-                          if (result != null && mounted) {
-                            // 保存 HTTP TTS 配置到数据库（对应原项目 Line 120-125）
-                            final httpTTS = HttpTTS.fromJson(result);
-                            await appDb.httpTTSDao
-                                .insertHttpTTS(tts: httpTTS);
+                    // 系统 TTS 引擎列表（对应原项目 viewModel.sysEngines.forEach）
+                    ..._sysEngines.map((engine) => _buildSysEngineItem(
+                        engine, primaryColor, textColor)),
 
-                            setState(() {
-                              _selectedEngine = 'http_tts_${httpTTS.id}';
-                            });
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 8),
+                    // HTTP TTS 源列表（对应原项目 adapter.setItems(it)）
+                    if (_httpTtsList.isNotEmpty) ...[
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context),
-                              child: const Text('取消'),
-                            ),
-                            ElevatedButton(
-                              onPressed: () {
-                                // 保存引擎选择（对应原项目 Line 152）
-                                AppConfig.instance.ttsEngine =
-                                    _selectedEngine;
-                                final navigator = Navigator.of(context);
-                                // 注意：AppConfig 自动保存，无需手动调用 save()
-                                if (!mounted) return;
-                                navigator.pop(_selectedEngine);
-                              },
-                              child: const Text('确定'),
-                            ),
-                          ],
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        child: Text(
+                          '在线TTS',
+                          style: TextStyle(
+                            color: textColor.withValues(alpha: 0.6),
+                            fontSize: 12,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      ..._httpTtsList.map((httpTTS) =>
+                          _buildHttpTtsItem(httpTTS, primaryColor, textColor)),
                     ],
-                  ),
+                  ],
+                ),
+              ),
+              // 底部按钮（对应原项目 tvFooterLeft/tvOk/tvCancel）
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: _onBookClick,
+                      child: const Text('本书'),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: _onGeneralClick,
+                      child: const Text('通用'),
+                    ),
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('取消'),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  /// 构建系统默认选项（对应原项目 adapter.addHeaderView: "系统默认"）
+  Widget _buildSystemDefaultItem(Color primaryColor, Color textColor) {
+    final isSelected = _isSystemDefaultSelected;
+    return ListTile(
+      leading: Icon(
+        isSelected
+            ? Icons.radio_button_checked
+            : Icons.radio_button_unchecked,
+        color: isSelected ? primaryColor : null,
+      ),
+      title: const Text('系统默认'),
+      subtitle: const Text('使用系统 TTS 引擎'),
+      onTap: () => _upTts(null),
+    );
+  }
+
+  /// 构建系统 TTS 引擎选项（对应原项目 viewModel.sysEngines.forEach）
+  Widget _buildSysEngineItem(
+      String engineName, Color primaryColor, Color textColor) {
+    final isSelected = _isSysEngineSelected(engineName);
+    return Column(
+      children: [
+        ListTile(
+          leading: Icon(
+            isSelected
+                ? Icons.radio_button_checked
+                : Icons.radio_button_unchecked,
+            color: isSelected ? primaryColor : null,
+          ),
+          title: Text(engineName),
+          onTap: () => _upTts(engineName),
+        ),
+        const Divider(height: 1),
+      ],
+    );
+  }
+
+  /// 构建 HTTP TTS 选项（对应原项目 Adapter.convert + registerListener）
+  Widget _buildHttpTtsItem(
+      HttpTTS httpTTS, Color primaryColor, Color textColor) {
+    final isSelected = _isHttpTtsSelected(httpTTS);
+    return Column(
+      children: [
+        ListTile(
+          leading: InkWell(
+            onTap: () => _onSelectHttpTts(httpTTS),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isSelected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: isSelected ? primaryColor : null,
+                  size: 20,
+                ),
+              ],
+            ),
+          ),
+          title: Text(httpTTS.name),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 编辑按钮（对应原项目 ivEdit）
+              IconButton(
+                icon: Icon(Icons.edit, color: textColor, size: 18),
+                onPressed: () => _showHttpTtsEditDialog(httpTTS: httpTTS),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+              ),
+              const SizedBox(width: 4),
+              // 删除按钮（对应原项目 ivMenuDelete）
+              IconButton(
+                icon: Icon(Icons.delete_outline, color: textColor, size: 18),
+                onPressed: () async {
+                  await appDb.httpTTSDao.deleteHttpTTS(tts: httpTTS);
+                },
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+              ),
+            ],
+          ),
+          onTap: () => _onSelectHttpTts(httpTTS),
+        ),
+        const Divider(height: 1),
+      ],
     );
   }
 }

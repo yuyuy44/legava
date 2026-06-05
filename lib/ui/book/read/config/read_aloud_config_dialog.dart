@@ -2,6 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 
 /// 朗读配置对话框 - 对应原 Android 项目的 ReadAloudConfigDialog.kt
+///
+/// 对齐原项目 pref_config_aloud.xml 中的所有设置项：
+/// - ignoreAudioFocus - 忽略音频焦点
+/// - pauseReadAloudWhilePhoneCalls - 来电暂停朗读
+/// - readAloudWakeLock - 朗读唤醒锁
+/// - systemMediaControlCompatibilityChange - 系统媒体控制兼容性
+/// - mediaButtonPerNext - 媒体按钮上一曲下一曲
+/// - readAloudByPage - 按页朗读
+/// - streamReadAloudAudio - 流式朗读音频
 class ReadAloudConfigDialog extends StatefulWidget {
   const ReadAloudConfigDialog({super.key});
 
@@ -13,6 +22,8 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
   late bool _ignoreAudioFocus;
   late bool _pauseWhilePhoneCalls;
   late bool _wakeLock;
+  late bool _systemMediaControlCompatibilityChange;
+  late bool _mediaButtonPerNext;
   late bool _readAloudByPage;
   late bool _streamReadAloudAudio;
 
@@ -22,6 +33,9 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
     _ignoreAudioFocus = AppConfig.instance.ignoreAudioFocus;
     _pauseWhilePhoneCalls = AppConfig.instance.pauseReadAloudWhilePhoneCalls;
     _wakeLock = AppConfig.instance.readAloudWakeLock;
+    _systemMediaControlCompatibilityChange =
+        AppConfig.instance.systemMediaControlCompatibilityChange;
+    _mediaButtonPerNext = AppConfig.instance.mediaButtonPerNext;
     _readAloudByPage = AppConfig.instance.readAloudByPage;
     _streamReadAloudAudio = AppConfig.instance.streamReadAloudAudio;
   }
@@ -64,6 +78,26 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                 onChanged: (value) {
                   setState(() => _wakeLock = value);
                   AppConfig.instance.readAloudWakeLock = value;
+                },
+              ),
+              SwitchListTile(
+                title: const Text('系统媒体控制兼容性'),
+                subtitle: const Text('修复Android 14锁屏无法显示播放控制'),
+                value: _systemMediaControlCompatibilityChange,
+                onChanged: (value) {
+                  setState(
+                      () => _systemMediaControlCompatibilityChange = value);
+                  AppConfig.instance.systemMediaControlCompatibilityChange =
+                      value;
+                },
+              ),
+              SwitchListTile(
+                title: const Text('媒体按钮上一曲下一曲'),
+                subtitle: const Text('媒体按钮上一曲/下一曲切换章节'),
+                value: _mediaButtonPerNext,
+                onChanged: (value) {
+                  setState(() => _mediaButtonPerNext = value);
+                  AppConfig.instance.mediaButtonPerNext = value;
                 },
               ),
               SwitchListTile(

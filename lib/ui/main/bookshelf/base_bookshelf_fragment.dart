@@ -803,6 +803,10 @@ class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
     _eventUnsubscribe = observeEvent(EventBus.upBookShelf, (data) {
       ref.read(bookshelfProvider.notifier).loadBooks();
     });
+    // 监听书架回到顶部事件（对应原项目 BaseBookshelfFragment.gotoTop）
+    observeEvent(EventBus.bookshelfGotoTop, (data) {
+      gotoTop();
+    });
   }
 
   @override

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -35,15 +36,36 @@ class BookmarkState {
 /// 所有书签 Notifier（对应原项目 AllBookmarkViewModel）
 class BookmarkViewModel extends StateNotifier<BookmarkState> {
   final _bookmarkDao = appDb.bookmarkDao;
+  StreamSubscription<List<Bookmark>>? _bookmarkSubscription;
 
   BookmarkViewModel() : super(const BookmarkState()) {
-    loadAllBookmarks();
+    _observeBookmarks();
   }
 
-  /// 加载所有书签
-  Future<void> loadAllBookmarks() async {
+  /// 通过 Flow 实时监听书签数据变化
+  /// 对应原项目 appDb.bookmarkDao.flowAll().flowOn(IO).collect { adapter.setItems(it) }
+  void _observeBookmarks() {
     state = state.copyWith(isLoading: true, error: null);
 
+    _bookmarkSubscription = _bookmarkDao.flowAll().listen(
+      (bookmarks) {
+        state = state.copyWith(bookmarkList: bookmarks, isLoading: false);
+      },
+      onError: (e) {
+        state = state.copyWith(isLoading: false, error: '加载书签失败: $e');
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _bookmarkSubscription?.cancel();
+    super.dispose();
+  }
+
+  /// 加载所有书签（手动刷新用）
+  Future<void> loadAllBookmarks() async {
+    state = state.copyWith(isLoading: true, error: null);
     try {
       final bookmarkList = await _bookmarkDao.all;
       state = state.copyWith(bookmarkList: bookmarkList, isLoading: false);
