@@ -1,199 +1,214 @@
+/// 书源编辑界面 - 对应原 Android 项目的 BookSourceEditActivity.kt
+library;
+
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // Clipboard
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/entities/book_source.dart'; // BookSource
-import 'package:legado_flutter/ui/book/search/book_search_activity.dart'; // SearchScreen
-import 'package:legado_flutter/ui/book/source/debug/book_source_debug_activity.dart'; // BookSourceDebugScreen
+import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
+import 'package:legado_flutter/ui/book/source/debug/book_source_debug_activity.dart';
+import 'package:legado_flutter/ui/login/source_login_activity.dart';
+import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
+import 'package:legado_flutter/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'book_source_edit_view_model.dart';
 
 /// 书源编辑界面 - 对应原 Android 项目的 BookSourceEditActivity.kt
-class BookSourceEditActivity extends ConsumerWidget {
+class BookSourceEditActivity extends ConsumerStatefulWidget {
   final String? bookSourceUrl; // null 表示新建
 
   const BookSourceEditActivity({super.key, this.bookSourceUrl});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final notifier = ref.watch(bookSourceEditViewModelProvider.notifier);
+  ConsumerState<BookSourceEditActivity> createState() =>
+      _BookSourceEditActivityState();
+}
+
+class _BookSourceEditActivityState
+    extends ConsumerState<BookSourceEditActivity>
+    with SingleTickerProviderStateMixin
+    implements KeyboardToolCallback, VariableDialogCallback {
+  late TabController _tabController;
+  final FocusNode _currentFocusNode = FocusNode();
+  FocusNode? _activeFocusNode;
+
+  /// Tab 标签列表（对应原项目 initView 中的 tabLayout）
+  static const List<String> _tabLabels = [
+    '基础',
+    '搜索',
+    '发现',
+    '详情',
+    '目录',
+    '正文',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: _tabLabels.length, vsync: this);
+
+    // 初始化数据（对应原项目 onActivityCreated 中的 viewModel.initData）
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref
+          .read(bookSourceEditViewModelProvider.notifier)
+          .initData(widget.bookSourceUrl);
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _currentFocusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(bookSourceEditViewModelProvider);
+    final notifier = ref.read(bookSourceEditViewModelProvider.notifier);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(bookSourceUrl == null ? '新书源' : '编辑书源'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.save),
-            onPressed: () {
-              _saveSource(context, notifier);
-            },
+    return PopScope(
+      canPop: !state.hasChanges,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _showExitConfirmDialog();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            widget.bookSourceUrl == null ? '新书源' : '编辑书源',
           ),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              _handleMenuAction(context, value, notifier, ref);
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem<String>(value: 'test', child: Text('测试书源')),
-              const PopupMenuItem<String>(value: 'debug', child: Text('调试书源')),
-              const PopupMenuItem<String>(value: 'copy', child: Text('复制书源')),
-            ],
-          ),
-        ],
-      ),
-      body: _buildBody(context, state, notifier),
-    );
-  }
-
-  /// 构建主体内容
-  Widget _buildBody(
-    BuildContext context,
-    BookSourceEditState state,
-    BookSourceEditViewModel notifier,
-  ) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 基本信息
-          _buildBasicInfoSection(context, state, notifier),
-          const SizedBox(height: 16),
-          // 搜索规则
-          _buildSearchRuleSection(context, state, notifier),
-          const SizedBox(height: 16),
-          // 发现规则
-          _buildExploreRuleSection(context, state, notifier),
-          const SizedBox(height: 16),
-          // 正文规则
-          _buildContentRuleSection(context, state, notifier),
-        ],
-      ),
-    );
-  }
-
-  /// 基本信息区域
-  Widget _buildBasicInfoSection(
-    BuildContext context,
-    BookSourceEditState state,
-    BookSourceEditViewModel notifier,
-  ) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('基本信息', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            TextField(
-              decoration: const InputDecoration(
-                labelText: '书源名称',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (value) {
-                notifier.updateBookSourceName(value);
-              },
+          actions: [
+            // 保存按钮（对应原项目 menu_save）
+            IconButton(
+              icon: const Icon(Icons.save),
+              onPressed: () => _saveSource(notifier),
+              tooltip: '保存',
             ),
-            const SizedBox(height: 8),
-            TextField(
-              decoration: const InputDecoration(
-                labelText: '书源 URL',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (value) {
-                notifier.updateBookSourceUrl(value);
-              },
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              decoration: const InputDecoration(
-                labelText: '分组',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (value) {
-                notifier.updateBookSourceGroup(value);
-              },
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Text('启用搜索'),
-                Switch(
-                  value: state.enabled,
-                  onChanged: (value) {
-                    notifier.toggleEnabled(value);
-                  },
+            // 更多菜单（对应原项目 onCreateOptionsMenu）
+            PopupMenuButton<String>(
+              onSelected: (value) =>
+                  _handleMenuAction(value, notifier),
+              itemBuilder: (context) => [
+                // 登录（仅 loginUrl 非空时显示，对应原项目 onMenuOpened）
+                if (notifier.loginUrl != null &&
+                    notifier.loginUrl!.trim().isNotEmpty)
+                  const PopupMenuItem<String>(
+                    value: 'login',
+                    child: Text('登录'),
+                  ),
+                // 清除Cookie（对应原项目 menu_clear_cookie）
+                const PopupMenuItem<String>(
+                  value: 'clearCookie',
+                  child: Text('清除Cookie'),
                 ),
-                const Spacer(),
-                const Text('启用发现'),
-                Switch(
-                  value: state.enabledExplore,
-                  onChanged: (value) {
-                    notifier.toggleEnabledExplore(value);
-                  },
+                // 自动补全（可勾选，对应原项目 menu_auto_complete）
+                PopupMenuItem<String>(
+                  value: 'autoComplete',
+                  child: Row(
+                    children: [
+                      const Expanded(child: Text('自动补全')),
+                      if (state.autoComplete)
+                        const Icon(Icons.check, size: 18),
+                    ],
+                  ),
+                ),
+                // 复制书源（对应原项目 menu_copy_source）
+                const PopupMenuItem<String>(
+                  value: 'copy',
+                  child: Text('复制书源'),
+                ),
+                // 粘贴书源（对应原项目 menu_paste_source）
+                const PopupMenuItem<String>(
+                  value: 'paste',
+                  child: Text('粘贴书源'),
+                ),
+                // 调试书源（对应原项目 menu_debug_source）
+                const PopupMenuItem<String>(
+                  value: 'debug',
+                  child: Text('调试书源'),
+                ),
+                // 测试书源（对应原项目 menu_search）
+                const PopupMenuItem<String>(
+                  value: 'search',
+                  child: Text('测试书源'),
+                ),
+                // 设置源变量（对应原项目 menu_set_source_variable）
+                const PopupMenuItem<String>(
+                  value: 'setVariable',
+                  child: Text('设置源变量'),
+                ),
+                // 二维码分享（对应原项目 menu_share_qr）
+                const PopupMenuItem<String>(
+                  value: 'shareQr',
+                  child: Text('二维码分享'),
+                ),
+                // 文字分享（对应原项目 menu_share_str）
+                const PopupMenuItem<String>(
+                  value: 'shareStr',
+                  child: Text('文字分享'),
+                ),
+                // 帮助（对应原项目 menu_help）
+                const PopupMenuItem<String>(
+                  value: 'help',
+                  child: Text('帮助'),
                 ),
               ],
             ),
           ],
+          bottom: TabBar(
+            controller: _tabController,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            tabs: _tabLabels.map((label) => Tab(text: label)).toList(),
+          ),
         ),
-      ),
-    );
-  }
-
-  /// 搜索规则区域
-  Widget _buildSearchRuleSection(
-    BuildContext context,
-    BookSourceEditState state,
-    BookSourceEditViewModel notifier,
-  ) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        body: Column(
           children: [
-            Text('搜索规则', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            TextField(
-              decoration: const InputDecoration(
-                labelText: '搜索 URL',
-                border: OutlineInputBorder(),
+            // 顶部控件（对应原项目 binding 中的 cbIsEnable/cbIsEnableExplore/cbIsEnableCookie/spType）
+            _buildTopControls(context, state, notifier),
+            // Tab 内容
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildTabContent(
+                    fields: sourceFieldDefs,
+                    values: state.sourceFields,
+                    onUpdate: notifier.updateSourceField,
+                  ),
+                  _buildTabContent(
+                    fields: searchFieldDefs,
+                    values: state.searchFields,
+                    onUpdate: notifier.updateSearchField,
+                  ),
+                  _buildTabContent(
+                    fields: exploreFieldDefs,
+                    values: state.exploreFields,
+                    onUpdate: notifier.updateExploreField,
+                  ),
+                  _buildTabContent(
+                    fields: infoFieldDefs,
+                    values: state.infoFields,
+                    onUpdate: notifier.updateInfoField,
+                  ),
+                  _buildTabContent(
+                    fields: tocFieldDefs,
+                    values: state.tocFields,
+                    onUpdate: notifier.updateTocField,
+                  ),
+                  _buildTabContent(
+                    fields: contentFieldDefs,
+                    values: state.contentFields,
+                    onUpdate: notifier.updateContentField,
+                  ),
+                ],
               ),
-              maxLines: 3,
-              onChanged: (value) {
-                notifier.updateSearchUrl(value);
-              },
             ),
-            const SizedBox(height: 8),
-            TextField(
-              decoration: const InputDecoration(
-                labelText: '书籍列表规则',
-                border: OutlineInputBorder(),
-              ),
-              maxLines: 2,
-              onChanged: (value) {
-                notifier.updateRuleBookList(value);
-              },
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              decoration: const InputDecoration(
-                labelText: '书名规则',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (value) {
-                notifier.updateRuleBookName(value);
-              },
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              decoration: const InputDecoration(
-                labelText: '作者规则',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (value) {
-                notifier.updateRuleBookAuthor(value);
-              },
+            // 键盘工具栏（对应原项目 softKeyboardTool）
+            KeyboardToolPop(
+              focusNode: _currentFocusNode,
+              callback: this,
             ),
           ],
         ),
@@ -201,236 +216,505 @@ class BookSourceEditActivity extends ConsumerWidget {
     );
   }
 
-  /// 发现规则区域
-  Widget _buildExploreRuleSection(
+  /// 构建顶部控件（对应原项目 binding 中的顶部控件区域）
+  Widget _buildTopControls(
     BuildContext context,
     BookSourceEditState state,
     BookSourceEditViewModel notifier,
   ) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('发现规则', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            TextField(
-              decoration: const InputDecoration(
-                labelText: '发现 URL',
-                border: OutlineInputBorder(),
-              ),
-              maxLines: 3,
-              onChanged: (value) {
-                notifier.updateExploreUrl(value);
-              },
-            ),
-          ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        border: Border(
+          bottom: BorderSide(
+            color: Theme.of(context).dividerColor,
+            width: 0.5,
+          ),
         ),
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.start,
+        spacing: 16,
+        runSpacing: 4,
+        children: [
+          // 启用搜索（对应原项目 cbIsEnable）
+          _buildSwitchItem(
+            label: '启用搜索',
+            value: state.enabled,
+            onChanged: (v) => notifier.toggleEnabled(v),
+          ),
+          // 启用发现（对应原项目 cbIsEnableExplore）
+          _buildSwitchItem(
+            label: '启用发现',
+            value: state.enabledExplore,
+            onChanged: (v) => notifier.toggleEnabledExplore(v),
+          ),
+          // 自动保存Cookie（对应原项目 cbIsEnableCookie）
+          _buildSwitchItem(
+            label: '自动保存Cookie',
+            value: state.enabledCookieJar,
+            onChanged: (v) => notifier.toggleEnabledCookieJar(v),
+          ),
+          // 书源类型选择器（对应原项目 spType）
+          _buildTypeSelector(context, state, notifier),
+        ],
       ),
     );
   }
 
-  /// 正文规则区域
-  Widget _buildContentRuleSection(
+  /// 构建开关项
+  Widget _buildSwitchItem({
+    required String label,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 13)),
+        Switch(
+          value: value,
+          onChanged: onChanged,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      ],
+    );
+  }
+
+  /// 构建书源类型选择器（对应原项目 spType）
+  Widget _buildTypeSelector(
     BuildContext context,
     BookSourceEditState state,
     BookSourceEditViewModel notifier,
   ) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('正文规则', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            TextField(
-              decoration: const InputDecoration(
-                labelText: '目录 URL',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (value) {
-                notifier.updateTocUrl(value);
-              },
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              decoration: const InputDecoration(
-                labelText: '章节列表规则',
-                border: OutlineInputBorder(),
-              ),
-              maxLines: 2,
-              onChanged: (value) {
-                notifier.updateRuleTocList(value);
-              },
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              decoration: const InputDecoration(
-                labelText: '正文内容规则',
-                border: OutlineInputBorder(),
-              ),
-              maxLines: 3,
-              onChanged: (value) {
-                notifier.updateRuleBookContent(value);
-              },
-            ),
-          ],
+    const typeLabels = ['默认', '音频', '图片', '文件'];
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text('类型: ', style: TextStyle(fontSize: 13)),
+        DropdownButton<int>(
+          value: state.bookSourceType,
+          isDense: true,
+          underline: const SizedBox.shrink(),
+          items: List.generate(
+            typeLabels.length,
+            (i) => DropdownMenuItem(value: i, child: Text(typeLabels[i])),
+          ),
+          onChanged: (value) {
+            if (value != null) {
+              notifier.updateBookSourceType(value);
+            }
+          },
         ),
-      ),
+      ],
     );
   }
 
-  /// 保存书源
-  Future<void> _saveSource(
-    BuildContext context,
-    BookSourceEditViewModel notifier,
-  ) async {
-    // 验证并保存书源
-    final success = await notifier.saveSource();
+  /// 构建 Tab 内容（对应原项目 recyclerView + adapter）
+  Widget _buildTabContent({
+    required List<EditFieldDef> fields,
+    required Map<String, String?> values,
+    required void Function(String key, String? value) onUpdate,
+  }) {
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      itemCount: fields.length,
+      itemBuilder: (context, index) {
+        final field = fields[index];
+        final value = values[field.key] ?? '';
+        return _EditFieldItem(
+          key: ValueKey('edit_${field.key}'),
+          field: field,
+          value: value,
+          onUpdate: onUpdate,
+          onFocusChanged: (focusNode) {
+            _activeFocusNode = focusNode;
+          },
+        );
+      },
+    );
+  }
 
-    if (!context.mounted) return;
+  // ==================== 保存操作 ====================
 
-    if (success) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('书源已保存')));
-      Navigator.pop(context);
+  /// 保存书源（对应原项目 menu_save）
+  Future<void> _saveSource(BookSourceEditViewModel notifier) async {
+    final source = await notifier.save();
+
+    if (!mounted) return;
+
+    if (source != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('书源已保存')),
+      );
+      Navigator.pop(context, source.bookSourceUrl);
     } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('保存失败，请检查必填字段')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('保存失败，书源名称和URL不能为空')),
+      );
     }
   }
 
-  /// 处理菜单操作
+  // ==================== 菜单操作 ====================
+
+  /// 处理菜单操作（对应原项目 onCompatOptionsItemSelected）
   Future<void> _handleMenuAction(
-    BuildContext context,
     String action,
     BookSourceEditViewModel notifier,
-    WidgetRef ref,
   ) async {
     switch (action) {
-      case 'test':
-        // 测试书源（对应原项目 Line 157-161）
-        await _testSource(context, notifier, ref);
-        break;
-      case 'debug':
-        // 调试书源（对应原项目 Line 130-134）
-        await _debugSource(context, notifier, ref);
-        break;
+      // 登录（对应原项目 menu_login）
+      case 'login':
+        final source = await notifier.save();
+        if (!mounted) return;
+        if (source != null) {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => SourceLoginActivity(
+                sourceKey: source.bookSourceUrl,
+                sourceType: 'bookSource',
+              ),
+            ),
+          );
+        }
+
+      // 清除Cookie（对应原项目 menu_clear_cookie）
+      case 'clearCookie':
+        final source = notifier.buildCurrentSource();
+        notifier.clearCookie(source.bookSourceUrl);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Cookie已清除')),
+        );
+
+      // 自动补全（对应原项目 menu_auto_complete）
+      case 'autoComplete':
+        notifier.toggleAutoComplete();
+
+      // 复制书源（对应原项目 menu_copy_source）
       case 'copy':
-        // 复制书源（对应原项目 menu_copy_source Line 138）
-        _copySource(context, notifier, ref);
+        _copySource(notifier);
+
+      // 粘贴书源（对应原项目 menu_paste_source）
+      case 'paste':
+        final source = await notifier.pasteSource();
+        if (!mounted) return;
+        if (source != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('书源已粘贴')),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('剪贴板中没有有效的书源数据')),
+          );
+        }
+
+      // 调试书源（对应原项目 menu_debug_source）
+      case 'debug':
+        final source = await notifier.save();
+        if (!mounted) return;
+        if (source != null) {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => BookSourceDebugScreen(
+                bookSourceUrl: source.bookSourceUrl,
+              ),
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('保存失败，无法调试')),
+          );
+        }
+
+      // 测试书源（对应原项目 menu_search）
+      case 'search':
+        final source = await notifier.save();
+        if (!mounted) return;
+        if (source != null) {
+          final sourceName = source.bookSourceName.replaceAll(':', '');
+          final searchScope = '$sourceName::${source.bookSourceUrl}';
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => SearchScreen(searchScope: searchScope),
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('保存失败，无法测试')),
+          );
+        }
+
+      // 设置源变量（对应原项目 menu_set_source_variable）
+      case 'setVariable':
+        _setSourceVariable(notifier);
+
+      // 二维码分享（对应原项目 menu_share_qr）
+      case 'shareQr':
+        // TODO: 二维码分享功能需实现
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('二维码分享功能待实现')),
+        );
+
+      // 文字分享（对应原项目 menu_share_str）
+      case 'shareStr':
+        _shareSourceText(notifier);
+
+      // 帮助（对应原项目 menu_help）
+      case 'help':
+        _showHelp();
+    }
+  }
+
+  /// 复制书源到剪贴板（对应原项目 menu_copy_source）
+  void _copySource(BookSourceEditViewModel notifier) {
+    try {
+      final source = notifier.buildCurrentSource();
+      final jsonMap = source.toJson();
+      final jsonString = const JsonEncoder.withIndent('  ').convert(jsonMap);
+      Clipboard.setData(ClipboardData(text: jsonString));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('书源已复制到剪贴板')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('复制失败: $e')),
+      );
+    }
+  }
+
+  /// 文字分享（对应原项目 menu_share_str）
+  void _shareSourceText(BookSourceEditViewModel notifier) {
+    try {
+      final source = notifier.buildCurrentSource();
+      final jsonString = jsonEncode(source.toJson());
+      // TODO: 集成系统分享功能 (share_plus 包)
+      // 临时方案：复制到剪贴板
+      Clipboard.setData(ClipboardData(text: jsonString));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('书源JSON已复制到剪贴板')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('分享失败: $e')),
+      );
+    }
+  }
+
+  /// 设置源变量（对应原项目 menu_set_source_variable + setSourceVariable）
+  Future<void> _setSourceVariable(BookSourceEditViewModel notifier) async {
+    final source = await notifier.save();
+    if (!mounted) return;
+    if (source == null) return;
+
+    final comment = source.getDisplayVariableComment(
+      '源变量可在js中通过source.getVariable()获取',
+    );
+    // TODO: source.getVariable() 需实现
+    const variable = '';
+
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (context) => VariableDialog(
+        title: '设置源变量',
+        variableKey: source.getKey(),
+        variable: variable,
+        comment: comment,
+        callback: this,
+      ),
+    );
+  }
+
+  /// 显示帮助（对应原项目 menu_help -> showHelp("ruleHelp")）
+  void _showHelp() {
+    // TODO: 集成帮助页面
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('帮助功能待实现')),
+    );
+  }
+
+  /// 退出确认对话框（对应原项目 finish() 中的 alert）
+  Future<void> _showExitConfirmDialog() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('退出'),
+        content: const Text('未保存的修改将丢失，确定退出吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == true && mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  // ==================== KeyboardToolCallback 实现 ====================
+
+  @override
+  List<KeyboardHelpAction> helpActions() {
+    final actions = <KeyboardHelpAction>[
+      const KeyboardHelpAction(label: '插入URL参数', value: 'urlOption'),
+      const KeyboardHelpAction(label: '书源教程', value: 'ruleHelp'),
+      const KeyboardHelpAction(label: 'js教程', value: 'jsHelp'),
+      const KeyboardHelpAction(label: '正则教程', value: 'regexHelp'),
+    ];
+    return actions;
+  }
+
+  @override
+  void onHelpActionSelect(String action) {
+    switch (action) {
+      case 'urlOption':
+        // TODO: UrlOptionDialog 需实现
+        break;
+      case 'ruleHelp':
+      case 'jsHelp':
+      case 'regexHelp':
+        _showHelp();
         break;
     }
   }
 
-  /// 测试书源（对应原项目 menu_search Line 157-161）
-  Future<void> _testSource(
-    BuildContext context,
-    BookSourceEditViewModel notifier,
-    WidgetRef ref,
-  ) async {
-    // 1. 先保存书源
-    final success = await notifier.saveSource();
-
-    if (!context.mounted) return;
-
-    if (!success) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('保存失败，无法测试')));
-      return;
-    }
-
-    // 2. 构建搜索范围（对应原项目 Line 159: SearchScope(source).toString()）
-    final state = ref.read(bookSourceEditViewModelProvider);
-    final sourceName = state.bookSourceName.replaceAll(':', '');
-    final searchScope = '$sourceName::${state.bookSourceUrl}';
-
-    // 3. 跳转到搜索页面进行测试
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => SearchScreen(searchScope: searchScope),
-      ),
-    );
-  }
-
-  /// 调试书源（对应原项目 menu_debug_source Line 130-134）
-  Future<void> _debugSource(
-    BuildContext context,
-    BookSourceEditViewModel notifier,
-    WidgetRef ref,
-  ) async {
-    // 1. 先保存书源
-    final success = await notifier.saveSource();
-
-    if (!context.mounted) return;
-
-    if (!success) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('保存失败，无法调试')));
-      return;
-    }
-
-    // 2. 跳转到书源调试页面
-    final state = ref.read(bookSourceEditViewModelProvider);
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => BookSourceDebugScreen(
-          bookSourceUrl: state.bookSourceUrl.isEmpty ? '' : state.bookSourceUrl,
-        ),
-      ),
-    );
-  }
-
-  /// 复制书源到剪贴板（对应原项目 menu_copy_source Line 138）
-  void _copySource(
-    BuildContext context,
-    BookSourceEditViewModel notifier,
-    WidgetRef ref,
-  ) {
-    try {
-      // 1. 获取当前状态
-      final state = ref.read(bookSourceEditViewModelProvider);
-
-      // 2. 构建 BookSource 实体
-      final bookSource = BookSource(
-        bookSourceName: state.bookSourceName,
-        bookSourceUrl: state.bookSourceUrl,
-        bookSourceGroup: state.bookSourceGroup,
-        enabled: state.enabled,
-        enabledExplore: state.enabledExplore,
-        searchUrl: state.searchUrl.isEmpty ? null : state.searchUrl,
-        ruleSearch: notifier.buildSearchRule(),
-        ruleExplore: notifier.buildExploreRule(),
-        ruleBookInfo: notifier.buildBookInfoRule(),
-        ruleToc: notifier.buildTocRule(),
-        ruleContent: notifier.buildContentRule(),
+  @override
+  void sendText(String text) {
+    if (text.isEmpty) return;
+    // 对应原项目 sendText：在当前焦点输入框的光标位置插入文本
+    final focusNode = _activeFocusNode;
+    if (focusNode == null || !focusNode.hasFocus) return;
+    // 查找当前焦点对应的 EditableText state 并插入文本
+    final editableContext = focusNode.context;
+    if (editableContext == null) return;
+    final editableState = editableContext.findAncestorStateOfType<EditableTextState>();
+    if (editableState != null) {
+      final textEditingValue = editableState.currentTextEditingValue;
+      final selStart = textEditingValue.selection.start;
+      final selEnd = textEditingValue.selection.end;
+      final newText = textEditingValue.text.replaceRange(
+        selStart < 0 ? 0 : selStart,
+        selEnd < 0 ? 0 : selEnd,
+        text,
       );
-
-      // 3. 序列化为 JSON 字符串（使用 BookSource.toJson）
-      final jsonMap = bookSource.toJson();
-      final jsonString = const JsonEncoder.withIndent('  ').convert(jsonMap);
-
-      // 4. 复制到剪贴板
-      Clipboard.setData(ClipboardData(text: jsonString));
-
-      if (!context.mounted) return;
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('书源已复制到剪贴板')));
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('复制失败: $e')));
+      final newSelection = TextSelection.collapsed(
+        offset: (selStart < 0 ? 0 : selStart) + text.length,
+      );
+      editableState.userUpdateTextEditingValue(
+        TextEditingValue(text: newText, selection: newSelection),
+        SelectionChangedCause.keyboard,
+      );
     }
+  }
+
+  // ==================== VariableDialogCallback 实现 ====================
+
+  @override
+  void setVariable(String key, String? variable) {
+    // TODO: source.setVariable() 需实现
+    // 对应原项目: viewModel.bookSource?.setVariable(variable)
+  }
+}
+
+/// 编辑字段组件（对应原项目 ItemSourceEditBinding）
+///
+/// 使用独立 StatefulWidget 管理 TextEditingController，
+/// 避免重建时光标重置问题
+class _EditFieldItem extends StatefulWidget {
+  final EditFieldDef field;
+  final String value;
+  final void Function(String key, String? value) onUpdate;
+  final void Function(FocusNode focusNode) onFocusChanged;
+
+  const _EditFieldItem({
+    super.key,
+    required this.field,
+    required this.value,
+    required this.onUpdate,
+    required this.onFocusChanged,
+  });
+
+  @override
+  State<_EditFieldItem> createState() => _EditFieldItemState();
+}
+
+class _EditFieldItemState extends State<_EditFieldItem> {
+  late TextEditingController _controller;
+  late FocusNode _focusNode;
+  bool _isUpdating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.value);
+    _focusNode = FocusNode();
+    _focusNode.addListener(_onFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant _EditFieldItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 仅在外部值变更时更新控制器（避免用户输入时重置光标）
+    if (widget.value != oldWidget.value && widget.value != _controller.text) {
+      _isUpdating = true;
+      final selection = _controller.selection;
+      _controller.text = widget.value;
+      // 尝试保持光标位置
+      if (selection.start >= 0 && selection.start <= widget.value.length) {
+        _controller.selection = selection;
+      }
+      _isUpdating = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_onFocusChange);
+    _focusNode.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onFocusChange() {
+    if (_focusNode.hasFocus) {
+      widget.onFocusChanged(_focusNode);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: TextField(
+        controller: _controller,
+        focusNode: _focusNode,
+        decoration: InputDecoration(
+          labelText: widget.field.label,
+          hintText: widget.field.hint.isNotEmpty ? widget.field.hint : null,
+          isDense: true,
+          border: const OutlineInputBorder(),
+        ),
+        maxLines: widget.field.maxLines,
+        onChanged: (v) {
+          if (!_isUpdating) {
+            widget.onUpdate(widget.field.key, v);
+          }
+        },
+      ),
+    );
   }
 }

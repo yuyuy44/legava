@@ -3,7 +3,10 @@ library;
 
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/book_source.dart';
+import 'package:legado_flutter/data/entities/rule/explore_kind.dart';
 import 'package:legado_flutter/models/debug.dart';
+import 'package:legado_flutter/helpers/source/book_source_extensions.dart';
 
 /// 调试日志项
 class DebugLogItem {
@@ -24,21 +27,64 @@ class BookSourceDebugState {
   final bool isLoading;
   final String? error;
 
+  /// 当前书源
+  final BookSource? bookSource;
+
+  /// 搜索源码（对应原项目 searchSrc，state=10 时存储）
+  final String searchSrc;
+
+  /// 详情源码（对应原项目 bookSrc，state=20 时存储）
+  final String bookSrc;
+
+  /// 目录源码（对应原项目 tocSrc，state=30 时存储）
+  final String tocSrc;
+
+  /// 正文源码（对应原项目 contentSrc，state=40 时存储）
+  final String contentSrc;
+
+  /// 发现分类列表
+  final List<ExploreKind> exploreKinds;
+
+  /// 当前选中的发现分类索引
+  final int selectedExploreIndex;
+
   const BookSourceDebugState({
     this.logs = const [],
     this.isLoading = false,
     this.error,
+    this.bookSource,
+    this.searchSrc = '',
+    this.bookSrc = '',
+    this.tocSrc = '',
+    this.contentSrc = '',
+    this.exploreKinds = const [],
+    this.selectedExploreIndex = 0,
   });
 
   BookSourceDebugState copyWith({
     List<DebugLogItem>? logs,
     bool? isLoading,
     String? error,
+    BookSource? bookSource,
+    String? searchSrc,
+    String? bookSrc,
+    String? tocSrc,
+    String? contentSrc,
+    List<ExploreKind>? exploreKinds,
+    int? selectedExploreIndex,
   }) {
     return BookSourceDebugState(
       logs: logs ?? this.logs,
       isLoading: isLoading ?? this.isLoading,
       error: error,
+      bookSource: bookSource ?? this.bookSource,
+      searchSrc: searchSrc ?? this.searchSrc,
+      bookSrc: bookSrc ?? this.bookSrc,
+      tocSrc: tocSrc ?? this.tocSrc,
+      contentSrc: contentSrc ?? this.contentSrc,
+      exploreKinds: exploreKinds ?? this.exploreKinds,
+      selectedExploreIndex:
+          selectedExploreIndex ?? this.selectedExploreIndex,
     );
   }
 }
@@ -48,10 +94,10 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
   BookSourceDebugNotifier() : super(const BookSourceDebugState());
 
   /// 初始化调试（对应原项目 viewModel.init Line 50-52）
-  Future<void> init(String? bookSourceUrl) async {
+  Future<BookSource?> init(String? bookSourceUrl) async {
     if (bookSourceUrl == null || bookSourceUrl.isEmpty) {
       state = state.copyWith(error: '书源 URL 为空');
-      return;
+      return null;
     }
 
     state = state.copyWith(isLoading: true);
@@ -64,17 +110,79 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
           isLoading: false,
           error: '书源不存在: $bookSourceUrl',
         );
-        return;
+        return null;
       }
 
       // 设置 Debug 回调
       Debug.callback = _DebugCallback(this);
       Debug.debugSource = bookSourceUrl;
 
-      state = state.copyWith(isLoading: false);
+      state = state.copyWith(isLoading: false, bookSource: bookSource);
+      return bookSource;
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '初始化失败: $e');
+      return null;
     }
+  }
+
+  /// 加载发现分类（对应原项目 initExploreKinds Line 125-156）
+  Future<void> loadExploreKinds() async {
+    final bookSource = state.bookSource;
+    if (bookSource == null) return;
+
+    try {
+      final kinds = await bookSource.exploreKinds();
+      // 过滤掉 url 为空的分类
+      final filteredKinds =
+          kinds.where((k) => k.url != null && k.url!.isNotEmpty).toList();
+
+      if (filteredKinds.isNotEmpty) {
+        final first = filteredKinds.first;
+        if (first.title.startsWith('ERROR:')) {
+          // 获取发现出错，添加日志
+          addLog(-1, '获取发现出错\n${first.url}');
+          state = state.copyWith(exploreKinds: filteredKinds);
+          return;
+        }
+      }
+
+      state = state.copyWith(exploreKinds: filteredKinds);
+    } catch (e) {
+      addLog(-1, '获取发现出错 JSON 数据错误\n$e');
+    }
+  }
+
+  /// 刷新发现分类缓存（对应原项目 menu_refresh_explore）
+  Future<void> refreshExploreKinds() async {
+    final bookSource = state.bookSource;
+    if (bookSource == null) return;
+
+    try {
+      await bookSource.clearExploreKindsCache();
+      state = state.copyWith(exploreKinds: [], selectedExploreIndex: 0);
+      await loadExploreKinds();
+    } catch (e) {
+      addLog(-1, '刷新发现分类失败: $e');
+    }
+  }
+
+  /// 选择发现分类
+  void selectExploreKind(int index) {
+    state = state.copyWith(selectedExploreIndex: index);
+  }
+
+  /// 获取当前选中的发现分类文本（格式: title::url）
+  String? getExploreKindText() {
+    final kinds = state.exploreKinds;
+    final index = state.selectedExploreIndex;
+    if (kinds.isEmpty || index >= kinds.length) return null;
+    final kind = kinds[index];
+    return '${kind.title}::${kind.url}';
+  }
+
+  /// 获取发现分类标题列表（用于长按选择）
+  List<String> getExploreKindTitles() {
+    return state.exploreKinds.map((k) => k.title).toList();
   }
 
   /// 开始调试（对应原项目 startSearch Line 78）
@@ -91,6 +199,14 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
         state = state.copyWith(error: '书源不存在');
         return;
       }
+
+      // 清空之前的源码
+      state = state.copyWith(
+        searchSrc: '',
+        bookSrc: '',
+        tocSrc: '',
+        contentSrc: '',
+      );
 
       // 调用 Debug.startDebugBook（对应原项目 Line 78）
       await Debug.startDebugBook(bookSource, keyword);
@@ -109,9 +225,34 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
     state = state.copyWith(logs: [...state.logs, newLog]);
   }
 
+  /// 存储源码（对应原项目 printLog 中 state 10/20/30/40 的处理）
+  void _storeSource(int logState, String msg) {
+    switch (logState) {
+      case 10:
+        state = state.copyWith(searchSrc: msg);
+        break;
+      case 20:
+        state = state.copyWith(bookSrc: msg);
+        break;
+      case 30:
+        state = state.copyWith(tocSrc: msg);
+        break;
+      case 40:
+        state = state.copyWith(contentSrc: msg);
+        break;
+    }
+  }
+
   /// 清空日志
   void clearLogs() {
     state = state.copyWith(logs: []);
+  }
+
+  @override
+  void dispose() {
+    // 对应原项目 onCleared 中 Debug.cancelDebug(true)
+    Debug.cancelDebug(destroy: true);
+    super.dispose();
   }
 }
 
@@ -123,7 +264,13 @@ class _DebugCallback implements Callback {
 
   @override
   void printLog(int state, String msg) {
-    notifier.addLog(state, msg);
+    // 对应原项目 BookSourceDebugModel.printLog
+    // state 10/20/30/40 时存储源码，不添加到日志
+    if (state == 10 || state == 20 || state == 30 || state == 40) {
+      notifier._storeSource(state, msg);
+    } else {
+      notifier.addLog(state, msg);
+    }
   }
 }
 

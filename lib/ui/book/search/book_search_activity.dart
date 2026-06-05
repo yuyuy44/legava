@@ -10,6 +10,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/models/web_book/search_model.dart'; // SearchModelNotifier, searchModelProvider
 import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
 import 'package:legado_flutter/ui/book/changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
+import 'package:legado_flutter/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
 import 'search_scope.dart'; // SearchScope
 import 'search_scope_dialog.dart'; // SearchScopeDialog
 
@@ -394,8 +395,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         setState(() {});
         break;
       case 'source_manage':
-        // TODO: 书源管理页面跳转
-        Navigator.of(context).pushNamed('/book/source/manage');
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const BookSourceManageScreen(),
+          ),
+        );
         break;
       case 'search_scope':
         _showSearchScopeDialog();

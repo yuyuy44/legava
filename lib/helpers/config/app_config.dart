@@ -1136,4 +1136,10 @@ class AppConfig {
   /// 0 = 跟随系统, 8-16 = 自定义缩放
   int get fontScale => prefs.getInt(PreferKey.fontScale) ?? 0;
   set fontScale(int value) => prefs.setInt(PreferKey.fontScale, value);
+
+  /// 本地密码（对应原项目 AppConfig.localPassword）
+  String get localPassword =>
+      prefs.getString(PreferKey.localPassword) ?? '';
+  set localPassword(String value) =>
+      prefs.setString(PreferKey.localPassword, value);
 }

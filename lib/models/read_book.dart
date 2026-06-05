@@ -573,6 +573,12 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     _onPageChanged();
   }
 
+  /// 更新朗读位置 - 对应原项目 ReadBook.durChapterPos = chapterStart
+  /// 用于 TTS 进度事件更新朗读高亮位置
+  void updateDurChapterPos(int chapterPos) {
+    state = state.copyWith(durChapterPos: chapterPos);
+  }
+
   /// 页面变化处理（对应原项目 ReadBook.curPageChanged Line 473-487）
   void _onPageChanged() {
     // 原项目功能：
@@ -1214,6 +1220,115 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
     // 设置初始化完成（对应原项目 ReadBookViewModel.initBook）
     state = state.copyWith(isInitFinish: true);
+
+    // 自动换源 - 对应原项目 ReadBookViewModel.autoChangeSource Line 144-147, 291-335
+    // 当非本地书籍且没有书源时，自动搜索可用书源并切换
+    if (!book.isLocal && bookSource == null) {
+      unawaited(_autoChangeSource(book.name, book.author));
+    }
+  }
+
+  /// 自动换源 - 对应原项目 ReadBookViewModel.autoChangeSource Line 291-335
+  ///
+  /// 当书籍没有可用书源时，自动搜索其他书源并切换到可用源
+  Future<void> _autoChangeSource(String name, String author) async {
+    if (!AppConfig.instance.autoChangeSource) return;
+
+    upMsg('自动换源中...');
+    try {
+      final sources = await appDb.bookSourceDao.allEnabled;
+      if (sources.isEmpty) {
+        upMsg('没有启用的书源');
+        return;
+      }
+
+      for (final source in sources) {
+        try {
+          // 精确搜索 - 对应原项目 WebBook.preciseSearchAwait
+          final searchBooks = await WebBook.searchBookAwait(source, name);
+          Book? matchedBook;
+          for (final searchBook in searchBooks) {
+            if (_isAuthorMatch(searchBook.author, author)) {
+              matchedBook = searchBook.toBook();
+              break;
+            }
+          }
+          if (matchedBook == null) continue;
+
+          // 获取书籍详情
+          matchedBook = await WebBook.getBookInfoAwait(source, matchedBook);
+
+          // 获取目录
+          final toc = await WebBook.getChapterListAwait(source, matchedBook);
+          if (toc.isEmpty) continue;
+
+          // 尝试获取当前章节内容验证书源可用
+          final chapter = toc.length > state.durChapterIndex
+              ? toc[state.durChapterIndex]
+              : toc.last;
+          final nextChapter = toc.length > chapter.index
+              ? toc[chapter.index]
+              : toc.first;
+          await WebBook.getContentAwait(
+            source,
+            matchedBook,
+            chapter,
+            nextChapterUrl: nextChapter.url,
+          );
+
+          // 验证成功，切换到此书源
+          await changeTo(matchedBook, toc);
+          upMsg(null);
+          return;
+        } catch (e) {
+          // 继续尝试下一个书源
+          continue;
+        }
+      }
+      upMsg('自动换源失败，没有合适书源');
+    } catch (e) {
+      upMsg('自动换源失败: $e');
+    }
+  }
+
+  /// 检查作者是否匹配（简化版）
+  bool _isAuthorMatch(String? searchAuthor, String currentAuthor) {
+    if (searchAuthor == null || searchAuthor.isEmpty) return false;
+    return searchAuthor.contains(currentAuthor) ||
+        currentAuthor.contains(searchAuthor);
+  }
+
+  /// 换源切换 - 对应原项目 ReadBookViewModel.changeTo Line 259-288
+  Future<void> changeTo(Book book, List<BookChapter> toc) async {
+    final oldBook = state.book;
+    if (oldBook == null) return;
+
+    // 迁移书籍数据到新书源
+    book.durChapterIndex = oldBook.durChapterIndex;
+    book.durChapterPos = oldBook.durChapterPos;
+    book.durChapterTitle = oldBook.durChapterTitle;
+
+    // 保存新书
+    await appDb.bookDao.insertBook(book: book);
+
+    // 更新目录 - 先删除旧目录再插入新目录
+    await appDb.bookChapterDao.deleteByBook(oldBook.bookUrl);
+    for (final chapter in toc) {
+      await appDb.bookChapterDao.insertChapter(chapter: chapter);
+    }
+
+    // 重新加载
+    state = state.copyWith(
+      book: book,
+      chapterList: toc,
+      clearMsg: true,
+    );
+
+    await loadContentAwait(
+      state.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
   }
 
   Future<TextChapter> _buildTextChapter(

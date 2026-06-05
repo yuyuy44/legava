@@ -16,21 +16,207 @@ class BookSourceDebugScreen extends ConsumerStatefulWidget {
 class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final FocusNode _searchFocusNode = FocusNode();
+
+  /// 是否显示帮助视图（对应原项目 openOrCloseHelp）
+  bool _showHelp = true;
+
+  /// checkKeyWord 文本（对应原项目 textMy）
+  String _checkKeyWord = '我的';
 
   @override
   void initState() {
     super.initState();
-    // 初始化调试
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(bookSourceDebugProvider.notifier).init(widget.bookSourceUrl);
+    // 初始化调试（对应原项目 onActivityCreated Line 47-61）
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final bookSource =
+          await ref.read(bookSourceDebugProvider.notifier).init(
+                widget.bookSourceUrl,
+              );
+      if (bookSource != null && mounted) {
+        _initHelpView(bookSource);
+      }
     });
+
+    // 监听搜索框焦点变化（对应原项目 setOnQueryTextFocusChangeListener Line 86-88）
+    _searchFocusNode.addListener(() {
+      if (mounted) {
+        setState(() {
+          _showHelp = _searchFocusNode.hasFocus;
+        });
+      }
+    });
+  }
+
+  /// 初始化帮助视图（对应原项目 initHelpView Line 93-122）
+  void _initHelpView(dynamic bookSource) {
+    // 设置 checkKeyWord（对应原项目 Line 94-98）
+    final checkKeyWord = bookSource.ruleSearch?.checkKeyWord;
+    if (checkKeyWord != null && checkKeyWord.trim().isNotEmpty) {
+      _checkKeyWord = checkKeyWord;
+    }
+
+    // 加载发现分类（对应原项目 initExploreKinds Line 121）
+    ref.read(bookSourceDebugProvider.notifier).loadExploreKinds();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
     _scrollController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
+  }
+
+  /// 开始搜索（对应原项目 startSearch Line 182-189）
+  void _startSearch(String key) {
+    if (key.isEmpty) {
+      key = '我的';
+    }
+    ref.read(bookSourceDebugProvider.notifier).clearLogs();
+    ref.read(bookSourceDebugProvider.notifier).startDebug(key);
+  }
+
+  /// 前缀自动补全（对应原项目 prefixAutoComplete Line 158-169）
+  void _prefixAutoComplete(String prefix) {
+    final query = _searchController.text;
+    if (query.isEmpty || query.length <= 2) {
+      _searchController.text = prefix;
+      _searchController.selection = TextSelection.fromPosition(
+        TextPosition(offset: prefix.length),
+      );
+    } else {
+      if (!query.startsWith(prefix)) {
+        _searchController.text = '$prefix$query';
+        _searchController.selection = TextSelection.fromPosition(
+          TextPosition(offset: '$prefix$query'.length),
+        );
+      }
+      // 提交搜索
+      _startSearch(_searchController.text);
+    }
+  }
+
+  /// 显示源码对话框（对应原项目 showDialogFragment(TextDialog("html", src))）
+  void _showSourceDialog(String title, String content) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: SelectableText(
+              content.isEmpty ? '(无数据)' : content,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示帮助对话框（对应原项目 showHelp("debugHelp")）
+  void _showHelpDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('帮助'),
+        content: const SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('书源调试', style: TextStyle(fontWeight: FontWeight.bold)),
+              SizedBox(height: 8),
+              Text('• 调试搜索>>输入关键字，如：'),
+              SelectableText('  系统', style: TextStyle(fontFamily: 'monospace')),
+              SizedBox(height: 4),
+              Text('• 调试发现>>输入发现URL，如：'),
+              SelectableText(
+                '  月票榜::https://www.qidian.com/rank/yuepiao?page={{page}}',
+                style: TextStyle(fontFamily: 'monospace'),
+              ),
+              SizedBox(height: 4),
+              Text('• 调试详情页>>输入详情页URL，如：'),
+              SelectableText(
+                '  https://m.qidian.com/book/1015609210',
+                style: TextStyle(fontFamily: 'monospace'),
+              ),
+              SizedBox(height: 4),
+              Text('• 调试目录页>>输入目录页URL，如：'),
+              SelectableText(
+                '  ++https://www.zhaishuyuan.com/read/30394',
+                style: TextStyle(fontFamily: 'monospace'),
+              ),
+              SizedBox(height: 4),
+              Text('• 调试正文页>>输入正文页URL，如：'),
+              SelectableText(
+                '  --https://www.zhaishuyuan.com/chapter/30394/20940996',
+                style: TextStyle(fontFamily: 'monospace'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示发现分类选择器（对应原项目 textFx.onLongClick selector）
+  void _showExploreKindSelector() {
+    final notifier = ref.read(bookSourceDebugProvider.notifier);
+    final state = ref.read(bookSourceDebugProvider);
+    final titles = notifier.getExploreKindTitles();
+
+    if (titles.isEmpty) return;
+
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                '选择发现',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            const Divider(height: 1),
+            ...List.generate(titles.length, (index) {
+              return ListTile(
+                title: Text(titles[index]),
+                selected: index == state.selectedExploreIndex,
+                onTap: () {
+                  notifier.selectExploreKind(index);
+                  if (!mounted) return;
+                  Navigator.of(context).pop();
+                  // 选择后自动搜索（对应原项目 searchView.setQuery）
+                  final exploreText = notifier.getExploreKindText();
+                  if (exploreText != null) {
+                    _searchController.text = exploreText;
+                    _startSearch(exploreText);
+                  }
+                },
+              );
+            }),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -42,12 +228,43 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
       appBar: AppBar(
         title: const Text('书源调试'),
         actions: [
+          // 扫描二维码（对应原项目 menu_scan）
           IconButton(
-            icon: const Icon(Icons.clear),
+            icon: const Icon(Icons.qr_code_scanner),
             onPressed: () {
-              notifier.clearLogs();
+              // TODO: [QR扫描] 需实现二维码扫描功能
             },
-            tooltip: '清空日志',
+            tooltip: '扫描二维码',
+          ),
+          // 更多菜单（对应原项目 onCompatCreateOptionsMenu）
+          PopupMenuButton<String>(
+            onSelected: (value) => _onMenuItemSelected(value, state, notifier),
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'menu_search_src',
+                child: Text('搜索源码'),
+              ),
+              const PopupMenuItem(
+                value: 'menu_book_src',
+                child: Text('详情源码'),
+              ),
+              const PopupMenuItem(
+                value: 'menu_toc_src',
+                child: Text('目录源码'),
+              ),
+              const PopupMenuItem(
+                value: 'menu_content_src',
+                child: Text('正文源码'),
+              ),
+              const PopupMenuItem(
+                value: 'menu_refresh_explore',
+                child: Text('刷新发现'),
+              ),
+              const PopupMenuItem(
+                value: 'menu_help',
+                child: Text('帮助'),
+              ),
+            ],
           ),
         ],
       ),
@@ -58,27 +275,32 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
             padding: const EdgeInsets.all(8.0),
             child: TextField(
               controller: _searchController,
+              focusNode: _searchFocusNode,
               decoration: InputDecoration(
                 hintText: '输入搜索关键词',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.send),
                   onPressed: () {
+                    _searchFocusNode.unfocus();
+                    setState(() => _showHelp = false);
                     final keyword = _searchController.text.trim();
-                    if (keyword.isNotEmpty) {
-                      notifier.startDebug(keyword);
-                    }
+                    _startSearch(keyword.isEmpty ? '我的' : keyword);
                   },
                 ),
                 border: const OutlineInputBorder(),
               ),
               onSubmitted: (value) {
-                if (value.trim().isNotEmpty) {
-                  notifier.startDebug(value.trim());
-                }
+                _searchFocusNode.unfocus();
+                setState(() => _showHelp = false);
+                _startSearch(value.trim().isEmpty ? '我的' : value.trim());
               },
             ),
           ),
+
+          // 帮助视图（对应原项目 help 布局 Line 39-205）
+          // 仅在搜索框有焦点时显示
+          if (_showHelp) _buildHelpView(state, notifier),
 
           // 加载状态
           if (state.isLoading)
@@ -106,6 +328,211 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// 构建帮助视图（对应原项目 activity_source_debug.xml 中的 help 布局）
+  Widget _buildHelpView(BookSourceDebugState state,
+      BookSourceDebugNotifier notifier) {
+    // 获取发现分类文本
+    final exploreText = notifier.getExploreKindText() ?? '系统::http://xxx';
+    final hasExploreError = exploreText.startsWith('ERROR:');
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 调试搜索说明
+          Text(
+            '调试搜索>>输入关键字，如：',
+            style: TextStyle(
+              color: Theme.of(context).hintColor,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 4),
+          // 搜索快捷按钮行
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              // 我的按钮（对应原项目 textMy）
+              _HelpButton(
+                text: _checkKeyWord,
+                onPressed: () {
+                  _searchController.text = _checkKeyWord;
+                  _searchFocusNode.unfocus();
+                  setState(() => _showHelp = false);
+                  _startSearch(_checkKeyWord);
+                },
+              ),
+              // 系统按钮（对应原项目 textXt）
+              _HelpButton(
+                text: '系统',
+                onPressed: () {
+                  _searchController.text = '系统';
+                  _searchFocusNode.unfocus();
+                  setState(() => _showHelp = false);
+                  _startSearch('系统');
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // 调试发现说明
+          Text(
+            '调试发现>>输入发现URL，如：',
+            style: TextStyle(
+              color: Theme.of(context).hintColor,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 4),
+          // 发现按钮（对应原项目 textFx）
+          _HelpButton(
+            text: exploreText,
+            onPressed: hasExploreError
+                ? null
+                : () {
+                    _searchController.text = exploreText;
+                    _searchFocusNode.unfocus();
+                    setState(() => _showHelp = false);
+                    _startSearch(exploreText);
+                  },
+            onLongPress: () => _showExploreKindSelector(),
+          ),
+          const SizedBox(height: 8),
+
+          // 调试详情页说明
+          Text(
+            '调试详情页>>输入详情页URL，如：',
+            style: TextStyle(
+              color: Theme.of(context).hintColor,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 4),
+          // 详情按钮（对应原项目 textInfo）
+          _HelpButton(
+            text: 'https://m.qidian.com/book/1015609210',
+            onPressed: () {
+              final query = _searchController.text.trim();
+              if (query.isNotEmpty) {
+                _searchController.text = query;
+                _searchFocusNode.unfocus();
+                setState(() => _showHelp = false);
+                _startSearch(query);
+              }
+            },
+          ),
+          const SizedBox(height: 8),
+
+          // 调试目录页说明
+          Text(
+            '调试目录页>>输入目录页URL，如：',
+            style: TextStyle(
+              color: Theme.of(context).hintColor,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 4),
+          // 目录按钮（对应原项目 textToc）
+          _HelpButton(
+            text: '++https://www.zhaishuyuan.com/read/30394',
+            onPressed: () => _prefixAutoComplete('++'),
+          ),
+          const SizedBox(height: 8),
+
+          // 调试正文页说明
+          Text(
+            '调试正文页>>输入正文页URL，如：',
+            style: TextStyle(
+              color: Theme.of(context).hintColor,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 4),
+          // 正文按钮（对应原项目 textContent）
+          _HelpButton(
+            text: '--https://www.zhaishuyuan.com/chapter/30394/20940996',
+            onPressed: () => _prefixAutoComplete('--'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 菜单项选择处理（对应原项目 onCompatOptionsItemSelected Line 196-212）
+  void _onMenuItemSelected(String value, BookSourceDebugState state,
+      BookSourceDebugNotifier notifier) {
+    switch (value) {
+      case 'menu_search_src':
+        _showSourceDialog('搜索源码', state.searchSrc);
+        break;
+      case 'menu_book_src':
+        _showSourceDialog('详情源码', state.bookSrc);
+        break;
+      case 'menu_toc_src':
+        _showSourceDialog('目录源码', state.tocSrc);
+        break;
+      case 'menu_content_src':
+        _showSourceDialog('正文源码', state.contentSrc);
+        break;
+      case 'menu_refresh_explore':
+        notifier.refreshExploreKinds();
+        break;
+      case 'menu_help':
+        _showHelpDialog();
+        break;
+    }
+  }
+}
+
+/// 帮助按钮 Widget（对应原项目 activity_source_debug.xml 中的 TextView 按钮）
+class _HelpButton extends StatelessWidget {
+  final String text;
+  final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
+
+  const _HelpButton({
+    required this.text,
+    this.onPressed,
+    this.onLongPress,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onPressed,
+      onLongPress: onLongPress,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.85,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(
+          color: onPressed != null
+              ? Theme.of(context).colorScheme.secondaryContainer
+              : Theme.of(context).disabledColor.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 14,
+            color: onPressed != null
+                ? Theme.of(context).colorScheme.onSecondaryContainer
+                : Theme.of(context).disabledColor,
+          ),
+        ),
       ),
     );
   }

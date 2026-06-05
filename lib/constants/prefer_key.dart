@@ -243,4 +243,5 @@ class PreferKey {
   static const String expandTextMenu = 'expandTextMenu';
   static const String disableReturnKey = 'disableReturnKey';
   static const String updateToVariant = 'updateToVariant';
+  static const String localPassword = 'localPassword';
 }

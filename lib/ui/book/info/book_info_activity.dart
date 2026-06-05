@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/constants/book_type.dart';
@@ -8,6 +9,7 @@ import 'package:legado_flutter/ui/book/read/open_read_book.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
+import 'package:legado_flutter/ui/login/source_login_activity.dart';
 import 'book_info_view_model.dart';
 import '../changesource/change_book_source_dialog.dart';
 import '../group/group_select_dialog.dart';
@@ -537,10 +539,16 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         notifier.refreshBook(book);
         break;
       case 'login':
-        // TODO: SourceLoginActivity 需实现
-        ScaffoldMessenger.of(
+        final bookSource = ref.read(bookInfoProvider).bookSource;
+        Navigator.push(
           context,
-        ).showSnackBar(const SnackBar(content: Text('登录功能待实现')));
+          MaterialPageRoute(
+            builder: (_) => SourceLoginActivity(
+              sourceKey: bookSource?.bookSourceUrl ?? '',
+              sourceType: 'bookSource',
+            ),
+          ),
+        );
         break;
       case 'top':
         notifier.topBook();
@@ -590,12 +598,8 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
   /// 分享书籍（对应原项目 menu_share_it）
   void _shareBook(Book book) {
-    // TODO: 分享功能需实现二维码分享
-    final shareStr = book.bookUrl;
-    Clipboard.setData(ClipboardData(text: shareStr));
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('书籍链接已复制到剪贴板')));
+    final text = '${book.name}\n${book.author}\n${book.bookUrl}';
+    SharePlus.instance.share(ShareParams(text: text));
   }
 
   /// 设置源变量（对应原项目 menu_set_source_variable）

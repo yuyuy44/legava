@@ -4,6 +4,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/constants/prefer_key.dart';
+import 'package:legado_flutter/helpers/direct_link_upload.dart';
 import 'package:legado_flutter/ui/config/config_view_model.dart';
 import 'check_source_config_dialog.dart';
 
@@ -191,7 +193,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             subtitle: const Text('配置直链上传规则'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
-              // TODO: [DirectLinkUploadConfig] 需实现直链上传规则配置对话框
+              _showDirectLinkUploadConfig();
             },
           ),
 
@@ -635,7 +637,12 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           ),
           TextButton(
             onPressed: () {
-              // TODO: [LocalConfig] 需实现本地密码存储
+              final password = controller.text.trim();
+              if (password.isNotEmpty) {
+                AppConfig.instance.localPassword = password;
+              } else {
+                AppConfig.instance.prefs.remove(PreferKey.localPassword);
+              }
               Navigator.pop(context);
             },
             child: const Text('确定'),
@@ -855,6 +862,95 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             child: const Text('确定'),
           ),
         ],
+      ),
+    );
+  }
+
+  /// 显示直链上传规则配置对话框（对应原项目 OtherConfigFragment.alertDirectLinkUploadConfig）
+  void _showDirectLinkUploadConfig() async {
+    // 获取当前配置
+    final currentConfig = await DirectLinkUpload.getConfig();
+    final currentRule = currentConfig != null
+        ? UploadRule.fromJson(currentConfig)
+        : DirectLinkUpload.defaultRules.first;
+
+    final uploadUrlController = TextEditingController(text: currentRule.uploadUrl);
+    final downloadUrlRuleController = TextEditingController(text: currentRule.downloadUrlRule);
+    final summaryController = TextEditingController(text: currentRule.summary);
+    bool compress = currentRule.compress;
+
+    if (!mounted) return;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('直链上传规则'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: uploadUrlController,
+                  decoration: const InputDecoration(
+                    labelText: '上传URL',
+                    hintText: '输入上传URL',
+                  ),
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: downloadUrlRuleController,
+                  decoration: const InputDecoration(
+                    labelText: '下载地址规则',
+                    hintText: '输入下载地址规则',
+                  ),
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: summaryController,
+                  decoration: const InputDecoration(
+                    labelText: '备注',
+                    hintText: '输入备注',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  title: const Text('压缩'),
+                  value: compress,
+                  onChanged: (value) {
+                    setDialogState(() => compress = value);
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () async {
+                final rule = UploadRule(
+                  uploadUrl: uploadUrlController.text.trim(),
+                  downloadUrlRule: downloadUrlRuleController.text.trim(),
+                  summary: summaryController.text.trim(),
+                  compress: compress,
+                );
+                await DirectLinkUpload.putConfig(rule);
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('直链上传规则已保存')),
+                );
+              },
+              child: const Text('确定'),
+            ),
+          ],
+        ),
       ),
     );
   }

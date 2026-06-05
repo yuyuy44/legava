@@ -50,6 +50,38 @@ class ReadMenu extends StatefulWidget {
   final bool hasVipChapter;
   final VoidCallback? onChapterPay;
   final VoidCallback? onChapterNameTap;
+  /// 换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_change_source
+  final VoidCallback? onChangeSource;
+  /// 章节换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_chapter_change_source
+  final VoidCallback? onChangeChapterSource;
+
+  // ========== OptionsMenu 回调 - 对应原项目 book_read.xml 菜单项 ==========
+  /// 刷新当前章节 - menu_refresh / menu_refresh_dur
+  final VoidCallback? onRefreshCurrent;
+  /// 刷新后续章节 - menu_refresh_after
+  final VoidCallback? onRefreshAfter;
+  /// 刷新全部 - menu_refresh_all
+  final VoidCallback? onRefreshAll;
+  /// 添加书签 - menu_add_bookmark
+  final VoidCallback? onAddBookmark;
+  /// 编辑内容 - menu_edit_content
+  final VoidCallback? onEditContent;
+  /// 翻页动画 - menu_page_anim
+  final VoidCallback? onPageAnim;
+  /// 替换规则开关 - menu_enable_replace
+  final VoidCallback? onToggleReplaceRule;
+  /// 重新分段 - menu_re_segment
+  final VoidCallback? onReSegment;
+  /// 更新目录 - menu_update_toc
+  final VoidCallback? onUpdateToc;
+  /// 生效替换 - menu_effective_replaces
+  final VoidCallback? onEffectiveReplaces;
+  /// 浏览器打开 - 对应原项目 ReadMenu 章节名点击
+  final VoidCallback? onOpenInBrowser;
+  /// 繁简转换 - 对应原项目 ChineseConverter
+  final VoidCallback? onChineseConvert;
+  /// 复制URL - 对应原项目 ReadMenu 章节URL长按
+  final VoidCallback? onCopyUrl;
 
   const ReadMenu({
     super.key,
@@ -88,6 +120,21 @@ class ReadMenu extends StatefulWidget {
     this.hasVipChapter = false,
     this.onChapterPay,
     this.onChapterNameTap,
+    this.onChangeSource,
+    this.onChangeChapterSource,
+    this.onRefreshCurrent,
+    this.onRefreshAfter,
+    this.onRefreshAll,
+    this.onAddBookmark,
+    this.onEditContent,
+    this.onPageAnim,
+    this.onToggleReplaceRule,
+    this.onReSegment,
+    this.onUpdateToc,
+    this.onEffectiveReplaces,
+    this.onOpenInBrowser,
+    this.onChineseConvert,
+    this.onCopyUrl,
   });
 
   @override
@@ -526,6 +573,16 @@ class _ReadMenuState extends State<ReadMenu>
                   onPressed: widget.onClose,
                   tooltip: '关闭',
                 ),
+                // 更多选项菜单 - 对应原项目 onCompatOptionsMenu/book_read.xml
+                PopupMenuButton<String>(
+                  icon: Icon(
+                    Icons.more_vert,
+                    color: isEInkMode ? Colors.black : _textColor,
+                  ),
+                  tooltip: '更多选项',
+                  onSelected: (value) => _handleOptionMenuSelected(value),
+                  itemBuilder: (context) => _buildOptionMenuItems(),
+                ),
               ],
             ),
             // 章节名称和URL（对应原项目 Line 219-223, 502-519）
@@ -933,12 +990,13 @@ class _ReadMenuState extends State<ReadMenu>
   }
 
   /// 构建功能按钮栏（对应原项目 Line 275-464）
-  /// 4个按钮等间距分布：[View weight=1] [按钮 60dp] [View weight=2] [按钮 60dp] [View weight=2] [按钮 60dp] [View weight=2] [按钮 60dp] [View weight=1]
+  /// 5个按钮等间距分布：目录/换源/朗读/界面/设置
+  /// 对应原项目底部4按钮 + 换源按钮（原项目换源在OptionsMenu中，Flutter增加到底部菜单方便操作）
   Widget _buildFunctionButtons(BuildContext context, bool isEInkMode) {
     final textColor = isEInkMode ? Colors.black : _textColor;
     return Row(
       children: [
-        // 左侧间距 weight=1
+        // 左侧间距
         const Expanded(flex: 1, child: SizedBox()),
         // 目录按钮
         _buildMenuButton(
@@ -947,8 +1005,18 @@ class _ReadMenuState extends State<ReadMenu>
           onPressed: widget.onCatalog,
           textColor: textColor,
         ),
-        // 间距 weight=2
-        const Expanded(flex: 2, child: SizedBox()),
+        const Expanded(flex: 1, child: SizedBox()),
+        // 换源按钮 - 对应原项目 menu_change_source
+        _buildMenuButton(
+          icon: Icons.swap_horiz,
+          label: '换源',
+          onPressed: widget.isLocalBook ? null : widget.onChangeSource,
+          onLongPress: widget.isLocalBook ? null : widget.onChangeChapterSource,
+          textColor: widget.isLocalBook
+              ? textColor.withValues(alpha: 0.4)
+              : textColor,
+        ),
+        const Expanded(flex: 1, child: SizedBox()),
         // 朗读按钮
         _buildMenuButton(
           icon: Icons.volume_up,
@@ -957,8 +1025,7 @@ class _ReadMenuState extends State<ReadMenu>
           onLongPress: widget.onReadAloudLongPress,
           textColor: textColor,
         ),
-        // 间距 weight=2
-        const Expanded(flex: 2, child: SizedBox()),
+        const Expanded(flex: 1, child: SizedBox()),
         // 界面按钮
         _buildMenuButton(
           icon: Icons.text_fields,
@@ -966,8 +1033,7 @@ class _ReadMenuState extends State<ReadMenu>
           onPressed: widget.onInterfaceSettings,
           textColor: textColor,
         ),
-        // 间距 weight=2
-        const Expanded(flex: 2, child: SizedBox()),
+        const Expanded(flex: 1, child: SizedBox()),
         // 设置按钮
         _buildMenuButton(
           icon: Icons.settings,
@@ -975,7 +1041,7 @@ class _ReadMenuState extends State<ReadMenu>
           onPressed: widget.onMoreSettings,
           textColor: textColor,
         ),
-        // 右侧间距 weight=1
+        // 右侧间距
         const Expanded(flex: 1, child: SizedBox()),
       ],
     );
@@ -1017,6 +1083,99 @@ class _ReadMenuState extends State<ReadMenu>
         ),
       ),
     );
+  }
+
+  // ========== OptionsMenu 菜单 - 对应原项目 book_read.xml ==========
+
+  /// 构建 OptionsMenu 菜单项 - 对应原项目 onCompatCreateOptionsMenu
+  List<PopupMenuEntry<String>> _buildOptionMenuItems() {
+    final items = <PopupMenuEntry<String>>[];
+
+    // 在线书籍菜单组 - 对应原项目 menu_group_on_line
+    if (!widget.isLocalBook) {
+      items.addAll([
+        const PopupMenuItem(value: 'change_source', child: Text('换源')),
+        const PopupMenuItem(value: 'refresh_current', child: Text('刷新')),
+        const PopupMenuItem(value: 'chapter_change_source', child: Text('章节换源')),
+        const PopupMenuDivider(),
+      ]);
+    }
+
+    // 通用菜单项
+    items.addAll([
+      const PopupMenuItem(value: 'add_bookmark', child: Text('添加书签')),
+      const PopupMenuItem(value: 'edit_content', child: Text('编辑内容')),
+      const PopupMenuItem(value: 'page_anim', child: Text('翻页动画')),
+      const PopupMenuItem(value: 'toggle_replace', child: Text('替换规则')),
+      const PopupMenuItem(value: 're_segment', child: Text('重新分段')),
+      const PopupMenuItem(value: 'update_toc', child: Text('更新目录')),
+      const PopupMenuItem(value: 'effective_replaces', child: Text('生效替换')),
+    ]);
+
+    // 在线书籍特有菜单
+    if (!widget.isLocalBook) {
+      items.addAll([
+        const PopupMenuDivider(),
+        const PopupMenuItem(value: 'open_in_browser', child: Text('浏览器打开')),
+        const PopupMenuItem(value: 'chinese_convert', child: Text('繁简转换')),
+        const PopupMenuItem(value: 'copy_url', child: Text('复制URL')),
+        const PopupMenuItem(value: 'refresh_after', child: Text('刷新后续')),
+        const PopupMenuItem(value: 'refresh_all', child: Text('刷新全部')),
+      ]);
+    }
+
+    return items;
+  }
+
+  /// 处理 OptionsMenu 选中 - 对应原项目 onCompatOptionsItemSelected
+  void _handleOptionMenuSelected(String value) {
+    switch (value) {
+      case 'change_source':
+        widget.onChangeSource?.call();
+        break;
+      case 'chapter_change_source':
+        widget.onChangeChapterSource?.call();
+        break;
+      case 'refresh_current':
+        widget.onRefreshCurrent?.call();
+        break;
+      case 'refresh_after':
+        widget.onRefreshAfter?.call();
+        break;
+      case 'refresh_all':
+        widget.onRefreshAll?.call();
+        break;
+      case 'add_bookmark':
+        widget.onAddBookmark?.call();
+        break;
+      case 'edit_content':
+        widget.onEditContent?.call();
+        break;
+      case 'page_anim':
+        widget.onPageAnim?.call();
+        break;
+      case 'toggle_replace':
+        widget.onToggleReplaceRule?.call();
+        break;
+      case 're_segment':
+        widget.onReSegment?.call();
+        break;
+      case 'update_toc':
+        widget.onUpdateToc?.call();
+        break;
+      case 'effective_replaces':
+        widget.onEffectiveReplaces?.call();
+        break;
+      case 'open_in_browser':
+        widget.onOpenInBrowser?.call();
+        break;
+      case 'chinese_convert':
+        widget.onChineseConvert?.call();
+        break;
+      case 'copy_url':
+        widget.onCopyUrl?.call();
+        break;
+    }
   }
 }
 

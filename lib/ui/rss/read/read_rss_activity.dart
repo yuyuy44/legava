@@ -7,6 +7,8 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
+import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/ui/rss/read/visible_web_view.dart';
 import 'package:legado_flutter/ui/rss/read/read_rss_view_model.dart';
 import 'package:legado_flutter/ui/rss/favorites/rss_favorites_dialog.dart';
@@ -294,7 +296,26 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         // 对应原项目 shouldOverrideUrlLoading 规则
         final rule = source?.shouldOverrideUrlLoading;
         if (rule != null && rule.isNotEmpty) {
-          // TODO: [shouldOverrideUrlLoading] 需实现 JS 规则判断
+          try {
+            final analyzeRule = AnalyzeRule(source: source);
+            final result = analyzeRule.evalJS(
+              rule,
+              result: navigationAction.request.url.toString(),
+            );
+            if (result == 'true') {
+              return NavigationActionPolicy.ALLOW;
+            } else if (result is String && result.startsWith('http')) {
+              // 重定向到新URL，使用系统浏览器打开
+              final uri = Uri.tryParse(result);
+              if (uri != null) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+              return NavigationActionPolicy.CANCEL;
+            }
+            return NavigationActionPolicy.CANCEL;
+          } catch (e) {
+            AppLog().put('shouldOverrideUrlLoading error: $e');
+          }
         }
         // 默认允许导航
         return NavigationActionPolicy.ALLOW;

@@ -2,20 +2,21 @@
 library;
 
 import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/theme_config.dart'
     as theme_config_helper;
-import 'package:legado_flutter/constants/event_bus.dart';
-import 'package:legado_flutter/models/book_cover.dart';
-import 'package:file_selector/file_selector.dart';
+import 'package:legado_flutter/utils/md5_utils.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
-import 'package:legado_flutter/utils/md5_utils.dart';
-import 'theme_list_dialog.dart';
+
 import 'cover_config_fragment.dart';
+import 'theme_list_dialog.dart';
 
 /// 主题设置 Fragment
 class ThemeConfigFragment extends ConsumerStatefulWidget {
@@ -477,13 +478,11 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
   /// 选择背景图片操作（对应原项目 ThemeConfigFragment.selectBgAction Line 238-274）
   void _selectBgAction(bool isNight) {
     final bgKey = isNight ? 'bgImageN' : 'bgImage';
-    final currentBgPath =
-        isNight ? AppConfig.instance.bgImageN : AppConfig.instance.bgImage;
+    final currentBgPath = isNight
+        ? AppConfig.instance.bgImageN
+        : AppConfig.instance.bgImage;
 
-    final actions = [
-      '背景图片模糊',
-      '选择图片',
-    ];
+    final actions = ['背景图片模糊', '选择图片'];
     if (currentBgPath != null && currentBgPath.isNotEmpty) {
       actions.add('删除');
     }
@@ -648,9 +647,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
         title: const Text('主题名称'),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(
-            hintText: 'name',
-          ),
+          decoration: const InputDecoration(hintText: 'name'),
         ),
         actions: [
           TextButton(

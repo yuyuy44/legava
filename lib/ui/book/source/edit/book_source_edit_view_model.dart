@@ -1,75 +1,432 @@
+/// 书源编辑 ViewModel - 对应原 Android 项目的 BookSourceEditViewModel.kt
+library;
+
+import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
-import 'package:legado_flutter/data/entities/rule/toc_rule.dart' as toc_rule;
+import 'package:legado_flutter/data/entities/rule/toc_rule.dart';
+import 'package:legado_flutter/helpers/crash_handler.dart';
+import 'package:legado_flutter/helpers/rule_complete.dart';
+
+/// 编辑字段定义
+class EditFieldDef {
+  final String key;
+  final String label;
+  final String hint;
+  final int maxLines;
+
+  const EditFieldDef({
+    required this.key,
+    required this.label,
+    this.hint = '',
+    this.maxLines = 1,
+  });
+}
+
+/// 基础 Tab 字段定义（对应原项目 sourceEntities）
+const List<EditFieldDef> sourceFieldDefs = [
+  EditFieldDef(key: 'bookSourceUrl', label: '书源URL', hint: '必填'),
+  EditFieldDef(key: 'bookSourceName', label: '书源名称', hint: '必填'),
+  EditFieldDef(key: 'bookSourceGroup', label: '书源分组'),
+  EditFieldDef(key: 'bookSourceComment', label: '备注'),
+  EditFieldDef(key: 'loginUrl', label: '登录地址'),
+  EditFieldDef(key: 'loginUi', label: '登录UI'),
+  EditFieldDef(key: 'loginCheckJs', label: '登录检测JS'),
+  EditFieldDef(key: 'coverDecodeJs', label: '封面解密JS'),
+  EditFieldDef(key: 'bookUrlPattern', label: '书籍URL正则'),
+  EditFieldDef(key: 'header', label: '请求头'),
+  EditFieldDef(key: 'variableComment', label: '变量说明'),
+  EditFieldDef(key: 'concurrentRate', label: '并发率'),
+  EditFieldDef(key: 'jsLib', label: 'JS库', maxLines: 3),
+];
+
+/// 搜索 Tab 字段定义（对应原项目 searchEntities）
+const List<EditFieldDef> searchFieldDefs = [
+  EditFieldDef(key: 'searchUrl', label: '搜索URL', maxLines: 3),
+  EditFieldDef(key: 'checkKeyWord', label: '校验关键字'),
+  EditFieldDef(key: 'bookList', label: '书籍列表规则', maxLines: 2),
+  EditFieldDef(key: 'name', label: '书名规则'),
+  EditFieldDef(key: 'author', label: '作者规则'),
+  EditFieldDef(key: 'kind', label: '分类规则'),
+  EditFieldDef(key: 'wordCount', label: '字数规则'),
+  EditFieldDef(key: 'lastChapter', label: '最新章节规则'),
+  EditFieldDef(key: 'intro', label: '简介规则', maxLines: 2),
+  EditFieldDef(key: 'coverUrl', label: '封面URL规则'),
+  EditFieldDef(key: 'bookUrl', label: '书籍URL规则'),
+];
+
+/// 发现 Tab 字段定义（对应原项目 exploreEntities）
+const List<EditFieldDef> exploreFieldDefs = [
+  EditFieldDef(key: 'exploreUrl', label: '发现URL', maxLines: 3),
+  EditFieldDef(key: 'bookList', label: '书籍列表规则', maxLines: 2),
+  EditFieldDef(key: 'name', label: '书名规则'),
+  EditFieldDef(key: 'author', label: '作者规则'),
+  EditFieldDef(key: 'kind', label: '分类规则'),
+  EditFieldDef(key: 'wordCount', label: '字数规则'),
+  EditFieldDef(key: 'lastChapter', label: '最新章节规则'),
+  EditFieldDef(key: 'intro', label: '简介规则', maxLines: 2),
+  EditFieldDef(key: 'coverUrl', label: '封面URL规则'),
+  EditFieldDef(key: 'bookUrl', label: '书籍URL规则'),
+];
+
+/// 详情 Tab 字段定义（对应原项目 infoEntities）
+const List<EditFieldDef> infoFieldDefs = [
+  EditFieldDef(key: 'init', label: '预处理JS', maxLines: 2),
+  EditFieldDef(key: 'name', label: '书名规则'),
+  EditFieldDef(key: 'author', label: '作者规则'),
+  EditFieldDef(key: 'kind', label: '分类规则'),
+  EditFieldDef(key: 'wordCount', label: '字数规则'),
+  EditFieldDef(key: 'lastChapter', label: '最新章节规则'),
+  EditFieldDef(key: 'intro', label: '简介规则', maxLines: 2),
+  EditFieldDef(key: 'coverUrl', label: '封面URL规则'),
+  EditFieldDef(key: 'tocUrl', label: '目录URL规则'),
+  EditFieldDef(key: 'canReName', label: '可重命名'),
+  EditFieldDef(key: 'downloadUrls', label: '下载URL规则'),
+];
+
+/// 目录 Tab 字段定义（对应原项目 tocEntities）
+const List<EditFieldDef> tocFieldDefs = [
+  EditFieldDef(key: 'preUpdateJs', label: '预处理JS', maxLines: 2),
+  EditFieldDef(key: 'chapterList', label: '章节列表规则', maxLines: 2),
+  EditFieldDef(key: 'chapterName', label: '章节名规则'),
+  EditFieldDef(key: 'chapterUrl', label: '章节URL规则'),
+  EditFieldDef(key: 'formatJs', label: '格式化JS', maxLines: 2),
+  EditFieldDef(key: 'isVolume', label: '是否分卷'),
+  EditFieldDef(key: 'updateTime', label: '更新时间规则'),
+  EditFieldDef(key: 'isVip', label: '是否VIP'),
+  EditFieldDef(key: 'isPay', label: '是否付费'),
+  EditFieldDef(key: 'nextTocUrl', label: '下一页URL规则'),
+];
+
+/// 正文 Tab 字段定义（对应原项目 contentEntities）
+const List<EditFieldDef> contentFieldDefs = [
+  EditFieldDef(key: 'content', label: '正文内容规则', maxLines: 3),
+  EditFieldDef(key: 'title', label: '标题规则'),
+  EditFieldDef(key: 'nextContentUrl', label: '下一页URL规则'),
+  EditFieldDef(key: 'webJs', label: 'WebView JS', maxLines: 2),
+  EditFieldDef(key: 'sourceRegex', label: '源正则'),
+  EditFieldDef(key: 'replaceRegex', label: '替换规则', maxLines: 3),
+  EditFieldDef(key: 'imageStyle', label: '图片样式'),
+  EditFieldDef(key: 'imageDecode', label: '图片解密'),
+  EditFieldDef(key: 'payAction', label: '付费动作', maxLines: 2),
+];
 
 /// 书源编辑状态
 class BookSourceEditState {
-  final String bookSourceName;
-  final String bookSourceUrl;
-  final String? bookSourceGroup;
+  /// 原始书源（用于退出时比较是否有变更）
+  final BookSource? originalSource;
+
+  /// 顶部控件状态
   final bool enabled;
   final bool enabledExplore;
+  final bool enabledCookieJar;
+  final int bookSourceType; // 0=默认, 1=音频, 2=图片, 3=文件
+  final bool autoComplete;
 
-  // 搜索规则
-  final String searchUrl;
-  final String ruleBookList;
-  final String ruleBookName;
-  final String ruleBookAuthor;
-
-  // 发现规则
-  final String exploreUrl;
-
-  // 正文规则
-  final String tocUrl;
-  final String ruleTocList;
-  final String ruleBookContent;
+  /// 各 Tab 字段值（key=字段名, value=字段值）
+  final Map<String, String?> sourceFields;
+  final Map<String, String?> searchFields;
+  final Map<String, String?> exploreFields;
+  final Map<String, String?> infoFields;
+  final Map<String, String?> tocFields;
+  final Map<String, String?> contentFields;
 
   const BookSourceEditState({
-    this.bookSourceName = '',
-    this.bookSourceUrl = '',
-    this.bookSourceGroup,
+    this.originalSource,
     this.enabled = true,
-    this.enabledExplore = false,
-    this.searchUrl = '',
-    this.ruleBookList = '',
-    this.ruleBookName = '',
-    this.ruleBookAuthor = '',
-    this.exploreUrl = '',
-    this.tocUrl = '',
-    this.ruleTocList = '',
-    this.ruleBookContent = '',
+    this.enabledExplore = true,
+    this.enabledCookieJar = false,
+    this.bookSourceType = 0,
+    this.autoComplete = false,
+    this.sourceFields = const {},
+    this.searchFields = const {},
+    this.exploreFields = const {},
+    this.infoFields = const {},
+    this.tocFields = const {},
+    this.contentFields = const {},
   });
 
+  /// 是否有变更（对应原项目 finish() 中的比较逻辑）
+  bool get hasChanges {
+    final current = buildSource();
+    return !current.equal(originalSource ?? BookSource());
+  }
+
+  /// 从字段映射构建 BookSource（对应原项目 getSource()）
+  BookSource buildSource() {
+    final source = BookSource();
+    source.enabled = enabled;
+    source.enabledExplore = enabledExplore;
+    source.enabledCookieJar = enabledCookieJar;
+    source.bookSourceType = bookSourceType;
+
+    final searchRule = SearchRule();
+    final exploreRule = ExploreRule();
+    final bookInfoRule = BookInfoRule();
+    final contentRule = ContentRule();
+
+    // 基础字段
+    for (final entry in sourceFields.entries) {
+      final value = _blankToNull(entry.value);
+      switch (entry.key) {
+        case 'bookSourceUrl':
+          source.bookSourceUrl = value ?? '';
+        case 'bookSourceName':
+          source.bookSourceName = value ?? '';
+        case 'bookSourceGroup':
+          source.bookSourceGroup = value;
+        case 'bookSourceComment':
+          source.bookSourceComment = value;
+        case 'loginUrl':
+          source.loginUrl = value;
+        case 'loginUi':
+          source.loginUi = value;
+        case 'loginCheckJs':
+          source.loginCheckJs = value;
+        case 'coverDecodeJs':
+          source.coverDecodeJs = value;
+        case 'bookUrlPattern':
+          source.bookUrlPattern = value;
+        case 'header':
+          source.header = value;
+        case 'variableComment':
+          source.variableComment = value;
+        case 'concurrentRate':
+          source.concurrentRate = value;
+        case 'jsLib':
+          source.jsLib = value;
+      }
+    }
+
+    // 搜索规则字段
+    for (final entry in searchFields.entries) {
+      final value = _blankToNull(entry.value);
+      switch (entry.key) {
+        case 'searchUrl':
+          source.searchUrl = value;
+        case 'checkKeyWord':
+          searchRule.checkKeyWord = value;
+        case 'bookList':
+          searchRule.bookList = value;
+        case 'name':
+          searchRule.name = _ruleComplete(value, searchRule.bookList);
+        case 'author':
+          searchRule.author = _ruleComplete(value, searchRule.bookList);
+        case 'kind':
+          searchRule.kind = _ruleComplete(value, searchRule.bookList);
+        case 'wordCount':
+          searchRule.wordCount = _ruleComplete(value, searchRule.bookList);
+        case 'lastChapter':
+          searchRule.latestChapter =
+              _ruleComplete(value, searchRule.bookList);
+        case 'intro':
+          searchRule.intro = _ruleComplete(value, searchRule.bookList);
+        case 'coverUrl':
+          searchRule.coverUrl =
+              _ruleComplete(value, searchRule.bookList, 3);
+        case 'bookUrl':
+          searchRule.bookUrl =
+              _ruleComplete(value, searchRule.bookList, 2);
+      }
+    }
+
+    // 发现规则字段
+    for (final entry in exploreFields.entries) {
+      final value = _blankToNull(entry.value);
+      switch (entry.key) {
+        case 'exploreUrl':
+          source.exploreUrl = value;
+        case 'bookList':
+          exploreRule.bookList = value;
+        case 'name':
+          exploreRule.name = _ruleComplete(value, exploreRule.bookList);
+        case 'author':
+          exploreRule.author = _ruleComplete(value, exploreRule.bookList);
+        case 'kind':
+          exploreRule.kind = _ruleComplete(value, exploreRule.bookList);
+        case 'wordCount':
+          exploreRule.wordCount = _ruleComplete(value, exploreRule.bookList);
+        case 'lastChapter':
+          exploreRule.latestChapter =
+              _ruleComplete(value, exploreRule.bookList);
+        case 'intro':
+          exploreRule.intro = _ruleComplete(value, exploreRule.bookList);
+        case 'coverUrl':
+          exploreRule.coverUrl =
+              _ruleComplete(value, exploreRule.bookList, 3);
+        case 'bookUrl':
+          exploreRule.bookUrl =
+              _ruleComplete(value, exploreRule.bookList, 2);
+      }
+    }
+
+    // 详情规则字段
+    for (final entry in infoFields.entries) {
+      final value = _blankToNull(entry.value);
+      switch (entry.key) {
+        case 'init':
+          bookInfoRule.init = value;
+        case 'name':
+          bookInfoRule.name = _ruleComplete(value, bookInfoRule.init);
+        case 'author':
+          bookInfoRule.author = _ruleComplete(value, bookInfoRule.init);
+        case 'kind':
+          bookInfoRule.kind = _ruleComplete(value, bookInfoRule.init);
+        case 'wordCount':
+          bookInfoRule.wordCount = _ruleComplete(value, bookInfoRule.init);
+        case 'lastChapter':
+          bookInfoRule.lastChapter =
+              _ruleComplete(value, bookInfoRule.init);
+        case 'intro':
+          bookInfoRule.intro = _ruleComplete(value, bookInfoRule.init);
+        case 'coverUrl':
+          bookInfoRule.coverUrl =
+              _ruleComplete(value, bookInfoRule.init, 3);
+        case 'tocUrl':
+          bookInfoRule.tocUrl =
+              _ruleComplete(value, bookInfoRule.init, 2);
+        case 'canReName':
+          bookInfoRule.canReName = value;
+        case 'downloadUrls':
+          bookInfoRule.downloadUrls =
+              _ruleComplete(value, bookInfoRule.init);
+      }
+    }
+
+    // 目录规则字段（TocRule 使用 final 字段，需通过构造函数创建）
+    String? tocPreUpdateJs;
+    String? tocChapterList;
+    String? tocChapterName;
+    String? tocChapterUrl;
+    String? tocFormatJs;
+    String? tocIsVolume;
+    String? tocUpdateTime;
+    String? tocIsVip;
+    String? tocIsPay;
+    String? tocNextTocUrl;
+    for (final entry in tocFields.entries) {
+      final value = _blankToNull(entry.value);
+      switch (entry.key) {
+        case 'preUpdateJs':
+          tocPreUpdateJs = value;
+        case 'chapterList':
+          tocChapterList = value;
+        case 'chapterName':
+          tocChapterName = _ruleComplete(value, tocChapterList);
+        case 'chapterUrl':
+          tocChapterUrl = _ruleComplete(value, tocChapterList, 2);
+        case 'formatJs':
+          tocFormatJs = value;
+        case 'isVolume':
+          tocIsVolume = value;
+        case 'updateTime':
+          tocUpdateTime = value;
+        case 'isVip':
+          tocIsVip = value;
+        case 'isPay':
+          tocIsPay = value;
+        case 'nextTocUrl':
+          tocNextTocUrl = _ruleComplete(value, tocChapterList, 2);
+      }
+    }
+    final tocRule = TocRule(
+      preUpdateJs: tocPreUpdateJs,
+      chapterList: tocChapterList,
+      chapterName: tocChapterName,
+      chapterUrl: tocChapterUrl,
+      formatJs: tocFormatJs,
+      isVolume: tocIsVolume,
+      updateTime: tocUpdateTime,
+      isVip: tocIsVip,
+      isPay: tocIsPay,
+      nextTocUrl: tocNextTocUrl,
+    );
+
+    // 正文规则字段
+    for (final entry in contentFields.entries) {
+      final value = _blankToNull(entry.value);
+      switch (entry.key) {
+        case 'content':
+          contentRule.content = _ruleCompleteType(value);
+        case 'title':
+          contentRule.title = _ruleCompleteType(value);
+        case 'nextContentUrl':
+          contentRule.nextContentUrl = _ruleCompleteType(value, type: 2);
+        case 'webJs':
+          contentRule.webJs = value;
+        case 'sourceRegex':
+          contentRule.sourceRegex = value;
+        case 'replaceRegex':
+          contentRule.replaceRegex = value;
+        case 'imageStyle':
+          contentRule.imageStyle = value;
+        case 'imageDecode':
+          contentRule.imageDecode = value;
+        case 'payAction':
+          contentRule.payAction = value;
+      }
+    }
+
+    source.ruleSearch = searchRule;
+    source.ruleExplore = exploreRule;
+    source.ruleBookInfo = bookInfoRule;
+    source.ruleToc = tocRule;
+    source.ruleContent = contentRule;
+
+    return source;
+  }
+
+  /// 规则自动补全（对应原项目 viewModel.ruleComplete()）
+  String? _ruleComplete(String? rule, [String? preRule, int type = 1]) {
+    if (autoComplete) {
+      return RuleComplete.autoComplete(rule, preRule: preRule, type: type);
+    }
+    return rule;
+  }
+
+  /// 规则自动补全 - 仅指定类型（用于正文规则等无 preRule 的场景）
+  String? _ruleCompleteType(String? rule, {int type = 1}) {
+    if (autoComplete) {
+      return RuleComplete.autoComplete(rule, type: type);
+    }
+    return rule;
+  }
+
+  /// 空字符串转 null
+  static String? _blankToNull(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    return value;
+  }
+
   BookSourceEditState copyWith({
-    String? bookSourceName,
-    String? bookSourceUrl,
-    String? bookSourceGroup,
+    BookSource? originalSource,
     bool? enabled,
     bool? enabledExplore,
-    String? searchUrl,
-    String? ruleBookList,
-    String? ruleBookName,
-    String? ruleBookAuthor,
-    String? exploreUrl,
-    String? tocUrl,
-    String? ruleTocList,
-    String? ruleBookContent,
+    bool? enabledCookieJar,
+    int? bookSourceType,
+    bool? autoComplete,
+    Map<String, String?>? sourceFields,
+    Map<String, String?>? searchFields,
+    Map<String, String?>? exploreFields,
+    Map<String, String?>? infoFields,
+    Map<String, String?>? tocFields,
+    Map<String, String?>? contentFields,
   }) {
     return BookSourceEditState(
-      bookSourceName: bookSourceName ?? this.bookSourceName,
-      bookSourceUrl: bookSourceUrl ?? this.bookSourceUrl,
-      bookSourceGroup: bookSourceGroup ?? this.bookSourceGroup,
+      originalSource: originalSource ?? this.originalSource,
       enabled: enabled ?? this.enabled,
       enabledExplore: enabledExplore ?? this.enabledExplore,
-      searchUrl: searchUrl ?? this.searchUrl,
-      ruleBookList: ruleBookList ?? this.ruleBookList,
-      ruleBookName: ruleBookName ?? this.ruleBookName,
-      ruleBookAuthor: ruleBookAuthor ?? this.ruleBookAuthor,
-      exploreUrl: exploreUrl ?? this.exploreUrl,
-      tocUrl: tocUrl ?? this.tocUrl,
-      ruleTocList: ruleTocList ?? this.ruleTocList,
-      ruleBookContent: ruleBookContent ?? this.ruleBookContent,
+      enabledCookieJar: enabledCookieJar ?? this.enabledCookieJar,
+      bookSourceType: bookSourceType ?? this.bookSourceType,
+      autoComplete: autoComplete ?? this.autoComplete,
+      sourceFields: sourceFields ?? this.sourceFields,
+      searchFields: searchFields ?? this.searchFields,
+      exploreFields: exploreFields ?? this.exploreFields,
+      infoFields: infoFields ?? this.infoFields,
+      tocFields: tocFields ?? this.tocFields,
+      contentFields: contentFields ?? this.contentFields,
     );
   }
 }
@@ -78,201 +435,327 @@ class BookSourceEditState {
 class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
   BookSourceEditViewModel() : super(const BookSourceEditState());
 
-  /// 更新书源名称
-  void updateBookSourceName(String name) {
-    state = state.copyWith(bookSourceName: name);
+  /// 初始化数据（对应原项目 initData）
+  Future<void> initData(String? sourceUrl) async {
+    if (sourceUrl == null || sourceUrl.isEmpty) {
+      // 新建书源
+      final newSource = BookSource();
+      state = BookSourceEditState(
+        originalSource: _deepCopy(newSource),
+        enabled: newSource.enabled,
+        enabledExplore: newSource.enabledExplore,
+        enabledCookieJar: newSource.enabledCookieJar,
+        bookSourceType: newSource.bookSourceType,
+        sourceFields: _populateSourceFields(newSource),
+        searchFields: _populateSearchFields(newSource),
+        exploreFields: _populateExploreFields(newSource),
+        infoFields: _populateInfoFields(newSource),
+        tocFields: _populateTocFields(newSource),
+        contentFields: _populateContentFields(newSource),
+      );
+      return;
+    }
+
+    try {
+      final source = await appDb.bookSourceDao.getBookSource(sourceUrl);
+      if (source != null) {
+        _loadSource(source);
+      }
+    } catch (e) {
+      CrashHandler().talker.warning('加载书源失败: $e');
+    }
   }
 
-  /// 更新书源 URL
-  void updateBookSourceUrl(String url) {
-    state = state.copyWith(bookSourceUrl: url);
+  /// 从 BookSource 填充字段映射（对应原项目 upSourceView）
+  void _loadSource(BookSource source) {
+    state = BookSourceEditState(
+      originalSource: _deepCopy(source),
+      enabled: source.enabled,
+      enabledExplore: source.enabledExplore,
+      enabledCookieJar: source.enabledCookieJar,
+      bookSourceType: source.bookSourceType,
+      sourceFields: _populateSourceFields(source),
+      searchFields: _populateSearchFields(source),
+      exploreFields: _populateExploreFields(source),
+      infoFields: _populateInfoFields(source),
+      tocFields: _populateTocFields(source),
+      contentFields: _populateContentFields(source),
+    );
   }
 
-  /// 更新分组
-  void updateBookSourceGroup(String? group) {
-    state = state.copyWith(bookSourceGroup: group);
+  /// 深拷贝 BookSource（用于原始书源比较）
+  BookSource _deepCopy(BookSource source) {
+    return BookSource.fromJson(source.toJson());
+  }
+
+  /// 填充基础字段
+  Map<String, String?> _populateSourceFields(BookSource bs) {
+    return {
+      'bookSourceUrl': bs.bookSourceUrl,
+      'bookSourceName': bs.bookSourceName,
+      'bookSourceGroup': bs.bookSourceGroup,
+      'bookSourceComment': bs.bookSourceComment,
+      'loginUrl': bs.loginUrl,
+      'loginUi': bs.loginUi,
+      'loginCheckJs': bs.loginCheckJs,
+      'coverDecodeJs': bs.coverDecodeJs,
+      'bookUrlPattern': bs.bookUrlPattern,
+      'header': bs.header,
+      'variableComment': bs.variableComment,
+      'concurrentRate': bs.concurrentRate,
+      'jsLib': bs.jsLib,
+    };
+  }
+
+  /// 填充搜索规则字段
+  Map<String, String?> _populateSearchFields(BookSource bs) {
+    final sr = bs.getSearchRule();
+    return {
+      'searchUrl': bs.searchUrl,
+      'checkKeyWord': sr.checkKeyWord,
+      'bookList': sr.bookList,
+      'name': sr.name,
+      'author': sr.author,
+      'kind': sr.kind,
+      'wordCount': sr.wordCount,
+      'lastChapter': sr.latestChapter,
+      'intro': sr.intro,
+      'coverUrl': sr.coverUrl,
+      'bookUrl': sr.bookUrl,
+    };
+  }
+
+  /// 填充发现规则字段
+  Map<String, String?> _populateExploreFields(BookSource bs) {
+    final er = bs.getExploreRule();
+    return {
+      'exploreUrl': bs.exploreUrl,
+      'bookList': er.bookList,
+      'name': er.name,
+      'author': er.author,
+      'kind': er.kind,
+      'wordCount': er.wordCount,
+      'lastChapter': er.latestChapter,
+      'intro': er.intro,
+      'coverUrl': er.coverUrl,
+      'bookUrl': er.bookUrl,
+    };
+  }
+
+  /// 填充详情规则字段
+  Map<String, String?> _populateInfoFields(BookSource bs) {
+    final ir = bs.getBookInfoRule();
+    return {
+      'init': ir.init,
+      'name': ir.name,
+      'author': ir.author,
+      'kind': ir.kind,
+      'wordCount': ir.wordCount,
+      'lastChapter': ir.lastChapter,
+      'intro': ir.intro,
+      'coverUrl': ir.coverUrl,
+      'tocUrl': ir.tocUrl,
+      'canReName': ir.canReName,
+      'downloadUrls': ir.downloadUrls,
+    };
+  }
+
+  /// 填充目录规则字段
+  Map<String, String?> _populateTocFields(BookSource bs) {
+    final tr = bs.getTocRule();
+    return {
+      'preUpdateJs': tr.preUpdateJs,
+      'chapterList': tr.chapterList,
+      'chapterName': tr.chapterName,
+      'chapterUrl': tr.chapterUrl,
+      'formatJs': tr.formatJs,
+      'isVolume': tr.isVolume,
+      'updateTime': tr.updateTime,
+      'isVip': tr.isVip,
+      'isPay': tr.isPay,
+      'nextTocUrl': tr.nextTocUrl,
+    };
+  }
+
+  /// 填充正文规则字段
+  Map<String, String?> _populateContentFields(BookSource bs) {
+    final cr = bs.getContentRule();
+    return {
+      'content': cr.content,
+      'title': cr.title,
+      'nextContentUrl': cr.nextContentUrl,
+      'webJs': cr.webJs,
+      'sourceRegex': cr.sourceRegex,
+      'replaceRegex': cr.replaceRegex,
+      'imageStyle': cr.imageStyle,
+      'imageDecode': cr.imageDecode,
+      'payAction': cr.payAction,
+    };
+  }
+
+  // ==================== 字段更新方法 ====================
+
+  /// 更新基础字段
+  void updateSourceField(String key, String? value) {
+    final newFields = Map<String, String?>.from(state.sourceFields);
+    newFields[key] = value;
+    state = state.copyWith(sourceFields: newFields);
+  }
+
+  /// 更新搜索规则字段
+  void updateSearchField(String key, String? value) {
+    final newFields = Map<String, String?>.from(state.searchFields);
+    newFields[key] = value;
+    state = state.copyWith(searchFields: newFields);
+  }
+
+  /// 更新发现规则字段
+  void updateExploreField(String key, String? value) {
+    final newFields = Map<String, String?>.from(state.exploreFields);
+    newFields[key] = value;
+    state = state.copyWith(exploreFields: newFields);
+  }
+
+  /// 更新详情规则字段
+  void updateInfoField(String key, String? value) {
+    final newFields = Map<String, String?>.from(state.infoFields);
+    newFields[key] = value;
+    state = state.copyWith(infoFields: newFields);
+  }
+
+  /// 更新目录规则字段
+  void updateTocField(String key, String? value) {
+    final newFields = Map<String, String?>.from(state.tocFields);
+    newFields[key] = value;
+    state = state.copyWith(tocFields: newFields);
+  }
+
+  /// 更新正文规则字段
+  void updateContentField(String key, String? value) {
+    final newFields = Map<String, String?>.from(state.contentFields);
+    newFields[key] = value;
+    state = state.copyWith(contentFields: newFields);
   }
 
   /// 切换启用状态
-  void toggleEnabled(bool enabled) {
-    state = state.copyWith(enabled: enabled);
+  void toggleEnabled(bool value) {
+    state = state.copyWith(enabled: value);
   }
 
-  /// 切换探索启用状态
-  void toggleEnabledExplore(bool enabled) {
-    state = state.copyWith(enabledExplore: enabled);
+  /// 切换发现启用状态
+  void toggleEnabledExplore(bool value) {
+    state = state.copyWith(enabledExplore: value);
   }
 
-  /// 更新搜索 URL
-  void updateSearchUrl(String url) {
-    state = state.copyWith(searchUrl: url);
+  /// 切换 Cookie 自动保存
+  void toggleEnabledCookieJar(bool value) {
+    state = state.copyWith(enabledCookieJar: value);
   }
 
-  /// 更新书籍列表规则
-  void updateRuleBookList(String rule) {
-    state = state.copyWith(ruleBookList: rule);
+  /// 更新书源类型
+  void updateBookSourceType(int type) {
+    state = state.copyWith(bookSourceType: type);
   }
 
-  /// 更新书名规则
-  void updateRuleBookName(String rule) {
-    state = state.copyWith(ruleBookName: rule);
+  /// 切换自动补全
+  void toggleAutoComplete() {
+    state = state.copyWith(autoComplete: !state.autoComplete);
   }
 
-  /// 更新作者规则
-  void updateRuleBookAuthor(String rule) {
-    state = state.copyWith(ruleBookAuthor: rule);
-  }
+  // ==================== 业务方法 ====================
 
-  /// 更新探索 URL
-  void updateExploreUrl(String url) {
-    state = state.copyWith(exploreUrl: url);
-  }
-
-  /// 更新目录 URL
-  void updateTocUrl(String url) {
-    state = state.copyWith(tocUrl: url);
-  }
-
-  /// 更新目录列表规则
-  void updateRuleTocList(String rule) {
-    state = state.copyWith(ruleTocList: rule);
-  }
-
-  /// 更新正文内容规则
-  void updateRuleBookContent(String rule) {
-    state = state.copyWith(ruleBookContent: rule);
-  }
-
-  /// 保存书源（对应原项目 BookSourceEditViewModel.save）
-  Future<bool> saveSource() async {
-    // 1. 验证必填字段
-    if (state.bookSourceName.isEmpty) {
-      print('错误: 书源名称不能为空');
-      return false;
-    }
-    if (state.bookSourceUrl.isEmpty) {
-      print('错误: 书源 URL 不能为空');
-      return false;
-    }
-
+  /// 保存书源（对应原项目 save）
+  Future<BookSource?> save() async {
     try {
-      // 2. 构建 BookSource 实体
-      final bookSource = BookSource(
-        bookSourceName: state.bookSourceName,
-        bookSourceUrl: state.bookSourceUrl,
-        bookSourceGroup: state.bookSourceGroup,
-        enabled: state.enabled,
-        enabledExplore: state.enabledExplore,
-        searchUrl: state.searchUrl.isEmpty ? null : state.searchUrl,
-        ruleSearch: _buildSearchRule(),
-        ruleExplore: _buildExploreRule(),
-        ruleBookInfo: _buildBookInfoRule(),
-        ruleToc: _buildTocRule(),
-        ruleContent: _buildContentRule(),
-      );
+      final source = state.buildSource();
 
-      // 3. 保存到数据库
-      await appDb.bookSourceDao.insertBookSource(bookSource: bookSource);
+      // 验证必填字段
+      if (source.bookSourceUrl.isEmpty || source.bookSourceName.isEmpty) {
+        return null;
+      }
 
-      print('书源保存成功: ${bookSource.bookSourceName}');
-      return true;
-    } catch (e) {
-      print('保存书源失败: $e');
-      return false;
-    }
-  }
+      // 更新时间戳
+      final oldSource = state.originalSource ?? BookSource();
+      if (!source.equal(oldSource)) {
+        source.lastUpdateTime = DateTime.now().millisecondsSinceEpoch;
+      }
 
-  /// 构建搜索规则（公开方法，供 Activity 调用）
-  SearchRule buildSearchRule() {
-    return _buildSearchRule();
-  }
-
-  /// 构建探索规则（公开方法，供 Activity 调用）
-  ExploreRule buildExploreRule() {
-    return _buildExploreRule();
-  }
-
-  /// 构建书籍信息规则（公开方法，供 Activity 调用）
-  BookInfoRule buildBookInfoRule() {
-    return _buildBookInfoRule();
-  }
-
-  /// 构建目录规则（公开方法，供 Activity 调用）
-  toc_rule.TocRule buildTocRule() {
-    return _buildTocRule();
-  }
-
-  /// 构建正文规则（公开方法，供 Activity 调用）
-  ContentRule buildContentRule() {
-    return _buildContentRule();
-  }
-
-  /// 构建搜索规则（内部方法）
-  SearchRule _buildSearchRule() {
-    return SearchRule(
-      checkKeyWord: null,
-      bookList: state.ruleBookList.isEmpty ? null : state.ruleBookList,
-      name: state.ruleBookName.isEmpty ? null : state.ruleBookName,
-      author: state.ruleBookAuthor.isEmpty ? null : state.ruleBookAuthor,
-    );
-  }
-
-  /// 构建发现规则
-  ExploreRule _buildExploreRule() {
-    return ExploreRule();
-  }
-
-  /// 构建书籍信息规则（内部方法）
-  BookInfoRule _buildBookInfoRule() {
-    return BookInfoRule();
-  }
-
-  /// 构建目录规则（内部方法）
-  toc_rule.TocRule _buildTocRule() {
-    return toc_rule.TocRule(
-      chapterList: state.ruleTocList.isEmpty ? null : state.ruleTocList,
-    );
-  }
-
-  /// 构建正文规则（内部方法）
-  ContentRule _buildContentRule() {
-    return ContentRule(
-      content: state.ruleBookContent.isEmpty ? null : state.ruleBookContent,
-    );
-  }
-
-  /// 加载现有书源（对应原项目 initData）
-  Future<void> loadSource(String bookSourceUrl) async {
-    try {
-      // 从数据库加载书源数据
-      final source = await appDb.bookSourceDao.getBookSource(bookSourceUrl);
-
-      if (source != null) {
-        state = state.copyWith(
-          bookSourceName: source.bookSourceName,
-          bookSourceUrl: source.bookSourceUrl,
-          bookSourceGroup: source.bookSourceGroup,
-          enabled: source.enabled,
-          enabledExplore: source.enabledExplore,
-          searchUrl: source.searchUrl ?? '',
-          ruleBookList: source.ruleSearch?.bookList ?? '',
-          ruleBookName: source.ruleSearch?.name ?? '',
-          ruleBookAuthor: source.ruleSearch?.author ?? '',
-          exploreUrl: '', // ExploreRule 没有 URL 字段
-          tocUrl: '', // TocRule 没有 URL 字段
-          ruleTocList: source.ruleToc?.chapterList ?? '',
-          ruleBookContent: source.ruleContent?.content ?? '',
+      // 如果 URL 变更，删除旧书源
+      if (oldSource.bookSourceUrl.isNotEmpty &&
+          oldSource.bookSourceUrl != source.bookSourceUrl) {
+        await appDb.bookSourceDao.deleteByUrl(
+          key: oldSource.bookSourceUrl,
         );
+      }
 
-        print('加载书源成功: ${source.bookSourceName}');
+      await appDb.bookSourceDao.insertBookSource(bookSource: source);
+
+      // 更新原始书源为当前保存的书源（深拷贝）
+      state = state.copyWith(originalSource: BookSource.fromJson(source.toJson()));
+
+      return source;
+    } catch (e) {
+      CrashHandler().talker.error('保存书源失败: $e');
+      return null;
+    }
+  }
+
+  /// 从剪贴板粘贴书源（对应原项目 pasteSource）
+  Future<BookSource?> pasteSource() async {
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      final text = data?.text;
+      if (text == null || text.trim().isEmpty) {
+        return null;
+      }
+
+      final source = _importSource(text);
+      if (source != null) {
+        _loadSource(source);
+        return source;
+      }
+      return null;
+    } catch (e) {
+      CrashHandler().talker.warning('粘贴书源失败: $e');
+      return null;
+    }
+  }
+
+  /// 导入书源（对应原项目 importSource）
+  BookSource? _importSource(String text) {
+    final trimmed = text.trim();
+    try {
+      if (trimmed.startsWith('{')) {
+        // JSON 对象
+        final json = jsonDecode(trimmed) as Map<String, dynamic>;
+        return BookSource.fromJson(json);
+      } else if (trimmed.startsWith('[')) {
+        // JSON 数组，取第一个
+        final list = jsonDecode(trimmed) as List<dynamic>;
+        if (list.isNotEmpty) {
+          return BookSource.fromJson(list[0] as Map<String, dynamic>);
+        }
       }
     } catch (e) {
-      print('加载书源失败: $e');
+      CrashHandler().talker.warning('导入书源解析失败: $e');
     }
+    return null;
   }
+
+  /// 清除 Cookie（对应原项目 clearCookie）
+  void clearCookie(String url) {
+    // TODO: CookieStore 需实现清除Cookie功能
+    CrashHandler().talker.info('清除Cookie: $url');
+  }
+
+  /// 获取当前 loginUrl（用于菜单显示判断）
+  String? get loginUrl => state.sourceFields['loginUrl'];
+
+  /// 构建当前书源（对应原项目 getSource()）
+  BookSource buildCurrentSource() => state.buildSource();
 }
 
 final bookSourceEditViewModelProvider =
     StateNotifierProvider<BookSourceEditViewModel, BookSourceEditState>(
-      (ref) => BookSourceEditViewModel(),
-    );
+  (ref) => BookSourceEditViewModel(),
+);

@@ -15,6 +15,8 @@ import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
 import 'package:legado_flutter/models/read_aloud.dart';
 import 'package:legado_flutter/models/read_book.dart';
 import 'package:legado_flutter/ui/book/bookmark/bookmark_dialog.dart';
+import 'package:legado_flutter/ui/book/changesource/change_book_source_dialog.dart';
+import 'package:legado_flutter/ui/book/changesource/change_chapter_source_dialog.dart';
 import 'package:legado_flutter/ui/book/info/book_info_activity.dart';
 import 'package:legado_flutter/ui/book/read/base_read_book_activity.dart';
 import 'package:legado_flutter/ui/book/read/chapter_web_view_page.dart';
@@ -70,6 +72,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   AutoPager? _autoPager;
   void Function()? _cancelUpConfigListener;
+  void Function()? _cancelAloudStateListener;
+  void Function()? _cancelTtsProgressListener;
   final _readViewKey = GlobalKey();
   final FocusNode _focusNode = FocusNode();
   late final LeadingTrailingDebounce _nextPageDebounce;
@@ -116,13 +120,60 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       trailing: false,
     );
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
+    // 监听 UP_CONFIG 事件 - 对应原项目 ReadBookActivity.observeLiveBus Line 1640-1656
     _cancelUpConfigListener = observeEvent(EventBus.upConfig, (data) {
-      if (data is List && data.contains(5)) {
-        _readNotifier.loadContentAwait(
-          _readState.durChapterIndex,
-          upContent: true,
-          resetPageOffset: false,
-        );
+      if (data is List) {
+        for (final value in data) {
+          switch (value) {
+            case 0: // upSystemUiVisibility
+              upSystemUiVisibility();
+              break;
+            case 1: // upBg
+              // TODO: [ReadView] 需实现 upBg
+              break;
+            case 2: // upStyle
+              // TODO: [ReadView] 需实现 upStyle
+              break;
+            case 5: // loadContent
+              if (_readState.isInitFinish) {
+                _readNotifier.loadContentAwait(
+                  _readState.durChapterIndex,
+                  upContent: true,
+                  resetPageOffset: false,
+                );
+              }
+              break;
+            case 6: // upContent
+              _readNotifier.loadContentAwait(
+                _readState.durChapterIndex,
+                upContent: true,
+                resetPageOffset: false,
+              );
+              break;
+          }
+        }
+      }
+    });
+    // 监听朗读状态事件 - 对应原项目 ReadBookActivity.observeLiveBus ALOUD_STATE Line 1657-1667
+    _cancelAloudStateListener = observeEvent(EventBus.aloudState, (data) {
+      if (data is int) {
+        // 朗读停止或暂停时，移除朗读高亮
+        if (data == 2 || data == 3) { // Status.STOP=2, Status.PAUSE=3
+          final curTextChapter = _readState.curTextChapter;
+          if (curTextChapter != null) {
+            final page = curTextChapter.getPageByReadPos(_readState.durChapterPos);
+            if (page != null) {
+              page.removePageAloudSpan();
+              setState(() {});
+            }
+          }
+        }
+      }
+    });
+    // 监听 TTS 进度事件 - 对应原项目 ReadBookActivity.observeLiveBusSticky TTS_PROGRESS Line 1668-1681
+    _cancelTtsProgressListener = observeEvent(EventBus.ttsProgress, (data) {
+      if (data is int) {
+        _handleTtsProgress(data);
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -163,6 +214,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _prevPageDebounce.dispose();
     _focusNode.dispose();
     _cancelUpConfigListener?.call();
+    _cancelAloudStateListener?.call();
+    _cancelTtsProgressListener?.call();
     autoPageStop();
     _readNotifier.saveProgress();
     super.dispose();
@@ -366,6 +419,24 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       onSourceDisable: _disableSource,
       hasVipChapter: _hasVipChapter(),
       onChapterPay: _chapterPay,
+      // 换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_change_source
+      onChangeSource: _openChangeBookSourceDialog,
+      // 章节换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_chapter_change_source
+      onChangeChapterSource: _openChangeChapterSourceDialog,
+      // OptionsMenu 回调 - 对应原项目 book_read.xml 菜单项
+      onRefreshCurrent: _refreshCurrentChapter,
+      onRefreshAfter: _refreshAfterChapters,
+      onRefreshAll: _refreshAllChapters,
+      onAddBookmark: addBookmark,
+      onEditContent: _showContentEditDialog,
+      onPageAnim: _showPageAnimConfig,
+      onToggleReplaceRule: changeReplaceRuleState,
+      onReSegment: _toggleReSegment,
+      onUpdateToc: _updateToc,
+      onEffectiveReplaces: _showEffectiveReplacesDialog,
+      onOpenInBrowser: _openChapterUrl,
+      onChineseConvert: _chineseConvert,
+      onCopyUrl: _copyChapterUrl,
     );
   }
 
@@ -450,6 +521,36 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       context,
       MaterialPageRoute(
         builder: (_) => BookInfoActivity(name: book.name, author: book.author),
+      ),
+    );
+  }
+
+  // ========== 换源对话框（对应原项目 ReadBookActivity Line 456-475 ChangeBookSourceDialog/ChangeChapterSourceDialog） ==========
+
+  /// 打开换源对话框 - 对应原项目 menu_change_source / menu_book_change_source
+  void _openChangeBookSourceDialog() {
+    setState(() => _showMenu = false);
+    final book = _readState.book;
+    if (book == null || book.isLocal) return;
+    showDialog(
+      context: context,
+      builder: (_) => ChangeSourceDialog(currentBook: book),
+    );
+  }
+
+  /// 打开章节换源对话框 - 对应原项目 menu_chapter_change_source
+  void _openChangeChapterSourceDialog() {
+    setState(() => _showMenu = false);
+    final book = _readState.book;
+    if (book == null || book.isLocal) return;
+    final chapter = _readState.currentChapter;
+    if (chapter == null) return;
+    showDialog(
+      context: context,
+      builder: (_) => ChangeChapterSourceDialog(
+        bookUrl: book.bookUrl,
+        chapterIndex: chapter.index,
+        chapterTitle: chapter.title,
       ),
     );
   }
@@ -992,6 +1093,28 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     );
   }
 
+  // ========== 朗读高亮处理（对应原项目 ReadBookActivity.observeLiveBusSticky TTS_PROGRESS Line 1668-1681） ==========
+
+  /// 处理 TTS 进度事件 - 更新朗读高亮
+  void _handleTtsProgress(int chapterStart) {
+    final aloud = ref.read(readAloudProvider);
+    if (!aloud.isSpeaking) return;
+
+    final curTextChapter = _readState.curTextChapter;
+    if (curTextChapter == null) return;
+
+    // 更新朗读位置 - 对应原项目 ReadBook.durChapterPos = chapterStart
+    _readNotifier.updateDurChapterPos(chapterStart);
+
+    final pageIndex = _readState.durPageIndex;
+    final aloudSpanStart = chapterStart - curTextChapter.getReadLength(pageIndex);
+    final page = curTextChapter.getPage(pageIndex);
+    if (page != null) {
+      page.upPageAloudSpan(aloudSpanStart);
+      setState(() {});
+    }
+  }
+
   @override
   void screenOffTimerStart() {}
 
@@ -1174,9 +1297,102 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   void _showContentEditDialog() {
     if (!mounted) return;
+    setState(() => _showMenu = false);
     showDialog(
       context: context,
       builder: (context) => const ContentEditDialog(),
+    );
+  }
+
+  // ========== OptionsMenu 回调实现 - 对应原项目 book_read.xml 菜单项 ==========
+
+  /// 刷新当前章节 - 对应原项目 menu_refresh / menu_refresh_dur Line 477-488
+  void _refreshCurrentChapter() {
+    setState(() => _showMenu = false);
+    final book = _readState.book;
+    if (book == null) return;
+    _readNotifier.loadContentAwait(
+      _readState.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+
+  /// 刷新后续章节 - 对应原项目 menu_refresh_after Line 490-500
+  void _refreshAfterChapters() {
+    setState(() => _showMenu = false);
+    final book = _readState.book;
+    if (book == null) return;
+    // TODO: [ReadBookNotifier] 需实现 refreshContentAfter
+    _readNotifier.loadContentAwait(
+      _readState.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+
+  /// 刷新全部 - 对应原项目 menu_refresh_all Line 502-511
+  void _refreshAllChapters() {
+    setState(() => _showMenu = false);
+    final book = _readState.book;
+    if (book == null) return;
+    // TODO: [ReadBookNotifier] 需实现 refreshContentAll
+    _readNotifier.loadContentAwait(
+      _readState.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+
+  /// 翻页动画配置 - 对应原项目 menu_page_anim Line 560-563
+  void _showPageAnimConfig() {
+    setState(() => _showMenu = false);
+    // 打开阅读样式对话框的翻页动画部分
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const ReadStyleDialog(),
+    );
+  }
+
+  /// 重新分段 - 对应原项目 menu_re_segment Line 528-532
+  void _toggleReSegment() {
+    final book = _readState.book;
+    if (book == null) return;
+    book.setReSegment(!book.getReSegment());
+    _readNotifier.loadContentAwait(
+      _readState.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+
+  /// 更新目录 - 对应原项目 menu_update_toc Line 516-525
+  void _updateToc() {
+    setState(() => _showMenu = false);
+    final book = _readState.book;
+    if (book == null) return;
+    _readNotifier.loadChapterList(book.bookUrl);
+  }
+
+  /// 繁简转换 - 对应原项目 ChineseConverter
+  void _chineseConvert() {
+    setState(() => _showMenu = false);
+    // TODO: [ChineseConverter] 需实现繁简转换功能
+  }
+
+  /// 复制章节URL - 对应原项目 ReadMenu 章节URL长按
+  void _copyChapterUrl() {
+    setState(() => _showMenu = false);
+    final chapter = _readState.currentChapter;
+    if (chapter == null) return;
+    final url = chapter.url;
+    if (url.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: url));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('已复制URL'), duration: Duration(seconds: 1)),
     );
   }
 }
