@@ -8,6 +8,7 @@ class BookSourceItem extends StatelessWidget {
   final bool isSelected;
   final bool showSourceHost;
   final bool isHeader; // 是否为分组头部项（对应原项目 Line 300-305）
+  final bool isDragEnabled; // 是否可拖拽（仅在手动排序模式下）
   final ValueChanged<bool>? onEnabledChanged;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -20,6 +21,7 @@ class BookSourceItem extends StatelessWidget {
     this.isSelected = false,
     this.showSourceHost = false,
     this.isHeader = false,
+    this.isDragEnabled = false,
     this.onEnabledChanged,
     this.onTap,
     this.onLongPress,
@@ -66,6 +68,19 @@ class BookSourceItem extends StatelessWidget {
             ),
             child: Row(
               children: [
+                // 拖拽手柄（对应原项目 ItemTouchHelper 拖拽，仅在手动排序模式下显示）
+                if (isDragEnabled)
+                  ReorderableDragStartListener(
+                    index: 0, // index 由 ReorderableListView 管理
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8.0),
+                      child: Icon(
+                        Icons.drag_handle,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                    ),
+                  ),
                 // 书源名称和分组（对应原项目 cb_book_source）
                 Expanded(
                   child: Column(

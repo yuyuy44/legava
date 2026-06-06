@@ -1,10 +1,12 @@
 import 'dart:async'; // StreamSubscription
 import 'dart:convert'; // JsonEncoder
+import 'dart:io'; // File
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/data/entities/book_source_part.dart';
 import 'package:legado_flutter/constants/app_log.dart'; // AppLog
+import 'package:path_provider/path_provider.dart'; // getTemporaryDirectory
 import 'book_source_sort.dart';
 
 /// 书源管理状态
@@ -18,6 +20,12 @@ class BookSourceManageState {
   final bool sortAscending; // 排序方向（对应原项目 sortAscending）
   final bool showSourceHost; // 是否显示主机名（对应原项目 showSourceHost）
   final bool isMultiSelectMode; // 是否处于多选模式
+  final List<String> groups; // 动态分组列表（对应原项目 groups）
+
+  /// 是否可拖拽（对应原项目 itemTouchCallback.isCanDrag）
+  /// 仅在手动排序且非按域名分组时可用
+  bool get isDragEnabled =>
+      sortType == BookSourceSort.defaultSort && !showSourceHost;
 
   const BookSourceManageState({
     this.sources = const [],
@@ -29,6 +37,7 @@ class BookSourceManageState {
     this.sortAscending = true,
     this.showSourceHost = false,
     this.isMultiSelectMode = false,
+    this.groups = const [],
   });
 
   BookSourceManageState copyWith({
@@ -41,6 +50,7 @@ class BookSourceManageState {
     bool? sortAscending,
     bool? showSourceHost,
     bool? isMultiSelectMode,
+    List<String>? groups,
   }) {
     return BookSourceManageState(
       sources: sources ?? this.sources,
@@ -52,6 +62,7 @@ class BookSourceManageState {
       sortAscending: sortAscending ?? this.sortAscending,
       showSourceHost: showSourceHost ?? this.showSourceHost,
       isMultiSelectMode: isMultiSelectMode ?? this.isMultiSelectMode,
+      groups: groups ?? this.groups,
     );
   }
 }
@@ -71,15 +82,32 @@ class BookSourceSearchKey {
 class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   final _bookSourceDao = appDb.bookSourceDao;
   StreamSubscription<List<BookSourcePart>>? _sourceSubscription;
+  StreamSubscription<List<String>>? _groupsSubscription;
 
   BookSourceManageNotifier() : super(const BookSourceManageState()) {
     _subscribeToSources();
+    _subscribeToGroups();
   }
 
   @override
   void dispose() {
     _sourceSubscription?.cancel();
+    _groupsSubscription?.cancel();
     super.dispose();
+  }
+
+  /// 订阅分组变化（对应原项目 initLiveDataGroup Line 395-415）
+  void _subscribeToGroups() {
+    _groupsSubscription?.cancel();
+    _groupsSubscription = _bookSourceDao.flowGroups().listen(
+      (groups) {
+        if (!mounted) return;
+        state = state.copyWith(groups: groups);
+      },
+      onError: (e) {
+        AppLog().put('BookSourceManage: 加载分组失败', error: e);
+      },
+    );
   }
 
   /// 订阅数据库变化（对应原项目 upBookSource 中的 flow 方法）
@@ -496,6 +524,234 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   /// 设置是否显示主机名（对应原项目 groupSourcesByDomain）
   void setShowSourceHost(bool showSourceHost) {
     state = state.copyWith(showSourceHost: showSourceHost);
+  }
+
+  /// 更新拖拽排序后的 customOrder（对应原项目 upOrder Line 61-66）
+  ///
+  /// [items] 拖拽排序后的完整列表
+  Future<void> upOrder(List<BookSourcePart> items) async {
+    if (items.isEmpty) return;
+    try {
+      // 对应原项目 BookSourceAdapter.onClearView 的逻辑
+      // 拖拽后更新所有项的 customOrder
+      final updatedItems = <BookSource>[];
+      for (int i = 0; i < items.length; i++) {
+        items[i].customOrder = state.sortAscending ? i : -i;
+        // 获取完整 BookSource 以更新
+        final fullSource = await _bookSourceDao.getBookSource(
+          items[i].bookSourceUrl,
+        );
+        if (fullSource != null) {
+          fullSource.customOrder = items[i].customOrder;
+          updatedItems.add(fullSource);
+        }
+      }
+      if (updatedItems.isNotEmpty) {
+        await _bookSourceDao.upOrder(bookSourcesList: updatedItems);
+      }
+    } catch (e) {
+      AppLog().put('BookSourceManage: 更新排序失败', error: e);
+    }
+  }
+
+  /// 反选（对应原项目 adapter.revertSelection Line 264-274）
+  void revertSelection() {
+    final newSelected = <BookSourcePart>[];
+    for (final source in state.sources) {
+      if (!state.selectedSources.contains(source)) {
+        newSelected.add(source);
+      }
+    }
+    state = state.copyWith(selectedSources: newSelected);
+  }
+
+  /// 区间选择（对应原项目 adapter.checkSelectedInterval Line 276-293）
+  void checkSelectedInterval() {
+    if (state.selectedSources.isEmpty) return;
+
+    // 找到选中项的最小和最大索引
+    int minIndex = state.sources.length;
+    int maxIndex = -1;
+
+    for (int i = 0; i < state.sources.length; i++) {
+      if (state.selectedSources.contains(state.sources[i])) {
+        if (i < minIndex) minIndex = i;
+        if (i > maxIndex) maxIndex = i;
+      }
+    }
+
+    if (minIndex > maxIndex) return;
+
+    // 选中区间内所有项
+    final newSelected = List<BookSourcePart>.from(state.selectedSources);
+    for (int i = minIndex; i <= maxIndex; i++) {
+      final source = state.sources[i];
+      if (!newSelected.contains(source)) {
+        newSelected.add(source);
+      }
+    }
+    state = state.copyWith(selectedSources: newSelected);
+  }
+
+  /// 保存选中书源到临时文件（对应原项目 saveToFile Line 126-165）
+  ///
+  /// 返回保存的文件路径，失败返回 null
+  Future<String?> saveSelectedToFile() async {
+    try {
+      final selectedSources = state.selectedSources;
+      if (selectedSources.isEmpty) return null;
+
+      // 计算选中比例（对应原项目 selectedRate）
+      final selectedRate =
+          selectedSources.length / state.sources.length;
+
+      List<BookSource> sourcesToExport;
+      if (selectedRate == 1.0) {
+        // 全选时导出当前搜索结果对应的全部书源
+        sourcesToExport = await _getBookSourcesForExport();
+      } else if (selectedRate < 0.3) {
+        // 选中较少时，逐个获取完整书源
+        sourcesToExport = [];
+        for (final part in selectedSources) {
+          final full = await _bookSourceDao.getBookSource(
+            part.bookSourceUrl,
+          );
+          if (full != null) sourcesToExport.add(full);
+        }
+      } else {
+        // 选中较多时，从全部书源中过滤
+        final keys = selectedSources
+            .map((s) => s.bookSourceUrl)
+            .toSet();
+        final allSources = await _getBookSourcesForExport();
+        sourcesToExport =
+            allSources.where((s) => keys.contains(s.bookSourceUrl)).toList();
+      }
+
+      // 写入临时文件（对应原项目 saveToFile Line 127-138）
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/shareBookSource.json');
+      if (await file.exists()) {
+        await file.delete();
+      }
+      final jsonList =
+          sourcesToExport.map((source) => source.toJson()).toList();
+      final jsonString =
+          const JsonEncoder.withIndent('  ').convert(jsonList);
+      await file.writeAsString(jsonString);
+
+      return file.path;
+    } catch (e) {
+      AppLog().put('BookSourceManage: 保存书源到文件失败', error: e);
+      return null;
+    }
+  }
+
+  /// 获取当前搜索/排序条件下的全部书源（对应原项目 getBookSources Line 167-249）
+  Future<List<BookSource>> _getBookSourcesForExport() async {
+    final searchKey = state.searchKey;
+    List<BookSource> data;
+
+    if (searchKey.isEmpty) {
+      data = await _bookSourceDao.all;
+    } else if (searchKey == BookSourceSearchKey.enabled) {
+      data = await _bookSourceDao.allEnabled;
+    } else if (searchKey == BookSourceSearchKey.disabled) {
+      data = await _bookSourceDao.allDisabled;
+    } else if (searchKey == BookSourceSearchKey.needLogin) {
+      data = await _bookSourceDao.allLogin;
+    } else if (searchKey == BookSourceSearchKey.noGroup) {
+      data = await _bookSourceDao.allNoGroup;
+    } else if (searchKey == BookSourceSearchKey.enabledExplore) {
+      data = await _bookSourceDao.allEnabledExplore;
+    } else if (searchKey == BookSourceSearchKey.disabledExplore) {
+      data = await _bookSourceDao.allDisabledExplore;
+    } else if (searchKey.startsWith(BookSourceSearchKey.groupPrefix)) {
+      final key =
+          searchKey.substring(BookSourceSearchKey.groupPrefix.length);
+      data = await _bookSourceDao.groupSearch(key);
+    } else {
+      data = await _bookSourceDao.search(searchKey);
+    }
+
+    // 排序（对应原项目排序逻辑）
+    return _sortBookSources(data, state.sortType, state.sortAscending);
+  }
+
+  /// 排序完整书源列表（用于导出）
+  List<BookSource> _sortBookSources(
+    List<BookSource> data,
+    BookSourceSort sort,
+    bool sortAscending,
+  ) {
+    if (sortAscending) {
+      switch (sort) {
+        case BookSourceSort.weight:
+          return data..sort((a, b) => a.weight.compareTo(b.weight));
+        case BookSourceSort.name:
+          return data
+            ..sort((a, b) => a.bookSourceName.compareTo(b.bookSourceName));
+        case BookSourceSort.url:
+          return data
+            ..sort((a, b) => a.bookSourceUrl.compareTo(b.bookSourceUrl));
+        case BookSourceSort.update:
+          return data
+            ..sort((a, b) => b.lastUpdateTime.compareTo(a.lastUpdateTime));
+        case BookSourceSort.respond:
+          return data
+            ..sort((a, b) => a.respondTime.compareTo(b.respondTime));
+        case BookSourceSort.enable:
+          return data..sort((a, b) {
+            var sortNum = -(a.enabled ? 1 : 0).compareTo(b.enabled ? 1 : 0);
+            if (sortNum == 0) {
+              sortNum = a.bookSourceName.compareTo(b.bookSourceName);
+            }
+            return sortNum;
+          });
+        case BookSourceSort.defaultSort:
+          return data;
+      }
+    } else {
+      switch (sort) {
+        case BookSourceSort.weight:
+          return data..sort((a, b) => b.weight.compareTo(a.weight));
+        case BookSourceSort.name:
+          return data
+            ..sort((a, b) => b.bookSourceName.compareTo(a.bookSourceName));
+        case BookSourceSort.url:
+          return data
+            ..sort((a, b) => b.bookSourceUrl.compareTo(a.bookSourceUrl));
+        case BookSourceSort.update:
+          return data
+            ..sort((a, b) => a.lastUpdateTime.compareTo(b.lastUpdateTime));
+        case BookSourceSort.respond:
+          return data
+            ..sort((a, b) => b.respondTime.compareTo(a.respondTime));
+        case BookSourceSort.enable:
+          return data..sort((a, b) {
+            var sortNum = (a.enabled ? 1 : 0).compareTo(b.enabled ? 1 : 0);
+            if (sortNum == 0) {
+              sortNum = a.bookSourceName.compareTo(b.bookSourceName);
+            }
+            return sortNum;
+          });
+        case BookSourceSort.defaultSort:
+          return data.reversed.toList();
+      }
+    }
+  }
+
+  /// 导出书源 JSON 字符串（用于分享/导出到文件）
+  Future<String?> exportSelectedAsJson() async {
+    try {
+      final filePath = await saveSelectedToFile();
+      if (filePath == null) return null;
+      final file = File(filePath);
+      return await file.readAsString();
+    } catch (e) {
+      AppLog().put('BookSourceManage: 导出书源JSON失败', error: e);
+      return null;
+    }
   }
 }
 

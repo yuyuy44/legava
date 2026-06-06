@@ -10,11 +10,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
+import 'package:legado_flutter/ui/login/source_login_dialog.dart';
 import 'package:legado_flutter/ui/rss/source/debug/rss_source_debug_activity.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
 import 'rss_source_edit_view_model.dart';
 
 /// RSS 源编辑主页面
@@ -32,6 +34,9 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   late TabController _tabController;
+
+  // 标记是否已加载初始数据，避免 _isModified 在初始化时误判
+  bool _initialized = false;
 
   // 基础字段
   late TextEditingController _sourceNameController;
@@ -214,6 +219,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       _singleUrl = source.singleUrl;
       _enabledCookieJar = source.enabledCookieJar;
       _articleStyle = source.articleStyle;
+      _initialized = true;
     });
   }
 
@@ -292,6 +298,40 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     );
   }
 
+  /// 检查源是否被修改（对应原项目 RssSourceEditActivity.finish 中的 equal 判断）
+  bool _isModified() {
+    if (!_initialized) return false;
+    final state = ref.read(rssSourceEditViewModelProvider);
+    final originalSource = state.rssSource ?? RssSource();
+    final currentSource = _getSourceFromUI();
+    return !currentSource.equal(originalSource);
+  }
+
+  /// 显示退出未保存确认对话框（对应原项目 RssSourceEditActivity.finish）
+  void _showExitConfirmDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('退出'),
+        content: const Text('退出将不会保存，是否确认退出？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              // 强制退出，忽略修改
+              Navigator.of(this.context).pop(false);
+            },
+            child: const Text('确认退出'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(rssSourceEditViewModelProvider);
@@ -312,7 +352,13 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       });
     }
 
-    return Scaffold(
+    return PopScope(
+      canPop: !_isModified(),
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _showExitConfirmDialog();
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text(widget.sourceUrl == null ? '新建RSS源' : '编辑RSS源'),
         actions: [
@@ -338,44 +384,60 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           // 更多菜单
           PopupMenuButton<String>(
             onSelected: _onMenuSelected,
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'debug',
-                child: Text('调试源'),
-              ), // menu_debug_source
-              const PopupMenuItem(
-                value: 'clear_cookie',
-                child: Text('清除Cookie'),
-              ), // menu_clear_cookie
-              const PopupMenuItem(
-                value: 'auto_complete',
-                child: Text('自动补全'),
-              ), // menu_auto_complete
-              const PopupMenuItem(
-                value: 'copy',
-                child: Text('复制源'),
-              ), // menu_copy_source
-              const PopupMenuItem(
-                value: 'paste',
-                child: Text('粘贴源'),
-              ), // menu_paste_source
-              const PopupMenuItem(
-                value: 'qr_import',
-                child: Text('二维码导入'),
-              ), // menu_qr_code_camera
-              const PopupMenuItem(
-                value: 'share_str',
-                child: Text('文本分享'),
-              ), // menu_share_str
-              const PopupMenuItem(
-                value: 'share_qr',
-                child: Text('二维码分享'),
-              ), // menu_share_qr
-              const PopupMenuItem(
-                value: 'help',
-                child: Text('帮助'),
-              ), // menu_help
-            ],
+            itemBuilder: (context) {
+              final state = ref.read(rssSourceEditViewModelProvider);
+              final hasLoginUrl = state.rssSource?.loginUrl != null &&
+                  state.rssSource!.loginUrl!.isNotEmpty;
+              return [
+                // 登录菜单 - 仅当源有 loginUrl 时显示（对应原项目 onMenuOpened Line 121）
+                if (hasLoginUrl)
+                  const PopupMenuItem(
+                    value: 'login',
+                    child: Text('登录'),
+                  ), // menu_login
+                // 设置源变量菜单（对应原项目 menu_set_source_variable Line 146）
+                const PopupMenuItem(
+                  value: 'set_source_variable',
+                  child: Text('设置源变量'),
+                ),
+                const PopupMenuItem(
+                  value: 'debug',
+                  child: Text('调试源'),
+                ), // menu_debug_source
+                const PopupMenuItem(
+                  value: 'clear_cookie',
+                  child: Text('清除Cookie'),
+                ), // menu_clear_cookie
+                const PopupMenuItem(
+                  value: 'auto_complete',
+                  child: Text('自动补全'),
+                ), // menu_auto_complete
+                const PopupMenuItem(
+                  value: 'copy',
+                  child: Text('复制源'),
+                ), // menu_copy_source
+                const PopupMenuItem(
+                  value: 'paste',
+                  child: Text('粘贴源'),
+                ), // menu_paste_source
+                const PopupMenuItem(
+                  value: 'qr_import',
+                  child: Text('二维码导入'),
+                ), // menu_qr_code_camera
+                const PopupMenuItem(
+                  value: 'share_str',
+                  child: Text('文本分享'),
+                ), // menu_share_str
+                const PopupMenuItem(
+                  value: 'share_qr',
+                  child: Text('二维码分享'),
+                ), // menu_share_qr
+                const PopupMenuItem(
+                  value: 'help',
+                  child: Text('帮助'),
+                ), // menu_help
+              ];
+            },
           ),
         ],
         bottom: TabBar(
@@ -401,6 +463,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -796,6 +859,49 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   /// 菜单选择处理（对应原项目 Line 126-162）
   Future<void> _onMenuSelected(String value) async {
     switch (value) {
+      case 'login':
+        // 登录（对应原项目 Line 139-144）
+        // 使用 SourceLoginDialog 替代 SourceLoginActivity，对齐原项目弹窗登录方式
+        final source = _getSourceFromUI();
+        final success = await ref
+            .read(rssSourceEditViewModelProvider.notifier)
+            .save(source);
+        if (!mounted) return;
+        if (success) {
+          showDialog(
+            context: context,
+            builder: (_) => SourceLoginDialog(
+              sourceType: 'rssSource',
+              sourceKey: source.sourceUrl,
+            ),
+          );
+        }
+        break;
+
+      case 'set_source_variable':
+        // 设置源变量（对应原项目 Line 146 / setSourceVariable Line 343-359）
+        final source = _getSourceFromUI();
+        final success = await ref
+            .read(rssSourceEditViewModelProvider.notifier)
+            .save(source);
+        if (!mounted || !success) return;
+        final comment = source.getDisplayVariableComment(
+          '源变量可在js中通过source.getVariable()获取',
+        );
+        final variable = source.getVariable();
+        if (!mounted) return;
+        showDialog(
+          context: context,
+          builder: (context) => VariableDialog(
+            title: '设置源变量',
+            variableKey: source.getKey(),
+            variable: variable,
+            comment: comment,
+            callback: _RssSourceVariableCallback(ref),
+          ),
+        );
+        break;
+
       case 'debug':
         // 跳转到调试页面（对应原项目 Line 133-137）
         final source = _getSourceFromUI();
@@ -1018,5 +1124,18 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         }
         break;
     }
+  }
+}
+
+/// RSS 源变量设置回调（对应原项目 VariableDialog.Callback）
+class _RssSourceVariableCallback implements VariableDialogCallback {
+  final WidgetRef _ref;
+
+  _RssSourceVariableCallback(this._ref);
+
+  @override
+  void setVariable(String key, String? variable) {
+    final state = _ref.read(rssSourceEditViewModelProvider);
+    state.rssSource?.setVariable(variable);
   }
 }

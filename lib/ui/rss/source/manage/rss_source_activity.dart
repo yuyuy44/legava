@@ -35,6 +35,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   bool _isSelectionMode = false; // 是否在选择模式
   StreamSubscription<List<RssSource>>? _sourcesSubscription;
   String _currentSearchKey = '';
+  bool _isSearching = false; // 搜索框是否展开
 
   @override
   void initState() {
@@ -83,7 +84,19 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: !_isSearching && _currentSearchKey.isEmpty,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        // 搜索状态下按返回清空搜索（对应原项目搜索状态下按返回键行为）
+        if (_currentSearchKey.isNotEmpty) {
+          _searchController.clear();
+          _currentSearchKey = '';
+          _isSearching = false;
+          _listenSourcesStream();
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('RSS 源管理'),
         actions: [
@@ -129,12 +142,14 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
                         icon: const Icon(Icons.clear),
                         onPressed: () {
                           _searchController.clear();
+                          _isSearching = false;
                           _listenSourcesStream();
                         },
                       )
                     : null,
               ),
               onChanged: (value) {
+                _isSearching = value.isNotEmpty;
                 _listenSourcesStream(searchKey: value.isEmpty ? null : value);
               },
             ),
@@ -155,52 +170,9 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
                       ],
                     ),
                   )
-                : ListView.builder(
-                    itemCount: _sources.length,
-                    itemBuilder: (context, index) {
-                      final source = _sources[index];
-                      final isSelected = _selectedIndices.contains(index);
-
-                      return Dismissible(
-                        key: Key(source.sourceUrl),
-                        direction: DismissDirection.endToStart,
-                        background: Container(
-                          color: Colors.red,
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 16),
-                          child: const Icon(Icons.delete, color: Colors.white),
-                        ),
-                        confirmDismiss: (direction) async {
-                          return await _confirmDelete(source);
-                        },
-                        onDismissed: (direction) {
-                          _deleteSource(source);
-                        },
-                        child: ListTile(
-                          selected: isSelected,
-                          title: Text(source.sourceName),
-                          subtitle: Text(source.sourceUrl),
-                          trailing: Switch(
-                            value: source.enabled,
-                            onChanged: (value) {
-                              _toggleEnabled(source, value);
-                            },
-                          ),
-                          onTap: () {
-                            if (_isSelectionMode) {
-                              _toggleSelection(index);
-                            } else {
-                              _navigateToEdit(source.sourceUrl);
-                            }
-                          },
-                          onLongPress: () {
-                            _toggleSelectionMode();
-                            _toggleSelection(index);
-                          },
-                        ),
-                      );
-                    },
-                  ),
+                : _isSelectionMode
+                    ? _buildSelectionListView()
+                    : _buildReorderableListView(),
           ),
           // 选择操作栏（对应原项目 Line 214-219）
           if (_isSelectionMode) _buildSelectActionBar(),
@@ -213,6 +185,112 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         },
         child: const Icon(Icons.add),
       ),
+    ),
+    );
+  }
+
+  /// 构建可拖拽排序的列表（对应原项目 ItemTouchHelper 拖拽排序）
+  /// 仅在非选择模式下使用 ReorderableListView
+  Widget _buildReorderableListView() {
+    return ReorderableListView.builder(
+      buildDefaultDragHandles: false,
+      itemCount: _sources.length,
+      onReorderItem: _onReorderItem,
+      itemBuilder: (context, index) {
+        final source = _sources[index];
+
+        return Dismissible(
+          key: Key(source.sourceUrl),
+          direction: DismissDirection.endToStart,
+          background: Container(
+            color: Colors.red,
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 16),
+            child: const Icon(Icons.delete, color: Colors.white),
+          ),
+          confirmDismiss: (direction) async {
+            return await _confirmDelete(source);
+          },
+          onDismissed: (direction) {
+            _deleteSource(source);
+          },
+          child: ListTile(
+            key: ValueKey(source.sourceUrl),
+            title: Text(source.sourceName),
+            subtitle: Text(source.sourceUrl),
+            leading: ReorderableDragStartListener(
+              index: index,
+              child: const Icon(Icons.drag_handle),
+            ),
+            trailing: Switch(
+              value: source.enabled,
+              onChanged: (value) {
+                _toggleEnabled(source, value);
+              },
+            ),
+            onTap: () {
+              _navigateToEdit(source.sourceUrl);
+            },
+            onLongPress: () {
+              _toggleSelectionMode();
+              _toggleSelection(index);
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  /// 构建选择模式的列表（对应原项目选择模式下的列表）
+  Widget _buildSelectionListView() {
+    return ListView.builder(
+      itemCount: _sources.length,
+      itemBuilder: (context, index) {
+        final source = _sources[index];
+        final isSelected = _selectedIndices.contains(index);
+
+        return Dismissible(
+          key: Key(source.sourceUrl),
+          direction: DismissDirection.endToStart,
+          background: Container(
+            color: Colors.red,
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 16),
+            child: const Icon(Icons.delete, color: Colors.white),
+          ),
+          confirmDismiss: (direction) async {
+            return await _confirmDelete(source);
+          },
+          onDismissed: (direction) {
+            _deleteSource(source);
+          },
+          child: ListTile(
+            key: ValueKey(source.sourceUrl),
+            selected: isSelected,
+            title: Text(source.sourceName),
+            subtitle: Text(source.sourceUrl),
+            leading: Checkbox(
+              value: isSelected,
+              onChanged: (value) {
+                _toggleSelection(index);
+              },
+            ),
+            trailing: Switch(
+              value: source.enabled,
+              onChanged: (value) {
+                _toggleEnabled(source, value);
+              },
+            ),
+            onTap: () {
+              _toggleSelection(index);
+            },
+            onLongPress: () {
+              _toggleSelectionMode();
+              _toggleSelection(index);
+            },
+          ),
+        );
+      },
     );
   }
 
@@ -250,6 +328,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
               const PopupMenuItem(value: 'bottom', child: Text('置底')),
               const PopupMenuItem(value: 'export', child: Text('导出选中')),
               const PopupMenuItem(value: 'share', child: Text('分享选中')),
+              const PopupMenuItem(value: 'check_interval', child: Text('区间选择')),
             ],
           ),
           IconButton(
@@ -529,12 +608,46 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         // 分享选中（对应原项目 Line 171-173）
         await _shareSources(selectedSources);
         break;
+
+      case 'check_interval':
+        // 区间选择（对应原项目 menu_check_selected_interval / adapter.checkSelectedInterval）
+        _checkSelectedInterval();
+        break;
     }
   }
 
   /// 获取选中的源列表
   List<RssSource> _getSelectedSources() {
     return _selectedIndices.map((index) => _sources[index]).toList();
+  }
+
+  /// 区间选择（对应原项目 DragSelectTouchHelper.checkSelectedInterval）
+  /// 选中第一个选中项和最后一个选中项之间的所有项
+  void _checkSelectedInterval() {
+    if (_selectedIndices.isEmpty) return;
+
+    final minIndex = _selectedIndices.reduce((a, b) => a < b ? a : b);
+    final maxIndex = _selectedIndices.reduce((a, b) => a > b ? a : b);
+
+    setState(() {
+      for (var i = minIndex; i <= maxIndex; i++) {
+        _selectedIndices.add(i);
+      }
+    });
+  }
+
+  /// 拖拽排序处理（对应原项目 ItemTouchCallback）
+  /// 使用 onReorderItem 回调，newIndex 已自动调整
+  Future<void> _onReorderItem(int oldIndex, int newIndex) async {
+    final source = _sources.removeAt(oldIndex);
+    _sources.insert(newIndex, source);
+
+    // 更新 customOrder 并保存
+    for (var i = 0; i < _sources.length; i++) {
+      _sources[i].customOrder = i;
+    }
+    await ref.read(rssSourceViewModelProvider.notifier).update(_sources);
+    setState(() {});
   }
 
   /// 切换选择模式

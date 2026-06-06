@@ -99,6 +99,9 @@ class EventBus {
   /// 更新搜索栏
   static const String upSeekBar = 'upSeekBar';
 
+  /// 屏幕常亮设置变更（对应原项目 PreferKey.keepLight）
+  static const String keepLight = 'keepLight';
+
   /// 朗读播放
   static const String readAloudPlay = 'readAloudPlay';
 

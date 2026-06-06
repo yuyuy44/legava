@@ -56,70 +56,72 @@ class RssSourceViewModel extends StateNotifier<void> {
     await SourceHelp.deleteRssSources(sources);
   }
 
-  /// 添加分组（对应原项目 Line 89）
+  /// 添加分组（对应原项目 Line 115-121）
+  /// 将所有"无分组"的源添加到指定分组
   Future<void> addGroup(String groupName) async {
     if (groupName.trim().isEmpty) return;
 
     try {
-      // 获取所有 RSS 源
-      final allSources = await appDb.rssSourceDao.all;
+      // 获取所有无分组的 RSS 源（对应原项目 appDb.rssSourceDao.noGroup）
+      final noGroupSources = await appDb.rssSourceDao.noGroup;
 
-      // 检查是否已有该分组
-      final hasGroup = allSources.any((source) {
-        final groups = source.sourceGroup?.split(',') ?? [];
-        return groups.contains(groupName.trim());
-      });
+      // 将这些源的分组设置为指定分组
+      for (final source in noGroupSources) {
+        source.sourceGroup = groupName.trim();
+      }
 
-      if (!hasGroup) {
-        // 如果没有源在该分组中，需要创建一个虚拟源或更新现有源
-        // 这里我们简单地返回，因为分组是通过源的 sourceGroup 字段管理的
-        Debug.log(msg: '分组已存在或没有源在该分组中', print: false);
+      // 批量更新
+      if (noGroupSources.isNotEmpty) {
+        await appDb.rssSourceDao.updateRssSource(
+          rssSourcesList: noGroupSources,
+        );
       }
     } catch (e) {
       Debug.log(msg: '添加分组失败: $e', print: false);
     }
   }
 
-  /// 更新分组（对应原项目 Line 106）
+  /// 更新分组（对应原项目 Line 125-138）
+  /// 使用 getByGroup 获取指定分组的源，而非获取所有源
   Future<void> upGroup(String oldGroupName, String? newGroupName) async {
-    if (newGroupName == null || newGroupName.trim().isEmpty) return;
-
     try {
-      // 获取所有 RSS 源
-      final allSources = await appDb.rssSourceDao.all;
+      // 获取指定分组的源（对应原项目 appDb.rssSourceDao.getByGroup）
+      final sources = await appDb.rssSourceDao.getByGroup(oldGroupName);
 
-      // 更新每个源的分组
-      for (final source in allSources) {
+      for (final source in sources) {
         final groups = source.sourceGroup?.split(',') ?? [];
-        if (groups.contains(oldGroupName)) {
-          // 替换旧分组名为新分组名
-          final newGroups = groups
-              .map((g) => g == oldGroupName ? newGroupName.trim() : g)
-              .toList();
-          source.sourceGroup = newGroups.join(',');
-          await appDb.rssSourceDao.updateRssSource(rssSource: source);
+        final groupSet = groups.where((g) => g.isNotEmpty).toSet();
+        groupSet.remove(oldGroupName);
+        if (newGroupName != null && newGroupName.trim().isNotEmpty) {
+          groupSet.add(newGroupName.trim());
         }
+        source.sourceGroup = groupSet.isEmpty ? null : groupSet.join(',');
+      }
+
+      if (sources.isNotEmpty) {
+        await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
       }
     } catch (e) {
       Debug.log(msg: '更新分组失败: $e', print: false);
     }
   }
 
-  /// 删除分组（对应原项目 Line 141）
+  /// 删除分组（对应原项目 Line 140-153）
+  /// 使用 getByGroup 获取指定分组的源，而非获取所有源
   Future<void> delGroup(String groupName) async {
     try {
-      // 获取所有 RSS 源
-      final allSources = await appDb.rssSourceDao.all;
+      // 获取指定分组的源（对应原项目 appDb.rssSourceDao.getByGroup）
+      final sources = await appDb.rssSourceDao.getByGroup(groupName);
 
-      // 从每个源中移除该分组
-      for (final source in allSources) {
+      for (final source in sources) {
         final groups = source.sourceGroup?.split(',') ?? [];
-        if (groups.contains(groupName)) {
-          // 移除该分组
-          final newGroups = groups.where((g) => g != groupName).toList();
-          source.sourceGroup = newGroups.isEmpty ? null : newGroups.join(',');
-          await appDb.rssSourceDao.updateRssSource(rssSource: source);
-        }
+        final groupSet = groups.where((g) => g.isNotEmpty).toSet();
+        groupSet.remove(groupName);
+        source.sourceGroup = groupSet.isEmpty ? null : groupSet.join(',');
+      }
+
+      if (sources.isNotEmpty) {
+        await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
       }
     } catch (e) {
       Debug.log(msg: '删除分组失败: $e', print: false);
@@ -164,29 +166,25 @@ class RssSourceViewModel extends StateNotifier<void> {
   }
 
   /// 添加到分组（对应原项目 RssSourceViewModel.selectionAddToGroups）
+  /// 使用 RssSource.addGroup 方法，对齐原项目 sources[it].copy().addGroup(groups)
   Future<void> selectionAddToGroups(
     List<RssSource> sources,
     String group,
   ) async {
     for (final source in sources) {
-      final groups = source.sourceGroup?.split(',') ?? [];
-      if (!groups.contains(group)) {
-        groups.add(group);
-        source.sourceGroup = groups.join(',');
-        await appDb.rssSourceDao.updateRssSource(rssSource: source);
-      }
+      source.addGroup(group);
+      await appDb.rssSourceDao.updateRssSource(rssSource: source);
     }
   }
 
   /// 从分组移除（对应原项目 RssSourceViewModel.selectionRemoveFromGroups）
+  /// 使用 RssSource.removeGroup 方法，对齐原项目 sources[it].copy().removeGroup(groups)
   Future<void> selectionRemoveFromGroups(
     List<RssSource> sources,
     String group,
   ) async {
     for (final source in sources) {
-      final groups = source.sourceGroup?.split(',') ?? [];
-      groups.remove(group);
-      source.sourceGroup = groups.isEmpty ? null : groups.join(',');
+      source.removeGroup(group);
       await appDb.rssSourceDao.updateRssSource(rssSource: source);
     }
   }

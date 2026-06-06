@@ -5,15 +5,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
+import 'package:legado_flutter/constants/book_type.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_progress.dart';
+import 'package:legado_flutter/helpers/app_webdav.dart';
+import 'package:legado_flutter/helpers/book/book_extensions.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/helpers/intent_help.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
 import 'package:legado_flutter/models/read_aloud.dart';
 import 'package:legado_flutter/models/read_book.dart';
+import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'package:legado_flutter/ui/book/bookmark/bookmark_dialog.dart';
 import 'package:legado_flutter/ui/book/changesource/change_book_source_dialog.dart';
 import 'package:legado_flutter/ui/book/changesource/change_chapter_source_dialog.dart';
@@ -34,6 +38,7 @@ import 'package:legado_flutter/ui/book/read/page/read_view.dart';
 import 'package:legado_flutter/ui/book/read/read_book_search_bar.dart';
 import 'package:legado_flutter/ui/book/read/read_menu.dart';
 import 'package:legado_flutter/ui/book/read/text_action_menu.dart';
+import 'package:legado_flutter/ui/book/toc/rule/txt_toc_rule_dialog.dart';
 import 'package:legado_flutter/ui/book/searchContent/search_content_activity.dart';
 import 'package:legado_flutter/ui/book/searchContent/search_content_view_model.dart';
 import 'package:legado_flutter/ui/book/searchContent/search_result.dart';
@@ -71,10 +76,18 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   int _searchResultIndex = 0;
   String _searchContentQuery = '';
 
+  // 屏幕超时管理（对应原项目 ReadBookActivity Line 231-241, 1702-1726）
+  int _screenTimeOut = 0; // 毫秒
+  Timer? _screenOffTimer;
+
+  // WebDAV 同步进度可用性（对应原项目 upMenu 中 AppWebDav.isOk 检查）
+  bool _canSyncProgress = false;
+
   AutoPager? _autoPager;
   void Function()? _cancelUpConfigListener;
   void Function()? _cancelAloudStateListener;
   void Function()? _cancelTtsProgressListener;
+  void Function()? _cancelKeepLightListener;
   final _readViewKey = GlobalKey();
   final FocusNode _focusNode = FocusNode();
   late final LeadingTrailingDebounce _nextPageDebounce;
@@ -179,6 +192,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         _handleTtsProgress(data);
       }
     });
+    // 监听屏幕常亮设置变更 - 对应原项目 ReadBookActivity.observeLiveBus PreferKey.keepLight Line 1682-1684
+    _cancelKeepLightListener = observeEvent(EventBus.keepLight, (data) {
+      _upScreenTimeOut();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focusNode.requestFocus();
       _initRead();
@@ -201,6 +218,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
     await _readNotifier.initBookForRead(book, inBookshelf: widget.inBookshelf);
 
+    // 初始化屏幕超时管理（对应原项目 onActivityCreated 中的 upScreenTimeOut）
+    _upScreenTimeOut();
+
+    // 检查 WebDAV 可用性（对应原项目 upMenu 中 AppWebDav.isOk 检查）
+    _checkWebDavAvailable();
+
     if (widget.inBookshelf && mounted) {
       await _readNotifier.syncProgress(
         newProgressAction: (progress) {
@@ -219,6 +242,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _cancelUpConfigListener?.call();
     _cancelAloudStateListener?.call();
     _cancelTtsProgressListener?.call();
+    _cancelKeepLightListener?.call();
+    _screenOffTimer?.cancel();
     autoPageStop();
     _readNotifier.saveProgress();
     super.dispose();
@@ -300,6 +325,17 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (_isShowingSearchResult) return false;
     // 菜单可见，不能直接退出（先关闭菜单）
     if (_showMenu) return false;
+    // 不在书架中且开启加入书架提示时，不能直接退出（需弹窗确认）
+    if (_needAddToShelfAlert()) return false;
+    return true;
+  }
+
+  /// 是否需要弹出加入书架提示（对应原项目 ReadBookActivity.finish Line 1592-1613）
+  bool _needAddToShelfAlert() {
+    final book = _readState.book;
+    if (book == null) return false;
+    if (widget.inBookshelf) return false;
+    if (!AppConfig.instance.showAddToShelfAlert) return false;
     return true;
   }
 
@@ -337,6 +373,46 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       _focusNode.requestFocus();
       return;
     }
+    // 不在书架中，弹出加入书架提示（对应原项目 ReadBookActivity.finish）
+    if (_needAddToShelfAlert()) {
+      _showAddToShelfDialog();
+      return;
+    }
+  }
+
+  /// 显示加入书架提示对话框（对应原项目 ReadBookActivity.finish Line 1602-1612）
+  void _showAddToShelfDialog() {
+    final book = _readState.book;
+    if (book == null) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('加入书架'),
+        content: Text('是否将《${book.name}》加入书架？'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              // 不加入书架，从书架移除并退出（对应原项目 noButton -> viewModel.removeFromBookshelf { super.finish() }）
+              _readNotifier.removeFromBookshelf();
+              Navigator.of(context).pop();
+            },
+            child: const Text('不加入'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              // 加入书架但不退出（对应原项目 okButton -> book.removeType(notShelf); book.save(); inBookshelf=true）
+              book.removeType([BookType.notShelf]);
+              _readNotifier.addToBookshelf();
+              // 对应原项目: ReadBook.inBookshelf = true; 不调用 finish()
+              setState(() {});
+            },
+            child: const Text('加入'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -440,6 +516,30 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       onOpenInBrowser: _openChapterUrl,
       onChineseConvert: _chineseConvert,
       onCopyUrl: _copyChapterUrl,
+      // 新增菜单项回调 - 对应原项目 book_read.xml 缺失的菜单项
+      onDownload: _downloadChapters,
+      onSimulatedReading: _simulatedReading,
+      onSetCharset: _setCharset,
+      onReverseContent: _reverseContent,
+      onDelRubyTag: _delRubyTag,
+      onDelHTag: _delHTag,
+      onGetProgress: _getProgress,
+      onCoverProgress: _coverProgress,
+      onSameTitleRemoved: _sameTitleRemoved,
+      onImageStyle: _imageStyle,
+      // 新增菜单项回调 - 对应原项目 book_read.xml 缺失的菜单项
+      onTocRegex: _openTocRegexDialog,
+      onLog: _showAppLogDialog,
+      onHelp: _showReadMenuHelp,
+      // 菜单项可见性和勾选状态 - 对应原项目 upMenu()
+      isLocalTxt: book?.isLocalTxt ?? false,
+      isEpub: book?.isEpub ?? false,
+      isReplaceRuleChecked: book?.getUseReplaceRule() ?? true,
+      isReSegmentChecked: book?.getReSegment() ?? false,
+      isDelRubyTagChecked: book?.getDelTag(Book.rubyTag) ?? false,
+      isDelHTagChecked: book?.getDelTag(Book.hTag) ?? false,
+      isSameTitleRemovedChecked: _readState.curTextChapter?.sameTitleRemoved ?? false,
+      canSyncProgress: widget.inBookshelf && _canSyncProgress,
     );
   }
 
@@ -598,6 +698,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       // 对应原项目: binding.readMenu.setAutoPage(true)
       setState(() => _showMenu = false);
       // 对应原项目: screenTimeOut = -1L; screenOffTimerStart()
+      _screenTimeOut = -1;
+      screenOffTimerStart();
       showDialog<void>(
         context: context,
         builder: (_) => AutoReadDialog(callBack: _autoReadCallBack),
@@ -1119,7 +1221,37 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   }
 
   @override
-  void screenOffTimerStart() {}
+  void screenOffTimerStart() {
+    // 对应原项目 ReadBookActivity.screenOffTimerStart Line 1711-1726
+    if (_screenTimeOut < 0) {
+      // 负值表示常亮（对应原项目 screenTimeOut < 0 -> keepScreenOn(true)）
+      keepScreenOn(true);
+      return;
+    }
+    if (_screenTimeOut > 0) {
+      // 正值表示保持亮屏一段时间后关闭
+      // 对应原项目: val t = screenTimeOut - sysScreenOffTime; if (t > 0) { keepScreenOn(true); handler.postDelayed(...) }
+      // Flutter 无法直接获取 sysScreenOffTime，使用简化逻辑
+      keepScreenOn(true);
+      _screenOffTimer?.cancel();
+      _screenOffTimer = Timer(
+        Duration(milliseconds: _screenTimeOut),
+        () {
+          keepScreenOn(false);
+        },
+      );
+    } else {
+      // 0 表示不保持亮亮（对应原项目 t <= 0 -> keepScreenOn(false)）
+      keepScreenOn(false);
+    }
+  }
+
+  /// 更新屏幕超时时间（对应原项目 upScreenTimeOut Line 1702-1706）
+  void _upScreenTimeOut() {
+    final keepLightPrefer = int.tryParse(AppConfig.instance.keepLight) ?? 0;
+    _screenTimeOut = keepLightPrefer * 1000;
+    screenOffTimerStart();
+  }
 
   // ========== 自动翻页停止（对应原项目 autoPageStop Line 1139-1146） ==========
 
@@ -1128,7 +1260,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (_isAutoPage) {
       _autoPager?.stop();
       // 对应原项目: binding.readMenu.setAutoPage(false)
-      // 对应原项目: upScreenTimeOut()
+      // 对应原项目: upScreenTimeOut()（恢复屏幕超时设置）
+      _upScreenTimeOut();
       setState(() {});
     }
   }
@@ -1393,6 +1526,198 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('已复制URL'), duration: Duration(seconds: 1)),
+    );
+  }
+
+  /// 下载 - 对应原项目 menu_download
+  void _downloadChapters() {
+    setState(() => _showMenu = false);
+    // TODO: 下载功能需实现具体逻辑
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('下载功能开发中')),
+    );
+  }
+
+  /// 模拟阅读 - 对应原项目 menu_simulated_reading
+  void _simulatedReading() {
+    setState(() => _showMenu = false);
+    // TODO: 模拟阅读需实现具体逻辑
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('模拟阅读功能开发中')),
+    );
+  }
+
+  /// 编码设置 - 对应原项目 menu_set_charset（本地书籍）
+  void _setCharset() {
+    setState(() => _showMenu = false);
+    // TODO: 编码设置需实现具体逻辑
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('编码设置功能开发中')),
+    );
+  }
+
+  /// 倒序内容 - 对应原项目 menu_reverse_content
+  void _reverseContent() {
+    setState(() => _showMenu = false);
+    final book = _readState.book;
+    if (book == null) return;
+    _readNotifier.reverseContent(book);
+  }
+
+  /// 删除ruby标签 - 对应原项目 menu_del_ruby_tag
+  void _delRubyTag() {
+    setState(() => _showMenu = false);
+    final book = _readState.book;
+    if (book == null) return;
+    if (book.getDelTag(Book.rubyTag)) {
+      book.removeDelTag(Book.rubyTag);
+    } else {
+      book.addDelTag(Book.rubyTag);
+    }
+    _readNotifier.refreshContentAll();
+  }
+
+  /// 删除h标签 - 对应原项目 menu_del_h_tag
+  void _delHTag() {
+    setState(() => _showMenu = false);
+    final book = _readState.book;
+    if (book == null) return;
+    if (book.getDelTag(Book.hTag)) {
+      book.removeDelTag(Book.hTag);
+    } else {
+      book.addDelTag(Book.hTag);
+    }
+    _readNotifier.refreshContentAll();
+  }
+
+  /// 获取进度 - 对应原项目 menu_get_progress
+  void _getProgress() {
+    setState(() => _showMenu = false);
+    _readNotifier.syncProgress(
+      newProgressAction: (progress) {
+        if (mounted) sureNewProgress(progress);
+      },
+    );
+  }
+
+  /// 覆盖进度 - 对应原项目 menu_cover_progress
+  void _coverProgress() {
+    setState(() => _showMenu = false);
+    _readNotifier.saveProgress();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已覆盖进度'), duration: Duration(seconds: 1)),
+      );
+    }
+  }
+
+  /// 移除重复标题 - 对应原项目 menu_same_title_removed
+  void _sameTitleRemoved() {
+    setState(() => _showMenu = false);
+    _readNotifier.reverseRemoveSameTitle();
+  }
+
+  /// 图片样式 - 对应原项目 menu_image_style
+  void _imageStyle() {
+    setState(() => _showMenu = false);
+    final imgStyles = [
+      Book.imgStyleDefault,
+      Book.imgStyleFull,
+      Book.imgStyleText,
+      Book.imgStyleSingle,
+    ];
+    final styleNames = ['默认', '全屏', '文字环绕', '单页'];
+    showDialog(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('图片样式'),
+        children: List.generate(imgStyles.length, (index) {
+          return SimpleDialogOption(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              final book = _readState.book;
+              if (book == null) return;
+              book.setImageStyle(imgStyles[index]);
+              if (imgStyles[index] == Book.imgStyleSingle) {
+                // 切换图片样式single后，自动切换为覆盖
+                // TODO: setPageAnim(0) 需实现
+              }
+              _readNotifier.loadContentAwait(
+                _readState.durChapterIndex,
+                upContent: true,
+                resetPageOffset: false,
+              );
+            },
+            child: Text(styleNames[index]),
+          );
+        }),
+      ),
+    );
+  }
+
+  /// 检查 WebDAV 可用性（对应原项目 upMenu 中 AppWebDav.isOk 检查）
+  Future<void> _checkWebDavAvailable() async {
+    try {
+      final isOk = AppWebDav().isOk;
+      if (mounted && _canSyncProgress != isOk) {
+        setState(() => _canSyncProgress = isOk);
+      }
+    } catch (_) {
+      if (mounted && _canSyncProgress) {
+        setState(() => _canSyncProgress = false);
+      }
+    }
+  }
+
+  /// 目录正则 - 对应原项目 menu_toc_regex
+  void _openTocRegexDialog() {
+    setState(() => _showMenu = false);
+    final book = _readState.book;
+    if (book == null) return;
+    showDialog(
+      context: context,
+      builder: (_) => TxtTocRuleDialog(tocRegex: book.tocUrl),
+    );
+  }
+
+  /// 日志 - 对应原项目 menu_log
+  void _showAppLogDialog() {
+    setState(() => _showMenu = false);
+    showDialog(
+      context: context,
+      builder: (_) => const AppLogDialog(),
+    );
+  }
+
+  /// 帮助 - 对应原项目 menu_help -> showHelp("readMenuHelp")
+  void _showReadMenuHelp() {
+    setState(() => _showMenu = false);
+    // 对应原项目 showHelp("readMenuHelp")
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('阅读帮助'),
+        content: const SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('• 点击屏幕中间区域显示/隐藏菜单'),
+              Text('• 左右滑动翻页'),
+              Text('• 长按文字可选择文本'),
+              Text('• 音量键可翻页（需在设置中开启）'),
+              Text('• 顶部书名可查看书籍信息'),
+              Text('• 书源按钮可登录/编辑/禁用书源'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
     );
   }
 }

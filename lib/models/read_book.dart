@@ -1989,6 +1989,54 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     );
   }
 
+  /// 倒序内容（对应原项目 ReadBookViewModel.reverseContent）
+  Future<void> reverseContent(Book book) async {
+    clearTextChapter();
+    final chapterList = state.chapterList;
+    if (chapterList.isEmpty) return;
+    // 反转章节列表
+    final reversedList = chapterList.reversed.toList();
+    for (var i = 0; i < reversedList.length; i++) {
+      reversedList[i].index = i;
+    }
+    state = state.copyWith(chapterList: reversedList);
+    await loadContentAwait(
+      state.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+
+  /// 移除重复标题（对应原项目 ReadBookViewModel.reverseRemoveSameTitle）
+  Future<void> reverseRemoveSameTitle() async {
+    final textChapter = state.curTextChapter;
+    if (textChapter != null && !textChapter.sameTitleRemoved) {
+      // 未找到可移除的重复标题
+    }
+    clearTextChapter();
+    await loadContentAwait(
+      state.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+
+  /// 加入书架（对应原项目 ReadBookActivity.finish 中的加入书架逻辑）
+  Future<void> addToBookshelf() async {
+    final book = state.book;
+    if (book == null) return;
+    book.removeType([BookType.notShelf]);
+    await appDb.bookDao.updateBook(book: book);
+  }
+
+  /// 从书架移除（对应原项目 ReadBookViewModel.removeFromBookshelf）
+  Future<void> removeFromBookshelf() async {
+    final book = state.book;
+    if (book == null) return;
+    await BookHelp.clearCacheByBook(book);
+    await appDb.bookDao.deleteBook(book: book);
+  }
+
   /// 获取阅读进度百分比
   double getProgressPercent() {
     if (state.chapterList.isEmpty) return 0.0;

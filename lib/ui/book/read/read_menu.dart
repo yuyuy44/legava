@@ -82,6 +82,48 @@ class ReadMenu extends StatefulWidget {
   final VoidCallback? onChineseConvert;
   /// 复制URL - 对应原项目 ReadMenu 章节URL长按
   final VoidCallback? onCopyUrl;
+  /// 下载 - menu_download
+  final VoidCallback? onDownload;
+  /// 模拟阅读 - menu_simulated_reading
+  final VoidCallback? onSimulatedReading;
+  /// 编码设置 - menu_set_charset（本地书籍）
+  final VoidCallback? onSetCharset;
+  /// 倒序内容 - menu_reverse_content
+  final VoidCallback? onReverseContent;
+  /// 删除ruby标签 - menu_del_ruby_tag
+  final VoidCallback? onDelRubyTag;
+  /// 删除h标签 - menu_del_h_tag
+  final VoidCallback? onDelHTag;
+  /// 获取进度 - menu_get_progress
+  final VoidCallback? onGetProgress;
+  /// 覆盖进度 - menu_cover_progress
+  final VoidCallback? onCoverProgress;
+  /// 移除重复标题 - menu_same_title_removed
+  final VoidCallback? onSameTitleRemoved;
+  /// 图片样式 - menu_image_style
+  final VoidCallback? onImageStyle;
+  /// 目录正则 - menu_toc_regex（本地TXT书籍）
+  final VoidCallback? onTocRegex;
+  /// 日志 - menu_log
+  final VoidCallback? onLog;
+  /// 帮助 - menu_help
+  final VoidCallback? onHelp;
+  /// 是否为本地TXT书籍（对应原项目 menu_group_text 可见性）
+  final bool isLocalTxt;
+  /// 是否为EPUB书籍（对应原项目 menu_group_epub 可见性）
+  final bool isEpub;
+  /// 是否启用替换规则（对应原项目 menu_enable_replace checked 状态）
+  final bool isReplaceRuleChecked;
+  /// 是否启用重新分段（对应原项目 menu_re_segment checked 状态）
+  final bool isReSegmentChecked;
+  /// 是否删除ruby标签（对应原项目 menu_del_ruby_tag checked 状态）
+  final bool isDelRubyTagChecked;
+  /// 是否删除h标签（对应原项目 menu_del_h_tag checked 状态）
+  final bool isDelHTagChecked;
+  /// 是否移除重复标题（对应原项目 menu_same_title_removed checked 状态）
+  final bool isSameTitleRemovedChecked;
+  /// 是否在书架中且WebDAV可用（对应原项目 menu_get_progress/cover_progress 可见性）
+  final bool canSyncProgress;
 
   const ReadMenu({
     super.key,
@@ -135,6 +177,27 @@ class ReadMenu extends StatefulWidget {
     this.onOpenInBrowser,
     this.onChineseConvert,
     this.onCopyUrl,
+    this.onDownload,
+    this.onSimulatedReading,
+    this.onSetCharset,
+    this.onReverseContent,
+    this.onDelRubyTag,
+    this.onDelHTag,
+    this.onGetProgress,
+    this.onCoverProgress,
+    this.onSameTitleRemoved,
+    this.onImageStyle,
+    this.onTocRegex,
+    this.onLog,
+    this.onHelp,
+    this.isLocalTxt = false,
+    this.isEpub = false,
+    this.isReplaceRuleChecked = true,
+    this.isReSegmentChecked = false,
+    this.isDelRubyTagChecked = false,
+    this.isDelHTagChecked = false,
+    this.isSameTitleRemovedChecked = false,
+    this.canSyncProgress = false,
   });
 
   @override
@@ -1087,7 +1150,8 @@ class _ReadMenuState extends State<ReadMenu>
 
   // ========== OptionsMenu 菜单 - 对应原项目 book_read.xml ==========
 
-  /// 构建 OptionsMenu 菜单项 - 对应原项目 onCompatCreateOptionsMenu
+  /// 构建 OptionsMenu 菜单项 - 对应原项目 onCompatCreateOptionsMenu / book_read.xml
+  /// 对应原项目 upMenu() 中的可见性和勾选状态逻辑
   List<PopupMenuEntry<String>> _buildOptionMenuItems() {
     final items = <PopupMenuEntry<String>>[];
 
@@ -1096,20 +1160,121 @@ class _ReadMenuState extends State<ReadMenu>
       items.addAll([
         const PopupMenuItem(value: 'change_source', child: Text('换源')),
         const PopupMenuItem(value: 'refresh_current', child: Text('刷新')),
+        const PopupMenuItem(value: 'download', child: Text('下载')),
         const PopupMenuItem(value: 'chapter_change_source', child: Text('章节换源')),
         const PopupMenuDivider(),
       ]);
     }
 
-    // 通用菜单项
+    // 本地TXT菜单组 - 对应原项目 menu_group_text（仅本地TXT可见）
+    if (widget.isLocalTxt) {
+      items.addAll([
+        const PopupMenuItem(value: 'toc_regex', child: Text('目录正则')),
+        const PopupMenuDivider(),
+      ]);
+    }
+
+    // 本地书籍菜单组 - 对应原项目 menu_group_local
+    if (widget.isLocalBook) {
+      items.addAll([
+        const PopupMenuItem(value: 'set_charset', child: Text('编码设置')),
+        const PopupMenuDivider(),
+      ]);
+    }
+
+    // 通用菜单项 - 对应原项目 book_read.xml 中的非分组菜单项
     items.addAll([
       const PopupMenuItem(value: 'add_bookmark', child: Text('添加书签')),
       const PopupMenuItem(value: 'edit_content', child: Text('编辑内容')),
       const PopupMenuItem(value: 'page_anim', child: Text('翻页动画')),
-      const PopupMenuItem(value: 'toggle_replace', child: Text('替换规则')),
-      const PopupMenuItem(value: 're_segment', child: Text('重新分段')),
+    ]);
+
+    // 获取进度/覆盖进度 - 对应原项目 menu_get_progress/cover_progress（仅书架中且WebDAV可用时可见）
+    if (widget.canSyncProgress) {
+      items.addAll([
+        const PopupMenuItem(value: 'get_progress', child: Text('获取进度')),
+        const PopupMenuItem(value: 'cover_progress', child: Text('覆盖进度')),
+      ]);
+    }
+
+    // 倒序内容 - 对应原项目 menu_reverse_content（仅在线书籍可见）
+    if (!widget.isLocalBook) {
+      items.add(const PopupMenuItem(value: 'reverse_content', child: Text('倒序内容')));
+    }
+
+    items.addAll([
+      const PopupMenuItem(value: 'simulated_reading', child: Text('模拟阅读')),
+      // 替换规则 - 对应原项目 menu_enable_replace（checkable，显示勾选状态）
+      PopupMenuItem(
+        value: 'toggle_replace',
+        child: Row(
+          children: [
+            Expanded(child: const Text('替换规则')),
+            if (widget.isReplaceRuleChecked)
+              Icon(Icons.check, size: 18, color: _getAccentColor()),
+          ],
+        ),
+      ),
+      // 移除重复标题 - 对应原项目 menu_same_title_removed（checkable）
+      PopupMenuItem(
+        value: 'same_title_removed',
+        child: Row(
+          children: [
+            Expanded(child: const Text('移除重复标题')),
+            if (widget.isSameTitleRemovedChecked)
+              Icon(Icons.check, size: 18, color: _getAccentColor()),
+          ],
+        ),
+      ),
+      // 重新分段 - 对应原项目 menu_re_segment（checkable）
+      PopupMenuItem(
+        value: 're_segment',
+        child: Row(
+          children: [
+            Expanded(child: const Text('重新分段')),
+            if (widget.isReSegmentChecked)
+              Icon(Icons.check, size: 18, color: _getAccentColor()),
+          ],
+        ),
+      ),
+    ]);
+
+    // EPUB 菜单组 - 对应原项目 menu_group_epub（仅EPUB可见）
+    if (widget.isEpub) {
+      items.addAll([
+        const PopupMenuDivider(),
+        // 删除ruby标签 - 对应原项目 menu_del_ruby_tag（checkable）
+        PopupMenuItem(
+          value: 'del_ruby_tag',
+          child: Row(
+            children: [
+              Expanded(child: const Text('删除ruby标签')),
+              if (widget.isDelRubyTagChecked)
+                Icon(Icons.check, size: 18, color: _getAccentColor()),
+            ],
+          ),
+        ),
+        // 删除h标签 - 对应原项目 menu_del_h_tag（checkable）
+        PopupMenuItem(
+          value: 'del_h_tag',
+          child: Row(
+            children: [
+              Expanded(child: const Text('删除h标签')),
+              if (widget.isDelHTagChecked)
+                Icon(Icons.check, size: 18, color: _getAccentColor()),
+            ],
+          ),
+        ),
+      ]);
+    }
+
+    items.addAll([
+      const PopupMenuDivider(),
+      const PopupMenuItem(value: 'image_style', child: Text('图片样式')),
       const PopupMenuItem(value: 'update_toc', child: Text('更新目录')),
       const PopupMenuItem(value: 'effective_replaces', child: Text('生效替换')),
+      const PopupMenuItem(value: 'log', child: Text('日志')),
+      const PopupMenuItem(value: 'help', child: Text('帮助')),
     ]);
 
     // 在线书籍特有菜单
@@ -1174,6 +1339,45 @@ class _ReadMenuState extends State<ReadMenu>
         break;
       case 'copy_url':
         widget.onCopyUrl?.call();
+        break;
+      case 'download':
+        widget.onDownload?.call();
+        break;
+      case 'simulated_reading':
+        widget.onSimulatedReading?.call();
+        break;
+      case 'set_charset':
+        widget.onSetCharset?.call();
+        break;
+      case 'reverse_content':
+        widget.onReverseContent?.call();
+        break;
+      case 'del_ruby_tag':
+        widget.onDelRubyTag?.call();
+        break;
+      case 'del_h_tag':
+        widget.onDelHTag?.call();
+        break;
+      case 'get_progress':
+        widget.onGetProgress?.call();
+        break;
+      case 'cover_progress':
+        widget.onCoverProgress?.call();
+        break;
+      case 'same_title_removed':
+        widget.onSameTitleRemoved?.call();
+        break;
+      case 'image_style':
+        widget.onImageStyle?.call();
+        break;
+      case 'toc_regex':
+        widget.onTocRegex?.call();
+        break;
+      case 'log':
+        widget.onLog?.call();
+        break;
+      case 'help':
+        widget.onHelp?.call();
         break;
     }
   }
