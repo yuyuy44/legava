@@ -93,6 +93,12 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity> {
       appBar: AppBar(
         title: const Text('编辑替换规则'),
         actions: [
+          // 正则帮助按钮
+          IconButton(
+            icon: const Icon(Icons.help_outline),
+            tooltip: '正则帮助',
+            onPressed: () => _showRegexHelp(),
+          ),
           IconButton(
             icon: const Icon(Icons.save),
             onPressed: () => _saveRule(),
@@ -325,5 +331,57 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity> {
         }
         break;
     }
+  }
+
+  /// 显示正则帮助
+  ///
+  /// 对应原项目 ReplaceEditActivity 的帮助入口
+  void _showRegexHelp() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('正则语法参考'),
+        content: const SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('常用正则语法：', style: TextStyle(fontWeight: FontWeight.bold)),
+              SizedBox(height: 8),
+              Text('• . 匹配任意字符（除换行符）'),
+              Text('• * 匹配前一个字符0次或多次'),
+              Text('• + 匹配前一个字符1次或多次'),
+              Text('• ? 匹配前一个字符0次或1次'),
+              Text('• ^ 匹配行首'),
+              Text('• \$ 匹配行尾'),
+              Text('• \\d 匹配数字'),
+              Text('• \\w 匹配字母、数字、下划线'),
+              Text('• \\s 匹配空白字符'),
+              Text('• [abc] 匹配字符集'),
+              Text('• (abc) 分组捕获'),
+              Text('• | 或运算'),
+              Text('• {n,m} 匹配n到m次'),
+              SizedBox(height: 12),
+              Text('替换引用：', style: TextStyle(fontWeight: FontWeight.bold)),
+              SizedBox(height: 8),
+              Text('• \$1 引用第1个捕获组'),
+              Text('• \$2 引用第2个捕获组'),
+              SizedBox(height: 12),
+              Text('示例：', style: TextStyle(fontWeight: FontWeight.bold)),
+              SizedBox(height: 8),
+              Text('匹配: 【(.*?)】'),
+              Text('替换: [\$1]'),
+              Text('效果: 【标题】→ [标题]'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
   }
 }

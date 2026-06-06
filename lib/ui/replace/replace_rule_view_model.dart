@@ -144,6 +144,36 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
     }
   }
 
+  /// 拖拽排序
+  ///
+  /// 将规则从 oldIndex 移动到 newIndex，并更新所有规则的 order
+  Future<void> reorder(int oldIndex, int newIndex) async {
+    try {
+      final allRules = await appDb.replaceRuleDao.all;
+
+      if (oldIndex < 0 ||
+          oldIndex >= allRules.length ||
+          newIndex < 0 ||
+          newIndex >= allRules.length) {
+        return;
+      }
+
+      // 移动元素
+      final item = allRules.removeAt(oldIndex);
+      allRules.insert(newIndex, item);
+
+      // 更新所有规则的 order
+      for (var i = 0; i < allRules.length; i++) {
+        allRules[i].order = i + 1;
+        await appDb.replaceRuleDao.updateReplaceRule(replaceRule: allRules[i]);
+      }
+
+      await loadRules();
+    } catch (e) {
+      Debug.log(msg: '拖拽排序失败: $e', print: false);
+    }
+  }
+
   /// 启用选中规则
   Future<void> enableSelection(List<ReplaceRule> rules) async {
     try {

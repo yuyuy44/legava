@@ -1,8 +1,14 @@
 /// 样式1书籍 Fragment - 对应原 Android 项目的 style1/books/BooksFragment.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/ui/main/main_view_model.dart';
 import 'base_books_adapter.dart';
 import 'books_adapter_grid.dart';
 import 'books_adapter_list.dart';
@@ -26,28 +32,42 @@ abstract class BooksFragmentCallback {
 }
 
 /// 样式1书籍 Fragment
-class BooksFragment extends StatefulWidget {
+class BooksFragment extends ConsumerStatefulWidget {
   final List<BookItem> books;
   final BookshelfStyle style;
+  final int groupId; // 分组 ID（对应原项目 groupId）
+  final bool enableRefresh; // 是否启用下拉刷新（对应原项目 enableRefresh）
   final dynamic callback; // 使用 dynamic 以支持多种回调类型
 
   const BooksFragment({
     super.key,
     required this.books,
     required this.style,
+    this.groupId = -1,
+    this.enableRefresh = true,
     required this.callback,
   });
 
   @override
-  State<BooksFragment> createState() => BooksFragmentState();
+  ConsumerState<BooksFragment> createState() => BooksFragmentState();
 }
 
-class BooksFragmentState extends State<BooksFragment> {
+class BooksFragmentState extends ConsumerState<BooksFragment> {
   final ScrollController _scrollController = ScrollController();
+
+  /// 最后更新时间定时器（对应原项目 upLastUpdateTimeJob）
+  Timer? _lastUpdateTimeTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startLastUpdateTimeJob();
+  }
 
   @override
   void dispose() {
     _scrollController.dispose();
+    _lastUpdateTimeTimer?.cancel();
     super.dispose();
   }
 
@@ -61,8 +81,39 @@ class BooksFragmentState extends State<BooksFragment> {
     }
   }
 
-  /// 下拉刷新回调
+  /// 启动最后更新时间定时刷新（对应原项目 startLastUpdateTimeJob）
+  /// 每30秒刷新一次最后更新时间
+  void _startLastUpdateTimeJob() {
+    _lastUpdateTimeTimer?.cancel();
+    if (!AppConfig.instance.showLastUpdateTime || widget.style != BookshelfStyle.list) {
+      return;
+    }
+    _lastUpdateTimeTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) {
+        if (mounted) {
+          setState(() {
+            // 触发重建以刷新最后更新时间显示
+          });
+        }
+      },
+    );
+  }
+
+  /// 下拉刷新回调（对应原项目 SwipeRefreshLayout.onRefresh -> activityViewModel.upToc）
   Future<void> _handleRefresh() async {
+    // 对应原项目: activityViewModel.upToc(booksAdapter.getItems())
+    final mainVm = ref.read(mainViewModelProvider.notifier);
+    final bookList = <Book>[];
+    for (final item in widget.books) {
+      final book = await appDb.bookDao.getBook(item.bookUrl);
+      if (book != null) {
+        bookList.add(book);
+      }
+    }
+    await mainVm.upToc(bookList);
+
+    // 同时调用 callback 的 onRefresh
     if (widget.callback is BooksFragmentCallback) {
       await (widget.callback as BooksFragmentCallback).onRefresh();
     }
@@ -100,8 +151,12 @@ class BooksFragmentState extends State<BooksFragment> {
     }
 
     // 包裹 RefreshIndicator 实现下拉刷新（对应原项目 SwipeRefreshLayout）
+    // enableRefresh 控制是否启用下拉刷新（对应原项目 binding.refreshLayout.isEnabled = enableRefresh）
     return RefreshIndicator(
-      onRefresh: _handleRefresh,
+      onRefresh: widget.enableRefresh ? _handleRefresh : () async {},
+      notificationPredicate: widget.enableRefresh
+          ? defaultScrollNotificationPredicate
+          : (_) => false,
       child: adapter,
     );
   }

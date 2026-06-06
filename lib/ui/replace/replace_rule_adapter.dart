@@ -12,6 +12,7 @@ abstract class ReplaceRuleAdapterCallback {
   void toTop(ReplaceRule rule);
   void toBottom(ReplaceRule rule);
   void upOrder();
+  void reorder(int oldIndex, int newIndex);
   void upCountView(int selectedCount, int totalCount);
 }
 
@@ -48,8 +49,11 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
       );
     }
 
-    return ListView.builder(
+    return ReorderableListView.builder(
       itemCount: widget.rules.length,
+      onReorderItem: (int oldIndex, int newIndex) {
+        widget.callback.reorder(oldIndex, newIndex);
+      },
       itemBuilder: (context, index) {
         final rule = widget.rules[index];
         return _buildRuleItem(rule);
@@ -62,23 +66,33 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
     final isSelected = widget.selected.contains(rule);
 
     return Card(
+      key: ValueKey(rule.id),
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: ListTile(
-        leading: Checkbox(
-          value: isSelected,
-          onChanged: (value) {
-            setState(() {
-              if (value == true) {
-                widget.selected.add(rule);
-              } else {
-                widget.selected.remove(rule);
-              }
-            });
-            widget.callback.upCountView(
-              widget.selected.length,
-              widget.rules.length,
-            );
-          },
+        leading: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ReorderableDragStartListener(
+              index: widget.rules.indexOf(rule),
+              child: const Icon(Icons.drag_handle, color: Colors.grey),
+            ),
+            Checkbox(
+              value: isSelected,
+              onChanged: (value) {
+                setState(() {
+                  if (value == true) {
+                    widget.selected.add(rule);
+                  } else {
+                    widget.selected.remove(rule);
+                  }
+                });
+                widget.callback.upCountView(
+                  widget.selected.length,
+                  widget.rules.length,
+                );
+              },
+            ),
+          ],
         ),
         title: Text(
           _getDisplayNameGroup(rule),
@@ -136,9 +150,34 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
         widget.callback.toBottom(rule);
         break;
       case 'delete':
-        widget.selected.remove(rule);
-        widget.callback.delete(rule);
+        _confirmDelete(rule);
         break;
+    }
+  }
+
+  /// 确认删除对话框
+  Future<void> _confirmDelete(ReplaceRule rule) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('确认删除'),
+        content: Text('确定要删除规则「${rule.name}」吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      widget.selected.remove(rule);
+      widget.callback.delete(rule);
     }
   }
 }

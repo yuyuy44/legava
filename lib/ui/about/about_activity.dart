@@ -27,6 +27,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../helpers/config/app_config.dart';
 import '../../helpers/crash_handler.dart';
+import '../../helpers/update/app_update.dart';
 import '../../constants/app_const.dart'; // AppConst
 import '../../constants/app_log.dart'; // AppLog
 import '../../utils/zip_utils.dart';
@@ -333,13 +334,66 @@ class _AboutActivityState extends State<AboutActivity> {
   }
 
   /// 检查更新
+  ///
+  /// 对应原项目: AboutFragment.checkUpdate() 调用 AppUpdate.check()
   Future<void> _checkUpdate(BuildContext context) async {
-    showDialog(context: context, builder: (context) => const UpdateDialog());
+    // 显示加载对话框
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const AlertDialog(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 16),
+            Text('正在检查更新...'),
+          ],
+        ),
+      ),
+    );
+
+    try {
+      final gitHubUpdate = AppUpdate.gitHubUpdate;
+      if (gitHubUpdate == null) {
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        _showToast(context, '当前已是最新版本');
+        return;
+      }
+
+      final updateInfo = await gitHubUpdate.check();
+
+      if (!context.mounted) return;
+      // 关闭加载对话框
+      Navigator.of(context).pop();
+
+      // 显示更新对话框（有新版本）
+      showDialog(
+        context: context,
+        builder: (context) => UpdateDialog(
+          newVersion: updateInfo.tagName,
+          updateLog: updateInfo.updateLog,
+          downloadUrl: updateInfo.downloadUrl,
+          fileName: updateInfo.fileName,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      // 关闭加载对话框
+      Navigator.of(context).pop();
+
+      final msg = e.toString();
+      if (msg.contains('已是最新版本')) {
+        _showToast(context, '当前已是最新版本');
+      } else {
+        _showToast(context, '检查更新失败: $msg');
+      }
+    }
   }
 
   /// 打开贡献者页面
   Future<void> _openContributorsUrl(BuildContext context) async {
-    const url = ''; //'https://github.com/gedoor/legado/graphs/contributors';
+    const url = 'https://github.com/gedoor/legado/graphs/contributors';
     final uri = Uri.parse(url);
 
     if (await canLaunchUrl(uri)) {

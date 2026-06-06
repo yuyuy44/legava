@@ -7,6 +7,7 @@
 /// - 判断类型并导入（根据 Content-Type）
 library;
 
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -140,7 +141,8 @@ class OnLineImportViewModel
   ///
   /// 对应原项目: OnLineImportViewModel.determineType() L78-109
   ///
-  /// 返回: 导入的类型名称（用于显示成功消息）
+  /// 返回: 导入的类型名称（bookSource/rssSource/replaceRule/httpTTS/dictRule/txtRule/theme/readConfig）
+  /// 用于 Activity 根据类型显示对应的导入对话框
   Future<String?> determineType(String url) async {
     try {
       // 使用 Dio 获取 Content-Type
@@ -153,17 +155,53 @@ class OnLineImportViewModel
       if (contentType == 'application/zip' ||
           contentType == 'application/octet-stream') {
         // ZIP 文件：导入阅读配置
-        final bytes = await getBytes(url);
-        if (bytes != null) {
-          await importReadConfig(bytes);
-          return '排版配置';
-        }
+        return 'readConfig';
       } else {
-        // 其他类型：作为 JSON 导入
-        await importJson(Uri.parse(url));
-        return 'JSON 数据';
+        // 其他类型：获取文本内容后根据 JSON 字段判断类型
+        final text = await getText(url);
+        if (text == null || text.isEmpty) {
+          return null;
+        }
+
+        // 解析 JSON 判断类型
+        dynamic parsed;
+        try {
+          parsed = jsonDecode(text);
+        } catch (e) {
+          return null;
+        }
+
+        Map<String, dynamic> map;
+        if (parsed is List) {
+          if (parsed.isEmpty) return null;
+          final first = parsed[0];
+          if (first is! Map<String, dynamic>) return null;
+          map = first;
+        } else if (parsed is Map<String, dynamic>) {
+          map = parsed;
+        } else {
+          return null;
+        }
+
+        // 根据 JSON 内容判断类型（对应原项目 BaseAssociationViewModel._detectImportType）
+        if (map.containsKey('bookSourceUrl')) {
+          return 'bookSource';
+        } else if (map.containsKey('sourceUrl')) {
+          return 'rssSource';
+        } else if (map.containsKey('pattern')) {
+          return 'replaceRule';
+        } else if (map.containsKey('themeName')) {
+          return 'theme';
+        } else if (map.containsKey('showRule')) {
+          return 'dictRule';
+        } else if (map.containsKey('name') && map.containsKey('rule')) {
+          return 'txtRule';
+        } else if (map.containsKey('name') && map.containsKey('url')) {
+          return 'httpTTS';
+        }
+
+        return null;
       }
-      return null;
     } catch (e) {
       state = state.copyWith(error: e.toString());
       rethrow;

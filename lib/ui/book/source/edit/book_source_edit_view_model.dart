@@ -8,6 +8,7 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/data/entities/rule/toc_rule.dart';
 import 'package:legado_flutter/helpers/crash_handler.dart';
+import 'package:legado_flutter/helpers/http/cookie_store.dart';
 import 'package:legado_flutter/helpers/rule_complete.dart';
 
 /// 编辑字段定义
@@ -744,8 +745,12 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
 
   /// 清除 Cookie（对应原项目 clearCookie）
   void clearCookie(String url) {
-    // TODO: CookieStore 需实现清除Cookie功能
-    CrashHandler().talker.info('清除Cookie: $url');
+    try {
+      cookieStore.removeCookie(url);
+      CrashHandler().talker.info('清除Cookie: $url');
+    } catch (e) {
+      CrashHandler().talker.error('clearCookie error: $e');
+    }
   }
 
   /// 获取当前 loginUrl（用于菜单显示判断）

@@ -2,13 +2,21 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:pretty_qr_code/pretty_qr_code.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legado_flutter/ui/book/source/debug/book_source_debug_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
+import 'package:legado_flutter/ui/widget/dialog/url_option_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
+import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:legado_flutter/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'book_source_edit_view_model.dart';
 
@@ -455,10 +463,7 @@ class _BookSourceEditActivityState
 
       // 二维码分享（对应原项目 menu_share_qr）
       case 'shareQr':
-        // TODO: 二维码分享功能需实现
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('二维码分享功能待实现')),
-        );
+        _shareSourceQr(notifier);
 
       // 文字分享（对应原项目 menu_share_str）
       case 'shareStr':
@@ -493,11 +498,11 @@ class _BookSourceEditActivityState
     try {
       final source = notifier.buildCurrentSource();
       final jsonString = jsonEncode(source.toJson());
-      // TODO: 集成系统分享功能 (share_plus 包)
-      // 临时方案：复制到剪贴板
-      Clipboard.setData(ClipboardData(text: jsonString));
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('书源JSON已复制到剪贴板')),
+      SharePlus.instance.share(
+        ShareParams(
+          text: jsonString,
+          subject: '分享书源: ${source.bookSourceName}',
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -516,8 +521,7 @@ class _BookSourceEditActivityState
     final comment = source.getDisplayVariableComment(
       '源变量可在js中通过source.getVariable()获取',
     );
-    // TODO: source.getVariable() 需实现
-    const variable = '';
+    final variable = source.getVariable();
 
     if (!mounted) return;
     showDialog(
@@ -534,10 +538,115 @@ class _BookSourceEditActivityState
 
   /// 显示帮助（对应原项目 menu_help -> showHelp("ruleHelp")）
   void _showHelp() {
-    // TODO: 集成帮助页面
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('帮助功能待实现')),
-    );
+    try {
+      rootBundle.loadString('assets/web/help/md/ruleHelp.md').then((mdText) {
+        if (!mounted) return;
+        showDialog(
+          context: context,
+          builder: (context) => TextDialog(
+            title: '帮助',
+            content: mdText,
+            mode: TextDialogMode.md,
+          ),
+        );
+      }).catchError((e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('加载帮助文件失败: $e')),
+        );
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('加载帮助文件失败: $e')),
+      );
+    }
+  }
+
+  /// 二维码分享（对应原项目 menu_share_qr）
+  void _shareSourceQr(BookSourceEditViewModel notifier) {
+    try {
+      final source = notifier.buildCurrentSource();
+      final jsonStr = jsonEncode(source.toJson());
+
+      final qrKey = GlobalKey();
+
+      showDialog(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('书源二维码'),
+          content: SizedBox(
+            width: 200,
+            height: 200,
+            child: RepaintBoundary(
+              key: qrKey,
+              child: PrettyQrView.data(
+                data: jsonStr,
+                decoration: const PrettyQrDecoration(
+                  shape: PrettyQrSmoothSymbol(roundFactor: 0),
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('关闭'),
+            ),
+            TextButton(
+              onPressed: () async {
+                final navigator = Navigator.of(dialogContext);
+                final messenger = ScaffoldMessenger.of(context);
+                try {
+                  final boundary = qrKey.currentContext
+                      ?.findRenderObject() as RenderRepaintBoundary?;
+                  if (boundary == null) {
+                    if (!mounted) return;
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('无法生成二维码图片')),
+                    );
+                    return;
+                  }
+                  final image = await boundary.toImage(pixelRatio: 3.0);
+                  final byteData =
+                      await image.toByteData(format: ui.ImageByteFormat.png);
+                  final pngBytes = byteData?.buffer.asUint8List();
+                  if (pngBytes == null || pngBytes.isEmpty) {
+                    if (!mounted) return;
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('二维码图片生成失败')),
+                    );
+                    return;
+                  }
+                  final tempDir = await getTemporaryDirectory();
+                  final file = File('${tempDir.path}/qr_code.png');
+                  await file.writeAsBytes(pngBytes);
+                  await SharePlus.instance.share(
+                    ShareParams(
+                      files: [XFile(file.path)],
+                      subject: source.bookSourceName,
+                    ),
+                  );
+                  if (!mounted) return;
+                  navigator.pop();
+                } catch (e) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(content: Text('分享失败: $e')),
+                  );
+                }
+              },
+              child: const Text('分享'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('生成二维码失败: $e')),
+      );
+    }
   }
 
   /// 退出确认对话框（对应原项目 finish() 中的 alert）
@@ -582,7 +691,12 @@ class _BookSourceEditActivityState
   void onHelpActionSelect(String action) {
     switch (action) {
       case 'urlOption':
-        // TODO: UrlOptionDialog 需实现
+        showDialog(
+          context: context,
+          builder: (_) => UrlOptionDialog(
+            callback: _UrlOptionCallback(this),
+          ),
+        );
         break;
       case 'ruleHelp':
       case 'jsHelp':
@@ -625,8 +739,20 @@ class _BookSourceEditActivityState
 
   @override
   void setVariable(String key, String? variable) {
-    // TODO: source.setVariable() 需实现
-    // 对应原项目: viewModel.bookSource?.setVariable(variable)
+    final notifier = ref.read(bookSourceEditViewModelProvider.notifier);
+    final source = notifier.buildCurrentSource();
+    source.setVariable(variable);
+  }
+}
+
+/// URL 选项回调（对应原项目 UrlOptionCallback）
+class _UrlOptionCallback implements UrlOptionCallback {
+  final _BookSourceEditActivityState _state;
+  _UrlOptionCallback(this._state);
+
+  @override
+  void onSuccess(String jsonOptions) {
+    _state.sendText(jsonOptions);
   }
 }
 

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/ui/association/import_book_source_dialog.dart';
+import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
 import 'book_source_debug_view_model.dart';
 
 /// 书源调试页面 - 对应原 Android 项目的 BookSourceDebugActivity.kt
@@ -231,8 +233,15 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           // 扫描二维码（对应原项目 menu_scan）
           IconButton(
             icon: const Icon(Icons.qr_code_scanner),
-            onPressed: () {
-              // TODO: [QR扫描] 需实现二维码扫描功能
+            onPressed: () async {
+              final result = await QrCodeResult.launch(context);
+              if (!mounted) return;
+              if (result != null && result.isNotEmpty) {
+                showDialog(
+                  context: context,
+                  builder: (_) => ImportBookSourceDialog(source: result),
+                );
+              }
             },
             tooltip: '扫描二维码',
           ),

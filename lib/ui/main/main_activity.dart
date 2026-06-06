@@ -10,6 +10,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/local_config.dart';
 import 'package:legado_flutter/services/http_read_aloud_service.dart';
 import 'package:legado_flutter/services/tts_read_aloud_service.dart';
+import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'main_view_model.dart';
 import 'bookshelf/base_bookshelf_fragment.dart';
 import 'explore/explore_page.dart';
@@ -224,7 +225,10 @@ class _MainActivityState extends ConsumerState<MainActivity>
           TextButton(
             onPressed: () {
               Navigator.of(context).pop();
-              // TODO: [CrashLogsDialog] 需实现崩溃日志对话框
+              showDialog(
+                context: context,
+                builder: (_) => const AppLogDialog(),
+              );
             },
             child: const Text('是'),
           ),

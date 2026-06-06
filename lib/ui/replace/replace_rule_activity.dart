@@ -659,6 +659,11 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
   }
 
   @override
+  void reorder(int oldIndex, int newIndex) {
+    ref.read(replaceRuleViewModelProvider.notifier).reorder(oldIndex, newIndex);
+  }
+
+  @override
   void upCountView(int selectedCount, int totalCount) {
     setState(() {
       _isSelectionMode = selectedCount > 0;

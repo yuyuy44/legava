@@ -4,40 +4,43 @@
 /// **Flutter 实现**: class BookshelfFragment2 with BaseBookshelfFragmentMixin
 ///
 /// Style2 特点：
-/// - 使用单个 RecyclerView 显示所有书籍
+/// - 使用单个 RecyclerView 显示所有书籍和分组
 /// - 根据 bookshelfLayout 选择网格或列表布局
-/// - 通过 groupId 过滤书籍
+/// - 根级别显示 BookGroup + Book 混合列表
+/// - 点击分组进入子分组
+/// - 长按分组弹出 GroupEditDialog
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart'; // ConsumerState, ref
-import 'dart:io'; // File
-import 'package:file_selector/file_selector.dart'; // XFile, getSaveLocation
-import 'package:legado_flutter/data/entities/book.dart'; // Book
-import 'package:legado_flutter/data/app_database.dart'; // appDb
-import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/ui/main/bookshelf/base_bookshelf_fragment.dart'; // BaseBookshelfFragmentMixin, BookItem
-import 'package:legado_flutter/ui/main/main_view_model.dart'; // MainViewModel
-import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart'; // bookshelfProvider
-import 'package:legado_flutter/ui/book/import/remote/remote_book_activity.dart'; // RemoteBookActivity
-import 'package:legado_flutter/ui/book/search/book_search_activity.dart'; // SearchScreen
-import 'package:legado_flutter/ui/book/import/local/import_local_activity.dart'; // ImportBookScreen
-import 'package:legado_flutter/ui/book/manage/bookshelf_activity.dart'; // BookshelfActivity
-import 'package:legado_flutter/ui/book/cache/cache_activity.dart'; // CacheActivity
-import 'package:legado_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
-import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart'; // GroupManageDialog
-import '../style1/books/books_fragment.dart' as books_frag;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:io';
+import 'dart:async';
+import 'package:file_selector/file_selector.dart';
+import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legado_flutter/data/entities/book_group.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/ui/main/bookshelf/base_bookshelf_fragment.dart';
+import 'package:legado_flutter/ui/main/main_view_model.dart';
+import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart';
+import 'package:legado_flutter/ui/book/import/remote/remote_book_activity.dart';
+import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
+import 'package:legado_flutter/ui/book/import/local/import_local_activity.dart';
+import 'package:legado_flutter/ui/book/manage/bookshelf_activity.dart';
+import 'package:legado_flutter/ui/book/cache/cache_activity.dart';
+import 'package:legado_flutter/ui/about/app_log_dialog.dart';
+import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart';
+import 'package:legado_flutter/ui/book/group/group_edit_dialog.dart';
+import 'package:legado_flutter/utils/time_utils.dart' as legado_time;
 
 /// 样式2书架 Fragment（对应原项目 BookshelfFragment2.kt）
 class BookshelfFragment2 extends ConsumerStatefulWidget {
-  final List<BookItem> books;
-  final books_frag.BookshelfStyle style;
+  final List<BookItem>? initialBooks;
   final BaseBookshelfFragmentCallback callback;
 
   const BookshelfFragment2({
     super.key,
-    required this.books,
-    required this.style,
+    this.initialBooks,
     required this.callback,
   });
 
@@ -47,45 +50,238 @@ class BookshelfFragment2 extends ConsumerStatefulWidget {
 
 class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     with BaseBookshelfFragmentMixin<BookshelfFragment2> {
-  /// BooksFragment 的 GlobalKey，用于调用 gotoTop 方法
-  final GlobalKey<books_frag.BooksFragmentState> _booksFragmentKey =
-      GlobalKey<books_frag.BooksFragmentState>();
+  /// 分组列表（对应原项目 bookGroups）
+  List<BookGroup> _bookGroups = [];
+
+  /// 当前 groupId（对应原项目 groupId = BookGroup.IdRoot）
+  int _currentGroupId = BookGroup.idRoot;
+
+  /// 当前书籍列表
+  List<BookItem> _currentBooks = [];
+
+  /// 是否启用下拉刷新（对应原项目 enableRefresh）
+  bool _enableRefresh = true;
+
+  /// 最后更新时间定时器（对应原项目 upLastUpdateTimeJob）
+  Timer? _lastUpdateTimeTimer;
 
   @override
   void initState() {
     super.initState();
-    // 初始化 groupId 和 books
-    groupId = 0; // 对应原项目 Line 70: BookGroup.IdRoot
-    books = widget.books;
+    groupId = BookGroup.idRoot;
+    books = widget.initialBooks ?? [];
 
     // 初始化分组数据（对应原项目 Line 124-131）
     initBookGroupData();
+
+    // 首次加载书架数据
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(bookshelfProvider.notifier).loadBooks();
+    });
+
+    // 启动最后更新时间定时刷新
+    _startLastUpdateTimeJob();
   }
 
   @override
   void dispose() {
-    // 清理分组数据订阅（对应原项目 removeObservers）
+    _lastUpdateTimeTimer?.cancel();
     disposeBookGroupData();
     super.dispose();
   }
 
+  /// 启动最后更新时间定时刷新（对应原项目 startLastUpdateTimeJob）
+  void _startLastUpdateTimeJob() {
+    _lastUpdateTimeTimer?.cancel();
+    if (!AppConfig.instance.showLastUpdateTime) {
+      return;
+    }
+    _lastUpdateTimeTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) {
+        if (mounted) {
+          setState(() {
+            // 触发重建以刷新最后更新时间显示
+          });
+        }
+      },
+    );
+  }
+
+  /// 获取混合列表项（对应原项目 getItems）
+  /// 根级别返回 bookGroups + books，子分组只返回 books
+  List<dynamic> _getItems() {
+    if (_currentGroupId == BookGroup.idRoot) {
+      return [..._bookGroups, ..._currentBooks];
+    }
+    return _currentBooks;
+  }
+
+  /// 返回上级分组（对应原项目 back()）
+  bool back() {
+    if (_currentGroupId != BookGroup.idRoot) {
+      setState(() {
+        _currentGroupId = BookGroup.idRoot;
+      });
+      _loadBooksForGroup();
+      return true;
+    }
+    return false;
+  }
+
+  /// 加载指定分组的书籍
+  void _loadBooksForGroup() async {
+    final bookshelfState = ref.read(bookshelfProvider);
+    final allBooks = bookshelfState.books;
+
+    if (_currentGroupId == BookGroup.idRoot) {
+      _currentBooks = _mapBooks(allBooks);
+      _enableRefresh = true;
+    } else {
+      _currentBooks = _mapBooks(allBooks.where((book) {
+        if (_currentGroupId == BookGroup.idLocal) {
+          return book.isLocal;
+        }
+        return book.group & _currentGroupId > 0;
+      }));
+
+      final group = _bookGroups.firstWhere(
+        (g) => g.groupId == _currentGroupId,
+        orElse: () => BookGroup(groupId: _currentGroupId),
+      );
+      _enableRefresh = group.enableRefresh;
+    }
+
+    books = _currentBooks;
+    setState(() {});
+  }
+
+  /// 将 Book 列表映射为 BookItem 列表
+  List<BookItem> _mapBooks(Iterable<Book> books) {
+    return books.map((book) => BookItem(
+      bookUrl: book.bookUrl,
+      name: book.name,
+      author: book.author,
+      coverUrl: book.coverUrl,
+      durChapterIndex: book.durChapterIndex,
+      totalChapterNum: book.totalChapterNum,
+      isLocal: book.isLocal,
+      durChapterTitle: book.durChapterTitle,
+      latestChapterTitle: book.latestChapterTitle,
+      durChapterTime: book.durChapterTime,
+      latestChapterTime: book.latestChapterTime,
+      lastCheckCount: book.lastCheckCount,
+      group: book.group,
+    )).toList();
+  }
+
+  /// 点击分组项（对应原项目 onItemClick -> BookGroup -> groupId = item.groupId）
+  void _onGroupClick(BookGroup group) {
+    setState(() {
+      _currentGroupId = group.groupId;
+    });
+    _loadBooksForGroup();
+  }
+
+  /// 长按分组项（对应原项目 onItemLongClick -> BookGroup -> GroupEditDialog）
+  void _onGroupLongClick(BookGroup group) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => GroupEditDialog(
+        group: group,
+        onSave: (groupName, bookSort, enableRefresh, cover) async {
+          final updatedGroup = group.copyWith(
+            groupName: groupName,
+            bookSort: bookSort,
+            enableRefresh: enableRefresh,
+            cover: cover,
+          );
+          await appDb.bookGroupDao.updateBookGroup(bookGroup: updatedGroup);
+          if (dialogContext.mounted) {
+            Navigator.of(dialogContext).pop();
+          }
+        },
+        onDelete: () async {
+          await appDb.bookGroupDao.deleteBookGroup(bookGroup: group);
+          if (dialogContext.mounted) {
+            Navigator.of(dialogContext).pop();
+          }
+        },
+      ),
+    );
+  }
+
+  /// 点击书籍项（对应原项目 onItemClick -> Book -> startActivityForBook）
+  void _onBookClick(BookItem book) {
+    widget.callback.clickBook(book);
+  }
+
+  /// 长按书籍项（对应原项目 onItemLongClick -> Book -> BookInfoActivity）
+  void _onBookLongClick(BookItem book) {
+    widget.callback.longClickBook(book);
+  }
+
+  /// 下拉刷新回调（对应原项目 SwipeRefreshLayout.onRefresh -> activityViewModel.upToc）
+  Future<void> _handleRefresh() async {
+    final mainVm = ref.read(mainViewModelProvider.notifier);
+    final bookList = <Book>[];
+    for (final item in _currentBooks) {
+      final book = await appDb.bookDao.getBook(item.bookUrl);
+      if (book != null) {
+        bookList.add(book);
+      }
+    }
+    await mainVm.upToc(bookList);
+  }
+
+  /// 格式化时间戳为相对时间描述
+  String _formatTime(int timestamp) {
+    if (timestamp <= 0) return '';
+    return legado_time.TimeUtils.formatRelativeTime(timestamp);
+  }
+
+  /// 获取当前标题（对应原项目 initBooksData 中的标题设置）
+  String _getTitle() {
+    if (_currentGroupId == BookGroup.idRoot) {
+      return '书架';
+    }
+    final group = _bookGroups.firstWhere(
+      (g) => g.groupId == _currentGroupId,
+      orElse: () => BookGroup(groupId: _currentGroupId, groupName: ''),
+    );
+    return '书架(${group.groupName})';
+  }
+
   @override
   Widget build(BuildContext context) {
+    // 监听书架数据变化
+    final bookshelfState = ref.watch(bookshelfProvider);
+
+    // 更新当前书籍列表
+    _updateBooksFromState(bookshelfState);
+
+    final items = _getItems();
+    final layout = AppConfig.instance.bookshelfLayout;
+    final isList = layout == 1;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('书架'),
+        title: Text(_getTitle()),
+        leading: _currentGroupId != BookGroup.idRoot
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: back,
+              )
+            : null,
         actions: [
-          // 搜索按钮
           IconButton(
             icon: const Icon(Icons.search),
             onPressed: widget.callback.search,
           ),
-          // 更多菜单（对应原项目 Line 89-122: onCompatCreateOptionsMenu + onCompatOptionsItemSelected）
           PopupMenuButton<String>(
             onSelected: (value) async {
               switch (value) {
                 case 'remote':
-                  // 远程书籍（对应原项目 Line 96）
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => const RemoteBookActivity(),
@@ -93,18 +289,15 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   );
                   break;
                 case 'search':
-                  // 搜索（对应原项目 Line 97）
                   Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const SearchScreen()),
                   );
                   break;
                 case 'update_toc':
-                  // 更新目录（对应原项目 Line 98）
                   final mainVm = ref.read(mainViewModelProvider.notifier);
                   final messenger = ScaffoldMessenger.of(context);
-
                   final bookList = <Book>[];
-                  for (final item in widget.books) {
+                  for (final item in _currentBooks) {
                     final book = await appDb.bookDao.getBook(item.bookUrl);
                     if (book != null) {
                       bookList.add(book);
@@ -117,28 +310,23 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   );
                   break;
                 case 'layout':
-                  // 配置书架（对应原项目 Line 99）
                   configBookshelf();
                   break;
                 case 'group_manage':
-                  // 分组管理（对应原项目 Line 100）
                   showDialog(
                     context: context,
                     builder: (_) => const GroupManageDialog(),
                   );
                   break;
                 case 'add_local':
-                  // 添加本地书籍（对应原项目 Line 101）
                   Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const ImportBookScreen()),
                   );
                   break;
                 case 'add_url':
-                  // 添加URL书籍（对应原项目 Line 102）
                   showAddBookByUrlAlert();
                   break;
                 case 'manage':
-                  // 书架管理（对应原项目 Line 103-105）
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => const BookshelfActivity(),
@@ -146,7 +334,6 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   );
                   break;
                 case 'download':
-                  // 下载管理（对应原项目 Line 107-109）
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => CacheActivity(groupId: groupId),
@@ -154,20 +341,16 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   );
                   break;
                 case 'export':
-                  // 导出书架（对应原项目 Line 111-117）
                   final bookshelfVm = ref.read(bookshelfProvider.notifier);
-
                   final bookList = <Book>[];
-                  for (final item in widget.books) {
+                  for (final item in _currentBooks) {
                     final book = await appDb.bookDao.getBook(item.bookUrl);
                     if (book != null) {
                       bookList.add(book);
                     }
                   }
-
                   await bookshelfVm.exportBookshelf(bookList, (filePath) async {
                     final messenger = ScaffoldMessenger.of(context);
-
                     try {
                       final suggestedName = 'bookshelf.json';
                       final location = await getSaveLocation(
@@ -179,13 +362,10 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                           ),
                         ],
                       );
-
                       if (location == null) return;
-
                       final sourceFile = File(filePath);
                       final destFile = File(location.path);
                       await sourceFile.copy(destFile.path);
-
                       if (!mounted) return;
                       messenger.showSnackBar(
                         SnackBar(content: Text('导出成功: ${destFile.path}')),
@@ -199,11 +379,9 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   });
                   break;
                 case 'import':
-                  // 导入书架（对应原项目 Line 119）
                   importBookshelfAlert(groupId);
                   break;
                 case 'log':
-                  // 日志查看（对应原项目 Line 120）
                   showDialog(
                     context: context,
                     builder: (_) => const AppLogDialog(),
@@ -215,134 +393,470 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               const PopupMenuItem(
                 value: 'remote',
                 child: Row(
-                  children: [
-                    Icon(Icons.cloud_download),
-                    SizedBox(width: 8),
-                    Text('远程书籍'),
-                  ],
+                  children: [Icon(Icons.cloud_download), SizedBox(width: 8), Text('远程书籍')],
                 ),
               ),
               const PopupMenuItem(
                 value: 'search',
                 child: Row(
-                  children: [
-                    Icon(Icons.search),
-                    SizedBox(width: 8),
-                    Text('搜索'),
-                  ],
+                  children: [Icon(Icons.search), SizedBox(width: 8), Text('搜索')],
                 ),
               ),
               const PopupMenuItem(
                 value: 'update_toc',
                 child: Row(
-                  children: [
-                    Icon(Icons.refresh),
-                    SizedBox(width: 8),
-                    Text('更新目录'),
-                  ],
+                  children: [Icon(Icons.refresh), SizedBox(width: 8), Text('更新目录')],
                 ),
               ),
               const PopupMenuItem(
                 value: 'layout',
                 child: Row(
-                  children: [
-                    Icon(Icons.view_quilt),
-                    SizedBox(width: 8),
-                    Text('书架布局'),
-                  ],
+                  children: [Icon(Icons.view_quilt), SizedBox(width: 8), Text('书架布局')],
                 ),
               ),
               const PopupMenuItem(
                 value: 'group_manage',
                 child: Row(
-                  children: [
-                    Icon(Icons.groups),
-                    SizedBox(width: 8),
-                    Text('分组管理'),
-                  ],
+                  children: [Icon(Icons.groups), SizedBox(width: 8), Text('分组管理')],
                 ),
               ),
               const PopupMenuItem(
                 value: 'add_local',
                 child: Row(
-                  children: [
-                    Icon(Icons.add),
-                    SizedBox(width: 8),
-                    Text('添加本地书籍'),
-                  ],
+                  children: [Icon(Icons.add), SizedBox(width: 8), Text('添加本地书籍')],
                 ),
               ),
               const PopupMenuItem(
                 value: 'add_url',
                 child: Row(
-                  children: [
-                    Icon(Icons.link),
-                    SizedBox(width: 8),
-                    Text('添加URL书籍'),
-                  ],
+                  children: [Icon(Icons.link), SizedBox(width: 8), Text('添加URL书籍')],
                 ),
               ),
               const PopupMenuItem(
                 value: 'manage',
                 child: Row(
-                  children: [
-                    Icon(Icons.manage_search),
-                    SizedBox(width: 8),
-                    Text('书架管理'),
-                  ],
+                  children: [Icon(Icons.manage_search), SizedBox(width: 8), Text('书架管理')],
                 ),
               ),
               const PopupMenuItem(
                 value: 'download',
                 child: Row(
-                  children: [
-                    Icon(Icons.download),
-                    SizedBox(width: 8),
-                    Text('下载管理'),
-                  ],
+                  children: [Icon(Icons.download), SizedBox(width: 8), Text('下载管理')],
                 ),
               ),
               const PopupMenuItem(
                 value: 'export',
                 child: Row(
-                  children: [
-                    Icon(Icons.upload),
-                    SizedBox(width: 8),
-                    Text('导出书架'),
-                  ],
+                  children: [Icon(Icons.upload), SizedBox(width: 8), Text('导出书架')],
                 ),
               ),
               const PopupMenuItem(
                 value: 'import',
                 child: Row(
-                  children: [
-                    Icon(Icons.download_for_offline),
-                    SizedBox(width: 8),
-                    Text('导入书架'),
-                  ],
+                  children: [Icon(Icons.download_for_offline), SizedBox(width: 8), Text('导入书架')],
                 ),
               ),
               const PopupMenuItem(
                 value: 'log',
                 child: Row(
-                  children: [
-                    Icon(Icons.info),
-                    SizedBox(width: 8),
-                    Text('日志查看'),
-                  ],
+                  children: [Icon(Icons.info), SizedBox(width: 8), Text('日志查看')],
                 ),
               ),
             ],
           ),
         ],
       ),
-      body: books_frag.BooksFragment(
-        key: _booksFragmentKey,
-        books: widget.books,
-        style: AppConfig.instance.bookshelfLayout == 1
-            ? books_frag.BookshelfStyle.list
-            : books_frag.BookshelfStyle.grid,
-        callback: widget.callback,
+      body: items.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.book, size: 64, color: Colors.grey),
+                  const SizedBox(height: 16),
+                  const Text('书架为空', style: TextStyle(fontSize: 18, color: Colors.grey)),
+                ],
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _enableRefresh ? _handleRefresh : () async {},
+              notificationPredicate: _enableRefresh
+                  ? defaultScrollNotificationPredicate
+                  : (_) => false,
+              child: isList
+                  ? _buildListView(items)
+                  : _buildGridView(items, layout),
+            ),
+    );
+  }
+
+  /// 更新当前书籍列表从 Provider 状态
+  void _updateBooksFromState(BookshelfState bookshelfState) {
+    final allBooks = bookshelfState.books;
+
+    if (_currentGroupId == BookGroup.idRoot) {
+      _currentBooks = _mapBooks(allBooks);
+    } else {
+      _currentBooks = _mapBooks(allBooks.where((book) {
+        if (_currentGroupId == BookGroup.idLocal) {
+          return book.isLocal;
+        }
+        return book.group & _currentGroupId > 0;
+      }));
+    }
+    books = _currentBooks;
+  }
+
+  /// 构建列表视图
+  Widget _buildListView(List<dynamic> items) {
+    return ListView.builder(
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final item = items[index];
+        if (item is BookGroup) {
+          return _buildGroupListItem(item);
+        } else if (item is BookItem) {
+          return _buildBookListItem(item);
+        }
+        return const SizedBox.shrink();
+      },
+    );
+  }
+
+  /// 构建网格视图
+  Widget _buildGridView(List<dynamic> items, int layout) {
+    final crossAxisCount = layout == 0 ? 3 : layout + 2;
+    return GridView.builder(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        childAspectRatio: 0.65,
+        crossAxisSpacing: 4,
+        mainAxisSpacing: 4,
+      ),
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final item = items[index];
+        if (item is BookGroup) {
+          return _buildGroupGridItem(item);
+        } else if (item is BookItem) {
+          return _buildBookGridItem(item);
+        }
+        return const SizedBox.shrink();
+      },
+    );
+  }
+
+  /// 构建分组列表项（对应原项目 BookGroup ViewHolder）
+  Widget _buildGroupListItem(BookGroup group) {
+    return GestureDetector(
+      onTap: () => _onGroupClick(group),
+      onLongPress: () => _onGroupLongClick(group),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 50,
+              height: 70,
+              child: group.cover != null && group.cover!.isNotEmpty
+                  ? Image.file(
+                      File(group.cover!),
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        color: Colors.grey[200],
+                        child: const Icon(Icons.folder, size: 36, color: Colors.grey),
+                      ),
+                    )
+                  : Container(
+                      color: Colors.grey[200],
+                      child: const Icon(Icons.folder, size: 36, color: Colors.grey),
+                    ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                group.getDisplayName(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: Colors.grey),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 构建分组网格项
+  Widget _buildGroupGridItem(BookGroup group) {
+    return GestureDetector(
+      onTap: () => _onGroupClick(group),
+      onLongPress: () => _onGroupLongClick(group),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: group.cover != null && group.cover!.isNotEmpty
+                ? Image.file(
+                    File(group.cover!),
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => Container(
+                      color: Colors.grey[200],
+                      child: const Center(
+                        child: Icon(Icons.folder, size: 48, color: Colors.grey),
+                      ),
+                    ),
+                  )
+                : Container(
+                    color: Colors.grey[200],
+                    child: const Center(
+                      child: Icon(Icons.folder, size: 48, color: Colors.grey),
+                    ),
+                  ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            child: Text(
+              group.getDisplayName(),
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, height: 1.2),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 构建书籍列表项（对应原项目 Book ViewHolder）
+  Widget _buildBookListItem(BookItem book) {
+    final showUnread = AppConfig.instance.showUnread;
+    final showLastUpdateTime = AppConfig.instance.showLastUpdateTime;
+    final showWaitUpCount = AppConfig.instance.showWaitUpCount;
+    final readProgress = book.durChapterTitle ?? '';
+    final latestChapter = book.latestChapterTitle;
+
+    return GestureDetector(
+      onTap: () => _onBookClick(book),
+      onLongPress: () => _onBookLongClick(book),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 50,
+              height: 70,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: book.coverUrl != null && book.coverUrl!.isNotEmpty
+                        ? Image.network(
+                            book.coverUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Container(
+                                color: Colors.grey[200],
+                                child: const Icon(Icons.book, size: 36, color: Colors.grey),
+                              );
+                            },
+                          )
+                        : Container(
+                            color: Colors.grey[200],
+                            child: const Icon(Icons.book, size: 36, color: Colors.grey),
+                          ),
+                  ),
+                  if (book.hasUpdate)
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.primary,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (showUnread && book.unreadChapterNum > 0)
+                    Positioned(
+                      top: 2,
+                      right: 2,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.error,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        constraints: const BoxConstraints(minWidth: 14),
+                        child: Text(
+                          '${book.unreadChapterNum}',
+                          style: const TextStyle(
+                            color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    book.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: book.hasUpdate ? Theme.of(context).colorScheme.primary : null,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    book.author,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 2),
+                  if (readProgress.isNotEmpty)
+                    Text(
+                      readProgress,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: Colors.blue),
+                    ),
+                  if (latestChapter != null && latestChapter.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      latestChapter,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: book.hasUpdate
+                            ? Theme.of(context).colorScheme.primary
+                            : Colors.grey,
+                      ),
+                    ),
+                  ],
+                  if (showLastUpdateTime && book.latestChapterTime > 0) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      _formatTime(book.latestChapterTime),
+                      maxLines: 1,
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                  ],
+                  if (showWaitUpCount && book.lastCheckCount > 0) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '${book.lastCheckCount}章待更新',
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 构建书籍网格项（对应原项目 Book ViewHolder Grid）
+  Widget _buildBookGridItem(BookItem book) {
+    final showUnread = AppConfig.instance.showUnread;
+
+    return GestureDetector(
+      onTap: () => _onBookClick(book),
+      onLongPress: () => _onBookLongClick(book),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: book.coverUrl != null && book.coverUrl!.isNotEmpty
+                      ? Image.network(
+                          book.coverUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Container(
+                              color: Colors.grey[200],
+                              child: const Center(
+                                child: Icon(Icons.book, size: 48, color: Colors.grey),
+                              ),
+                            );
+                          },
+                        )
+                      : Container(
+                          color: Colors.grey[200],
+                          child: const Center(
+                            child: Icon(Icons.book, size: 48, color: Colors.grey),
+                          ),
+                        ),
+                ),
+                if (book.hasUpdate)
+                  Positioned.fill(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (showUnread && book.unreadChapterNum > 0)
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.error,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      constraints: const BoxConstraints(minWidth: 16),
+                      child: Text(
+                        '${book.unreadChapterNum}',
+                        style: const TextStyle(
+                          color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            child: Text(
+              book.name,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.2,
+                fontWeight: book.hasUpdate ? FontWeight.bold : FontWeight.normal,
+                color: book.hasUpdate ? Theme.of(context).colorScheme.primary : null,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -350,29 +864,22 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   @override
   void gotoTop() {
     // 对应原项目 Line 202-208: binding.rvBookshelf.smoothScrollToPosition(0)
-    // 通过 GlobalKey 调用 BooksFragmentState 的 gotoTop 方法
-    _booksFragmentKey.currentState?.gotoTop();
   }
 
   @override
   void upGroup(List<dynamic> data) {
     // 对应原项目 Line 114-121: upGroup
-    // 原项目逻辑：
-    // 1. 如果数据变化，更新 bookGroups 列表
-    // 2. 调用 booksAdapter.updateItems()
-
-    // Flutter 实现：触发 UI 重建以应用新的分组数据
-    setState(() {
-      // 触发重建，应用新的分组数据
-    });
+    final groups = data.cast<BookGroup>();
+    if (groups != _bookGroups) {
+      setState(() {
+        _bookGroups = List.from(groups);
+      });
+    }
   }
 
   @override
   void upSort() {
     // 对应原项目 Line 123-125: initBooksData()
-    // 触发 UI 重建以应用新的排序
-    setState(() {
-      // 触发重建，应用新的排序
-    });
+    _loadBooksForGroup();
   }
 }

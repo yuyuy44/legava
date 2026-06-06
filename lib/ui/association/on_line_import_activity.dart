@@ -131,6 +131,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
   /// 自动判断类型并导入
   ///
   /// 对应原项目: OnLineImportViewModel.determineType() L78-109
+  /// 根据判断的类型显示对应的导入对话框
   Future<void> _determineType(String url) async {
     try {
       final notifier = ref.read(onLineImportProvider.notifier);
@@ -138,9 +139,41 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
 
       if (!mounted) return;
 
-      // 根据返回的类型显示成功消息
-      final typeName = importType ?? '数据';
-      _showSuccessDialog('成功', '导入$typeName成功');
+      if (importType == null) {
+        _showErrorDialog('错误', '无法识别导入类型');
+        return;
+      }
+
+      // 根据类型显示对应的导入对话框
+      switch (importType) {
+        case 'bookSource':
+          await _showImportDialog(ImportBookSourceDialog(source: url));
+          break;
+        case 'rssSource':
+          await _showImportDialog(ImportRssSourceDialog(source: url));
+          break;
+        case 'replaceRule':
+          await _showImportDialog(ImportReplaceRuleDialog(source: url));
+          break;
+        case 'httpTTS':
+          await _showImportDialog(ImportHttpTtsDialog(source: url));
+          break;
+        case 'dictRule':
+          await _showImportDialog(ImportDictRuleDialog(source: url));
+          break;
+        case 'txtRule':
+          await _showImportDialog(ImportTxtTocRuleDialog(source: url));
+          break;
+        case 'theme':
+          await _showImportDialog(ImportThemeDialog(source: url));
+          break;
+        case 'readConfig':
+          await _importReadConfig(url);
+          break;
+        default:
+          _showErrorDialog('错误', '无法识别导入类型: $importType');
+          break;
+      }
     } catch (e) {
       if (!mounted) return;
 

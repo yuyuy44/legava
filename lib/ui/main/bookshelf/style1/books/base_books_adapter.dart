@@ -16,6 +16,8 @@ class BookItem {
   final String? latestChapterTitle; // 最新章节标题
   final int durChapterTime; // 最近阅读时间
   final int latestChapterTime; // 最新章节更新时间
+  final int lastCheckCount; // 最近一次发现新章节的数量（>0表示有更新）
+  final int group; // 书籍所属分组
 
   const BookItem({
     required this.bookUrl,
@@ -29,7 +31,18 @@ class BookItem {
     this.latestChapterTitle,
     this.durChapterTime = 0,
     this.latestChapterTime = 0,
+    this.lastCheckCount = 0,
+    this.group = 0,
   });
+
+  /// 获取未读章节数（对应原项目 Book.getUnreadChapterNum）
+  int get unreadChapterNum {
+    if (totalChapterNum <= 0) return 0;
+    return totalChapterNum - durChapterIndex - 1;
+  }
+
+  /// 是否有更新（对应原项目 lastCheckCount > 0）
+  bool get hasUpdate => lastCheckCount > 0;
 }
 
 /// 样式1基础书籍适配器回调接口

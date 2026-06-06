@@ -374,14 +374,16 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                       },
                       child: Column(
                         children: [
+                          // 对应原项目5种布局：列表、网格3列、网格4列、网格5列、网格6列
+                          // bookshelfLayout: 0=网格3列, 1=列表, 2=网格4列, 3=网格5列, 4=网格6列
                           ListTile(
-                            leading: Radio<int>(value: 0),
+                            leading: Radio<int>(value: 1),
                             title: Text(
                               'layout_list'.getString(context),
                             ), // "列表"
                           ),
                           ListTile(
-                            leading: Radio<int>(value: 1),
+                            leading: Radio<int>(value: 0),
                             title: Text(
                               'layout_grid3'.getString(context),
                             ), // "网格(3列)"
@@ -391,6 +393,14 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                             title: Text(
                               'layout_grid4'.getString(context),
                             ), // "网格(4列)"
+                          ),
+                          ListTile(
+                            leading: Radio<int>(value: 3),
+                            title: const Text('网格(5列)'),
+                          ),
+                          ListTile(
+                            leading: Radio<int>(value: 4),
+                            title: const Text('网格(6列)'),
                           ),
                         ],
                       ),
@@ -893,6 +903,8 @@ class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
                   latestChapterTitle: book.latestChapterTitle,
                   durChapterTime: book.durChapterTime,
                   latestChapterTime: book.latestChapterTime,
+                  lastCheckCount: book.lastCheckCount,
+                  group: book.group,
                 );
               }).toList();
 

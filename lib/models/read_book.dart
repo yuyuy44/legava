@@ -1985,6 +1985,40 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     await loadChapterList(state.book!.bookUrl);
   }
 
+  /// 刷新当前章节及后续章节内容（对应原项目 refreshContentAfter）
+  Future<void> refreshContentAfter() async {
+    final book = state.book;
+    if (book == null) return;
+    // 清除当前章节及后续章节的缓存
+    for (int i = state.durChapterIndex; i < state.chapterList.length; i++) {
+      _downloadedChapters.remove(i);
+      _downloadFailChapters.remove(i);
+    }
+    await BookHelp.clearCacheByBook(book);
+    // 重新加载当前章节
+    await loadContentAwait(
+      state.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+
+  /// 刷新全部章节内容（对应原项目 refreshContentAll）
+  Future<void> refreshContentAll() async {
+    final book = state.book;
+    if (book == null) return;
+    // 清除所有章节的缓存和下载状态
+    _downloadedChapters.clear();
+    _downloadFailChapters.clear();
+    await BookHelp.clearCacheByBook(book);
+    // 重新加载当前章节
+    await loadContentAwait(
+      state.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+
   /// 获取阅读进度百分比
   double getProgressPercent() {
     if (state.chapterList.isEmpty) return 0.0;

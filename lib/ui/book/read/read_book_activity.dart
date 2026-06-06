@@ -29,6 +29,7 @@ import 'package:legado_flutter/ui/book/read/effective_replaces_dialog.dart';
 import 'package:legado_flutter/ui/book/read/page/auto_pager.dart';
 import 'package:legado_flutter/ui/book/read/page/entities/page_direction.dart';
 import 'package:legado_flutter/ui/book/read/page/page_view.dart' as legado_page;
+import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
 import 'package:legado_flutter/ui/book/read/page/read_view.dart';
 import 'package:legado_flutter/ui/book/read/read_book_search_bar.dart';
 import 'package:legado_flutter/ui/book/read/read_menu.dart';
@@ -129,10 +130,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
               upSystemUiVisibility();
               break;
             case 1: // upBg
-              // TODO: [ReadView] 需实现 upBg
+              ReadBookConfig.upBg();
+              setState(() {});
               break;
             case 2: // upStyle
-              // TODO: [ReadView] 需实现 upStyle
+              ChapterProvider.upStyle();
+              setState(() {});
               break;
             case 5: // loadContent
               if (_readState.isInitFinish) {
@@ -1323,12 +1326,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     setState(() => _showMenu = false);
     final book = _readState.book;
     if (book == null) return;
-    // TODO: [ReadBookNotifier] 需实现 refreshContentAfter
-    _readNotifier.loadContentAwait(
-      _readState.durChapterIndex,
-      upContent: true,
-      resetPageOffset: false,
-    );
+    _readNotifier.refreshContentAfter();
   }
 
   /// 刷新全部 - 对应原项目 menu_refresh_all Line 502-511
@@ -1336,12 +1334,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     setState(() => _showMenu = false);
     final book = _readState.book;
     if (book == null) return;
-    // TODO: [ReadBookNotifier] 需实现 refreshContentAll
-    _readNotifier.loadContentAwait(
-      _readState.durChapterIndex,
-      upContent: true,
-      resetPageOffset: false,
-    );
+    _readNotifier.refreshContentAll();
   }
 
   /// 翻页动画配置 - 对应原项目 menu_page_anim Line 560-563
@@ -1379,7 +1372,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   /// 繁简转换 - 对应原项目 ChineseConverter
   void _chineseConvert() {
     setState(() => _showMenu = false);
-    // TODO: [ChineseConverter] 需实现繁简转换功能
+    final type = AppConfig.instance.chineseConverterType;
+    AppConfig.instance.chineseConverterType = (type + 1) % 3;
+    // 重新加载当前章节内容以应用繁简转换
+    _readNotifier.loadContentAwait(
+      _readState.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
   }
 
   /// 复制章节URL - 对应原项目 ReadMenu 章节URL长按
