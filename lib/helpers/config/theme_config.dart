@@ -449,6 +449,9 @@ class ThemeConfig {
       int.parse(config.accentColor.replaceAll('#', '0x'));
       int.parse(config.backgroundColor.replaceAll('#', '0x'));
       int.parse(config.bottomBackground.replaceAll('#', '0x'));
+      int.parse(config.ptColor.replaceAll('#', '0x'));
+      int.parse(config.tpColor.replaceAll('#', '0x'));
+      int.parse(config.tsColor.replaceAll('#', '0x'));
       return true;
     } catch (e) {
       print('ThemeConfig.validateConfig - 验证失败: $e');
@@ -518,6 +521,15 @@ class Config {
   /// 底部背景色（十六进制字符串）
   String bottomBackground;
 
+  /// 主要文字颜色（对应原项目 ThemeStore 的 textColorPrimary）
+  String ptColor;
+
+  /// 文字主要颜色（对应原项目 ThemeStore 的 textColorPrimaryInverse）
+  String tpColor;
+
+  /// 次要文字颜色（对应原项目 ThemeStore 的 textColorSecondary）
+  String tsColor;
+
   /// 构造函数
   Config({
     required this.themeName,
@@ -526,6 +538,9 @@ class Config {
     required this.accentColor,
     required this.backgroundColor,
     required this.bottomBackground,
+    this.ptColor = '#000000',
+    this.tpColor = '#FFFFFF',
+    this.tsColor = '#757575',
   });
 
   /// 从 JSON 创建实例
@@ -537,6 +552,9 @@ class Config {
       accentColor: json['accentColor'] as String? ?? '#FFFF4081',
       backgroundColor: json['backgroundColor'] as String? ?? '#FFFFFFFF',
       bottomBackground: json['bottomBackground'] as String? ?? '#FFF5F5F5',
+      ptColor: json['ptColor'] as String? ?? '#000000',
+      tpColor: json['tpColor'] as String? ?? '#FFFFFF',
+      tsColor: json['tsColor'] as String? ?? '#757575',
     );
   }
 
@@ -549,6 +567,9 @@ class Config {
       'accentColor': accentColor,
       'backgroundColor': backgroundColor,
       'bottomBackground': bottomBackground,
+      'ptColor': ptColor,
+      'tpColor': tpColor,
+      'tsColor': tsColor,
     };
   }
 
@@ -566,7 +587,10 @@ class Config {
         other.primaryColor == primaryColor &&
         other.accentColor == accentColor &&
         other.backgroundColor == backgroundColor &&
-        other.bottomBackground == bottomBackground;
+        other.bottomBackground == bottomBackground &&
+        other.ptColor == ptColor &&
+        other.tpColor == tpColor &&
+        other.tsColor == tsColor;
   }
 
   @override

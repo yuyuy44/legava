@@ -362,10 +362,11 @@ class WebBook {
       return book;
     }
 
-    // 构建 AnalyzeUrl（对应原项目 Line 162-169）
+    // 构建 AnalyzeUrl（对应原项目 Line 169-175）
+    // 注意：原项目使用 book.bookUrl 作为 mUrl，不是 tocUrl
     final analyzeUrl = AnalyzeUrl(
-      mUrl: book.tocUrl,
-      baseUrl: book.bookUrl,
+      mUrl: book.bookUrl,
+      baseUrl: bookSource.bookSourceUrl,
       source: bookSource,
       ruleData: book,
     );

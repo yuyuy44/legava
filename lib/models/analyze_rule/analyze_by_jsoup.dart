@@ -1,10 +1,12 @@
 /// CSS选择器解析器（JSoup）
 /// 
 /// 使用html包来解析HTML文档，支持CSS选择器
+/// 对齐原项目 AnalyzeByJSoup.kt，支持 XML 解析模式
 library;
 
 import 'package:html/dom.dart' as html;
 import 'package:html/parser.dart' as parser;
+import 'package:xml/xml.dart' as xml;
 import './rule_analyzer.dart';
 
 /// CSS选择器解析结果
@@ -62,6 +64,7 @@ class AnalyzeByJSoup {
   }
   
   /// 字符串转Document
+  /// 对齐原项目 AnalyzeByJSoup.parse()：检测XML内容并使用XML解析器
   html.Document _strToDocument(String htmlStr) {
     var html1 = htmlStr;
     
@@ -73,7 +76,68 @@ class AnalyzeByJSoup {
       html1 = '<table>$html1</table>';
     }
     
+    // 检测XML内容（对应原项目：if (doc.toString().startsWith("<?xml", true))）
+    if (_isXmlContent(html1)) {
+      return _parseXmlContent(html1);
+    }
+    
     return parser.parse(html1);
+  }
+  
+  /// 检测是否为XML内容
+  bool _isXmlContent(String content) {
+    final trimmed = content.trim();
+    return trimmed.toLowerCase().startsWith('<?xml');
+  }
+  
+  /// 解析XML内容
+  /// 对齐原项目 Jsoup.parse(doc.toString(), Parser.xmlParser())
+  /// 使用xml包解析，然后转换为html包的DOM以支持CSS选择器
+  html.Document _parseXmlContent(String xmlStr) {
+    try {
+      // 使用xml包解析XML
+      final xmlDoc = xml.XmlDocument.parse(xmlStr);
+      
+      // 将XML DOM转换为HTML字符串，再用html包解析
+      // 这样可以保留XML的自闭合标签和大小写敏感特性
+      final xmlAsString = xmlDoc.toXmlString();
+      
+      // 预处理：将XML自闭合标签转换为开闭标签对
+      // 例如 <link/> → <link></link>，<br/> → <br></br>
+      final preprocessed = _preprocessXmlForHtmlParser(xmlAsString);
+      
+      return parser.parse(preprocessed);
+    } catch (e) {
+      // XML解析失败，回退到HTML解析
+      print('[JSoup] XML解析失败，回退到HTML解析: $e');
+      return parser.parse(xmlStr);
+    }
+  }
+  
+  /// 预处理XML内容以兼容HTML解析器
+  /// 将自闭合标签转换为开闭标签对，避免HTML解析器误处理
+  String _preprocessXmlForHtmlParser(String xmlStr) {
+    // 匹配自闭合标签：<tagname .../>  但不匹配HTML void元素
+    final selfClosingPattern = RegExp(r'<(\w+)([^>]*)/\s*>');
+    
+    // HTML void元素（不需要闭合标签的元素）
+    const voidElements = {
+      'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
+      'link', 'meta', 'param', 'source', 'track', 'wbr',
+    };
+    
+    return xmlStr.replaceAllMapped(selfClosingPattern, (match) {
+      final tagName = match.group(1)!;
+      final attributes = match.group(2) ?? '';
+      
+      // HTML void元素保持原样
+      if (voidElements.contains(tagName.toLowerCase())) {
+        return match.group(0)!;
+      }
+      
+      // 非void元素：将自闭合标签转换为开闭标签对
+      return '<$tagName$attributes></$tagName>';
+    });
   }
   
   /// 执行CSS选择器查询
@@ -229,6 +293,15 @@ class AnalyzeByJSoup {
       }
       return textList.isEmpty ? null : textList.join('\n');
     }
+  }
+  
+  /// 获取一个字符串（只取第一个结果）
+  /// 对齐原项目 AnalyzeByJSoup.getString0()
+  /// 在 isUrl 模式下使用，避免多结果拼接导致URL错误
+  String getString0(String rule) {
+    final list = getStringList(rule);
+    if (list.isEmpty) return '';
+    return list[0];
   }
   
   /// 提取元素的指定属性

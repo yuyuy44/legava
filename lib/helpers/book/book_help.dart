@@ -302,6 +302,44 @@ class BookHelp {
     }
   }
 
+  /// 检测图片是否下载完整（对应原项目 hasImageContent Line 358-385）
+  ///
+  /// [book] 书籍对象
+  /// [bookChapter] 章节对象
+  ///
+  /// 返回: 图片内容是否完整
+  static Future<bool> hasImageContent(Book book, BookChapter bookChapter) async {
+    if (!await hasContent(book, bookChapter)) {
+      return false;
+    }
+
+    var ret = true;
+    final content = await getContent(book, bookChapter);
+    if (content != null) {
+      final imgPattern = RegExp(
+        r'<img[^>]*src\s*=\s*["\x27]?([^"\x27>\s]+)["\x27]?[^>]*>',
+        caseSensitive: false,
+      );
+      for (final match in imgPattern.allMatches(content)) {
+        final src = match.group(1);
+        if (src != null) {
+          final imageFile = await getImage(book, src);
+          if (!await imageFile.exists()) {
+            ret = false;
+            continue;
+          }
+          // 检查图片文件是否有效（非空且为合法图片格式）
+          final bytes = await imageFile.readAsBytes();
+          if (!_checkImage(Uint8List.fromList(bytes))) {
+            ret = false;
+            await imageFile.delete();
+          }
+        }
+      }
+    }
+    return ret;
+  }
+
   /// 读取章节内容（对应原项目 getContent Line 400-421）
   ///
   /// [book] 书籍对象
@@ -916,24 +954,30 @@ class BookHelp {
 
   // ==================== 书籍格式化 ====================
 
-  /// 格式化书名（对应原项目 formatBookName）
+  /// 格式化书名（对应原项目 formatBookName Line 477-481）
+  ///
+  /// 使用原项目 AppPattern.nameRegex 正则：`\s+作\s*者.*|\s+\S+\s+著`
   ///
   /// [name] 原始书名
   ///
   /// 返回: 格式化后的书名
   static String formatBookName(String name) {
-    // 移除多余空格和特殊字符
-    return name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    // 对应原项目 AppPattern.nameRegex: \s+作\s*者.*|\s+\S+\s+著
+    final nameRegex = RegExp(r'\s+作\s*者.*|\s+\S+\s+著');
+    return name.replaceAll(nameRegex, '').trim();
   }
 
-  /// 格式化作者（对应原项目 formatBookAuthor）
+  /// 格式化作者（对应原项目 formatBookAuthor Line 486-490）
+  ///
+  /// 使用原项目 AppPattern.authorRegex 正则：`^\s*作\s*者[:：\s]+|\s+著`
   ///
   /// [author] 原始作者名
   ///
   /// 返回: 格式化后的作者名
   static String formatBookAuthor(String author) {
-    // 移除多余空格
-    return author.trim().replaceAll(RegExp(r'\s+'), ' ');
+    // 对应原项目 AppPattern.authorRegex: ^\s*作\s*者[:：\s]+|\s+著
+    final authorRegex = RegExp(r'^\s*作\s*者[:：\s]+|\s+著');
+    return author.replaceAll(authorRegex, '').trim();
   }
 
   /// 清除无效缓存（对应原项目 BookHelp.clearInvalidCache() Line 96-123）
@@ -1020,30 +1064,68 @@ class BookHelp {
     }
   }
 
-  /// 清除漫画缓存（对应原项目 clearComicCache）
+  /// 清除漫画缓存（对应原项目 clearComicCache Line 126-158）
   ///
-  /// [book] 书籍对象
+  /// 基于imageRetainNum/preDownloadNum的选择性清理：
+  /// - 只处理漫画（isImage）书籍
+  /// - imageRetainNum为0时不清除已缓存数据
+  /// - 向前保留imageRetainNum章，向后保留preDownloadNum章
+  /// - 保留范围内的图片，删除范围外的图片
   static Future<void> clearComicCache(Book book) async {
     try {
-      // 如果不是漫画（图片类书籍），直接返回
-      if (!book.isImage) {
+      // 只处理漫画，imageRetainNum为0时不清除已缓存数据
+      if (!book.isImage || AppConfig().imageRetainNum == 0) {
         return;
       }
 
+      // 向前保留设定数量，向后保留预下载数量
+      final startIndex = book.durChapterIndex - AppConfig().imageRetainNum;
+      final endIndex = book.durChapterIndex + AppConfig().preDownloadNum;
+
+      // 获取需要保留章节的图片信息
+      final chapterList = await appDb.bookChapterDao.getChapterListWithRange(
+        book.bookUrl,
+        startIndex < 0 ? 0 : startIndex,
+        endIndex,
+      );
+
+      final imgNames = <String>{};
+      for (final chapter in chapterList) {
+        final content = await getContent(book, chapter);
+        if (content != null) {
+          final imgPattern = RegExp(
+            r'<img[^>]*src\s*=\s*["\x27]?([^"\x27>\s]+)["\x27]?[^>]*>',
+            caseSensitive: false,
+          );
+          for (final match in imgPattern.allMatches(content)) {
+            final src = match.group(1);
+            if (src != null) {
+              final mSrc = NetworkUtils.getAbsoluteURL(chapter.url, src);
+              imgNames.add('${_md5Encode16(mSrc)}.${_getImageSuffix(mSrc)}');
+            }
+          }
+        }
+      }
+
+      // 删除不在保留范围内的图片
       final appDocDir = await getApplicationDocumentsDirectory();
-      final comicCacheDir = Directory(
+      final imageDir = Directory(
         path.join(
           appDocDir.path,
           'legado',
           cacheFolderName,
-          book.getFolderName(),
-          'comic',
+          _getBookFolderName(book),
+          cacheImageFolderName,
         ),
       );
 
-      if (await comicCacheDir.exists()) {
-        await comicCacheDir.delete(recursive: true);
-        print('${book.name} 漫画缓存已清除');
+      if (await imageDir.exists()) {
+        final files = await imageDir.list().toList();
+        for (final file in files) {
+          if (file is File && !imgNames.contains(file.uri.pathSegments.last)) {
+            await file.delete();
+          }
+        }
       }
     } catch (e) {
       print('清除${book.name}漫画缓存失败: $e');
@@ -1088,6 +1170,70 @@ class BookHelp {
       print('已删除章节缓存: ${bookChapter.title}');
     } catch (e) {
       print('BookHelp.delContent - 删除章节缓存失败: $e');
+    }
+  }
+
+  /// 设置是否禁用正文的去除重复标题（对应原项目 setRemoveSameTitle Line 438-459）
+  ///
+  /// [book] 书籍对象
+  /// [bookChapter] 章节对象
+  /// [removeSameTitle] 是否去除重复标题
+  static Future<void> setRemoveSameTitle(
+    Book book,
+    BookChapter bookChapter,
+    bool removeSameTitleFlag,
+  ) async {
+    try {
+      final fileName = bookChapter.getFileName(suffix: 'nr');
+      final appDocDir = await getApplicationDocumentsDirectory();
+      final nrFilePath = path.join(
+        appDocDir.path,
+        'legado',
+        cacheFolderName,
+        _getBookFolderName(book),
+        fileName,
+      );
+
+      if (removeSameTitleFlag) {
+        // 启用去除重复标题：删除标记文件
+        final nrFile = File(nrFilePath);
+        if (await nrFile.exists()) {
+          await nrFile.delete();
+        }
+      } else {
+        // 禁用去除重复标题：创建标记文件
+        final nrFile = File(nrFilePath);
+        if (!await nrFile.exists()) {
+          await nrFile.parent.create(recursive: true);
+          await nrFile.writeAsString('');
+        }
+      }
+    } catch (e) {
+      print('BookHelp.setRemoveSameTitle - 设置失败: $e');
+    }
+  }
+
+  /// 获取是否去除重复标题（对应原项目 removeSameTitle Line 464-472）
+  ///
+  /// [book] 书籍对象
+  /// [bookChapter] 章节对象
+  ///
+  /// 返回: 是否去除重复标题（标记文件不存在时返回true）
+  static Future<bool> removeSameTitle(Book book, BookChapter bookChapter) async {
+    try {
+      final appDocDir = await getApplicationDocumentsDirectory();
+      final nrFilePath = path.join(
+        appDocDir.path,
+        'legado',
+        cacheFolderName,
+        _getBookFolderName(book),
+        bookChapter.getFileName(suffix: 'nr'),
+      );
+      // 标记文件不存在时，表示需要去除重复标题
+      return !await File(nrFilePath).exists();
+    } catch (e) {
+      print('BookHelp.removeSameTitle - 获取失败: $e');
+      return true;
     }
   }
 }

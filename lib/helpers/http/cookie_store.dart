@@ -2,8 +2,12 @@
 ///
 /// 对应原项目: io.legado.app.help.http.CookieStore
 ///
-/// 提供域级别的Cookie存储和检索
+/// 提供域级别的Cookie存储和检索，同时持久化到数据库
 library;
+
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/cookie.dart' as cookie_entity;
+import 'package:legado_flutter/utils/network_utils.dart';
 
 /// Cookie存储器（单例）
 class CookieStore {
@@ -17,12 +21,48 @@ class CookieStore {
   /// 最后更新时间 `Map<domain, timestamp>`
   final Map<String, int> _lastUpdateMap = {};
 
-  /// 保存Cookie
+  /// 是否已从数据库初始化
+  bool _initialized = false;
+
+  /// 从数据库加载所有Cookie到内存（对应原项目启动时加载）
+  Future<void> initFromDb() async {
+    if (_initialized) return;
+    _initialized = true;
+    try {
+      final cookies = await appDb.cookieDao.getOkHttpCookies();
+      for (final cookie in cookies) {
+        _cookieMap[cookie.url] = cookie.cookie;
+        _lastUpdateMap[cookie.url] = 0;
+      }
+    } catch (e) {
+      print('CookieStore.initFromDb - 加载Cookie失败: $e');
+    }
+  }
+
+  /// 保存Cookie（对应原项目 setCookie）
+  ///
+  /// 同时保存到内存和数据库
   void setCookie(String key, String cookie) {
     if (key.isEmpty || cookie.isEmpty) return;
 
-    _cookieMap[key] = cookie;
-    _lastUpdateMap[key] = DateTime.now().millisecondsSinceEpoch;
+    final domain = NetworkUtils.getSubDomain(key);
+
+    _cookieMap[domain] = cookie;
+    _lastUpdateMap[domain] = DateTime.now().millisecondsSinceEpoch;
+
+    // 持久化到数据库（对应原项目 appDb.cookieDao.insert）
+    _persistCookie(domain, cookie);
+  }
+
+  /// 异步持久化Cookie到数据库
+  Future<void> _persistCookie(String domain, String cookie) async {
+    try {
+      await appDb.cookieDao.insertCookie(
+        cookie: cookie_entity.Cookie(url: domain, cookie: cookie),
+      );
+    } catch (e) {
+      print('CookieStore._persistCookie - 保存Cookie到数据库失败: $e');
+    }
   }
 
   /// 替换Cookie（合并新旧Cookie）- 对应原项目 CookieStore.replaceCookie
@@ -80,21 +120,53 @@ class CookieStore {
     return builder.toString();
   }
 
-  /// 获取Cookie
+  /// 获取Cookie（对应原项目 getCookie）
+  ///
+  /// 先从内存读取，若内存无则从数据库读取
   String? getCookie(String key) {
-    return _cookieMap[key];
+    final domain = NetworkUtils.getSubDomain(key);
+    return _cookieMap[domain];
   }
 
-  /// 移除Cookie
+  /// 移除Cookie（对应原项目 removeCookie）
+  ///
+  /// 同时删除内存和数据库记录
   void removeCookie(String key) {
-    _cookieMap.remove(key);
-    _lastUpdateMap.remove(key);
+    final domain = NetworkUtils.getSubDomain(key);
+    _cookieMap.remove(domain);
+    _lastUpdateMap.remove(domain);
+
+    // 从数据库删除（对应原项目 appDb.cookieDao.delete）
+    _deleteCookieFromDb(domain);
   }
 
-  /// 清除所有Cookie
+  /// 异步从数据库删除Cookie
+  Future<void> _deleteCookieFromDb(String domain) async {
+    try {
+      await appDb.cookieDao.deleteByUrl(domain);
+    } catch (e) {
+      print('CookieStore._deleteCookieFromDb - 删除Cookie失败: $e');
+    }
+  }
+
+  /// 清除所有Cookie（对应原项目 clear）
+  ///
+  /// 清空内存并删除数据库中的OkHttp Cookie
   void clear() {
     _cookieMap.clear();
     _lastUpdateMap.clear();
+
+    // 清空数据库中的OkHttp Cookie（对应原项目 appDb.cookieDao.deleteOkHttp）
+    _clearDb();
+  }
+
+  /// 异步清空数据库Cookie
+  Future<void> _clearDb() async {
+    try {
+      await appDb.cookieDao.deleteOkHttp();
+    } catch (e) {
+      print('CookieStore._clearDb - 清空数据库Cookie失败: $e');
+    }
   }
 
   /// 获取所有Cookie
@@ -104,7 +176,8 @@ class CookieStore {
 
   /// 检查Cookie是否存在
   bool hasCookie(String key) {
-    return _cookieMap.containsKey(key);
+    final domain = NetworkUtils.getSubDomain(key);
+    return _cookieMap.containsKey(domain);
   }
 
   /// 获取Cookie数量

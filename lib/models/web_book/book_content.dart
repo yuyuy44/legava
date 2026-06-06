@@ -11,7 +11,10 @@ import '../analyze_rule/analyze_rule.dart'; // AnalyzeUrl (通过export)
 import '../../helpers/html_formatter.dart';
 import '../../utils/network_utils.dart';
 import '../../helpers/book/book_help.dart'; // BookHelp
+import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../data/app_database.dart'; // appDb
+import '../../models/debug.dart'; // Debug
+import 'package:semaphore/semaphore.dart'; // LocalSemaphore
 
 /// BookSource扩展 - 添加getContentRule方法
 extension ContentRuleExtension on BookSource {
@@ -50,6 +53,9 @@ class BookContentParser {
         throw Exception('HTML内容为空');
       }
 
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '≡获取成功:$baseUrl');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: html, state: 40);
+
       // 获取下一章URL（对应原项目 Line 50-55）
       final mNextChapterUrl = nextChapterUrl?.isNotEmpty == true
           ? nextChapterUrl
@@ -81,11 +87,11 @@ class BookContentParser {
             try {
               await appDb.bookChapterDao.updateChapter(chapter);
             } catch (e) {
-              print('更新章节标题失败: $e');
+              Debug.log(sourceUrl: source.bookSourceUrl, msg: '更新章节标题失败: $e');
             }
           }
         } catch (e) {
-          print('获取标题出错: $e');
+          Debug.log(sourceUrl: source.bookSourceUrl, msg: '获取标题出错: $e');
         }
       }
 
@@ -142,60 +148,38 @@ class BookContentParser {
               );
               nextUrl = contentData.$2.isNotEmpty ? contentData.$2[0] : '';
               contentList.add(contentData.$1);
-              print('第${contentList.length}页完成');
+              Debug.log(sourceUrl: source.bookSourceUrl, msg: '第${contentList.length}页完成');
             } else {
               break; // 响应为空，退出循环
             }
           } catch (e) {
-            print('请求下一页失败: $e');
+            Debug.log(sourceUrl: source.bookSourceUrl, msg: '请求下一页失败: $e');
             break;
           }
         }
-        print('◇本章总页数:${nextUrlList.length}');
+        Debug.log(sourceUrl: source.bookSourceUrl, msg: '◇本章总页数:${nextUrlList.length}');
       } else if (contentData.$2.length > 1) {
-        print('◇并发解析正文,总页数:${contentData.$2.length}');
+        Debug.log(sourceUrl: source.bookSourceUrl, msg: '◇并发解析正文,总页数:${contentData.$2.length}');
 
-        // 并发解析多个分页URL（对应原项目第112-136行）
-        // 使用Future.wait并发请求所有分页URL
-        final futures = contentData.$2.map((urlStr) async {
-          try {
-            // 1. 创建AnalyzeUrl
-            final analyzeUrl = AnalyzeUrl(
-              mUrl: urlStr,
-              source: source,
-              ruleData: book,
-            );
+        // 受控并发解析多个分页URL（对应原项目 mapAsync(threadCount) 逻辑）
+        final threadCount = AppConfig.instance.threadCount;
+        final semaphore = LocalSemaphore(threadCount);
+        final futures = <Future<String>>[];
 
-            // 2. 调用getStrResponseAwait
-            final res = await analyzeUrl.getStrResponseAwait();
+        for (final urlStr in contentData.$2) {
+          await semaphore.acquire();
+          futures.add(_fetchContentPage(
+            urlStr: urlStr,
+            source: source,
+            book: book,
+            contentRule: contentRule,
+            chapter: chapter,
+            mNextChapterUrl: mNextChapterUrl,
+            semaphore: semaphore,
+          ));
+        }
 
-            // 3. 调用_analyzeContent(getNextPageUrl: false)
-            if (res.body != null && res.body!.isNotEmpty) {
-              final pageContent = await _analyzeContent(
-                book,
-                urlStr,
-                res.url,
-                res.body!,
-                contentRule,
-                chapter,
-                source,
-                mNextChapterUrl,
-                false, // getNextPageUrl - 不再获取下一页
-                false, // printLog - 不打印日志
-              );
-              return pageContent.$1; // 返回内容
-            }
-            return '';
-          } catch (e) {
-            print('并发请求分页失败 ($urlStr): $e');
-            return '';
-          }
-        }).toList();
-
-        // 等待所有请求完成
         final results = await Future.wait(futures);
-
-        // 过滤空结果并添加到contentList
         for (final result in results) {
           if (result.isNotEmpty) {
             contentList.add(result);
@@ -223,7 +207,7 @@ class BookContentParser {
             mContent: contentStr,
           );
         } catch (e) {
-          print('正则替换出错: $e');
+          Debug.log(sourceUrl: source.bookSourceUrl, msg: '正则替换出错: $e');
         }
 
         // 3. 再次按行分割，每行前添加两个空格（中文缩进）
@@ -234,35 +218,66 @@ class BookContentParser {
         contentStr = indentedLines.join('\n');
       }
 
-      print('┌获取章节名称');
-      print('└${chapter.title}');
-      print('┌获取正文内容');
-      print('└\n$contentStr');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取章节名称');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '└${chapter.title}');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取正文内容');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '└\n$contentStr');
 
       // 检查内容是否为空
       if (!chapter.isVolume && contentStr.trim().isEmpty) {
         throw Exception('内容为空');
       }
 
-      // 下载章节中的图片（对应原项目 BookHelp.saveImages）
+      // 保存章节内容（对应原项目 Line 152-154: BookHelp.saveContent）
       if (needSave) {
-        try {
-          await BookHelp.saveImages(
-            source,
-            book,
-            chapter,
-            contentStr,
-            concurrency: 3, // 默认并发数
-          );
-        } catch (e) {
-          print('图片下载失败: $e');
-          // 图片下载失败不影响章节内容返回
-        }
+        await BookHelp.saveContent(source, book, chapter, contentStr);
       }
 
       return contentStr;
     } catch (e) {
       throw Exception('解析章节内容失败: $e');
+    }
+  }
+
+  /// 受控并发获取分页内容（对应原项目 mapAsync(threadCount) 逻辑）
+  static Future<String> _fetchContentPage({
+    required String urlStr,
+    required BookSource source,
+    required Book book,
+    required Map<String, String?> contentRule,
+    required BookChapter chapter,
+    required String? mNextChapterUrl,
+    required LocalSemaphore semaphore,
+  }) async {
+    try {
+      final analyzeUrl = AnalyzeUrl(
+        mUrl: urlStr,
+        source: source,
+        ruleData: book,
+      );
+      final res = await analyzeUrl.getStrResponseAwait();
+
+      if (res.body != null && res.body!.isNotEmpty) {
+        final pageContent = await _analyzeContent(
+          book,
+          urlStr,
+          res.url,
+          res.body!,
+          contentRule,
+          chapter,
+          source,
+          mNextChapterUrl,
+          false, // getNextPageUrl - 不再获取下一页
+          false, // printLog - 不打印日志
+        );
+        return pageContent.$1;
+      }
+      return '';
+    } catch (e) {
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '并发请求分页失败 ($urlStr): $e');
+      return '';
+    } finally {
+      semaphore.release();
     }
   }
 
@@ -303,12 +318,12 @@ class BookContentParser {
     if (getNextPageUrl) {
       final nextUrlRule = contentRule['nextContentUrl'];
       if (nextUrlRule != null && nextUrlRule.isNotEmpty) {
-        if (printLog) print('┌获取正文下一页链接');
+        if (printLog) Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌获取正文下一页链接');
         final nextUrls = analyzeRule.getStringList(nextUrlRule, isUrl: true);
         if (nextUrls != null) {
           nextUrlList.addAll(nextUrls);
         }
-        if (printLog) print('└${nextUrlList.join("，")}');
+        if (printLog) Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└${nextUrlList.join("，")}');
       }
     }
 
@@ -350,7 +365,7 @@ class BookContentParser {
 
       return firstChapter?.url;
     } catch (e) {
-      print('获取下一章URL失败: $e');
+      Debug.log(sourceUrl: '', msg: '获取下一章URL失败: $e');
       return null;
     }
   }

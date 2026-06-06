@@ -155,7 +155,8 @@ class SourceRule {
   }
 
   /// 补充规则（处理@get:{}和{{}}变量替换）
-  Future<void> makeUpRule(dynamic result) async {
+  /// 同步方法 - 对齐原项目 fun makeUpRule(result: Any?)
+  void makeUpRule(dynamic result) {
     if (_ruleParam.isEmpty) {
       // 没有需要替换的表达式，直接处理正则
       _processReplaceRegex();
@@ -189,7 +190,7 @@ class SourceRule {
           // 如果是规则，递归解析
           final ruleList = _analyzer.getOrCreateSingleSourceRule(_ruleParam[i]);
           if (ruleList.isNotEmpty) {
-            final value = await _analyzer.getStringFromRules(ruleList);
+            final value = _analyzer.getStringFromRules(ruleList);
             infoVal.write(value);
           }
         } else {
@@ -209,7 +210,7 @@ class SourceRule {
         }
       } else if (regType == _getRuleType) {
         // @get:{key} 变量
-        final value = await _analyzer.get(_ruleParam[i]);
+        final value = _analyzer.get(_ruleParam[i]);
         infoVal.write(value);
       } else {
         // 默认：直接插入文本

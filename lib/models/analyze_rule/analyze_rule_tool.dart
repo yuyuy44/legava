@@ -10,8 +10,10 @@ import 'dart:collection';
 import 'package:flutter_js/flutter_js.dart'; // JavascriptRuntime, QuickJsRuntime2
 
 import '../../data/entities/book_chapter.dart'; // BookChapter
+import '../../helpers/http/cookie_store.dart';
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
+import '../../utils/json_extensions.dart';
 import 'analyze_by_jsonpath.dart';
 import 'analyze_by_jsoup.dart' hide SourceRule;
 import 'analyze_by_regex.dart';
@@ -81,7 +83,7 @@ class AnalyzeRule {
 
   /// JavaScript引擎（同步模式 - 与原项目Rhino对齐）
   JavascriptRuntime? _jsRuntime;
-  bool _jsExtensionsRegistered = false;
+  JsBridge? _jsBridge;
 
   /// 构造函数
   AnalyzeRule({
@@ -181,9 +183,8 @@ class AnalyzeRule {
       if (result is Map) {
         final sourceRule = ruleList.first;
         _putRule(sourceRule.putMap);
+        sourceRule.makeUpRule(result);
 
-        // 尝试makeUpRule（需要异步处理）
-        // 对于Map类型，直接访问键值
         if (sourceRule.getParamSize() > 1) {
           // get {{}} 模式
           result = sourceRule.rule;
@@ -206,13 +207,7 @@ class AnalyzeRule {
         // 正常规则处理流程
         for (final sourceRule in ruleList) {
           _putRule(sourceRule.putMap);
-
-          // makeUpRule 是异步的，需要特殊处理
-          // 对于字符串内容，我们同步处理变量替换
-          if (result is String) {
-            // 同步处理 @get:{} 和 {{}}
-            result = _syncMakeUpRule(result, sourceRule);
-          }
+          sourceRule.makeUpRule(result);
 
           if (result == null) continue;
 
@@ -259,37 +254,6 @@ class AnalyzeRule {
     return resultList;
   }
 
-  /// 同步版本的makeUpRule（用于字符串内容）
-  dynamic _syncMakeUpRule(dynamic result, SourceRule sourceRule) {
-    // 简单实现：处理规则中的变量替换
-    String rule = sourceRule.rule;
-
-    // 处理 @get:{key}
-    final getPattern = RegExp(r'@get:\{(\w+)\}', caseSensitive: false);
-    rule = rule.replaceAllMapped(getPattern, (match) {
-      final key = match.group(1);
-      // 从缓存或其他地方获取变量值
-      return get(key!).toString();
-    });
-
-    // 处理 {{expression}} - 简单处理，复杂情况交给JS引擎
-    final jsPattern = RegExp(r'\{\{([\w\W]*?)\}\}');
-    rule = rule.replaceAllMapped(jsPattern, (match) {
-      final expr = match.group(1);
-      // 简单变量引用直接返回
-      if (expr != null && !expr.contains('(') && !expr.contains('=')) {
-        return get(expr).toString();
-      }
-      // 复杂表达式保持原样，由后续JS引擎处理
-      return match.group(0)!;
-    });
-
-    // 更新sourceRule的rule
-    sourceRule.rule = rule;
-
-    return result;
-  }
-
   /// 执行 JS（对应原项目 AnalyzeRule.evalJS）
   ///
   /// [jsStr] JS 代码字符串
@@ -331,6 +295,7 @@ class AnalyzeRule {
       if (result is Map) {
         final sourceRule = ruleList.first;
         _putRule(sourceRule.putMap);
+        sourceRule.makeUpRule(result);
 
         // 对于Map类型，直接访问键值
         if (sourceRule.getParamSize() > 1) {
@@ -349,17 +314,13 @@ class AnalyzeRule {
         // 正常规则处理流程
         for (final sourceRule in ruleList) {
           _putRule(sourceRule.putMap);
-
-          // 同步处理变量替换
-          if (result is String) {
-            result = _syncMakeUpRule(result, sourceRule);
-          }
+          sourceRule.makeUpRule(result);
 
           if (result == null) continue;
 
           final rule = sourceRule.rule;
           if (rule.isNotEmpty || sourceRule.replaceRegex.isEmpty) {
-            result = _executeRule(sourceRule, rule, result);
+            result = _executeRule(sourceRule, rule, result, isUrl: isUrl);
           }
 
           // 处理替换
@@ -413,6 +374,7 @@ class AnalyzeRule {
 
       for (final sourceRule in ruleList) {
         _putRule(sourceRule.putMap);
+        sourceRule.makeUpRule(result);
 
         if (result == null) continue;
 
@@ -442,6 +404,7 @@ class AnalyzeRule {
 
       for (final sourceRule in ruleList) {
         _putRule(sourceRule.putMap);
+        sourceRule.makeUpRule(result);
 
         if (result == null) continue;
 
@@ -531,7 +494,7 @@ class AnalyzeRule {
   // ==================== 内部方法 ====================
 
   /// 执行规则
-  dynamic _executeRule(SourceRule sourceRule, String rule, dynamic content) {
+  dynamic _executeRule(SourceRule sourceRule, String rule, dynamic content, {bool isUrl = false}) {
     switch (sourceRule.mode) {
       case AnalyzeMode.Js:
         return _evalJS(rule, content);
@@ -542,6 +505,10 @@ class AnalyzeRule {
       case AnalyzeMode.Regex:
         return _getAnalyzeByRegex(content.toString(), rule);
       default: // AnalyzeMode.Default
+        // 对齐原项目：isUrl 时使用 getString0 只取第一个结果
+        if (isUrl) {
+          return _getAnalyzeByJSoup(content).getString0(rule);
+        }
         return _getAnalyzeByJSoup(content).getString(rule);
     }
   }
@@ -612,7 +579,9 @@ class AnalyzeRule {
   ///
   /// 返回: 脚本执行结果
   ///
-  /// 注意：使用QuickJsRuntime2实现同步执行，与原项目Rhino行为一致
+  /// 对齐原项目 AnalyzeRule.evalJS 的 bindings：
+  /// java, cookie, cache, source, book, result, baseUrl,
+  /// chapter, title, src, nextChapterUrl, rssArticle
   dynamic _evalJS(String script, dynamic result) {
     try {
       // 懒初始化：首次使用时创建引擎并注册JsExtensions
@@ -624,13 +593,136 @@ class AnalyzeRule {
         final jsExt = _source != null
             ? _createJsExtensionsWithSource(_source)
             : _JsExtensionsWrapper();
-        final bridge = JsBridge(_jsRuntime!, jsExt: jsExt);
-        bridge.registerAllSync(); // 同步注册！
-        _jsExtensionsRegistered = true;
+        _jsBridge = JsBridge(_jsRuntime!, jsExt: jsExt);
+        _jsBridge!.registerAllSync(); // 同步注册！
+
+        // 注册 java.put 和 java.get 桥接方法
+        _jsBridge!.register('javaPut', (args) {
+          if (args is List && args.length >= 2) {
+            final key = args[0].toString();
+            final value = args[1].toString();
+            return put(key, value);
+          }
+          return '';
+        });
+
+        _jsBridge!.register('javaGet', (args) {
+          if (args is List && args.isNotEmpty) {
+            final key = args[0].toString();
+            return get(key);
+          }
+          return '';
+        });
+
+        // 注册 cookie 桥接方法
+        _jsBridge!.register('cookieGetCookie', (args) {
+          if (args is List && args.isNotEmpty) {
+            final domain = args[0].toString();
+            return cookieStore.getCookie(domain) ?? '';
+          }
+          return '';
+        });
+
+        _jsBridge!.register('cookieSetCookie', (args) {
+          if (args is List && args.length >= 2) {
+            final url = args[0].toString();
+            final cookie = args[1].toString();
+            cookieStore.setCookie(url, cookie);
+            return true;
+          }
+          return false;
+        });
       }
 
-      // 注入result变量并执行脚本（同步）
-      final wrappedScript = 'var result = ${_toJsonString(result)};\n$script';
+      // 注入所有 bindings 变量（对齐原项目 buildScriptBindings）
+      final bindingsScript = StringBuffer();
+
+      // bindings["java"] = this（提供 put() 和 get() 方法）
+      bindingsScript.writeln('''
+        var java = {
+          put: function(key, value) { return javaPut(key, value); },
+          get: function(key) { return javaGet(key); }
+        };
+      ''');
+
+      // bindings["cookie"] = CookieStore（提供 getCookie 和 setCookie 方法）
+      bindingsScript.writeln('''
+        var cookie = {
+          getCookie: function(domain) { return cookieGetCookie(domain); },
+          setCookie: function(url, cookie) { return cookieSetCookie(url, cookie); }
+        };
+      ''');
+
+      // bindings["cache"] = CacheManager（简化：注入空对象，复杂操作通过java.get/put）
+      bindingsScript.writeln('var cache = {};');
+
+      // bindings["baseUrl"] = baseUrl
+      if (_baseUrl != null && _baseUrl!.isNotEmpty) {
+        bindingsScript.writeln('var baseUrl = ${_toJsonString(_baseUrl)};');
+      }
+
+      // bindings["source"] = source
+      if (_source != null) {
+        try {
+          final sourceJson = JsonExtensions.encodeCompact(_source);
+          bindingsScript.writeln('var source = $sourceJson;');
+        } catch (e) {
+          bindingsScript.writeln('var source = ${_toJsonString(_source.toString())};');
+        }
+      }
+
+      // bindings["book"] = ruleData as? Book
+      final book = _ruleData;
+      if (book != null) {
+        try {
+          final bookJson = JsonExtensions.encodeCompact(book);
+          bindingsScript.writeln('var book = $bookJson;');
+        } catch (e) {
+          bindingsScript.writeln('var book = {};');
+        }
+      }
+
+      // bindings["result"] = result
+      bindingsScript.writeln('var result = ${_toJsonString(result)};');
+
+      // bindings["chapter"] = chapter
+      if (_chapter != null) {
+        try {
+          final chapterJson = JsonExtensions.encodeCompact(_chapter);
+          bindingsScript.writeln('var chapter = $chapterJson;');
+        } catch (e) {
+          bindingsScript.writeln('var chapter = {};');
+        }
+      }
+
+      // bindings["title"] = chapter?.title
+      if (_chapter != null && _chapter!.title.isNotEmpty) {
+        bindingsScript.writeln('var title = ${_toJsonString(_chapter!.title)};');
+      }
+
+      // bindings["src"] = content
+      if (_content != null) {
+        bindingsScript.writeln('var src = ${_toJsonString(_content.toString())};');
+      }
+
+      // bindings["nextChapterUrl"] = nextChapterUrl
+      if (_nextChapterUrl != null && _nextChapterUrl!.isNotEmpty) {
+        bindingsScript.writeln('var nextChapterUrl = ${_toJsonString(_nextChapterUrl)};');
+      }
+
+      // bindings["rssArticle"] = rssArticle
+      final rssArticle = _ruleData;
+      if (rssArticle != null) {
+        try {
+          final articleJson = JsonExtensions.encodeCompact(rssArticle);
+          bindingsScript.writeln('var rssArticle = $articleJson;');
+        } catch (e) {
+          // rssArticle 可能不是 RssArticle 类型，跳过
+        }
+      }
+
+      // 组合脚本：先注入 bindings，再执行用户脚本
+      final wrappedScript = '$bindingsScript$script';
       final jsResult = _jsRuntime!.evaluate(wrappedScript);
 
       // 获取返回值
@@ -782,11 +874,11 @@ class AnalyzeRule {
     return value;
   }
 
-  /// 获取保存的数据
+  /// 获取保存的数据（同步方法 - 对齐原项目 fun get(key: String): String）
   ///
   /// [key] 键
   /// 返回：保存的值，不存在返回空字符串
-  Future<String> get(String key) async {
+  String get(String key) {
     // 特殊处理 bookName 和 title
     if (key == 'bookName') {
       final book = _ruleData as dynamic;
@@ -801,7 +893,7 @@ class AnalyzeRule {
       }
     }
 
-    // 按优先级查找
+    // 按优先级查找（与原项目对齐：chapter -> book -> ruleData -> source）
     String? value;
 
     if (_chapter != null) {
@@ -811,7 +903,7 @@ class AnalyzeRule {
 
     final book = _ruleData as dynamic;
     if (book != null && book.getVariable != null) {
-      value = await book.getVariable(key);
+      value = book.getVariable(key);
       if (value != null && value.isNotEmpty) return value;
     }
 
