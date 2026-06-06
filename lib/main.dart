@@ -243,7 +243,7 @@ void _initMediaButtonCallbacks() {
   LegadoAudioHandler.setReadBookNotifier(readBookNotifier);
 
   // 设置 ReadBookNotifier 引用到 HttpReadAloudService（用于预下载和加载下一章）
-  HttpReadAloudService.setReadBookNotifier(readBookNotifier);
+  httpReadAloudService.readBookNotifier = readBookNotifier;
 
   // 设置 ReadBookNotifier 全局实例（用于在其他模块中调用）
   ReadBookNotifier.setInstance(readBookNotifier);
