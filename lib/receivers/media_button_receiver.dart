@@ -181,30 +181,6 @@ class MediaButtonReceiver {
     await _startReadAloud();
   }
 
-  /// 检查朗读服务是否正在运行（已废弃，使用 isReadAloudRunning 回调）
-  @Deprecated('Use isReadAloudRunning callback instead')
-  static bool _isReadAloudRunning() {
-    return isReadAloudRunning?.call() ?? false;
-  }
-
-  /// 检查音频播放是否正在运行（已废弃，使用 isAudioPlayRunning 回调）
-  @Deprecated('Use isAudioPlayRunning callback instead')
-  static bool _isAudioPlayRunning() {
-    return isAudioPlayRunning?.call() ?? false;
-  }
-
-  /// 检查朗读服务是否正在播放（已废弃，使用 isReadAloudPlaying 回调）
-  @Deprecated('Use isReadAloudPlaying callback instead')
-  static bool _isReadAloudPlaying() {
-    return isReadAloudPlaying?.call() ?? false;
-  }
-
-  /// 检查音频播放是否正在播放（已废弃，使用 isAudioPlayPlaying 回调）
-  @Deprecated('Use isAudioPlayPlaying callback instead')
-  static bool _isAudioPlayPlaying() {
-    return isAudioPlayPlaying?.call() ?? false;
-  }
-
   /// 暂停所有播放服务
   static Future<void> _pauseAll() async {
     if (onReadAloudPause != null) {

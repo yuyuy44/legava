@@ -34,23 +34,17 @@ Future<void> showWaitDialog(
 }) async {
   showDialog(
     context: context,
-    barrierDismissible: true, // 允许点击背景关闭，触发取消回调
+    barrierDismissible: false, // 对应原项目不可点击外部关闭
     builder: (dialogContext) => PopScope(
-      canPop: true, // 允许关闭对话框
+      canPop: false, // 不允许返回键关闭
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) {
-          // 用户点击返回键时触发取消回调
           onCancel?.call();
         }
       },
       child: WaitDialog(message: message),
     ),
-  ).then((_) {
-    // 对话框关闭时触发取消回调（包括点击背景关闭）
-    if (onCancel != null) {
-      onCancel();
-    }
-  });
+  );
 }
 
 /// 隐藏等待对话框

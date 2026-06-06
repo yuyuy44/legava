@@ -69,7 +69,7 @@ class _EffectiveReplacesDialogState
       if (content != null) {
         // 使用 ContentProcessor 处理内容并获取有效替换规则
         final contentProcessor = ContentProcessor.get(book);
-        final processedResult = contentProcessor.getContent(
+        final processedResult = await contentProcessor.getContent(
           book,
           chapter,
           content,

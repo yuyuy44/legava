@@ -36,6 +36,26 @@ class _MyPageState extends ConsumerState<MyPage> {
     _ThemeOption(key: '3', label: 'E-Ink', icon: Icons.chrome_reader_mode),
   ];
 
+  /// Web 服务状态事件监听取消函数
+  void Function()? _cancelWebServiceListener;
+
+  @override
+  void initState() {
+    super.initState();
+    // 监听 Web 服务状态事件（对应原项目 observeEventSticky(EventBus.WEB_SERVICE)）
+    _cancelWebServiceListener = observeEvent(EventBus.webService, (_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _cancelWebServiceListener?.call();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -53,30 +73,7 @@ class _MyPageState extends ConsumerState<MyPage> {
       ),
       body: ListView(
         children: [
-          // Web 服务开关（对应原项目 SwitchPreference webService）
-          // 使用 GestureDetector 包裹 SwitchListTile 以支持长按
-          GestureDetector(
-            onLongPress: () => _showWebServiceMenu(),
-            child: SwitchListTile(
-              secondary: const Icon(Icons.language),
-              title: const Text('Web服务'),
-              subtitle: Text(_webServiceSubtitle),
-              value: AppConfig.instance.webServiceEnable,
-              onChanged: (value) => _toggleWebService(value),
-            ),
-          ),
-
-          // 主题模式快捷切换（对应原项目 NameListPreference themeMode）
-          ListTile(
-            leading: Icon(_currentThemeIcon),
-            title: const Text('主题模式'),
-            subtitle: Text(_currentThemeLabel),
-            onTap: () => _showThemeModeDialog(),
-          ),
-
-          const Divider(),
-
-          // 书源管理（对应原项目 Line 147: bookSourceManage）
+          // 书源管理（对应原项目 pref_main.xml Line 7-12: bookSourceManage）
           ListTile(
             leading: const Icon(Icons.source),
             title: const Text('书源管理'),
@@ -90,7 +87,7 @@ class _MyPageState extends ConsumerState<MyPage> {
             },
           ),
 
-          // TXT 目录规则（对应原项目 Line 150: txtTocRuleManage）
+          // TXT 目录规则（对应原项目 pref_main.xml Line 14-19: txtTocRuleManage）
           ListTile(
             leading: const Icon(Icons.list_alt),
             title: const Text('TXT 目录规则'),
@@ -102,7 +99,7 @@ class _MyPageState extends ConsumerState<MyPage> {
             },
           ),
 
-          // 净化替换（对应原项目 Line 148: replaceManage）
+          // 净化替换（对应原项目 pref_main.xml Line 21-26: replaceManage）
           ListTile(
             leading: const Icon(Icons.cleaning_services),
             title: const Text('净化替换'),
@@ -114,7 +111,7 @@ class _MyPageState extends ConsumerState<MyPage> {
             },
           ),
 
-          // 词典规则（对应原项目 Line 149: dictRuleManage）
+          // 词典规则（对应原项目 pref_main.xml Line 28-33: dictRuleManage）
           ListTile(
             leading: const Icon(Icons.translate),
             title: const Text('词典规则'),
@@ -126,9 +123,30 @@ class _MyPageState extends ConsumerState<MyPage> {
             },
           ),
 
+          // 主题模式快捷切换（对应原项目 pref_main.xml Line 35-43: themeMode）
+          ListTile(
+            leading: Icon(_currentThemeIcon),
+            title: const Text('主题模式'),
+            subtitle: Text(_currentThemeLabel),
+            onTap: () => _showThemeModeDialog(),
+          ),
+
+          // Web 服务开关（对应原项目 pref_main.xml Line 45-52: webService）
+          // 使用 GestureDetector 包裹 SwitchListTile 以支持长按
+          GestureDetector(
+            onLongPress: () => _showWebServiceMenu(),
+            child: SwitchListTile(
+              secondary: const Icon(Icons.language),
+              title: const Text('Web服务'),
+              subtitle: Text(_webServiceSubtitle),
+              value: AppConfig.instance.webServiceEnable,
+              onChanged: (value) => _toggleWebService(value),
+            ),
+          ),
+
           const Divider(),
 
-          // 备份与恢复（对应原项目 Line 156-158: web_dav_setting）
+          // 备份与恢复（对应原项目 pref_main.xml Line 60-65: web_dav_setting）
           ListTile(
             leading: const Icon(Icons.backup),
             title: const Text('备份与恢复'),
@@ -142,7 +160,7 @@ class _MyPageState extends ConsumerState<MyPage> {
             },
           ),
 
-          // 主题设置（对应原项目 Line 160-162: theme_setting）
+          // 主题设置（对应原项目 pref_main.xml Line 67-72: theme_setting）
           ListTile(
             leading: const Icon(Icons.palette),
             title: const Text('主题设置'),
@@ -156,7 +174,7 @@ class _MyPageState extends ConsumerState<MyPage> {
             },
           ),
 
-          // 其他设置（对应原项目 Line 152-154: setting）
+          // 其他设置（对应原项目 pref_main.xml Line 74-80: setting）
           ListTile(
             leading: const Icon(Icons.settings),
             title: const Text('其他设置'),
@@ -172,7 +190,7 @@ class _MyPageState extends ConsumerState<MyPage> {
 
           const Divider(),
 
-          // 书签（对应原项目 Line 151: bookmark）
+          // 书签（对应原项目 pref_main.xml Line 92-97: bookmark）
           ListTile(
             leading: const Icon(Icons.bookmark),
             title: const Text('书签'),
@@ -184,7 +202,7 @@ class _MyPageState extends ConsumerState<MyPage> {
             },
           ),
 
-          // 阅读记录（对应原项目 Line 165: readRecord）
+          // 阅读记录（对应原项目 pref_main.xml Line 99-104: readRecord）
           ListTile(
             leading: const Icon(Icons.history),
             title: const Text('阅读记录'),
@@ -196,7 +214,7 @@ class _MyPageState extends ConsumerState<MyPage> {
             },
           ),
 
-          // 文件管理（对应原项目 Line 164: fileManage）
+          // 文件管理（对应原项目 pref_main.xml Line 106-111: fileManage）
           ListTile(
             leading: const Icon(Icons.folder),
             title: const Text('文件管理'),
@@ -208,7 +226,7 @@ class _MyPageState extends ConsumerState<MyPage> {
             },
           ),
 
-          // 关于（对应原项目 Line 166: about）
+          // 关于（对应原项目 pref_main.xml Line 113-117: about）
           ListTile(
             leading: const Icon(Icons.info),
             title: const Text('关于'),
@@ -220,7 +238,7 @@ class _MyPageState extends ConsumerState<MyPage> {
             },
           ),
 
-          // 退出（对应原项目 Line 167: exit）
+          // 退出（对应原项目 pref_main.xml Line 119-123: exit）
           ListTile(
             leading: const Icon(Icons.exit_to_app),
             title: const Text('退出'),

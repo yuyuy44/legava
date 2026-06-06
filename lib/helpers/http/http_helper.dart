@@ -18,6 +18,7 @@ import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:talker_dio_logger/talker_dio_logger.dart'; // Talker Dio 日志拦截器
 import 'package:socks5_proxy/socks_client.dart'; // SOCKS5 代理客户端
 import '../crash_handler.dart'; // CrashHandler（获取 Talker 实例）
+import '../concurrent_rate_limiter.dart'; // ConcurrentRateLimiter
 import 'cookie_jar_wrapper.dart'; // Cookie 管理封装
 import 'decompress_interceptor.dart'; // HTTP 响应解压拦截器
 import 'http_cookie_interceptor.dart';
@@ -33,6 +34,17 @@ class HttpHelper {
 
   /// Dio 实例（默认，无代理）
   late Dio _dio;
+
+  /// 漫画专用 Dio 实例（对应原项目 okHttpClientManga）
+  /// 带进度监听和速率限制
+  Dio? _dioManga;
+
+  /// 漫画进度回调（对应原项目 ProgressResponseBody.LISTENER）
+  /// key: url, value: 进度回调
+  final Map<String, void Function(int received, int total)> _mangaProgressListeners = {};
+
+  /// 漫画速率限制器（对应原项目 ReadManga.rateLimiter）
+  ConcurrentRateLimiter? _mangaRateLimiter;
 
   /// 代理 Dio 实例缓存
   final Map<String, Dio> _proxyDioCache = {};
@@ -119,6 +131,166 @@ class HttpHelper {
 
   /// 获取 Dio 实例
   Dio get dio => _dio;
+
+  /// 获取漫画专用 Dio 实例（对应原项目 okHttpClientManga）
+  ///
+  /// 基于默认 Dio 创建，额外添加：
+  /// 1. 速率限制拦截器（对应原项目 ReadManga.rateLimiter.withLimitBlocking）
+  /// 2. 进度监听拦截器（对应原项目 ProgressResponseBody）
+  ///
+  /// 原项目 okHttpClientManga 在 interceptors 位置1依次插入：
+  /// - ProgressResponseBody（进度监听，包装 Response.body）
+  /// - rateLimiter.withLimitBlocking（速率限制，阻塞等待许可）
+  Dio getMangaDio({ConcurrentRateLimiter? rateLimiter}) {
+    if (_dioManga != null && _mangaRateLimiter == rateLimiter) {
+      return _dioManga!;
+    }
+
+    // 保存速率限制器引用
+    _mangaRateLimiter = rateLimiter;
+
+    // 基于默认 Dio 创建漫画专用实例
+    _dioManga = Dio(_dio.options);
+
+    // 添加 Cookie 管理拦截器
+    _dioManga!.interceptors.add(CookieManager(_cookieJar.cookieJar));
+    _dioManga!.interceptors.add(createHttpCookieInterceptor());
+
+    // 速率限制拦截器（对应原项目 ReadManga.rateLimiter.withLimitBlocking）
+    // 原项目在 interceptors 位置1插入，在请求发出前阻塞等待速率许可
+    if (rateLimiter != null) {
+      _dioManga!.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) async {
+            // 对齐原项目: rateLimiter.withLimitBlocking { chain.proceed(chain.request()) }
+            // 阻塞等待速率限制许可，获得许可后才继续请求
+            await rateLimiter.withLimit(() async {
+              // 仅做限流等待，不修改请求
+              return null;
+            });
+            return handler.next(options);
+          },
+        ),
+      );
+    }
+
+    // 进度监听拦截器（对应原项目 ProgressResponseBody）
+    // 原项目通过包装 Response.body 实现，Dio 通过 onReceiveProgress 回调实现
+    // 这里在响应拦截器中通知完成状态，实际下载进度通过 Dio 的 onReceiveProgress 参数传递
+    _dioManga!.interceptors.add(
+      InterceptorsWrapper(
+        onResponse: (response, handler) {
+          final url = response.requestOptions.uri.toString();
+          final listener = _mangaProgressListeners[url];
+          if (listener != null) {
+            final contentLength = response.headers.value('content-length');
+            final total = contentLength != null ? int.tryParse(contentLength) ?? 0 : 0;
+            // 通知下载完成（对应原项目 ProgressResponseBody 读取完毕后的回调）
+            listener(total, total);
+          }
+          return handler.next(response);
+        },
+      ),
+    );
+
+    // HTTP 响应解压拦截器
+    _dioManga!.interceptors.add(decompressInterceptor);
+
+    // 添加 Talker HTTP 日志拦截器
+    _dioManga!.interceptors.add(
+      TalkerDioLogger(
+        talker: CrashHandler().talker,
+        settings: const TalkerDioLoggerSettings(
+          printRequestHeaders: true,
+          printResponseHeaders: true,
+          printResponseMessage: true,
+        ),
+      ),
+    );
+
+    // 添加请求拦截器
+    _dioManga!.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (!options.headers.containsKey('User-Agent')) {
+            options.headers['User-Agent'] = defaultUserAgent;
+          }
+          return handler.next(options);
+        },
+        onError: (error, handler) {
+          print('Manga HTTP Error: ${error.message}');
+          return handler.next(error);
+        },
+      ),
+    );
+
+    // 配置 SSL
+    (_dioManga!.httpClientAdapter as dynamic).onHttpClientCreate = (client) {
+      client.badCertificateCallback = (cert, host, port) => true;
+      return client;
+    };
+
+    return _dioManga!;
+  }
+
+  /// 使用漫画专用 Dio 发送 GET 请求（带进度回调）
+  ///
+  /// 对应原项目使用 okHttpClientManga 发送请求的场景
+  /// [onReceiveProgress] 下载进度回调，对应原项目 ProgressResponseBody.LISTENER
+  Future<StrResponse> getManga(
+    String url, {
+    Map<String, String>? headers,
+    Map<String, dynamic>? queryParameters,
+    int? timeout,
+    bool followRedirects = true,
+    String? proxy,
+    ConcurrentRateLimiter? rateLimiter,
+    void Function(int received, int total)? onReceiveProgress,
+  }) async {
+    try {
+      // 注册进度监听（对应原项目 ProgressManager.LISTENER）
+      if (onReceiveProgress != null) {
+        registerMangaProgressListener(url, onReceiveProgress);
+      }
+
+      final dio = getMangaDio(rateLimiter: rateLimiter);
+
+      final response = await dio.get(
+        url,
+        queryParameters: queryParameters,
+        options: Options(
+          headers: headers,
+          followRedirects: followRedirects,
+          receiveTimeout: timeout != null
+              ? Duration(milliseconds: timeout)
+              : null,
+        ),
+        onReceiveProgress: onReceiveProgress,
+      );
+
+      return StrResponse.fromDioResponse(response);
+    } catch (e) {
+      return _createErrorResponse(url, e.toString());
+    } finally {
+      // 清理进度监听
+      if (onReceiveProgress != null) {
+        removeMangaProgressListener(url);
+      }
+    }
+  }
+
+  /// 注册漫画下载进度监听（对应原项目 ProgressManager.LISTENER）
+  void registerMangaProgressListener(
+    String url,
+    void Function(int received, int total) listener,
+  ) {
+    _mangaProgressListeners[url] = listener;
+  }
+
+  /// 移除漫画下载进度监听
+  void removeMangaProgressListener(String url) {
+    _mangaProgressListeners.remove(url);
+  }
 
   /// 获取 Cookie Jar
   CookieJarWrapper get cookieJar => _cookieJar;
@@ -469,6 +641,7 @@ class HttpHelper {
   /// 关闭客户端
   void close() {
     _dio.close();
+    _dioManga?.close();
     clearProxyCache();
   }
 

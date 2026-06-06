@@ -28,13 +28,13 @@ class RsaKeyParser {
 
     // 跳过version（第一个元素）
     final modulus = sequence.elements[1] as ASN1Integer;
-    final publicExponent = sequence.elements[2] as ASN1Integer;
+    // sequence.elements[2] = publicExponent（未使用）
     final privateExponent = sequence.elements[3] as ASN1Integer;
     final prime1 = sequence.elements[4] as ASN1Integer;
     final prime2 = sequence.elements[5] as ASN1Integer;
-    final exponent1 = sequence.elements[6] as ASN1Integer;
-    final exponent2 = sequence.elements[7] as ASN1Integer;
-    final coefficient = sequence.elements[8] as ASN1Integer;
+    // sequence.elements[6] = exponent1（未使用）
+    // sequence.elements[7] = exponent2（未使用）
+    // sequence.elements[8] = coefficient（未使用）
 
     return RSAPrivateKey(
       _bytesToBigInt(modulus.valueBytes()),

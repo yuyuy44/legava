@@ -600,7 +600,6 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
 
   /// 导入TXT文件
   Future<Book> _importTxtFile(String filePath) async {
-    final file = File(filePath);
     final fileName = path.basenameWithoutExtension(filePath);
 
     // 创建临时Book对象用于解析

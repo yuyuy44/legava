@@ -89,7 +89,7 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
 
       // 2. 应用内容处理器（对应原项目 Line 48-50: ContentProcessor.getContent）
       final processor = ContentProcessor.get(book);
-      final bookContent = processor.getContent(
+      final bookContent = await processor.getContent(
         book,
         chapter,
         chapterContent,

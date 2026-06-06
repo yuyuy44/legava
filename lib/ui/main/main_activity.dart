@@ -9,6 +9,7 @@ import 'package:legado_flutter/helpers/app_webdav.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/local_config.dart';
 import 'package:legado_flutter/services/http_read_aloud_service.dart';
+import 'package:legado_flutter/services/base_read_aloud_service.dart' show ReadAloudStatus;
 import 'package:legado_flutter/services/tts_read_aloud_service.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'main_view_model.dart';
@@ -294,8 +295,8 @@ class _MainActivityState extends ConsumerState<MainActivity>
     final ttsStatus = TtsReadAloudService().status;
     final httpStatus = HttpReadAloudService().status;
     return ttsStatus != TtsStatus.idle ||
-        (httpStatus != ReadAloudStatus.idle &&
-            httpStatus != ReadAloudStatus.stopped);
+        httpStatus == ReadAloudStatus.playing ||
+        httpStatus == ReadAloudStatus.paused;
   }
 
   /// 处理返回键（对应原项目 onBackPressedDispatcher.addCallback）

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_source_part.dart';
 import 'package:legado_flutter/data/entities/rule/explore_kind.dart';
+import 'package:legado_flutter/data/entities/rule/flex_child_style.dart';
 import 'package:legado_flutter/helpers/source/book_source_extensions.dart';
 import 'package:legado_flutter/ui/book/explore/explore_activity.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
@@ -113,11 +114,11 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           ? Center(
               child: state.isLoading
                   ? const CircularProgressIndicator()
-                  : Text(
-                      state.searchKey != null && state.searchKey!.isNotEmpty
-                          ? '未找到匹配的书源'
-                          : '暂无发现书源',
-                    ),
+                  // 对应原项目: tvEmptyMsg.isGone = it.isNotEmpty() || searchView.query.isNotEmpty()
+                  // 仅在无搜索关键字且列表为空时显示空提示
+                  : (state.searchKey == null || state.searchKey!.isEmpty)
+                      ? const Text('暂无发现书源')
+                      : const SizedBox.shrink(),
             )
           : ListView.builder(
               controller: _scrollController,
@@ -474,12 +475,9 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
                   spacing: 8,
                   runSpacing: 6,
                   children: _exploreKinds!.map((kind) {
-                    return ActionChip(
-                      label: Text(kind.title),
-                      onPressed: kind.url != null && kind.url!.isNotEmpty
-                          ? () => widget.onExploreKindTap(kind)
-                          : null,
-                    );
+                    // 对应原项目 kind.style().apply(tv)
+                    final kindStyle = kind.getStyle();
+                    return _buildKindChip(kind, kindStyle);
                   }).toList(),
                 )
               else if (_exploreKinds != null && _exploreKinds!.isEmpty)
@@ -492,5 +490,42 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
         ),
       ),
     );
+  }
+
+  /// 构建分类标签（对应原项目 ExploreAdapter.upKindList 中 kind.style().apply(tv)）
+  Widget _buildKindChip(ExploreKind kind, FlexChildStyle kindStyle) {
+    // 对应原项目 FlexChildStyle.apply() 中的布局参数
+    // layoutWrapBefore: 强制在此子项前换行
+    // layoutFlexBasisPercent: 基于百分比的宽度（-1 表示不设置）
+    final chip = ActionChip(
+      label: Text(kind.title),
+      onPressed: kind.url != null && kind.url!.isNotEmpty
+          ? () => widget.onExploreKindTap(kind)
+          : null,
+    );
+
+    // 应用 FlexChildStyle（对应原项目 kind.style().apply(tv)）
+    // Flutter 的 Wrap 不支持 FlexboxLayout 的全部属性，
+    // 但可以通过 SizedBox 控制宽度和换行行为
+    if (kindStyle.layoutFlexBasisPercent > 0) {
+      // layoutFlexBasisPercent: 基于父容器宽度的百分比
+      return SizedBox(
+        width: kindStyle.layoutFlexBasisPercent *
+            MediaQuery.of(context).size.width,
+        child: chip,
+      );
+    }
+
+    if (kindStyle.layoutWrapBefore) {
+      // layoutWrapBefore: 在此子项前强制换行
+      return Wrap(
+        children: [
+          const SizedBox(width: double.infinity, height: 0),
+          chip,
+        ],
+      );
+    }
+
+    return chip;
   }
 }

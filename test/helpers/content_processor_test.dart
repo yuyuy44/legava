@@ -45,7 +45,7 @@ Future<void> testContentProcessor() async {
 
 每个段落都应该被正确处理。''';
 
-  final result1 = processor1.getContent(
+  final result1 = await processor1.getContent(
     book,
     chapter,
     rawContent1,
@@ -72,7 +72,7 @@ Future<void> testContentProcessor() async {
 这是正文内容，标题应该被去除。
 真正的正文从这里开始。''';
 
-  final result2 = processor1.getContent(
+  final result2 = await processor1.getContent(
     book,
     chapter,
     contentWithTitle,
@@ -99,7 +99,7 @@ Future<void> testContentProcessor() async {
 
   final traditionalContent = '這是一個繁體內容測試。\n應該轉換為簡體。';
 
-  final result3 = processor1.getContent(
+  final result3 = await processor1.getContent(
     book,
     chapter,
     traditionalContent,
@@ -127,7 +127,7 @@ Future<void> testContentProcessor() async {
 第二段内容。
 第三段内容。''';
 
-  final result4 = processor1.getContent(
+  final result4 = await processor1.getContent(
     book,
     chapter,
     multiParagraphContent,
@@ -156,7 +156,7 @@ Future<void> testContentProcessor() async {
 需要被替换的文本。
 另一段测试。''';
 
-  final result5 = processor1.getContent(
+  final result5 = await processor1.getContent(
     book,
     chapter,
     contentWithReplace,

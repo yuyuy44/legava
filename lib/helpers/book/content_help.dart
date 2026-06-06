@@ -58,9 +58,6 @@ class ContentHelp {
   /// 缓存：换行符和空白
   static final RegExp _REGEX_NEWLINE_SPACE = RegExp(r'\n(\s*)');
 
-  /// 缓存：Unicode 3000 空格
-  static final RegExp _REGEX_UNICODE_SPACE = RegExp(r'[\u3000\s]+');
-
   /// 缓存：单个 Unicode 3000 空格
   static final RegExp _REGEX_SINGLE_UNICODE_SPACE = RegExp(r'[\u3000\s]');
 
@@ -582,7 +579,6 @@ class ContentHelp {
     opend = false;
 
     for (var i = 0; i < size; i++) {
-      final p = arrayQuote[i];
       if (mod[i] > 0) {
         // Dart String 不可变，这里简化：只记录需要插入的位置
         if (opend) insQuote[i] = true;

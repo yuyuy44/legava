@@ -8,6 +8,9 @@
 /// - 重新分段（通过 ContentHelp.reSegment 实现）
 library;
 
+import 'dart:async';
+import 'dart:isolate';
+
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart' as chapter_entities;
 import '../../data/entities/replace_rule.dart' as replace_rule;
@@ -161,7 +164,7 @@ class ContentProcessor {
   /// [reSegment] 是否重新分段（通过 ContentHelp.reSegment 实现）
   ///
   /// 返回处理后的BookContent对象
-  BookContent getContent(
+  Future<BookContent> getContent(
     Book book,
     chapter_entities.BookChapter chapter,
     String content, {
@@ -169,7 +172,7 @@ class ContentProcessor {
     bool useReplace = true,
     bool chineseConvert = true,
     bool reSegment = true,
-  }) {
+  }) async {
     var mContent = content;
     var sameTitleRemoved = false;
     List<replace_rule.ReplaceRule>? effectiveReplaceRules;
@@ -261,8 +264,13 @@ class ContentProcessor {
             String tmp;
 
             if (item.isRegex) {
-              // 正则替换
-              tmp = mContent.replaceAll(RegExp(item.pattern), item.replacement);
+              // 正则替换（带超时保护，对齐原项目 item.getValidTimeoutMillisecond()）
+              tmp = await _replaceRegexWithTimeout(
+                mContent,
+                item.regex,
+                item.replacement,
+                item.getValidTimeoutMillisecond(),
+              );
             } else {
               // 普通文本替换
               tmp = mContent.replaceAll(item.pattern, item.replacement);
@@ -273,20 +281,17 @@ class ContentProcessor {
               effectiveReplaceRules.add(item);
               mContent = tmp;
             }
+          } on TimeoutException {
+            // 超时异常，禁用规则（对齐原项目 RegexTimeoutException 处理）
+            item.isEnabled = false;
+            // 异步更新数据库（不阻塞当前流程）
+            _updateReplaceRuleAsync(item);
+            // 对齐原项目: mContent = item.name + e.stackTraceStr
+            mContent = '${item.name}\n替换超时,3秒后还未结束将重启应用\n替换规则${item.pattern}\n替换内容:$mContent';
           } catch (e) {
-            // 替换出错，禁用该规则并记录日志
-            if (e.toString().contains('timeout') ||
-                e.toString().contains('Timeout')) {
-              // 超时异常，禁用规则
-              item.isEnabled = false;
-              // 异步更新数据库（不阻塞当前流程）
-              _updateReplaceRuleAsync(item);
-              mContent = '${item.name}\n${e.toString()}';
-            } else {
-              // 其他异常，记录日志
-              print('$TAG: 替换净化: 规则 ${item.name} 替换出错.\n$mContent');
-              print('$TAG: 错误: ${e.toString()}');
-            }
+            // 其他异常，记录日志
+            print('$TAG: 替换净化: 规则 ${item.name} 替换出错.\n$mContent');
+            print('$TAG: 错误: ${e.toString()}');
           }
         }
       }
@@ -334,6 +339,37 @@ class ContentProcessor {
       contents: contents,
       effectiveReplaceRules: effectiveReplaceRules,
     );
+  }
+
+  /// 带超时保护的正则替换（对齐原项目 String.replace(regex, replacement, timeout)）
+  ///
+  /// 使用 Isolate.run 在独立线程中执行正则替换，确保超时能真正生效。
+  /// 原项目使用 Kotlin 协程 + select + onTimeout 实现超时保护，
+  /// Dart 单线程模型下同步正则会阻塞事件循环导致 timeout 失效，
+  /// 因此使用 Isolate.run 实现等效的超时保护机制。
+  ///
+  /// [content] 原始内容
+  /// [regex] 正则表达式
+  /// [replacement] 替换内容
+  /// [timeoutMs] 超时时间（毫秒），默认3000ms
+  ///
+  /// 超时后抛出 [TimeoutException]
+  Future<String> _replaceRegexWithTimeout(
+    String content,
+    RegExp regex,
+    String replacement,
+    int timeoutMs,
+  ) async {
+    try {
+      // 使用 Isolate.run 在独立线程执行正则替换，确保超时能真正触发
+      final result = await Isolate.run(() {
+        return content.replaceAll(regex, replacement);
+      }).timeout(Duration(milliseconds: timeoutMs));
+      return result;
+    } on TimeoutException {
+      // 超时后重新抛出，由调用方处理（对齐原项目 RegexTimeoutException 处理）
+      rethrow;
+    }
   }
 
   // ==================== 辅助方法 ====================

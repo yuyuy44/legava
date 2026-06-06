@@ -156,143 +156,339 @@ class AnalyzeByJSoup {
   }
   
   /// 获取元素列表
+  ///
+  /// 对齐原项目 AnalyzeByJSoup.getElements()：
+  /// - CSS模式：直接使用CSS选择器
+  /// - 非CSS模式：使用@分割规则，递归调用getElements实现多级选择器
   List<html.Element>? getElements(String selector) {
     if (selector.isEmpty) return null;
-    
-    final ruleAnalyzer = RuleAnalyzer(selector);
+
+    final sourceRule = SourceRule(selector);
+    final ruleAnalyzer = RuleAnalyzer(sourceRule.elementsRule);
     final rules = ruleAnalyzer.splitRule(['&&', '||', '%%']);
-    
-    if (rules.length == 1) {
-      return _getResult(rules[0]);
-    } else {
-      final results = <List<html.Element>>[];
-      for (final rl in rules) {
-        final temp = getElements(rl);
+
+    final elementsList = <List<html.Element>>[];
+
+    if (sourceRule.isCss) {
+      // CSS模式：直接使用CSS选择器
+      for (final ruleStr in rules) {
+        final temp = _getResult(ruleStr);
         if (temp != null && temp.isNotEmpty) {
-          results.add(temp);
+          elementsList.add(temp);
           if (ruleAnalyzer.elementsType == '||') {
             break;
           }
         }
       }
-      
-      if (results.isEmpty) return [];
-      
-      final elements = <html.Element>[];
-      if (ruleAnalyzer.elementsType == '%%') {
-        // 交错合并
-        for (var i = 0; i < results[0].length; i++) {
-          for (final temp in results) {
-            if (i < temp.length) {
-              elements.add(temp[i]);
+    } else {
+      // 非CSS模式：使用@分割规则，递归调用getElements（对齐原项目核心逻辑）
+      for (final ruleStr in rules) {
+        final rsRule = RuleAnalyzer(ruleStr);
+        rsRule.trim(); // 修剪前置的"@"或空白符
+        final rs = rsRule.splitRule(['@']);
+
+        List<html.Element> el;
+        if (rs.length > 1) {
+          // 多级@分割：递归调用getElements
+          el = [_element ?? _document!.documentElement!];
+          for (final rl in rs) {
+            final es = <html.Element>[];
+            for (final et in el) {
+              // 对每个元素递归调用getElementsWithElement
+              final subResult = getElementsWithElement(et, rl);
+              if (subResult != null) {
+                es.addAll(subResult);
+              }
             }
+            el = es;
+          }
+        } else {
+          // 单级规则：使用ElementsSingle处理
+          el = ElementsSingle().getElementsSingle(
+            _element ?? _document!.documentElement!,
+            ruleStr,
+          );
+        }
+
+        if (el.isNotEmpty) {
+          elementsList.add(el);
+          if (ruleAnalyzer.elementsType == '||') {
+            break;
           }
         }
-      } else {
-        // 顺序合并
-        for (final temp in results) {
-          elements.addAll(temp);
+      }
+    }
+
+    if (elementsList.isEmpty) return [];
+
+    final elements = <html.Element>[];
+    if (ruleAnalyzer.elementsType == '%%') {
+      // 交错合并
+      for (var i = 0; i < elementsList[0].length; i++) {
+        for (final temp in elementsList) {
+          if (i < temp.length) {
+            elements.add(temp[i]);
+          }
         }
       }
-      
-      return elements;
+    } else {
+      // 顺序合并
+      for (final temp in elementsList) {
+        elements.addAll(temp);
+      }
     }
+
+    return elements;
+  }
+
+  /// 对指定元素获取子元素列表（递归用，对应原项目 private fun getElements(temp: Element?, rule: String)）
+  ///
+  /// [temp] 当前元素
+  /// [rule] 规则字符串
+  List<html.Element>? getElementsWithElement(html.Element temp, String rule) {
+    if (rule.isEmpty) return null;
+
+    final sourceRule = SourceRule(rule);
+    final ruleAnalyzer = RuleAnalyzer(sourceRule.elementsRule);
+    final rules = ruleAnalyzer.splitRule(['&&', '||', '%%']);
+
+    final elementsList = <List<html.Element>>[];
+
+    if (sourceRule.isCss) {
+      // CSS模式
+      for (final ruleStr in rules) {
+        final tempS = temp.querySelectorAll(ruleStr).toList();
+        if (tempS.isNotEmpty) {
+          elementsList.add(tempS);
+          if (ruleAnalyzer.elementsType == '||') {
+            break;
+          }
+        }
+      }
+    } else {
+      // 非CSS模式：@分割递归（对齐原项目逻辑）
+      for (final ruleStr in rules) {
+        final rsRule = RuleAnalyzer(ruleStr);
+        rsRule.trim();
+        final rs = rsRule.splitRule(['@']);
+
+        List<html.Element> el;
+        if (rs.length > 1) {
+          // 多级@分割：递归
+          el = [temp];
+          for (final rl in rs) {
+            final es = <html.Element>[];
+            for (final et in el) {
+              final subResult = getElementsWithElement(et, rl);
+              if (subResult != null) {
+                es.addAll(subResult);
+              }
+            }
+            el = es;
+          }
+        } else {
+          // 单级规则：使用ElementsSingle
+          el = ElementsSingle().getElementsSingle(temp, ruleStr);
+        }
+
+        if (el.isNotEmpty) {
+          elementsList.add(el);
+          if (ruleAnalyzer.elementsType == '||') {
+            break;
+          }
+        }
+      }
+    }
+
+    if (elementsList.isEmpty) return [];
+
+    final elements = <html.Element>[];
+    if (ruleAnalyzer.elementsType == '%%') {
+      for (var i = 0; i < elementsList[0].length; i++) {
+        for (final es in elementsList) {
+          if (i < es.length) {
+            elements.add(es[i]);
+          }
+        }
+      }
+    } else {
+      for (final es in elementsList) {
+        elements.addAll(es);
+      }
+    }
+
+    return elements;
   }
   
   /// 获取文本列表
+  ///
+  /// 对齐原项目 AnalyzeByJSoup.getStringList()：
+  /// - CSS模式：使用CSS选择器 + @属性名
+  /// - 非CSS模式：使用@分割规则，逐级选择元素，最后提取属性
   List<String> getStringList(String selector) {
     final result = <String>[];
-    final ruleAnalyzer = RuleAnalyzer(selector);
+    final sourceRule = SourceRule(selector);
+    final ruleAnalyzer = RuleAnalyzer(sourceRule.elementsRule);
     final rules = ruleAnalyzer.splitRule(['&&', '||', '%%']);
-    
-    if (rules.length == 1) {
-      final elements = _getResult(selector);
-      if (elements != null) {
+
+    final results = <List<String>>[];
+
+    for (final ruleStr in rules) {
+      List<String>? temp;
+
+      if (sourceRule.isCss) {
+        // CSS模式：使用CSS选择器 + @属性名
+        final lastIndex = ruleStr.lastIndexOf('@');
+        if (lastIndex > 0) {
+          final cssSelector = ruleStr.substring(0, lastIndex);
+          final attr = ruleStr.substring(lastIndex + 1);
+          final elements = _getResult(cssSelector);
+          if (elements != null && elements.isNotEmpty) {
+            temp = _getResultLast(elements, attr);
+          }
+        } else {
+          final elements = _getResult(ruleStr);
+          if (elements != null) {
+            temp = elements.map((e) => e.text.trim()).where((t) => t.isNotEmpty).toList();
+          }
+        }
+      } else {
+        // 非CSS模式：使用@分割规则，逐级选择（对齐原项目 getResultList）
+        temp = _getResultList(ruleStr);
+      }
+
+      if (temp != null && temp.isNotEmpty) {
+        results.add(temp);
+        if (ruleAnalyzer.elementsType == '||') {
+          break;
+        }
+      }
+    }
+
+    if (results.isEmpty) return [];
+
+    if (ruleAnalyzer.elementsType == '%%') {
+      // 交错合并
+      for (var i = 0; i < results[0].length; i++) {
+        for (final temp in results) {
+          if (i < temp.length) {
+            result.add(temp[i]);
+          }
+        }
+      }
+    } else {
+      // 顺序合并
+      for (final temp in results) {
+        result.addAll(temp);
+      }
+    }
+
+    return result;
+  }
+
+  /// 非CSS模式获取文本列表（对应原项目 getResultList）
+  ///
+  /// 使用@分割规则，逐级选择元素，最后提取属性
+  List<String>? _getResultList(String ruleStr) {
+    if (ruleStr.isEmpty) return null;
+
+    var elements = <html.Element>[];
+    final rootElement = _element ?? _document?.documentElement;
+    if (rootElement == null) return null;
+    elements.add(rootElement);
+
+    final rule = RuleAnalyzer(ruleStr);
+    rule.trim(); // 修剪前置的"@"或空白符
+    final rules = rule.splitRule(['@']);
+
+    final last = rules.length - 1;
+    for (var i = 0; i < last; i++) {
+      final es = <html.Element>[];
+      for (final elt in elements) {
+        es.addAll(ElementsSingle().getElementsSingle(elt, rules[i]));
+      }
+      elements = es;
+    }
+
+    if (elements.isEmpty) return null;
+    return _getResultLast(elements, rules[last]);
+  }
+
+  /// 根据最后一个规则获取内容（对应原项目 getResultLast）
+  List<String> _getResultLast(List<html.Element> elements, String lastRule) {
+    final textS = <String>[];
+    switch (lastRule) {
+      case 'text':
         for (final element in elements) {
           final text = element.text.trim();
           if (text.isNotEmpty) {
-            result.add(text);
+            textS.add(text);
           }
         }
-      }
-      return result;
-    } else {
-      final results = <List<String>>[];
-      for (final rl in rules) {
-        final temp = getStringList(rl);
-        if (temp.isNotEmpty) {
-          results.add(temp);
-          if (ruleAnalyzer.elementsType == '||') {
-            break;
-          }
-        }
-      }
-      
-      if (results.isEmpty) return [];
-      
-      if (ruleAnalyzer.elementsType == '%%') {
-        // 交错合并
-        for (var i = 0; i < results[0].length; i++) {
-          for (final temp in results) {
-            if (i < temp.length) {
-              result.add(temp[i]);
+
+      case 'textNodes':
+        for (final element in elements) {
+          final tn = <String>[];
+          for (final node in element.nodes) {
+            if (node is html.Text) {
+              final text = node.text.trim();
+              if (text.isNotEmpty) {
+                tn.add(text);
+              }
             }
           }
+          if (tn.isNotEmpty) {
+            textS.add(tn.join('\n'));
+          }
         }
-      } else {
-        // 顺序合并
-        for (final temp in results) {
-          result.addAll(temp);
+
+      case 'ownText':
+        for (final element in elements) {
+          final directTexts = element.nodes
+              .whereType<html.Text>()
+              .map((n) => n.text.trim())
+              .where((t) => t.isNotEmpty);
+          if (directTexts.isNotEmpty) {
+            textS.add(directTexts.join(' '));
+          }
         }
-      }
+
+      case 'html':
+        for (final element in elements) {
+          element.querySelectorAll('script').forEach((el) => el.remove());
+          element.querySelectorAll('style').forEach((el) => el.remove());
+          final htmlStr = element.outerHtml;
+          if (htmlStr.isNotEmpty) {
+            textS.add(htmlStr);
+          }
+        }
+
+      case 'all':
+        final htmlStr = elements.map((e) => e.outerHtml).join('\n');
+        if (htmlStr.isNotEmpty) {
+          textS.add(htmlStr);
+        }
+
+      default:
+        for (final element in elements) {
+          final url = element.attributes[lastRule] ?? '';
+          if (url.isEmpty || textS.contains(url)) continue;
+          textS.add(url);
+        }
     }
-    
-    return result;
+    return textS;
   }
   
   /// 获取单个字符串
+  ///
+  /// 对齐原项目 AnalyzeByJSoup.getString()：
+  /// 直接调用 getStringList 并合并结果
   String? getString(String rule) {
-    // 解析 @属性名 后缀（阅读 APP 书源规则语法）
-    String selector = rule;
-    String attribute = 'text'; // 默认提取文本
-    
-    final atIndex = rule.lastIndexOf('@');
-    if (atIndex > 0) {
-      final possibleAttr = rule.substring(atIndex + 1);
-      // 检查是否是合法的属性名（不区分大小写）
-      final knownAttrs = ['text', 'href', 'src', 'html', 'innerhtml', 'alt', 'title', 'owntext', 'textnodes'];
-      if (knownAttrs.contains(possibleAttr.toLowerCase())) {
-        attribute = possibleAttr.toLowerCase();
-        selector = rule.substring(0, atIndex);
-      } else {
-        // 自定义属性（如 data-id、class 等）
-        attribute = possibleAttr;
-        selector = rule.substring(0, atIndex);
-      }
-    }
-    
-    final ruleAnalyzer = RuleAnalyzer(selector);
-    final rules = ruleAnalyzer.splitRule(['&&', '||']);
-    
-    if (rules.length == 1) {
-      final elements = _getResult(selector);
-      if (elements != null && elements.isNotEmpty) {
-        return _extractAttribute(elements, attribute);
-      }
-      return null;
-    } else {
-      final textList = <String>[];
-      for (final rl in rules) {
-        final temp = getString(rl);
-        if (temp != null && temp.isNotEmpty) {
-          textList.add(temp);
-          if (ruleAnalyzer.elementsType == '||') {
-            break;
-          }
-        }
-      }
-      return textList.isEmpty ? null : textList.join('\n');
-    }
+    if (rule.isEmpty) return null;
+    final list = getStringList(rule);
+    if (list.isEmpty) return null;
+    if (list.length == 1) return list.first;
+    return list.join('\n');
   }
   
   /// 获取一个字符串（只取第一个结果）
@@ -302,105 +498,6 @@ class AnalyzeByJSoup {
     final list = getStringList(rule);
     if (list.isEmpty) return '';
     return list[0];
-  }
-  
-  /// 提取元素的指定属性
-  String? _extractAttribute(List<html.Element> elements, String attribute) {
-    switch (attribute) {
-      case 'text':
-        final texts = elements
-            .map((e) => e.text.trim())
-            .where((t) => t.isNotEmpty)
-            .toList();
-        return texts.isEmpty ? null : texts.join('\n');
-        
-      case 'owntext':
-        // 只获取直接文本节点，不包括子元素
-        final texts = <String>[];
-        for (final e in elements) {
-          final directTexts = e.nodes
-              .whereType<html.Text>()
-              .map((n) => n.text.trim())
-              .where((t) => t.isNotEmpty);
-          if (directTexts.isNotEmpty) {
-            texts.add(directTexts.join(' '));
-          }
-        }
-        return texts.isEmpty ? null : texts.join('\n');
-        
-      case 'textnodes':
-        // 获取所有文本节点
-        final texts = elements
-            .map((e) => _getAllTextNodes(e).trim())
-            .where((t) => t.isNotEmpty)
-            .toList();
-        return texts.isEmpty ? null : texts.join('\n');
-        
-      case 'href':
-        final hrefs = elements
-            .map((e) => e.attributes['href'])
-            .where((h) => h != null && h.isNotEmpty)
-            .cast<String>()
-            .toList();
-        return hrefs.isEmpty ? null : hrefs.join('\n');
-        
-      case 'src':
-        final srcs = elements
-            .map((e) => e.attributes['src'])
-            .where((s) => s != null && s.isNotEmpty)
-            .cast<String>()
-            .toList();
-        return srcs.isEmpty ? null : srcs.join('\n');
-        
-      case 'alt':
-        final alts = elements
-            .map((e) => e.attributes['alt'])
-            .where((a) => a != null && a.isNotEmpty)
-            .cast<String>()
-            .toList();
-        return alts.isEmpty ? null : alts.join('\n');
-        
-      case 'title':
-        final titles = elements
-            .map((e) => e.attributes['title'])
-            .where((t) => t != null && t.isNotEmpty)
-            .cast<String>()
-            .toList();
-        return titles.isEmpty ? null : titles.join('\n');
-        
-      case 'html':
-        final htmls = elements
-            .map((e) => e.outerHtml)
-            .where((h) => h.isNotEmpty)
-            .toList();
-        return htmls.isEmpty ? null : htmls.join('\n');
-        
-      case 'innerhtml':
-        final innerHtmls = elements
-            .map((e) => e.innerHtml)
-            .where((h) => h.isNotEmpty)
-            .toList();
-        return innerHtmls.isEmpty ? null : innerHtmls.join('\n');
-        
-      default:
-        // 自定义属性
-        final values = elements
-            .map((e) => e.attributes[attribute])
-            .where((v) => v != null && v.isNotEmpty)
-            .cast<String>()
-            .toList();
-        return values.isEmpty ? null : values.join('\n');
-    }
-  }
-  
-  /// 递归获取所有文本节点
-  String _getAllTextNodes(html.Node node) {
-    if (node is html.Text) {
-      return node.text;
-    } else if (node is html.Element) {
-      return node.nodes.map(_getAllTextNodes).join('');
-    }
-    return '';
   }
   
   /// 获取属性值

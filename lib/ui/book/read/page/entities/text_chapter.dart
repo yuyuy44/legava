@@ -114,6 +114,73 @@ class TextChapter {
     }
   }
 
+  /// 获取需要朗读的文本（对应原项目 TextChapter.getNeedReadAloud Line 180-196）
+  ///
+  /// [pageIndex] 起始页索引
+  /// [pageSplit] 是否分页朗读
+  /// [startPos] 从当前页什么地方开始朗读
+  /// [pageEndIndex] 结束页索引（默认为最后一页）
+  String getNeedReadAloud({
+    int pageIndex = 0,
+    bool pageSplit = false,
+    int startPos = 0,
+    int? pageEndIndex,
+  }) {
+    final endIdx = pageEndIndex ?? (pages.isNotEmpty ? pages.length - 1 : 0);
+    final sb = StringBuffer();
+    if (pages.isNotEmpty) {
+      for (int index = pageIndex;
+          index <= endIdx && index < pages.length;
+          index++) {
+        sb.write(pages[index].text);
+        if (pageSplit && !sb.toString().endsWith('\n')) {
+          sb.write('\n');
+        }
+      }
+    }
+    final text = sb.toString();
+    if (startPos > 0 && startPos < text.length) {
+      return text.substring(startPos);
+    }
+    return text;
+  }
+
+  /// 获取段落数（对应原项目 TextChapter.getParagraphNum Line 198-209）
+  ///
+  /// [position] 字符位置
+  /// [pageSplit] 是否分页
+  int getParagraphNum(int position, bool pageSplit) {
+    final paragraphs = getParagraphs(pageSplit);
+    for (final paragraph in paragraphs) {
+      if (paragraph.chapterIndices.contains(position)) {
+        return paragraph.num;
+      }
+    }
+    return -1;
+  }
+
+  /// 获取段落列表（对应原项目 TextChapter.getParagraphs Line 211-217）
+  ///
+  /// [pageSplit] 是否分页
+  List<TextParagraph> getParagraphs(bool pageSplit) {
+    if (pageSplit) {
+      return isCompleted ? pageParagraphs : _pageParagraphsInternal;
+    } else {
+      return isCompleted ? paragraphs : _paragraphsInternal;
+    }
+  }
+
+  /// 获取最后一段的位置（对应原项目 TextChapter.getLastParagraphPosition Line 219-221）
+  int getLastParagraphPosition() {
+    return pageParagraphs.last.chapterPosition;
+  }
+
+  /// 内部段落列表（未完成排版时使用）
+  List<TextParagraph> get _paragraphsInternal => paragraphs;
+
+  /// 内部页面段落列表（未完成排版时使用）
+  List<TextParagraph> get _pageParagraphsInternal => pageParagraphs;
+
   /// 根据字符索引获取页索引（对应原项目 Line 114-127）
   int getPageIndexByCharIndex(int charIndex) {
     var start = 0;

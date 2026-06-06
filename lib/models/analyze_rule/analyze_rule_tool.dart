@@ -57,11 +57,8 @@ class AnalyzeRule {
   /// 当前章节
   BookChapter? _chapter;
 
-  /// 是否为JSON
-  bool _isJSON = false;
-
   /// 是否为正则
-  final bool _isRegex = false;
+  bool _isRegex = false;
 
   /// XPath解析器缓存
   AnalyzeByXPath? _analyzeByXPath;
@@ -107,7 +104,6 @@ class AnalyzeRule {
     }
 
     _content = content;
-    _isJSON = _isJson(content.toString());
     setBaseUrl(baseUrl);
 
     // 清空解析器缓存
@@ -420,10 +416,26 @@ class AnalyzeRule {
 
   // ==================== 规则分割 ====================
 
+  /// JS嵌入规则正则（对应原项目 AppPattern.JS_PATTERN）
+  /// 匹配三种嵌入JS的格式：
+  /// 1. `<js>...</js>` - 标签式嵌入（对应原项目 JS_PATTERN group(1)）
+  /// 2. `@js:...` - 冒号式嵌入（对应原项目 JS_PATTERN group(2)）
+  /// 3. `@js(...)` - 括号式嵌入（Flutter扩展，与 `<js>...</js>` 等效）
+  static final RegExp _jsPattern = RegExp(
+    r'<js>([\w\W]*?)</js>|@js:([\w\W]*)|@js\(([\w\W]*?)\)',
+    caseSensitive: false,
+  );
+
   /// 分割源规则
   ///
+  /// 对齐原项目 AnalyzeRule.splitSourceRule()：
+  /// 1. 处理 allInOne 模式（首字符为:时为Regex模式）
+  /// 2. 使用 JS_PATTERN 分离嵌入的 JS 代码
+  /// 3. JS 代码作为独立的 SourceRule（Mode.Js）
+  /// 4. 非 JS 部分按当前模式创建 SourceRule
+  ///
   /// [ruleStr] 规则字符串
-  /// [getElements] 是否用于获取元素（影响操作符处理）
+  /// [getElements] 是否用于获取元素（allInOne模式）
   List<SourceRule> splitSourceRule(
     String? ruleStr, {
     bool getElements = false,
@@ -438,33 +450,58 @@ class AnalyzeRule {
       return _stringRuleCache[cacheKey]!;
     }
 
-    final rules = <SourceRule>[];
+    final ruleList = <SourceRule>[];
+    var mMode = AnalyzeMode.Default;
+    var start = 0;
 
-    // 分割操作符：&&、||、%%
-    final operators = getElements ? ['&&', '||'] : ['&&', '||', '%%'];
-    var remaining = ruleStr;
+    // 仅首字符为:时为AllInOne（Regex模式）
+    // 对齐原项目: if (allInOne && ruleStr.startsWith(":"))
+    if (getElements && ruleStr.startsWith(':')) {
+      mMode = AnalyzeMode.Regex;
+      _isRegex = true;
+      start = 1;
+    } else if (_isRegex) {
+      mMode = AnalyzeMode.Regex;
+    }
 
-    for (final op in operators) {
-      final parts = _splitWithOperator(remaining, op);
-      if (parts.length > 1) {
-        for (final part in parts) {
-          if (part.trim().isNotEmpty) {
-            rules.add(SourceRule(this, part.trim()));
-          }
+    // 使用 JS_PATTERN 分离嵌入的 JS 代码（对齐原项目核心逻辑）
+    final jsMatcher = _jsPattern.allMatches(ruleStr);
+    for (final match in jsMatcher) {
+      // JS匹配之前的非JS部分
+      if (match.start > start) {
+        final tmp = ruleStr.substring(start, match.start).trim();
+        if (tmp.isNotEmpty) {
+          ruleList.add(SourceRule(this, tmp, mode: mMode));
         }
-        break;
+      }
+
+      // JS代码作为独立规则（对应原项目: SourceRule(jsMatcher.group(2) ?: jsMatcher.group(1), Mode.Js)）
+      // group(1): <js>...</js> 中的内容
+      // group(2): @js:... 中的内容
+      // group(3): @js(...) 中的内容
+      final jsCode = match.group(2) ?? match.group(1) ?? match.group(3) ?? '';
+      ruleList.add(SourceRule(this, jsCode, mode: AnalyzeMode.Js));
+
+      start = match.end;
+    }
+
+    // 处理最后一个JS匹配之后的剩余部分
+    if (ruleStr.length > start) {
+      final tmp = ruleStr.substring(start).trim();
+      if (tmp.isNotEmpty) {
+        ruleList.add(SourceRule(this, tmp, mode: mMode));
       }
     }
 
-    // 如果没有操作符，整个作为一个规则
-    if (rules.isEmpty) {
-      rules.add(SourceRule(this, ruleStr.trim()));
+    // 如果没有JS匹配，且规则列表为空，整个作为一个规则
+    if (ruleList.isEmpty) {
+      ruleList.add(SourceRule(this, ruleStr.trim(), mode: mMode));
     }
 
     // 缓存结果
-    _stringRuleCache[cacheKey] = rules;
+    _stringRuleCache[cacheKey] = ruleList;
 
-    return rules;
+    return ruleList;
   }
 
   /// 获取或创建单个源规则（带缓存）
@@ -765,13 +802,6 @@ class AnalyzeRule {
     }
   }
 
-  /// 判断是否为JSON
-  bool _isJson(String text) {
-    text = text.trim();
-    return (text.startsWith('{') && text.endsWith('}')) ||
-        (text.startsWith('[') && text.endsWith(']'));
-  }
-
   /// 判断是否为Data URL
   bool _isDataUrl(String url) {
     return url.startsWith('data:');
@@ -805,25 +835,6 @@ class AnalyzeRule {
     if (value is num) return value.toString();
     if (value is bool) return value.toString();
     return value.toString();
-  }
-
-  /// 使用操作符分割字符串
-  List<String> _splitWithOperator(String text, String operator) {
-    final parts = <String>[];
-    var remaining = text;
-
-    while (true) {
-      final index = remaining.indexOf(operator);
-      if (index == -1) {
-        parts.add(remaining);
-        break;
-      }
-
-      parts.add(remaining.substring(0, index));
-      remaining = remaining.substring(index + operator.length);
-    }
-
-    return parts;
   }
 
   /// 清除缓存

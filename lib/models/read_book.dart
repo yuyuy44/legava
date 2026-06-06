@@ -230,18 +230,6 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   /// 用于管理和取消正在进行的章节加载任务
   final Map<int, Completer<void>> _chapterLoadingJobs = {};
 
-  /// 章节加载锁 - 上一章（对应原项目 prevChapterLoadingLock）
-  final _prevChapterLoadingLock = Object();
-
-  /// 章节加载锁 - 当前章（对应原项目 curChapterLoadingLock）
-  final _curChapterLoadingLock = Object();
-
-  /// 章节加载锁 - 下一章（对应原项目 nextChapterLoadingLock）
-  final _nextChapterLoadingLock = Object();
-
-  /// 同步锁对象（对应原项目 synchronized 块）
-  final _syncLock = Object();
-
   /// 设置音频服务处理器（在 main.dart 初始化后调用）
   static void setAudioHandler(LegadoAudioHandler handler) {
     _audioHandler = handler;
@@ -1337,7 +1325,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     String rawContent,
   ) async {
     final processor = ContentProcessor.get(book);
-    final bookContent = processor.getContent(book, chapter, rawContent, includeTitle: false);
+    final bookContent = await processor.getContent(book, chapter, rawContent, includeTitle: false);
     final textChapter = await ChapterProvider.getTextChapter(
       book: book,
       bookChapter: chapter,
@@ -1958,24 +1946,6 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         );
       }
       rethrow;
-    }
-  }
-
-  /// 保存阅读进度（内部方法）
-  Future<void> _saveReadProgress() async {
-    if (state.book == null) return;
-
-    try {
-      final updatedBook = state.book!.copyWith(
-        durChapterIndex: state.durChapterIndex,
-        durChapterTime: DateTime.now().millisecondsSinceEpoch,
-      );
-
-      await _bookDao.updateBook(book: updatedBook);
-      if (!mounted) return;
-      state = state.copyWith(book: updatedBook);
-    } catch (e) {
-      // 保存进度失败不影响主流程
     }
   }
 

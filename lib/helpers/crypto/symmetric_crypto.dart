@@ -149,49 +149,6 @@ class SymmetricCrypto {
 
   // ==================== 内部方法 ====================
 
-  /// 创建加密器
-  BlockCipher _createCipher() {
-    final algo = algorithm.toUpperCase();
-    final parts = algo.split('/');
-    final baseAlgo = parts[0]; // AES, DES, etc.
-    final mode = parts.length > 1 ? parts[1] : 'ECB';
-
-    BlockCipher baseCipher;
-
-    // 选择基础加密算法
-    if (baseAlgo.contains('AES')) {
-      baseCipher = AESEngine();
-    } else if (baseAlgo.contains('3DES') ||
-        baseAlgo.contains('TRIPLE-DES') ||
-        baseAlgo.contains('DESEDE')) {
-      // 3DES (DESede) - 需要 16 或 24 字节密钥
-      baseCipher = DESedeEngine();
-    } else if (baseAlgo == 'DES') {
-      // ⚠️ pointycastle 4.0.0 不支持 DESEngine
-      // 使用 dart_des 包实现 DES
-      throw ArgumentError(
-        'DES algorithm should be handled separately using dart_des package.\n'
-        'Use this class with AES/3DES only.',
-      );
-    } else {
-      throw ArgumentError('Unsupported algorithm: $baseAlgo');
-    }
-
-    // 根据模式包装加密器
-    switch (mode) {
-      case 'ECB':
-        return baseCipher;
-      case 'CBC':
-        return CBCBlockCipher(baseCipher);
-      case 'CFB':
-        return CFBBlockCipher(baseCipher, baseCipher.blockSize * 8);
-      case 'OFB':
-        return OFBBlockCipher(baseCipher, baseCipher.blockSize * 8);
-      default:
-        throw ArgumentError('Unsupported mode: $mode');
-    }
-  }
-
   /// 创建加密参数
   CipherParameters _createParameters() {
     if (key == null) {

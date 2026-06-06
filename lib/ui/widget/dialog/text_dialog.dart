@@ -9,8 +9,8 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:html/parser.dart' as html_parser;
 
 /// 文本模式枚举（对齐原项目 Line 30-32）
 enum TextDialogMode {
@@ -185,24 +185,88 @@ class _TextDialogState extends State<TextDialog> {
   }
 
   /// 构建 HTML 内容 - 对应原项目 setHtml
+  ///
+  /// 原项目使用 binding.textView.setHtml(content) 渲染 HTML。
+  /// Flutter 使用 InAppWebView 渲染 HTML，保留 HTML 格式。
   Widget _buildHtmlContent(String htmlContent) {
-    try {
-      // 解析 HTML
-      final document = html_parser.parse(htmlContent);
+    // 检查内容是否包含 HTML 标签
+    final hasHtmlTags = _containsHtmlTags(htmlContent);
 
-      // 提取文本内容（简化处理，保留基本格式）
-      final textContent = document.body?.text ?? htmlContent;
-
-      return SelectableText(
-        textContent,
-        style: const TextStyle(fontFamily: 'monospace'),
-      );
-    } catch (e) {
-      // 如果解析失败，直接显示原始 HTML
+    if (!hasHtmlTags) {
+      // 无 HTML 标签，直接显示纯文本
       return SelectableText(
         htmlContent,
         style: const TextStyle(fontFamily: 'monospace'),
       );
     }
+
+    // 包含 HTML 标签，使用 InAppWebView 渲染
+    return InAppWebView(
+      initialData: InAppWebViewInitialData(data: _wrapHtml(htmlContent)),
+      initialSettings: InAppWebViewSettings(
+        transparentBackground: true,
+        useHybridComposition: true,
+        supportZoom: false,
+        disableHorizontalScroll: true,
+        disableVerticalScroll: false,
+      ),
+    );
+  }
+
+  /// 检查内容是否包含 HTML 标签
+  bool _containsHtmlTags(String content) {
+    final htmlTagRegex = RegExp(r'<[a-zA-Z][^>]*>');
+    return htmlTagRegex.hasMatch(content);
+  }
+
+  /// 包装 HTML 内容为完整 HTML 文档
+  String _wrapHtml(String htmlContent) {
+    // 获取当前主题的文本颜色和背景色
+    final brightness = Theme.of(context).brightness;
+    final textColor = brightness == Brightness.dark ? '#ffffff' : '#000000';
+    final bgColor = brightness == Brightness.dark ? '#1e1e1e' : '#ffffff';
+
+    return '''
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body {
+  color: $textColor;
+  background-color: $bgColor;
+  font-family: sans-serif;
+  padding: 8px;
+  margin: 0;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+img {
+  max-width: 100%;
+  height: auto;
+}
+a {
+  color: #1a73e8;
+}
+pre {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+td, th {
+  border: 1px solid #ddd;
+  padding: 4px 8px;
+}
+</style>
+</head>
+<body>
+$htmlContent
+</body>
+</html>
+''';
   }
 }

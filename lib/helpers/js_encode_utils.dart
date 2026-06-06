@@ -581,28 +581,6 @@ class Sign {
     }
   }
 
-  /// 计算哈希
-  Uint8List _computeHash(Uint8List data, String algorithm) {
-    switch (algorithm.toUpperCase()) {
-      case 'MD5':
-        return Uint8List.fromList(crypto_lib.md5.convert(data).bytes);
-      case 'SHA-1':
-      case 'SHA1':
-        return Uint8List.fromList(crypto_lib.sha1.convert(data).bytes);
-      case 'SHA-256':
-      case 'SHA256':
-        return Uint8List.fromList(crypto_lib.sha256.convert(data).bytes);
-      case 'SHA-384':
-      case 'SHA384':
-        return Uint8List.fromList(crypto_lib.sha384.convert(data).bytes);
-      case 'SHA-512':
-      case 'SHA512':
-        return Uint8List.fromList(crypto_lib.sha512.convert(data).bytes);
-      default:
-        throw UnsupportedError('Unsupported sign algorithm: $algorithm');
-    }
-  }
-
   /// 编码输入数据
   Uint8List _encodeData(dynamic data) {
     if (data is String) {

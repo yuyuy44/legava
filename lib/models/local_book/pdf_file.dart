@@ -65,9 +65,6 @@ class PdfFile implements BaseLocalBookParse {
       final chapterCount = (pageCount / pageSize).ceil();
 
       for (int i = 0; i < chapterCount; i++) {
-        final startPage = i * pageSize;
-        final endPage = ((i + 1) * pageSize).clamp(0, pageCount);
-
         final chapter = BookChapter(
           title: '分段_$i', // 与原项目一致
           url: '$i', // 使用章节索引作为URL

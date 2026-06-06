@@ -180,12 +180,6 @@ class EpubFile implements BaseLocalBookParse {
   ) {
     int index = 0;
     htmlFiles.forEach((href, contentFile) {
-      final fileName = href
-          .split('/')
-          .last
-          .replaceAll('.html', '')
-          .replaceAll('.xhtml', '');
-
       final chapter = BookChapter(title: '第${index + 1}章', url: href);
 
       chapters.add(chapter);

@@ -209,7 +209,7 @@ class ExportBookService {
 
         // 处理内容（对应原项目 L313-323）
         if (content != null) {
-          final processedContent = contentProcessor.getContent(
+          final processedContent = await contentProcessor.getContent(
             book,
             chapter..isVip = false, // 不导出vip标识
             content,
@@ -538,7 +538,7 @@ p {
         chapter.isVip = false;
 
         // 处理内容
-        final processedContent = contentProcessor.getContent(
+        final processedContent = await contentProcessor.getContent(
           book,
           chapter,
           content ?? '',
