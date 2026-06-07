@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/constants/prefer_key.dart';
+import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/direct_link_upload.dart';
+import 'package:legado_flutter/services/web_service.dart';
 import 'package:legado_flutter/ui/config/config_view_model.dart';
 import 'check_source_config_dialog.dart';
 
@@ -80,6 +82,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               setState(() {
                 AppConfig.instance.showDiscovery = value;
               });
+              // 通知主界面刷新（对应原项目 OtherConfigFragment.kt Line 200）
+              postEvent(EventBus.notifyMain, true);
             },
           ),
 
@@ -91,6 +95,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               setState(() {
                 AppConfig.instance.showRss = value;
               });
+              // 通知主界面刷新（对应原项目 OtherConfigFragment.kt Line 200）
+              postEvent(EventBus.notifyMain, true);
             },
           ),
 
@@ -378,10 +384,23 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               currentValue: AppConfig.instance.webPort,
               minValue: 1024,
               maxValue: 60000,
-              onSave: (value) {
+              onSave: (value) async {
+                final portChanged = value != AppConfig.instance.webPort;
                 setState(() {
                   AppConfig.instance.webPort = value;
                 });
+                // 如果 WebService 正在运行且端口变更，重启服务（对应原项目 OtherConfigFragment.kt Line 175-179）
+                if (portChanged && webService.isRunning) {
+                  await webService.stop();
+                  final config = WebServiceConfig(
+                    httpPort: value,
+                    enabled: true,
+                  );
+                  await webService.start(config);
+                  if (mounted) {
+                    setState(() {});
+                  }
+                }
               },
             ),
           ),

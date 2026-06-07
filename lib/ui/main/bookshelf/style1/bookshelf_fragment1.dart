@@ -86,6 +86,8 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     // 首次加载书架数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(bookshelfProvider.notifier).loadBooks();
+      // 启动数据库实时监听（对应原项目 BookDao.flowByGroup 的 Flowable 订阅）
+      ref.read(bookshelfProvider.notifier).startListening();
     });
   }
 
@@ -101,6 +103,8 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     _eventUnsubscribe?.call();
     _tabController?.removeListener(_onTabChanged);
     _tabController?.dispose();
+    // 停止数据库实时监听
+    ref.read(bookshelfProvider.notifier).stopListening();
     disposeBookGroupData();
     super.dispose();
   }
@@ -507,7 +511,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
       if (groupId == BookGroup.idLocal) {
         return book.isLocal;
       }
-      return book.group & groupId > 0;
+      return (book.group & groupId) > 0;
     }).map((book) => BookItem(
       bookUrl: book.bookUrl,
       name: book.name,

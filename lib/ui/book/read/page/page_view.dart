@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -300,6 +301,12 @@ class PageViewState extends ConsumerState<PageView> {
       final renderObject = repaintKey.currentContext?.findRenderObject();
       if (renderObject is! RenderRepaintBoundary) return;
 
+      // 等待帧绘制完成，避免 debugNeedsPaint 断言失败
+      if (renderObject.debugNeedsPaint) {
+        await _waitForFrame();
+        if (renderObject.debugNeedsPaint) return;
+      }
+
       final image = await renderObject.toImage(pixelRatio: 1.0);
 
       // 将 image 绘制到 canvasRecorder
@@ -312,8 +319,17 @@ class PageViewState extends ConsumerState<PageView> {
       // 释放 image 资源
       image.dispose();
     } catch (e) {
-      debugPrint('Screenshot error: $e');
+      // 截图失败不中断流程，delegate 会使用空白画面
     }
+  }
+
+  /// 等待下一帧绘制完成
+  Future<void> _waitForFrame() async {
+    final completer = Completer<void>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      completer.complete();
+    });
+    await completer.future;
   }
 
   @override

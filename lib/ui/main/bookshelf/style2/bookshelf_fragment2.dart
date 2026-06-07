@@ -77,6 +77,8 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     // 首次加载书架数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(bookshelfProvider.notifier).loadBooks();
+      // 启动数据库实时监听（对应原项目 BookDao.flowByGroup 的 Flowable 订阅）
+      ref.read(bookshelfProvider.notifier).startListening();
     });
 
     // 启动最后更新时间定时刷新
@@ -86,6 +88,8 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   @override
   void dispose() {
     _lastUpdateTimeTimer?.cancel();
+    // 停止数据库实时监听
+    ref.read(bookshelfProvider.notifier).stopListening();
     disposeBookGroupData();
     super.dispose();
   }
@@ -142,7 +146,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
         if (_currentGroupId == BookGroup.idLocal) {
           return book.isLocal;
         }
-        return book.group & _currentGroupId > 0;
+        return (book.group & _currentGroupId) > 0;
       }));
 
       final group = _bookGroups.firstWhere(

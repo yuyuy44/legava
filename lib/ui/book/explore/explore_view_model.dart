@@ -1,7 +1,12 @@
+import 'dart:async';
+import 'dart:collection';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
 import 'package:legado_flutter/models/web_book/web_book.dart';
+
+/// 加载更多状态（对应原项目 LoadMoreView 状态）
+enum LoadMoreStatus { loading, noMore, error, hasMore }
 
 /// 发现页状态
 class ExploreState {
@@ -13,6 +18,7 @@ class ExploreState {
   final String? exploreName;
   final int page;
   final Set<String> bookshelf; // 书架中的书籍标识集合
+  final LoadMoreStatus loadMoreStatus;
 
   const ExploreState({
     this.books = const [],
@@ -23,6 +29,7 @@ class ExploreState {
     this.exploreName,
     this.page = 1,
     this.bookshelf = const {},
+    this.loadMoreStatus = LoadMoreStatus.hasMore,
   });
 
   ExploreState copyWith({
@@ -34,6 +41,7 @@ class ExploreState {
     String? exploreName,
     int? page,
     Set<String>? bookshelf,
+    LoadMoreStatus? loadMoreStatus,
   }) {
     return ExploreState(
       books: books ?? this.books,
@@ -44,6 +52,7 @@ class ExploreState {
       exploreName: exploreName ?? this.exploreName,
       page: page ?? this.page,
       bookshelf: bookshelf ?? this.bookshelf,
+      loadMoreStatus: loadMoreStatus ?? this.loadMoreStatus,
     );
   }
 }
@@ -57,16 +66,22 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
   /// 当前书源
   dynamic _bookSource;
 
+  /// 使用 LinkedHashSet 去重（对应原项目 `linkedSetOf<SearchBook>`）
+  final LinkedHashSet<SearchBook> _books = LinkedHashSet<SearchBook>();
+
+  /// 书架数据流订阅（对应原项目 init 中的 flowAll 收集）
+  StreamSubscription<List<dynamic>>? _bookshelfSubscription;
+
   ExploreViewModel() : super(const ExploreState()) {
-    _loadBookshelf();
+    _initBookshelfStream();
   }
 
-  /// 加载书架数据（对应原项目 init 中的 flowAll 收集）
-  Future<void> _loadBookshelf() async {
-    try {
-      final books = await _bookDao.all;
-
-      // 构建书架标识集合（书名-作者、书名、bookUrl）
+  /// 使用 Stream 监听书架数据变化（对应原项目 init 中的 flowAll + mapLatest + collect）
+  void _initBookshelfStream() {
+    _bookshelfSubscription?.cancel();
+    _bookshelfSubscription = _bookDao.flowAll().listen((books) {
+      if (!mounted) return;
+      // 构建书架标识集合（书名-作者、书名、bookUrl），对应原项目 Line 37-45
       final bookshelf = <String>{};
       for (final book in books) {
         if (book.author.isNotEmpty) {
@@ -75,11 +90,14 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
         bookshelf.add(book.name);
         bookshelf.add(book.bookUrl);
       }
-
       state = state.copyWith(bookshelf: bookshelf);
-    } catch (e) {
-      print('Explore: 加载书架数据失败');
-    }
+    });
+  }
+
+  @override
+  void dispose() {
+    _bookshelfSubscription?.cancel();
+    super.dispose();
   }
 
   /// 初始化 - 设置书源和发现 URL（对应原项目 initData Line 58-67）
@@ -97,12 +115,15 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
       }
     }
 
+    _books.clear();
+
     state = state.copyWith(
       sourceUrl: sourceUrl,
       exploreUrl: exploreUrl,
       exploreName: exploreName,
       page: 1,
       books: [],
+      loadMoreStatus: LoadMoreStatus.hasMore,
     );
 
     await explore();
@@ -129,36 +150,36 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
         page: state.page,
       ).timeout(const Duration(seconds: 30)); // 超时保护（对应原项目 Line 74）
 
-      // 添加到结果列表（使用 linkedSetOf 保持顺序，这里用 List 模拟）
-      final updatedBooks = List<SearchBook>.from(state.books);
-      for (final book in searchBooks) {
-        // 避免重复添加（基于 bookUrl）
-        if (!updatedBooks.any((b) => b.bookUrl == book.bookUrl)) {
-          updatedBooks.add(book);
-        }
-      }
+      // 使用 LinkedHashSet 去重（对应原项目 books.addAll(searchBooks)）
+      _books.addAll(searchBooks);
 
       // 更新状态（对应原项目 Line 76-77）
-      state = state.copyWith(isLoading: false, books: updatedBooks);
+      state = state.copyWith(
+        isLoading: false,
+        books: _books.toList(),
+        // 成功后递增 page（对应原项目 Line 79: page++）
+        page: state.page + 1,
+        loadMoreStatus: searchBooks.isEmpty
+            ? LoadMoreStatus.noMore
+            : LoadMoreStatus.hasMore,
+      );
 
       // 保存到数据库（对应原项目 Line 78）
       await _searchBookDao.insertSearchBook(searchBookList: searchBooks);
-
-      // 页码递增（对应原项目 Line 79）
-      state = state.copyWith(page: state.page + 1);
-
-      print('Explore: 发现搜索成功，找到 ${searchBooks.length} 个结果');
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: '发现搜索失败: $e');
-      print('Explore: 发现搜索异常');
+      state = state.copyWith(
+        isLoading: false,
+        loadMoreStatus: LoadMoreStatus.error,
+      );
     }
   }
 
-  /// 加载更多（增加页码并重新搜索）
+  /// 加载更多（对应原项目 explore 再次调用）
   Future<void> loadMore() async {
     if (state.isLoading) return;
+    if (state.loadMoreStatus == LoadMoreStatus.noMore) return;
 
-    state = state.copyWith(page: state.page + 1);
+    state = state.copyWith(loadMoreStatus: LoadMoreStatus.loading);
     await explore();
   }
 

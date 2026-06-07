@@ -52,16 +52,33 @@ abstract class HorizontalPageDelegate extends PageDelegate {
   /// 结束录制并保存 Picture（对应原项目 CanvasRecorder 的使用方式）
   void _endRecording() {
     try {
-      // 结束 prevRecorder 录制
-      prevPicture ??= prevRecorder.endRecording();
+      // 仅录制过（有 Canvas 绑定）的 recorder 才能结束录制
+      // PictureRecorder 在创建后如果没有通过 Canvas 绘制过，调用 endRecording() 会抛异常
+      if (prevPicture == null) {
+        try {
+          prevPicture = prevRecorder.endRecording();
+        } catch (_) {
+          // recorder 未被绘制过，跳过
+        }
+      }
 
-      // 结束 curRecorder 录制
-      curPicture ??= curRecorder.endRecording();
+      if (curPicture == null) {
+        try {
+          curPicture = curRecorder.endRecording();
+        } catch (_) {
+          // recorder 未被绘制过，跳过
+        }
+      }
 
-      // 结束 nextRecorder 录制
-      nextPicture ??= nextRecorder.endRecording();
+      if (nextPicture == null) {
+        try {
+          nextPicture = nextRecorder.endRecording();
+        } catch (_) {
+          // recorder 未被绘制过，跳过
+        }
+      }
     } catch (e) {
-      debugPrint('HorizontalPageDelegate._endRecording error: $e');
+      // 结束录制失败不中断流程
     }
   }
 

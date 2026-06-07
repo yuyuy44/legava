@@ -1,6 +1,8 @@
 /// RSS 订阅页面 - 对应原 Android 项目的 RssFragment
 library;
 
+import 'dart:async';
+import 'dart:collection';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart'; // launchUrl
@@ -10,6 +12,8 @@ import 'package:legado_flutter/data/entities/rss_source.dart'; // RssSource
 import 'package:legado_flutter/ui/rss/source/manage/rss_source_activity.dart'; // RssSourceActivity
 import 'package:legado_flutter/ui/rss/read/read_rss_activity.dart'; // ReadRssActivity
 import 'package:legado_flutter/ui/rss/article/rss_sort_activity.dart'; // RssSortActivity
+import 'package:legado_flutter/ui/rss/favorites/rss_favorites_activity.dart'; // RssFavoritesActivity
+import 'package:legado_flutter/ui/rss/subscription/rule_sub_activity.dart'; // RuleSubActivity
 
 /// RSS 订阅页面
 class RssPage extends ConsumerStatefulWidget {
@@ -20,6 +24,78 @@ class RssPage extends ConsumerStatefulWidget {
 }
 
 class _RssPageState extends ConsumerState<RssPage> {
+  /// 搜索关键词（对应原项目 searchView）
+  String _searchKey = '';
+
+  /// 分组列表（对应原项目 groups）
+  final LinkedHashSet<String> _groups = LinkedHashSet<String>();
+
+  /// RSS 源数据流订阅
+  StreamSubscription<List<RssSource>>? _rssFlowJob;
+
+  /// 分组数据流订阅
+  StreamSubscription<List<String>>? _groupsFlowJob;
+
+  /// 当前显示的 RSS 源列表
+  List<RssSource> _sources = [];
+
+  /// 搜索控制器
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _initGroupData();
+    _upRssFlowJob();
+  }
+
+  @override
+  void dispose() {
+    _rssFlowJob?.cancel();
+    _groupsFlowJob?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// 初始化分组数据（对应原项目 initGroupData Line 140-155）
+  void _initGroupData() {
+    _groupsFlowJob?.cancel();
+    _groupsFlowJob = appDb.rssSourceDao.flowEnabledGroups().listen((groups) {
+      if (mounted) {
+        setState(() {
+          _groups.clear();
+          _groups.addAll(groups);
+        });
+      }
+    });
+  }
+
+  /// 更新 RSS 数据流（对应原项目 upRssFlowJob Line 157-178）
+  void _upRssFlowJob([String? searchKey]) {
+    _rssFlowJob?.cancel();
+
+    Stream<List<RssSource>> stream;
+    if (searchKey == null || searchKey.isEmpty) {
+      // 无搜索关键词：显示所有启用的源
+      stream = appDb.rssSourceDao.flowEnabled();
+    } else if (searchKey.startsWith('group:')) {
+      // group: 前缀：按分组搜索（对应原项目 Line 162-164）
+      final key = searchKey.substring('group:'.length);
+      stream = appDb.rssSourceDao.flowEnabledByGroup(key);
+    } else {
+      // 普通搜索（对应原项目 Line 167）
+      stream = appDb.rssSourceDao.flowEnabledSearch(searchKey);
+    }
+
+    _rssFlowJob = stream.listen((sources) {
+      if (mounted) {
+        setState(() {
+          _sources = sources;
+        });
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final notifier = ref.read(rssViewModelProvider.notifier);
@@ -28,7 +104,55 @@ class _RssPageState extends ConsumerState<RssPage> {
       appBar: AppBar(
         title: const Text('订阅'),
         actions: [
-          // RSS 源管理按钮（对应原项目 Line 90: menu_rss_config）
+          // 分组菜单（对应原项目 menu_group Line 81-84）
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.group),
+            itemBuilder: (context) {
+              return [
+                ..._groups.map((group) {
+                  return PopupMenuItem<String>(
+                    value: 'group:$group',
+                    child: Text(group),
+                  );
+                }),
+                if (_groups.isNotEmpty) const PopupMenuDivider(),
+                const PopupMenuItem<String>(
+                  value: 'group_enabled',
+                  child: Text('已启用'),
+                ),
+                const PopupMenuItem<String>(
+                  value: 'group_disabled',
+                  child: Text('已禁用'),
+                ),
+                const PopupMenuItem<String>(
+                  value: 'group_login',
+                  child: Text('需要登录'),
+                ),
+                const PopupMenuItem<String>(
+                  value: 'group_null',
+                  child: Text('未分组'),
+                ),
+              ];
+            },
+            onSelected: (value) {
+              // 选择分组后设置搜索框（对应原项目 Line 92-93: searchView.setQuery）
+              _searchController.text = value;
+              _searchKey = value;
+              _upRssFlowJob(value);
+            },
+          ),
+          // 收藏夹入口（对应原项目 menu_rss_star Line 91）
+          IconButton(
+            icon: const Icon(Icons.star),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const RssFavoritesActivity(),
+                ),
+              );
+            },
+          ),
+          // RSS 源管理按钮（对应原项目 menu_rss_config Line 90）
           IconButton(
             icon: const Icon(Icons.settings),
             onPressed: () {
@@ -38,29 +162,67 @@ class _RssPageState extends ConsumerState<RssPage> {
             },
           ),
         ],
+        // 搜索框（对应原项目 initSearchView Line 110-124）
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(48),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+            child: TextField(
+              controller: _searchController,
+              decoration: InputDecoration(
+                hintText: '搜索订阅源，group:前缀按分组搜索',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _searchKey.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 20),
+                        onPressed: () {
+                          _searchController.clear();
+                          _searchKey = '';
+                          _upRssFlowJob();
+                        },
+                      )
+                    : null,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+              ),
+              onChanged: (value) {
+                _searchKey = value;
+                _upRssFlowJob(value);
+              },
+            ),
+          ),
+        ),
       ),
-      body: StreamBuilder<List<RssSource>>(
-        stream: appDb.rssSourceDao.flowEnabled(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+      body: ListView.builder(
+        itemCount: _sources.length + 1, // +1 为规则订阅入口
+        itemBuilder: (context, index) {
+          // 规则订阅入口（对应原项目 initRecyclerView 中的 addHeaderView Line 129-137）
+          if (index == 0) {
+            return _buildRuleSubEntry();
           }
 
-          if (snapshot.hasError) {
-            return Center(child: Text('加载失败: ${snapshot.error}'));
-          }
-
-          final sources = snapshot.data ?? [];
-
-          return ListView.builder(
-            itemCount: sources.length, // 使用实际的 RSS 源数量
-            itemBuilder: (context, index) {
-              final source = sources[index];
-              return _buildRssSourceItem(source, notifier);
-            },
-          );
+          final source = _sources[index - 1];
+          return _buildRssSourceItem(source, notifier);
         },
       ),
+    );
+  }
+
+  /// 构建规则订阅入口（对应原项目 addHeaderView Line 129-137）
+  Widget _buildRuleSubEntry() {
+    return ListTile(
+      leading: const Icon(Icons.subscriptions, color: Colors.blue),
+      title: const Text('规则订阅'),
+      subtitle: const Text('自动更新订阅规则'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const RuleSubActivity()),
+        );
+      },
     );
   }
 
@@ -70,7 +232,7 @@ class _RssPageState extends ConsumerState<RssPage> {
   Widget _buildRssSourceItem(RssSource source, RssViewModel notifier) {
     return ListTile(
       leading: Icon(
-        source.enabled ? Icons.rss_feed : Icons.rss_feed,
+        Icons.rss_feed,
         color: source.enabled ? null : Colors.grey,
       ),
       title: Text(

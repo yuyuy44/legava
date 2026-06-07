@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/constants/book_type.dart';
 import 'package:legado_flutter/ui/book/read/open_read_book.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
+import 'package:legado_flutter/ui/book/toc/toc_activity_result.dart';
 import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
@@ -661,9 +663,24 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
     if (result != null && mounted) {
       book.group = result;
-      await ref.read(bookInfoProvider.notifier).saveBook(book);
-      if (mounted) {
+
+      // 如果不在书架且 groupId > 0，自动加入书架（对应原项目 BookInfoActivity 分组选择后自动加入书架逻辑）
+      if (!ref.read(bookInfoProvider).inBookshelf && result > 0) {
+        await ref.read(bookInfoProvider.notifier).addToBookshelf();
+        if (!mounted) return;
+        // 加入书架后再设置分组
+        book.group = result;
+        await ref.read(bookInfoProvider.notifier).saveBook(book);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('已加入书架并设置分组')),
+        );
         setState(() {});
+      } else {
+        await ref.read(bookInfoProvider.notifier).saveBook(book);
+        if (mounted) {
+          setState(() {});
+        }
       }
     }
   }
@@ -730,7 +747,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     final book = state.book;
     if (book == null) return;
 
-    showModalBottomSheet(
+    showModalBottomSheet<TocActivityResult>(
       context: context,
       isScrollControlled: true,
       builder: (context) => DraggableScrollableSheet(
@@ -743,13 +760,56 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           totalChapters: state.chapterList.length,
         ),
       ),
-    );
+    ).then((result) {
+      // 目录选择后跳转阅读（对应原项目 BookInfoActivity 中目录选择后跳转阅读的逻辑）
+      if (result != null && mounted) {
+        _openReaderAtChapter(result.index, result.chapterPos);
+      }
+    });
   }
 
-  void _openReader() {
-    final book = ref.read(bookInfoProvider).book;
+  /// 跳转到指定章节阅读（对应原项目目录选择后跳转阅读）
+  Future<void> _openReaderAtChapter(int chapterIndex, int chapterPos) async {
+    final state = ref.read(bookInfoProvider);
+    final book = state.book;
     if (book == null) return;
-    openReadBook(context, book: book);
+
+    // 更新阅读进度
+    book.durChapterIndex = chapterIndex;
+    book.durChapterPos = chapterPos;
+    if (chapterIndex < state.chapterList.length) {
+      book.durChapterTitle = state.chapterList[chapterIndex].title;
+    }
+
+    // 如果在书架，保存进度
+    if (state.inBookshelf) {
+      await ref.read(bookInfoProvider.notifier).saveBook(book);
+    }
+
+    if (mounted) {
+      openReadBook(context, book: book, inBookshelf: state.inBookshelf);
+    }
+  }
+
+  void _openReader() async {
+    final state = ref.read(bookInfoProvider);
+    final book = state.book;
+    if (book == null) return;
+
+    // 如果不在书架，先保存再跳转（对应原项目 BookInfoActivity 阅读按钮逻辑）
+    if (!state.inBookshelf) {
+      // 添加 notShelf 标记（对应原项目 Book.addType(BookType.notShelf)）
+      book.addType([BookType.notShelf]);
+      // 保存书籍和章节列表
+      await ref.read(bookInfoProvider.notifier).saveBook(book);
+      if (state.chapterList.isNotEmpty) {
+        await appDb.bookChapterDao.insertChapter(chaptersList: state.chapterList);
+      }
+    }
+
+    if (mounted) {
+      openReadBook(context, book: book, inBookshelf: state.inBookshelf);
+    }
   }
 
   /// 编辑书籍信息（对应原项目 Line 450）

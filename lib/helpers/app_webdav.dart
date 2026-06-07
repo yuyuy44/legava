@@ -62,6 +62,15 @@ class AppWebDav {
   /// 是否已初始化
   bool get isOk => _authorization != null;
 
+  /// 是否为坚果云（对应原项目 AppWebDav.isJianGuoYun）
+  bool get isJianGuoYun {
+    final configUrl = AppConfig.instance.webDavUrl?.trim();
+    final url = (configUrl == null || configUrl.isEmpty)
+        ? defaultWebDavUrl
+        : configUrl;
+    return url.toLowerCase().startsWith(defaultWebDavUrl.toLowerCase());
+  }
+
   /// 初始化WebDav
   ///
   /// [url] WebDav服务器URL

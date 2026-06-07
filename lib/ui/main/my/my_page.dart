@@ -16,6 +16,7 @@ import 'package:legado_flutter/ui/about/read_record_activity.dart'; // ReadRecor
 import 'package:legado_flutter/ui/about/about_activity.dart'; // AboutActivity
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart'; // TextDialog, TextDialogMode
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/helpers/config/theme_config.dart' as theme_config_helper; // ThemeConfig
 import 'package:legado_flutter/services/web_service.dart'; // WebService, webService
 import 'package:legado_flutter/constants/event_bus.dart'; // postEvent, EventBus
 
@@ -446,8 +447,8 @@ class _MyPageState extends ConsumerState<MyPage> {
     }
     // mode == '0' 跟随系统，不修改 isNightTheme
 
-    // 通知应用重建以应用新主题
-    postEvent(EventBus.recreate, '');
+    // 应用日夜主题切换（对应原项目 MyFragment.kt Line 107: ThemeConfig.applyDayNight）
+    theme_config_helper.ThemeConfig.applyDayNight(context);
   }
 
   // ==================== 其他方法 ====================

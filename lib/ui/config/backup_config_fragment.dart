@@ -169,6 +169,16 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
         return;
       }
 
+      // 坚果云文件数量限制提示（对应原项目 BackupConfigFragment.kt Line 349-351）
+      if (AppWebDav().isJianGuoYun && names.length > 700) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('由于坚果云限制列出文件数量，部分备份可能未显示，请及时清理旧备份'),
+            duration: Duration(seconds: 5),
+          ),
+        );
+      }
+
       // 显示选择对话框
       final selected = await showDialog<String>(
         context: context,
@@ -194,9 +204,27 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('WebDav 恢复失败: $e')));
+        // WebDav 恢复失败时弹出对话框提示，提供本地恢复选项（对应原项目 BackupConfigFragment.kt Line 330-341）
+        showDialog(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('恢复'),
+            content: Text('WebDavError\n$e\n将从本地备份恢复。'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('取消'),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  _restoreFromLocal();
+                },
+                child: const Text('本地恢复'),
+              ),
+            ],
+          ),
+        );
       }
     } finally {
       if (mounted) {
@@ -338,7 +366,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
             child: const Text('取消'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               setState(() {
                 _webDavUrl = urlController.text;
                 _webDavAccount = accountController.text;
@@ -355,7 +383,16 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 AppConfig.instance.webDavDir = _webDavDir;
                 AppConfig.instance.webDavDeviceName = _webDavDeviceName;
               });
+              // 保存后重新初始化 WebDav 连接（对应原项目 BackupConfigFragment.kt Line 182-185）
+              final scaffoldMessenger = ScaffoldMessenger.of(context);
               Navigator.pop(context);
+              try {
+                await AppWebDav().upConfig();
+              } catch (e) {
+                scaffoldMessenger.showSnackBar(
+                  SnackBar(content: Text('WebDav 配置更新失败: $e')),
+                );
+              }
             },
             child: const Text('确定'),
           ),
@@ -569,12 +606,13 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                   onTap: _webDavBackup,
                 ),
 
-                // WebDav 恢复
+                // WebDav 恢复（长按直接从本地恢复，对应原项目 BackupConfigFragment.kt Line 136-140）
                 ListTile(
                   title: const Text('WebDav 恢复'),
                   subtitle: const Text('从 WebDav 恢复数据'),
                   trailing: const Icon(Icons.cloud_download),
                   onTap: _webDavRestore,
+                  onLongPress: _restoreFromLocal,
                 ),
 
                 const Divider(),

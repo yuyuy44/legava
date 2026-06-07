@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 // debugPrint
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // ConsumerState, ConsumerStatefulWidget, ref
-import 'package:legado_flutter/constants/book_type.dart'; // BookType
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/book.dart'; // Book
 import 'package:legado_flutter/data/entities/search_book.dart';
@@ -9,7 +8,6 @@ import 'package:legado_flutter/data/entities/search_keyword.dart'; // SearchKeyw
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/models/web_book/search_model.dart'; // SearchModelNotifier, searchModelProvider
 import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
-import 'package:legado_flutter/ui/book/changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
 import 'package:legado_flutter/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
 import 'search_scope.dart'; // SearchScope
 import 'search_scope_dialog.dart'; // SearchScopeDialog
@@ -34,8 +32,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   bool _isSearching = false;
   bool _showHistory = true;
   late SearchScope _searchScope; // 搜索范围（对应原项目 SearchScope）
-  // 按书名+作者分组统计源数量（对应原项目 SearchAdapter 中的源数量显示）
-  Map<String, int> _sourceCountMap = {};
+  Set<String> _bookshelfKeys = {}; // 已在书架的书籍标识（对应原项目 SearchViewModel.bookshelf）
 
   @override
   void initState() {
@@ -46,6 +43,32 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       _searchScope.update(widget.searchScope!, postValue: false);
     }
     _loadSearchHistory();
+    _loadBookshelfKeys();
+  }
+
+  /// 加载书架书籍标识（对应原项目 SearchViewModel._loadBookshelf）
+  Future<void> _loadBookshelfKeys() async {
+    try {
+      final books = await appDb.bookDao.all;
+      final keys = <String>{};
+      for (final book in books) {
+        if (!book.isNotShelf) {
+          final name = book.name;
+          final author = book.author;
+          if (author.isNotEmpty) {
+            keys.add('$name-$author');
+          }
+          keys.add(name);
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _bookshelfKeys = keys;
+        });
+      }
+    } catch (e) {
+      debugPrint('加载书架标识失败: $e');
+    }
   }
 
   Future<void> _loadSearchHistory() async {
@@ -70,7 +93,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       _isSearching = true;
       _showHistory = false;
       _searchResults = []; // 清空之前的结果
-      _sourceCountMap = {}; // 清空源数量统计
     });
 
     // 提前捕获 ScaffoldMessenger（避免 async gap 问题）
@@ -95,15 +117,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       // 3. 设置搜索成功回调（对应原项目 SearchModel.CallBack.onSearchSuccess）
       searchModel.onSearchSuccess = (results) {
         if (!context.mounted) return;
-        // 统计每个书名+作者的源数量（对应原项目 SearchAdapter 中的源数量显示）
-        final countMap = <String, int>{};
-        for (final book in results) {
-          final key = '${book.name}-${book.author}';
-          countMap[key] = (countMap[key] ?? 0) + 1;
-        }
         setState(() {
           _searchResults = results;
-          _sourceCountMap = countMap;
         });
       };
 
@@ -376,6 +391,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       floatingActionButton: _isSearching
           ? FloatingActionButton(
               onPressed: () {
+                // 停止搜索（对应原项目 SearchViewModel.stop）
+                final searchModel = ref.read(searchModelProvider.notifier);
+                searchModel.pause();
                 setState(() {
                   _isSearching = false;
                 });
@@ -383,7 +401,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               backgroundColor: Colors.red,
               child: const Icon(Icons.stop),
             )
-          : null,
+          : (_searchResults.isNotEmpty && !_showHistory)
+              ? FloatingActionButton(
+                  onPressed: () {
+                    // 继续搜索（对应原项目 SearchViewModel.resume）
+                    final searchModel = ref.read(searchModelProvider.notifier);
+                    searchModel.resume();
+                    setState(() {
+                      _isSearching = true;
+                    });
+                  },
+                  child: const Icon(Icons.play_arrow),
+                )
+              : null,
     );
   }
 
@@ -542,12 +572,25 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildSearchResultItem(SearchBook book) {
+    // 使用 origins.length 显示源数量（对应原项目 SearchAdapter 中的源数量显示）
+    final sourceCount = book.origins.length;
+    // 检查是否已在书架（对应原项目 SearchViewModel.isInBookShelf）
+    final isInBookshelf = _isInBookshelf(book);
+
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: InkWell(
         onTap: () {
-          // 点击搜索结果项，显示操作选项（对应原项目 SearchAdapter Line 75-77）
-          _showBookOptions(book);
+          // 点击搜索结果直接进入书籍详情页（对应原项目 SearchAdapter 点击行为）
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => BookInfoActivity(
+                bookUrl: book.bookUrl,
+                name: book.name,
+                author: book.author,
+              ),
+            ),
+          );
         },
         child: Padding(
           padding: const EdgeInsets.all(8),
@@ -557,39 +600,61 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               // 封面
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
-                child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                    ? Image.network(
-                        book.coverUrl!,
-                        width: 80,
-                        height: 110,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            width: 80,
-                            height: 110,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHighest,
-                            child: Icon(
-                              Icons.book,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
-                            ),
-                          );
-                        },
-                      )
-                    : Container(
-                        width: 80,
-                        height: 110,
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceContainerHighest,
-                        child: Icon(
-                          Icons.book,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                child: SizedBox(
+                  width: 80,
+                  height: 110,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: book.coverUrl != null && book.coverUrl!.isNotEmpty
+                            ? Image.network(
+                                book.coverUrl!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return Container(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.surfaceContainerHighest,
+                                    child: Icon(
+                                      Icons.book,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                    ),
+                                  );
+                                },
+                              )
+                            : Container(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerHighest,
+                                child: Icon(
+                                  Icons.book,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
                       ),
+                      // 已在书架标记（对应原项目 SearchAdapter 中的书架标记图标）
+                      if (isInBookshelf)
+                        Positioned(
+                          top: 2,
+                          left: 2,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primary,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Icon(
+                              Icons.bookmark,
+                              size: 12,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
 
               const SizedBox(width: 12),
@@ -626,7 +691,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            '${_sourceCountMap['${book.name}-${book.author}'] ?? 1}个书源',
+                            '$sourceCount个书源',
                             style: TextStyle(
                               fontSize: 10,
                               color: Theme.of(
@@ -718,108 +783,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  void _showBookOptions(SearchBook book) {
-    showModalBottomSheet(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.add),
-              title: const Text('加入书架'),
-              onTap: () {
-                Navigator.pop(context);
-                // 添加到书架（对应原项目 BookInfoViewModel.addToBookshelf）
-                _addToBookshelf(book);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.info),
-              title: const Text('查看详情'),
-              onTap: () {
-                Navigator.pop(context);
-                // 跳转到书籍详情页（对应原项目 SearchAdapter Line 75-77）
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (context) => BookInfoActivity(
-                      bookUrl: book.bookUrl,
-                      name: book.name,
-                      author: book.author,
-                    ),
-                  ),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.swap_horiz),
-              title: const Text('换源'),
-              onTap: () {
-                Navigator.pop(context);
-                // 换源（对应原项目 ChangeBookSourceDialog）
-                _changeSource(book);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _addToBookshelf(SearchBook searchBook) async {
-    try {
-      // 1. 将 SearchBook 转换为 Book（对应原项目 SearchBook.toBook()）
-      final book = searchBook.toBook();
-
-      // 2. 移除“不在书架”标记（对应原项目 Book.removeType([BookType.notShelf])）
-      book.removeType([BookType.notShelf]);
-
-      // 3. 检查是否已在书架中
-      final existingBook = await appDb.bookDao.getBookByNameAuthor(
-        book.name,
-        book.author,
-      );
-
-      if (existingBook != null) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('《${book.name}》已在书架中')));
-        return;
-      }
-
-      // 4. 设置排序（对应原项目 Line 414-417）
-      if (book.order == 0) {
-        final minOrder = await appDb.bookDao.minOrder;
-        book.order = minOrder - 1;
-      }
-
-      // 5. 保存到数据库（对应原项目 book.save()）
-      await appDb.bookDao.insertBook(book: book);
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('《${book.name}》已添加到书架')));
-    } catch (e) {
-      debugPrint('添加到书架失败: $e');
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('添加失败: $e')));
-    }
-  }
-
-  /// 换源（对应原项目 ChangeBookSourceDialog）
-  void _changeSource(SearchBook searchBook) {
-    // 将 SearchBook 转换为 Book
-    final book = searchBook.toBook();
-
-    // 显示换源对话框
-    showDialog(
-      context: context,
-      builder: (context) => ChangeSourceDialog(currentBook: book),
-    );
+  /// 检查搜索结果是否已在书架（对应原项目 SearchViewModel.isInBookShelf）
+  bool _isInBookshelf(SearchBook book) {
+    final name = book.name;
+    final author = book.author;
+    final key = author.isNotEmpty ? '$name-$author' : name;
+    return _bookshelfKeys.contains(key) || _bookshelfKeys.contains(name);
   }
 
   @override

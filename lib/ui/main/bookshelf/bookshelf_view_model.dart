@@ -6,6 +6,7 @@ library;
 import 'package:flutter_riverpod/legacy.dart';
 import 'dart:convert'; // jsonDecode, JsonEncoder
 import 'dart:io'; // File
+import 'dart:async'; // StreamSubscription
 import 'package:async/async.dart'; // CancelableOperation
 import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
 import 'package:semaphore/semaphore.dart'; // LocalSemaphore
@@ -70,15 +71,48 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   bool _isLoadingBooks = false;
   bool _needsReload = false;
 
+  /// 数据库实时监听订阅（对应原项目 BookDao.flowByGroup 的 Flowable 订阅）
+  StreamSubscription<List<Book>>? _bookStreamSubscription;
+
+  @override
+  void dispose() {
+    _bookStreamSubscription?.cancel();
+    super.dispose();
+  }
+
+  /// 启动数据库实时监听（对应原项目 BookDao.flowByGroup 的 Flowable 订阅）
+  /// 当数据库中书籍数据变化时自动刷新书架列表
+  void startListening() {
+    _bookStreamSubscription?.cancel();
+    final groupId = state.groupId;
+    final stream = groupId == -1
+        ? appDb.bookDao.flowAll()
+        : appDb.bookDao.flowByGroup(groupId);
+    _bookStreamSubscription = stream.listen((books) async {
+      // 获取排序方式（优先使用分组自定义排序，否则使用全局排序）
+      final bookSort = await AppConfig.instance.getBookSortByGroupId(groupId);
+      final sortedBooks = _sortBooks(books, bookSort, state.sortAscending);
+      state = state.copyWith(books: sortedBooks, isLoading: false, bookSort: bookSort);
+    });
+  }
+
+  /// 停止数据库实时监听
+  void stopListening() {
+    _bookStreamSubscription?.cancel();
+    _bookStreamSubscription = null;
+  }
+
   /// 设置分组 ID（对应原项目切换分组时更新数据）
   void setGroupId(int groupId) {
     state = state.copyWith(groupId: groupId);
-    loadBooks();
+    // 切换分组时重新启动监听
+    startListening();
   }
 
   /// 设置排序方式（对应原项目 upSort）
   void setBookSort(int bookSort) {
     state = state.copyWith(bookSort: bookSort);
+    // 排序方式变化时重新加载
     loadBooks();
   }
 
