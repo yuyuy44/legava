@@ -17,7 +17,6 @@ class PreferKey {
 
   // ==================== 主题相关 ====================
   static const String themeMode = 'themeMode';
-  static const String isNightTheme = 'isNightTheme';
   static const String cPrimary = 'colorPrimary';
   static const String cAccent = 'colorAccent';
   static const String cBackground = 'colorBackground';

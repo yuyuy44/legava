@@ -220,7 +220,7 @@ class BookSourceEditState {
         case 'wordCount':
           searchRule.wordCount = _ruleComplete(value, searchRule.bookList);
         case 'lastChapter':
-          searchRule.latestChapter =
+          searchRule.lastChapter =
               _ruleComplete(value, searchRule.bookList);
         case 'intro':
           searchRule.intro = _ruleComplete(value, searchRule.bookList);
@@ -250,7 +250,7 @@ class BookSourceEditState {
         case 'wordCount':
           exploreRule.wordCount = _ruleComplete(value, exploreRule.bookList);
         case 'lastChapter':
-          exploreRule.latestChapter =
+          exploreRule.lastChapter =
               _ruleComplete(value, exploreRule.bookList);
         case 'intro':
           exploreRule.intro = _ruleComplete(value, exploreRule.bookList);
@@ -519,7 +519,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
       'author': sr.author,
       'kind': sr.kind,
       'wordCount': sr.wordCount,
-      'lastChapter': sr.latestChapter,
+      'lastChapter': sr.lastChapter,
       'intro': sr.intro,
       'coverUrl': sr.coverUrl,
       'bookUrl': sr.bookUrl,
@@ -536,7 +536,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
       'author': er.author,
       'kind': er.kind,
       'wordCount': er.wordCount,
-      'lastChapter': er.latestChapter,
+      'lastChapter': er.lastChapter,
       'intro': er.intro,
       'coverUrl': er.coverUrl,
       'bookUrl': er.bookUrl,

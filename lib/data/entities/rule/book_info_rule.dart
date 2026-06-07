@@ -11,49 +11,49 @@ part 'book_info_rule.g.dart';
 @JsonSerializable()
 class BookInfoRule {
   /// 初始化规则
-  final String? init;
+  String? init;
   
   /// 书名规则
-  final String? name;
+  String? name;
   
   /// 作者规则
-  final String? author;
+  String? author;
   
   /// 简介规则
-  final String? intro;
+  String? intro;
   
   /// 分类规则
-  final String? kind;
+  String? kind;
   
   /// 最新章节规则
   @JsonKey(name: 'lastChapter')
-  final String? lastChapter;
+  String? lastChapter;
   
   /// 更新时间规则
   @JsonKey(name: 'updateTime')
-  final String? updateTime;
+  String? updateTime;
   
   /// 封面URL规则
   @JsonKey(name: 'coverUrl')
-  final String? coverUrl;
+  String? coverUrl;
   
   /// 目录URL规则
   @JsonKey(name: 'tocUrl')
-  final String? tocUrl;
+  String? tocUrl;
   
   /// 字数规则
   @JsonKey(name: 'wordCount')
-  final String? wordCount;
+  String? wordCount;
   
   /// 是否可重命名
   @JsonKey(name: 'canReName')
-  final String? canReName;
+  String? canReName;
   
   /// 下载URL规则
   @JsonKey(name: 'downloadUrls')
-  final String? downloadUrls;
+  String? downloadUrls;
   
-  const BookInfoRule({
+  BookInfoRule({
     this.init,
     this.name,
     this.author,

@@ -11,40 +11,40 @@ part 'content_rule.g.dart';
 @JsonSerializable()
 class ContentRule {
   /// 内容规则
-  final String? content;
+  String? content;
   
   /// 标题规则（有些网站只能在正文中获取标题）
-  final String? title;
+  String? title;
   
   /// 下一内容页URL规则
   @JsonKey(name: 'nextContentUrl')
-  final String? nextContentUrl;
+  String? nextContentUrl;
   
   /// Web JS规则
   @JsonKey(name: 'webJs')
-  final String? webJs;
+  String? webJs;
   
   /// 来源正则规则
   @JsonKey(name: 'sourceRegex')
-  final String? sourceRegex;
+  String? sourceRegex;
   
   /// 替换规则
   @JsonKey(name: 'replaceRegex')
-  final String? replaceRegex;
+  String? replaceRegex;
   
   /// 图片样式（默认大小居中，FULL最大宽度）
   @JsonKey(name: 'imageStyle')
-  final String? imageStyle;
+  String? imageStyle;
   
   /// 图片解码JS（图片bytes二次解密js，返回解密后的bytes）
   @JsonKey(name: 'imageDecode')
-  final String? imageDecode;
+  String? imageDecode;
   
   /// 购买操作（js或者包含{{js}}的url）
   @JsonKey(name: 'payAction')
-  final String? payAction;
+  String? payAction;
   
-  const ContentRule({
+  ContentRule({
     this.content,
     this.title,
     this.nextContentUrl,

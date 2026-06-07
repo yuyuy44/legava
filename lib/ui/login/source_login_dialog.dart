@@ -195,6 +195,18 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     return widgets;
   }
 
+  /// 判断是否为绝对 URL（对应原项目 isAbsUrl()）
+  bool _isAbsUrl(String? url) {
+    if (url == null || url.isEmpty) return false;
+    final uri = Uri.tryParse(url);
+    return uri != null &&
+        uri.hasScheme &&
+        (uri.scheme == 'http' ||
+            uri.scheme == 'https' ||
+            uri.scheme == 'legado' ||
+            uri.scheme == 'yuedu');
+  }
+
   /// 处理按钮点击（对应原项目 Line 131-151）
   Future<void> _handleButtonClick(RowUi rowUi, List<RowUi> loginUi) async {
     final state = ref.read(sourceLoginViewModelProvider);
@@ -202,8 +214,8 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
     if (source == null) return;
 
-    // 检查 action 是否为 URL（对应原项目 Line 133-134）
-    if (rowUi.action != null && rowUi.action!.startsWith('http')) {
+    // 检查 action 是否为 URL（对应原项目 Line 133-134, 使用 isAbsUrl 判断）
+    if (_isAbsUrl(rowUi.action)) {
       // 打开 URL
       try {
         final uri = Uri.parse(rowUi.action!);

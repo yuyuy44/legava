@@ -439,13 +439,8 @@ class _MyPageState extends ConsumerState<MyPage> {
       AppConfig.instance.themeMode = mode;
     });
 
-    // 根据主题模式更新夜间模式状态
-    if (mode == '2') {
-      AppConfig.instance.isNightTheme = true;
-    } else if (mode == '1' || mode == '3') {
-      AppConfig.instance.isNightTheme = false;
-    }
-    // mode == '0' 跟随系统，不修改 isNightTheme
+    // isNightTheme 现在从 themeMode 派生，无需单独设置
+    // themeMode="1" → false (日间), "2" → true (夜间), "0"/"3" → 跟随系统
 
     // 应用日夜主题切换（对应原项目 MyFragment.kt Line 107: ThemeConfig.applyDayNight）
     theme_config_helper.ThemeConfig.applyDayNight(context);

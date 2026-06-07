@@ -5,6 +5,8 @@
 /// 使用 SharedPreferences 存储应用级别的配置
 library;
 
+import 'dart:ui' show Brightness, PlatformDispatcher;
+
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/prefer_key.dart';
 import '../../data/app_database.dart';
@@ -38,9 +40,35 @@ class AppConfig {
   String get themeMode => prefs.getString(PreferKey.themeMode) ?? '0';
   set themeMode(String value) => prefs.setString(PreferKey.themeMode, value);
 
-  /// 是否为夜间模式
-  bool get isNightTheme => prefs.getBool(PreferKey.isNightTheme) ?? false;
-  set isNightTheme(bool value) => prefs.setBool(PreferKey.isNightTheme, value);
+  /// 是否为夜间模式（从 themeMode 派生，对应原项目 AppConfig.isNightTheme）
+  ///
+  /// themeMode="1" → false (日间)
+  /// themeMode="2" → true (夜间)
+  /// themeMode="0"/"3"/其他 → 跟随系统
+  bool get isNightTheme {
+    switch (themeMode) {
+      case '1':
+        return false;
+      case '2':
+        return true;
+      case '3':
+        return PlatformDispatcher.instance.platformBrightness ==
+            Brightness.dark;
+      default:
+        return PlatformDispatcher.instance.platformBrightness ==
+            Brightness.dark;
+    }
+  }
+
+  set isNightTheme(bool value) {
+    if (isNightTheme != value) {
+      if (value) {
+        prefs.setString(PreferKey.themeMode, '2');
+      } else {
+        prefs.setString(PreferKey.themeMode, '1');
+      }
+    }
+  }
 
   /// 是否使用墨水屏模式
   bool get isEInkMode => themeMode == '3';

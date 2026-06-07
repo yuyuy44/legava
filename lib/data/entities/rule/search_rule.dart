@@ -13,7 +13,7 @@ part 'search_rule.g.dart';
 class SearchRule implements BookListRule {
   /// 校验关键字
   @JsonKey(name: 'checkKeyWord')
-  final String? checkKeyWord;
+  String? checkKeyWord;
   
   @override
   String? bookList;
