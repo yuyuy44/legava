@@ -51,11 +51,27 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
               decoration: InputDecoration(
                 hintText: '输入搜索关键词',
                 prefixIcon: const Icon(Icons.search),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.clear),
-                  onPressed: () {
-                    _searchController.clear();
-                  },
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // 搜索中显示停止按钮
+                    if (state.isLoading)
+                      IconButton(
+                        icon: const Icon(Icons.stop_circle),
+                        tooltip: '停止搜索',
+                        onPressed: () {
+                          ref
+                              .read(searchContentViewModelProvider.notifier)
+                              .cancelSearch();
+                        },
+                      ),
+                    IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                      },
+                    ),
+                  ],
                 ),
                 border: const OutlineInputBorder(),
               ),
@@ -69,13 +85,42 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
             ),
           ),
 
-          // 搜索结果统计
-          if (state.searchResultCounts > 0)
+          // 搜索进度和结果统计
+          if (state.isLoading || state.searchResultCounts > 0 || state.searchCancelled)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                '找到 ${state.searchResultCounts} 个结果',
-                style: Theme.of(context).textTheme.titleSmall,
+              child: Row(
+                children: [
+                  if (state.isLoading)
+                    Expanded(
+                      child: Text(
+                        '搜索中 ${state.searchedChapters}/${state.totalChapters} 章...',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                  if (state.searchCancelled)
+                    Expanded(
+                      child: Text(
+                        '搜索已取消',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: Colors.orange,
+                        ),
+                      ),
+                    ),
+                  if (!state.isLoading && !state.searchCancelled && state.searchResultCounts > 0)
+                    Expanded(
+                      child: Text(
+                        '找到 ${state.searchResultCounts} 个结果',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                  if (state.isLoading && state.totalChapters > 0)
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                ],
               ),
             ),
 
@@ -83,7 +128,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
 
           // 搜索结果列表
           Expanded(
-            child: state.isLoading
+            child: state.isLoading && state.searchResults.isEmpty
                 ? const Center(child: CircularProgressIndicator())
                 : state.error != null
                 ? Center(
@@ -104,7 +149,11 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                     ),
                   )
                 : state.searchResults.isEmpty
-                ? const Center(child: Text('暂无搜索结果'))
+                ? Center(
+                    child: Text(
+                      state.searchCancelled ? '搜索已取消' : '暂无搜索结果',
+                    ),
+                  )
                 : ListView.builder(
                     itemCount: state.searchResults.length,
                     itemBuilder: (context, index) {

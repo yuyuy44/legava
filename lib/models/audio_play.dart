@@ -5,12 +5,14 @@ library;
 
 import 'dart:async'; // Timer
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:media_kit/media_kit.dart';
 import '../data/entities/book.dart';
 import '../data/entities/book_chapter.dart';
 import '../data/entities/book_source.dart';
 import '../constants/constants.dart';
-import '../services/audio_service_handler.dart'; // 音频服务处理器
+import '../services/audio_service_handler.dart'; // 音频服务处理器（通知栏）
 import '../data/app_database.dart'; // 添加 AppDatabase
+import '../models/web_book/web_book.dart'; // WebBook.getContentAwait
 
 /// 播放模式枚举
 enum PlayMode {
@@ -165,8 +167,18 @@ class AudioPlayState {
 
 /// 音频播放Notifier
 class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
-  // 全局音频服务处理器引用
+  // 全局音频服务处理器引用（仅用于通知栏更新）
   static LegadoAudioHandler? _audioHandler;
+
+  // media_kit Player 实例，用于真正的音频播放
+  final Player _player = Player();
+
+  // 监听订阅
+  StreamSubscription? _positionSub;
+  StreamSubscription? _durationSub;
+  StreamSubscription? _playingSub;
+  StreamSubscription? _bufferSub;
+  StreamSubscription? _completedSub;
 
   // 全局单例实例（用于非 Riverpod 上下文访问）
   static AudioPlayNotifier? _instance;
@@ -184,7 +196,56 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     _audioHandler = handler;
   }
 
-  AudioPlayNotifier() : super(const AudioPlayState());
+  AudioPlayNotifier() : super(const AudioPlayState()) {
+    _initPlayerListeners();
+  }
+
+  /// 初始化 Player 流监听
+  void _initPlayerListeners() {
+    // 监听播放位置
+    _positionSub = _player.stream.position.listen((position) {
+      if (!mounted) return;
+      state = state.copyWith(currentPosition: position.inMilliseconds / 1000.0);
+      _updateAudioPlayNotification(
+        isPlaying: state.isPlaying,
+        position: position,
+      );
+    });
+
+    // 监听总时长
+    _durationSub = _player.stream.duration.listen((duration) {
+      if (!mounted) return;
+      state = state.copyWith(duration: duration.inMilliseconds / 1000.0);
+    });
+
+    // 监听播放/暂停状态
+    _playingSub = _player.stream.playing.listen((playing) {
+      if (!mounted) return;
+      if (playing) {
+        state = state.copyWith(status: Status.play, isLoading: false);
+      } else {
+        if (state.isLoading) return;
+        state = state.copyWith(status: Status.pause);
+      }
+    });
+
+    // 监听缓冲进度
+    _bufferSub = _player.stream.buffer.listen((buffer) {
+      if (!mounted) return;
+      final duration = state.duration;
+      if (duration > 0) {
+        final progress = (buffer.inMilliseconds / 1000.0 / duration * 100).toInt();
+        state = state.copyWith(bufferProgress: progress.clamp(0, 100));
+      }
+    });
+
+    // 监听播放完成
+    _completedSub = _player.stream.completed.listen((completed) {
+      if (!mounted || !completed) return;
+      // 播放完成，自动下一曲
+      next();
+    });
+  }
 
   /// 定时器（对应原项目的 dsJob）
   Timer? _timer;
@@ -216,6 +277,30 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     state = state.copyWith(bookSource: source);
   }
 
+  /// 从书源获取音频播放地址并加载（对应原项目 loadOrUpPlayUrl）
+  Future<String?> loadOrUpPlayUrl() async {
+    final book = state.book;
+    final bookSource = state.bookSource;
+    final chapter = state.currentChapter;
+    if (book == null || bookSource == null || chapter == null) {
+      return null;
+    }
+
+    try {
+      // 使用 WebBook.getContentAwait 获取音频URL（对应原项目 AudioPlay.loadOrUpPlayUrl）
+      final playUrl = await WebBook.getContentAwait(
+        bookSource,
+        book,
+        chapter,
+        needSave: false,
+      );
+      return playUrl;
+    } catch (e) {
+      print('AudioPlay: 获取播放地址失败: $e');
+      return null;
+    }
+  }
+
   /// 播放
   Future<void> play() async {
     if (state.book == null) {
@@ -223,18 +308,23 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       return;
     }
 
-    state = state.copyWith(status: Status.play, isLoading: true);
+    state = state.copyWith(isLoading: true, error: null);
 
     try {
-      // 调用音频服务处理器播放（对应原项目 AudioPlayService.play）
-      await _audioHandler?.play();
+      // 获取音频播放地址
+      final playUrl = await loadOrUpPlayUrl();
+      if (playUrl == null || playUrl.isEmpty) {
+        state = state.copyWith(isLoading: false, error: '无法获取播放地址');
+        return;
+      }
 
-      state = state.copyWith(isLoading: false);
+      // 使用 media_kit Player 打开并播放音频
+      await _player.open(Media(playUrl));
 
-      // 发送事件总线通知
-      // EventBus.emit(EventBus.audioState, Status.play);
+      // 设置播放速度
+      await _player.setRate(state.speed);
 
-      // 更新音频播放通知（播放状态）
+      // 更新通知栏
       _updateAudioPlayNotification(isPlaying: true);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '播放失败: $e');
@@ -246,15 +336,11 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     if (!state.isPlaying) return;
 
     try {
-      // 调用音频服务处理器暂停（对应原项目 AudioPlayService.pause）
-      await _audioHandler?.pause();
+      await _player.pause();
 
       state = state.copyWith(status: Status.pause);
 
-      // 发送事件总线通知
-      // EventBus.emit(EventBus.audioState, Status.pause);
-
-      // 更新音频播放通知（暂停状态）
+      // 更新通知栏
       _updateAudioPlayNotification(isPlaying: false);
     } catch (e) {
       state = state.copyWith(error: '暂停失败: $e');
@@ -264,13 +350,9 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   /// 停止
   Future<void> stop() async {
     try {
-      // 调用音频服务处理器停止（对应原项目 AudioPlayService.stop）
-      await _audioHandler?.stop();
+      await _player.stop();
 
       state = state.copyWith(status: Status.stop, currentPosition: 0.0);
-
-      // 发送事件总线通知
-      // EventBus.emit(EventBus.audioState, Status.stop);
     } catch (e) {
       state = state.copyWith(error: '停止失败: $e');
     }
@@ -327,41 +409,30 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       return;
     }
 
-    final wasPlaying = state.isPlaying;
-
     state = state.copyWith(
       currentIndex: index,
       currentChapter: state.chapterList[index],
       currentPosition: 0.0,
+      duration: 0.0,
+      bufferProgress: 0,
     );
 
-    if (wasPlaying) {
-      await play();
-    }
+    // 跳转章节后自动播放
+    await play();
   }
 
   /// 切换播放模式
   void changePlayMode() {
     state = state.copyWith(playMode: state.playMode.next());
-
-    // 发送事件总线通知
-    // EventBus.emit(EventBus.playModeChanged, state.playMode);
   }
 
   /// 更新音频播放通知（内部方法，对应原项目 AudioPlayService.upAudioPlayNotification）
-  ///
-  /// [isPlaying] 是否正在播放
-  /// [position] 当前播放位置
-  /// [duration] 总时长
   void _updateAudioPlayNotification({
     required bool isPlaying,
     Duration? position,
     Duration? duration,
   }) {
     if (_audioHandler == null || state.book == null) {
-      print(
-        'AudioPlayNotifier._updateAudioPlayNotification - audioHandler 或 book 为 null，跳过更新',
-      );
       return;
     }
 
@@ -375,12 +446,6 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       duration:
           duration ?? Duration(milliseconds: (state.duration * 1000).toInt()),
     );
-
-    print('AudioPlayNotifier - 已更新音频播放通知');
-    print('  - 书籍: ${state.book!.name}');
-    print('  - 音频: $audioTitle');
-    print('  - 播放状态: ${isPlaying ? "播放中" : "暂停"}');
-    print('  - 进度: ${position?.inSeconds ?? state.currentPosition.toInt()}秒');
   }
 
   /// 调整播放速度
@@ -391,9 +456,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     }
 
     state = state.copyWith(speed: speed);
-
-    // 调用音频服务处理器设置速度（对应原项目 AudioPlayService.adjustSpeed）
-    _audioHandler?.setSpeed(speed);
+    _player.setRate(speed);
   }
 
   /// 更新播放进度
@@ -403,15 +466,12 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
 
   /// 跳转到指定位置
   Future<void> seekTo(double position) async {
-    if (position < 0 || position > state.duration) {
-      state = state.copyWith(error: '位置超出范围');
+    if (position < 0 || (state.duration > 0 && position > state.duration)) {
       return;
     }
 
     state = state.copyWith(currentPosition: position);
-
-    // 调用音频服务处理器跳转（对应原项目 AudioPlayService.adjustProgress）
-    await _audioHandler?.seek(Duration(seconds: position.toInt()));
+    await _player.seek(Duration(milliseconds: (position * 1000).toInt()));
   }
 
   /// 清除播放状态
@@ -419,6 +479,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     _timer?.cancel();
     _timer = null;
     _timeMinute = 0;
+    _player.stop();
     state = AudioPlayState();
   }
 
@@ -488,16 +549,12 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   }
 
   /// 设置定时器（对应原项目 AudioPlay.setTimer）
-  ///
-  /// [minute] 定时分钟数，0表示取消定时
   void setTimer(int minute) {
     _timeMinute = minute;
     _doDs();
   }
 
   /// 增加定时器（对应原项目 AudioPlay.addTimer）
-  ///
-  /// 每次增加10分钟，最大180分钟，超过180分钟则重置为0
   void addTimer() {
     if (_timeMinute == 180) {
       _timeMinute = 0;
@@ -514,38 +571,41 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   int get timeMinute => _timeMinute;
 
   /// 执行定时任务（对应原项目 AudioPlayService.doDs）
-  ///
-  /// 每分钟检查一次，仅在播放状态下递减
-  /// 当倒计时为0时自动停止播放
   void _doDs() {
-    // 取消之前的定时器
     _timer?.cancel();
 
     if (_timeMinute <= 0) {
       return;
     }
 
-    // 更新 State 中的定时倒计时（对应原项目 AudioPlayService.doDs Line 403）
     state = state.copyWith(timeMinute: _timeMinute);
 
-    // 启动定时器，每分钟执行一次
     _timer = Timer.periodic(const Duration(minutes: 1), (timer) {
-      // 仅在播放状态下递减
       if (state.isPlaying) {
         if (_timeMinute > 0) {
           _timeMinute--;
         }
 
-        // 更新 State 中的定时倒计时
         state = state.copyWith(timeMinute: _timeMinute);
 
-        // 倒计时结束，停止播放
         if (_timeMinute == 0) {
           pause();
           timer.cancel();
         }
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _positionSub?.cancel();
+    _durationSub?.cancel();
+    _playingSub?.cancel();
+    _bufferSub?.cancel();
+    _completedSub?.cancel();
+    _timer?.cancel();
+    _player.dispose();
+    super.dispose();
   }
 }
 

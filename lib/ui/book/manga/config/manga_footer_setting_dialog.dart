@@ -60,6 +60,16 @@ class _MangaFooterSettingDialogState
                 });
               },
             ),
+            // 章节号（对应原项目 hideChapter）
+            SwitchListTile(
+              title: const Text('隐藏章节号'),
+              value: config.hideChapter,
+              onChanged: (value) {
+                setState(() {
+                  config.hideChapter = value;
+                });
+              },
+            ),
             // 章节名称
             SwitchListTile(
               title: const Text('隐藏章节名称'),

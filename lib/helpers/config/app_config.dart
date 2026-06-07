@@ -825,6 +825,24 @@ class AppConfig {
   set enableMangaGray(bool value) =>
       prefs.setBool(PreferKey.enableMangaGray, value);
 
+  /// 启用漫画横向滚动（对应原项目 AppConfig.enableMangaHorizontalScroll）
+  bool get enableMangaHorizontalScroll =>
+      prefs.getBool(PreferKey.enableMangaHorizontalScroll) ?? false;
+  set enableMangaHorizontalScroll(bool value) =>
+      prefs.setBool(PreferKey.enableMangaHorizontalScroll, value);
+
+  /// 禁用漫画缩放（对应原项目 AppConfig.disableMangaScale）
+  bool get disableMangaScale =>
+      prefs.getBool(PreferKey.disableMangaScale) ?? false;
+  set disableMangaScale(bool value) =>
+      prefs.setBool(PreferKey.disableMangaScale, value);
+
+  /// 禁用点击翻页（对应原项目 AppConfig.disableClickScroll）
+  bool get disableClickScroll =>
+      prefs.getBool(PreferKey.disableClickScroll) ?? false;
+  set disableClickScroll(bool value) =>
+      prefs.setBool(PreferKey.disableClickScroll, value);
+
   /// 自动换源（对应原项目 AppConfig.autoChangeSource）
   ///
   /// 如果为 true，当书源失效时自动尝试换源

@@ -23,11 +23,15 @@ class _RssSourceDebugActivityState
   void initState() {
     super.initState();
 
-    // 加载数据（对应原项目 Line 42-44）
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
+    // 加载数据并自动启动调试（对应原项目 Line 42-44）
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await ref
           .read(rssSourceDebugViewModelProvider.notifier)
           .initData(widget.sourceUrl);
+      // 自动启动调试
+      if (mounted) {
+        ref.read(rssSourceDebugViewModelProvider.notifier).startDebug();
+      }
     });
   }
 

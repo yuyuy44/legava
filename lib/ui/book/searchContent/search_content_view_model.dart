@@ -15,6 +15,9 @@ class SearchContentState {
   final int searchResultCounts;
   final String lastQuery;
   final bool replaceEnabled; // 是否启用替换规则（对应原项目 Line 24）
+  final int totalChapters; // 总章节数
+  final int searchedChapters; // 已搜索章节数
+  final bool searchCancelled; // 搜索是否被取消
 
   const SearchContentState({
     this.book,
@@ -24,6 +27,9 @@ class SearchContentState {
     this.searchResultCounts = 0,
     this.lastQuery = '',
     this.replaceEnabled = false,
+    this.totalChapters = 0,
+    this.searchedChapters = 0,
+    this.searchCancelled = false,
   });
 
   SearchContentState copyWith({
@@ -34,6 +40,9 @@ class SearchContentState {
     int? searchResultCounts,
     String? lastQuery,
     bool? replaceEnabled,
+    int? totalChapters,
+    int? searchedChapters,
+    bool? searchCancelled,
   }) {
     return SearchContentState(
       book: book ?? this.book,
@@ -43,6 +52,9 @@ class SearchContentState {
       searchResultCounts: searchResultCounts ?? this.searchResultCounts,
       lastQuery: lastQuery ?? this.lastQuery,
       replaceEnabled: replaceEnabled ?? this.replaceEnabled,
+      totalChapters: totalChapters ?? this.totalChapters,
+      searchedChapters: searchedChapters ?? this.searchedChapters,
+      searchCancelled: searchCancelled ?? this.searchCancelled,
     );
   }
 }
@@ -51,6 +63,9 @@ class SearchContentState {
 class SearchContentNotifier extends StateNotifier<SearchContentState> {
   final _bookDao = appDb.bookDao;
   final _bookChapterDao = appDb.bookChapterDao;
+
+  /// 搜索取消标志位
+  bool _cancelSearch = false;
 
   SearchContentNotifier() : super(const SearchContentState());
 
@@ -70,6 +85,11 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
       state = state.copyWith(isLoading: false, error: '初始化失败: $e');
       print('SearchContent: 初始化失败');
     }
+  }
+
+  /// 取消搜索
+  void cancelSearch() {
+    _cancelSearch = true;
   }
 
   /// 搜索章节内容（对应原项目 searchChapter Line 38-72）
@@ -168,7 +188,7 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
     return Pair(queryIndexInResult, newText);
   }
 
-  /// 执行全文搜索
+  /// 执行全文搜索（增量更新 + 缓存过滤 + 可取消）
   Future<void> searchContent(String query) async {
     final book = state.book;
     if (book == null) {
@@ -176,32 +196,73 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
       return;
     }
 
+    // 重置取消标志
+    _cancelSearch = false;
+
     state = state.copyWith(
       isLoading: true,
       error: null,
       lastQuery: query,
       searchResultCounts: 0,
       searchResults: [],
+      searchedChapters: 0,
+      totalChapters: 0,
+      searchCancelled: false,
     );
 
     try {
       // 获取所有章节
       final chapters = await _bookChapterDao.getChapterList(book.bookUrl);
 
+      // 过滤已缓存章节（仅搜索已缓存章节，避免搜索全部章节极慢）
+      final cachedChapters = <BookChapter>[];
+      for (final chapter in chapters) {
+        if (_cancelSearch) {
+          state = state.copyWith(
+            isLoading: false,
+            searchCancelled: true,
+          );
+          return;
+        }
+        final hasContent = await BookHelp.hasContent(book, chapter);
+        if (hasContent) {
+          cachedChapters.add(chapter);
+        }
+      }
+
+      state = state.copyWith(
+        totalChapters: cachedChapters.length,
+      );
+
       final allResults = <SearchResult>[];
       var resultCount = 0;
 
-      // 遍历所有章节进行搜索
-      for (final chapter in chapters) {
+      // 遍历已缓存章节进行搜索（增量更新UI）
+      for (var i = 0; i < cachedChapters.length; i++) {
+        // 检查取消标志
+        if (_cancelSearch) {
+          state = state.copyWith(
+            isLoading: false,
+            searchCancelled: true,
+          );
+          return;
+        }
+
+        final chapter = cachedChapters[i];
         final chapterResults = await searchChapter(query, chapter);
         allResults.addAll(chapterResults);
         resultCount += chapterResults.length;
+
+        // 增量更新：每搜索完一个章节就更新UI
+        state = state.copyWith(
+          searchResults: List.from(allResults),
+          searchResultCounts: resultCount,
+          searchedChapters: i + 1,
+        );
       }
 
       state = state.copyWith(
         isLoading: false,
-        searchResults: allResults,
-        searchResultCounts: resultCount,
       );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '搜索失败: $e');

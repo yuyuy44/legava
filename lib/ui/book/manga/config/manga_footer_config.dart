@@ -11,6 +11,9 @@ class MangaFooterConfig {
   /// 隐藏章节标签
   bool hideChapterLabel;
 
+  /// 隐藏章节号（如 1/10）
+  bool hideChapter;
+
   /// 隐藏章节名称
   bool hideChapterName;
 
@@ -34,6 +37,7 @@ class MangaFooterConfig {
 
   MangaFooterConfig({
     this.hideChapterLabel = false,
+    this.hideChapter = false,
     this.hideChapterName = false,
     this.hidePageNumberLabel = false,
     this.hidePageNumber = false,
@@ -47,6 +51,7 @@ class MangaFooterConfig {
   Map<String, dynamic> toJson() {
     return {
       'hideChapterLabel': hideChapterLabel,
+      'hideChapter': hideChapter,
       'hideChapterName': hideChapterName,
       'hidePageNumberLabel': hidePageNumberLabel,
       'hidePageNumber': hidePageNumber,
@@ -61,6 +66,7 @@ class MangaFooterConfig {
   factory MangaFooterConfig.fromJson(Map<String, dynamic> json) {
     return MangaFooterConfig(
       hideChapterLabel: json['hideChapterLabel'] ?? false,
+      hideChapter: json['hideChapter'] ?? false,
       hideChapterName: json['hideChapterName'] ?? false,
       hidePageNumberLabel: json['hidePageNumberLabel'] ?? false,
       hidePageNumber: json['hidePageNumber'] ?? false,

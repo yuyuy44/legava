@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:legado_flutter/data/entities/book.dart'; // Book
+import 'package:legado_flutter/models/read_manga.dart'; // ReadMangaNotifier, readMangaProvider
 import 'package:legado_flutter/constants/event_bus.dart'
     as event_bus; // EventBus
 import 'package:legado_flutter/utils/event_bus_extensions.dart'; // eventBus
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'config/manga_footer_setting_dialog.dart'; // MangaFooterSettingDialog
+import 'config/manga_footer_config.dart'; // MangaFooterConfig
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
-import 'read_manga_view_model.dart';
+import 'dart:convert'; // jsonDecode
 
 /// 漫画阅读界面 - 对应原 Android 项目的 ReadMangaActivity
 class ReadMangaActivity extends ConsumerStatefulWidget {
@@ -27,19 +32,52 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
   // 事件订阅者（用于清理）
   final List<void Function()> _unsubscribers = [];
 
+  // 滚动控制器（对应原项目 binding.recyclerView）
+  final ScrollController _scrollController = ScrollController();
+
+  // 菜单栏是否可见（对应原项目 binding.mangaMenu.isVisible）
+  bool _isMenuVisible = false;
+
+  // 底部信息栏配置（对应原项目 mMangaFooterConfig）
+  late MangaFooterConfig _mangaFooterConfig;
+
+  // 是否正在加载更多（对应原项目 loadMoreView.isLoading）
+  bool _isLoadingMore = false;
+
+  // 当前页码（用于 seekBar 同步）
+  int _currentPageIndex = 0;
+
+  // 是否为横向滚动（对应原项目 AppConfig.enableMangaHorizontalScroll）
+  bool _isHorizontal = false;
+
+  // 是否禁用缩放（对应原项目 AppConfig.disableMangaScale）
+  bool _disableMangaScale = false;
+
+  // 是否禁用点击翻页（对应原项目 AppConfig.disableClickScroll）
+  bool _disableClickScroll = false;
+
   @override
   void initState() {
     super.initState();
 
-    // 初始化
+    // 初始化底部信息栏配置（对应原项目 Line 177-179）
+    _loadMangaFooterConfig();
+
+    // 加载配置
+    _isHorizontal = AppConfig.instance.enableMangaHorizontalScroll;
+    _disableMangaScale = AppConfig.instance.disableMangaScale;
+    _disableClickScroll = AppConfig.instance.disableClickScroll;
+
+    // 初始化（对应原项目 onPostCreate Line 248-252）
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
-          .read(readMangaProvider.notifier)
-          .initData(widget.bookUrl, inBookshelf: widget.inBookshelf);
+      _initData();
     });
 
     // 注册事件监听（对应原项目 ReadManga.register(this) Line 158）
     _registerEventListeners();
+
+    // 监听滚动位置（对应原项目 setPreScrollListener）
+    _scrollController.addListener(_onScroll);
   }
 
   @override
@@ -50,12 +88,38 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
     }
     _unsubscribers.clear();
 
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+
     super.dispose();
+  }
+
+  /// 加载底部信息栏配置（对应原项目 Line 177-179）
+  void _loadMangaFooterConfig() {
+    final configJson = AppConfig.instance.mangaFooterConfig;
+    if (configJson.isNotEmpty) {
+      try {
+        final Map<String, dynamic> data = jsonDecode(configJson);
+        _mangaFooterConfig = MangaFooterConfig.fromJson(data);
+      } catch (e) {
+        _mangaFooterConfig = MangaFooterConfig();
+      }
+    } else {
+      _mangaFooterConfig = MangaFooterConfig();
+    }
+  }
+
+  /// 初始化数据（对应原项目 viewModel.initData）
+  Future<void> _initData() async {
+    final notifier = ref.read(readMangaProvider.notifier);
+    // 先从数据库获取书籍
+    final book = await notifier.openBookFromUrl(widget.bookUrl);
+    if (book != null && !mounted) return;
   }
 
   /// 注册事件监听器（对应原项目 Callback 接口）
   void _registerEventListeners() {
-    // 监听 showLoading 事件（对应原项目 mCallback?.showLoading() Line 541）
+    // 监听 showLoading 事件（对应原项目 mCallback?.showLoading() Line 418-422）
     final showLoadingUnsubscribe = eventBus.listen(
       event_bus.EventBus.showLoading,
       (_) {
@@ -64,153 +128,931 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
     );
     _unsubscribers.add(() => showLoadingUnsubscribe.cancel());
 
-    // 监听 upContent 事件（对应原项目 mCallback?.upContent() Line 544）
-    final upContentUnsubscribe = eventBus.listen(event_bus.EventBus.upContent, (
-      _,
-    ) {
-      _upContent();
-    });
+    // 监听 upContent 事件（对应原项目 mCallback?.upContent() Line 254-290）
+    final upContentUnsubscribe = eventBus.listen(
+      event_bus.EventBus.upContent,
+      (_) {
+        _upContent();
+      },
+    );
     _unsubscribers.add(() => upContentUnsubscribe.cancel());
+
+    // 监听底部配置更新事件（对应原项目 observeLiveBus Line 182-188）
+    final upMangaConfigUnsubscribe = eventBus.listen(
+      event_bus.EventBus.upMangaConfig,
+      (_) {
+        _loadMangaFooterConfig();
+        if (mounted) setState(() {});
+      },
+    );
+    _unsubscribers.add(() => upMangaConfigUnsubscribe.cancel());
+  }
+
+  /// 滚动监听（对应原项目 setPreScrollListener Line 208-226）
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+
+    final state = ref.read(readMangaProvider);
+    if (state.currentChapter == null) return;
+
+    // 更新当前页码（对应原项目 ReadManga.durChapterPos = item.index）
+    final pages = state.currentChapter!.pages;
+    if (pages.isEmpty) return;
+
+    // 计算当前可见页（根据滚动位置估算）
+    final scrollOffset = _scrollController.offset;
+    final viewportHeight = _scrollController.position.viewportDimension;
+    if (viewportHeight <= 0) return;
+
+    // 估算当前页码
+    int estimatedPage = 0;
+    if (pages.isNotEmpty) {
+      // 简单估算：根据滚动比例
+      final maxScroll = _scrollController.position.maxScrollExtent;
+      if (maxScroll > 0) {
+        estimatedPage = ((scrollOffset / maxScroll) * (pages.length - 1))
+            .round()
+            .clamp(0, pages.length - 1);
+      }
+    }
+
+    if (estimatedPage != _currentPageIndex) {
+      setState(() {
+        _currentPageIndex = estimatedPage;
+      });
+    }
+
+    // 检查是否滚动到底部，触发加载更多（对应原项目 loadMoreView）
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      _loadMoreIfNeeded();
+    }
+  }
+
+  /// 加载更多（对应原项目 loadMoreView 点击加载下一章）
+  Future<void> _loadMoreIfNeeded() async {
+    if (_isLoadingMore) return;
+
+    final state = ref.read(readMangaProvider);
+    if (!state.hasNextChapter) return;
+
+    setState(() {
+      _isLoadingMore = true;
+    });
+
+    try {
+      await ref.read(readMangaProvider.notifier).loadNextChapter();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingMore = false;
+        });
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(readMangaProvider);
 
+    // 全屏沉浸式（对应原项目 upSystemUiVisibility）
+    SystemChrome.setEnabledSystemUIMode(
+      _isMenuVisible
+          ? SystemUiMode.edgeToEdge
+          : SystemUiMode.immersiveSticky,
+    );
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(state.book?.name ?? '漫画阅读'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings),
-            tooltip: '设置',
-            onPressed: () {
-              _showMangaSettings();
-            },
-          ),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              switch (value) {
-                case 'change_source':
-                  _changeSource();
-                  break;
-                case 'remove_from_bookshelf':
-                  _removeFromBookshelf();
-                  break;
-              }
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem<String>(
-                value: 'change_source',
-                child: Row(
-                  children: [
-                    Icon(Icons.swap_horiz),
-                    SizedBox(width: 8),
-                    Text('换源'),
-                  ],
-                ),
-              ),
-              const PopupMenuItem<String>(
-                value: 'remove_from_bookshelf',
-                child: Row(
-                  children: [
-                    Icon(Icons.delete),
-                    SizedBox(width: 8),
-                    Text('从书架移除'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-      body: state.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : state.error != null
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text('错误: ${state.error}'),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () {
-                      ref
-                          .read(readMangaProvider.notifier)
-                          .initData(
-                            widget.bookUrl,
-                            inBookshelf: widget.inBookshelf,
-                          );
-                    },
-                    child: const Text('重试'),
-                  ),
-                ],
-              ),
-            )
-          : _buildMangaReader(state),
+      backgroundColor: Colors.black,
+      body: state.isLoading && state.currentChapter == null
+          ? _buildLoadingView(state)
+          : state.error != null && state.currentChapter == null
+              ? _buildErrorView(state)
+              : _buildMangaReader(state),
     );
   }
 
-  /// 构建漫画阅读器
+  /// 构建加载视图（对应原项目 binding.flLoading）
+  Widget _buildLoadingView(ReadMangaState state) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const CircularProgressIndicator(
+            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            state.book?.name ?? '加载中...',
+            style: const TextStyle(color: Colors.white),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 构建错误视图（对应原项目 binding.llRetry）
+  Widget _buildErrorView(ReadMangaState state) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            '错误: ${state.error}',
+            style: const TextStyle(color: Colors.white),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: () {
+              _initData();
+            },
+            child: const Text('重试'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 构建漫画阅读器（对应原项目 initRecyclerView + binding.recyclerView）
   Widget _buildMangaReader(ReadMangaState state) {
-    // 检查是否有书籍和章节
-    if (state.book == null || state.chapters.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const CircularProgressIndicator(),
-            const SizedBox(height: 16),
-            Text(state.book?.name ?? '加载中...'),
-          ],
-        ),
-      );
+    final currentChapter = state.currentChapter;
+    final pages = currentChapter?.pages ?? [];
+
+    if (pages.isEmpty) {
+      return _buildLoadingView(state);
     }
 
-    // 使用 Stack 布局，支持加载动画覆盖（对应原项目 binding.flLoading）
+    // 计算总项数（页面 + 加载更多/没有更多）
+    final totalItemCount = pages.length + 1;
+
     return Stack(
       children: [
-        // 主内容：章节列表
-        ListView.builder(
-          itemCount: state.chapters.length,
-          itemBuilder: (context, index) {
-            final chapter = state.chapters[index];
-            final isCurrent = index == state.durChapterIndex;
-
-            return ListTile(
-              title: Text(
-                chapter.title,
-                style: TextStyle(
-                  fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
-                  color: isCurrent ? Theme.of(context).primaryColor : null,
-                ),
-              ),
-              subtitle: Text('章节 ${index + 1}'),
-              onTap: () {
-                // 打开章节
-                ref.read(readMangaProvider.notifier).openChapter(index);
-              },
-            );
+        // 主内容区域（对应原项目 binding.recyclerView）
+        GestureDetector(
+          onTapDown: (details) {
+            _lastTapPosition = details.globalPosition;
           },
+          onTap: _onTap,
+          child: ListView.builder(
+            controller: _scrollController,
+            itemCount: totalItemCount,
+            itemBuilder: (context, index) {
+              if (index >= pages.length) {
+                // 加载更多或没有更多
+                if (state.hasNextChapter) {
+                  return _buildLoadMore(state);
+                } else {
+                  return _buildNoMore();
+                }
+              }
+              return _buildMangaPage(pages[index], index, pages.length);
+            },
+          ),
         ),
 
         // 加载动画覆盖层（对应原项目 binding.flLoading.isVisible）
-        if (state.isContentLoading)
+        if (state.isLoading && currentChapter != null)
           Container(
-            color: Colors.black54, // 半透明黑色背景
+            color: Colors.black54,
             child: const Center(
               child: CircularProgressIndicator(
                 valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
               ),
             ),
           ),
+
+        // 底部信息栏（对应原项目 binding.infobar）
+        if (!_mangaFooterConfig.hideFooter && currentChapter != null)
+          _buildInfoBar(state, currentChapter),
+
+        // 菜单栏（对应原项目 binding.mangaMenu）
+        _buildMangaMenu(state),
       ],
     );
   }
 
+  /// 构建单个漫画页面（对应原项目 PageViewHolder / ItemBookMangaPageBinding）
+  Widget _buildMangaPage(MangaPage page, int index, int totalPages) {
+    // 标题页（对应原项目 ReaderLoading / ItemBookMangaEdgeBinding）
+    if (page.imageUrl.isEmpty) {
+      return _buildTitlePage(page);
+    }
+
+    // 图片页面（对应原项目 ItemBookMangaPageBinding）
+    return _buildImagePage(page, index, totalPages);
+  }
+
+  /// 构建标题页面（对应原项目 PageMoreViewHolder / ItemBookMangaEdgeBinding）
+  Widget _buildTitlePage(MangaPage page) {
+    return Container(
+      height: 96,
+      color: const Color(0x1A000000), // book_ant_10
+      child: Center(
+        child: Text(
+          page.chapterName,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+
+  /// 构建图片页面（对应原项目 PageViewHolder / ItemBookMangaPageBinding）
+  Widget _buildImagePage(MangaPage page, int index, int totalPages) {
+    final imageUrl = page.imageUrl;
+
+    // 使用 InteractiveViewer 支持缩放（对应原项目 webtoonFrame 缩放手势）
+    Widget imageWidget = CachedNetworkImage(
+      imageUrl: imageUrl,
+      fit: BoxFit.fitWidth,
+      width: double.infinity,
+      placeholder: (context, url) => _buildImagePlaceholder(index, totalPages),
+      errorWidget: (context, url, error) => _buildImageError(url, error),
+      httpHeaders: _getImageHeaders(),
+    );
+
+    // 如果不禁用缩放，用 InteractiveViewer 包裹（对应原项目 disableMangaScale）
+    if (!_disableMangaScale) {
+      imageWidget = InteractiveViewer(
+        minScale: 0.5,
+        maxScale: 4.0,
+        child: imageWidget,
+      );
+    }
+
+    return imageWidget;
+  }
+
+  /// 获取图片请求头（对应原项目 BookCover.preloadManga 的 sourceOrigin 处理）
+  Map<String, String>? _getImageHeaders() {
+    final state = ref.read(readMangaProvider);
+    final book = state.book;
+    if (book == null) return null;
+
+    // 对应原项目 ReadManga.book?.origin 的 Referer 头
+    return {
+      'Referer': book.bookUrl,
+    };
+  }
+
+  /// 构建图片加载占位符（对应原项目 binding.loading / binding.progress）
+  Widget _buildImagePlaceholder(int index, int totalPages) {
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.6,
+      color: Colors.black,
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const CircularProgressIndicator(
+              valueColor: AlwaysStoppedAnimation<Color>(Colors.white54),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${index + 1}/$totalPages',
+              style: const TextStyle(color: Colors.white54, fontSize: 14),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 构建图片加载错误视图（对应原项目 binding.retry）
+  Widget _buildImageError(String url, dynamic error) {
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.6,
+      color: Colors.black,
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline, color: Colors.white54, size: 48),
+            const SizedBox(height: 8),
+            const Text(
+              '图片加载失败',
+              style: TextStyle(color: Colors.white54),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () {
+                // 重试加载（对应原项目 binding.retry.setOnClickListener）
+                setState(() {});
+              },
+              child: const Text('重试'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 构建加载更多视图（对应原项目 LoadMoreView）
+  Widget _buildLoadMore(ReadMangaState state) {
+    return GestureDetector(
+      onTap: _isLoadingMore
+          ? null
+          : () {
+              _loadMoreIfNeeded();
+            },
+      child: Container(
+        height: 96,
+        color: const Color(0x1A000000), // book_ant_10
+        child: Center(
+          child: _isLoadingMore
+              ? const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(Colors.white),
+                      ),
+                    ),
+                    SizedBox(width: 8),
+                    Text(
+                      '加载中...',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ],
+                )
+              : const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.arrow_downward, color: Colors.white),
+                    SizedBox(width: 8),
+                    Text(
+                      '点击加载下一章',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  /// 构建没有更多章节视图（对应原项目 loadMoreView.noMore）
+  Widget _buildNoMore() {
+    return Container(
+      height: 48,
+      color: const Color(0x1A000000),
+      child: const Center(
+        child: Text(
+          '暂无章节了！',
+          style: TextStyle(color: Colors.white54),
+        ),
+      ),
+    );
+  }
+
+  /// 构建底部信息栏（对应原项目 binding.infobar）
+  Widget _buildInfoBar(ReadMangaState state, MangaChapter currentChapter) {
+    final pages = currentChapter.pages;
+    if (pages.isEmpty) return const SizedBox.shrink();
+
+    // 获取当前页面信息（对应原项目 upInfoBar）
+    final currentPageIndex = _currentPageIndex.clamp(0, pages.length - 1);
+    final currentPage = pages[currentPageIndex];
+
+    // 如果当前页不是图片页（标题页等），不显示信息栏
+    if (currentPage.imageUrl.isEmpty) return const SizedBox.shrink();
+
+    final chapterIndex = state.durChapterIndex;
+    // TODO: [ReadManga] simulatedChapterSize 需要实现对应原项目的章节总数获取
+    final chapterSize = state.simulatedChapterSize;
+    final chapterPos = currentPage.pageIndex;
+    final imageCount = pages.where((p) => p.imageUrl.isNotEmpty).length;
+    final chapterName = currentChapter.chapter.title;
+
+    // 构建信息文本（对应原项目 upInfoBar Line 287-344）
+    final labelBuilder = StringBuffer();
+
+    if (!_mangaFooterConfig.hideChapterName) {
+      labelBuilder.write(chapterName);
+      labelBuilder.write(' ');
+    }
+
+    if (!_mangaFooterConfig.hidePageNumber) {
+      if (!_mangaFooterConfig.hidePageNumberLabel) {
+        labelBuilder.write('页码 ');
+      }
+      labelBuilder.write('${chapterPos + 1}/$imageCount ');
+    }
+
+    if (!_mangaFooterConfig.hideChapter) {
+      if (!_mangaFooterConfig.hideChapterLabel) {
+        labelBuilder.write('章节 ');
+      }
+      labelBuilder.write('${chapterIndex + 1}/$chapterSize ');
+    }
+
+    if (!_mangaFooterConfig.hideProgressRatio) {
+      if (!_mangaFooterConfig.hideProgressRatioLabel) {
+        labelBuilder.write('进度 ');
+      }
+      final percent = _calculateProgress(
+        chapterIndex,
+        chapterSize,
+        chapterPos,
+        imageCount,
+      );
+      labelBuilder.write(percent);
+    }
+
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: SafeArea(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          color: Colors.black.withValues(alpha: 0.5),
+          alignment: _mangaFooterConfig.footerOrientation == 1
+              ? Alignment.center
+              : Alignment.centerLeft,
+          child: Text(
+            labelBuilder.toString(),
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 计算阅读进度（对应原项目 upInfoBar 中的进度计算 Line 323-339）
+  String _calculateProgress(
+    int chapterIndex,
+    int chapterSize,
+    int chapterPos,
+    int imageCount,
+  ) {
+    if (chapterSize == 0 || (imageCount == 0 && chapterIndex == 0)) {
+      return '0.0%';
+    } else if (imageCount == 0) {
+      return '${((chapterIndex + 1.0) / chapterSize * 100).toStringAsFixed(1)}%';
+    } else {
+      var percent = (chapterIndex * 1.0 / chapterSize +
+              1.0 / chapterSize * (chapterPos + 1) / imageCount) *
+          100;
+      if (percent >= 100.0 &&
+          (chapterIndex + 1 != chapterSize ||
+              chapterPos + 1 != imageCount)) {
+        percent = 99.9;
+      }
+      return '${percent.toStringAsFixed(1)}%';
+    }
+  }
+
+  /// 构建菜单栏（对应原项目 binding.mangaMenu）
+  Widget _buildMangaMenu(ReadMangaState state) {
+    final currentChapter = state.currentChapter;
+    final totalPages = currentChapter?.pages.length ?? 0;
+    final currentPage = state.durChapterPos;
+
+    return AnimatedOpacity(
+      opacity: _isMenuVisible ? 1.0 : 0.0,
+      duration: const Duration(milliseconds: 300),
+      child: IgnorePointer(
+        ignoring: !_isMenuVisible,
+        child: Stack(
+          children: [
+            // 顶部工具栏（对应原项目 MangaMenu 顶部）
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.7),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+                child: AppBar(
+                  backgroundColor: Colors.transparent,
+                  elevation: 0,
+                  leading: IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    onPressed: () => Navigator.maybePop(context),
+                  ),
+                  title: Text(
+                    state.book?.name ?? '漫画阅读',
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  actions: [
+                    // 目录按钮（对应原项目 R.id.menu_catalog）
+                    IconButton(
+                      icon: const Icon(Icons.list, color: Colors.white),
+                      tooltip: '目录',
+                      onPressed: () {
+                        _toggleMenu();
+                        // TODO: [TocActivity] 打开目录页面
+                      },
+                    ),
+                    // 设置按钮（对应原项目 R.id.menu_manga_footer_config）
+                    IconButton(
+                      icon: const Icon(Icons.settings, color: Colors.white),
+                      tooltip: '设置',
+                      onPressed: () {
+                        _showMangaSettings();
+                      },
+                    ),
+                    // 更多菜单（对应原项目 PopupMenuButton）
+                    PopupMenuButton<String>(
+                      color: Colors.grey[900],
+                      onSelected: (value) {
+                        switch (value) {
+                          case 'change_source':
+                            _changeSource();
+                            break;
+                          case 'remove_from_bookshelf':
+                            _removeFromBookshelf();
+                            break;
+                          case 'refresh':
+                            _refreshContent();
+                            break;
+                          case 'toggle_horizontal':
+                            _toggleHorizontalScroll();
+                            break;
+                          case 'toggle_scale':
+                            _toggleMangaScale();
+                            break;
+                          case 'toggle_click_scroll':
+                            _toggleClickScroll();
+                            break;
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        const PopupMenuItem<String>(
+                          value: 'change_source',
+                          child: Row(
+                            children: [
+                              Icon(Icons.swap_horiz, color: Colors.white),
+                              SizedBox(width: 8),
+                              Text('换源',
+                                  style: TextStyle(color: Colors.white)),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem<String>(
+                          value: 'refresh',
+                          child: Row(
+                            children: [
+                              Icon(Icons.refresh, color: Colors.white),
+                              SizedBox(width: 8),
+                              Text('刷新',
+                                  style: TextStyle(color: Colors.white)),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem<String>(
+                          value: 'toggle_horizontal',
+                          child: Row(
+                            children: [
+                              Icon(
+                                _isHorizontal
+                                    ? Icons.swap_vert
+                                    : Icons.swap_horiz,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                _isHorizontal ? '竖向滚动' : '横向滚动',
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem<String>(
+                          value: 'toggle_scale',
+                          child: Row(
+                            children: [
+                              Icon(
+                                _disableMangaScale
+                                    ? Icons.zoom_out_map
+                                    : Icons.zoom_in,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                _disableMangaScale ? '启用缩放' : '禁用缩放',
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem<String>(
+                          value: 'toggle_click_scroll',
+                          child: Row(
+                            children: [
+                              Icon(
+                                _disableClickScroll
+                                    ? Icons.touch_app
+                                    : Icons.do_not_touch,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                _disableClickScroll ? '启用点击翻页' : '禁用点击翻页',
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem<String>(
+                          value: 'remove_from_bookshelf',
+                          child: Row(
+                            children: [
+                              Icon(Icons.delete, color: Colors.white),
+                              SizedBox(width: 8),
+                              Text('从书架移除',
+                                  style: TextStyle(color: Colors.white)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // 底部菜单（对应原项目 MangaMenu 底部）
+            if (currentChapter != null && totalPages > 0)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.7),
+                      ],
+                    ),
+                  ),
+                  padding: const EdgeInsets.only(
+                    left: 16,
+                    right: 16,
+                    bottom: 16,
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // 章节名称（对应原项目 MangaMenu 章节信息）
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            currentChapter.chapter.title,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+
+                        // 页码进度条（对应原项目 binding.mangaMenu.upSeekBar）
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              Text(
+                                '${currentPage + 1}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              Expanded(
+                                child: Slider(
+                                  value: currentPage
+                                      .toDouble()
+                                      .clamp(0, (totalPages - 1).toDouble()),
+                                  min: 0,
+                                  max: (totalPages - 1).toDouble(),
+                                  divisions:
+                                      totalPages > 1 ? totalPages - 1 : 1,
+                                  label: '${currentPage + 1}/$totalPages',
+                                  onChanged: (value) {
+                                    _skipToPage(value.toInt());
+                                  },
+                                ),
+                              ),
+                              Text(
+                                '$totalPages',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        // 上一章/下一章按钮（对应原项目 MangaMenu 底部按钮）
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            ElevatedButton.icon(
+                              onPressed: state.hasPrevChapter
+                                  ? _prevChapter
+                                  : null,
+                              icon: const Icon(Icons.arrow_back, size: 18),
+                              label: const Text('上一章'),
+                            ),
+                            ElevatedButton.icon(
+                              onPressed: state.hasNextChapter
+                                  ? _nextChapter
+                                  : null,
+                              icon: const Icon(Icons.arrow_forward, size: 18),
+                              label: const Text('下一章'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 点击手势处理（对应原项目 webtoonFrame onTouchMiddle/onNextPage/onPrevPage）
+  void _onTap() {
+    if (_disableClickScroll) return;
+
+    final state = ref.read(readMangaProvider);
+    if (state.isLoading) return;
+
+    final tapPosition = _lastTapPosition;
+    if (tapPosition == null) {
+      _toggleMenu();
+      return;
+    }
+
+    // 使用屏幕宽度判断左/中/右区域（对应原项目 webtoonFrame 的区域划分）
+    final screenWidth = MediaQuery.of(context).size.width;
+    final x = tapPosition.dx;
+    final thirdWidth = screenWidth / 3;
+
+    if (x < thirdWidth) {
+      // 点击左侧1/3 - 上一页（对应原项目 webtoonFrame.onPrevPage）
+      _prevPage();
+    } else if (x > thirdWidth * 2) {
+      // 点击右侧1/3 - 下一页（对应原项目 webtoonFrame.onNextPage）
+      _nextPage();
+    } else {
+      // 点击中间1/3 - 显示/隐藏菜单（对应原项目 webtoonFrame.onTouchMiddle）
+      _toggleMenu();
+    }
+  }
+
+  // 记录最后点击位置（用于判断左/中/右区域）
+  Offset? _lastTapPosition;
+
+  /// 切换菜单显示（对应原项目 binding.mangaMenu.runMenuIn/runMenuOut）
+  void _toggleMenu() {
+    setState(() {
+      _isMenuVisible = !_isMenuVisible;
+    });
+    // 对应原项目 upSystemUiVisibility
+    if (_isMenuVisible) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    } else {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    }
+  }
+
+  /// 上一页（对应原项目 scrollToPrev Line 737-739）
+  void _prevPage() {
+    if (!_scrollController.hasClients) return;
+
+    final state = ref.read(readMangaProvider);
+    final currentChapter = state.currentChapter;
+    if (currentChapter == null) return;
+
+    final pages = currentChapter.pages;
+    if (pages.isEmpty) return;
+
+    // 如果当前在第一页，加载上一章（对应原项目 ReadManga.moveToPrevChapter）
+    if (state.durChapterPos <= 0) {
+      if (state.hasPrevChapter) {
+        _prevChapter();
+      }
+      return;
+    }
+
+    // 滚动到上一页（对应原项目 scrollPageTo(-1)）
+    final viewportHeight = _scrollController.position.viewportDimension;
+    _scrollController.animateTo(
+      (_scrollController.offset - viewportHeight)
+          .clamp(0.0, _scrollController.position.maxScrollExtent),
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
+  }
+
+  /// 下一页（对应原项目 scrollToNext Line 733-735）
+  void _nextPage() {
+    if (!_scrollController.hasClients) return;
+
+    final state = ref.read(readMangaProvider);
+    final currentChapter = state.currentChapter;
+    if (currentChapter == null) return;
+
+    final pages = currentChapter.pages;
+    if (pages.isEmpty) return;
+
+    // 如果当前在最后一页，加载下一章（对应原项目 ReadManga.moveToNextChapter）
+    if (state.durChapterPos >= pages.length - 1) {
+      if (state.hasNextChapter) {
+        _nextChapter();
+      }
+      return;
+    }
+
+    // 滚动到下一页（对应原项目 scrollPageTo(1)）
+    final viewportHeight = _scrollController.position.viewportDimension;
+    _scrollController.animateTo(
+      (_scrollController.offset + viewportHeight)
+          .clamp(0.0, _scrollController.position.maxScrollExtent),
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
+  }
+
+  /// 跳转到指定页（对应原项目 skipToPage Line 813-836）
+  void _skipToPage(int index) {
+    final notifier = ref.read(readMangaProvider.notifier);
+    notifier.skipToPage(index);
+  }
+
+  /// 上一章（对应原项目 ReadManga.moveToPrevChapter）
+  Future<void> _prevChapter() async {
+    final notifier = ref.read(readMangaProvider.notifier);
+    await notifier.loadPrevChapter();
+  }
+
+  /// 下一章（对应原项目 ReadManga.moveToNextChapter）
+  Future<void> _nextChapter() async {
+    final notifier = ref.read(readMangaProvider.notifier);
+    await notifier.loadNextChapter();
+  }
+
+  /// 刷新当前章节内容（对应原项目 menu_refresh Line 486-490）
+  Future<void> _refreshContent() async {
+    _toggleMenu();
+    final notifier = ref.read(readMangaProvider.notifier);
+    await notifier.loadContent(ref.read(readMangaProvider).durChapterIndex);
+  }
+
+  /// 切换横向/竖向滚动（对应原项目 menu_enable_horizontal_scroll Line 545-551）
+  void _toggleHorizontalScroll() {
+    setState(() {
+      _isHorizontal = !_isHorizontal;
+    });
+    AppConfig.instance.enableMangaHorizontalScroll = _isHorizontal;
+  }
+
+  /// 切换缩放（对应原项目 menu_disable_manga_scale Line 504-508）
+  void _toggleMangaScale() {
+    setState(() {
+      _disableMangaScale = !_disableMangaScale;
+    });
+    AppConfig.instance.disableMangaScale = _disableMangaScale;
+  }
+
+  /// 切换点击翻页（对应原项目 menu_disable_click_scroll Line 510-514）
+  void _toggleClickScroll() {
+    setState(() {
+      _disableClickScroll = !_disableClickScroll;
+    });
+    AppConfig.instance.disableClickScroll = _disableClickScroll;
+  }
+
   /// 显示漫画设置对话框（对应原项目 Line 45-47, 540-543）
   void _showMangaSettings() {
-    // 显示底部设置对话框（对应原项目 Line 542）
     showDialog(
       context: context,
       builder: (context) => const MangaFooterSettingDialog(),
@@ -219,6 +1061,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
 
   /// 换源（对应原项目 Line 53）
   Future<void> _changeSource() async {
+    _toggleMenu();
     final book = ref.read(readMangaProvider).book;
     if (book == null) return;
 
@@ -231,22 +1074,20 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
     if (!mounted) return;
 
     if (result != null) {
-      // 用户选择了新书源，更新书籍信息
-      print('ReadMangaActivity: 换源成功 - ${result.name}');
-
-      // 重新初始化数据（对应原项目换源后的刷新逻辑）
+      // 用户选择了新书源，重新加载（对应原项目 changeTo Line 445-452）
       final notifier = ref.read(readMangaProvider.notifier);
-      await notifier.initData(result.bookUrl, inBookshelf: true);
+      await notifier.openBook(result);
 
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('换源成功，正在加载新内容...')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('换源成功，正在加载新内容...')),
+      );
     }
   }
 
-  /// 从书架移除
+  /// 从书架移除（对应原项目 removeFromBookshelf Line 275-282）
   Future<void> _removeFromBookshelf() async {
+    _toggleMenu();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -266,7 +1107,10 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
     );
 
     if (confirmed == true && mounted) {
-      await ref.read(readMangaProvider.notifier).removeFromBookshelf();
+      final book = ref.read(readMangaProvider).book;
+      if (book != null) {
+        await book.delete();
+      }
       if (mounted) {
         Navigator.pop(context);
       }
@@ -275,19 +1119,21 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
 
   /// 显示加载动画（对应原项目 showLoading Line 418-422）
   void _showLoading() {
-    // 调用 ViewModel 显示加载动画（对应原项目 binding.flLoading.isVisible = true）
-    ref.read(readMangaProvider.notifier).showLoading();
+    // ReadMangaNotifier 的 isLoading 状态会自动更新 UI
   }
 
   /// 更新内容（对应原项目 upContent Line 254-290）
   void _upContent() {
-    // 调用 ViewModel 隐藏加载动画并刷新内容
-    // 对应原项目：
-    // 1. setTitle(ReadManga.book?.name)
-    // 2. val data = ReadManga.mangaContents
-    // 3. mAdapter.submitList(list)
-    // 4. mLayoutManager.scrollToPositionWithOffset(pos, 0)
-    // 5. binding.flLoading.isGone = true
-    ref.read(readMangaProvider.notifier).upContent();
+    // ReadMangaNotifier 的状态变化会自动更新 UI
+    // 滚动到当前位置（对应原项目 mLayoutManager.scrollToPositionWithOffset(pos, 0)）
+    if (_scrollController.hasClients) {
+      // 延迟一帧以确保列表已构建
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollController.hasClients && mounted) {
+          // 简单滚动到顶部（对应原项目 scrollToPositionWithOffset(pos, 0)）
+          _scrollController.jumpTo(0);
+        }
+      });
+    }
   }
 }

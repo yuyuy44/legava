@@ -164,9 +164,9 @@ class ReadMangaState {
   /// 是否有上一章节
   bool get hasPrevChapter => durChapterIndex > 0;
 
-  /// 是否有下一章节
-  bool get hasNextChapter =>
-      currentChapter != null && currentChapter!.pages.isNotEmpty;
+  /// 是否有下一章节（对应原项目 ReadManga.hasNextChapter）
+  bool get hasNextChapter => simulatedChapterSize > 0 &&
+      durChapterIndex < simulatedChapterSize - 1;
 }
 
 /// 漫画阅读器Notifier
@@ -418,6 +418,25 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     }
   }
 
+  /// 从 bookUrl 打开漫画书籍（对应原项目 ReadMangaActivity.initData）
+  Future<Book?> openBookFromUrl(String bookUrl) async {
+    try {
+      final book = await appDb.bookDao.getBook(bookUrl);
+      if (book == null) {
+        state = state.copyWith(isLoading: false, error: '书籍不存在');
+        print('ReadMangaNotifier.openBookFromUrl - 未找到书籍: $bookUrl');
+        return null;
+      }
+
+      await openBook(book, chapterIndex: book.durChapterIndex);
+      return book;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: '打开漫画失败: $e');
+      print('ReadMangaNotifier.openBookFromUrl - 失败: $e');
+      return null;
+    }
+  }
+
   /// 打开漫画书籍（对应原项目 ReadManga.resetData Line 71-90）
   Future<void> openBook(Book book, {int chapterIndex = 0}) async {
     state = state.copyWith(
@@ -439,7 +458,10 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
         throw Exception('章节列表为空');
       }
 
-      // 3. 加载当前章节、前一章、后一章（对应原项目 Line 154-159）
+      // 3. 更新模拟章节总数（对应原项目 ReadManga.simulatedChapterSize）
+      state = state.copyWith(simulatedChapterSize: chapters.length);
+
+      // 4. 加载当前章节、前一章、后一章（对应原项目 Line 154-159）
       await loadContent(chapterIndex); // 当前章
       await loadContent(chapterIndex + 1); // 下一章
       if (chapterIndex > 0) {
