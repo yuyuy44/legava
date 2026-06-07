@@ -10,6 +10,8 @@ import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
 import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/http/cookie_store.dart';
+import 'package:legado_flutter/utils/network_utils.dart';
 import 'package:legado_flutter/ui/rss/read/visible_web_view.dart';
 import 'package:legado_flutter/ui/rss/read/read_rss_view_model.dart';
 import 'package:legado_flutter/ui/rss/favorites/rss_favorites_dialog.dart';
@@ -306,6 +308,35 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     );
   }
 
+  /// 注入 Cookie 到 WebView（对应原项目 CookieManager.applyToWebView）
+  Future<void> _applyCookiesToWebView(String url) async {
+    try {
+      final baseUrl = NetworkUtils.getBaseUrl(url);
+      if (baseUrl == null) return;
+
+      final cookieStr = cookieStore.getCookie(url);
+      if (cookieStr == null || cookieStr.isEmpty) return;
+
+      final cookieManager = CookieManager.instance();
+      final cookies = cookieStr.split(';').where((s) => s.trim().isNotEmpty);
+      for (final cookie in cookies) {
+        final trimmed = cookie.trim();
+        final eqIndex = trimmed.indexOf('=');
+        if (eqIndex > 0) {
+          final name = trimmed.substring(0, eqIndex).trim();
+          final value = trimmed.substring(eqIndex + 1).trim();
+          await cookieManager.setCookie(
+            url: WebUri(baseUrl),
+            name: name,
+            value: value,
+          );
+        }
+      }
+    } catch (e) {
+      AppLog().put('ReadRssActivity: 注入 Cookie 失败: $e');
+    }
+  }
+
   /// 更新页面标题（对应原项目 onPageFinished Line 449-462）
   Future<void> _updatePageTitle() async {
     if (_webViewController == null) return;
@@ -436,6 +467,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       ),
       onWebViewCreated: (controller) {
         _webViewController = controller;
+        // 注入 Cookie（对应原项目 CookieManager.applyToWebView）
+        _applyCookiesToWebView(baseUrl);
       },
       shouldOverrideUrlLoading: (controller, navigationAction) async {
         final uri = navigationAction.request.url;

@@ -11,7 +11,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'str_response.dart';
-import 'cookie_store.dart'; // Cookie存储
+import 'cookie_store.dart';
+import 'package:legado_flutter/utils/network_utils.dart';
 
 /// 回调接口 - 对应原项目的 abstract class Callback
 abstract class BackstageWebViewCallback {
@@ -191,10 +192,16 @@ class BackstageWebView {
   /// 加载内容
   ///
   /// 对应原项目: @Throws(AndroidRuntimeException::class) private fun load()
-  void _load(InAppWebViewController controller) {
+  void _load(InAppWebViewController controller) async {
     _controller = controller;
 
     try {
+      // 在加载 URL 前注入 Cookie（对应原项目 CookieManager.applyToWebView）
+      final loadUrl = url ?? '';
+      if (loadUrl.isNotEmpty) {
+        await _applyCookiesToWebView(loadUrl);
+      }
+
       // 对应原项目: when { !html.isNullOrEmpty() -> ... else -> ... }
       if (html != null && html!.isNotEmpty) {
         if (url == null || url!.isEmpty) {
@@ -238,6 +245,36 @@ class BackstageWebView {
       return javaScript!;
     }
     return defaultJs;
+  }
+
+  /// 注入 Cookie 到 WebView（对应原项目 CookieManager.applyToWebView）
+  Future<void> _applyCookiesToWebView(String url) async {
+    try {
+      final baseUrl = NetworkUtils.getBaseUrl(url);
+      if (baseUrl == null) return;
+
+      final cookieStr = cookieStore.getCookie(url);
+      if (cookieStr == null || cookieStr.isEmpty) return;
+
+      final cookieManager = CookieManager.instance();
+      final cookies = cookieStr.split(';').where((s) => s.trim().isNotEmpty);
+      for (final cookie in cookies) {
+        final trimmed = cookie.trim();
+        final eqIndex = trimmed.indexOf('=');
+        if (eqIndex > 0) {
+          final name = trimmed.substring(0, eqIndex).trim();
+          final value = trimmed.substring(eqIndex + 1).trim();
+          await cookieManager.setCookie(
+            url: WebUri(baseUrl),
+            name: name,
+            value: value,
+          );
+        }
+      }
+      debugPrint('BackstageWebView: Cookie已注入 - url=$baseUrl');
+    } catch (e) {
+      debugPrint('BackstageWebView: 注入 Cookie 失败 - $e');
+    }
   }
 
   /// 保存Cookie
