@@ -36,6 +36,8 @@ class _DictDialogState extends ConsumerState<DictDialog>
       ref.read(dictViewModelProvider.notifier).initData().then((_) {
         final state = ref.read(dictViewModelProvider);
         if (state.enabledRules.isNotEmpty && mounted) {
+          // 释放旧的 TabController，避免资源泄漏
+          _tabController.dispose();
           setState(() {
             _tabController = TabController(
               length: state.enabledRules.length,
@@ -43,6 +45,8 @@ class _DictDialogState extends ConsumerState<DictDialog>
             );
             _tabController.addListener(_onTabSelected);
           });
+          // 首个词典自动查询 - 显式传入索引 0，绕过 indexIsChanging 检查
+          _onTabSelected(0);
         }
       });
     });
@@ -54,12 +58,15 @@ class _DictDialogState extends ConsumerState<DictDialog>
     super.dispose();
   }
 
-  void _onTabSelected() {
-    if (_tabController.indexIsChanging) return;
+  void _onTabSelected([int? explicitIndex]) {
+    // 如果没有显式指定索引，使用 TabController 的当前索引
+    // 显式指定索引时跳过 indexIsChanging 检查（用于手动触发首次查询）
+    if (explicitIndex == null && _tabController.indexIsChanging) return;
 
     final state = ref.read(dictViewModelProvider);
-    if (_tabController.index < state.enabledRules.length) {
-      final dictRule = state.enabledRules[_tabController.index];
+    final tabIndex = explicitIndex ?? _tabController.index;
+    if (tabIndex < state.enabledRules.length) {
+      final dictRule = state.enabledRules[tabIndex];
       ref.read(dictViewModelProvider.notifier).dict(dictRule, widget.word);
     }
   }

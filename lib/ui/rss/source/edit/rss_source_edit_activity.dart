@@ -227,6 +227,12 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   RssSource _getSourceFromUI() {
     final state = ref.read(rssSourceEditViewModelProvider);
     final existingSource = state.rssSource ?? RssSource();
+    final viewModel = ref.read(rssSourceEditViewModelProvider.notifier);
+
+    // 获取 ruleArticles 作为 preRule（对应原项目 source.ruleArticles）
+    final ruleArticles = _ruleArticlesController.text.isEmpty
+        ? null
+        : _ruleArticlesController.text;
 
     return existingSource.copyWith(
       sourceName: _sourceNameController.text,
@@ -260,27 +266,43 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       enabledCookieJar: _enabledCookieJar,
       singleUrl: _singleUrl,
       articleStyle: _articleStyle,
-      ruleArticles: _ruleArticlesController.text.isEmpty
-          ? null
-          : _ruleArticlesController.text,
-      ruleNextPage: _ruleNextPageController.text.isEmpty
-          ? null
-          : _ruleNextPageController.text,
-      ruleTitle:
-          _ruleTitleController.text.isEmpty ? null : _ruleTitleController.text,
-      rulePubDate: _rulePubDateController.text.isEmpty
-          ? null
-          : _rulePubDateController.text,
-      ruleDescription: _ruleDescriptionController.text.isEmpty
-          ? null
-          : _ruleDescriptionController.text,
-      ruleImage:
-          _ruleImageController.text.isEmpty ? null : _ruleImageController.text,
-      ruleLink:
-          _ruleLinkController.text.isEmpty ? null : _ruleLinkController.text,
-      ruleContent: _ruleContentController.text.isEmpty
-          ? null
-          : _ruleContentController.text,
+      ruleArticles: ruleArticles,
+      // 对应原项目 RssSourceEditActivity.getRssSource() Line 306-331
+      // ruleNextPage: type=2 (链接)
+      ruleNextPage: viewModel.ruleComplete(
+        _ruleNextPageController.text.isEmpty ? null : _ruleNextPageController.text,
+        ruleArticles, 2,
+      ),
+      // ruleTitle: type=1 (文字)
+      ruleTitle: viewModel.ruleComplete(
+        _ruleTitleController.text.isEmpty ? null : _ruleTitleController.text,
+        ruleArticles,
+      ),
+      // rulePubDate: type=1 (文字)
+      rulePubDate: viewModel.ruleComplete(
+        _rulePubDateController.text.isEmpty ? null : _rulePubDateController.text,
+        ruleArticles,
+      ),
+      // ruleDescription: type=1 (文字)
+      ruleDescription: viewModel.ruleComplete(
+        _ruleDescriptionController.text.isEmpty ? null : _ruleDescriptionController.text,
+        ruleArticles,
+      ),
+      // ruleImage: type=3 (图片)
+      ruleImage: viewModel.ruleComplete(
+        _ruleImageController.text.isEmpty ? null : _ruleImageController.text,
+        ruleArticles, 3,
+      ),
+      // ruleLink: type=1 (文字，对应原项目 Line 321-322)
+      ruleLink: viewModel.ruleComplete(
+        _ruleLinkController.text.isEmpty ? null : _ruleLinkController.text,
+        ruleArticles,
+      ),
+      // ruleContent: type=1 (文字，对应原项目 Line 330-331)
+      ruleContent: viewModel.ruleComplete(
+        _ruleContentController.text.isEmpty ? null : _ruleContentController.text,
+        ruleArticles,
+      ),
       contentWhitelist: _contentWhitelistController.text.isEmpty
           ? null
           : _contentWhitelistController.text,

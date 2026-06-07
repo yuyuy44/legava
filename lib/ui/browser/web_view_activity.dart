@@ -10,10 +10,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legado_flutter/helpers/http/cookie_store.dart';
 import 'package:legado_flutter/helpers/source/source_verification_help.dart';
 import 'package:legado_flutter/helpers/source/source_help.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_url.dart';
 import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/ui/association/on_line_import_activity.dart';
 
 /// WebView 验证页面
 class WebViewVerificationPage extends StatefulWidget {
@@ -35,6 +37,9 @@ class WebViewVerificationPage extends StatefulWidget {
   /// 成功后是否重新获取
   final bool? refetchAfterSuccess;
 
+  /// 请求头（对应原项目 WebViewModel.headerMap）
+  final Map<String, String> headerMap;
+
   const WebViewVerificationPage({
     super.key,
     required this.url,
@@ -43,6 +48,7 @@ class WebViewVerificationPage extends StatefulWidget {
     required this.sourceName,
     this.saveResult = false,
     this.refetchAfterSuccess = true,
+    this.headerMap = const {},
   });
 
   @override
@@ -175,6 +181,8 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                 javaScriptEnabled: true,
                 useShouldOverrideUrlLoading: true,
                 mediaPlaybackRequiresUserGesture: false,
+                // 对应原项目 initWebView Line 176-178: headerMap[AppConst.UA_NAME]?.let { userAgentString = it }
+                userAgent: widget.headerMap['User-Agent'],
               ),
               onWebViewCreated: (controller) {
                 _controller = controller;
@@ -215,6 +223,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                           .map((c) => '${c.name}=${c.value}')
                           .join('; ');
                       // 对应原项目 CookieStore.setCookie(url, cookieManager.getCookie(url))
+                      cookieStore.setCookie(url.toString(), cookieStr);
                       AppLog().put('WebView: 保存 Cookie: ${cookieStr.length} 字符');
                     }
                   }
@@ -250,11 +259,43 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
               shouldOverrideUrlLoading: (controller, navigationAction) async {
                 final url = navigationAction.request.url;
                 if (url != null) {
+                  final scheme = url.scheme.toLowerCase();
+                  // 对应原项目 shouldOverrideUrlLoading Line 312-331
+                  if (scheme == 'legado' || scheme == 'yuedu') {
+                    // 拦截 legado:// 和 yuedu:// scheme，跳转到 OnLineImportActivity
+                    if (mounted) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              OnLineImportActivity(url: url.toString()),
+                        ),
+                      );
+                    }
+                    return NavigationActionPolicy.CANCEL;
+                  }
+                  if (scheme != 'http' && scheme != 'https') {
+                    // 非 http/https 协议，尝试用外部浏览器打开
+                    try {
+                      final uri = Uri.parse(url.toString());
+                      if (await canLaunchUrl(uri)) {
+                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                      }
+                    } catch (e) {
+                      AppLog().put('WebView: 打开外部链接失败: $e');
+                    }
+                    return NavigationActionPolicy.CANCEL;
+                  }
                   setState(() {
                     _currentUrl = url.toString();
                   });
                 }
                 return NavigationActionPolicy.ALLOW;
+              },
+              // 对应原项目 onReceivedSslError handler?.proceed() Line 334-341
+              onReceivedServerTrustAuthRequest: (controller, challenge) async {
+                return ServerTrustAuthResponse(
+                  action: ServerTrustAuthResponseAction.PROCEED,
+                );
               },
             ),
           ),
@@ -528,6 +569,7 @@ Future<void> navigateToWebViewVerification({
   required String sourceName,
   bool? saveResult = false,
   bool? refetchAfterSuccess = true,
+  Map<String, String> headerMap = const {},
 }) async {
   await Navigator.of(context).push(
     MaterialPageRoute(
@@ -538,6 +580,7 @@ Future<void> navigateToWebViewVerification({
         sourceName: sourceName,
         saveResult: saveResult,
         refetchAfterSuccess: refetchAfterSuccess,
+        headerMap: headerMap,
       ),
     ),
   );

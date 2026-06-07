@@ -90,6 +90,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void Function()? _cancelKeepLightListener;
   void Function()? _cancelUpdateReadActionBarListener;
   void Function()? _cancelUpSeekBarListener;
+  void Function()? _cancelUpBookTocListener;
   final _readViewKey = GlobalKey();
   final FocusNode _focusNode = FocusNode();
   late final LeadingTrailingDebounce _nextPageDebounce;
@@ -221,6 +222,18 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _cancelUpSeekBarListener = observeEvent(EventBus.upSeekBar, (data) {
       if (mounted) setState(() {});
     });
+    // 监听目录更新事件 - 对应原项目 ReadBook.onChapterListUpdated(book)
+    // 当目录页更新目录规则后，通知阅读页刷新章节列表
+    _cancelUpBookTocListener = observeEvent(EventBus.upBookShelf, (data) {
+      if (!mounted) return;
+      // 对应原项目 ReadBook.onChapterListUpdated(book)
+      // 重新加载当前书籍的章节列表
+      final bookUrl = data is String ? data : null;
+      final currentBook = _readState.book;
+      if (currentBook != null && (bookUrl == null || bookUrl == currentBook.bookUrl)) {
+        _readNotifier.loadChapterList(currentBook.bookUrl);
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focusNode.requestFocus();
       _initRead();
@@ -270,6 +283,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _cancelKeepLightListener?.call();
     _cancelUpdateReadActionBarListener?.call();
     _cancelUpSeekBarListener?.call();
+    _cancelUpBookTocListener?.call();
     _screenOffTimer?.cancel();
     autoPageStop();
     _readNotifier.saveProgress();

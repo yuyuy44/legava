@@ -35,6 +35,9 @@ class DictState {
 class DictViewModel extends StateNotifier<DictState> {
   DictViewModel() : super(const DictState());
 
+  /// 查询版本号，用于取消前次查询（竞态条件处理）
+  int _queryVersion = 0;
+
   /// 初始化数据 - 获取所有启用的词典规则（对应原项目 Line 13-19）
   Future<void> initData() async {
     try {
@@ -48,13 +51,33 @@ class DictViewModel extends StateNotifier<DictState> {
 
   /// 查词（对应原项目 Line 21-34）
   Future<void> dict(DictRule dictRule, String word) async {
+    // 递增版本号，使前次查询结果失效（竞态条件处理）
+    // 必须在空词校验之前递增，确保前次查询被正确取消
+    final currentVersion = ++_queryVersion;
+
+    // 空词校验
+    if (word.trim().isEmpty) {
+      state = state.copyWith(
+        dictResult: null,
+        isLoading: false,
+      );
+      return;
+    }
+
     state = state.copyWith(isLoading: true);
 
     try {
       // 调用 DictRule.search 方法（对应原项目 Line 28）
       final result = await dictRule.search(word);
+
+      // 版本号不匹配说明已有新查询，丢弃本次结果
+      if (currentVersion != _queryVersion) return;
+
       state = state.copyWith(dictResult: result, isLoading: false);
     } catch (e) {
+      // 版本号不匹配说明已有新查询，丢弃本次错误
+      if (currentVersion != _queryVersion) return;
+
       final errorMsg = e.toString();
       state = state.copyWith(dictResult: 'ERROR: $errorMsg', isLoading: false);
       final msg = '查词失败\n$errorMsg';

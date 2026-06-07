@@ -122,46 +122,45 @@ class _EffectiveReplacesDialogState
   Future<void> _showChineseConvertAlert() async {
     final modes = ['关闭', '简体转繁体', '繁体转简体'];
 
-    final result = await showDialog<int>(
+    var currentValue = AppConfig.instance.chineseConverterType;
+    await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('繁简转换'),
         content: StatefulBuilder(
-          builder: (context, setState) {
-            var currentValue = AppConfig.instance.chineseConverterType;
-            return RadioGroup<int>(
-              groupValue: currentValue,
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() {
-                    currentValue = value;
-                  });
-                  Navigator.pop(context, value);
-                }
-              },
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: modes.asMap().entries.map((entry) {
-                  final index = entry.key;
-                  final mode = entry.value;
-                  return ListTile(
-                    title: Text(mode),
-                    leading: Radio<int>(value: index),
-                  );
-                }).toList(),
-              ),
+          builder: (context, setDialogState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: modes.asMap().entries.map((entry) {
+                final index = entry.key;
+                final mode = entry.value;
+                return ListTile(
+                  leading: Icon(
+                    currentValue == index
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    color: currentValue == index
+                        ? Theme.of(context).colorScheme.primary
+                        : null,
+                  ),
+                  title: Text(mode),
+                  onTap: () {
+                    setDialogState(() {
+                      currentValue = index;
+                    });
+                    AppConfig.instance.chineseConverterType = index;
+                    setState(() {
+                      _isEdit = true;
+                    });
+                    Navigator.pop(context);
+                  },
+                );
+              }).toList(),
             );
           },
         ),
       ),
     );
-
-    if (result != null && result != AppConfig.instance.chineseConverterType) {
-      AppConfig.instance.chineseConverterType = result;
-      setState(() {
-        _isEdit = true;
-      });
-    }
   }
 
   /// 编辑替换规则（对应原项目 Line 98）

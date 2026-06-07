@@ -137,31 +137,58 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
   }
 
   /// 滚动到当前位置（对应原项目 Line 70-75）
+  ///
+  /// 使用 TextPainter 根据字符偏移量（durChapterPos）计算精确的滚动位置
   void _scrollToCurrentPosition() {
     if (!_scrollController.hasClients) return;
+    if (!mounted) return;
 
     final readState = ref.read(readBookProvider);
-    final durPageIndex = readState.durPageIndex;
-    final totalPages = readState.totalPages;
+    final durChapterPos = readState.durChapterPos;
+    final content = _contentController.text;
 
-    // 如果总页数为 0 或当前页为 0，不滚动
-    if (totalPages <= 0 || durPageIndex <= 0) return;
+    // 如果字符位置为 0 或内容为空，不滚动
+    if (durChapterPos <= 0 || content.isEmpty) return;
 
-    // 估算滚动位置：假设每页高度约为屏幕高度的 80%
-    // 这是一个近似值，实际效果取决于字体大小和行距
-    final screenHeight = MediaQuery.of(context).size.height;
-    const pageHeightRatio = 0.8; // 每页约占屏幕高度的 80%
-    final estimatedScrollOffset = durPageIndex * screenHeight * pageHeightRatio;
+    // 限制字符位置在内容范围内
+    final charIndex = durChapterPos.clamp(0, content.length);
 
-    // 执行滚动
+    // 使用 TextPainter 计算精确的滚动位置
+    final textBeforeCursor = content.substring(0, charIndex);
+
+    // 获取编辑区域的可用宽度
+    // 对话框宽度 90% - 外部 Padding 32 - OutlineInputBorder 水平内边距约 24 - 边框宽度约 2
+    final screenWidth = MediaQuery.of(context).size.width;
+    final availableWidth = screenWidth * 0.9 - 32 - 24 - 2;
+
+    // 使用主题的文本样式（与 TextField 默认样式一致）
+    final textStyle = DefaultTextStyle.of(context).style;
+
+    final textPainter = TextPainter(
+      text: TextSpan(text: textBeforeCursor, style: textStyle),
+      maxLines: null,
+      textDirection: TextDirection.ltr,
+    );
+
+    textPainter.layout(maxWidth: availableWidth);
+
+    // TextPainter 计算的高度即为文本的精确高度
+    // 加上 InputDecoration 的顶部内边距（OutlineInputBorder 约 20px）和顶部边框（约 1px）
+    const textFieldTopPadding = 21.0;
+    final scrollOffset = textPainter.height + textFieldTopPadding;
+
+    // 确保不超过最大滚动范围
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    final targetOffset = scrollOffset.clamp(0.0, maxScroll);
+
     _scrollController.animateTo(
-      estimatedScrollOffset,
+      targetOffset,
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOut,
     );
 
     debugPrint(
-      'ContentEditDialog - 滚动到第 $durPageIndex 页，估算偏移: $estimatedScrollOffset',
+      'ContentEditDialog - 滚动到字符位置 $charIndex，精确偏移: $targetOffset',
     );
   }
 

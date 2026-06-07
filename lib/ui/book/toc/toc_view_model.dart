@@ -5,8 +5,10 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/data/entities/bookmark.dart';
 import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legado_flutter/constants/event_bus.dart' as event_bus;
 import 'package:legado_flutter/models/local_book/local_book.dart';
 import 'package:legado_flutter/models/web_book/web_book.dart';
+import 'package:legado_flutter/utils/event_bus_extensions.dart';
 import 'package:file_selector/file_selector.dart';
 import 'dart:io';
 import 'dart:convert';
@@ -136,9 +138,9 @@ class TocNotifier extends StateNotifier<TocState> {
       // 插入新的章节数据（对应原项目 Line 43 / BookInfoViewModel Line 251）
       await _chapterDao.insertChapter(chaptersList: newChapterList);
 
-      // 通知 ReadBook 章节列表已更新（对应原项目 Line 45 / BookInfoViewModel Line 252）
-      // 注意：这里不直接调用 ReadBookNotifier，因为目录页和阅读器是独立的
-      // 阅读器会在下次打开时自动加载最新的章节列表
+      // 通知 ReadBook 章节列表已更新（对应原项目 ReadBook.onChapterListUpdated(book) Line 45）
+      // 通过 EventBus 发送通知，阅读页监听此事件后刷新章节列表
+      eventBus.emit(event_bus.EventBus.upBookShelf, book.bookUrl);
 
       // 如果之前是倒序，保持倒序状态
       if (_isReversed) {
@@ -159,7 +161,27 @@ class TocNotifier extends StateNotifier<TocState> {
   void reverseToc() {
     _isReversed = !_isReversed;
     final reversedList = state.chapterList.reversed.toList();
-    state = state.copyWith(chapterList: reversedList);
+    // 倒序后重新计算当前章节索引（对应原项目 reverseToc 后 setResult 传递 durChapterIndex）
+    int? newCurrentIndex = state.currentChapterIndex;
+    if (newCurrentIndex != null && reversedList.isNotEmpty) {
+      // 在反转后的列表中找到当前章节
+      final originalIndex = newCurrentIndex;
+      if (originalIndex < state.chapterList.length) {
+        final currentChapter = state.chapterList[originalIndex];
+        // 在反转列表中查找该章节的新索引
+        for (int i = 0; i < reversedList.length; i++) {
+          if (reversedList[i].bookUrl == currentChapter.bookUrl &&
+              reversedList[i].title == currentChapter.title) {
+            newCurrentIndex = i;
+            break;
+          }
+        }
+      }
+    }
+    state = state.copyWith(
+      chapterList: reversedList,
+      currentChapterIndex: newCurrentIndex,
+    );
   }
 
   /// 更新书籍和目录规则（对应原项目 TocActivity.upBookAndToc Line 180-192）

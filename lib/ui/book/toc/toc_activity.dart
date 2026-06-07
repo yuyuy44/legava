@@ -276,6 +276,19 @@ class _TocScreenState extends ConsumerState<TocScreen>
       // 倒序（对应原项目 Line 141-147）
       case 'reverse':
         notifier.reverseToc();
+        // 对应原项目 reverseToc 后 setResult(RESULT_OK, ...) 回传当前章节索引
+        // 倒序后需要回传结果，让阅读页更新章节位置
+        final tocState = ref.read(tocViewModelProvider);
+        if (tocState.currentChapterIndex != null && mounted) {
+          Navigator.pop(
+            context,
+            TocActivityResult(
+              index: tocState.currentChapterIndex!,
+              chapterPos: 0,
+              chapterChanged: true,
+            ),
+          );
+        }
         break;
 
       // 使用替换规则（对应原项目 Line 149-153，checkable 切换）

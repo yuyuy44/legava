@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/helpers/http/cookie_store.dart';
+import 'package:legado_flutter/helpers/rule_complete.dart';
 import 'package:legado_flutter/helpers/source/rss_source_extensions.dart';
 import 'package:legado_flutter/helpers/source/source_help.dart';
 import 'package:legado_flutter/models/shared_js_scope.dart';
@@ -163,6 +164,18 @@ class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
   /// 切换自动补全（对应原项目 Line 148）
   void toggleAutoComplete() {
     state = state.copyWith(autoComplete: !state.autoComplete);
+  }
+
+  /// 规则自动补全（对应原项目 RssSourceEditViewModel.ruleComplete Line 112-117）
+  ///
+  /// [rule] 需要补全的规则
+  /// [preRule] 预处理规则或列表规则
+  /// [type] 补全结果的类型：1-文字(默认), 2-链接, 3-图片
+  String? ruleComplete(String? rule, [String? preRule, int type = 1]) {
+    if (state.autoComplete) {
+      return RuleComplete.autoComplete(rule, preRule: preRule, type: type);
+    }
+    return rule;
   }
 
   /// 比较两个源是否相等
