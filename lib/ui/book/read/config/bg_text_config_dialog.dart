@@ -7,6 +7,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
+import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/helpers/default_data.dart';
@@ -172,9 +173,10 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
   }
 
   /// 通知配置变更并保存
-  void _notifyConfigChanged() {
+  void _notifyConfigChanged([List<int>? upCodes]) {
     ReadBookConfig.saveConfigList();
     ReadBookConfig.upBg();
+    postEvent(EventBus.upConfig, upCodes ?? [1, 2]);
     setState(() {});
   }
 
@@ -361,7 +363,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       value: _getCurDarkStatusIcon(),
       onChanged: (value) {
         _setCurDarkStatusIcon(value);
-        _notifyConfigChanged();
+        _notifyConfigChanged([0, 1, 2]);
       },
       dense: true,
       contentPadding: EdgeInsets.zero,
@@ -379,7 +381,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       value: _config.underline,
       onChanged: (value) {
         _config.underline = value;
-        _notifyConfigChanged();
+        _notifyConfigChanged([6, 9, 11]);
       },
       dense: true,
       contentPadding: EdgeInsets.zero,
@@ -518,7 +520,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
           divisions: 100,
           onChanged: (value) {
             _config.bgAlpha = value.toInt();
-            _notifyConfigChanged();
+            _notifyConfigChanged([1, 2]);
           },
         ),
       ],
@@ -624,7 +626,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     final newName = _nameController.text.trim();
     if (newName.isNotEmpty) {
       _config.name = newName;
-      _notifyConfigChanged();
+      _notifyConfigChanged([1, 2]);
     }
     setState(() => _isEditingName = false);
   }
@@ -654,7 +656,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       _config.bgAlpha = preset.bgAlpha;
       _config.underline = preset.underline;
       _config.name = name;
-      _notifyConfigChanged();
+      _notifyConfigChanged([0, 1, 2, 5]);
     } else {
       // 超出预设范围，使用默认值
       final name = _config.name;
@@ -674,21 +676,21 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       _config.bgAlpha = newConfig.bgAlpha;
       _config.underline = newConfig.underline;
       _config.name = name;
-      _notifyConfigChanged();
+      _notifyConfigChanged([0, 1, 2, 5]);
     }
   }
 
   /// 设置文字颜色
   void _setTextColor(Color color) {
     _setCurTextColor(_colorToHex(color));
-    _notifyConfigChanged();
+    _notifyConfigChanged([1, 2, 5]);
   }
 
   /// 设置背景颜色
   void _setBgColor(Color color) {
     _setCurBgStr(_colorToHex(color));
     _setCurBgType(0);
-    _notifyConfigChanged();
+    _notifyConfigChanged([1, 2, 5]);
   }
 
   /// 选择自定义图片作为背景（对应原项目 recyclerView 第一项点击 + setBgFromUri）
@@ -727,7 +729,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       // 设置当前背景为图片类型（对应原项目 ReadBookConfig.durConfig.setCurBg(2, fileName)）
       _setCurBgType(2);
       _setCurBgStr(bgPath);
-      _notifyConfigChanged();
+      _notifyConfigChanged([1, 2, 5]);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -851,6 +853,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
       ReadBookConfig.styleSelect = ReadBookConfig.configList.length - 1;
       ReadBookConfig.saveConfigList();
       ReadBookConfig.upBg();
+      postEvent(EventBus.upConfig, [1, 2, 5]);
       if (!mounted) return;
       setState(() {
         _loadConfig();
@@ -1062,6 +1065,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
               }
               ReadBookConfig.saveConfigList();
               ReadBookConfig.upBg();
+              postEvent(EventBus.upConfig, [1, 2, 5]);
               if (mounted) {
                 Navigator.pop(context); // 关闭 BgTextConfigDialog
               }

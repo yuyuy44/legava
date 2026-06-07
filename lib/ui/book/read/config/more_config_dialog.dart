@@ -10,8 +10,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
 import 'package:legado_flutter/utils/color_utils.dart';
 
 import 'padding_config_dialog.dart';
@@ -137,6 +139,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.keepLight = value;
+                          postEvent(EventBus.upConfig, [0, 2]);
                           setState(() {});
                         },
                       ),
@@ -147,6 +150,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.hideStatusBar = value;
+                          postEvent(EventBus.upConfig, [0, 2]);
                           setState(() {});
                         },
                       ),
@@ -157,6 +161,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.hideNavigationBar = value;
+                          postEvent(EventBus.upConfig, [0, 2]);
                           setState(() {});
                         },
                       ),
@@ -177,6 +182,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.paddingDisplayCutouts = value;
+                          postEvent(EventBus.upConfig, [2]);
                           setState(() {});
                         },
                       ),
@@ -192,6 +198,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.doublePageHorizontal = value;
+                          ChapterProvider.upStyle();
+                          postEvent(EventBus.upConfig, [2, 5]);
                           setState(() {});
                         },
                       ),
@@ -307,6 +315,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.textSelectAble = value;
+                          postEvent(EventBus.upConfig, [7]);
                           setState(() {});
                         },
                       ),
@@ -358,6 +367,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.progressBarBehavior = value;
+                          postEvent(EventBus.upSeekBar, true);
                           setState(() {});
                         },
                       ),
@@ -378,6 +388,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.readBarStyleFollowPage = value;
+                          postEvent(EventBus.updateReadActionBar, true);
                           setState(() {});
                         },
                       ),
@@ -388,6 +399,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.optimizeRender = value;
+                          ChapterProvider.upStyle();
+                          postEvent(EventBus.upConfig, [2, 5]);
                           setState(() {});
                         },
                       ),

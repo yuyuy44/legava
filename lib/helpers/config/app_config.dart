@@ -247,6 +247,16 @@ class AppConfig {
   int get clickActionBR => prefs.getInt(PreferKey.clickActionBR) ?? 1;
   set clickActionBR(int value) => prefs.setInt(PreferKey.clickActionBR, value);
 
+  /// 检测点击区域配置（对应原项目 AppConfig.detectClickArea）
+  /// 如果所有区域都没有配置菜单（值为0），则自动恢复中间区域为菜单
+  void detectClickArea() {
+    if (clickActionTL * clickActionTC * clickActionTR
+        * clickActionML * clickActionMC * clickActionMR
+        * clickActionBL * clickActionBC * clickActionBR != 0) {
+      clickActionMC = 0;
+    }
+  }
+
   // ==================== 物理按键配置 ====================
 
   /// 音量键翻页（对应原项目 PreferKey.volumeKeyPage）
@@ -979,6 +989,16 @@ class AppConfig {
   /// 导出类型（对应原项目 AppConfig.exportType）
   int get exportType => prefs.getInt('exportType') ?? 0;
   set exportType(int value) => prefs.setInt('exportType', value);
+
+  /// 导出书籍路径（对应原项目 ACache exportBookPath）
+  String? get exportBookPath => prefs.getString(PreferKey.exportBookPath);
+  set exportBookPath(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.exportBookPath);
+    } else {
+      prefs.setString(PreferKey.exportBookPath, value);
+    }
+  }
 
   // ==================== 书籍存储相关 ====================
 

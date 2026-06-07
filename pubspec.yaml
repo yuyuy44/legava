@@ -209,6 +209,8 @@ flutter:
     - assets/defaultData/rssSources.json
     - assets/defaultData/themeConfig.json
     - assets/defaultData/txtTocRule.json
+    # 隐私协议
+    - assets/privacyPolicy.md
     # Web UI 静态资源（AssetsWeb 服务）
     - assets/web/
     # 国际化多语言文件（flutter_localization JSON Asset）

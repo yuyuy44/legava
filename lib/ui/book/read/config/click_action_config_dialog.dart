@@ -56,6 +56,12 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
   }
 
   @override
+  void dispose() {
+    AppConfig.instance.detectClickArea();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isLight = Theme.of(context).brightness == Brightness.light;
     final bgColor =

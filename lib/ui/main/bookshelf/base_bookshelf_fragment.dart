@@ -39,6 +39,7 @@ import 'package:legado_flutter/ui/file/file_picker_dialog.dart'; // FilePickerDi
 import 'package:legado_flutter/ui/file/handle_file_contract.dart'; // HandleFileContract
 import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart'; // bookshelfProvider
 import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart'; // showWaitDialog, hideWaitDialog
+import 'package:legado_flutter/ui/main/bookshelf/style2/bookshelf_fragment2.dart'; // BookshelfFragment2
 import 'package:legado_flutter/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
 
 import 'style1/books/base_books_adapter.dart'; // BookItem
@@ -886,9 +887,21 @@ class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
       ),
       body: Stack(
         children: [
-          // 书架列表/网格视图
+          // 根据 bookGroupStyle 选择书架样式（对应原项目 getFragmentId）
+          // bookGroupStyle == 1 使用 style2，否则使用 style1
           Consumer(
             builder: (context, ref, child) {
+              // bookGroupStyle: 0=style1(分组+书籍), 1=style2(单列表)
+              final bookGroupStyle = AppConfig.instance.bookGroupStyle;
+
+              if (bookGroupStyle == 1) {
+                // 使用 style2（对应原项目 BookshelfFragment2）
+                return BookshelfFragment2(
+                  callback: _DefaultBookshelfCallback(ref, context),
+                );
+              }
+
+              // 使用 style1（对应原项目 BookshelfFragment1）
               final state = ref.watch(bookshelfProvider);
               books = state.books.map((book) {
                 return BookItem(
@@ -1036,7 +1049,7 @@ class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
   }
 }
 
-/// 书架页面回调实现
+/// 书架页面回调实现（style1 使用）
 class _BookshelfPageCallback implements BaseBooksAdapterCallback, BooksFragmentCallback {
   final WidgetRef ref;
   final BuildContext context;
@@ -1078,5 +1091,66 @@ class _BookshelfPageCallback implements BaseBooksAdapterCallback, BooksFragmentC
   Future<void> onRefresh() async {
     // 下拉刷新：重新加载书籍列表（对应原项目 SwipeRefreshLayout.onRefresh）
     await ref.read(bookshelfProvider.notifier).loadBooks();
+  }
+}
+
+/// 默认书架回调实现（style2 使用，对应 BaseBookshelfFragmentCallback）
+class _DefaultBookshelfCallback implements BaseBookshelfFragmentCallback {
+  final WidgetRef ref;
+  final BuildContext context;
+
+  _DefaultBookshelfCallback(this.ref, this.context);
+
+  @override
+  void clickBook(BookItem book) async {
+    final fullBook = await appDb.bookDao.getBook(book.bookUrl);
+    if (fullBook == null) {
+      ref.read(bookshelfProvider.notifier).loadBooks();
+      return;
+    }
+    if (!context.mounted) return;
+    await openReadBook(context, book: fullBook);
+  }
+
+  @override
+  void longClickBook(BookItem book) async {
+    final fullBook = await appDb.bookDao.getBook(book.bookUrl);
+    if (fullBook == null) return;
+    if (!context.mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BookInfoActivity(
+          bookUrl: fullBook.bookUrl,
+          name: fullBook.name,
+          author: fullBook.author,
+        ),
+      ),
+    );
+  }
+
+  @override
+  void search() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SearchScreen()),
+    );
+  }
+
+  @override
+  void editGroup() {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('分组管理'),
+        content: const GroupManageDialog(),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
   }
 }

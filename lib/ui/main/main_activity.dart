@@ -6,12 +6,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/app_webdav.dart';
+import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/local_config.dart';
+import 'package:legado_flutter/helpers/storage/backup.dart';
 import 'package:legado_flutter/services/http_read_aloud_service.dart';
 import 'package:legado_flutter/services/base_read_aloud_service.dart' show ReadAloudStatus;
 import 'package:legado_flutter/services/tts_read_aloud_service.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
+import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'main_view_model.dart';
 import 'bookshelf/base_bookshelf_fragment.dart';
 import 'explore/explore_page.dart';
@@ -89,6 +92,10 @@ class _MainActivityState extends ConsumerState<MainActivity>
       unsubscribe();
     }
     _eventUnsubscribes.clear();
+    // 对应原项目 onDestroy: 清除无效缓存
+    BookHelp.clearInvalidCache();
+    // 对应原项目 onDestroy: 自动备份（非 DEBUG 模式）
+    Backup.autoBackup();
     super.dispose();
   }
 
@@ -114,6 +121,10 @@ class _MainActivityState extends ConsumerState<MainActivity>
   }
 
   /// 获取当前可见 Tab 对应的页面列表
+  ///
+  /// 书架页面根据 AppConfig.bookGroupStyle 选择样式（对应原项目 getFragmentId）
+  /// bookGroupStyle == 1 使用 style2，否则使用 style1
+  /// BookshelfPageWidget 内部已根据 bookGroupStyle 处理样式切换
   List<Widget> get _visiblePages {
     final pages = <Widget>[const BookshelfPageWidget()];
     if (AppConfig.instance.showDiscovery) {
@@ -193,6 +204,9 @@ class _MainActivityState extends ConsumerState<MainActivity>
     if (_hasPostCreated) return;
     _hasPostCreated = true;
 
+    // 隐私协议（对应原项目 privacyPolicy）
+    if (!await _privacyPolicy()) return;
+
     // 崩溃日志提示（对应原项目 notifyAppCrash）
     _notifyAppCrash();
 
@@ -205,6 +219,67 @@ class _MainActivityState extends ConsumerState<MainActivity>
         if (!mounted) return;
         ref.read(mainViewModelProvider.notifier).upAllBookToc();
       });
+    }
+  }
+
+  /// 隐私协议对话框（对应原项目 privacyPolicy Line 200-216）
+  ///
+  /// 首次启动时弹出隐私协议，用户必须同意才能继续
+  Future<bool> _privacyPolicy() async {
+    if (LocalConfig.privacyPolicyOk) return true;
+
+    // 加载隐私协议内容
+    String privacyPolicyText;
+    try {
+      privacyPolicyText = await rootBundle.loadString(
+        'assets/privacyPolicy.md',
+      );
+    } catch (e) {
+      // 如果加载失败，使用默认文本
+      privacyPolicyText = '本应用没有服务端,不收集任何用户信息。\n'
+          '本应用网络同步和备份采用webDav协议,由用户自己提供同步服务。\n'
+          '存储权限用来打开本地文件和本地备份恢复。\n'
+          '本应用为开源软件,内置js引擎,因书源调用js发生的任何问题由用户自行承担。';
+    }
+
+    if (!mounted) return false;
+
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: const Text('隐私政策'),
+          content: SizedBox(
+            width: MediaQuery.of(context).size.width * 0.8,
+            child: TextDialog(
+              title: '隐私政策',
+              content: privacyPolicyText,
+              mode: TextDialogMode.md,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('拒绝'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('同意'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (result == true) {
+      LocalConfig.privacyPolicyOk = true;
+      return true;
+    } else {
+      // 拒绝隐私协议，退出应用（对应原项目 finish()）
+      SystemNavigator.pop();
+      return false;
     }
   }
 

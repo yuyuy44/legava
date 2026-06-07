@@ -6,10 +6,10 @@ import 'package:legado_flutter/helpers/rule_big_data_help.dart';
 void main() {
   // 初始化 Flutter binding（用于 path_provider 等平台插件）
   TestWidgetsFlutterBinding.ensureInitialized();
-  
+
   // 启用内存存储模式（避免文件系统依赖）
   RuleBigDataHelp.enableMemoryStorage();
-  
+
   group('AnalyzeRule Tests', () {
     late AnalyzeRule analyzer;
 
@@ -39,7 +39,7 @@ void main() {
     test('setContent sets HTML content', () {
       final html = '<div class="title">标题</div>';
       analyzer.setContent(html);
-      
+
       // 通过 getString 验证内容已设置
       final result = analyzer.getString('@css:.title');
       expect(result, equals('标题'));
@@ -48,22 +48,19 @@ void main() {
     test('setContent sets JSON content', () {
       final json = '{"title": "标题", "author": "作者"}';
       analyzer.setContent(json);
-      
+
       final result = analyzer.getString('@json:\$.title');
       expect(result, equals('标题'));
     });
 
     test('setContent throws exception when content is null', () {
-      expect(
-        () => analyzer.setContent(null),
-        throwsException,
-      );
+      expect(() => analyzer.setContent(null), throwsException);
     });
 
     test('setContent with baseUrl', () {
       final html = '<a href="/page/1">链接</a>';
       analyzer.setContent(html, baseUrl: 'https://example.com');
-      
+
       // CSS 选择器获取的是元素文本内容
       final result = analyzer.getString('@css:a');
       expect(result, equals('链接'));
@@ -74,7 +71,7 @@ void main() {
     test('getString with CSS selector', () {
       final html = '<div class="title">测试标题</div>';
       analyzer.setContent(html);
-      
+
       final result = analyzer.getString('@css:.title');
       expect(result, equals('测试标题'));
     });
@@ -82,7 +79,7 @@ void main() {
     test('getString with XPath', () {
       final html = '<div><span class="author">作者名</span></div>';
       analyzer.setContent(html);
-      
+
       final result = analyzer.getString('@xpath://span[@class="author"]');
       expect(result, equals('作者名'));
     });
@@ -90,7 +87,7 @@ void main() {
     test('getString with JSONPath', () {
       final json = '{"book": {"name": "书名"}}';
       analyzer.setContent(json);
-      
+
       final result = analyzer.getString('@json:\$.book.name');
       expect(result, equals('书名'));
     });
@@ -98,7 +95,7 @@ void main() {
     test('getString with Regex', () {
       final text = '第123章 标题';
       analyzer.setContent(text);
-      
+
       // 正则返回所有匹配组，用换行分隔
       final result = analyzer.getString('@regex:第(\\d+)章');
       expect(result, contains('123'));
@@ -106,23 +103,26 @@ void main() {
 
     test('getString returns empty string for null rule', () {
       analyzer.setContent('<div>内容</div>');
-      
+
       final result = analyzer.getString(null);
       expect(result, equals(''));
     });
 
     test('getString returns empty string for empty rule', () {
       analyzer.setContent('<div>内容</div>');
-      
+
       final result = analyzer.getString('');
       expect(result, equals(''));
     });
 
     test('getString with custom content parameter', () {
       analyzer.setContent('<div>原始内容</div>');
-      
+
       final customContent = '<div class="custom">自定义内容</div>';
-      final result = analyzer.getString('@css:.custom', mContent: customContent);
+      final result = analyzer.getString(
+        '@css:.custom',
+        mContent: customContent,
+      );
       expect(result, equals('自定义内容'));
     });
 
@@ -137,7 +137,7 @@ void main() {
         </ul>
       ''';
       analyzer.setContent(html);
-      
+
       final result = analyzer.getStringList('@css:li.item');
       expect(result, isNotNull);
       expect(result!.length, equals(3));
@@ -149,7 +149,7 @@ void main() {
     test('getStringList with JSON array', () {
       final json = '{"items": ["项1", "项2", "项3"]}';
       analyzer.setContent(json);
-      
+
       final result = analyzer.getStringList('@json:\$.items[*]');
       expect(result, isNotNull);
       expect(result!.length, equals(3));
@@ -157,7 +157,7 @@ void main() {
 
     test('getStringList returns null for null rule', () {
       analyzer.setContent('<div>内容</div>');
-      
+
       final result = analyzer.getStringList(null);
       expect(result, isNull);
     });
@@ -167,14 +167,14 @@ void main() {
     test('getElement returns element object', () {
       final html = '<div id="container"><p>段落</p></div>';
       analyzer.setContent(html);
-      
+
       final result = analyzer.getElement('@css:#container');
       expect(result, isNotNull);
     });
 
     test('getElement returns null for empty rule', () {
       analyzer.setContent('<div>内容</div>');
-      
+
       final result = analyzer.getElement('');
       expect(result, isNull);
     });
@@ -189,7 +189,7 @@ void main() {
         </ul>
       ''';
       analyzer.setContent(html);
-      
+
       final result = analyzer.getElements('@css:li');
       expect(result, isA<List>());
       expect(result.length, equals(2));
@@ -198,7 +198,7 @@ void main() {
     test('getElements returns empty list for no matches', () {
       final html = '<div>内容</div>';
       analyzer.setContent(html);
-      
+
       final result = analyzer.getElements('@css:.not-exist');
       expect(result, isA<List>());
       expect(result.length, equals(0));
@@ -241,25 +241,25 @@ void main() {
     test('put and get variables', () async {
       final book = Book(bookUrl: 'test://book/1');
       final analyzer = AnalyzeRule(ruleData: book);
-      
+
       analyzer.put('testKey', 'testValue');
-      final result = await analyzer.get('testKey');
-      
+      final result = analyzer.get('testKey');
+
       expect(result, equals('testValue'));
     });
 
     test('get returns empty string for non-existent key', () async {
       final analyzer = AnalyzeRule(ruleData: null);
-      
-      final result = await analyzer.get('nonExistentKey');
+
+      final result = analyzer.get('nonExistentKey');
       expect(result, equals(''));
     });
 
     test('get special key bookName from Book', () async {
       final book = Book(bookUrl: 'test://book/1', name: '测试书籍');
       final analyzer = AnalyzeRule(ruleData: book);
-      
-      final result = await analyzer.get('bookName');
+
+      final result = analyzer.get('bookName');
       expect(result, equals('测试书籍'));
     });
 
@@ -268,7 +268,7 @@ void main() {
     test('getString with isUrl converts relative URL to absolute', () {
       final html = '<a href="/page/1">链接</a>';
       analyzer.setContent(html, baseUrl: 'https://example.com');
-      
+
       // getString 返回的是文本内容，isUrl 会将文本转换为绝对 URL
       // 但这里的文本是"链接"，不是 URL，所以会被转换
       final result = analyzer.getString('@css:a', isUrl: true);
@@ -279,7 +279,7 @@ void main() {
     test('getString with isUrl handles protocol-relative URL', () {
       final html = '<a href="//cdn.example.com/file.js">脚本</a>';
       analyzer.setContent(html);
-      
+
       // 获取的是文本内容，不是 href 属性
       final result = analyzer.getString('@css:a', isUrl: true);
       expect(result, equals('脚本'));
@@ -288,7 +288,7 @@ void main() {
     test('getString with isUrl keeps absolute URL unchanged', () {
       final html = '<a href="https://other.com/page">外部链接</a>';
       analyzer.setContent(html);
-      
+
       // 获取的是文本内容
       final result = analyzer.getString('@css:a', isUrl: true);
       expect(result, equals('外部链接'));
@@ -303,7 +303,7 @@ void main() {
         </div>
       ''';
       analyzer.setContent(html);
-      
+
       // && 操作符会依次执行规则，将结果连接起来
       // 这里两个规则都会匹配到内容，然后用换行符连接
       final result = analyzer.getString('@css:.wrapper&&.title');
@@ -315,7 +315,7 @@ void main() {
     test('getString with replace regex', () {
       final html = '<div class="price">价格：￥99.00</div>';
       analyzer.setContent(html);
-      
+
       // 提取后替换掉"价格：￥"
       final result = analyzer.getString('@css:.price##价格：￥');
       expect(result, equals('99.00'));
@@ -328,10 +328,10 @@ void main() {
       analyzer.setContent('<div class="test">测试</div>');
       analyzer.getString('@css:.test');
       analyzer.splitSourceRule('@css:.a&&@css:.b');
-      
+
       // 清除缓存
       analyzer.clearCache();
-      
+
       // 再次执行应该仍然正常工作
       final result = analyzer.getString('@css:.test');
       expect(result, equals('测试'));

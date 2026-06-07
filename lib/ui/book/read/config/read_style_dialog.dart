@@ -666,6 +666,9 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
         _pageAnim = config.curPageAnim();
       });
       _notifyConfigChanged([1, 2, 5]);
+      if (AppConfig.instance.readBarStyleFollowPage) {
+        postEvent(EventBus.updateReadActionBar, true);
+      }
     }
   }
 

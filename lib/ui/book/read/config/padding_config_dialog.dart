@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 
 /// 边距配置对话框 - 对应原 Android 项目的 PaddingConfigDialog.kt
@@ -64,6 +65,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
   void dispose() {
     // 对应原项目 onDismiss 中 ReadBookConfig.save()
     ReadBookConfig.saveConfigList();
+    postEvent(EventBus.upConfig, [2, 5]);
     super.dispose();
   }
 
@@ -133,6 +135,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
                   onChanged: (value) {
                     setState(() => _showHeaderLine = value ?? false);
                     ReadBookConfig.durConfig.showHeaderLine = _showHeaderLine;
+                    postEvent(EventBus.upConfig, [2]);
                   },
                 ),
               ),
@@ -147,6 +150,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             onChanged: (value) {
               setState(() => _headerPaddingTop = value.toInt());
               ReadBookConfig.durConfig.headerPaddingTop = _headerPaddingTop;
+              postEvent(EventBus.upConfig, [2]);
             },
           ),
           // 下边距（对应原项目 dsb_header_padding_bottom, max=100）
@@ -158,6 +162,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             onChanged: (value) {
               setState(() => _headerPaddingBottom = value.toInt());
               ReadBookConfig.durConfig.headerPaddingBottom = _headerPaddingBottom;
+              postEvent(EventBus.upConfig, [2]);
             },
           ),
           // 左边距（对应原项目 dsb_header_padding_left, max=100）
@@ -169,6 +174,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             onChanged: (value) {
               setState(() => _headerPaddingLeft = value.toInt());
               ReadBookConfig.durConfig.headerPaddingLeft = _headerPaddingLeft;
+              postEvent(EventBus.upConfig, [2]);
             },
           ),
           // 右边距（对应原项目 dsb_header_padding_right, max=100）
@@ -180,6 +186,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             onChanged: (value) {
               setState(() => _headerPaddingRight = value.toInt());
               ReadBookConfig.durConfig.headerPaddingRight = _headerPaddingRight;
+              postEvent(EventBus.upConfig, [2]);
             },
           ),
         ],
@@ -215,6 +222,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             onChanged: (value) {
               setState(() => _paddingTop = value.toInt());
               ReadBookConfig.durConfig.paddingTop = _paddingTop;
+              postEvent(EventBus.upConfig, [10, 5]);
             },
           ),
           // 下边距（对应原项目 dsb_padding_bottom, max=100）
@@ -226,6 +234,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             onChanged: (value) {
               setState(() => _paddingBottom = value.toInt());
               ReadBookConfig.durConfig.paddingBottom = _paddingBottom;
+              postEvent(EventBus.upConfig, [10, 5]);
             },
           ),
           // 左边距（对应原项目 dsb_padding_left, max=100）
@@ -237,6 +246,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             onChanged: (value) {
               setState(() => _paddingLeft = value.toInt());
               ReadBookConfig.durConfig.paddingLeft = _paddingLeft;
+              postEvent(EventBus.upConfig, [10, 5]);
             },
           ),
           // 右边距（对应原项目 dsb_padding_right, max=100）
@@ -248,6 +258,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             onChanged: (value) {
               setState(() => _paddingRight = value.toInt());
               ReadBookConfig.durConfig.paddingRight = _paddingRight;
+              postEvent(EventBus.upConfig, [10, 5]);
             },
           ),
         ],
@@ -288,6 +299,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
                   onChanged: (value) {
                     setState(() => _showFooterLine = value ?? false);
                     ReadBookConfig.durConfig.showFooterLine = _showFooterLine;
+                    postEvent(EventBus.upConfig, [2]);
                   },
                 ),
               ),
@@ -302,6 +314,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             onChanged: (value) {
               setState(() => _footerPaddingTop = value.toInt());
               ReadBookConfig.durConfig.footerPaddingTop = _footerPaddingTop;
+              postEvent(EventBus.upConfig, [2]);
             },
           ),
           // 下边距（对应原项目 dsb_footer_padding_bottom, max=100）
@@ -313,6 +326,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             onChanged: (value) {
               setState(() => _footerPaddingBottom = value.toInt());
               ReadBookConfig.durConfig.footerPaddingBottom = _footerPaddingBottom;
+              postEvent(EventBus.upConfig, [2]);
             },
           ),
           // 左边距（对应原项目 dsb_footer_padding_left, max=100）
@@ -324,6 +338,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             onChanged: (value) {
               setState(() => _footerPaddingLeft = value.toInt());
               ReadBookConfig.durConfig.footerPaddingLeft = _footerPaddingLeft;
+              postEvent(EventBus.upConfig, [2]);
             },
           ),
           // 右边距（对应原项目 dsb_footer_padding_right, max=100）
@@ -335,6 +350,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
             onChanged: (value) {
               setState(() => _footerPaddingRight = value.toInt());
               ReadBookConfig.durConfig.footerPaddingRight = _footerPaddingRight;
+              postEvent(EventBus.upConfig, [2]);
             },
           ),
         ],

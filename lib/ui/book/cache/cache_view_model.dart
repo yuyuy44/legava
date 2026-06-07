@@ -1,8 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/services/export_book_service.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
+import 'package:legado_flutter/models/cache_book.dart';
 
 /// 缓存管理状态
 class CacheState {
@@ -11,6 +14,7 @@ class CacheState {
   final bool isLoading;
   final String? error;
   final int selectedGroupId; // 当前选中的分组 ID
+  final bool isDownloading; // 是否正在缓存下载
 
   const CacheState({
     this.bookList = const [],
@@ -18,6 +22,7 @@ class CacheState {
     this.isLoading = false,
     this.error,
     this.selectedGroupId = -1,
+    this.isDownloading = false,
   });
 
   CacheState copyWith({
@@ -26,6 +31,7 @@ class CacheState {
     bool? isLoading,
     String? error,
     int? selectedGroupId,
+    bool? isDownloading,
   }) {
     return CacheState(
       bookList: bookList ?? this.bookList,
@@ -33,16 +39,18 @@ class CacheState {
       isLoading: isLoading ?? this.isLoading,
       error: error ?? this.error,
       selectedGroupId: selectedGroupId ?? this.selectedGroupId,
+      isDownloading: isDownloading ?? this.isDownloading,
     );
   }
 }
 
 /// 缓存管理 Notifier（对应原项目 CacheViewModel）
 class CacheViewModel extends StateNotifier<CacheState> {
+  final Ref _ref;
   final _bookDao = appDb.bookDao;
   final _chapterDao = appDb.bookChapterDao;
 
-  CacheViewModel() : super(const CacheState()) {
+  CacheViewModel(this._ref) : super(const CacheState()) {
     loadBooks();
   }
 
@@ -124,6 +132,73 @@ class CacheViewModel extends StateNotifier<CacheState> {
     loadBooks();
   }
 
+  /// 开始缓存下载（对应原项目 CacheBook.start）
+  ///
+  /// [cacheAll] 是否缓存全部章节（true: 从0到lastChapterIndex, false: 从durChapterIndex到lastChapterIndex）
+  Future<void> startCacheDownload({bool cacheAll = false}) async {
+    final cacheBookNotifier = _ref.read(cacheBookProvider.notifier);
+
+    // 确认对话框后执行（对应原项目 sureCacheBook）
+    for (final book in state.bookList) {
+      final start = cacheAll ? 0 : book.durChapterIndex;
+      final end = book.lastChapterIndex;
+
+      if (start >= end) continue;
+
+      // 创建缓存任务
+      final task = await cacheBookNotifier.getOrCreateByBookUrl(book.bookUrl);
+      if (task != null) {
+        // 添加下载范围
+        await cacheBookNotifier.addDownload(book.bookUrl, start, end);
+      }
+    }
+
+    // 启动缓存处理
+    state = state.copyWith(isDownloading: true);
+    await cacheBookNotifier.startProcessJob();
+    state = state.copyWith(isDownloading: false);
+  }
+
+  /// 停止缓存下载（对应原项目 CacheBook.stop）
+  void stopCacheDownload() {
+    final cacheBookNotifier = _ref.read(cacheBookProvider.notifier);
+    cacheBookNotifier.close();
+    state = state.copyWith(isDownloading: false);
+  }
+
+  /// 处理 SAVE_CONTENT 事件（对应原项目 observeLiveBus SAVE_CONTENT）
+  void onSaveContent(Book book, BookChapter chapter) {
+    final cacheChapters = Map<String, Set<String>>.from(state.cacheChapters);
+    final chapters = cacheChapters[book.bookUrl];
+    if (chapters != null) {
+      chapters.add(chapter.url);
+      cacheChapters[book.bookUrl] = chapters;
+      state = state.copyWith(cacheChapters: cacheChapters);
+    }
+  }
+
+  /// 处理 UP_DOWNLOAD 事件（对应原项目 observeLiveBus UP_DOWNLOAD）
+  void onUpDownload(String bookUrl) {
+    // 触发 UI 刷新，更新该书籍的缓存进度
+    // 通过重新加载缓存文件来更新进度
+    final book = state.bookList.where((b) => b.bookUrl == bookUrl).firstOrNull;
+    if (book != null) {
+      // 清除该书籍的缓存信息，强制重新加载
+      final cacheChapters = Map<String, Set<String>>.from(state.cacheChapters);
+      cacheChapters.remove(bookUrl);
+      state = state.copyWith(cacheChapters: cacheChapters);
+      loadCacheFiles([book]);
+    }
+  }
+
+  /// 处理 UP_DOWNLOAD_STATE 事件（对应原项目 observeLiveBus UP_DOWNLOAD_STATE）
+  void onUpDownloadState() {
+    // 检查 CacheBook 是否正在运行
+    final cacheBookState = _ref.read(cacheBookProvider);
+    final isRunning = cacheBookState.isAnyRunning;
+    state = state.copyWith(isDownloading: isRunning);
+  }
+
   /// 删除书籍缓存（对应原项目 deleteBookCache）
   Future<void> deleteBookCache(Book book) async {
     try {
@@ -161,7 +236,7 @@ class CacheViewModel extends StateNotifier<CacheState> {
     }
   }
 
-  /// 导出书籍（对应原项目 exportBook）
+  /// 导出书籍（对应原项目 exportBook / ExportBookService）
   Future<String?> exportBook(
     Book book,
     String exportPath,
@@ -184,6 +259,13 @@ class CacheViewModel extends StateNotifier<CacheState> {
     } catch (e) {
       print('Cache: 导出书籍失败 - ${book.name}');
       return null;
+    }
+  }
+
+  /// 导出全部书籍（对应原项目 exportAll）
+  Future<void> exportAll(String exportPath, String exportType) async {
+    for (final book in state.bookList) {
+      await exportBook(book, exportPath, exportType);
     }
   }
 
@@ -210,5 +292,5 @@ class CacheViewModel extends StateNotifier<CacheState> {
 /// Cache ViewModel Provider
 final cacheViewModelProvider =
     StateNotifierProvider<CacheViewModel, CacheState>(
-      (ref) => CacheViewModel(),
+      (ref) => CacheViewModel(ref),
     );

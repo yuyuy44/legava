@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/event_bus.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legado_flutter/data/entities/book_chapter.dart';
+import 'package:legado_flutter/models/cache_book.dart';
 import 'cache_view_model.dart';
 import '../group/group_select_dialog.dart';
 import '../../file/file_picker_dialog.dart';
@@ -17,6 +21,9 @@ class CacheActivity extends ConsumerStatefulWidget {
 }
 
 class _CacheActivityState extends ConsumerState<CacheActivity> {
+  /// EventBus 取消订阅函数列表
+  final List<void Function()> _eventUnsubscribes = [];
+
   @override
   void initState() {
     super.initState();
@@ -29,17 +36,109 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
             .setGroupFilter(widget.groupId!);
       });
     }
+
+    // 注册 EventBus 事件监听（对应原项目 observeLiveBus）
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _registerEventListeners();
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final unsubscribe in _eventUnsubscribes) {
+      unsubscribe();
+    }
+    _eventUnsubscribes.clear();
+    super.dispose();
+  }
+
+  /// 注册 EventBus 事件监听（对应原项目 observeLiveBus）
+  void _registerEventListeners() {
+    final notifier = ref.read(cacheViewModelProvider.notifier);
+
+    // 监听 UP_DOWNLOAD 事件（对应原项目 observeEvent(EventBus.UP_DOWNLOAD)）
+    _eventUnsubscribes.add(
+      observeEvent(EventBus.upDownload, (data) {
+        if (!mounted) return;
+        if (data is String) {
+          notifier.onUpDownload(data);
+        }
+      }),
+    );
+
+    // 监听 UP_DOWNLOAD_STATE 事件（对应原项目 observeEvent(EventBus.UP_DOWNLOAD_STATE)）
+    _eventUnsubscribes.add(
+      observeEvent(EventBus.upDownloadState, (_) {
+        if (!mounted) return;
+        notifier.onUpDownloadState();
+      }),
+    );
+
+    // 监听 SAVE_CONTENT 事件（对应原项目 observeEvent(EventBus.SAVE_CONTENT)）
+    _eventUnsubscribes.add(
+      observeEvent(EventBus.saveContent, (data) {
+        if (!mounted) return;
+        if (data is List && data.length == 2) {
+          final book = data[0];
+          final chapter = data[1];
+          if (book is Book && chapter is BookChapter) {
+            notifier.onSaveContent(book, chapter);
+          }
+        }
+      }),
+    );
+
+    // 监听 EXPORT_BOOK 事件（对应原项目 observeEvent(EventBus.EXPORT_BOOK)）
+    _eventUnsubscribes.add(
+      observeEvent(EventBus.exportBook, (data) {
+        if (!mounted) return;
+        // 导出进度更新时刷新 UI
+        if (data is String) {
+          notifier.onUpDownload(data);
+        }
+      }),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(cacheViewModelProvider);
     final notifier = ref.read(cacheViewModelProvider.notifier);
+    final cacheBookState = ref.watch(cacheBookProvider);
+    final isCacheBookRunning = cacheBookState.isAnyRunning;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('缓存管理'),
         actions: [
+          // 缓存下载/停止按钮（对应原项目 menu_download）
+          IconButton(
+            icon: Icon(isCacheBookRunning ? Icons.stop : Icons.play_arrow),
+            tooltip: isCacheBookRunning ? '停止缓存' : '开始缓存',
+            onPressed: state.bookList.isEmpty
+                ? null
+                : () => _onDownloadPressed(notifier, isCacheBookRunning),
+          ),
+          // 导出菜单（对应原项目 menu_export_all）
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.file_download),
+            tooltip: '导出',
+            onSelected: (value) => _handleExportAction(value, notifier),
+            itemBuilder: (context) => [
+              const PopupMenuItem<String>(
+                value: 'export_all_txt',
+                child: Text('导出全部(TXT)'),
+              ),
+              const PopupMenuItem<String>(
+                value: 'export_all_epub',
+                child: Text('导出全部(EPUB)'),
+              ),
+              const PopupMenuItem<String>(
+                value: 'export_folder',
+                child: Text('选择导出目录'),
+              ),
+            ],
+          ),
           // 删除所有缓存按钮
           IconButton(
             icon: const Icon(Icons.delete_sweep),
@@ -47,6 +146,9 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
             onPressed: state.bookList.isEmpty
                 ? null
                 : () async {
+                    // 提前捕获 ScaffoldMessenger，避免 async 后使用 BuildContext
+                    final messenger = ScaffoldMessenger.of(context);
+
                     final confirmed = await showDialog<bool>(
                       context: context,
                       builder: (context) => AlertDialog(
@@ -69,8 +171,6 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     );
 
                     if (confirmed == true) {
-                      if (!context.mounted) return;
-                      final messenger = ScaffoldMessenger.of(context);
                       try {
                         await notifier.deleteAllCache();
                         if (!mounted) return;
@@ -131,6 +231,13 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                   final totalCount = notifier.getTotalChapterCount(book);
                   final progress = notifier.getCacheProgress(book);
 
+                  // 获取缓存下载进度
+                  final cacheTask = cacheBookState.cacheBookMap[book.bookUrl];
+                  final isCaching = cacheTask != null && cacheTask.isRun;
+                  final downloadProgress = cacheTask != null
+                      ? '下载:${cacheTask.onDownloadCount} 等待:${cacheTask.waitCount}'
+                      : null;
+
                   return Card(
                     margin: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -152,6 +259,15 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                         children: [
                           Text('作者: ${book.author}'),
                           Text('缓存: $cachedCount / $totalCount 章'),
+                          if (downloadProgress != null)
+                            Text(
+                              downloadProgress,
+                              style: TextStyle(
+                                color: isCaching
+                                    ? Theme.of(context).colorScheme.primary
+                                    : null,
+                              ),
+                            ),
                           if (totalCount > 0)
                             LinearProgressIndicator(
                               value: progress,
@@ -163,14 +279,18 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                         onSelected: (value) async {
                           switch (value) {
                             case 'export_txt':
-                              // 导出为 TXT
                               _showExportDialog(context, book, 'txt');
                               break;
                             case 'export_epub':
-                              // 导出为 EPUB
                               _showExportDialog(context, book, 'epub');
                               break;
+                            case 'cache_download':
+                              _startCacheForBook(book, notifier);
+                              break;
                             case 'delete_cache':
+                              // 提前捕获 ScaffoldMessenger，避免 async 后使用 BuildContext
+                              final messenger = ScaffoldMessenger.of(context);
+
                               final confirmed = await showDialog<bool>(
                                 context: context,
                                 builder: (context) => AlertDialog(
@@ -195,8 +315,6 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                               );
 
                               if (confirmed == true) {
-                                if (!context.mounted) return;
-                                final messenger = ScaffoldMessenger.of(context);
                                 try {
                                   await notifier.deleteBookCache(book);
                                   if (!mounted) return;
@@ -214,13 +332,17 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                           }
                         },
                         itemBuilder: (context) => [
-                          PopupMenuItem<String>(
-                            value: 'export_txt',
-                            child: const Text('导出为 TXT'),
+                          const PopupMenuItem<String>(
+                            value: 'cache_download',
+                            child: Text('缓存下载'),
                           ),
-                          PopupMenuItem<String>(
+                          const PopupMenuItem<String>(
+                            value: 'export_txt',
+                            child: Text('导出为 TXT'),
+                          ),
+                          const PopupMenuItem<String>(
                             value: 'export_epub',
-                            child: const Text('导出为 EPUB'),
+                            child: Text('导出为 EPUB'),
                           ),
                           PopupMenuItem<String>(
                             value: 'delete_cache',
@@ -239,12 +361,170 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
     );
   }
 
-  /// 显示导出对话框
-  void _showExportDialog(BuildContext context, Book book, String exportType) {
+  /// 缓存下载按钮点击（对应原项目 menu_download / menu_download_all）
+  Future<void> _onDownloadPressed(
+    CacheViewModel notifier,
+    bool isCacheBookRunning,
+  ) async {
+    if (isCacheBookRunning) {
+      // 停止缓存
+      notifier.stopCacheDownload();
+      return;
+    }
+
+    // 显示确认对话框（对应原项目 sureCacheBook）
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('缓存下载'),
+        content: const Text('请选择缓存方式'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'cancel'),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'after'),
+            child: const Text('缓存未读'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'all'),
+            child: const Text('缓存全部'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == 'after') {
+      notifier.startCacheDownload(cacheAll: false);
+    } else if (result == 'all') {
+      notifier.startCacheDownload(cacheAll: true);
+    }
+  }
+
+  /// 缓存单本书籍（对应原项目 CacheBook.start）
+  Future<void> _startCacheForBook(Book book, CacheViewModel notifier) async {
+    final cacheBookNotifier = ref.read(cacheBookProvider.notifier);
+    final task = await cacheBookNotifier.getOrCreateByBookUrl(book.bookUrl);
+    if (task != null) {
+      await cacheBookNotifier.addDownload(
+        book.bookUrl,
+        book.durChapterIndex,
+        book.lastChapterIndex,
+      );
+      await cacheBookNotifier.startProcessJob();
+    }
+  }
+
+  /// 处理导出菜单操作（对应原项目 onCompatOptionsItemSelected）
+  Future<void> _handleExportAction(
+    String action,
+    CacheViewModel notifier,
+  ) async {
+    switch (action) {
+      case 'export_all_txt':
+        _showExportAllDialog(context, 'txt');
+        break;
+      case 'export_all_epub':
+        _showExportAllDialog(context, 'epub');
+        break;
+      case 'export_folder':
+        _selectExportFolder(context);
+        break;
+    }
+  }
+
+  /// 显示导出全部对话框
+  void _showExportAllDialog(BuildContext context, String exportType) {
+    // 提前捕获 ScaffoldMessenger，避免 async 后使用 BuildContext
+    final messenger = ScaffoldMessenger.of(context);
+
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('选择导出目录'),
+        title: Text('导出全部为 ${exportType.toUpperCase()}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.folder),
+              title: const Text('选择文件夹'),
+              onTap: () async {
+                Navigator.pop(dialogContext);
+                final result = await showDialog<String>(
+                  context: context,
+                  builder: (context) => FilePickerDialog(
+                    mode: HandleFileContract.dir,
+                    title: '选择导出目录',
+                    callback: _ExportFilePickerCallback((path) {
+                      Navigator.pop(context, path);
+                    }),
+                  ),
+                );
+
+                if (result != null && mounted) {
+                  final notifier = ref.read(cacheViewModelProvider.notifier);
+                  try {
+                    await notifier.exportAll(result, exportType);
+                    if (!mounted) return;
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('导出完成')),
+                    );
+                  } catch (e) {
+                    if (!mounted) return;
+                    messenger.showSnackBar(
+                      SnackBar(content: Text('导出失败: $e')),
+                    );
+                  }
+                }
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('取消'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 选择导出目录
+  Future<void> _selectExportFolder(BuildContext context) async {
+    // 提前捕获 ScaffoldMessenger，避免 async 后使用 BuildContext
+    final messenger = ScaffoldMessenger.of(context);
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => FilePickerDialog(
+        mode: HandleFileContract.dir,
+        title: '选择导出目录',
+        callback: _ExportFilePickerCallback((path) {
+          Navigator.pop(context, path);
+        }),
+      ),
+    );
+
+    if (result != null && mounted) {
+      // 保存导出路径（对应原项目 ACache.get().put(exportBookPathKey, path)）
+      AppConfig.instance.exportBookPath = result;
+      messenger.showSnackBar(
+        SnackBar(content: Text('导出目录已设置: $result')),
+      );
+    }
+  }
+
+  /// 显示导出对话框
+  void _showExportDialog(BuildContext context, Book book, String exportType) {
+    // 提前捕获 ScaffoldMessenger，避免 async 后使用 BuildContext
+    final messenger = ScaffoldMessenger.of(context);
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('选择导出目录'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -274,17 +554,15 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     exportType,
                   );
 
-                  if (context.mounted) {
-                    final messenger = ScaffoldMessenger.of(context);
-                    if (outputPath != null) {
-                      messenger.showSnackBar(
-                        SnackBar(content: Text('导出成功: $outputPath')),
-                      );
-                    } else {
-                      messenger.showSnackBar(
-                        const SnackBar(content: Text('导出失败')),
-                      );
-                    }
+                  if (!mounted) return;
+                  if (outputPath != null) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text('导出成功: $outputPath')),
+                    );
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('导出失败')),
+                    );
                   }
                 }
               },

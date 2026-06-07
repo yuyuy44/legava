@@ -88,6 +88,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void Function()? _cancelAloudStateListener;
   void Function()? _cancelTtsProgressListener;
   void Function()? _cancelKeepLightListener;
+  void Function()? _cancelUpdateReadActionBarListener;
+  void Function()? _cancelUpSeekBarListener;
   final _readViewKey = GlobalKey();
   final FocusNode _focusNode = FocusNode();
   late final LeadingTrailingDebounce _nextPageDebounce;
@@ -166,6 +168,21 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
                 resetPageOffset: false,
               );
               break;
+            case 7: // textSelectAble
+              setState(() {});
+              break;
+            case 8: // upTextLetterSpacing/lineSpacingExtra/paragraphSpacing
+              ChapterProvider.upStyle();
+              break;
+            case 9: // upTextBold
+              setState(() {});
+              break;
+            case 10: // upPadding
+              ChapterProvider.upLayout();
+              break;
+            case 11: // upUnderline
+              setState(() {});
+              break;
           }
         }
       }
@@ -195,6 +212,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 监听屏幕常亮设置变更 - 对应原项目 ReadBookActivity.observeLiveBus PreferKey.keepLight Line 1682-1684
     _cancelKeepLightListener = observeEvent(EventBus.keepLight, (data) {
       _upScreenTimeOut();
+    });
+    // 监听菜单栏更新事件 - 对应原项目 ReadBookActivity.observeLiveBus UPDATE_READ_ACTION_BAR Line 1694-1696
+    _cancelUpdateReadActionBarListener = observeEvent(EventBus.updateReadActionBar, (data) {
+      if (mounted) setState(() {});
+    });
+    // 监听进度条更新事件 - 对应原项目 ReadBookActivity.observeLiveBus UP_SEEK_BAR Line 1697-1699
+    _cancelUpSeekBarListener = observeEvent(EventBus.upSeekBar, (data) {
+      if (mounted) setState(() {});
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focusNode.requestFocus();
@@ -243,6 +268,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _cancelAloudStateListener?.call();
     _cancelTtsProgressListener?.call();
     _cancelKeepLightListener?.call();
+    _cancelUpdateReadActionBarListener?.call();
+    _cancelUpSeekBarListener?.call();
     _screenOffTimer?.cancel();
     autoPageStop();
     _readNotifier.saveProgress();

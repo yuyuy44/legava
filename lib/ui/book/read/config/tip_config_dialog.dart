@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/helpers/config/read_tip_config.dart';
 
@@ -746,5 +747,6 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
   /// 保存配置（对应原项目保存配置逻辑）
   void _saveConfig() {
     ReadBookConfig.saveConfigList();
+    postEvent(EventBus.upConfig, [2]);
   }
 }
