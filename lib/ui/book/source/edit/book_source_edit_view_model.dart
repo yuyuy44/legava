@@ -710,7 +710,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
         return null;
       }
 
-      final source = _importSource(text);
+      final source = importSource(text);
       if (source != null) {
         _loadSource(source);
         return source;
@@ -723,7 +723,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
   }
 
   /// 导入书源（对应原项目 importSource）
-  BookSource? _importSource(String text) {
+  BookSource? importSource(String text) {
     final trimmed = text.trim();
     try {
       if (trimmed.startsWith('{')) {

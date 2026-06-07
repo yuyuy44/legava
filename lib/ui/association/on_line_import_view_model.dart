@@ -141,25 +141,46 @@ class OnLineImportViewModel
   ///
   /// 对应原项目: OnLineImportViewModel.determineType() L78-109
   ///
+  /// 使用 GET 请求一次获取内容和类型（与原项目一致，不使用 HEAD+GET 两次请求）
+  /// 检查 Content-Type 判断类型，如果是 zip/octet-stream 则按 readConfig 处理，否则解析 JSON 判断类型
+  ///
   /// 返回: 导入的类型名称（bookSource/rssSource/replaceRule/httpTTS/dictRule/txtRule/theme/readConfig）
   /// 用于 Activity 根据类型显示对应的导入对话框
   Future<String?> determineType(String url) async {
     try {
-      // 使用 Dio 获取 Content-Type
+      // 处理 #requestWithoutUA 后缀
+      String actualUrl = url;
+      Map<String, String>? headers;
+
+      if (url.endsWith('#requestWithoutUA')) {
+        actualUrl = url.substringBeforeLast('#requestWithoutUA');
+        headers = {'User-Agent': 'null'};
+      }
+
+      // 使用 GET 请求一次获取内容和类型（对应原项目 okHttpClient.newCallResponseBody）
       final dio = Dio();
-      final response = await dio.head(url);
+      final response = await dio.get<List<int>>(
+        actualUrl,
+        options: Options(headers: headers, responseType: ResponseType.bytes),
+      );
 
       final contentType = response.headers.value('content-type')?.toLowerCase();
 
-      // 根据 Content-Type 判断处理方式
-      if (contentType == 'application/zip' ||
-          contentType == 'application/octet-stream') {
+      // 根据 Content-Type 判断处理方式（对应原项目 when (rs.contentType())）
+      if (contentType != null &&
+          (contentType.contains('application/zip') ||
+              contentType.contains('application/octet-stream'))) {
         // ZIP 文件：导入阅读配置
         return 'readConfig';
       } else {
-        // 其他类型：获取文本内容后根据 JSON 字段判断类型
-        final text = await getText(url);
-        if (text == null || text.isEmpty) {
+        // 其他类型：从响应体解析文本内容后根据 JSON 字段判断类型
+        final bytes = response.data;
+        if (bytes == null || bytes.isEmpty) {
+          return null;
+        }
+
+        final text = utf8.decode(bytes, allowMalformed: true);
+        if (text.isEmpty) {
           return null;
         }
 

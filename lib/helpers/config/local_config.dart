@@ -8,6 +8,7 @@
 library;
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:legado_flutter/constants/prefer_key.dart';
 
 /// 本地配置类（单例）
 class LocalConfig {
@@ -130,6 +131,12 @@ class LocalConfig {
   static set bookInfoDeleteAlert(bool value) {
     prefs.setBool('bookInfoDeleteAlert', value);
   }
+
+  /// 删除书籍时是否同时删除本地原文
+  static bool get deleteBookOriginal =>
+      prefs.getBool(PreferKey.deleteBookOriginal) ?? false;
+  static set deleteBookOriginal(bool value) =>
+      prefs.setBool(PreferKey.deleteBookOriginal, value);
 
   // ==================== 崩溃标记 ====================
 

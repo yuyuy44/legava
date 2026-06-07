@@ -35,7 +35,7 @@ class BookHelp {
   // ==================== 常量定义（对应原项目 companion object）====================
 
   /// 缓存文件夹名称
-  static const String cacheFolderName = 'cache';
+  static const String cacheFolderName = 'book_cache';
 
   /// 图片缓存文件夹名称
   static const String cacheImageFolderName = 'images';
@@ -664,10 +664,13 @@ class BookHelp {
     return false;
   }
 
-  /// 获取书籍文件夹名称
+  /// 获取书籍文件夹名称（对应原项目 Book.getFolderName()）
+  ///
+  /// 格式：书名前9位 + MD5(bookUrl)16位
   static String _getBookFolderName(Book book) {
-    // 使用书籍URL的MD5作为文件夹名
-    return _md5Encode16(book.bookUrl);
+    String name = book.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '');
+    if (name.length > 9) name = name.substring(0, 9);
+    return '$name${_md5Encode16(book.bookUrl)}';
   }
 
   /// 获取图片后缀名
@@ -1151,16 +1154,16 @@ class BookHelp {
   /// 删除指定章节的缓存文件
   static Future<void> delContent(Book book, BookChapter bookChapter) async {
     try {
-      // 1. 获取下载目录（对应原项目 downloadDir）
-      final appDir = await getApplicationDocumentsDirectory();
-      final downloadDir = Directory('${appDir.path}/books');
+      // 1. 获取应用文档目录（与其他方法保持一致）
+      final appDocDir = await getApplicationDocumentsDirectory();
 
       // 2. 构建缓存文件路径（对应原项目 Line 427-432）
       final cachePath = path.join(
-        downloadDir.path,
+        appDocDir.path,
+        'legado',
         cacheFolderName,
-        book.getFolderName(), // Book扩展方法
-        bookChapter.getFileName(), // BookChapter扩展方法
+        _getBookFolderName(book),
+        bookChapter.getFileName(),
       );
 
       // 3. 删除文件

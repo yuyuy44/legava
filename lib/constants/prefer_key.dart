@@ -163,6 +163,7 @@ class PreferKey {
   // ==================== 替换净化 ====================
   static const String replaceEnableDefault = 'replaceEnableDefault';
   static const String tocUiUseReplace = 'tocUiUseReplace';
+  static const String deleteBookOriginal = 'deleteBookOriginal';
 
   // ==================== 备份恢复 ====================
   static const String backupPath = 'backupUri';

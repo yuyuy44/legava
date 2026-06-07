@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -11,9 +12,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legado_flutter/ui/book/source/debug/book_source_debug_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
+import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
 import 'package:legado_flutter/ui/widget/dialog/url_option_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
@@ -38,6 +41,7 @@ class _BookSourceEditActivityState
   late TabController _tabController;
   final FocusNode _currentFocusNode = FocusNode();
   FocusNode? _activeFocusNode;
+  String? _activeFieldKey;
 
   /// Tab 标签列表（对应原项目 initView 中的 tabLayout）
   static const List<String> _tabLabels = [
@@ -130,6 +134,11 @@ class _BookSourceEditActivityState
                 const PopupMenuItem<String>(
                   value: 'paste',
                   child: Text('粘贴书源'),
+                ),
+                // 扫描二维码导入（对应原项目 qrCodeResult）
+                const PopupMenuItem<String>(
+                  value: 'scanQr',
+                  child: Text('扫描二维码导入'),
                 ),
                 // 调试书源（对应原项目 menu_debug_source）
                 const PopupMenuItem<String>(
@@ -338,6 +347,7 @@ class _BookSourceEditActivityState
           onUpdate: onUpdate,
           onFocusChanged: (focusNode) {
             _activeFocusNode = focusNode;
+            _activeFieldKey = field.key;
           },
         );
       },
@@ -417,6 +427,23 @@ class _BookSourceEditActivityState
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('剪贴板中没有有效的书源数据')),
           );
+        }
+
+      // 扫描二维码导入（对应原项目 qrCodeResult）
+      case 'scanQr':
+        final result = await QrCodeResult.launch();
+        if (!mounted) return;
+        if (result != null && result.isNotEmpty) {
+          final source = notifier.importSource(result);
+          if (source != null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('书源已导入')),
+            );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('二维码内容不是有效的书源数据')),
+            );
+          }
         }
 
       // 调试书源（对应原项目 menu_debug_source）
@@ -563,6 +590,70 @@ class _BookSourceEditActivityState
     }
   }
 
+  /// 插入分组（对应原项目 alertGroups）
+  Future<void> _alertGroups() async {
+    try {
+      final groups = await appDb.bookSourceDao.allGroups();
+      if (!mounted) return;
+      if (groups.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('没有可用的分组')),
+        );
+        return;
+      }
+      showDialog(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('插入分组'),
+          children: groups.map((group) {
+            return SimpleDialogOption(
+              child: Text(group),
+              onPressed: () {
+                Navigator.pop(context);
+                sendText(group);
+              },
+            );
+          }).toList(),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('获取分组失败: $e')),
+      );
+    }
+  }
+
+  /// 选择文件（对应原项目 selectDoc.launch）
+  Future<void> _selectFile() async {
+    try {
+      // 使用 file_selector 选择文件
+      final result = await _pickFile();
+      if (result != null && result.isNotEmpty) {
+        sendText(result);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('选择文件失败: $e')),
+      );
+    }
+  }
+
+  /// 文件选择辅助方法
+  Future<String?> _pickFile() async {
+    try {
+      // 使用 file_selector 包选择文件
+      final file = await openFile();
+      if (file != null) {
+        return file.path;
+      }
+    } catch (e) {
+      // file_selector 不可用时忽略
+    }
+    return null;
+  }
+
   /// 二维码分享（对应原项目 menu_share_qr）
   void _shareSourceQr(BookSourceEditViewModel notifier) {
     try {
@@ -684,12 +775,20 @@ class _BookSourceEditActivityState
       const KeyboardHelpAction(label: 'js教程', value: 'jsHelp'),
       const KeyboardHelpAction(label: '正则教程', value: 'regexHelp'),
     ];
+    // 根据当前焦点输入框的 tag 动态添加帮助选项（对应原项目 helpActions）
+    if (_activeFieldKey == 'bookSourceGroup') {
+      actions.add(const KeyboardHelpAction(label: '插入分组', value: 'addGroup'));
+    } else {
+      actions.add(const KeyboardHelpAction(label: '选择文件', value: 'selectFile'));
+    }
     return actions;
   }
 
   @override
   void onHelpActionSelect(String action) {
     switch (action) {
+      case 'addGroup':
+        _alertGroups();
       case 'urlOption':
         showDialog(
           context: context,
@@ -702,6 +801,9 @@ class _BookSourceEditActivityState
       case 'jsHelp':
       case 'regexHelp':
         _showHelp();
+        break;
+      case 'selectFile':
+        _selectFile();
         break;
     }
   }

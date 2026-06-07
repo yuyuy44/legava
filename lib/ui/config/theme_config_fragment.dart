@@ -658,6 +658,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
             onPressed: () {
               final themeName = controller.text.trim();
               if (themeName.isNotEmpty) {
+                final tc = theme_config_helper.ThemeConfig.instance;
                 if (isNight) {
                   theme_config_helper.ThemeConfig.addConfig(
                     theme_config_helper.Config(
@@ -671,6 +672,12 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                           '#${AppConfig.instance.colorBackgroundNight.toRadixString(16).padLeft(8, '').substring(2)}',
                       bottomBackground:
                           '#${AppConfig.instance.colorBottomBackgroundNight.toRadixString(16).padLeft(8, '').substring(2)}',
+                      ptColor:
+                          '#${tc.darkTextColor.toRadixString(16).padLeft(8, '').substring(2)}',
+                      tpColor:
+                          '#${tc.lightTextColor.toRadixString(16).padLeft(8, '').substring(2)}',
+                      tsColor:
+                          '#${tc.darkTextSecondaryColor.toRadixString(16).padLeft(8, '').substring(2)}',
                     ),
                   );
                 } else {
@@ -686,6 +693,12 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                           '#${AppConfig.instance.colorBackground.toRadixString(16).padLeft(8, '').substring(2)}',
                       bottomBackground:
                           '#${AppConfig.instance.colorBottomBackground.toRadixString(16).padLeft(8, '').substring(2)}',
+                      ptColor:
+                          '#${tc.lightTextColor.toRadixString(16).padLeft(8, '').substring(2)}',
+                      tpColor:
+                          '#${tc.darkTextColor.toRadixString(16).padLeft(8, '').substring(2)}',
+                      tsColor:
+                          '#${tc.lightTextSecondaryColor.toRadixString(16).padLeft(8, '').substring(2)}',
                     ),
                   );
                 }

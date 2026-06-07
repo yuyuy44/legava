@@ -1,6 +1,7 @@
 /// 分组管理对话框 - 对应原 Android 项目的 GroupManageDialog.kt
 library;
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'replace_rule_view_model.dart';
@@ -15,22 +16,32 @@ class GroupManageDialog extends ConsumerStatefulWidget {
 
 class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
   List<String> _groups = [];
+  StreamSubscription<List<String>>? _groupsSubscription;
 
   @override
   void initState() {
     super.initState();
-    _loadGroups();
+    _subscribeGroups();
   }
 
-  Future<void> _loadGroups() async {
-    final groups = await ref
+  @override
+  void dispose() {
+    _groupsSubscription?.cancel();
+    super.dispose();
+  }
+
+  /// 订阅分组 Stream（实时监听分组变化）
+  void _subscribeGroups() {
+    _groupsSubscription?.cancel();
+    _groupsSubscription = ref
         .read(replaceRuleViewModelProvider.notifier)
-        .getGroups();
-    if (mounted) {
+        .flowGroups()
+        .listen((groups) {
+      if (!mounted) return;
       setState(() {
         _groups = groups;
       });
-    }
+    });
   }
 
   @override
@@ -100,7 +111,6 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
 
     if (result != null && result.isNotEmpty) {
       await ref.read(replaceRuleViewModelProvider.notifier).addGroup(result);
-      await _loadGroups();
     }
   }
 
@@ -133,7 +143,6 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
       await ref
           .read(replaceRuleViewModelProvider.notifier)
           .upGroup(oldGroup, result);
-      await _loadGroups();
     }
   }
 
@@ -159,7 +168,6 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
 
     if (confirmed == true) {
       await ref.read(replaceRuleViewModelProvider.notifier).delGroup(group);
-      await _loadGroups();
     }
   }
 }

@@ -1,10 +1,26 @@
 /// 替换规则 ViewModel - 对应原 Android 项目的 ReplaceRuleViewModel.kt
 library;
 
+import 'dart:async';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/replace_rule.dart';
 import 'package:legado_flutter/models/debug.dart'; // Debug
+
+/// 替换规则查询模式
+enum ReplaceRuleQueryMode {
+  /// 全部规则
+  all,
+
+  /// 搜索（按关键字匹配 group 或 name）
+  search,
+
+  /// 未分组
+  noGroup,
+
+  /// 按分组搜索
+  groupSearch,
+}
 
 /// 替换规则状态
 class ReplaceRuleState {
@@ -23,14 +39,60 @@ class ReplaceRuleState {
 
 /// 替换规则 ViewModel
 class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
-  ReplaceRuleViewModel() : super(const ReplaceRuleState());
+  StreamSubscription<List<ReplaceRule>>? _rulesSubscription;
+  StreamSubscription<List<String>>? _groupsSubscription;
+
+  /// 当前查询模式
+  ReplaceRuleQueryMode _queryMode = ReplaceRuleQueryMode.all;
+
+  /// 搜索关键字
+  String _searchKey = '';
+
+  /// 分组搜索关键字
+  String _groupSearchKey = '';
+
+  ReplaceRuleViewModel() : super(const ReplaceRuleState()) {
+    // 初始化时监听全部规则
+    _subscribeRules();
+  }
+
+  @override
+  void dispose() {
+    _rulesSubscription?.cancel();
+    _groupsSubscription?.cancel();
+    super.dispose();
+  }
+
+  /// 订阅规则 Stream（根据当前查询模式）
+  void _subscribeRules() {
+    _rulesSubscription?.cancel();
+
+    Stream<List<ReplaceRule>> stream;
+    switch (_queryMode) {
+      case ReplaceRuleQueryMode.search:
+        stream = appDb.replaceRuleDao.flowSearch(_searchKey);
+        break;
+      case ReplaceRuleQueryMode.noGroup:
+        stream = appDb.replaceRuleDao.flowNoGroup();
+        break;
+      case ReplaceRuleQueryMode.groupSearch:
+        stream = appDb.replaceRuleDao.flowGroupSearch(_groupSearchKey);
+        break;
+      case ReplaceRuleQueryMode.all:
+        stream = appDb.replaceRuleDao.flowAll();
+        break;
+    }
+
+    _rulesSubscription = stream.listen((rules) {
+      if (!mounted) return;
+      state = state.copyWith(rules: rules, isLoading: false);
+    });
+  }
 
   /// 更新替换规则
   Future<void> update(ReplaceRule rule) async {
     try {
       await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
-      // 重新加载列表
-      await loadRules();
     } catch (e) {
       Debug.log(msg: '更新替换规则失败: $e', print: false);
     }
@@ -40,8 +102,6 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   Future<void> updateBatch(List<ReplaceRule> rules) async {
     try {
       await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: rules);
-      // 重新加载列表
-      await loadRules();
     } catch (e) {
       Debug.log(msg: '批量更新替换规则失败: $e', print: false);
     }
@@ -51,8 +111,6 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   Future<void> delete(ReplaceRule rule) async {
     try {
       await appDb.replaceRuleDao.deleteReplaceRule(replaceRule: rule);
-      // 重新加载列表
-      await loadRules();
     } catch (e) {
       Debug.log(msg: '删除替换规则失败: $e', print: false);
     }
@@ -62,8 +120,6 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   Future<void> deleteBatch(List<ReplaceRule> rules) async {
     try {
       await appDb.replaceRuleDao.deleteReplaceRule(replaceRulesList: rules);
-      // 重新加载列表
-      await loadRules();
     } catch (e) {
       Debug.log(msg: '批量删除替换规则失败: $e', print: false);
     }
@@ -75,7 +131,6 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       final minOrder = await appDb.replaceRuleDao.minOrder ?? 0;
       rule.order = minOrder - 1;
       await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
-      await loadRules();
     } catch (e) {
       Debug.log(msg: '置顶规则失败: $e', print: false);
     }
@@ -92,8 +147,6 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
         rule.order = newOrder;
         await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
       }
-
-      await loadRules();
     } catch (e) {
       Debug.log(msg: '置顶选中规则失败: $e', print: false);
     }
@@ -105,7 +158,6 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       final maxOrder = await appDb.replaceRuleDao.maxOrder ?? 0;
       rule.order = maxOrder + 1;
       await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
-      await loadRules();
     } catch (e) {
       Debug.log(msg: '置底规则失败: $e', print: false);
     }
@@ -121,8 +173,6 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
         maxOrder++;
         await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
       }
-
-      await loadRules();
     } catch (e) {
       Debug.log(msg: '置底选中规则失败: $e', print: false);
     }
@@ -137,8 +187,6 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
         allRules[i].order = i + 1;
         await appDb.replaceRuleDao.updateReplaceRule(replaceRule: allRules[i]);
       }
-
-      await loadRules();
     } catch (e) {
       Debug.log(msg: '重新排序失败: $e', print: false);
     }
@@ -167,8 +215,6 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
         allRules[i].order = i + 1;
         await appDb.replaceRuleDao.updateReplaceRule(replaceRule: allRules[i]);
       }
-
-      await loadRules();
     } catch (e) {
       Debug.log(msg: '拖拽排序失败: $e', print: false);
     }
@@ -183,7 +229,6 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       await appDb.replaceRuleDao.updateReplaceRule(
         replaceRulesList: updatedRules,
       );
-      await loadRules();
     } catch (e) {
       Debug.log(msg: '启用选中规则失败: $e', print: false);
     }
@@ -198,7 +243,6 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       await appDb.replaceRuleDao.updateReplaceRule(
         replaceRulesList: updatedRules,
       );
-      await loadRules();
     } catch (e) {
       Debug.log(msg: '禁用选中规则失败: $e', print: false);
     }
@@ -220,8 +264,6 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       await appDb.replaceRuleDao.updateReplaceRule(
         replaceRulesList: updatedRules,
       );
-
-      await loadRules();
     } catch (e) {
       Debug.log(msg: '添加分组失败: $e', print: false);
     }
@@ -247,7 +289,6 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       await appDb.replaceRuleDao.updateReplaceRule(
         replaceRulesList: updatedRules,
       );
-      await loadRules();
     } catch (e) {
       Debug.log(msg: '更新分组失败: $e', print: false);
     }
@@ -268,61 +309,38 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       await appDb.replaceRuleDao.updateReplaceRule(
         replaceRulesList: updatedRules,
       );
-      await loadRules();
     } catch (e) {
       Debug.log(msg: '删除分组失败: $e', print: false);
     }
   }
 
-  /// 加载所有规则
-  Future<void> loadRules() async {
-    try {
-      state = state.copyWith(isLoading: true);
-      final rules = await appDb.replaceRuleDao.all;
-      state = state.copyWith(rules: rules, isLoading: false);
-    } catch (e) {
-      Debug.log(msg: '加载替换规则失败: $e', print: false);
-      state = state.copyWith(isLoading: false);
-    }
+  /// 加载所有规则（切换到全部模式并监听 Stream）
+  void loadRules() {
+    _queryMode = ReplaceRuleQueryMode.all;
+    _subscribeRules();
   }
 
-  /// 搜索规则
-  Future<void> searchRules(String keyword) async {
-    try {
-      state = state.copyWith(isLoading: true);
-      final rules = await appDb.replaceRuleDao.flowSearch(keyword).first;
-      state = state.copyWith(rules: rules, isLoading: false);
-    } catch (e) {
-      Debug.log(msg: '搜索替换规则失败: $e', print: false);
-      state = state.copyWith(isLoading: false);
-    }
+  /// 搜索规则（切换到搜索模式并监听 Stream）
+  void searchRules(String keyword) {
+    _searchKey = keyword;
+    _queryMode = ReplaceRuleQueryMode.search;
+    _subscribeRules();
   }
 
-  /// 按分组搜索
-  Future<void> searchByGroup(String group) async {
-    try {
-      state = state.copyWith(isLoading: true);
-      final rules = await appDb.replaceRuleDao.getByGroup(group);
-      state = state.copyWith(rules: rules, isLoading: false);
-    } catch (e) {
-      Debug.log(msg: '按分组搜索失败: $e', print: false);
-      state = state.copyWith(isLoading: false);
-    }
+  /// 按分组搜索（切换到分组搜索模式并监听 Stream）
+  void searchByGroup(String group) {
+    _groupSearchKey = group;
+    _queryMode = ReplaceRuleQueryMode.groupSearch;
+    _subscribeRules();
   }
 
-  /// 获取无分组规则
-  Future<void> loadNoGroupRules() async {
-    try {
-      state = state.copyWith(isLoading: true);
-      final rules = await appDb.replaceRuleDao.noGroup;
-      state = state.copyWith(rules: rules, isLoading: false);
-    } catch (e) {
-      Debug.log(msg: '加载无分组规则失败: $e', print: false);
-      state = state.copyWith(isLoading: false);
-    }
+  /// 获取无分组规则（切换到未分组模式并监听 Stream）
+  void loadNoGroupRules() {
+    _queryMode = ReplaceRuleQueryMode.noGroup;
+    _subscribeRules();
   }
 
-  /// 获取所有分组
+  /// 获取所有分组（一次性查询，非实时）
   Future<List<String>> getGroups() async {
     try {
       return await appDb.replaceRuleDao.getAllGroups();
@@ -330,6 +348,11 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       Debug.log(msg: '获取分组失败: $e', print: false);
       return [];
     }
+  }
+
+  /// 流式获取所有分组（实时监听分组变化）
+  Stream<List<String>> flowGroups() {
+    return appDb.replaceRuleDao.flowGroups();
   }
 }
 
