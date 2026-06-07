@@ -453,7 +453,7 @@ class HttpReadAloudService extends BaseReadAloudController {
         final checkJs = httpTts.loginCheckJs;
         if (checkJs != null && checkJs.isNotEmpty) {
           try {
-            final jsResult = analyzeUrl.evalJS(checkJs, result: response);
+            final jsResult = await analyzeUrl.evalJSAsync(checkJs, result: response);
             if (jsResult is StrResponse) {
               response = jsResult;
             }

@@ -45,6 +45,7 @@ import 'package:legado_flutter/ui/book/searchContent/search_content_view_model.d
 import 'package:legado_flutter/ui/book/searchContent/search_result.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
+import 'package:legado_flutter/ui/dict/dict_dialog.dart';
 import 'package:legado_flutter/ui/replace/replace_rule_activity.dart';
 import 'package:legado_flutter/utils/debounce.dart';
 
@@ -919,7 +920,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       // 使用 AnalyzeRule 执行付费 JS
       final analyzeRule = AnalyzeRule(source: book);
       analyzeRule.setContent(chapter, baseUrl: chapter.url);
-      final result = (await analyzeRule.evalJS(payAction)).toString();
+      final result = (await analyzeRule.evalJSAsync(payAction)).toString();
 
       if (!mounted) return;
 
@@ -1091,16 +1092,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (selectedText.isEmpty) return;
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text(selectedText),
-        content: const Text('字典功能开发中'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
+      builder: (_) => DictDialog(word: selectedText),
     );
   }
 
@@ -1927,8 +1919,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
               if (book == null) return;
               book.setImageStyle(imgStyles[index]);
               if (imgStyles[index] == Book.imgStyleSingle) {
-                // 切换图片样式single后，自动切换为覆盖
-                // TODO: setPageAnim(0) 需实现
+                // 切换图片样式single后，自动切换为覆盖模式（对应原项目 setPageAnim(0)）
+                book.setPageAnim(0);
+                ReadBookConfig.durConfig.setCurPageAnim(0);
               }
               _readNotifier.loadContentAwait(
                 _readState.durChapterIndex,

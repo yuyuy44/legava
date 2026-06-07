@@ -21,6 +21,7 @@ import '../../helpers/http/cookie_store.dart'; // cookieStore
 import '../../helpers/crypto/symmetric_crypto.dart'; // SymmetricCrypto
 import '../../constants/app_const.dart'; // AppConst
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
+import '../../models/analyze_rule/analyze_rule_tool.dart'; // AnalyzeRule
 import 'rule/row_ui.dart';
 
 /// 基础源 Mixin
@@ -386,6 +387,21 @@ if(typeof login=='function'){
     } catch (e) {
       print('BaseSource.evalJS 执行失败: $e');
       rethrow;
+    }
+  }
+
+  /// 执行 JS（异步版本 - 支持ajax/webView等异步操作）
+  ///
+  /// 当 JS 脚本中可能包含 java.ajax()、java.webView() 等异步调用时，
+  /// 必须使用此异步版本，否则同步版本检测到异步调用会静默返回 null。
+  Future<dynamic> evalJSAsync(String jsStr) async {
+    try {
+      // 使用 AnalyzeRule 的异步 JS 执行能力
+      final analyzeRule = AnalyzeRule(source: this);
+      return await analyzeRule.evalJSAsync(jsStr);
+    } catch (e) {
+      print('BaseSource.evalJSAsync 执行失败: $e');
+      return null;
     }
   }
 }

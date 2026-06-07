@@ -9,9 +9,11 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
 import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/ui/rss/read/visible_web_view.dart';
 import 'package:legado_flutter/ui/rss/read/read_rss_view_model.dart';
 import 'package:legado_flutter/ui/rss/favorites/rss_favorites_dialog.dart';
+import 'package:legado_flutter/ui/association/on_line_import_activity.dart';
 
 /// RSS 阅读主页面
 class ReadRssActivity extends ConsumerStatefulWidget {
@@ -33,6 +35,12 @@ class ReadRssActivity extends ConsumerStatefulWidget {
 class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     implements RssFavoritesDialogCallback {
   bool _isFullScreen = false;
+
+  /// WebView 控制器（用于返回键处理）
+  InAppWebViewController? _webViewController;
+
+  /// 页面标题（对应原项目 onPageFinished 中更新标题）
+  String? _pageTitle;
 
   /// 获取 RSS 源（对应原项目 Line 95-97）
   RssSource? getSource() {
@@ -101,9 +109,28 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     final state = ref.watch(readRssViewModelProvider);
     final notifier = ref.read(readRssViewModelProvider.notifier);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title ?? 'RSS 阅读'),
+    return PopScope(
+      // 对应原项目 onBackPressedDispatcher.addCallback（修复4: 返回键处理）
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        // 提前捕获 Navigator，避免异步安全问题
+        final navigator = Navigator.of(context);
+        // 检查 WebView 是否可以返回（对应原项目 Line 108-118）
+        if (_webViewController != null) {
+          final canGoBack = await _webViewController!.canGoBack();
+          if (canGoBack) {
+            _webViewController!.goBack();
+            return;
+          }
+        }
+        if (!mounted) return;
+        navigator.pop(result);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          // 对应原项目 onPageFinished 中更新标题（修复6: 页面标题同步）
+          title: Text(_pageTitle ?? widget.title ?? 'RSS 阅读'),
         actions: [
           // 收藏按钮（对应原项目 Line 163-180）
           IconButton(
@@ -252,6 +279,13 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
               headers: notifier.headerMap.isNotEmpty
                   ? notifier.headerMap
                   : null,
+              rssSource: getSource(),
+              onWebViewCreated: (controller) {
+                _webViewController = controller;
+              },
+              onPageFinished: (url) {
+                _updatePageTitle();
+              },
             )
           else
             // 加载中
@@ -268,7 +302,110 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
               child: const Icon(Icons.fullscreen_exit),
             )
           : null,
+      ),
     );
+  }
+
+  /// 更新页面标题（对应原项目 onPageFinished Line 449-462）
+  Future<void> _updatePageTitle() async {
+    if (_webViewController == null) return;
+    try {
+      final title = await _webViewController!.getTitle();
+      final url = await _webViewController!.getUrl();
+      if (title != null &&
+          title.isNotEmpty &&
+          title != (url?.toString() ?? '') &&
+          (url?.toString() ?? '') != 'about:blank' &&
+          !(url?.toString() ?? '').contains(title)) {
+        setState(() {
+          _pageTitle = title;
+        });
+      } else {
+        setState(() {
+          _pageTitle = widget.title;
+        });
+      }
+    } catch (e) {
+      AppLog().put('获取页面标题失败: $e');
+    }
+  }
+
+  /// shouldOverrideUrlLoading 完整逻辑（对应原项目 Line 478-519）
+  Future<NavigationActionPolicy> _handleShouldOverrideUrlLoading(
+    RssSource? source,
+    Uri uri,
+  ) async {
+    // 对应原项目 shouldOverrideUrlLoading JS 规则
+    final rule = source?.shouldOverrideUrlLoading;
+    if (rule != null && rule.isNotEmpty) {
+      try {
+        final analyzeRule = AnalyzeRule(source: source);
+        final result = await analyzeRule.evalJSAsync(
+          rule,
+          result: uri.toString(),
+        );
+        if (result == 'true') {
+          return NavigationActionPolicy.ALLOW;
+        } else if (result is String && result.startsWith('http')) {
+          final parsedUri = Uri.tryParse(result);
+          if (parsedUri != null) {
+            await launchUrl(parsedUri, mode: LaunchMode.externalApplication);
+          }
+          return NavigationActionPolicy.CANCEL;
+        }
+        return NavigationActionPolicy.CANCEL;
+      } catch (e) {
+        AppLog().put('shouldOverrideUrlLoading error: $e');
+      }
+    }
+
+    // 对应原项目 Line 500-518: scheme 处理
+    final scheme = uri.scheme.toLowerCase();
+    switch (scheme) {
+      case 'http':
+      case 'https':
+      case 'jsbridge':
+        return NavigationActionPolicy.ALLOW;
+      case 'legado':
+      case 'yuedu':
+        // 对应原项目 Line 505-509: 跳转在线导入页面
+        if (mounted) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => OnLineImportActivity(url: uri.toString()),
+            ),
+          );
+        }
+        return NavigationActionPolicy.CANCEL;
+      default:
+        // 对应原项目 Line 512-517: 非 http/https 弹出确认对话框
+        if (mounted) {
+          final confirmed = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('跳转提示'),
+              content: Text('即将跳转到其他应用，是否继续？\n$uri'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('取消'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('确认'),
+                ),
+              ],
+            ),
+          );
+          if (confirmed == true) {
+            final parsedUri = Uri.tryParse(uri.toString());
+            if (parsedUri != null) {
+              await launchUrl(parsedUri, mode: LaunchMode.externalApplication);
+            }
+          }
+        }
+        return NavigationActionPolicy.CANCEL;
+    }
   }
 
   /// 构建 HTML 内容 WebView（对应原项目使用 WebView 加载 HTML 内容）
@@ -281,6 +418,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     final loadWithBaseUrl = source?.loadWithBaseUrl ?? true;
     final baseUrl = source?.sourceUrl ?? '';
 
+    // 修复5: 夜间模式暗化（对应原项目 setDarkeningAllowed(AppConfig.isNightTheme) Line 230）
+    final isNightTheme = AppConfig.instance.isNightTheme;
+
     return InAppWebView(
       initialData: InAppWebViewInitialData(
         data: styledContent,
@@ -291,37 +431,26 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         useShouldOverrideUrlLoading: true,
         supportZoom: false,
         useWideViewPort: false,
+        // 修复5: 夜间模式暗化
+        forceDark: isNightTheme ? ForceDark.ON : ForceDark.OFF,
       ),
+      onWebViewCreated: (controller) {
+        _webViewController = controller;
+      },
       shouldOverrideUrlLoading: (controller, navigationAction) async {
-        // 对应原项目 shouldOverrideUrlLoading 规则
-        final rule = source?.shouldOverrideUrlLoading;
-        if (rule != null && rule.isNotEmpty) {
-          try {
-            final analyzeRule = AnalyzeRule(source: source);
-            final result = analyzeRule.evalJS(
-              rule,
-              result: navigationAction.request.url.toString(),
-            );
-            if (result == 'true') {
-              return NavigationActionPolicy.ALLOW;
-            } else if (result is String && result.startsWith('http')) {
-              // 重定向到新URL，使用系统浏览器打开
-              final uri = Uri.tryParse(result);
-              if (uri != null) {
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              }
-              return NavigationActionPolicy.CANCEL;
-            }
-            return NavigationActionPolicy.CANCEL;
-          } catch (e) {
-            AppLog().put('shouldOverrideUrlLoading error: $e');
-          }
-        }
-        // 默认允许导航
-        return NavigationActionPolicy.ALLOW;
+        final uri = navigationAction.request.url;
+        if (uri == null) return NavigationActionPolicy.ALLOW;
+        return _handleShouldOverrideUrlLoading(source, Uri.parse(uri.toString()));
+      },
+      // 修复2: SSL 错误处理（对应原项目 onReceivedSslError handler.proceed() Line 522-528）
+      onReceivedServerTrustAuthRequest: (controller, challenge) async {
+        return ServerTrustAuthResponse(action: ServerTrustAuthResponseAction.PROCEED);
       },
       onLoadStop: (controller, url) async {
-        // 注入自定义 JS（对应原项目 injectJs）
+        // 修复6: 页面标题同步（对应原项目 onPageFinished Line 449-462）
+        await _updatePageTitle();
+
+        // 注入自定义 JS（对应原项目 injectJs Line 463-467）
         final injectJs = source?.injectJs;
         if (injectJs != null && injectJs.isNotEmpty) {
           await controller.evaluateJavascript(source: injectJs);

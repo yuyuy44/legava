@@ -140,7 +140,7 @@ class RssViewModel extends StateNotifier<RssState> {
 
           // 执行 JavaScript 代码（对应原项目 Line 60-62）
           try {
-            final result = rssSource.evalJS(jsStr)?.toString();
+            final result = (await rssSource.evalJSAsync(jsStr))?.toString();
             if (result != null && result.isNotEmpty) {
               sortUrl = result;
             }

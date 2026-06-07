@@ -146,6 +146,244 @@ class AnalyzeRule {
 
   // ==================== 核心解析方法 ====================
 
+  /// 获取文本列表（异步版本 - 支持ajax/webView等异步操作）
+  ///
+  /// 当规则中可能包含 ajax/webView 等异步 JS 调用时，必须使用此异步版本，
+  /// 否则同步版本 _evalJS 检测到异步调用会静默返回 null。
+  Future<List<String>?> getStringListAsync(
+    String? rule, {
+    dynamic mContent,
+    bool isUrl = false,
+  }) async {
+    if (rule == null || rule.isEmpty) return null;
+
+    final ruleList = splitSourceRule(rule);
+    return await getStringListFromRulesAsync(ruleList, mContent: mContent, isUrl: isUrl);
+  }
+
+  /// 从规则列表获取文本列表（异步版本）
+  Future<List<String>?> getStringListFromRulesAsync(
+    List<SourceRule> ruleList, {
+    dynamic mContent,
+    bool isUrl = false,
+  }) async {
+    dynamic result;
+    final content = mContent ?? _content;
+
+    if (content != null && ruleList.isNotEmpty) {
+      result = content;
+
+      // 处理 NativeObject 特殊情况（与原项目对齐）
+      if (result is Map) {
+        final sourceRule = ruleList.first;
+        _putRule(sourceRule.putMap);
+        await sourceRule.makeUpRuleAsync(result);
+
+        if (sourceRule.getParamSize() > 1) {
+          // get {{}} 模式
+          result = sourceRule.rule;
+        } else {
+          // 键值直接访问
+          result = result[sourceRule.rule];
+        }
+
+        // 处理替换
+        if (sourceRule.replaceRegex.isNotEmpty) {
+          if (result is List) {
+            result = result
+                .map((o) => _replaceRegex(o.toString(), sourceRule))
+                .toList();
+          } else if (result != null) {
+            result = _replaceRegex(result.toString(), sourceRule);
+          }
+        }
+      } else {
+        // 正常规则处理流程
+        for (final sourceRule in ruleList) {
+          _putRule(sourceRule.putMap);
+          await sourceRule.makeUpRuleAsync(result);
+
+          if (result == null) continue;
+
+          final rule = sourceRule.rule;
+          if (rule.isNotEmpty) {
+            result = await _executeRuleAsync(sourceRule, rule, result);
+          }
+
+          // 处理替换
+          if (sourceRule.replaceRegex.isNotEmpty) {
+            if (result is List) {
+              result = result
+                  .map((item) => _replaceRegex(item.toString(), sourceRule))
+                  .toList();
+            } else {
+              result = _replaceRegex(result.toString(), sourceRule);
+            }
+          }
+        }
+      }
+    }
+
+    if (result == null) return null;
+
+    // 转换为字符串列表
+    List<String> resultList;
+    if (result is String) {
+      resultList = result.split('\n').where((s) => s.isNotEmpty).toList();
+    } else if (result is List) {
+      resultList = result.map((e) => e.toString()).toList();
+    } else {
+      resultList = [result.toString()];
+    }
+
+    // 如果是URL，转换为绝对路径
+    if (isUrl) {
+      resultList = resultList
+          .map((url) => _getAbsoluteURL(_redirectUrl ?? _baseUrl ?? '', url))
+          .where((url) => url.isNotEmpty)
+          .toSet()
+          .toList();
+    }
+
+    return resultList;
+  }
+
+  /// 获取单个文本（异步版本 - 支持ajax/webView等异步操作）
+  ///
+  /// 当规则中可能包含 ajax/webView 等异步 JS 调用时，必须使用此异步版本，
+  /// 否则同步版本 _evalJS 检测到异步调用会静默返回 null。
+  Future<String> getStringAsync(String? ruleStr, {dynamic mContent, bool isUrl = false}) async {
+    if (ruleStr == null || ruleStr.isEmpty) return '';
+
+    final ruleList = splitSourceRule(ruleStr);
+    return await getStringFromRulesAsync(ruleList, mContent: mContent, isUrl: isUrl);
+  }
+
+  /// 从规则列表获取单个文本（异步版本）
+  Future<String> getStringFromRulesAsync(
+    List<SourceRule> ruleList, {
+    dynamic mContent,
+    bool isUrl = false,
+    bool unescape = true,
+  }) async {
+    dynamic result;
+    final content = mContent ?? _content;
+
+    if (content != null && ruleList.isNotEmpty) {
+      result = content;
+
+      // 处理 NativeObject 特殊情况（与原项目对齐）
+      if (result is Map) {
+        final sourceRule = ruleList.first;
+        _putRule(sourceRule.putMap);
+        await sourceRule.makeUpRuleAsync(result);
+
+        // 对于Map类型，直接访问键值
+        if (sourceRule.getParamSize() > 1) {
+          // get {{}} 模式
+          result = sourceRule.rule;
+        } else {
+          // 键值直接访问
+          result = result[sourceRule.rule]?.toString();
+        }
+
+        // 处理替换
+        if (sourceRule.replaceRegex.isNotEmpty && result != null) {
+          result = _replaceRegex(result.toString(), sourceRule);
+        }
+      } else {
+        // 正常规则处理流程
+        for (final sourceRule in ruleList) {
+          _putRule(sourceRule.putMap);
+          await sourceRule.makeUpRuleAsync(result);
+
+          if (result == null) continue;
+
+          final rule = sourceRule.rule;
+          if (rule.isNotEmpty || sourceRule.replaceRegex.isEmpty) {
+            result = await _executeRuleAsync(sourceRule, rule, result, isUrl: isUrl);
+          }
+
+          // 处理替换
+          if (sourceRule.replaceRegex.isNotEmpty) {
+            result = _replaceRegex(result.toString(), sourceRule);
+          }
+        }
+      }
+    }
+
+    if (result == null) return '';
+
+    String resultStr = result is List ? result.join('\n') : result.toString();
+
+    // HTML实体解码（与原项目对齐）
+    if (unescape && resultStr.contains('&')) {
+      resultStr = _htmlUnescape(resultStr);
+    }
+
+    // 如果是URL，转换为绝对路径
+    if (isUrl) {
+      resultStr = _getAbsoluteURL(_redirectUrl ?? _baseUrl ?? '', resultStr);
+    }
+
+    return resultStr;
+  }
+
+  /// 获取单个元素（异步版本）
+  Future<dynamic> getElementAsync(String ruleStr) async {
+    if (ruleStr.isEmpty) return null;
+
+    dynamic result;
+    final content = _content;
+    final ruleList = splitSourceRule(ruleStr, getElements: true);
+
+    if (content != null && ruleList.isNotEmpty) {
+      result = content;
+
+      for (final sourceRule in ruleList) {
+        _putRule(sourceRule.putMap);
+        await sourceRule.makeUpRuleAsync(result);
+
+        if (result == null) continue;
+
+        final rule = sourceRule.rule;
+        result = await _executeRuleForElementsAsync(sourceRule, rule, result);
+
+        // 替换正则
+        if (sourceRule.replaceRegex.isNotEmpty) {
+          result = _replaceRegex(result.toString(), sourceRule);
+        }
+      }
+    }
+
+    return result;
+  }
+
+  /// 获取元素列表（异步版本）
+  Future<List<dynamic>> getElementsAsync(String ruleStr) async {
+    dynamic result;
+    final content = _content;
+    final ruleList = splitSourceRule(ruleStr, getElements: true);
+
+    if (content != null && ruleList.isNotEmpty) {
+      result = content;
+
+      for (final sourceRule in ruleList) {
+        _putRule(sourceRule.putMap);
+        await sourceRule.makeUpRuleAsync(result);
+
+        if (result == null) continue;
+
+        final rule = sourceRule.rule;
+        result = await _executeRuleForElementsAsync(sourceRule, rule, result);
+      }
+    }
+
+    if (result == null) return [];
+    if (result is List) return result;
+    return [result];
+  }
+
   /// 获取文本列表
   ///
   /// [rule] 规则字符串
@@ -568,6 +806,48 @@ class AnalyzeRule {
       case AnalyzeMode.Js:
         // JS模式不返回元素列表
         return _evalJS(rule, content);
+      default: // AnalyzeMode.Default
+        return _getAnalyzeByJSoup(content).getElements(rule);
+    }
+  }
+
+  /// 执行规则（异步版本 - 支持ajax/webView等异步操作）
+  Future<dynamic> _executeRuleAsync(SourceRule sourceRule, String rule, dynamic content, {bool isUrl = false}) async {
+    switch (sourceRule.mode) {
+      case AnalyzeMode.Js:
+        return await evalJSAsync(rule, result: content);
+      case AnalyzeMode.Json:
+        return _getAnalyzeByJSonPath(content).getString(rule);
+      case AnalyzeMode.XPath:
+        return _getAnalyzeByXPath(content).getString(rule);
+      case AnalyzeMode.Regex:
+        return _getAnalyzeByRegex(content.toString(), rule);
+      default: // AnalyzeMode.Default
+        // 对齐原项目：isUrl 时使用 getString0 只取第一个结果
+        if (isUrl) {
+          return _getAnalyzeByJSoup(content).getString0(rule);
+        }
+        return _getAnalyzeByJSoup(content).getString(rule);
+    }
+  }
+
+  /// 执行规则获取元素（异步版本）
+  Future<dynamic> _executeRuleForElementsAsync(
+    SourceRule sourceRule,
+    String rule,
+    dynamic content,
+  ) async {
+    switch (sourceRule.mode) {
+      case AnalyzeMode.Regex:
+        final patterns = rule.split('&&').map((p) => p.trim()).toList();
+        return AnalyzeByRegex.getElements(content.toString(), patterns);
+      case AnalyzeMode.Json:
+        return _getAnalyzeByJSonPath(content).getElements(rule);
+      case AnalyzeMode.XPath:
+        return _getAnalyzeByXPath(content).getElements(rule);
+      case AnalyzeMode.Js:
+        // JS模式不返回元素列表
+        return await evalJSAsync(rule, result: content);
       default: // AnalyzeMode.Default
         return _getAnalyzeByJSoup(content).getElements(rule);
     }

@@ -237,7 +237,7 @@ class WebBook {
     // 检测书源是否已登录（对应原项目 Line 71-75）
     final loginCheckJs = bookSource.loginCheckJs;
     if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
-      res = await analyzeUrl.evalJS(loginCheckJs, result: res) as StrResponse;
+      res = await analyzeUrl.evalJSAsync(loginCheckJs, result: res) as StrResponse;
     }
 
     // 检查重定向（对应原项目 Line 76）
@@ -306,7 +306,7 @@ class WebBook {
     // 检测书源是否已登录（对应原项目 Line 121-125）
     final loginCheckJs = bookSource.loginCheckJs;
     if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
-      res = await analyzeUrl.evalJS(loginCheckJs, result: res) as StrResponse;
+      res = await analyzeUrl.evalJSAsync(loginCheckJs, result: res) as StrResponse;
     }
 
     // 检查重定向（对应原项目 Line 126）
@@ -377,7 +377,7 @@ class WebBook {
     // 检测书源是否已登录（对应原项目 Line 172-176）
     final loginCheckJs = bookSource.loginCheckJs;
     if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
-      res = await analyzeUrl.evalJS(loginCheckJs, result: res) as StrResponse;
+      res = await analyzeUrl.evalJSAsync(loginCheckJs, result: res) as StrResponse;
     }
 
     // 检查重定向（对应原项目 Line 177）
@@ -439,7 +439,7 @@ class WebBook {
     // 检测书源是否已登录（对应原项目 Line 220-224）
     final loginCheckJs = bookSource.loginCheckJs;
     if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
-      res = await analyzeUrl.evalJS(loginCheckJs, result: res) as StrResponse;
+      res = await analyzeUrl.evalJSAsync(loginCheckJs, result: res) as StrResponse;
     }
 
     // 检查重定向（对应原项目 Line 225）
@@ -512,7 +512,7 @@ class WebBook {
         bookSource.loginCheckJs!.isNotEmpty) {
       try {
         // 执行 loginCheckJs（对应原项目 analyzeUrl.evalJS）
-        final checkResult = analyzeUrl.evalJS(
+        final checkResult = await analyzeUrl.evalJSAsync(
           bookSource.loginCheckJs!,
           result: res,
         );

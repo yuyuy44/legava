@@ -1420,6 +1420,55 @@ class AnalyzeUrl {
     }
   }
 
+  /// 执行 JS（异步版本 - 支持ajax/webView等异步操作）
+  ///
+  /// 对应原项目 AnalyzeUrl.evalJS，当 JS 脚本中包含 java.ajax()、
+  /// java.webView() 等异步调用时，必须使用此异步版本，
+  /// 否则同步版本 evalJS 检测到异步调用会静默返回 null。
+  ///
+  /// [jsStr] JS 代码字符串
+  /// [result] 要注入到 JS 上下文中的 result 变量
+  ///
+  /// 返回: JS 执行结果的 Future
+  Future<dynamic> evalJSAsync(String jsStr, {dynamic result}) async {
+    try {
+      // 创建 AnalyzeRule 实例来执行 JS
+      final analyzeRule = AnalyzeRule(ruleData: ruleData, source: source);
+
+      // 构建 bindings（对应原项目 buildScriptBindings）
+      final bindings = <String, dynamic>{
+        'java': this,
+        'baseUrl': baseUrl,
+        'cookie': CookieStore(),
+        'cache': CacheManager(),
+        'page': page,
+        'key': key,
+        'speakText': speakText,
+        'speakSpeed': speakSpeed,
+        'book': ruleData is Book ? ruleData : null,
+        'source': source,
+        'result': result,
+      };
+
+      // 获取共享的 JS Scope（如果有）
+      // 对应原项目: val sharedScope = source?.getShareScope()
+      // 注意：AnalyzeRule.evalJSAsync 内部会自行处理 sharedScope，
+      // 此处保留获取逻辑以保持与同步版本 evalJS 的一致性
+      if (source is Map<String, dynamic>) {
+        final jsLib = source['jsLib']?.toString();
+        if (jsLib != null && jsLib.isNotEmpty) {
+          SharedJsScope.getScopeSync(jsLib);
+        }
+      }
+
+      // 异步执行 JS
+      return await analyzeRule.evalJSAsync(jsStr, result: bindings);
+    } catch (e) {
+      LogUtils.e('AnalyzeUrl.evalJSAsync 执行错误', tag: 'AnalyzeUrl', error: e);
+      return null;
+    }
+  }
+
   @override
   String toString() {
     return 'AnalyzeUrl{url: $url, method: $method, headers: $headerMap}';

@@ -225,6 +225,79 @@ class SourceRule {
     _processReplaceRegex();
   }
 
+  /// 补充规则（异步版本 - 支持ajax/webView等异步操作）
+  ///
+  /// 对应同步方法 makeUpRule，当规则中包含 {{js}} 表达式且
+  /// JS 代码可能包含 ajax/webView 等异步调用时，必须使用此异步版本
+  Future<void> makeUpRuleAsync(dynamic result) async {
+    if (_ruleParam.isEmpty) {
+      // 没有需要替换的表达式，直接处理正则
+      _processReplaceRegex();
+      return;
+    }
+
+    final infoVal = StringBuffer();
+
+    // 倒序遍历 ruleParam
+    for (int i = _ruleParam.length - 1; i >= 0; i--) {
+      final regType = _ruleType[i];
+
+      if (regType > _defaultRuleType) {
+        // 正则分组引用 $1, $2...
+        if (result is List) {
+          if (result.length > regType && result[regType] != null) {
+            infoVal.write(result[regType]);
+          }
+        } else if (result is String) {
+          // 如果是字符串，尝试按 ## 分割
+          final parts = result.split('##');
+          if (parts.length > regType) {
+            infoVal.write(parts[regType].trim());
+          }
+        } else {
+          infoVal.write(_ruleParam[i]);
+        }
+      } else if (regType == _jsRuleType) {
+        // JS 表达式 {{...}}
+        if (_isRule(_ruleParam[i])) {
+          // 如果是规则，递归解析（异步）
+          final ruleList = _analyzer.getOrCreateSingleSourceRule(_ruleParam[i]);
+          if (ruleList.isNotEmpty) {
+            final value = await _analyzer.getStringFromRulesAsync(ruleList);
+            infoVal.write(value);
+          }
+        } else {
+          // 执行 JS 代码（异步）
+          try {
+            final jsResult = await _analyzer.evalJSAsync(_ruleParam[i], result: result);
+            if (jsResult != null) {
+              if (jsResult is num && jsResult % 1.0 == 0) {
+                infoVal.write(jsResult.toInt());
+              } else {
+                infoVal.write(jsResult.toString());
+              }
+            }
+          } catch (e) {
+            print('JS执行错误: $e');
+          }
+        }
+      } else if (regType == _getRuleType) {
+        // @get:{key} 变量
+        final value = _analyzer.get(_ruleParam[i]);
+        infoVal.write(value);
+      } else {
+        // 默认：直接插入文本
+        infoVal.write(_ruleParam[i]);
+      }
+    }
+
+    // 用替换后的值重建 rule
+    rule = infoVal.toString();
+
+    // 处理 ##regex##replacement
+    _processReplaceRegex();
+  }
+
   /// 处理正则替换
   void _processReplaceRegex() {
     final ruleStrS = rule.split('##');
