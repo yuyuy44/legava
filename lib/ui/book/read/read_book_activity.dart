@@ -17,6 +17,7 @@ import 'package:legado_flutter/helpers/intent_help.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
 import 'package:legado_flutter/models/read_aloud.dart';
 import 'package:legado_flutter/models/read_book.dart';
+import 'package:legado_flutter/models/cache_book.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'package:legado_flutter/ui/book/bookmark/bookmark_dialog.dart';
 import 'package:legado_flutter/ui/book/changesource/change_book_source_dialog.dart';
@@ -285,6 +286,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _cancelUpSeekBarListener?.call();
     _cancelUpBookTocListener?.call();
     _screenOffTimer?.cancel();
+    _simulatedReadingTimer?.cancel();
     autoPageStop();
     _readNotifier.saveProgress();
     super.dispose();
@@ -362,6 +364,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (aloud.isSpeaking) return false;
     // 自动翻页中，不能直接退出
     if (_isAutoPage) return false;
+    // 模拟阅读中，不能直接退出
+    if (_isSimulatedReading) return false;
     // 全文搜索模式，不能直接退出
     if (_isShowingSearchResult) return false;
     // 菜单可见，不能直接退出（先关闭菜单）
@@ -402,6 +406,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 自动翻页中，停止自动翻页
     if (_isAutoPage) {
       autoPageStop();
+      return;
+    }
+    // 模拟阅读中，停止模拟阅读
+    if (_isSimulatedReading) {
+      _stopSimulatedReading();
       return;
     }
     // 菜单可见，关闭菜单
@@ -1570,30 +1579,268 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     );
   }
 
-  /// 下载 - 对应原项目 menu_download
+  /// 下载 - 对应原项目 menu_download（对应原项目 CacheBook.start）
   void _downloadChapters() {
     setState(() => _showMenu = false);
-    // TODO: 下载功能需实现具体逻辑
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('下载功能开发中')),
+    final book = _readState.book;
+    if (book == null) return;
+    if (book.isLocal) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('本地书籍无需下载')),
+      );
+      return;
+    }
+
+    final chapterList = _readState.chapterList;
+    if (chapterList.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('章节列表为空')),
+      );
+      return;
+    }
+
+    // 显示下载范围选择对话框（对应原项目 DownloadDialog）
+    final durIndex = _readState.durChapterIndex;
+    final lastIndex = book.lastChapterIndex;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('下载章节'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('当前章节: ${chapterList[durIndex].title}'),
+            Text('总章节数: ${chapterList.length}'),
+            const SizedBox(height: 16),
+            const Text('选择下载范围:'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _startCache(book, durIndex, lastIndex);
+            },
+            child: const Text('下载后续章节'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _startCache(book, 0, lastIndex);
+            },
+            child: const Text('下载全部章节'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+        ],
+      ),
     );
   }
 
-  /// 模拟阅读 - 对应原项目 menu_simulated_reading
+  /// 启动缓存下载（对应原项目 CacheBook.start）
+  Future<void> _startCache(Book book, int start, int end) async {
+    final cacheBookNotifier = ref.read(cacheBookProvider.notifier);
+    final task = await cacheBookNotifier.getOrCreateByBookUrl(book.bookUrl);
+    if (task != null) {
+      await cacheBookNotifier.addDownload(book.bookUrl, start, end);
+      await cacheBookNotifier.startProcessJob();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('开始缓存 ${book.name}，从第${start + 1}章到第${end + 1}章')),
+        );
+      }
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('无法创建缓存任务，请检查书源')),
+        );
+      }
+    }
+  }
+
+  // 模拟阅读定时器（对应原项目 menu_simulated_reading）
+  Timer? _simulatedReadingTimer;
+  bool _isSimulatedReading = false;
+  int _simulatedReadingSpeed = 5; // 秒/页
+
+  /// 模拟阅读 - 对应原项目 menu_simulated_reading（自动翻页+计时）
   void _simulatedReading() {
     setState(() => _showMenu = false);
-    // TODO: 模拟阅读需实现具体逻辑
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('模拟阅读功能开发中')),
+
+    if (_isSimulatedReading) {
+      _stopSimulatedReading();
+      return;
+    }
+
+    // 显示模拟阅读配置对话框
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('模拟阅读'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('每 $_simulatedReadingSpeed 秒自动翻页'),
+              const SizedBox(height: 16),
+              Slider(
+                value: _simulatedReadingSpeed.toDouble(),
+                min: 1.0,
+                max: 60.0,
+                divisions: 59,
+                label: '$_simulatedReadingSpeed秒',
+                onChanged: (value) {
+                  setDialogState(() => _simulatedReadingSpeed = value.toInt());
+                },
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                '提示：启动后将按设定间隔自动翻页',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _startSimulatedReading();
+              },
+              child: const Text('开始'),
+            ),
+          ],
+        ),
+      ),
     );
+  }
+
+  /// 开始模拟阅读（对应原项目 Timer 定时翻页）
+  void _startSimulatedReading() {
+    _isSimulatedReading = true;
+    // 保持屏幕常亮
+    _screenTimeOut = -1;
+    screenOffTimerStart();
+
+    _simulatedReadingTimer?.cancel();
+    _simulatedReadingTimer = Timer.periodic(
+      Duration(seconds: _simulatedReadingSpeed),
+      (_) {
+        if (!mounted) {
+          _stopSimulatedReading();
+          return;
+        }
+        // 自动翻到下一页（对应原项目 ReadBook.moveToNextPage）
+        try {
+          (_readViewKey.currentState as dynamic).keyTurnPage(PageDirection.next);
+        } catch (_) {}
+      },
+    );
+
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('模拟阅读已开始，每$_simulatedReadingSpeed秒翻页'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// 停止模拟阅读
+  void _stopSimulatedReading() {
+    _simulatedReadingTimer?.cancel();
+    _simulatedReadingTimer = null;
+    _isSimulatedReading = false;
+    // 恢复屏幕超时设置
+    _upScreenTimeOut();
+    if (mounted) {
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('模拟阅读已停止'),
+          duration: Duration(seconds: 1),
+        ),
+      );
+    }
   }
 
   /// 编码设置 - 对应原项目 menu_set_charset（本地书籍）
   void _setCharset() {
     setState(() => _showMenu = false);
-    // TODO: 编码设置需实现具体逻辑
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('编码设置功能开发中')),
+    final book = _readState.book;
+    if (book == null) return;
+    if (!book.isLocalTxt) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('仅本地TXT书籍支持编码设置')),
+      );
+      return;
+    }
+
+    // 编码选项列表（对应原项目 CharsetDialog）
+    final charsetOptions = [
+      'UTF-8',
+      'GBK',
+      'GB18030',
+      'GB2312',
+      'Big5',
+      'ISO-8859-1',
+      'Windows-1252',
+    ];
+    final currentCharset = book.charset ?? 'UTF-8';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('选择编码'),
+        children: charsetOptions.map((charset) {
+          final isSelected = charset == currentCharset;
+          return SimpleDialogOption(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              if (charset != currentCharset) {
+                book.charset = charset;
+                appDb.bookDao.updateBook(book: book);
+                // 重新加载当前章节内容以应用新编码
+                _readNotifier.loadContentAwait(
+                  _readState.durChapterIndex,
+                  upContent: true,
+                  resetPageOffset: false,
+                );
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('编码已切换为 $charset，正在重新加载...'),
+                      duration: const Duration(seconds: 1),
+                    ),
+                  );
+                }
+              }
+            },
+            child: Row(
+              children: [
+                Icon(
+                  isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  charset,
+                  style: isSelected
+                      ? const TextStyle(fontWeight: FontWeight.bold)
+                      : null,
+                ),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
     );
   }
 

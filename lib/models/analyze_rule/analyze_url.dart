@@ -637,6 +637,9 @@ class AnalyzeUrl {
         jsExt: _JsExtensionsWrapper(source: source),
       );
 
+      // 注册所有 JsExtensions 桥接方法（包括 ajax/webView 等）
+      bridge.registerAllSync();
+
       // 注册 javaPut 桥接
       bridge.register('javaPut', (args) {
         if (args is List && args.length >= 2) {
@@ -660,6 +663,7 @@ class AnalyzeUrl {
 
       // bindings["java"] = this
       // java 对象提供 put() 和 get() 方法，用于在 JS 中读写变量
+      // 同时提供 ajax()、webView() 等网络请求方法
       // 通过 JsBridge 调用 Dart 的 _putVariable 和 _getVariable 方法
       engine.evaluate('''
         var java = {
@@ -667,11 +671,34 @@ class AnalyzeUrl {
           put: function(key, value) {
             return javaPut(key, value);
           },
-          
+
           // 获取变量（调用 Dart 方法）
           get: function(key) {
             return javaGet(key);
-          }
+          },
+
+          // 网络请求方法（通过桥接调用，返回 Promise）
+          ajax: function(url) { return ajax(url); },
+          ajaxAsync: function(url) { return ajaxAsync(url); },
+          webView: function(html, url, js) { return webView(html, url, js); },
+          webViewAsync: function(html, url, js) { return webViewAsync(html, url, js); },
+
+          // 编码工具方法
+          base64Encode: function(str) { return base64Encode(str); },
+          base64Decode: function(str) { return base64Decode(str); },
+          md5: function(str) { return md5(str); },
+          sha256: function(str) { return sha256(str); },
+          sha1: function(str) { return sha1(str); },
+          encodeURI: function(str) { return encodeURI(str); },
+          decodeURI: function(str) { return decodeURI(str); },
+          escape: function(str) { return escape(str); },
+          htmlEncode: function(str) { return htmlEncode(str); },
+          htmlDecode: function(str) { return htmlDecode(str); },
+          log: function(msg) { return log(msg); },
+          uuid: function() { return uuid(); },
+          timestamp: function() { return timestamp(); },
+          getCookie: function(tag) { return cookieGet(tag); },
+          setCookie: function(url, cookie) { return cookieSet(url, cookie); }
         };
       ''');
 

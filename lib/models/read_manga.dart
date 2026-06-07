@@ -454,12 +454,16 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       // 2. 获取章节列表（对应原项目 Line 75）
       final chapters = await appDb.bookChapterDao.getChapterList(book.bookUrl);
 
+      // 3. 更新模拟章节总数（对应原项目 ReadManga.simulatedChapterSize）
+      // 无论章节列表是否为空，都从数据库获取实际总数
+      final chapterCount = await appDb.bookChapterDao.getChapterCount(
+        book.bookUrl,
+      );
+      state = state.copyWith(simulatedChapterSize: chapterCount);
+
       if (chapters.isEmpty) {
         throw Exception('章节列表为空');
       }
-
-      // 3. 更新模拟章节总数（对应原项目 ReadManga.simulatedChapterSize）
-      state = state.copyWith(simulatedChapterSize: chapters.length);
 
       // 4. 加载当前章节、前一章、后一章（对应原项目 Line 154-159）
       await loadContent(chapterIndex); // 当前章
@@ -508,6 +512,10 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     final chapterSize = await appDb.bookChapterDao.getChapterCount(
       state.book!.bookUrl,
     );
+    // 同步更新模拟章节总数（对应原项目 ReadManga.simulatedChapterSize）
+    if (chapterSize != state.simulatedChapterSize) {
+      state = state.copyWith(simulatedChapterSize: chapterSize);
+    }
     if (state.durChapterIndex >= chapterSize - 1) {
       print('ReadMangaNotifier.loadNextChapter - 没有下一章');
       return;
@@ -551,6 +559,14 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
   /// 加载上一章（对应原项目 ReadManga.moveToPrevChapter Line 301-321）
   Future<void> loadPrevChapter() async {
     if (state.book == null) return;
+
+    // 同步更新模拟章节总数（对应原项目 ReadManga.simulatedChapterSize）
+    final chapterSize = await appDb.bookChapterDao.getChapterCount(
+      state.book!.bookUrl,
+    );
+    if (chapterSize != state.simulatedChapterSize) {
+      state = state.copyWith(simulatedChapterSize: chapterSize);
+    }
 
     // 检查是否有上一章（对应原项目 Line 302）
     if (state.durChapterIndex <= 0) {

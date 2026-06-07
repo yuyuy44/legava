@@ -11,6 +11,8 @@ import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'config/manga_footer_setting_dialog.dart'; // MangaFooterSettingDialog
 import 'config/manga_footer_config.dart'; // MangaFooterConfig
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
+import '../toc/toc_activity.dart'; // TocScreen
+import '../toc/toc_activity_result.dart'; // TocActivityResult
 import 'dart:convert'; // jsonDecode
 
 /// 漫画阅读界面 - 对应原 Android 项目的 ReadMangaActivity
@@ -525,7 +527,6 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
     if (currentPage.imageUrl.isEmpty) return const SizedBox.shrink();
 
     final chapterIndex = state.durChapterIndex;
-    // TODO: [ReadManga] simulatedChapterSize 需要实现对应原项目的章节总数获取
     final chapterSize = state.simulatedChapterSize;
     final chapterPos = currentPage.pageIndex;
     final imageCount = pages.where((p) => p.imageUrl.isNotEmpty).length;
@@ -658,7 +659,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
                       tooltip: '目录',
                       onPressed: () {
                         _toggleMenu();
-                        // TODO: [TocActivity] 打开目录页面
+                        _openChapterList();
                       },
                     ),
                     // 设置按钮（对应原项目 R.id.menu_manga_footer_config）
@@ -1049,6 +1050,23 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
       _disableClickScroll = !_disableClickScroll;
     });
     AppConfig.instance.disableClickScroll = _disableClickScroll;
+  }
+
+  /// 打开目录页面（对应原项目 menu_catalog）
+  void _openChapterList() {
+    final book = ref.read(readMangaProvider).book;
+    if (book == null) return;
+
+    Navigator.push<TocActivityResult>(
+      context,
+      MaterialPageRoute(builder: (_) => TocScreen(bookUrl: book.bookUrl)),
+    ).then((result) {
+      if (result != null && mounted) {
+        // 跳转到选中的章节（对应原项目 ReadManga.moveToChapter）
+        final notifier = ref.read(readMangaProvider.notifier);
+        notifier.jumpToChapter(result.index);
+      }
+    });
   }
 
   /// 显示漫画设置对话框（对应原项目 Line 45-47, 540-543）

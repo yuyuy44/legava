@@ -42,7 +42,7 @@ mixin JsExtensions {
 
   // ==================== 网络请求 ====================
 
-  /// 访问网络，返回字符串（同步阻塞）
+  /// 访问网络，返回字符串
   ///
   /// [url] URL地址或参数列表
   ///
@@ -50,21 +50,9 @@ mixin JsExtensions {
   ///
   /// 对应原项目: JsExtensions.ajax() L93-108
   /// 原项目使用 runBlocking 实现同步调用，Flutter 中无法直接阻塞，
-  /// 因此在 JS 引擎上下文中使用异步版本 ajaxAsync 替代。
-  /// 此同步方法仅作为兼容接口，实际调用 ajaxAsync。
-  String? ajax(dynamic url) {
-    try {
-      final urlStr = _extractUrl(url);
-      if (urlStr.isEmpty) return null;
-
-      // Flutter 无法使用 runBlocking，在 JS 引擎中应使用 ajaxAsync
-      // 此处保留同步签名以兼容 JS 脚本，但建议使用异步版本
-      throw UnimplementedError(
-        'ajax requires async context, use ajaxAsync instead',
-      );
-    } catch (e) {
-      return 'Error: $e';
-    }
+  /// 因此改为异步方法，由 JS Bridge 的异步机制处理同步调用兼容。
+  Future<String?> ajax(dynamic url) async {
+    return ajaxAsync(url);
   }
 
   /// 访问网络（异步版本）
@@ -164,13 +152,13 @@ mixin JsExtensions {
     }
   }
 
-  /// 使用WebView访问网络（同步签名，需在异步上下文中调用）
-  String? webView(String? html, String? url, String? js) {
-    // 同步版本无法直接使用异步的 BackstageWebView
-    // 在 JS 引擎中应使用 webViewAsync
-    throw UnimplementedError(
-      'webView requires async context, use webViewAsync instead',
-    );
+  /// 使用WebView访问网络
+  ///
+  /// 对应原项目: JsExtensions.webView() L170-183
+  /// 原项目使用 runBlocking 实现同步调用，Flutter 中无法直接阻塞，
+  /// 因此改为异步方法，由 JS Bridge 的异步机制处理同步调用兼容。
+  Future<String?> webView(String? html, String? url, String? js) async {
+    return webViewAsync(html, url, js);
   }
 
   // ==================== 编码工具 ====================

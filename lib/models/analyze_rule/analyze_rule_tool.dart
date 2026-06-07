@@ -5,6 +5,7 @@
 /// 这是一个普通类（非Riverpod），可在业务逻辑中直接使用
 library;
 
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter_js/flutter_js.dart'; // JavascriptRuntime, QuickJsRuntime2
@@ -622,143 +623,34 @@ class AnalyzeRule {
   dynamic _evalJS(String script, dynamic result) {
     try {
       // 懒初始化：首次使用时创建引擎并注册JsExtensions
-      if (_jsRuntime == null) {
-        // 创建QuickJsRuntime2（同步引擎）
-        _jsRuntime = getJavascriptRuntime(forceJavascriptCoreOnAndroid: false);
-
-        // 同步注册JsExtensions
-        final jsExt = _source != null
-            ? _createJsExtensionsWithSource(_source)
-            : _JsExtensionsWrapper();
-        _jsBridge = JsBridge(_jsRuntime!, jsExt: jsExt);
-        _jsBridge!.registerAllSync(); // 同步注册！
-
-        // 注册 java.put 和 java.get 桥接方法
-        _jsBridge!.register('javaPut', (args) {
-          if (args is List && args.length >= 2) {
-            final key = args[0].toString();
-            final value = args[1].toString();
-            return put(key, value);
-          }
-          return '';
-        });
-
-        _jsBridge!.register('javaGet', (args) {
-          if (args is List && args.isNotEmpty) {
-            final key = args[0].toString();
-            return get(key);
-          }
-          return '';
-        });
-
-        // 注册 cookie 桥接方法
-        _jsBridge!.register('cookieGetCookie', (args) {
-          if (args is List && args.isNotEmpty) {
-            final domain = args[0].toString();
-            return cookieStore.getCookie(domain) ?? '';
-          }
-          return '';
-        });
-
-        _jsBridge!.register('cookieSetCookie', (args) {
-          if (args is List && args.length >= 2) {
-            final url = args[0].toString();
-            final cookie = args[1].toString();
-            cookieStore.setCookie(url, cookie);
-            return true;
-          }
-          return false;
-        });
-      }
+      _ensureJsEngine();
 
       // 注入所有 bindings 变量（对齐原项目 buildScriptBindings）
-      final bindingsScript = StringBuffer();
+      final bindingsScript = _buildBindingsScript(result);
 
-      // bindings["java"] = this（提供 put() 和 get() 方法）
-      bindingsScript.writeln('''
-        var java = {
-          put: function(key, value) { return javaPut(key, value); },
-          get: function(key) { return javaGet(key); }
-        };
-      ''');
+      // 检测脚本是否包含异步操作（ajax/webView等）
+      final needsAsync = _containsAsyncCall(script);
 
-      // bindings["cookie"] = CookieStore（提供 getCookie 和 setCookie 方法）
-      bindingsScript.writeln('''
-        var cookie = {
-          getCookie: function(domain) { return cookieGetCookie(domain); },
-          setCookie: function(url, cookie) { return cookieSetCookie(url, cookie); }
-        };
-      ''');
+      if (needsAsync) {
+        // 包含异步操作的脚本：
+        // 由于 _evalJS 是同步方法，无法真正 await 异步结果，
+        // 这里将脚本包装为 async IIFE 执行，但同步返回值会是 Promise 对象。
+        // 调用方如需获取异步结果，应使用 evalJSAsync() 方法。
+        final preprocessed = _preprocessJsForAsync(script);
+        final wrappedScript = '$bindingsScript$preprocessed';
 
-      // bindings["cache"] = CacheManager（简化：注入空对象，复杂操作通过java.get/put）
-      bindingsScript.writeln('var cache = {};');
+        // 将脚本包装在 async IIFE 中以支持 await 语法
+        final asyncWrappedScript = '(async function() { $wrappedScript })();';
 
-      // bindings["baseUrl"] = baseUrl
-      if (_baseUrl != null && _baseUrl!.isNotEmpty) {
-        bindingsScript.writeln('var baseUrl = ${_toJsonString(_baseUrl)};');
+        // 执行异步脚本（evaluate 会立即返回，结果为 Promise）
+        _jsRuntime!.evaluate(asyncWrappedScript);
+
+        // 同步上下文下无法等待 Promise 完成
+        // 返回 null，调用方应使用 evalJSAsync() 获取异步结果
+        return null;
       }
 
-      // bindings["source"] = source
-      if (_source != null) {
-        try {
-          final sourceJson = JsonExtensions.encodeCompact(_source);
-          bindingsScript.writeln('var source = $sourceJson;');
-        } catch (e) {
-          bindingsScript.writeln('var source = ${_toJsonString(_source.toString())};');
-        }
-      }
-
-      // bindings["book"] = ruleData as? Book
-      final book = _ruleData;
-      if (book != null) {
-        try {
-          final bookJson = JsonExtensions.encodeCompact(book);
-          bindingsScript.writeln('var book = $bookJson;');
-        } catch (e) {
-          bindingsScript.writeln('var book = {};');
-        }
-      }
-
-      // bindings["result"] = result
-      bindingsScript.writeln('var result = ${_toJsonString(result)};');
-
-      // bindings["chapter"] = chapter
-      if (_chapter != null) {
-        try {
-          final chapterJson = JsonExtensions.encodeCompact(_chapter);
-          bindingsScript.writeln('var chapter = $chapterJson;');
-        } catch (e) {
-          bindingsScript.writeln('var chapter = {};');
-        }
-      }
-
-      // bindings["title"] = chapter?.title
-      if (_chapter != null && _chapter!.title.isNotEmpty) {
-        bindingsScript.writeln('var title = ${_toJsonString(_chapter!.title)};');
-      }
-
-      // bindings["src"] = content
-      if (_content != null) {
-        bindingsScript.writeln('var src = ${_toJsonString(_content.toString())};');
-      }
-
-      // bindings["nextChapterUrl"] = nextChapterUrl
-      if (_nextChapterUrl != null && _nextChapterUrl!.isNotEmpty) {
-        bindingsScript.writeln('var nextChapterUrl = ${_toJsonString(_nextChapterUrl)};');
-      }
-
-      // bindings["rssArticle"] = rssArticle
-      final rssArticle = _ruleData;
-      if (rssArticle != null) {
-        try {
-          final articleJson = JsonExtensions.encodeCompact(rssArticle);
-          bindingsScript.writeln('var rssArticle = $articleJson;');
-        } catch (e) {
-          // rssArticle 可能不是 RssArticle 类型，跳过
-        }
-      }
-
-      // 组合脚本：先注入 bindings，再执行用户脚本
+      // 同步脚本：直接执行
       final wrappedScript = '$bindingsScript$script';
       final jsResult = _jsRuntime!.evaluate(wrappedScript);
 
@@ -768,6 +660,330 @@ class AnalyzeRule {
       print('JS执行错误: $e');
       return null;
     }
+  }
+
+  /// 执行JavaScript（异步版本 - 支持ajax/webView等异步操作）
+  ///
+  /// [script] JavaScript脚本
+  /// [result] 传入的结果对象
+  ///
+  /// 返回: 脚本执行结果的Future
+  ///
+  /// 当JS脚本中包含 java.ajax()、java.webView() 等异步调用时，
+  /// 必须使用此异步版本，否则异步操作无法正确完成。
+  Future<dynamic> evalJSAsync(String script, {dynamic result}) async {
+    try {
+      // 懒初始化：首次使用时创建引擎并注册JsExtensions
+      _ensureJsEngine();
+
+      // 注入所有 bindings 变量
+      final bindingsScript = _buildBindingsScript(result);
+
+      // 检测并预处理异步操作
+      final needsAsync = _containsAsyncCall(script);
+      String finalScript;
+      if (needsAsync) {
+        finalScript = _preprocessJsForAsync(script);
+      } else {
+        finalScript = script;
+      }
+
+      final wrappedScript = '$bindingsScript$finalScript';
+
+      if (needsAsync) {
+        // 异步脚本：使用 Promise + sendMessage 机制获取结果
+        final completer = Completer<dynamic>();
+
+        // 注册一次性结果回调
+        final resultHandler = '_evalAsyncResult_${DateTime.now().millisecondsSinceEpoch}';
+        _jsBridge!.register(resultHandler, (args) {
+          if (!completer.isCompleted) {
+            completer.complete(args);
+          }
+        });
+
+        // 包装异步脚本：执行完成后通过 sendMessage 返回结果
+        final asyncWrappedScript = '''
+          (async function() {
+            try {
+              var __asyncResult = await (async function() {
+                $wrappedScript
+              })();
+              sendMessage('$resultHandler', JSON.stringify(__asyncResult));
+            } catch (e) {
+              sendMessage('$resultHandler', JSON.stringify('ERROR: ' + e));
+            }
+          })();
+        ''';
+
+        _jsRuntime!.evaluate(asyncWrappedScript);
+
+        // 等待异步结果（超时30秒）
+        final asyncResult = await completer.future.timeout(
+          const Duration(seconds: 30),
+          onTimeout: () => null,
+        );
+        return asyncResult;
+      } else {
+        // 同步脚本：直接执行
+        final jsResult = _jsRuntime!.evaluate(wrappedScript);
+        return jsResult.stringResult;
+      }
+    } catch (e) {
+      print('JS异步执行错误: $e');
+      return null;
+    }
+  }
+
+  /// 确保JS引擎已初始化并注册了所有桥接方法
+  void _ensureJsEngine() {
+    if (_jsRuntime != null) return;
+
+    // 创建QuickJsRuntime2（同步引擎）
+    _jsRuntime = getJavascriptRuntime(forceJavascriptCoreOnAndroid: false);
+
+    // 同步注册JsExtensions
+    final jsExt = _source != null
+        ? _createJsExtensionsWithSource(_source)
+        : _JsExtensionsWrapper();
+    _jsBridge = JsBridge(_jsRuntime!, jsExt: jsExt);
+    _jsBridge!.registerAllSync(); // 同步注册！
+
+    // 注册 java.put 和 java.get 桥接方法
+    _jsBridge!.register('javaPut', (args) {
+      if (args is List && args.length >= 2) {
+        final key = args[0].toString();
+        final value = args[1].toString();
+        return put(key, value);
+      }
+      return '';
+    });
+
+    _jsBridge!.register('javaGet', (args) {
+      if (args is List && args.isNotEmpty) {
+        final key = args[0].toString();
+        return get(key);
+      }
+      return '';
+    });
+
+    // 注册 cookie 桥接方法
+    _jsBridge!.register('cookieGetCookie', (args) {
+      if (args is List && args.isNotEmpty) {
+        final domain = args[0].toString();
+        return cookieStore.getCookie(domain) ?? '';
+      }
+      return '';
+    });
+
+    _jsBridge!.register('cookieSetCookie', (args) {
+      if (args is List && args.length >= 2) {
+        final url = args[0].toString();
+        final cookie = args[1].toString();
+        cookieStore.setCookie(url, cookie);
+        return true;
+      }
+      return false;
+    });
+  }
+
+  /// 构建 bindings 脚本（对齐原项目 buildScriptBindings）
+  String _buildBindingsScript(dynamic result) {
+    final bindingsScript = StringBuffer();
+
+    // bindings["java"] = JsExtensions 实例
+    // 对齐原项目：java 变量提供所有 JsExtensions 方法
+    bindingsScript.writeln('''
+      var java = {
+        put: function(key, value) { return javaPut(key, value); },
+        get: function(key) { return javaGet(key); },
+        ajax: function(url) { return ajax(url); },
+        ajaxAsync: function(url) { return ajaxAsync(url); },
+        webView: function(html, url, js) { return webView(html, url, js); },
+        webViewAsync: function(html, url, js) { return webViewAsync(html, url, js); },
+        base64Encode: function(str) { return base64Encode(str); },
+        base64Decode: function(str) { return base64Decode(str); },
+        md5: function(str) { return md5(str); },
+        sha256: function(str) { return sha256(str); },
+        sha1: function(str) { return sha1(str); },
+        encodeURI: function(str) { return encodeURI(str); },
+        decodeURI: function(str) { return decodeURI(str); },
+        escape: function(str) { return escape(str); },
+        htmlEncode: function(str) { return htmlEncode(str); },
+        htmlDecode: function(str) { return htmlDecode(str); },
+        unicodeEscape: function(str) { return unicodeEscape(str); },
+        unicodeUnescape: function(str) { return unicodeUnescape(str); },
+        isJson: function(str) { return isJson(str); },
+        log: function(msg) { return log(msg); },
+        uuid: function() { return uuid(); },
+        timestamp: function() { return timestamp(); },
+        formatDate: function(ts, fmt) { return formatDate(ts, fmt); },
+        getCookie: function(tag) { return cookieGetCookie(tag); },
+        setCookie: function(url, cookie) { return cookieSetCookie(url, cookie); }
+      };
+    ''');
+
+    // bindings["cookie"] = CookieStore（提供 getCookie 和 setCookie 方法）
+    bindingsScript.writeln('''
+      var cookie = {
+        getCookie: function(domain) { return cookieGetCookie(domain); },
+        setCookie: function(url, cookie) { return cookieSetCookie(url, cookie); }
+      };
+    ''');
+
+    // bindings["cache"] = CacheManager（简化：注入空对象，复杂操作通过java.get/put）
+    bindingsScript.writeln('var cache = {};');
+
+    // bindings["baseUrl"] = baseUrl
+    if (_baseUrl != null && _baseUrl!.isNotEmpty) {
+      bindingsScript.writeln('var baseUrl = ${_toJsonString(_baseUrl)};');
+    }
+
+    // bindings["source"] = source
+    if (_source != null) {
+      try {
+        final sourceJson = JsonExtensions.encodeCompact(_source);
+        bindingsScript.writeln('var source = $sourceJson;');
+      } catch (e) {
+        bindingsScript.writeln('var source = ${_toJsonString(_source.toString())};');
+      }
+    }
+
+    // bindings["book"] = ruleData as? Book
+    final book = _ruleData;
+    if (book != null) {
+      try {
+        final bookJson = JsonExtensions.encodeCompact(book);
+        bindingsScript.writeln('var book = $bookJson;');
+      } catch (e) {
+        bindingsScript.writeln('var book = {};');
+      }
+    }
+
+    // bindings["result"] = result
+    bindingsScript.writeln('var result = ${_toJsonString(result)};');
+
+    // bindings["chapter"] = chapter
+    if (_chapter != null) {
+      try {
+        final chapterJson = JsonExtensions.encodeCompact(_chapter);
+        bindingsScript.writeln('var chapter = $chapterJson;');
+      } catch (e) {
+        bindingsScript.writeln('var chapter = {};');
+      }
+    }
+
+    // bindings["title"] = chapter?.title
+    if (_chapter != null && _chapter!.title.isNotEmpty) {
+      bindingsScript.writeln('var title = ${_toJsonString(_chapter!.title)};');
+    }
+
+    // bindings["src"] = content
+    if (_content != null) {
+      bindingsScript.writeln('var src = ${_toJsonString(_content.toString())};');
+    }
+
+    // bindings["nextChapterUrl"] = nextChapterUrl
+    if (_nextChapterUrl != null && _nextChapterUrl!.isNotEmpty) {
+      bindingsScript.writeln('var nextChapterUrl = ${_toJsonString(_nextChapterUrl)};');
+    }
+
+    // bindings["rssArticle"] = rssArticle
+    final rssArticle = _ruleData;
+    if (rssArticle != null) {
+      try {
+        final articleJson = JsonExtensions.encodeCompact(rssArticle);
+        bindingsScript.writeln('var rssArticle = $articleJson;');
+      } catch (e) {
+        // rssArticle 可能不是 RssArticle 类型，跳过
+      }
+    }
+
+    return bindingsScript.toString();
+  }
+
+  /// 检测JS脚本是否包含异步调用（ajax/webView等）
+  bool _containsAsyncCall(String script) {
+    // 检测 java.ajax()、java.webView() 等异步调用
+    // 也检测直接的 ajax()、webView() 调用
+    // 使用简单模式匹配，避免复杂 lookbehind
+    if (script.contains(RegExp(r'java\s*\.\s*ajax\s*\('))) return true;
+    if (script.contains(RegExp(r'java\s*\.\s*webView\s*\('))) return true;
+    if (script.contains(RegExp(r'\bajaxAsync\s*\('))) return true;
+    if (script.contains(RegExp(r'\bwebViewAsync\s*\('))) return true;
+    // 检测独立的 ajax()/webView() 调用（不在 java. 后面的）
+    // 通过排除 java.ajax 模式来检测
+    final ajaxMatches = RegExp(r'\bajax\s*\(').allMatches(script);
+    final javaAjaxMatches = RegExp(r'java\s*\.\s*ajax\s*\(').allMatches(script);
+    if (ajaxMatches.length > javaAjaxMatches.length) return true;
+    final webViewMatches = RegExp(r'\bwebView\s*\(').allMatches(script);
+    final javaWebViewMatches =
+        RegExp(r'java\s*\.\s*webView\s*\(').allMatches(script);
+    if (webViewMatches.length > javaWebViewMatches.length) return true;
+    return false;
+  }
+
+  /// 预处理JS代码，将同步ajax/webView调用转换为异步模式
+  ///
+  /// 原项目的Rhino引擎支持 runBlocking 同步调用，
+  /// Flutter的QuickJS引擎不支持同步阻塞，因此需要：
+  /// 1. 在 java.ajax() 前添加 await
+  /// 2. 在 java.webView() 前添加 await
+  /// 3. 将整个脚本包装在 async IIFE 中
+  String _preprocessJsForAsync(String script) {
+    var processed = script;
+
+    // 替换 java.ajax(...) 为 await java.ajax(...)
+    // 注意：避免重复添加 await（已经是 await java.ajax 的情况）
+    processed = processed.replaceAllMapped(
+      RegExp(r'(?<!await\s)java\.ajax\('),
+      (match) => 'await java.ajax(',
+    );
+
+    // 替换 java.webView(...) 为 await java.webView(...)
+    processed = processed.replaceAllMapped(
+      RegExp(r'(?<!await\s)java\.webView\('),
+      (match) => 'await java.webView(',
+    );
+
+    // 替换 java.ajaxAsync(...) 为 await java.ajaxAsync(...)
+    processed = processed.replaceAllMapped(
+      RegExp(r'(?<!await\s)java\.ajaxAsync\('),
+      (match) => 'await java.ajaxAsync(',
+    );
+
+    // 替换 java.webViewAsync(...) 为 await java.webViewAsync(...)
+    processed = processed.replaceAllMapped(
+      RegExp(r'(?<!await\s)java\.webViewAsync\('),
+      (match) => 'await java.webViewAsync(',
+    );
+
+    // 替换独立的 ajax(...) 调用（不在 java. 后面的）
+    // 使用负向零宽断言避免匹配 java.ajax
+    processed = processed.replaceAllMapped(
+      RegExp(r'(?<!\.)(?<!\w)ajax\s*\('),
+      (match) => 'await ajax(',
+    );
+
+    // 替换独立的 webView(...) 调用
+    processed = processed.replaceAllMapped(
+      RegExp(r'(?<!\.)(?<!\w)webView\s*\('),
+      (match) => 'await webView(',
+    );
+
+    // 替换独立的 ajaxAsync(...) 调用
+    processed = processed.replaceAllMapped(
+      RegExp(r'(?<!\.)(?<!\w)ajaxAsync\s*\('),
+      (match) => 'await ajaxAsync(',
+    );
+
+    // 替换独立的 webViewAsync(...) 调用
+    processed = processed.replaceAllMapped(
+      RegExp(r'(?<!\.)(?<!\w)webViewAsync\s*\('),
+      (match) => 'await webViewAsync(',
+    );
+
+    return processed;
   }
 
   /// 正则替换
