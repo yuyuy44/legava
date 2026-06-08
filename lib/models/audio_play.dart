@@ -3,13 +3,15 @@
 /// 负责管理音频播放状态、播放控制、章节切换等功能
 library;
 
-import 'dart:async'; // Timer
+import 'dart:async';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:media_kit/media_kit.dart';
 import '../data/entities/book.dart';
 import '../data/entities/book_chapter.dart';
 import '../data/entities/book_source.dart';
 import '../constants/constants.dart';
+import '../constants/event_bus.dart' as event_constants;
+import '../utils/event_bus_extensions.dart';
 import '../services/audio_service_handler.dart'; // 音频服务处理器（通知栏）
 import '../data/app_database.dart'; // 添加 AppDatabase
 import '../models/web_book/web_book.dart'; // WebBook.getContentAwait
@@ -206,6 +208,11 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     _positionSub = _player.stream.position.listen((position) {
       if (!mounted) return;
       state = state.copyWith(currentPosition: position.inMilliseconds / 1000.0);
+      // 发送音频进度事件（对应原项目 AudioPlay.audioProgress）
+      eventBus.emit(
+        event_constants.EventBus.audioProgress,
+        state.progressPercent.toInt(),
+      );
       _updateAudioPlayNotification(
         isPlaying: state.isPlaying,
         position: position,
@@ -223,9 +230,13 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       if (!mounted) return;
       if (playing) {
         state = state.copyWith(status: Status.play, isLoading: false);
+        // 发送音频状态事件（对应原项目 AudioPlay.audioState）
+        eventBus.emit(event_constants.EventBus.audioState, Status.play);
       } else {
         if (state.isLoading) return;
         state = state.copyWith(status: Status.pause);
+        // 发送音频状态事件
+        eventBus.emit(event_constants.EventBus.audioState, Status.pause);
       }
     });
 
@@ -236,6 +247,11 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       if (duration > 0) {
         final progress = (buffer.inMilliseconds / 1000.0 / duration * 100).toInt();
         state = state.copyWith(bufferProgress: progress.clamp(0, 100));
+        // 发送音频缓冲进度事件（对应原项目 AudioPlay.audioBufferProgress）
+        eventBus.emit(
+          event_constants.EventBus.audioBufferProgress,
+          progress.clamp(0, 100),
+        );
       }
     });
 
@@ -309,6 +325,8 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     }
 
     state = state.copyWith(isLoading: true, error: null);
+    // 发送音频状态事件（加载中）
+    eventBus.emit(event_constants.EventBus.audioState, Status.stop);
 
     try {
       // 获取音频播放地址
@@ -328,6 +346,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       _updateAudioPlayNotification(isPlaying: true);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '播放失败: $e');
+      eventBus.emit(event_constants.EventBus.audioState, Status.stop);
     }
   }
 
@@ -339,6 +358,8 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       await _player.pause();
 
       state = state.copyWith(status: Status.pause);
+      // 发送音频状态事件
+      eventBus.emit(event_constants.EventBus.audioState, Status.pause);
 
       // 更新通知栏
       _updateAudioPlayNotification(isPlaying: false);
@@ -353,6 +374,8 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       await _player.stop();
 
       state = state.copyWith(status: Status.stop, currentPosition: 0.0);
+      // 发送音频状态事件
+      eventBus.emit(event_constants.EventBus.audioState, Status.stop);
     } catch (e) {
       state = state.copyWith(error: '停止失败: $e');
     }

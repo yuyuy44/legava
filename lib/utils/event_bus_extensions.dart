@@ -2,18 +2,21 @@
 ///
 /// 用于应用内组件间通信的轻量级事件总线
 /// 基于 Dart StreamController 实现
+///
+/// 注意：此类委托到 event_bus.dart 中的共享 _eventStreams，
+/// 确保 postEvent/observeEvent 与 eventBus.emit/listen 使用同一存储，
+/// 避免双系统不互通的问题。
 library;
 
 import 'dart:async';
+
+import 'package:legado_flutter/constants/event_bus.dart' as event_bus;
 
 /// 事件总线
 class EventBus {
   static final EventBus _instance = EventBus._internal();
   factory EventBus() => _instance;
   EventBus._internal();
-
-  /// 事件流控制器映射表
-  final Map<String, StreamController<dynamic>> _controllers = {};
 
   /// 订阅者映射表（用于自动清理）
   final Map<String, List<StreamSubscription>> _subscriptions = {};
@@ -23,11 +26,7 @@ class EventBus {
   /// [event] 事件名称（对应原项目的 EventBus 常量）
   /// [data] 事件数据（可选）
   void emit(String event, [dynamic data]) {
-    if (!_controllers.containsKey(event)) {
-      _controllers[event] = StreamController<dynamic>.broadcast();
-    }
-
-    _controllers[event]!.add(data);
+    event_bus.postEvent(event, data);
   }
 
   /// 监听事件
@@ -41,11 +40,9 @@ class EventBus {
     void Function(dynamic data) onData, {
     bool cancelOnError = false,
   }) {
-    if (!_controllers.containsKey(event)) {
-      _controllers[event] = StreamController<dynamic>.broadcast();
-    }
+    final controller = event_bus.getEventController(event);
 
-    final subscription = _controllers[event]!.stream.listen(
+    final subscription = controller.stream.listen(
       onData,
       cancelOnError: cancelOnError,
     );
@@ -64,12 +61,10 @@ class EventBus {
   /// [event] 事件名称
   /// [onData] 事件回调
   void listenOnce(String event, void Function(dynamic data) onData) {
-    if (!_controllers.containsKey(event)) {
-      _controllers[event] = StreamController<dynamic>.broadcast();
-    }
+    final controller = event_bus.getEventController(event);
 
     StreamSubscription? subscription;
-    subscription = _controllers[event]!.stream.listen((data) {
+    subscription = controller.stream.listen((data) {
       onData(data);
       subscription?.cancel();
     });
@@ -85,11 +80,6 @@ class EventBus {
       }
       _subscriptions[event]!.clear();
     }
-
-    if (_controllers.containsKey(event)) {
-      await _controllers[event]!.close();
-      _controllers.remove(event);
-    }
   }
 
   /// 取消所有订阅并关闭所有控制器
@@ -101,10 +91,7 @@ class EventBus {
     }
     _subscriptions.clear();
 
-    for (final controller in _controllers.values) {
-      await controller.close();
-    }
-    _controllers.clear();
+    event_bus.disposeEventBus();
   }
 
   /// 获取指定事件的监听者数量

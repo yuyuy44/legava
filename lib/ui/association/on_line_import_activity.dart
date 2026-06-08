@@ -53,7 +53,14 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
   /// 对应原项目: OnLineImportActivity.onActivityCreated() L22-103
   Future<void> _handleImport() async {
     try {
-      // 解析 URL
+      // 如果是直接的 HTTP/HTTPS URL，自动判断类型并导入
+      if (widget.url.startsWith('http://') ||
+          widget.url.startsWith('https://')) {
+        await _determineType(widget.url);
+        return;
+      }
+
+      // 解析 legado:// 或 yuedu:// 协议的 URL
       final uri = Uri.parse(widget.url);
       final srcUrl = uri.queryParameters['src'];
 

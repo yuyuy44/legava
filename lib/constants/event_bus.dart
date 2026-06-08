@@ -196,6 +196,16 @@ void Function() observeEvent(String tag, void Function(dynamic) onData) {
   };
 }
 
+/// 获取指定事件标签的 StreamController（供 EventBus 类使用共享存储）
+///
+/// 确保所有事件总线操作使用同一个控制器映射表，避免双系统不互通
+StreamController<dynamic> getEventController(String tag) {
+  return _eventStreams.putIfAbsent(
+    tag,
+    () => StreamController<dynamic>.broadcast(),
+  );
+}
+
 /// 取消所有事件监听
 void disposeEventBus() {
   for (final controller in _eventStreams.values) {

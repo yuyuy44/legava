@@ -4,7 +4,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'dict_view_model.dart';
+import '../association/on_line_import_activity.dart';
 
 /// 判断字符串是否包含 HTML 标签
 bool _containsHtmlTags(String text) {
@@ -87,7 +89,44 @@ class _DictDialogState extends ConsumerState<DictDialog>
           supportZoom: false,
           useWideViewPort: false,
           transparentBackground: true,
+          useShouldOverrideUrlLoading: true,
         ),
+        shouldOverrideUrlLoading: (controller, navigationAction) async {
+          final url = navigationAction.request.url;
+          if (url != null) {
+            final scheme = url.scheme.toLowerCase();
+            // 拦截 legado:// 和 yuedu:// scheme，导航到在线导入页面
+            // 对应原项目 WebViewActivity.shouldOverrideUrlLoading
+            if (scheme == 'legado' || scheme == 'yuedu') {
+              if (mounted) {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        OnLineImportActivity(url: url.toString()),
+                  ),
+                );
+              }
+              return NavigationActionPolicy.CANCEL;
+            }
+            // 非 http/https 协议，尝试用外部浏览器打开
+            if (scheme != 'http' && scheme != 'https') {
+              try {
+                final uri = Uri.parse(url.toString());
+                if (await canLaunchUrl(uri)) {
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                }
+              } catch (_) {}
+              return NavigationActionPolicy.CANCEL;
+            }
+          }
+          return NavigationActionPolicy.ALLOW;
+        },
+        // 对应原项目 onReceivedSslError handler?.proceed()
+        onReceivedServerTrustAuthRequest: (controller, challenge) async {
+          return ServerTrustAuthResponse(
+            action: ServerTrustAuthResponseAction.PROCEED,
+          );
+        },
       );
     }
     return SingleChildScrollView(
