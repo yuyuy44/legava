@@ -96,7 +96,7 @@ dependencies:
   collection: ^1.19.1                  # 集合工具
   characters: ^1.4.1                   # Unicode 字符处理（文本选择边界检测）
   charset: ^2.0.1                      # 字符编码（GBK等）
-  flutter_charset_detector: ^5.0.0     # 字符编码自动检测
+  flutter_charset_detector: ^6.0.0     # 字符编码自动检测
   lpinyin: ^2.0.3                      # 中文拼音排序
   crypto: ^3.0.7                       # 加密工具（MD5/SHA/HMAC）
   pointycastle: ^4.0.0                 # 加密算法（encrypter_plus 依赖）
@@ -161,7 +161,7 @@ dependencies:
   re_highlight: ^0.0.3                 # 语法高亮库（code_forge 依赖，显式声明消除警告）
 
   # ==================== 通知 ====================
-  flutter_local_notifications: ^21.0.0 # 本地通知
+  flutter_local_notifications: ^22.0.0 # 本地通知
   timezone: ^0.11.0                    # 时区支持
   toastification: ^3.2.0               # Toast提示（全平台支持）
 

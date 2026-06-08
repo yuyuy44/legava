@@ -12,6 +12,7 @@ import '../../models/check_source.dart';
 import '../../models/debug.dart';
 import '../../constants/book_source_type.dart';
 import '../../data/app_database.dart'; // appDb
+import '../../helpers/config/app_config.dart'; // AppConfig
 
 /// 校验状态枚举
 enum CheckStatus {
@@ -90,8 +91,8 @@ class CheckSourceService {
   bool _isRunning = false;
   int _currentIndex = 0;
 
-  /// 并发数（对应原项目 threadCount）
-  static const int _concurrentCount = 3;
+  /// 并发数（对应原项目 threadCount，读取 AppConfig 配置）
+  int get _concurrentCount => AppConfig.instance.threadCount;
 
   /// 当前正在进行的校验任务数
   int _runningCount = 0;

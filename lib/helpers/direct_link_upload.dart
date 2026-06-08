@@ -11,7 +11,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:path_provider/path_provider.dart';
 import '../utils/archive_utils.dart'; // ZIP 压缩工具
-import '../utils/js_engine/js_engine_manager.dart'; // JS 引擎
+import '../models/analyze_rule/analyze_rule_tool.dart'; // AnalyzeRule
 import '../models/analyze_rule/analyze_url.dart'; // AnalyzeUrl
 
 /// 直链上传器
@@ -106,11 +106,10 @@ class DirectLinkUpload {
         await mFile.delete();
       }
 
-      // 解析下载链接
-      final downloadUrl = _parseDownloadUrl(
-        response.body ?? '',
-        uploadRule.downloadUrlRule,
-      );
+      // 解析下载链接（对应原项目 AnalyzeRule.getString(downloadUrlRule)）
+      final analyzeRule = AnalyzeRule();
+      analyzeRule.setContent(response.body ?? '', baseUrl: response.url);
+      final downloadUrl = analyzeRule.getString(uploadRule.downloadUrlRule);
 
       if (downloadUrl.isEmpty) {
         throw Exception('上传失败,${response.body}');
@@ -209,65 +208,6 @@ class DirectLinkUpload {
       print('解析上传配置失败: $e');
       return {'url': url, 'config': null};
     }
-  }
-
-  /// 解析下载链接
-  static String _parseDownloadUrl(String responseBody, String rule) {
-    // 检查是否包含 JS 表达式（格式：$.xxx@js:...）
-    final jsMatch = RegExp(r'^(.+)@js:(.+)$', multiLine: true).firstMatch(rule);
-
-    if (jsMatch != null) {
-      // 有 JS 表达式，使用 JS 引擎执行
-      final jsonPath = jsMatch.group(1)?.trim() ?? '';
-      final jsCode = jsMatch.group(2)?.trim() ?? '';
-
-      // 先提取 JSON 数据
-      dynamic data;
-      if (jsonPath.startsWith(r'$.')) {
-        final key = jsonPath.substring(2);
-        try {
-          final json = jsonDecode(responseBody) as Map<String, dynamic>;
-          data = json[key];
-        } catch (e) {
-          print('解析 JSON 失败: $e');
-          return '';
-        }
-      } else {
-        data = responseBody;
-      }
-
-      // 执行 JS 表达式
-      try {
-        final manager = JsEngineManager.createSync();
-        final engine = manager.createEngine('DirectLinkUpload');
-
-        // 将数据传递给 JS
-        engine.evaluate('var result = ${jsonEncode(data)};');
-
-        // 执行 JS 代码
-        final jsResult = engine.evaluate(jsCode);
-        final result = jsResult.stringResult.trim();
-
-        return result;
-      } catch (e) {
-        print('执行 JS 表达式失败: $e');
-        return '';
-      }
-    }
-
-    // 简单的 JSONPath 解析（支持 $.xxx）
-    if (rule.startsWith(r'$.')) {
-      final key = rule.substring(2);
-      try {
-        final json = jsonDecode(responseBody) as Map<String, dynamic>;
-        return json[key]?.toString() ?? '';
-      } catch (e) {
-        print('解析下载链接失败: $e');
-        return '';
-      }
-    }
-
-    return '';
   }
 
   /// 压缩文件

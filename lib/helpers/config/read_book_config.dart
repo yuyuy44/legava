@@ -459,6 +459,71 @@ class ReadBookConfig {
     return list;
   }
 
+  /// 删除当前配置（对应原项目 ReadBookConfig.deleteDur Line 133-143）
+  ///
+  /// 只有当配置数量大于5时才允许删除，保留至少5个默认配置
+  ///
+  /// 返回: 是否删除成功
+  static bool deleteDur() {
+    if (configList.length > 5) {
+      final removeIndex = _styleSelect;
+      configList.removeAt(removeIndex);
+      if (removeIndex <= _styleSelect) {
+        _styleSelect = (_styleSelect - 1).clamp(0, configList.length - 1);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /// 获取导出配置（对应原项目 ReadBookConfig.getExportConfig Line 395-438）
+  ///
+  /// 基于 durConfig 复制一份配置，如果共享排版则合并 shareConfig 的排版相关字段
+  ///
+  /// 返回: 用于导出的 Config 对象
+  static Config getExportConfig() {
+    final exportConfig = durConfig.copyWith();
+
+    if (instance.shareLayout && shareConfig != null) {
+      // 共享排版时，合并 shareConfig 的排版相关字段
+      exportConfig.textFont = shareConfig!.textFont;
+      exportConfig.textBold = shareConfig!.textBold;
+      exportConfig.textSize = shareConfig!.textSize;
+      exportConfig.letterSpacing = shareConfig!.letterSpacing;
+      exportConfig.lineSpacingExtra = shareConfig!.lineSpacingExtra;
+      exportConfig.paragraphSpacing = shareConfig!.paragraphSpacing;
+      exportConfig.titleMode = shareConfig!.titleMode;
+      exportConfig.titleSize = shareConfig!.titleSize;
+      exportConfig.titleTopSpacing = shareConfig!.titleTopSpacing;
+      exportConfig.titleBottomSpacing = shareConfig!.titleBottomSpacing;
+      exportConfig.paddingBottom = shareConfig!.paddingBottom;
+      exportConfig.paddingLeft = shareConfig!.paddingLeft;
+      exportConfig.paddingRight = shareConfig!.paddingRight;
+      exportConfig.paddingTop = shareConfig!.paddingTop;
+      exportConfig.headerPaddingBottom = shareConfig!.headerPaddingBottom;
+      exportConfig.headerPaddingLeft = shareConfig!.headerPaddingLeft;
+      exportConfig.headerPaddingRight = shareConfig!.headerPaddingRight;
+      exportConfig.headerPaddingTop = shareConfig!.headerPaddingTop;
+      exportConfig.footerPaddingBottom = shareConfig!.footerPaddingBottom;
+      exportConfig.footerPaddingLeft = shareConfig!.footerPaddingLeft;
+      exportConfig.footerPaddingRight = shareConfig!.footerPaddingRight;
+      exportConfig.footerPaddingTop = shareConfig!.footerPaddingTop;
+      exportConfig.showHeaderLine = shareConfig!.showHeaderLine;
+      exportConfig.showFooterLine = shareConfig!.showFooterLine;
+      exportConfig.tipHeaderLeft = shareConfig!.tipHeaderLeft;
+      exportConfig.tipHeaderMiddle = shareConfig!.tipHeaderMiddle;
+      exportConfig.tipHeaderRight = shareConfig!.tipHeaderRight;
+      exportConfig.tipFooterLeft = shareConfig!.tipFooterLeft;
+      exportConfig.tipFooterMiddle = shareConfig!.tipFooterMiddle;
+      exportConfig.tipFooterRight = shareConfig!.tipFooterRight;
+      exportConfig.tipColor = shareConfig!.tipColor;
+      exportConfig.headerMode = shareConfig!.headerMode;
+      exportConfig.footerMode = shareConfig!.footerMode;
+    }
+
+    return exportConfig;
+  }
+
   /// 清除背景图片和缓存（对应原项目 ReadBookConfig.clearBgAndCache Line 165-182）
   ///
   /// 功能：
@@ -1183,6 +1248,61 @@ class Config {
     }
   }
 
+  /// 设置当前主题的文字颜色（对应原项目 Config.setCurTextColor Line 615-622）
+  ///
+  /// [color] 颜色值（int）
+  void setCurTextColor(int color) {
+    final hexColor = _colorToHex(color);
+    if (AppConfig.instance.isEInkMode) {
+      textColorEInk = hexColor;
+    } else if (AppConfig.instance.isNightTheme) {
+      textColorNight = hexColor;
+    } else {
+      textColor = hexColor;
+    }
+  }
+
+  /// 获取当前主题的状态栏图标是否暗色（对应原项目 Config.curStatusIconDark Line 643-649）
+  bool curStatusIconDark() {
+    if (AppConfig.instance.isEInkMode) {
+      return darkStatusIconEInk;
+    } else if (AppConfig.instance.isNightTheme) {
+      return darkStatusIconNight;
+    } else {
+      return darkStatusIcon;
+    }
+  }
+
+  /// 设置当前主题的状态栏图标是否暗色（对应原项目 Config.setCurStatusIconDark Line 635-641）
+  ///
+  /// [isDark] 是否暗色
+  void setCurStatusIconDark(bool isDark) {
+    if (AppConfig.instance.isEInkMode) {
+      darkStatusIconEInk = isDark;
+    } else if (AppConfig.instance.isNightTheme) {
+      darkStatusIconNight = isDark;
+    } else {
+      darkStatusIcon = isDark;
+    }
+  }
+
+  /// 设置当前主题的背景（对应原项目 Config.setCurBg Line 665-681）
+  ///
+  /// [type] 背景类型 (0:颜色, 1:assets图片, 2:其它图片)
+  /// [bg] 背景字符串（颜色值或图片路径）
+  void setCurBg(int type, String bg) {
+    if (AppConfig.instance.isEInkMode) {
+      bgTypeEInk = type;
+      bgStrEInk = bg;
+    } else if (AppConfig.instance.isNightTheme) {
+      bgTypeNight = type;
+      bgStrNight = bg;
+    } else {
+      bgType = type;
+      bgStr = bg;
+    }
+  }
+
   /// 获取当前翻页动画类型（对应原项目 Config.curPageAnim Line 658-666）
   int curPageAnim() {
     if (AppConfig.instance.isEInkMode) {
@@ -1212,6 +1332,13 @@ class Config {
     } catch (e) {
       return 0xFF000000;
     }
+  }
+
+  /// 将颜色 int 值转换为十六进制字符串（对应原项目的 color.hexString）
+  static String _colorToHex(int color) {
+    // 取低 24 位（RGB 部分）转为十六进制
+    final rgb = color & 0xFFFFFF;
+    return '#${rgb.toRadixString(16).padLeft(6, '0')}';
   }
 
   @override

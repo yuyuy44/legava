@@ -34,6 +34,7 @@ import '../../helpers/config/local_config.dart';
 import '../../helpers/config/read_book_config.dart';
 import '../../helpers/config/theme_config.dart';
 import '../../helpers/direct_link_upload.dart';
+import '../../helpers/app_webdav.dart'; // AppWebDav
 import '../../models/book_cover.dart';
 import '../../utils/a_cache.dart'; // ACache
 import '../../constants/prefer_key.dart';
@@ -187,7 +188,10 @@ class Restore {
     // Step 24: 更新最后备份时间
     LocalConfig.lastBackup = DateTime.now().millisecondsSinceEpoch;
 
-    // Step 25: 清理临时目录
+    // Step 25: 从 WebDAV 下载背景图片（对应原项目 Restore.kt 中的 AppWebDav.downBgs()）
+    await AppWebDav.downBgs();
+
+    // Step 26: 清理临时目录
     await _deleteDirectory(path);
     onProgress?.call(1.0);
 

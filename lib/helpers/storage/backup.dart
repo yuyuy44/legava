@@ -300,11 +300,16 @@ class Backup {
     // Step 12: 复制备份文件到目标位置
     final zipFileName = getNowZipFileName();
 
+    // 根据 onlyLatestBackup 配置决定本地保存的文件名（对应原项目 Line 219-223）
+    final backupFileName = AppConfig.instance.onlyLatestBackup
+        ? 'backup.zip'
+        : zipFileName;
+
     if (path != null) {
       // 如果指定了路径，复制到指定位置
       try {
         final sourceFile = File(zf);
-        final destFile = File('$path/$zipFileName');
+        final destFile = File('$path/$backupFileName');
         await sourceFile.copy(destFile.path);
         print('Backup - 备份文件已保存到: ${destFile.path}');
       } catch (e) {
@@ -320,7 +325,7 @@ class Backup {
         }
 
         final sourceFile = File(zf);
-        final destFile = File('${backupDir.path}/$zipFileName');
+        final destFile = File('${backupDir.path}/$backupFileName');
         await sourceFile.copy(destFile.path);
         print('Backup - 备份文件已保存到: ${destFile.path}');
       } catch (e) {
@@ -328,9 +333,9 @@ class Backup {
       }
     }
 
-    // Step 13: 上传到 WebDAV
+    // Step 13: 上传到 WebDAV（仅上传已有 ZIP 文件，不重新执行备份）
     try {
-      await AppWebDav().backup(fileName: zipFileName);
+      await AppWebDav().backUpWebDav(zipFileName);
       print('Backup - WebDAV 上传成功');
     } catch (e) {
       print('Backup - WebDAV 上传失败: $e');

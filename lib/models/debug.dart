@@ -36,6 +36,9 @@ class Debug {
   /// 是否正在校验
   static bool isChecking = false;
 
+  /// 是否已取消（对应原项目的 CompositeCoroutine tasks.clear()）
+  static bool _isCancelled = false;
+
   /// 开始时间
   static int startTime = 0;
 
@@ -115,15 +118,31 @@ class Debug {
 
   /// 取消调试
   ///
+  /// 对应原项目: Debug.cancelDebug() 调用 tasks.clear() 取消所有正在运行的协程
+  ///
   /// [destroy] 是否完全销毁（清除 callback 和 debugSource）
   static void cancelDebug({bool destroy = false}) {
-    // 在 Dart 中，不需要显式管理任务列表
-    // 所有异步操作会在完成后自动清理
+    // 设置取消标记，使正在运行的异步操作在下一个检查点退出
+    _isCancelled = true;
 
     if (destroy) {
       debugSource = null;
       callback = null;
     }
+  }
+
+  /// 检查是否已取消，如果已取消则抛出异常中断异步操作
+  ///
+  /// 在每个异步操作的关键检查点调用，对应原项目的 currentCoroutineContext().ensureActive()
+  static void _ensureActive() {
+    if (_isCancelled) {
+      throw StateError('调试任务已取消');
+    }
+  }
+
+  /// 重置取消状态（在开始新的调试任务时调用）
+  static void _resetCancel() {
+    _isCancelled = false;
   }
 
   /// 开始校验书源
@@ -162,12 +181,14 @@ class Debug {
   /// 开始调试 RSS 源（对应原项目 Debug.startDebug Line 110-139）
   static Future<void> startDebugRss(RssSource rssSource) async {
     cancelDebug();
+    _resetCancel();
     debugSource = rssSource.sourceUrl;
     logSimple('︾开始解析');
 
     try {
       // 获取第一个分类URL（对应原项目 Line 114: val sort = rssSource.sortUrls().first()）
       final sortList = await RssSourceExtensions.sortUrls(rssSource);
+      _ensureActive();
       final sort = sortList.first;
       final sortName = sort.key; // 分类名称
       final sortUrl = sort.value; // 分类URL
@@ -179,6 +200,7 @@ class Debug {
         rssSource,
         1,
       );
+      _ensureActive();
 
       if (articles.isEmpty) {
         log(sourceUrl: debugSource, msg: '⇒列表页解析成功，为空', showTime: false);
@@ -219,6 +241,13 @@ class Debug {
           );
         }
       }
+    } on StateError catch (e) {
+      // 调试任务被取消，静默处理
+      if (e.message == '调试任务已取消') {
+        log(sourceUrl: debugSource, msg: '︽调试已取消', showTime: false, state: 1000);
+      } else {
+        rethrow;
+      }
     } catch (e) {
       log(sourceUrl: debugSource, msg: '❌ 错误: $e', showTime: true, state: -1);
     }
@@ -239,6 +268,7 @@ class Debug {
         ruleContent,
         rssSource,
       );
+      _ensureActive();
 
       log(sourceUrl: debugSource, msg: content);
       log(
@@ -247,6 +277,12 @@ class Debug {
         showTime: false,
         state: 1000,
       );
+    } on StateError catch (e) {
+      if (e.message == '调试任务已取消') {
+        log(sourceUrl: debugSource, msg: '︽调试已取消', showTime: false, state: 1000);
+      } else {
+        rethrow;
+      }
     } catch (e) {
       log(sourceUrl: debugSource, msg: '❌ 错误: $e', showTime: true, state: -1);
     }
@@ -258,45 +294,55 @@ class Debug {
   /// [key] 调试关键字（可以是搜索词、URL、特殊前缀）
   static Future<void> startDebugBook(dynamic bookSource, String key) async {
     cancelDebug();
+    _resetCancel();
     debugSource = bookSource.bookSourceUrl;
     startTime = DateTime.now().millisecondsSinceEpoch;
 
-    // 判断 key 类型
-    if (_isAbsUrl(key)) {
-      // 绝对 URL：详情页调试
-      logSimple('⇒开始访问详情页:$key');
-      await _infoDebug(
-        bookSource,
-        _createBook(bookSource.bookSourceUrl, bookUrl: key),
-      );
-    } else if (key.contains('::')) {
-      // 发现页调试
-      final url = key.split('::').last;
-      logSimple('⇒开始访问发现页:$url');
-      await _exploreDebug(bookSource, url);
-    } else if (key.startsWith('++')) {
-      // 目录页调试
-      final url = key.substring(2);
-      logSimple('⇒开始访问目录页:$url');
-      await _tocDebug(
-        bookSource,
-        _createBook(bookSource.bookSourceUrl, tocUrl: url),
-      );
-    } else if (key.startsWith('--')) {
-      // 正文页调试
-      final url = key.substring(2);
-      logSimple('⇒开始访问正文页:$url');
-      final chapter = _createChapter('调试', url);
-      await _contentDebug(
-        bookSource,
-        _createBook(bookSource.bookSourceUrl),
-        chapter,
-        null,
-      );
-    } else {
-      // 搜索调试
-      logSimple('⇒开始搜索关键字:$key');
-      await _searchDebug(bookSource, key);
+    try {
+      // 判断 key 类型
+      if (_isAbsUrl(key)) {
+        // 绝对 URL：详情页调试
+        logSimple('⇒开始访问详情页:$key');
+        await _infoDebug(
+          bookSource,
+          _createBook(bookSource.bookSourceUrl, bookUrl: key),
+        );
+      } else if (key.contains('::')) {
+        // 发现页调试
+        final url = key.split('::').last;
+        logSimple('⇒开始访问发现页:$url');
+        await _exploreDebug(bookSource, url);
+      } else if (key.startsWith('++')) {
+        // 目录页调试
+        final url = key.substring(2);
+        logSimple('⇒开始访问目录页:$url');
+        await _tocDebug(
+          bookSource,
+          _createBook(bookSource.bookSourceUrl, tocUrl: url),
+        );
+      } else if (key.startsWith('--')) {
+        // 正文页调试
+        final url = key.substring(2);
+        logSimple('⇒开始访问正文页:$url');
+        final chapter = _createChapter('调试', url);
+        await _contentDebug(
+          bookSource,
+          _createBook(bookSource.bookSourceUrl),
+          chapter,
+          null,
+        );
+      } else {
+        // 搜索调试
+        logSimple('⇒开始搜索关键字:$key');
+        await _searchDebug(bookSource, key);
+      }
+    } on StateError catch (e) {
+      // 调试任务被取消，静默处理
+      if (e.message == '调试任务已取消') {
+        logSimple('︽调试已取消');
+      } else {
+        rethrow;
+      }
     }
   }
 
@@ -307,6 +353,7 @@ class Debug {
     try {
       // 调用 WebBook.exploreBookAwait（对应原项目 Line 240）
       final exploreBooks = await WebBook.exploreBookAwait(bookSource, url);
+      _ensureActive();
 
       if (exploreBooks.isEmpty) {
         logSimple('≡没有发现书籍');
@@ -320,6 +367,9 @@ class Debug {
           await _infoDebug(bookSource, firstBook);
         }
       }
+    } on StateError {
+      // 调试任务被取消，向上抛出
+      rethrow;
     } catch (e) {
       logSimple('❌ 错误: $e');
     }
@@ -332,6 +382,7 @@ class Debug {
     try {
       // 调用 WebBook.searchBookAwait（对应原项目 Line 231）
       final searchBooks = await WebBook.searchBookAwait(bookSource, key);
+      _ensureActive();
 
       if (searchBooks.isEmpty) {
         logSimple('≡没有搜索结果');
@@ -345,6 +396,9 @@ class Debug {
           await _infoDebug(bookSource, firstBook);
         }
       }
+    } on StateError {
+      // 调试任务被取消，向上抛出
+      rethrow;
     } catch (e) {
       logSimple('❌ 错误: $e');
     }
@@ -364,6 +418,7 @@ class Debug {
     try {
       // 调用 WebBook.getBookInfoAwait（对应原项目 Line 220）
       await WebBook.getBookInfoAwait(bookSource, book);
+      _ensureActive();
 
       logSimple('︽详情页解析完成');
       logSimple('≡书名: ${book.name}');
@@ -371,6 +426,9 @@ class Debug {
 
       // 继续调试目录页
       await _tocDebug(bookSource, book);
+    } on StateError {
+      // 调试任务被取消，向上抛出
+      rethrow;
     } catch (e) {
       logSimple('❌ 错误: $e');
     }
@@ -383,6 +441,7 @@ class Debug {
     try {
       // 调用 WebBook.getChapterListAwait（对应原项目 Line 265-283）
       final chapters = await WebBook.getChapterListAwait(bookSource, book);
+      _ensureActive();
 
       if (chapters.isEmpty) {
         logSimple('≡没有正文章节');
@@ -407,6 +466,9 @@ class Debug {
           await _contentDebug(bookSource, book, toc[0], nextChapterUrl);
         }
       }
+    } on StateError {
+      // 调试任务被取消，向上抛出
+      rethrow;
     } catch (e) {
       logSimple('❌ 错误: $e');
     }
@@ -430,6 +492,7 @@ class Debug {
         nextChapterUrl: nextChapterUrl,
         needSave: false,
       );
+      _ensureActive();
 
       logSimple('︽正文页解析完成');
       logSimple('≡内容长度: ${content.length} 字符');
@@ -439,6 +502,9 @@ class Debug {
           ? '${content.substring(0, 200)}...'
           : content;
       logSimple('≡内容预览: $preview');
+    } on StateError {
+      // 调试任务被取消，向上抛出
+      rethrow;
     } catch (e) {
       logSimple('❌ 错误: $e');
     }

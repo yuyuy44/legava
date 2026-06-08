@@ -4,7 +4,7 @@ import 'package:flutter/services.dart'; // Clipboard, VoidCallback
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/entities/http_tts.dart'; // HttpTTS
 import 'package:legado_flutter/data/app_database.dart'; // appDb
-import 'package:legado_flutter/models/read_aloud.dart'; // ReadAloud
+// ReadAloud
 import 'package:legado_flutter/constants/event_bus.dart' as event_bus;
 import 'package:legado_flutter/utils/event_bus_extensions.dart';
 

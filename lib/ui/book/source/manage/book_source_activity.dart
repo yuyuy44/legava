@@ -13,7 +13,7 @@ import 'package:legado_flutter/ui/association/import_book_source_dialog.dart'; /
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'group_manage_dialog.dart'; // 分组管理对话框
 import 'package:legado_flutter/models/check_source.dart'; // CheckSource
-import 'package:legado_flutter/services/check_source_service.dart'; // CheckSourceService
+import 'package:legado_flutter/services/check_source_service.dart'; // checkSourceService
 import '../debug/book_source_debug_activity.dart'; // 书源调试页面
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart'; // 文本对话框
 import 'book_source_adapter.dart'; // BookSourceItem
@@ -59,7 +59,7 @@ class _BookSourceManageScreenState
   void _resumeCheckSource() {
     if (!Debug.isChecking) return;
     WakelockPlus.enable();
-    CheckSource.resume();
+    checkSourceService.resume();
   }
 
   @override

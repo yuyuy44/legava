@@ -15,6 +15,7 @@ import 'dart:io';
 import 'dart:typed_data'; // Uint8List
 
 import 'package:flutter/widgets.dart'; // VoidCallback
+import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
 
 import 'package:legado_flutter/data/app_database.dart';
 
@@ -406,11 +407,11 @@ class AppWebDav {
     }
   }
 
-  /// 备份数据到WebDav
+  /// 备份数据到WebDav（完整流程：执行备份 + 上传）
   ///
-  /// 对应原项目: AppWebDav.backUpWebDav(fileName: String)
+  /// 对应原项目: 外部调用的完整备份流程
   ///
-  /// [fileName] 备份文件名
+  /// [fileName] 备份文件名（可选，不指定则自动生成）
   Future<void> backup({String? fileName}) async {
     final auth = _authorization;
     if (auth == null) return;
@@ -420,12 +421,35 @@ class AppWebDav {
     try {
       // 生成备份文件名（对应原项目 L163-169）
       final backupFileName =
-          fileName ?? 'backup_${DateTime.now().millisecondsSinceEpoch}.zip';
-      final putUrl = '$_rootWebDavUrl$backupFileName';
+          fileName ?? Backup.getNowZipFileName();
 
       // 调用Backup.backup()创建ZIP备份文件
       print('AppWebDav.backup - 开始创建备份...');
       await Backup.backup();
+
+      // 上传到WebDav
+      await backUpWebDav(backupFileName);
+
+      print('AppWebDav.backup - 备份成功: $backupFileName');
+    } catch (e) {
+      // 记录日志
+      print('备份失败\n$e');
+    }
+  }
+
+  /// 仅上传已有ZIP备份文件到WebDav
+  ///
+  /// 对应原项目: AppWebDav.backUpWebDav(fileName: String)
+  ///
+  /// [fileName] 备份文件名
+  Future<void> backUpWebDav(String fileName) async {
+    final auth = _authorization;
+    if (auth == null) return;
+
+    if (!await NetworkUtils.isAvailable()) return;
+
+    try {
+      final putUrl = '$_rootWebDavUrl$fileName';
 
       // 读取ZIP文件内容
       final zipFilePath = await Backup.zipFilePath;
@@ -440,13 +464,13 @@ class AppWebDav {
           auth,
         ).uploadFile(bytes, contentType: 'application/zip');
 
-        print('AppWebDav.backup - 备份成功: $backupFileName');
+        print('AppWebDav.backUpWebDav - 上传成功: $fileName');
       } else {
         print('备份文件不存在: $zipFilePath');
       }
     } catch (e) {
       // 记录日志
-      print('备份失败\n$e');
+      print('WebDav上传失败\n$e');
     }
   }
 
@@ -588,6 +612,64 @@ class AppWebDav {
       print('AppWebDav.upBgs - 背景图片上传完成');
     } catch (e) {
       print('上传背景图片失败\n$e');
+    }
+  }
+
+  /// 下载背景图片（对应原项目的 downBgs）
+  ///
+  /// 从 WebDAV 下载本地不存在的背景图片到背景图片目录
+  static Future<void> downBgs() async {
+    final auth = _instance._authorization;
+    if (auth == null || _instance._rootWebDavUrl == null) return;
+
+    if (!await NetworkUtils.isAvailable()) return;
+
+    try {
+      final bgWebDavUrl = '${_instance._rootWebDavUrl}background/';
+
+      // 获取云端所有背景图片文件名（对应原项目 getAllBgWebDavFiles）
+      final cloudFiles = await WebDav(bgWebDavUrl, auth).listFiles();
+      final cloudFileNames = cloudFiles.map((f) => f.displayName).toSet();
+
+      // 获取本地背景图片目录
+      final appDocDir = await getApplicationDocumentsDirectory();
+      final bgDir = Directory('${appDocDir.path}/legado/bg');
+
+      // 获取本地已有的背景图片文件名
+      final localFileNames = <String>{};
+      if (await bgDir.exists()) {
+        final localFiles = await bgDir.list().toList();
+        for (final localFile in localFiles) {
+          if (localFile is File) {
+            localFileNames.add(localFile.path.split('/').last);
+          }
+        }
+      } else {
+        // 创建背景图片目录
+        await bgDir.create(recursive: true);
+      }
+
+      // 下载本地不存在的背景图片
+      for (final cloudFileName in cloudFileNames) {
+        if (localFileNames.contains(cloudFileName)) {
+          print('AppWebDav.downBgs - 跳过已存在的图片: $cloudFileName');
+          continue;
+        }
+
+        // 下载文件
+        final downloadUrl = '$bgWebDavUrl$cloudFileName';
+        final bytes = await WebDav(downloadUrl, auth).download();
+
+        // 保存到本地
+        final localFile = File('${bgDir.path}/$cloudFileName');
+        await localFile.writeAsBytes(bytes);
+
+        print('AppWebDav.downBgs - 下载背景图片成功: $cloudFileName');
+      }
+
+      print('AppWebDav.downBgs - 背景图片下载完成');
+    } catch (e) {
+      print('下载背景图片失败\n$e');
     }
   }
 
