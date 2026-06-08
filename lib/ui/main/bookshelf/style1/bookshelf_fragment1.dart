@@ -67,6 +67,15 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   /// 保存的 Tab 位置（对应原项目 AppConfig.saveTabPosition）
   int _savedTabPosition = 0;
 
+  /// 是否显示搜索栏（对应原项目 SearchView）
+  bool _showSearchBar = false;
+
+  /// 搜索控制器（对应原项目 SearchView）
+  final _searchController = TextEditingController();
+
+  /// 搜索关键字（对应原项目 searchView.query）
+  String _searchKey = '';
+
   @override
   void initState() {
     super.initState();
@@ -103,6 +112,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     _eventUnsubscribe?.call();
     _tabController?.removeListener(_onTabChanged);
     _tabController?.dispose();
+    _searchController.dispose();
     // 停止数据库实时监听
     ref.read(bookshelfProvider.notifier).stopListening();
     disposeBookGroupData();
@@ -153,13 +163,55 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('书架'),
+        title: _showSearchBar
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText: '搜索书架',
+                  border: InputBorder.none,
+                ),
+                // 实时搜索（对应原项目 onQueryTextChange）
+                onChanged: (value) {
+                  setState(() {
+                    _searchKey = value;
+                  });
+                },
+                onSubmitted: (value) {
+                  // 对应原项目 onQueryTextSubmit，跳转到全局搜索
+                  if (value.isNotEmpty) {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => SearchScreen(searchScope: value),
+                      ),
+                    );
+                  }
+                },
+              )
+            : const Text('书架'),
         actions: [
-          // 搜索按钮
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: widget.callback.search,
-          ),
+          if (_showSearchBar)
+            IconButton(
+              icon: const Icon(Icons.clear),
+              onPressed: () {
+                _searchController.clear();
+                setState(() {
+                  _searchKey = '';
+                  _showSearchBar = false;
+                });
+              },
+            )
+          else ...[
+            // 搜索按钮（对应原项目 SearchView）
+            IconButton(
+              icon: const Icon(Icons.search),
+              onPressed: () {
+                setState(() {
+                  _showSearchBar = true;
+                });
+              },
+            ),
+          ],
           // 更多菜单
           PopupMenuButton<String>(
             onSelected: (value) async {
@@ -457,7 +509,18 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
 
   /// 构建空分组时的书籍 Fragment
   Widget _buildEmptyBooksFragment(BookshelfState bookshelfState) {
-    final allBooks = bookshelfState.books.map((book) {
+    var allBooks = bookshelfState.books;
+
+    // 搜索关键字过滤
+    if (_searchKey.isNotEmpty) {
+      final key = _searchKey.toLowerCase();
+      allBooks = allBooks.where((book) {
+        return book.name.toLowerCase().contains(key) ||
+            book.author.toLowerCase().contains(key);
+      }).toList();
+    }
+
+    final allBookItems = allBooks.map((book) {
       return BookItem(
         bookUrl: book.bookUrl,
         name: book.name,
@@ -474,10 +537,10 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
         group: book.group,
       );
     }).toList();
-    books = allBooks;
+    books = allBookItems;
 
     return books_frag.BooksFragment(
-      books: allBooks,
+      books: allBookItems,
       groupId: BookGroup.idAll,
       enableRefresh: true,
       style: _getBookshelfStyle(),
@@ -486,33 +549,32 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   }
 
   /// 根据分组过滤书籍（对应原项目 BookDao.flowByGroup）
+  /// 支持搜索关键字过滤（对应原项目 SearchView.OnQueryTextListener）
   List<BookItem> _filterBooksByGroup(List<Book> allBooks, int groupId) {
+    List<Book> filtered;
     if (groupId == BookGroup.idAll) {
       // 全部分组，显示所有书籍
-      return allBooks.map((book) => BookItem(
-        bookUrl: book.bookUrl,
-        name: book.name,
-        author: book.author,
-        coverUrl: book.coverUrl,
-        durChapterIndex: book.durChapterIndex,
-        totalChapterNum: book.totalChapterNum,
-        isLocal: book.isLocal,
-        durChapterTitle: book.durChapterTitle,
-        latestChapterTitle: book.latestChapterTitle,
-        durChapterTime: book.durChapterTime,
-        latestChapterTime: book.latestChapterTime,
-        lastCheckCount: book.lastCheckCount,
-        group: book.group,
-      )).toList();
+      filtered = allBooks;
+    } else {
+      // 按分组过滤
+      filtered = allBooks.where((book) {
+        if (groupId == BookGroup.idLocal) {
+          return book.isLocal;
+        }
+        return (book.group & groupId) > 0;
+      }).toList();
     }
 
-    // 按分组过滤
-    return allBooks.where((book) {
-      if (groupId == BookGroup.idLocal) {
-        return book.isLocal;
-      }
-      return (book.group & groupId) > 0;
-    }).map((book) => BookItem(
+    // 搜索关键字过滤（对应原项目 SearchView.onQueryTextChange）
+    if (_searchKey.isNotEmpty) {
+      final key = _searchKey.toLowerCase();
+      filtered = filtered.where((book) {
+        return book.name.toLowerCase().contains(key) ||
+            book.author.toLowerCase().contains(key);
+      }).toList();
+    }
+
+    return filtered.map((book) => BookItem(
       bookUrl: book.bookUrl,
       name: book.name,
       author: book.author,

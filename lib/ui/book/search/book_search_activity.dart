@@ -25,6 +25,7 @@ class SearchScreen extends ConsumerStatefulWidget {
 class _SearchScreenState extends ConsumerState<SearchScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
+  final ScrollController _scrollController = ScrollController();
 
   List<SearchBook> _searchResults = [];
   List<Book> _bookshelfResults = []; // 书架搜索结果（对应原项目 bookAdapter）
@@ -33,6 +34,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   bool _showHistory = true;
   late SearchScope _searchScope; // 搜索范围（对应原项目 SearchScope）
   Set<String> _bookshelfKeys = {}; // 已在书架的书籍标识（对应原项目 SearchViewModel.bookshelf）
+  bool _isManualStopSearch = false; // 是否手动停止搜索（对应原项目 SearchActivity.isManualStopSearch）
+  bool _hasMore = true; // 是否有更多结果（对应原项目 SearchViewModel.hasMore）
 
   @override
   void initState() {
@@ -44,6 +47,29 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
     _loadSearchHistory();
     _loadBookshelfKeys();
+
+    // 监听滚动到底部事件（对应原项目 SearchActivity Line 247-268）
+    _scrollController.addListener(_onScroll);
+  }
+
+  /// 滚动事件处理（对应原项目 SearchActivity Line 247-268）
+  void _onScroll() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent) {
+      _scrollToBottom();
+    }
+  }
+
+  /// 滚动到底部时自动继续搜索（对应原项目 SearchActivity.scrollToBottom Line 345-355）
+  void _scrollToBottom() {
+    if (_isManualStopSearch) {
+      return;
+    }
+    if (!_isSearching &&
+        _searchController.text.trim().isNotEmpty &&
+        _hasMore) {
+      _performSearch('');
+    }
   }
 
   /// 加载书架书籍标识（对应原项目 SearchViewModel._loadBookshelf）
@@ -87,13 +113,27 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Future<void> _performSearch(String keyword) async {
-    if (keyword.isEmpty) return;
+    // 对应原项目 SearchViewModel.search Line 98-112
+    // 空字符串表示继续搜索下一页（对应原项目 viewModel.search("")）
+    final searchKey = keyword.isEmpty ? _searchController.text.trim() : keyword;
+    if (searchKey.isEmpty) return;
 
-    setState(() {
-      _isSearching = true;
-      _showHistory = false;
-      _searchResults = []; // 清空之前的结果
-    });
+    final isNewSearch = keyword.isNotEmpty;
+
+    if (isNewSearch) {
+      setState(() {
+        _isSearching = true;
+        _showHistory = false;
+        _searchResults = []; // 清空之前的结果
+        _isManualStopSearch = false;
+        _hasMore = true;
+      });
+    } else {
+      // 继续搜索下一页
+      setState(() {
+        _isSearching = true;
+      });
+    }
 
     // 提前捕获 ScaffoldMessenger（避免 async gap 问题）
     final messenger = ScaffoldMessenger.of(context);
@@ -114,7 +154,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       // 2. 获取 SearchModelNotifier（对应原项目 SearchViewModel.searchModel）
       final searchModel = ref.read(searchModelProvider.notifier);
 
-      // 3. 设置搜索成功回调（对应原项目 SearchModel.CallBack.onSearchSuccess）
+      // 3. 设置搜索回调（对应原项目 SearchModel.CallBack）
       searchModel.onSearchSuccess = (results) {
         if (!context.mounted) return;
         setState(() {
@@ -122,9 +162,46 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         });
       };
 
+      searchModel.onSearchFinish = (isEmpty, hasMore) {
+        if (!context.mounted) return;
+        setState(() {
+          _isSearching = false;
+          _hasMore = hasMore;
+        });
+
+        // 搜索结束空结果提示（对应原项目 searchFinishLiveData.observe Line 437-457）
+        if (isEmpty && isNewSearch && !_searchScope.isAll()) {
+          final precisionSearch = AppConfig().precisionSearch;
+          final displayScope = _searchScope.displayNames.join(', ');
+          if (precisionSearch) {
+            _showEmptyResultDialog(
+              '$displayScope 分组搜索结果为空，是否关闭精准搜索？',
+              onConfirm: () {
+                AppConfig().precisionSearch = false;
+                setState(() {
+                  _isSearching = true;
+                });
+                _performSearch(searchKey);
+              },
+            );
+          } else {
+            _showEmptyResultDialog(
+              '$displayScope 分组搜索结果为空，是否切换到全部分组？',
+              onConfirm: () {
+                _searchScope.update('');
+                setState(() {
+                  _isSearching = true;
+                });
+                _performSearch(searchKey);
+              },
+            );
+          }
+        }
+      };
+
       // 4. 开始搜索（对应原项目 SearchModel.search Line 53-75）
       await searchModel.search(
-        keyword,
+        searchKey,
         sources,
         page: 1,
         precision: AppConfig().precisionSearch, // 精确搜索模式
@@ -132,42 +209,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
       if (!context.mounted) return;
 
-      // 5. 搜索完成
-      setState(() {
-        _isSearching = false;
-      });
-
-      // 6. 搜索结束空结果提示（对应原项目 searchFinishLiveData.observe Line 437-457）
-      if (_searchResults.isEmpty && !_searchScope.isAll()) {
-        final precisionSearch = AppConfig().precisionSearch;
-        final displayScope = _searchScope.displayNames.join(', ');
-        if (precisionSearch) {
-          _showEmptyResultDialog(
-            '$displayScope 分组搜索结果为空，是否关闭精准搜索？',
-            onConfirm: () {
-              AppConfig().precisionSearch = false;
-              setState(() {
-                _isSearching = true;
-              });
-              _performSearch(keyword);
-            },
-          );
-        } else {
-          _showEmptyResultDialog(
-            '$displayScope 分组搜索结果为空，是否切换到全部分组？',
-            onConfirm: () {
-              _searchScope.update('');
-              setState(() {
-                _isSearching = true;
-              });
-              _performSearch(keyword);
-            },
-          );
-        }
+      // 5. 搜索完成（如果 onSearchFinish 没有被触发时的兜底）
+      if (_isSearching) {
+        setState(() {
+          _isSearching = false;
+        });
       }
 
-      // 7. 保存搜索历史
-      _saveSearchHistory(keyword);
+      // 6. 保存搜索历史（仅新搜索时保存）
+      if (isNewSearch) {
+        _saveSearchHistory(searchKey);
+      }
     } catch (e) {
       debugPrint('搜索失败: $e');
       if (!context.mounted) return;
@@ -336,10 +388,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               icon: const Icon(Icons.clear),
               onPressed: () {
                 _searchController.clear();
+                final searchModel = ref.read(searchModelProvider.notifier);
+                searchModel.cancel();
                 setState(() {
                   _showHistory = true;
                   _searchResults.clear();
                   _bookshelfResults.clear(); // 清空书架搜索结果
+                  _isSearching = false;
+                  _isManualStopSearch = false;
+                  _hasMore = true;
                 });
               },
             ),
@@ -392,6 +449,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ? FloatingActionButton(
               onPressed: () {
                 // 停止搜索（对应原项目 SearchViewModel.stop）
+                _isManualStopSearch = true;
                 final searchModel = ref.read(searchModelProvider.notifier);
                 searchModel.pause();
                 setState(() {
@@ -401,15 +459,22 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               backgroundColor: Colors.red,
               child: const Icon(Icons.stop),
             )
-          : (_searchResults.isNotEmpty && !_showHistory)
+          : (_searchResults.isNotEmpty && !_showHistory && _searchController.text.trim().isNotEmpty)
               ? FloatingActionButton(
                   onPressed: () {
-                    // 继续搜索（对应原项目 SearchViewModel.resume）
+                    // 继续搜索（对应原项目 SearchViewModel.resume / viewModel.search("")）
+                    _isManualStopSearch = false;
                     final searchModel = ref.read(searchModelProvider.notifier);
-                    searchModel.resume();
-                    setState(() {
-                      _isSearching = true;
-                    });
+                    if (searchModel.isManualStop) {
+                      // 暂停后恢复：从暂停位置继续搜索
+                      searchModel.resume();
+                      setState(() {
+                        _isSearching = true;
+                      });
+                    } else if (_hasMore) {
+                      // 搜索完成后继续下一页（对应原项目 viewModel.search("")）
+                      _performSearch('');
+                    }
                   },
                   child: const Icon(Icons.play_arrow),
                 )
@@ -563,6 +628,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
 
     return ListView.builder(
+      controller: _scrollController,
       itemCount: _searchResults.length,
       itemBuilder: (context, index) {
         final book = _searchResults[index];
@@ -795,6 +861,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   void dispose() {
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 }

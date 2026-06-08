@@ -6,6 +6,7 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/data/entities/book_source_part.dart';
 import 'package:legado_flutter/constants/app_log.dart'; // AppLog
+import 'package:legado_flutter/utils/network_utils.dart'; // NetworkUtils.getSubDomainOrNull
 import 'package:path_provider/path_provider.dart'; // getTemporaryDirectory
 import 'book_source_sort.dart';
 
@@ -84,6 +85,9 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   StreamSubscription<List<BookSourcePart>>? _sourceSubscription;
   StreamSubscription<List<String>>? _groupsSubscription;
 
+  /// 域名缓存（对应原项目 BookSourceActivity.hostMap）
+  final Map<String, String> _hostMap = {};
+
   BookSourceManageNotifier() : super(const BookSourceManageState()) {
     _subscribeToSources();
     _subscribeToGroups();
@@ -117,6 +121,7 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
     final stream = _getSearchStream(state.searchKey);
 
     _sourceSubscription = stream.map((data) {
+      _hostMap.clear(); // 对应原项目 hostMap.clear()
       return _sortSources(data, state.sortType, state.sortAscending);
     }).listen(
       (sortedData) {
@@ -169,12 +174,38 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
     return _bookSourceDao.flowSearch(searchKey);
   }
 
+  /// 获取书源主机名（对应原项目 BookSourceActivity.getSourceHost Line 692-696）
+  /// 使用缓存避免重复解析
+  String _getSourceHost(String url) {
+    return _hostMap.putIfAbsent(url, () {
+      return NetworkUtils.getSubDomainOrNull(url) ?? '#';
+    });
+  }
+
   /// 排序书源列表（对应原项目 getBookSources Line 210-248）
   List<BookSourcePart> _sortSources(
     List<BookSourcePart> data,
     BookSourceSort sort,
     bool sortAscending,
   ) {
+    // 按域名分组排序（对应原项目 groupSourcesByDomain 逻辑 Line 335-339）
+    if (state.showSourceHost) {
+      return data..sort((a, b) {
+        final hostA = _getSourceHost(a.bookSourceUrl);
+        final hostB = _getSourceHost(b.bookSourceUrl);
+        // "#" 排在最后（对应原项目 compareBy { getSourceHost(it.bookSourceUrl) == "#" }）
+        final isHashA = hostA == '#' ? 1 : 0;
+        final isHashB = hostB == '#' ? 1 : 0;
+        final hashCompare = isHashA.compareTo(isHashB);
+        if (hashCompare != 0) return hashCompare;
+        // 按域名排序（对应原项目 .thenBy { getSourceHost(it.bookSourceUrl) }）
+        final hostCompare = hostA.compareTo(hostB);
+        if (hostCompare != 0) return hostCompare;
+        // 同一域名内按 lastUpdateTime 降序（对应原项目 .thenByDescending { it.lastUpdateTime }）
+        return b.lastUpdateTime.compareTo(a.lastUpdateTime);
+      });
+    }
+
     if (sortAscending) {
       switch (sort) {
         case BookSourceSort.weight:
@@ -524,6 +555,8 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   /// 设置是否显示主机名（对应原项目 groupSourcesByDomain）
   void setShowSourceHost(bool showSourceHost) {
     state = state.copyWith(showSourceHost: showSourceHost);
+    // 重新订阅以应用域名分组排序
+    _subscribeToSources();
   }
 
   /// 更新拖拽排序后的 customOrder（对应原项目 upOrder Line 61-66）

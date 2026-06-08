@@ -26,6 +26,7 @@ class BookInfoState {
   final bool isLoading;
   final bool inBookshelf;
   final String? error;
+  final String? groupName; // 当前分组名称（对应原项目 upGroup 中的 groupNames）
 
   const BookInfoState({
     this.book,
@@ -34,6 +35,7 @@ class BookInfoState {
     this.isLoading = false,
     this.inBookshelf = false,
     this.error,
+    this.groupName,
   });
 
   BookInfoState copyWith({
@@ -43,6 +45,7 @@ class BookInfoState {
     bool? isLoading,
     bool? inBookshelf,
     String? error,
+    String? groupName,
   }) {
     return BookInfoState(
       book: book ?? this.book,
@@ -51,6 +54,7 @@ class BookInfoState {
       isLoading: isLoading ?? this.isLoading,
       inBookshelf: inBookshelf ?? this.inBookshelf,
       error: error,
+      groupName: groupName ?? this.groupName,
     );
   }
 }
@@ -589,6 +593,16 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
     }
   }
 
+  /// 加载分组名称（对应原项目 BookInfoViewModel.loadGroup Line 265-271）
+  Future<void> loadGroup(int groupId) async {
+    try {
+      final groupNames = await appDb.bookGroupDao.getGroupNames(groupId);
+      state = state.copyWith(groupName: groupNames.join(','));
+    } catch (e) {
+      AppLog().put('BookInfo: 加载分组名称异常', error: e);
+    }
+  }
+
   /// 更新封面（对应原项目 Line 147-151）
   Future<void> updateCover(String coverUrl) async {
     final book = state.book;
@@ -601,8 +615,6 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 
       // 更新状态
       state = state.copyWith(book: updatedBook);
-
-      print('BookInfo: 封面已更新 - $coverUrl');
     } catch (e) {
       state = state.copyWith(error: '更新封面失败: $e');
       AppLog().put('BookInfo: 更新封面异常', error: e);

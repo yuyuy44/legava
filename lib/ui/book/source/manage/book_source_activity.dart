@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_selector/file_selector.dart'; // 文件选择器
 import 'package:share_plus/share_plus.dart'; // 分享
 import 'package:wakelock_plus/wakelock_plus.dart'; // 保持亮屏
+import 'package:shared_preferences/shared_preferences.dart'; // URL历史记录
 import 'book_source_view_model.dart';
 import 'book_source_sort.dart';
 import '../edit/book_source_edit_activity.dart'; // 书源编辑页面
@@ -812,6 +813,39 @@ class _BookSourceManageScreenState
     );
   }
 
+  /// 导入 URL 历史记录的 SharedPreferences key（对应原项目 importRecordKey）
+  static const _importRecordKey = 'bookSourceRecordKey';
+
+  /// 获取导入 URL 历史记录列表（对应原项目 ACache.getAsString(importRecordKey)?.splitNotBlank(",")）
+  Future<List<String>> _getImportUrlHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final record = prefs.getString(_importRecordKey);
+    if (record == null || record.isEmpty) return [];
+    return record.split(',').where((s) => s.trim().isNotEmpty).toList();
+  }
+
+  /// 保存导入 URL 到历史记录（对应原项目 cacheUrls.add(0, it); aCache.put(importRecordKey, ...)）
+  Future<void> _saveImportUrlHistory(String url) async {
+    final urls = await _getImportUrlHistory();
+    // 去重后插入到头部
+    urls.remove(url);
+    urls.insert(0, url);
+    // 最多保留20条
+    if (urls.length > 20) {
+      urls.removeRange(20, urls.length);
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_importRecordKey, urls.join(','));
+  }
+
+  /// 删除单条导入 URL 历史记录（对应原项目 editView.delCallBack）
+  Future<void> _deleteImportUrlHistory(String url) async {
+    final urls = await _getImportUrlHistory();
+    urls.remove(url);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_importRecordKey, urls.join(','));
+  }
+
   /// 显示导入书源对话框（对应原项目 showImportDialog Line 587-615）
   Future<void> _showImportDialog(BuildContext context) async {
     // 从剪贴板获取内容
@@ -819,35 +853,34 @@ class _BookSourceManageScreenState
     if (!context.mounted) return;
     final clipboardText = clipboardData?.text ?? '';
 
+    // 获取 URL 历史记录（对应原项目 aCache.getAsString(importRecordKey)）
+    final cacheUrls = await _getImportUrlHistory();
+
+    if (!context.mounted) return;
+
     // 显示输入对话框
-    final controller = TextEditingController(text: clipboardText);
+    final controller = TextEditingController(
+      // 如果剪贴板内容是 URL，则预填；否则为空
+      text: clipboardText.startsWith('http') ? clipboardText : '',
+    );
 
     final url = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('导入书源'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            hintText: '输入书源 URL 或 JSON',
-            border: OutlineInputBorder(),
-          ),
-          maxLines: 3,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, null),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('导入'),
-          ),
-        ],
+      builder: (dialogContext) => _ImportUrlDialog(
+        controller: controller,
+        cacheUrls: cacheUrls,
+        onDeleteHistory: (url) {
+          _deleteImportUrlHistory(url);
+        },
       ),
     );
 
     if (url != null && url.isNotEmpty && context.mounted) {
+      // 保存到历史记录（对应原项目 if (it.isAbsUrl() && !cacheUrls.contains(it))）
+      if (url.startsWith('http')) {
+        await _saveImportUrlHistory(url);
+      }
+      if (!context.mounted) return;
       // 显示导入对话框
       showDialog(
         context: context,
@@ -1464,5 +1497,136 @@ class _BookSourceManageScreenState
         context,
       ).showSnackBar(SnackBar(content: Text('已将选中书源从分组 "$groupName" 移除')));
     }
+  }
+}
+
+/// 导入 URL 对话框 - 支持历史记录和自动补全（对应原项目 showImportDialog）
+class _ImportUrlDialog extends StatefulWidget {
+  final TextEditingController controller;
+  final List<String> cacheUrls;
+  final void Function(String url) onDeleteHistory;
+
+  const _ImportUrlDialog({
+    required this.controller,
+    required this.cacheUrls,
+    required this.onDeleteHistory,
+  });
+
+  @override
+  State<_ImportUrlDialog> createState() => _ImportUrlDialogState();
+}
+
+class _ImportUrlDialogState extends State<_ImportUrlDialog> {
+  late List<String> _filteredUrls;
+  late List<String> _allUrls;
+
+  @override
+  void initState() {
+    super.initState();
+    _allUrls = List.from(widget.cacheUrls);
+    _filteredUrls = List.from(widget.cacheUrls);
+    widget.controller.addListener(_onTextChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onTextChanged);
+    super.dispose();
+  }
+
+  void _onTextChanged() {
+    final text = widget.controller.text.toLowerCase();
+    setState(() {
+      if (text.isEmpty) {
+        _filteredUrls = List.from(_allUrls);
+      } else {
+        _filteredUrls =
+            _allUrls.where((url) => url.toLowerCase().contains(text)).toList();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('导入书源'),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: widget.controller,
+              decoration: const InputDecoration(
+                hintText: '输入书源 URL 或 JSON',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 3,
+            ),
+            // 历史 URL 列表（对应原项目 editView.setFilterValues(cacheUrls)）
+            if (_filteredUrls.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const Divider(),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '历史记录',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ),
+              const SizedBox(height: 4),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 200),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: _filteredUrls.length,
+                  itemBuilder: (context, index) {
+                    final url = _filteredUrls[index];
+                    return ListTile(
+                      dense: true,
+                      title: Text(
+                        url,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.close, size: 16),
+                        onPressed: () {
+                          // 删除单条历史记录（对应原项目 editView.delCallBack）
+                          widget.onDeleteHistory(url);
+                          setState(() {
+                            _allUrls.remove(url);
+                            _filteredUrls.remove(url);
+                          });
+                        },
+                      ),
+                      onTap: () {
+                        // 选择历史 URL 填入输入框
+                        widget.controller.text = url;
+                        widget.controller.selection =
+                            TextSelection.fromPosition(
+                          TextPosition(offset: url.length),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, null),
+          child: const Text('取消'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, widget.controller.text),
+          child: const Text('导入'),
+        ),
+      ],
+    );
   }
 }

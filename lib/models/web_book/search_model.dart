@@ -43,6 +43,9 @@ class SearchModelState {
   /// 是否正在加载更多
   final bool isLoadingMore;
 
+  /// 是否有更多结果（对应原项目 SearchViewModel.hasMore）
+  final bool hasMore;
+
   /// 错误信息
   final String? error;
 
@@ -54,6 +57,7 @@ class SearchModelState {
     this.searchedSourceCount = 0,
     this.totalSourceCount = 0,
     this.isLoadingMore = false,
+    this.hasMore = true,
     this.error,
   });
 
@@ -65,6 +69,7 @@ class SearchModelState {
     int? searchedSourceCount,
     int? totalSourceCount,
     bool? isLoadingMore,
+    bool? hasMore,
     String? error,
   }) {
     return SearchModelState(
@@ -75,6 +80,7 @@ class SearchModelState {
       searchedSourceCount: searchedSourceCount ?? this.searchedSourceCount,
       totalSourceCount: totalSourceCount ?? this.totalSourceCount,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      hasMore: hasMore ?? this.hasMore,
       error: error,
     );
   }
@@ -84,11 +90,6 @@ class SearchModelState {
     if (totalSourceCount == 0) return 0.0;
     return searchedSourceCount / totalSourceCount * 100;
   }
-
-  /// 是否有更多结果
-  bool get hasMore =>
-      status == SearchStatus.searching ||
-      (status == SearchStatus.completed && results.isNotEmpty);
 }
 
 /// 搜索模型Notifier
@@ -97,17 +98,29 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
   int _searchId = 0;
 
   /// 是否正在工作（对应原项目 workingState）
+  /// true: 正常搜索中 / false: 暂停状态
   bool _isWorking = true;
+
+  /// 是否为手动停止（对应原项目 SearchActivity.isManualStopSearch）
+  bool _isManualStop = false;
+
+  /// 搜索完成回调（对应原项目 SearchModel.CallBack.onSearchFinish）
+  Function(bool isEmpty, bool hasMore)? onSearchFinish;
 
   /// 搜索成功回调（对应原项目 SearchModel.CallBack.onSearchSuccess）
   /// 每次有新书源搜索结果时调用
   Function(List<SearchBook>)? onSearchSuccess;
 
-  /// 注意：原项目使用 Kotlin Coroutines Job 管理任务生命周期
-  /// Flutter 中通过 _isWorking 标志实现等效的中断功能
-  /// 不需要显式的任务列表和 cancel 方法
+  /// 搜索开始回调（对应原项目 SearchModel.CallBack.onSearchStart）
+  Function()? onSearchStart;
+
+  /// 搜索取消回调（对应原项目 SearchModel.CallBack.onSearchCancel）
+  Function(Exception?)? onSearchCancel;
 
   SearchModelNotifier() : super(const SearchModelState());
+
+  /// 是否为手动停止搜索
+  bool get isManualStop => _isManualStop;
 
   /// 开始搜索（对应原项目 Line 53-75）
   Future<void> search(
@@ -138,11 +151,13 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
         status: SearchStatus.searching,
         searchedSourceCount: 0,
         totalSourceCount: sources.length,
+        hasMore: true,
         error: null,
       );
 
-      // 重置工作状态
+      // 重置工作状态和手动停止标记
       _isWorking = true;
+      _isManualStop = false;
     } else {
       // 加载更多（下一页）（对应原项目 Line 72）
       state = state.copyWith(page: state.page + 1);
@@ -153,36 +168,54 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
   }
 
   /// 开始搜索（对应原项目 Line 77-114）
+  /// 支持从指定索引开始搜索（用于暂停/恢复）
   Future<void> _startSearch(
     String keyword,
     List<BookSourcePart> sources,
-    bool precision,
-  ) async {
+    bool precision, {
+    int startIndex = 0,
+  }) async {
     try {
       var hasMore = false;
+
+      // 通知搜索开始（对应原项目 onSearchStart）
+      onSearchStart?.call();
+      state = state.copyWith(status: SearchStatus.searching);
 
       // 获取线程池大小（对应原项目 Line 36, 50）
       final threadCount = AppConfig.instance.threadCount;
       final maxThreads = threadCount.clamp(1, 16); // 限制最大16线程
 
+      // 从 startIndex 开始分批（对应原项目 for (bs in bookSourceParts)）
+      final remainingSources = sources.sublist(startIndex);
+
       // 并发搜索（对应原项目 Line 80-113）
       // 使用 Future.wait 实现并发，分批处理以控制并发数
       final batches = <List<BookSourcePart>>[];
-      for (var i = 0; i < sources.length; i += maxThreads) {
+      for (var i = 0; i < remainingSources.length; i += maxThreads) {
         batches.add(
-          sources.sublist(
+          remainingSources.sublist(
             i,
-            i + maxThreads > sources.length ? sources.length : i + maxThreads,
+            i + maxThreads > remainingSources.length
+                ? remainingSources.length
+                : i + maxThreads,
           ),
         );
       }
 
-      for (final batch in batches) {
-        // 检查工作状态（对应原项目 Line 86）
+      for (var batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+        // 检查工作状态（对应原项目 workingState.first { it }）
         if (!_isWorking) {
-          break;
+          // 暂停：记录当前索引位置，等待恢复
+          // 等待 _isWorking 变为 true
+          while (!_isWorking) {
+            await Future.delayed(const Duration(milliseconds: 100));
+            // 如果搜索ID已变更，说明发起了新搜索，退出
+            if (_searchId == 0) return;
+          }
         }
 
+        final batch = batches[batchIndex];
         // 并发执行当前批次的搜索任务
         final futures = batch.map((sourcePart) async {
           // 检查工作状态
@@ -230,9 +263,16 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
               searchedSourceCount: state.searchedSourceCount + 1,
             );
 
+            // 每完成一个书源搜索，立即通知UI更新（对应原项目 onSearchSuccess）
+            onSearchSuccess?.call(state.results);
+
             return books;
           } catch (e) {
             Debug.log(msg: '书源搜索出错\n$e');
+            // 即使出错也更新进度
+            state = state.copyWith(
+              searchedSourceCount: state.searchedSourceCount + 1,
+            );
             return <SearchBook>[];
           }
         }).toList();
@@ -244,12 +284,20 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
         hasMore = hasMore || results.any((books) => books.isNotEmpty);
       }
 
-      // 搜索完成（对应原项目 Line 109）
-      state = state.copyWith(status: SearchStatus.completed);
+      // 搜索完成（对应原项目 Line 109 onSearchFinish）
+      state = state.copyWith(
+        status: SearchStatus.completed,
+        hasMore: hasMore,
+      );
+      onSearchFinish?.call(state.results.isEmpty, hasMore);
     } catch (e) {
       // 搜索错误（对应原项目 Line 111）
       Debug.log(msg: '书源搜索出错\n$e');
-      state = state.copyWith(status: SearchStatus.error, error: '搜索失败: $e');
+      state = state.copyWith(
+        status: SearchStatus.error,
+        error: '搜索失败: $e',
+        hasMore: false,
+      );
     }
   }
 
@@ -335,9 +383,6 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
 
     // 更新状态（对应原项目 Line 179）
     state = state.copyWith(results: mergedResults);
-
-    // 调用搜索成功回调（对应原项目 SearchModel.CallBack.onSearchSuccess Line 89-91）
-    onSearchSuccess?.call(mergedResults);
   }
 
   /// 加载更多（下一页）
@@ -351,18 +396,24 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
     state = state.copyWith(isLoadingMore: false);
   }
 
-  /// 取消搜索
+  /// 取消搜索（对应原项目 SearchViewModel.stop / SearchModel.cancelSearch）
   void cancel() {
+    _isManualStop = true;
+    _isWorking = false;
     state = state.copyWith(status: SearchStatus.cancelled);
   }
 
   /// 暂停搜索（对应原项目 Line 183-185）
+  /// 设置 workingState 为 false，搜索循环会暂停等待
   void pause() {
+    _isManualStop = true;
     _isWorking = false;
   }
 
   /// 恢复搜索（对应原项目 Line 187-189）
+  /// 设置 workingState 为 true，搜索循环会从暂停位置继续
   void resume() {
+    _isManualStop = false;
     _isWorking = true;
   }
 
@@ -380,6 +431,7 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
     // 重置搜索ID（对应原项目 Line 200）
     _searchId = 0;
     _isWorking = true;
+    _isManualStop = false;
 
     // 清除状态
     clear();

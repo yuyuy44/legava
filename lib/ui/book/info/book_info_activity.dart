@@ -6,12 +6,15 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/constants/book_type.dart';
+import 'package:legado_flutter/helpers/book/book_extensions.dart';
+import 'package:legado_flutter/helpers/config/local_config.dart';
 import 'package:legado_flutter/ui/book/read/open_read_book.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legado_flutter/ui/book/toc/toc_activity_result.dart';
 import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
+import 'package:legado_flutter/ui/book/changecover/change_cover_dialog.dart';
 import 'book_info_view_model.dart';
 import '../changesource/change_book_source_dialog.dart';
 import '../group/group_select_dialog.dart';
@@ -43,6 +46,12 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
             name: widget.name,
             author: widget.author,
           );
+    });
+    // 监听书籍加载完成后加载分组名称
+    ref.listenManual(bookInfoProvider, (previous, next) {
+      if (next.book != null && previous?.book != next.book) {
+        ref.read(bookInfoProvider.notifier).loadGroup(next.book!.group);
+      }
     });
   }
 
@@ -137,59 +146,123 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                       left: 16,
                       right: 16,
                       bottom: 16,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
+                          // 封面缩略图（对应原项目 ivCover，点击弹出换封面对话框）
                           GestureDetector(
-                            onTap: () {
-                              // 点击书名搜索（对应原项目 tvName.setOnClickListener）
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) => SearchScreen(
-                                    searchScope: book.name,
-                                  ),
+                            onTap: () => _changeCover(book),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: SizedBox(
+                                width: 80,
+                                height: 110,
+                                child: Stack(
+                                  children: [
+                                    Positioned.fill(
+                                      child: book.coverUrl != null && book.coverUrl!.isNotEmpty
+                                          ? Image.network(
+                                              book.coverUrl!,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (context, error, stackTrace) {
+                                                return Container(
+                                                  color: Colors.white24,
+                                                  child: const Icon(
+                                                    Icons.book,
+                                                    color: Colors.white54,
+                                                  ),
+                                                );
+                                              },
+                                            )
+                                          : Container(
+                                              color: Colors.white24,
+                                              child: const Icon(
+                                                Icons.book,
+                                                color: Colors.white54,
+                                              ),
+                                            ),
+                                    ),
+                                    // 换封面提示图标
+                                    Positioned(
+                                      right: 2,
+                                      bottom: 2,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(2),
+                                        decoration: BoxDecoration(
+                                          color: Colors.black54,
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: const Icon(
+                                          Icons.image,
+                                          size: 14,
+                                          color: Colors.white70,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              );
-                            },
-                            child: Text(
-                              book.name,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          GestureDetector(
-                            onTap: () {
-                              // 点击作者搜索（对应原项目 tvAuthor.setOnClickListener）
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) => SearchScreen(
-                                    searchScope: book.author,
+                          const SizedBox(width: 12),
+                          // 书名和作者
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                GestureDetector(
+                                  onTap: () {
+                                    // 点击书名搜索（对应原项目 tvName.setOnClickListener）
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (context) => SearchScreen(
+                                          searchScope: book.name,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  child: Text(
+                                    book.name,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
-                              );
-                            },
-                            child: Text(
-                              book.author,
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 16,
-                              ),
+                                const SizedBox(height: 8),
+                                GestureDetector(
+                                  onTap: () {
+                                    // 点击作者搜索（对应原项目 tvAuthor.setOnClickListener）
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (context) => SearchScreen(
+                                          searchScope: book.author,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  child: Text(
+                                    book.author,
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                ),
+                                if (book.kind != null && book.kind!.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    book.kind!,
+                                    style: const TextStyle(
+                                      color: Colors.white60,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                          if (book.kind != null && book.kind!.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              book.kind!,
-                              style: const TextStyle(
-                                color: Colors.white60,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -241,6 +314,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                         value: 'can_update',
                         checked: book.canUpdate,
                         child: const Text('允许更新'),
+                      ),
+                    // 分割长章节（对应原项目 menu_split_long_chapter，仅本地TXT显示）
+                    if (book.isLocalTxt)
+                      CheckedPopupMenuItem(
+                        value: 'split_long_chapter',
+                        checked: book.getSplitLongChapter(),
+                        child: const Text('分割长章节'),
                       ),
                     const PopupMenuItem(
                       value: 'clear_cache',
@@ -325,7 +405,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
               child: TextButton.icon(
                 onPressed: () => _changeGroup(book),
                 icon: const Icon(Icons.folder),
-                label: const Text('分组'),
+                label: Text(_getGroupLabel(state)),
               ),
             ),
           ],
@@ -533,6 +613,19 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     );
   }
 
+  /// 获取分组按钮标签（对应原项目 BookInfoActivity.upGroup Line 409-421）
+  String _getGroupLabel(BookInfoState state) {
+    final book = state.book;
+    if (book == null) return '分组';
+
+    final groupName = state.groupName;
+    if (groupName == null || groupName.isEmpty) {
+      // 没有分组名称时，本地书籍显示"本地无分组"，其他显示"未分组"
+      return book.isLocal ? '本地无分组' : '未分组';
+    }
+    return groupName;
+  }
+
   /// 处理菜单操作（对应原项目 onCompatOptionsItemSelected）
   void _handleMenuAction(String action, Book book) {
     final notifier = ref.read(bookInfoProvider.notifier);
@@ -586,6 +679,18 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         }
         setState(() {});
         break;
+      case 'split_long_chapter':
+        // 对应原项目 menu_split_long_chapter Line 253-260
+        final newSplit = !book.getSplitLongChapter();
+        book.setSplitLongChapter(newSplit);
+        notifier.loadBookInfo(book, canReName: false);
+        if (!newSplit) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('关闭分割长章节后加载内容可能需要更多时间')));
+        }
+        setState(() {});
+        break;
       case 'clear_cache':
         notifier.clearCache();
         ScaffoldMessenger.of(
@@ -596,6 +701,22 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         _confirmDelete(book);
         break;
     }
+  }
+
+  /// 换封面（对应原项目 ivCover.setOnClickListener Line 423-428）
+  void _changeCover(Book book) {
+    showDialog(
+      context: context,
+      builder: (context) => ChangeCoverDialog(
+        bookName: book.name,
+        bookAuthor: book.author,
+        onCoverSelected: (coverUrl) {
+          if (mounted) {
+            ref.read(bookInfoProvider.notifier).updateCover(coverUrl);
+          }
+        },
+      ),
+    );
   }
 
   /// 分享书籍（对应原项目 menu_share_it）
@@ -672,12 +793,17 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         book.group = result;
         await ref.read(bookInfoProvider.notifier).saveBook(book);
         if (!mounted) return;
+        // 重新加载分组名称
+        await ref.read(bookInfoProvider.notifier).loadGroup(result);
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('已加入书架并设置分组')),
         );
         setState(() {});
       } else {
         await ref.read(bookInfoProvider.notifier).saveBook(book);
+        // 重新加载分组名称
+        await ref.read(bookInfoProvider.notifier).loadGroup(result);
         if (mounted) {
           setState(() {});
         }
@@ -705,26 +831,72 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   }
 
   Future<void> _confirmDelete(Book book) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('确定要删除《${book.name}》吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    );
+    // 对应原项目 BookInfoActivity.deleteBook Line 580-618
+    if (LocalConfig.bookInfoDeleteAlert) {
+      // 显示确认对话框（带删除原文件选项）
+      bool deleteOriginal = LocalConfig.deleteBookOriginal;
 
-    if (confirmed == true && mounted) {
-      await ref.read(bookInfoProvider.notifier).deleteBook();
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('确认删除'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('确定要删除《${book.name}》吗？'),
+                // 对于本地书籍显示"同时删除原文件"选项（对应原项目 Line 586-596）
+                if (book.isLocal)
+                  CheckboxListTile(
+                    value: deleteOriginal,
+                    title: const Text('删除原文件'),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    onChanged: (value) {
+                      setDialogState(() {
+                        deleteOriginal = value ?? false;
+                      });
+                    },
+                  ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('取消'),
+              ),
+              TextButton(
+                onPressed: () {
+                  // 保存删除原文件选项（对应原项目 Line 606-608）
+                  if (book.isLocal) {
+                    LocalConfig.deleteBookOriginal = deleteOriginal;
+                  }
+                  Navigator.pop(context, true);
+                },
+                child: const Text('删除'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      if (confirmed == true && mounted) {
+        await ref.read(bookInfoProvider.notifier).deleteBook(
+          deleteOriginal: book.isLocal ? LocalConfig.deleteBookOriginal : false,
+        );
+        if (mounted) {
+          Navigator.pop(context);
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('已删除')));
+        }
+      }
+    } else {
+      // 不显示确认提示，直接删除（对应原项目 Line 614-617）
+      await ref.read(bookInfoProvider.notifier).deleteBook(
+        deleteOriginal: book.isLocal ? LocalConfig.deleteBookOriginal : false,
+      );
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(
