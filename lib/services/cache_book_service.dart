@@ -144,7 +144,13 @@ class CacheBookService {
 
     // 定期检查任务状态
     _checkTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      _processTasks();
+      try {
+        _processTasks();
+      } catch (e) {
+        // 异常时调用 stop() 释放 Wakelock，防止永远不释放
+        print('CacheBookService._processTasks - 未捕获异常: $e');
+        stop();
+      }
     });
   }
 

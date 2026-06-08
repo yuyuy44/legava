@@ -94,8 +94,8 @@ class SearchModelState {
 
 /// 搜索模型Notifier
 class SearchModelNotifier extends StateNotifier<SearchModelState> {
-  /// 当前搜索ID（用于区分不同的搜索会话）
-  int _searchId = 0;
+  /// 当前搜索关键词（用于区分新的搜索和翻页，对应原项目 SearchViewModel 的 keyword 判断逻辑）
+  String _currentKeyword = '';
 
   /// 是否正在工作（对应原项目 workingState）
   /// true: 正常搜索中 / false: 暂停状态
@@ -129,20 +129,23 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
     int page = 1,
     bool precision = false, // 精确搜索模式
   }) async {
-    final searchId = DateTime.now().millisecondsSinceEpoch;
-
-    // 如果是新的搜索会话（对应原项目 Line 54-70）
-    if (searchId != _searchId) {
+    // 判断是新搜索还是翻页（对应原项目 SearchViewModel 通过 keyword 是否相同判断）
+    // 如果 keyword 与当前搜索关键词相同，则为翻页；否则为新搜索
+    if (keyword == _currentKeyword && _currentKeyword.isNotEmpty) {
+      // 加载更多（下一页）（对应原项目 Line 72）
+      state = state.copyWith(page: state.page + 1);
+    } else {
+      // 新的搜索会话（对应原项目 Line 54-70）
       if (keyword.isEmpty) {
         return;
       }
 
       // 关闭之前的搜索（对应原项目 Line 59-61）
-      if (_searchId != 0) {
+      if (_currentKeyword.isNotEmpty) {
         close();
       }
 
-      _searchId = searchId;
+      _currentKeyword = keyword;
 
       state = state.copyWith(
         keyword: keyword,
@@ -158,9 +161,6 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
       // 重置工作状态和手动停止标记
       _isWorking = true;
       _isManualStop = false;
-    } else {
-      // 加载更多（下一页）（对应原项目 Line 72）
-      state = state.copyWith(page: state.page + 1);
     }
 
     // 开始搜索（对应原项目 Line 74）
@@ -210,8 +210,8 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
           // 等待 _isWorking 变为 true
           while (!_isWorking) {
             await Future.delayed(const Duration(milliseconds: 100));
-            // 如果搜索ID已变更，说明发起了新搜索，退出
-            if (_searchId == 0) return;
+            // 如果搜索关键词已变更，说明发起了新搜索，退出
+            if (_currentKeyword.isEmpty) return;
           }
         }
 
@@ -388,10 +388,12 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
   /// 加载更多（下一页）
   Future<void> loadMore(List<BookSourcePart> sources) async {
     if (state.status != SearchStatus.completed) return;
+    if (state.keyword.isEmpty) return;
 
     state = state.copyWith(isLoadingMore: true);
 
-    await search(state.keyword, sources, page: state.page + 1);
+    // 传入当前关键词，search() 中会判断 keyword == _currentKeyword 走翻页逻辑
+    await search(state.keyword, sources);
 
     state = state.copyWith(isLoadingMore: false);
   }
@@ -428,8 +430,8 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
     // 通过 _isWorking 标志实现等效的中断功能
     // 原项目：searchJob?.cancel()
 
-    // 重置搜索ID（对应原项目 Line 200）
-    _searchId = 0;
+    // 重置搜索关键词（对应原项目 Line 200）
+    _currentKeyword = '';
     _isWorking = true;
     _isManualStop = false;
 

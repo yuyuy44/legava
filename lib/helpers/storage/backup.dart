@@ -334,8 +334,10 @@ class Backup {
     }
 
     // Step 13: 上传到 WebDAV（仅上传已有 ZIP 文件，不重新执行备份）
+    // 当 onlyLatestBackup 为 true 时，WebDAV 上传也使用 backup.zip 作为文件名
+    // （对应原项目 onlyLatestBackup 对 WebDAV 文件名的影响）
     try {
-      await AppWebDav().backUpWebDav(zipFileName);
+      await AppWebDav().backUpWebDav(backupFileName);
       print('Backup - WebDAV 上传成功');
     } catch (e) {
       print('Backup - WebDAV 上传失败: $e');

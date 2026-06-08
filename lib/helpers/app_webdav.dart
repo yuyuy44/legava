@@ -128,6 +128,7 @@ class AppWebDav {
     try {
       _authorization = null;
       defaultBookWebDav = null;
+      _rootWebDavUrl = null;
 
       final account = AppConfig.instance.webDavAccount;
       final password = AppConfig.instance.webDavPassword;
@@ -136,6 +137,14 @@ class AppWebDav {
           account.isNotEmpty &&
           password != null &&
           password.isNotEmpty) {
+        // 从 AppConfig 读取 WebDAV URL 并设置 _rootWebDavUrl
+        var rootUrl = AppConfig.instance.webDavUrl?.trim();
+        if (rootUrl == null || rootUrl.isEmpty) {
+          rootUrl = defaultWebDavUrl;
+        }
+        if (!rootUrl.endsWith('/')) rootUrl = '$rootUrl/';
+        _rootWebDavUrl = rootUrl;
+
         final auth = Authorization(username: account, password: password);
         await _checkAuthorization(auth);
 

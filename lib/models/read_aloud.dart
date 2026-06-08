@@ -186,11 +186,11 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
     }
   }
 
-  /// 获取当前段落文本（内部方法）
+  /// 获取当前章节文本（内部方法）
   ///
   /// [chapterIndex] 章节索引
-  /// [paragraphIndex] 段落索引
-  /// 返回段落文本
+  /// [paragraphIndex] 段落索引（未使用，保留以兼容调用签名）
+  /// 返回整个章节内容（对应原项目 textChapter.getNeedReadAloud() 的行为）
   Future<String> _getCurrentParagraphText(
     int chapterIndex,
     int paragraphIndex,
@@ -204,11 +204,11 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
       //
       // Flutter 实现：
       // - 从 ReadBookNotifier 获取 chapterContent
-      // - 按段落分割，返回指定段落的内容
+      // - 返回整个章节内容，由 start() 中按段落分割后传给 TTS
 
       print(
         'ReadAloudNotifier._getCurrentParagraphText - '
-        '从 ReadBook 获取章节 $chapterIndex 段落 $paragraphIndex 的内容',
+        '从 ReadBook 获取章节 $chapterIndex 的内容',
       );
 
       // 通过 ref 引用读取当前 ReadBook Provider 的状态
@@ -220,33 +220,12 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
         return '';
       }
 
-      // 按段落分割（对应原项目 .split("\n").filter { it.isNotEmpty() }）
-      final paragraphs = readBookState.chapterContent!
-          .split('\n')
-          .where((p) => p.trim().isNotEmpty)
-          .toList();
-
-      if (paragraphs.isEmpty) {
-        print('ReadAloudNotifier._getCurrentParagraphText - 没有段落');
-        return '';
-      }
-
-      // 获取指定段落（对应原项目 Line 253: nowSpeak = ...）
-      if (paragraphIndex >= 0 && paragraphIndex < paragraphs.length) {
-        final paragraph = paragraphs[paragraphIndex];
-        print(
-          'ReadAloudNotifier._getCurrentParagraphText - '
-          '获取到段落 $paragraphIndex，长度: ${paragraph.length}',
-        );
-        return paragraph;
-      } else {
-        print(
-          'ReadAloudNotifier._getCurrentParagraphText - '
-          '段落索引 $paragraphIndex 超出范围 (0-${paragraphs.length - 1})',
-        );
-        // 如果索引超出范围，返回第一个段落
-        return paragraphs.isNotEmpty ? paragraphs.first : '';
-      }
+      // 返回整个章节内容（对应原项目 getNeedReadAloud 返回全部内容）
+      print(
+        'ReadAloudNotifier._getCurrentParagraphText - '
+        '获取到章节内容，长度: ${readBookState.chapterContent!.length}',
+      );
+      return readBookState.chapterContent!;
     } catch (e) {
       print('ReadAloudNotifier._getCurrentParagraphText - 错误: $e');
       return '';

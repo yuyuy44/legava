@@ -454,7 +454,7 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
       final maxConcurrent = AppConfig.instance.threadCount;
 
       // 使用并发池处理下载任务（对应原项目 onEachParallel(threadCount)）
-      final activeDownloads = <Future<void>>[];
+      final activeDownloads = <Completer<void>>[];
       final semaphore = _Semaphore(maxConcurrent);
 
       // 循环处理所有缓存任务（对应原项目 Line 130-144）
@@ -483,19 +483,26 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
             updatedMap[bookUrl] = task;
             state = state.copyWith(cacheBookMap: updatedMap);
 
+            // 使用 Completer 跟踪下载任务完成状态
+            final completer = Completer<void>();
+            activeDownloads.add(completer);
+
             // 并发下载章节（对应原项目 Line 147-149: onEachParallel）
-            final downloadFuture = _concurrentDownload(
+            _concurrentDownload(
               semaphore,
               bookUrl,
               chapterIndex,
-            );
-            activeDownloads.add(downloadFuture);
+            ).whenComplete(() {
+              if (!completer.isCompleted) {
+                completer.complete();
+              }
+            });
           }
         }
 
-        // 清理已完成的下载任务
+        // 清理已完成的下载任务（通过 Completer.isCompleted 同步判断）
         activeDownloads.removeWhere(
-          (f) => _isFutureComplete(f),
+          (c) => c.isCompleted,
         );
 
         // 如果没有任务，等待 1 秒（对应原项目 Line 141-143）
@@ -508,13 +515,13 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
 
         // 如果活跃下载数达到上限，等待其中一个完成
         if (activeDownloads.length >= maxConcurrent) {
-          await Future.any(activeDownloads);
+          await Future.any(activeDownloads.map((c) => c.future));
         }
       }
 
       // 等待所有剩余下载完成
       if (activeDownloads.isNotEmpty) {
-        await Future.wait(activeDownloads);
+        await Future.wait(activeDownloads.map((c) => c.future));
       }
     } finally {
       // 设置工作状态为 false（对应原项目 onCompletion）
@@ -540,13 +547,6 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
     } finally {
       semaphore.release();
     }
-  }
-
-  /// 检查 Future 是否已完成
-  bool _isFutureComplete(Future<void> future) {
-    var completed = false;
-    future.whenComplete(() => completed = true);
-    return completed;
   }
 
   /// 下载单个章节（内部方法）
