@@ -501,6 +501,11 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
           ? _shouldOverrideUrlLoadingAsync
           : null,
       onLoadResource: useSnifferMode ? _onLoadResource : null,
+      // SSL 证书处理 - 对应原项目: onReceivedSslError handler?.proceed()
+      onReceivedServerTrustAuthRequest: (controller, challenge) async {
+        return ServerTrustAuthResponse(
+            action: ServerTrustAuthResponseAction.PROCEED);
+      },
     );
   }
 
