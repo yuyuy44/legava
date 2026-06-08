@@ -1036,6 +1036,43 @@ class AppConfig {
   int get exportType => prefs.getInt('exportType') ?? 0;
   set exportType(int value) => prefs.setInt('exportType', value);
 
+  /// 导出字符集（对应原项目 AppConfig.exportCharset）
+  /// 默认 UTF-8，支持 GBK 等中文编码
+  String get exportCharset =>
+      prefs.getString(PreferKey.exportCharset) ?? 'UTF-8';
+  set exportCharset(String value) =>
+      prefs.setString(PreferKey.exportCharset, value);
+
+  /// 导出时使用替换规则（对应原项目 AppConfig.exportUseReplace）
+  bool get exportUseReplace =>
+      prefs.getBool(PreferKey.exportUseReplace) ?? true;
+  set exportUseReplace(bool value) =>
+      prefs.setBool(PreferKey.exportUseReplace, value);
+
+  /// 导出时不包含章节名（对应原项目 AppConfig.exportNoChapterName）
+  bool get exportNoChapterName =>
+      prefs.getBool(PreferKey.exportNoChapterName) ?? false;
+  set exportNoChapterName(bool value) =>
+      prefs.setBool(PreferKey.exportNoChapterName, value);
+
+  /// 启用自定义导出（对应原项目 AppConfig.enableCustomExport）
+  bool get enableCustomExport =>
+      prefs.getBool(PreferKey.enableCustomExport) ?? false;
+  set enableCustomExport(bool value) =>
+      prefs.setBool(PreferKey.enableCustomExport, value);
+
+  /// 导出图片文件（对应原项目 AppConfig.exportPictureFile）
+  bool get exportPictureFile =>
+      prefs.getBool(PreferKey.exportPictureFile) ?? false;
+  set exportPictureFile(bool value) =>
+      prefs.setBool(PreferKey.exportPictureFile, value);
+
+  /// 并行导出书籍（对应原项目 AppConfig.parallelExportBook）
+  bool get parallelExportBook =>
+      prefs.getBool(PreferKey.parallelExportBook) ?? false;
+  set parallelExportBook(bool value) =>
+      prefs.setBool(PreferKey.parallelExportBook, value);
+
   /// 导出书籍路径（对应原项目 ACache exportBookPath）
   String? get exportBookPath => prefs.getString(PreferKey.exportBookPath);
   set exportBookPath(String? value) {

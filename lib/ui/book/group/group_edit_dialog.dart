@@ -170,17 +170,6 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
                 });
               },
             ),
-
-            // 启用刷新
-            SwitchListTile(
-              title: const Text('启用自动刷新'),
-              value: _enableRefresh,
-              onChanged: (value) {
-                setState(() {
-                  _enableRefresh = value;
-                });
-              },
-            ),
           ],
         ),
       ),

@@ -5,6 +5,7 @@ library;
 
 import 'dart:io';
 import 'dart:convert';
+import 'package:charset/charset.dart'; // GBK等编码支持
 import 'package:path/path.dart' as path;
 import 'package:archive/archive_io.dart'; // EPUB ZIP构建
 import '../../data/entities/book.dart';
@@ -150,9 +151,17 @@ class ExportBookService {
           break;
       }
 
-      // 写入文件
+      // 写入文件（使用配置的字符集，对应原项目 ExportBookService.exportTxt）
       final file = File(outputPath);
-      await file.writeAsString(content);
+      final charset = AppConfig.instance.exportCharset;
+      if (charset.toUpperCase() == 'UTF-8') {
+        await file.writeAsString(content);
+      } else {
+        // 非 UTF-8 编码需要使用对应的 Encoding
+        // GBK/GB2312 使用 gbk 编码，其他编码暂用 UTF-8
+        final encoding = _getEncoding(charset);
+        await file.writeAsBytes(encoding.encode(content));
+      }
 
       _currentTask = _currentTask!.copyWith(
         status: ExportStatus.completed,
@@ -182,8 +191,8 @@ class ExportBookService {
     // 获取内容处理器（对应原项目 L277）
     final contentProcessor = ContentProcessor.get(book);
     final useReplace =
-        (AppConfig.instance.prefs.getBool('exportUseReplace') ?? false) &&
-        book.getUseReplaceRule();
+        AppConfig.instance.exportUseReplace && book.getUseReplaceRule();
+    final includeTitle = !AppConfig.instance.exportNoChapterName;
 
     for (int i = 0; i < chapters.length; i++) {
       final chapter = chapters[i];
@@ -213,9 +222,7 @@ class ExportBookService {
             book,
             chapter..isVip = false, // 不导出vip标识
             content,
-            includeTitle:
-                !(AppConfig.instance.prefs.getBool('exportNoChapterName') ??
-                    false),
+            includeTitle: includeTitle,
             useReplace: useReplace,
             chineseConvert: false,
             reSegment: false,
@@ -670,6 +677,22 @@ p {
   /// 清除任务
   void clearTask() {
     _currentTask = null;
+  }
+
+  /// 获取字符编码（对应原项目 Charset.forName）
+  ///
+  /// 支持的编码：UTF-8、GBK、GB2312、BIG5
+  Encoding _getEncoding(String charset) {
+    switch (charset.toUpperCase()) {
+      case 'GBK':
+      case 'GB2312':
+        return gbk;
+      case 'BIG5':
+        // BIG5 暂不支持，回退到 UTF-8
+        return utf8;
+      default:
+        return utf8;
+    }
   }
 }
 

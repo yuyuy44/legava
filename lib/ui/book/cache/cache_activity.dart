@@ -377,7 +377,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('缓存下载'),
-        content: const Text('请选择缓存方式'),
+        content: const Text('请选择缓存方式\n\n提示：下载期间请保持应用在前台，系统已自动阻止屏幕休眠'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, 'cancel'),
@@ -434,59 +434,120 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
     }
   }
 
-  /// 显示导出全部对话框
+  /// 显示导出全部对话框（对应原项目 CacheActivity.exportAll）
+  ///
+  /// 增强导出选项：字符集选择、替换规则、不包含章节名
   void _showExportAllDialog(BuildContext context, String exportType) {
     // 提前捕获 ScaffoldMessenger，避免 async 后使用 BuildContext
     final messenger = ScaffoldMessenger.of(context);
 
+    // 导出配置状态（对应原项目 CacheActivity 菜单选项）
+    String charset = AppConfig.instance.exportCharset;
+    bool useReplace = AppConfig.instance.exportUseReplace;
+    bool noChapterName = AppConfig.instance.exportNoChapterName;
+
     showDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('导出全部为 ${exportType.toUpperCase()}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.folder),
-              title: const Text('选择文件夹'),
-              onTap: () async {
-                Navigator.pop(dialogContext);
-                final result = await showDialog<String>(
-                  context: context,
-                  builder: (context) => FilePickerDialog(
-                    mode: HandleFileContract.dir,
-                    title: '选择导出目录',
-                    callback: _ExportFilePickerCallback((path) {
-                      Navigator.pop(context, path);
-                    }),
-                  ),
-                );
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text('导出全部为 ${exportType.toUpperCase()}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 字符集选择（对应原项目 menu_export_charset）
+                ListTile(
+                  dense: true,
+                  title: Text('字符集: $charset'),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                  contentPadding: EdgeInsets.zero,
+                  onTap: () async {
+                    final selected = await showDialog<String>(
+                      context: context,
+                      builder: (context) => SimpleDialog(
+                        title: const Text('选择字符集'),
+                        children: ['UTF-8', 'GBK', 'GB2312', 'BIG5']
+                            .map((cs) => SimpleDialogOption(
+                                  onPressed: () => Navigator.pop(context, cs),
+                                  child: Text(cs),
+                                ))
+                            .toList(),
+                      ),
+                    );
+                    if (selected != null) {
+                      AppConfig.instance.exportCharset = selected;
+                      setDialogState(() => charset = selected);
+                    }
+                  },
+                ),
+                // 使用替换规则（对应原项目 menu_enable_replace）
+                SwitchListTile(
+                  dense: true,
+                  title: const Text('使用替换规则'),
+                  value: useReplace,
+                  contentPadding: EdgeInsets.zero,
+                  onChanged: (value) {
+                    AppConfig.instance.exportUseReplace = value;
+                    setDialogState(() => useReplace = value);
+                  },
+                ),
+                // 不包含章节名（对应原项目 menu_export_no_chapter_name）
+                SwitchListTile(
+                  dense: true,
+                  title: const Text('不包含章节名'),
+                  value: noChapterName,
+                  contentPadding: EdgeInsets.zero,
+                  onChanged: (value) {
+                    AppConfig.instance.exportNoChapterName = value;
+                    setDialogState(() => noChapterName = value);
+                  },
+                ),
+                const Divider(),
+                // 选择文件夹
+                ListTile(
+                  leading: const Icon(Icons.folder),
+                  title: const Text('选择文件夹'),
+                  onTap: () async {
+                    Navigator.pop(dialogContext);
+                    final result = await showDialog<String>(
+                      context: context,
+                      builder: (context) => FilePickerDialog(
+                        mode: HandleFileContract.dir,
+                        title: '选择导出目录',
+                        callback: _ExportFilePickerCallback((path) {
+                          Navigator.pop(context, path);
+                        }),
+                      ),
+                    );
 
-                if (result != null && mounted) {
-                  final notifier = ref.read(cacheViewModelProvider.notifier);
-                  try {
-                    await notifier.exportAll(result, exportType);
-                    if (!mounted) return;
-                    messenger.showSnackBar(
-                      const SnackBar(content: Text('导出完成')),
-                    );
-                  } catch (e) {
-                    if (!mounted) return;
-                    messenger.showSnackBar(
-                      SnackBar(content: Text('导出失败: $e')),
-                    );
-                  }
-                }
-              },
+                    if (result != null && mounted) {
+                      final notifier = ref.read(cacheViewModelProvider.notifier);
+                      try {
+                        await notifier.exportAll(result, exportType);
+                        if (!mounted) return;
+                        messenger.showSnackBar(
+                          const SnackBar(content: Text('导出完成')),
+                        );
+                      } catch (e) {
+                        if (!mounted) return;
+                        messenger.showSnackBar(
+                          SnackBar(content: Text('导出失败: $e')),
+                        );
+                      }
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
-          ),
-        ],
       ),
     );
   }
@@ -516,65 +577,127 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
     }
   }
 
-  /// 显示导出对话框
+  /// 显示导出对话框（对应原项目 CacheActivity.export）
+  ///
+  /// 增强导出选项：字符集选择、替换规则、不包含章节名
   void _showExportDialog(BuildContext context, Book book, String exportType) {
     // 提前捕获 ScaffoldMessenger，避免 async 后使用 BuildContext
     final messenger = ScaffoldMessenger.of(context);
 
+    // 导出配置状态（对应原项目 CacheActivity 菜单选项）
+    String charset = AppConfig.instance.exportCharset;
+    bool useReplace = AppConfig.instance.exportUseReplace;
+    bool noChapterName = AppConfig.instance.exportNoChapterName;
+
     showDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('选择导出目录'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.folder),
-              title: const Text('选择文件夹'),
-              onTap: () async {
-                Navigator.pop(dialogContext);
-                // 显示文件选择器
-                final result = await showDialog<String>(
-                  context: context,
-                  builder: (context) => FilePickerDialog(
-                    mode: HandleFileContract.dir,
-                    title: '选择导出目录',
-                    callback: _ExportFilePickerCallback((path) {
-                      Navigator.pop(context, path);
-                    }),
-                  ),
-                );
-
-                if (result != null && mounted) {
-                  // 调用 ViewModel 导出书籍
-                  final notifier = ref.read(cacheViewModelProvider.notifier);
-                  final outputPath = await notifier.exportBook(
-                    book,
-                    result,
-                    exportType,
-                  );
-
-                  if (!mounted) return;
-                  if (outputPath != null) {
-                    messenger.showSnackBar(
-                      SnackBar(content: Text('导出成功: $outputPath')),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text('导出《${book.name}》为 ${exportType.toUpperCase()}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 字符集选择（对应原项目 menu_export_charset）
+                ListTile(
+                  dense: true,
+                  title: Text('字符集: $charset'),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                  contentPadding: EdgeInsets.zero,
+                  onTap: () async {
+                    final selected = await showDialog<String>(
+                      context: context,
+                      builder: (context) => SimpleDialog(
+                        title: const Text('选择字符集'),
+                        children: ['UTF-8', 'GBK', 'GB2312', 'BIG5']
+                            .map((cs) => SimpleDialogOption(
+                                  onPressed: () => Navigator.pop(context, cs),
+                                  child: Text(cs),
+                                ))
+                            .toList(),
+                      ),
                     );
-                  } else {
-                    messenger.showSnackBar(
-                      const SnackBar(content: Text('导出失败')),
+                    if (selected != null) {
+                      AppConfig.instance.exportCharset = selected;
+                      setDialogState(() => charset = selected);
+                    }
+                  },
+                ),
+                // 使用替换规则（对应原项目 menu_enable_replace）
+                SwitchListTile(
+                  dense: true,
+                  title: const Text('使用替换规则'),
+                  value: useReplace,
+                  contentPadding: EdgeInsets.zero,
+                  onChanged: (value) {
+                    AppConfig.instance.exportUseReplace = value;
+                    setDialogState(() => useReplace = value);
+                  },
+                ),
+                // 不包含章节名（对应原项目 menu_export_no_chapter_name）
+                SwitchListTile(
+                  dense: true,
+                  title: const Text('不包含章节名'),
+                  value: noChapterName,
+                  contentPadding: EdgeInsets.zero,
+                  onChanged: (value) {
+                    AppConfig.instance.exportNoChapterName = value;
+                    setDialogState(() => noChapterName = value);
+                  },
+                ),
+                const Divider(),
+                // 选择文件夹
+                ListTile(
+                  leading: const Icon(Icons.folder),
+                  title: const Text('选择导出目录'),
+                  contentPadding: EdgeInsets.zero,
+                  onTap: () async {
+                    Navigator.pop(dialogContext);
+                    // 显示文件选择器
+                    final result = await showDialog<String>(
+                      context: context,
+                      builder: (context) => FilePickerDialog(
+                        mode: HandleFileContract.dir,
+                        title: '选择导出目录',
+                        callback: _ExportFilePickerCallback((path) {
+                          Navigator.pop(context, path);
+                        }),
+                      ),
                     );
-                  }
-                }
-              },
+
+                    if (result != null && mounted) {
+                      // 调用 ViewModel 导出书籍
+                      final notifier = ref.read(cacheViewModelProvider.notifier);
+                      final outputPath = await notifier.exportBook(
+                        book,
+                        result,
+                        exportType,
+                      );
+
+                      if (!mounted) return;
+                      if (outputPath != null) {
+                        messenger.showSnackBar(
+                          SnackBar(content: Text('导出成功: $outputPath')),
+                        );
+                      } else {
+                        messenger.showSnackBar(
+                          const SnackBar(content: Text('导出失败')),
+                        );
+                      }
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
-          ),
-        ],
       ),
     );
   }

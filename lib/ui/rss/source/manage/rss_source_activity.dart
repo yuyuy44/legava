@@ -31,7 +31,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     implements RssSourceCallback {
   final _searchController = TextEditingController();
   List<RssSource> _sources = [];
-  Set<int> _selectedIndices = {}; // 选中的索引集合
+  Set<String> _selectedSourceUrls = {}; // 选中的源URL集合（使用sourceUrl作为唯一标识）
   bool _isSelectionMode = false; // 是否在选择模式
   StreamSubscription<List<RssSource>>? _sourcesSubscription;
   String _currentSearchKey = '';
@@ -233,7 +233,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
             },
             onLongPress: () {
               _toggleSelectionMode();
-              _toggleSelection(index);
+              _toggleSelection(source.sourceUrl);
             },
           ),
         );
@@ -247,7 +247,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       itemCount: _sources.length,
       itemBuilder: (context, index) {
         final source = _sources[index];
-        final isSelected = _selectedIndices.contains(index);
+        final isSelected = _selectedSourceUrls.contains(source.sourceUrl);
 
         return Dismissible(
           key: Key(source.sourceUrl),
@@ -272,7 +272,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
             leading: Checkbox(
               value: isSelected,
               onChanged: (value) {
-                _toggleSelection(index);
+                _toggleSelection(source.sourceUrl);
               },
             ),
             trailing: Switch(
@@ -282,11 +282,11 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
               },
             ),
             onTap: () {
-              _toggleSelection(index);
+              _toggleSelection(source.sourceUrl);
             },
             onLongPress: () {
               _toggleSelectionMode();
-              _toggleSelection(index);
+              _toggleSelection(source.sourceUrl);
             },
           ),
         );
@@ -302,7 +302,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       child: Row(
         children: [
           Text(
-            '已选中 ${_selectedIndices.length} 项',
+            '已选中 ${_selectedSourceUrls.length} 项',
             style: const TextStyle(color: Colors.white),
           ),
           const Spacer(),
@@ -618,20 +618,31 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
   /// 获取选中的源列表
   List<RssSource> _getSelectedSources() {
-    return _selectedIndices.map((index) => _sources[index]).toList();
+    return _sources
+        .where((source) => _selectedSourceUrls.contains(source.sourceUrl))
+        .toList();
   }
 
   /// 区间选择（对应原项目 DragSelectTouchHelper.checkSelectedInterval）
   /// 选中第一个选中项和最后一个选中项之间的所有项
   void _checkSelectedInterval() {
-    if (_selectedIndices.isEmpty) return;
+    if (_selectedSourceUrls.isEmpty) return;
 
-    final minIndex = _selectedIndices.reduce((a, b) => a < b ? a : b);
-    final maxIndex = _selectedIndices.reduce((a, b) => a > b ? a : b);
+    // 找到选中项在当前列表中的最小和最大索引
+    final selectedIndices = <int>[];
+    for (var i = 0; i < _sources.length; i++) {
+      if (_selectedSourceUrls.contains(_sources[i].sourceUrl)) {
+        selectedIndices.add(i);
+      }
+    }
+    if (selectedIndices.isEmpty) return;
+
+    final minIndex = selectedIndices.reduce((a, b) => a < b ? a : b);
+    final maxIndex = selectedIndices.reduce((a, b) => a > b ? a : b);
 
     setState(() {
       for (var i = minIndex; i <= maxIndex; i++) {
-        _selectedIndices.add(i);
+        _selectedSourceUrls.add(_sources[i].sourceUrl);
       }
     });
   }
@@ -655,22 +666,22 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     setState(() {
       _isSelectionMode = !_isSelectionMode;
       if (!_isSelectionMode) {
-        _selectedIndices.clear();
+        _selectedSourceUrls.clear();
       }
     });
   }
 
   /// 切换选中状态
-  void _toggleSelection(int index) {
+  void _toggleSelection(String sourceUrl) {
     setState(() {
-      if (_selectedIndices.contains(index)) {
-        _selectedIndices.remove(index);
+      if (_selectedSourceUrls.contains(sourceUrl)) {
+        _selectedSourceUrls.remove(sourceUrl);
       } else {
-        _selectedIndices.add(index);
+        _selectedSourceUrls.add(sourceUrl);
       }
 
       // 如果没有选中项，退出选择模式
-      if (_selectedIndices.isEmpty) {
+      if (_selectedSourceUrls.isEmpty) {
         _isSelectionMode = false;
       }
     });
@@ -679,9 +690,9 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   /// 全选
   void _selectAll() {
     setState(() {
-      _selectedIndices.clear();
+      _selectedSourceUrls.clear();
       for (var i = 0; i < _sources.length; i++) {
-        _selectedIndices.add(i);
+        _selectedSourceUrls.add(_sources[i].sourceUrl);
       }
     });
   }
@@ -689,13 +700,13 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   /// 反选
   void _revertSelection() {
     setState(() {
-      final newSelection = <int>{};
+      final newSelection = <String>{};
       for (var i = 0; i < _sources.length; i++) {
-        if (!_selectedIndices.contains(i)) {
-          newSelection.add(i);
+        if (!_selectedSourceUrls.contains(_sources[i].sourceUrl)) {
+          newSelection.add(_sources[i].sourceUrl);
         }
       }
-      _selectedIndices = newSelection;
+      _selectedSourceUrls = newSelection;
     });
   }
 
@@ -709,7 +720,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
     await ref.read(rssSourceViewModelProvider.notifier).del(selectedSources);
     setState(() {
-      _selectedIndices.clear();
+      _selectedSourceUrls.clear();
       _isSelectionMode = false;
     });
     _listenSourcesStream();

@@ -13,6 +13,7 @@ import 'dart:typed_data'; // Uint8List
 import 'package:dio/dio.dart'; // Dio, Options, ResponseType
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/app_database.dart'; // appDb
@@ -111,6 +112,10 @@ class CacheBookService {
   Timer? _checkTimer;
   bool _isRunning = false;
 
+  /// 并发控制信号量（对应原项目 CacheBookService 的线程池）
+  int _activeDownloads = 0;
+  static const int _maxConcurrent = 3;
+
   /// 图片下载互斥锁映射表（对应原项目 BookHelp.downloadImages）
   /// 防止同一张图片被多次下载
   final Map<String, Completer<void>> _imageDownloadLocks = {};
@@ -126,10 +131,16 @@ class CacheBookService {
       _tasks.values.where((t) => t.status == CacheTaskStatus.caching).length;
 
   /// 启动服务
+  ///
+  /// 启动缓存下载服务，同时启用 wakelock 防止应用休眠
+  /// （对应原项目 CacheBookService 作为前台服务运行）
   void start() {
     if (_isRunning) return;
 
     _isRunning = true;
+
+    // 启用 wakelock 防止应用休眠（对应原项目前台服务保持应用运行）
+    WakelockPlus.enable();
 
     // 定期检查任务状态
     _checkTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -138,10 +149,15 @@ class CacheBookService {
   }
 
   /// 停止服务
+  ///
+  /// 停止缓存下载服务，同时禁用 wakelock
   void stop() {
     _isRunning = false;
     _checkTimer?.cancel();
     _checkTimer = null;
+
+    // 禁用 wakelock（对应原项目停止前台服务）
+    WakelockPlus.disable();
   }
 
   /// 添加缓存任务
@@ -220,7 +236,10 @@ class CacheBookService {
     );
   }
 
-  /// 处理任务
+  /// 处理任务（并发控制版本）
+  ///
+  /// 对应原项目 CacheBookService 使用线程池并发下载
+  /// 使用 _maxConcurrent 控制同时下载的章节数
   Future<void> _processTasks() async {
     for (final entry in _tasks.entries) {
       final task = entry.value;
@@ -233,31 +252,17 @@ class CacheBookService {
         continue;
       }
 
+      // 并发控制：如果活跃下载数已达上限，跳过本次
+      if (_activeDownloads >= _maxConcurrent) continue;
+
       try {
         final chapter = task.chapters[task.currentIndex];
 
-        // 对应原项目 CacheBookModel.download() 的逻辑
-        String? content;
+        // 占用并发槽位
+        _activeDownloads++;
 
-        // 1. 检查是否已有内容（对应 BookHelp.hasContent）
-        if (await _hasContent(task.book, chapter)) {
-          // 已有内容，跳过
-          content = '[章节已缓存]';
-        } else {
-          // 2. 从网络获取章节内容（对应 WebBook.getContent）
-          content = await _getWebBookContent(task.book, chapter);
-        }
-
-        // 3. 保存章节内容到文件系统（对应 BookHelp.saveText）
-        if (content != null && content.isNotEmpty) {
-          await _saveContent(task.book, chapter, content);
-        }
-
-        task.currentIndex++;
-        task.successCount++;
-
-        // 模拟延迟（实际应该是网络请求时间）
-        await Future.delayed(const Duration(milliseconds: 100));
+        // 异步下载章节（不等待完成，实现并发）
+        _downloadChapterConcurrent(task, chapter);
       } catch (e) {
         task.failCount++;
         task.error = e.toString();
@@ -268,6 +273,46 @@ class CacheBookService {
           task.endTime = DateTime.now();
         }
       }
+    }
+  }
+
+  /// 并发下载单个章节
+  Future<void> _downloadChapterConcurrent(
+    CacheTaskItem task,
+    BookChapter chapter,
+  ) async {
+    try {
+      // 对应原项目 CacheBookModel.download() 的逻辑
+      String? content;
+
+      // 1. 检查是否已有内容（对应 BookHelp.hasContent）
+      if (await _hasContent(task.book, chapter)) {
+        // 已有内容，跳过
+        content = '[章节已缓存]';
+      } else {
+        // 2. 从网络获取章节内容（对应 WebBook.getContent）
+        content = await _getWebBookContent(task.book, chapter);
+      }
+
+      // 3. 保存章节内容到文件系统（对应 BookHelp.saveText）
+      if (content != null && content.isNotEmpty) {
+        await _saveContent(task.book, chapter, content);
+      }
+
+      task.currentIndex++;
+      task.successCount++;
+    } catch (e) {
+      task.failCount++;
+      task.error = e.toString();
+
+      // 连续失败5次则标记为失败
+      if (task.failCount >= 5) {
+        task.status = CacheTaskStatus.failed;
+        task.endTime = DateTime.now();
+      }
+    } finally {
+      // 释放并发槽位
+      _activeDownloads--;
     }
   }
 

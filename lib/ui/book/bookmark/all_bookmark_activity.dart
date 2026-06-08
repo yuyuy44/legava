@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/bookmark.dart';
+import 'package:legado_flutter/data/entities/book_progress.dart';
+import 'package:legado_flutter/models/read_book.dart';
+import 'package:legado_flutter/ui/book/read/open_read_book.dart';
 import 'package:legado_flutter/ui/file/file_picker_dialog.dart';
 import 'package:legado_flutter/ui/file/handle_file_contract.dart';
 import 'all_bookmark_view_model.dart';
@@ -152,6 +156,10 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
       builder: (context) => BookmarkDialog(
         bookmark: bookmark,
         position: position,
+        onJump: () {
+          Navigator.of(context).pop();
+          _jumpToBookmark(bookmark);
+        },
         onDelete: () async {
           await ref.read(allBookmarkProvider.notifier).deleteBookmark(bookmark);
           if (!context.mounted) return;
@@ -166,6 +174,50 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
         },
       ),
     );
+  }
+
+  /// 跳转到书签位置（对应原项目点击书签跳转到阅读位置）
+  Future<void> _jumpToBookmark(Bookmark bookmark) async {
+    try {
+      // 查找对应书籍
+      final book = await appDb.bookDao.getBookByNameAuthor(
+        bookmark.bookName,
+        bookmark.bookAuthor,
+      );
+      if (!mounted) return;
+
+      if (book == null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('未找到对应书籍')));
+        return;
+      }
+
+      // 构建阅读进度
+      final progress = BookProgress.fromBook(book).copyWith(
+        durChapterIndex: bookmark.chapterIndex,
+        durChapterPos: bookmark.chapterPos,
+      );
+
+      // 检查是否正在阅读该书
+      final readBookState = ref.read(readBookProvider);
+      if (readBookState.book?.bookUrl == book.bookUrl) {
+        // 已在阅读该书，直接跳转到书签位置
+        await ref.read(readBookProvider.notifier).setProgress(progress);
+      } else {
+        // 不在阅读该书，打开阅读页面并跳转
+        if (!mounted) return;
+        await openReadBook(context, book: book);
+        if (!mounted) return;
+        // 打开书籍后跳转到书签位置
+        await ref.read(readBookProvider.notifier).setProgress(progress);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('跳转失败: $e')));
+    }
   }
 }
 

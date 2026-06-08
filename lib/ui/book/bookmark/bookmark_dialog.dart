@@ -7,6 +7,7 @@ class BookmarkDialog extends StatefulWidget {
   final int position;
   final VoidCallback onDelete;
   final Function(Bookmark) onUpdate;
+  final VoidCallback? onJump;
 
   const BookmarkDialog({
     super.key,
@@ -14,6 +15,7 @@ class BookmarkDialog extends StatefulWidget {
     required this.position,
     required this.onDelete,
     required this.onUpdate,
+    this.onJump,
   });
 
   @override
@@ -69,6 +71,12 @@ class _BookmarkDialogState extends State<BookmarkDialog> {
         ),
       ),
       actions: [
+        // 跳转按钮（对应原项目点击书签跳转到阅读位置）
+        if (widget.onJump != null)
+          TextButton(
+            onPressed: widget.onJump,
+            child: const Text('跳转'),
+          ),
         // 删除按钮（仅在编辑模式下显示）
         if (widget.position >= 0)
           TextButton(

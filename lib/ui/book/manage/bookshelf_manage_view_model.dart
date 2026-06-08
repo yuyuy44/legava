@@ -11,6 +11,7 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/models/local_book/local_book.dart';
 import 'package:legado_flutter/models/web_book/web_book.dart';
 
 /// 书架管理状态
@@ -107,8 +108,10 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
     }
   }
 
-  /// 删除书籍（应用仅操作内部数据，不删除外部文件）
-  Future<void> deleteBook(Book book) async {
+  /// 删除书籍（对应原项目 BookshelfManageViewModel.deleteBook）
+  ///
+  /// [deleteOriginal] 是否同时删除本地原文件（对应原项目 deleteOriginal 参数）
+  Future<void> deleteBook(Book book, {bool deleteOriginal = false}) async {
     try {
       await _bookDao.deleteBook(book: book);
       // 始终清理缓存的章节数据（应用内部数据）
@@ -116,6 +119,8 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
       if (book.isLocal) {
         // 清理缓存内容（对应原项目 BookHelp.clearCacheByBook）
         await BookHelp.clearCacheByBook(book);
+        // 删除本地原文件（对应原项目 LocalBook.deleteBook）
+        await LocalBookUtils.deleteBook(book, deleteFile: deleteOriginal);
       }
       // 通知书架刷新
       postEvent(EventBus.upBookShelf, book.bookUrl);
@@ -124,10 +129,12 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
     }
   }
 
-  /// 批量删除书籍
-  Future<void> deleteBooks(List<Book> books) async {
+  /// 批量删除书籍（对应原项目 BookshelfManageViewModel.deleteBook）
+  ///
+  /// [deleteOriginal] 是否同时删除本地原文件
+  Future<void> deleteBooks(List<Book> books, {bool deleteOriginal = false}) async {
     for (final book in books) {
-      await deleteBook(book);
+      await deleteBook(book, deleteOriginal: deleteOriginal);
     }
     // 通知书架刷新
     postEvent(EventBus.upBookShelf, '');

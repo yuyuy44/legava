@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/entities/http_tts.dart'; // HttpTTS
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/models/read_aloud.dart'; // ReadAloud
+import 'package:legado_flutter/constants/event_bus.dart' as event_bus;
+import 'package:legado_flutter/utils/event_bus_extensions.dart';
 
 /// HTTP TTS 编辑 ViewModel - 对应原 Android 项目的 HttpTtsEditViewModel.kt
 class HttpTtsEditViewModel extends StateNotifier<HttpTTS?> {
@@ -30,10 +32,8 @@ class HttpTtsEditViewModel extends StateNotifier<HttpTTS?> {
     await appDb.httpTTSDao.insertHttpTTS(tts: httpTTS);
 
     // 如果当前使用的是这个 TTS 引擎，需要更新朗读类（对应原项目 ReadAloud.upReadAloudClass）
-    final readAloudNotifier = ReadAloudNotifier();
-    if (readAloudNotifier.state.ttsEngine == 'http_tts_${httpTTS.id}') {
-      await readAloudNotifier.upReadAloudClass();
-    }
+    // 通过 EventBus 通知朗读服务刷新引擎
+    eventBus.emit(event_bus.EventBus.aloudState);
 
     onSuccess?.call();
   }

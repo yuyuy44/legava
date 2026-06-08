@@ -4,9 +4,8 @@
 library;
 
 import 'dart:async'; // StreamSubscription
+import 'package:flutter_riverpod/flutter_riverpod.dart'; // Ref
 import 'package:flutter_riverpod/legacy.dart'; // StateNotifier
-import 'package:flutter_riverpod/flutter_riverpod.dart'
-    as riverpod; // ProviderContainer
 import 'package:legado_flutter/data/app_database.dart';
 import '../helpers/config/app_config.dart';
 // TtsManager
@@ -81,7 +80,10 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
   /// 事件订阅者（用于清理）
   StreamSubscription<dynamic>? _subscription;
 
-  ReadAloudNotifier() : super(const ReadAloudState()) {
+  /// Riverpod Ref 引用，用于读取 ReadBook Provider 的当前状态
+  final Ref _ref;
+
+  ReadAloudNotifier(this._ref) : super(const ReadAloudState()) {
     // 注册 EventBus 监听（对应原项目 BaseReadAloudService.observeLiveBus Line 171-177）
     _registerEventListeners();
   }
@@ -209,11 +211,8 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
         '从 ReadBook 获取章节 $chapterIndex 段落 $paragraphIndex 的内容',
       );
 
-      // 通过全局 ProviderContainer 读取 ReadBook 状态
-      // 注意：这不是最佳实践，但可以让功能完整
-      // 更好的方案是重构为 Notifier 或通过 EventBus 传递文本
-      final container = riverpod.ProviderContainer();
-      final readBookState = container.read(readBookProvider);
+      // 通过 ref 引用读取当前 ReadBook Provider 的状态
+      final readBookState = _ref.read(readBookProvider);
 
       if (readBookState.chapterContent == null ||
           readBookState.chapterContent!.isEmpty) {
@@ -560,5 +559,5 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 /// ReadAloud Provider
 final readAloudProvider =
     StateNotifierProvider<ReadAloudNotifier, ReadAloudState>((ref) {
-      return ReadAloudNotifier();
+      return ReadAloudNotifier(ref);
     });

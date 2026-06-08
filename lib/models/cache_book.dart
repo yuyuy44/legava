@@ -6,10 +6,14 @@ library;
 import 'dart:async';
 
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/app_database.dart';
+import '../../helpers/config/app_config.dart';
+import '../../constants/event_bus.dart' as event_bus;
+import '../utils/event_bus_extensions.dart';
 import 'web_book/web_book.dart';
 
 /// 缓存任务状态（对应原项目 waitDownloadSet/onDownloadSet）
@@ -432,13 +436,27 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
   /// 启动缓存处理任务（对应原项目 CacheBook.startProcessJob Line 127-154）
   ///
   /// 使用并发处理所有等待下载的章节
+  /// 并发数由 AppConfig.threadCount 控制（对应原项目 onEachParallel）
   Future<void> startProcessJob() async {
     if (state.cacheBookMap.isEmpty) return;
 
     // 设置工作状态为 true（对应原项目 Line 128）
     state = state.copyWith(isRunning: true);
 
+    // 启用 wakelock 防止应用休眠（对应原项目 CacheBookService 前台服务）
+    WakelockPlus.enable();
+
+    // 发送下载状态事件（对应原项目 onStart）
+    eventBus.emit(event_bus.EventBus.upDownloadState, '');
+
     try {
+      // 获取并发数（对应原项目 AppConfig.threadCount）
+      final maxConcurrent = AppConfig.instance.threadCount;
+
+      // 使用并发池处理下载任务（对应原项目 onEachParallel(threadCount)）
+      final activeDownloads = <Future<void>>[];
+      final semaphore = _Semaphore(maxConcurrent);
+
       // 循环处理所有缓存任务（对应原项目 Line 130-144）
       while (state.cacheBookMap.isNotEmpty) {
         var hasTask = false;
@@ -465,10 +483,20 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
             updatedMap[bookUrl] = task;
             state = state.copyWith(cacheBookMap: updatedMap);
 
-            // 异步下载章节（对应原项目 Line 149: it.download）
-            _downloadChapter(bookUrl, chapterIndex);
+            // 并发下载章节（对应原项目 Line 147-149: onEachParallel）
+            final downloadFuture = _concurrentDownload(
+              semaphore,
+              bookUrl,
+              chapterIndex,
+            );
+            activeDownloads.add(downloadFuture);
           }
         }
+
+        // 清理已完成的下载任务
+        activeDownloads.removeWhere(
+          (f) => _isFutureComplete(f),
+        );
 
         // 如果没有任务，等待 1 秒（对应原项目 Line 141-143）
         if (!hasTask) {
@@ -477,11 +505,48 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
           // 短暂延迟，避免 CPU 占用过高
           await Future.delayed(Duration(milliseconds: 100));
         }
+
+        // 如果活跃下载数达到上限，等待其中一个完成
+        if (activeDownloads.length >= maxConcurrent) {
+          await Future.any(activeDownloads);
+        }
+      }
+
+      // 等待所有剩余下载完成
+      if (activeDownloads.isNotEmpty) {
+        await Future.wait(activeDownloads);
       }
     } finally {
       // 设置工作状态为 false（对应原项目 onCompletion）
       state = state.copyWith(isRunning: false);
+
+      // 禁用 wakelock（对应原项目停止前台服务）
+      WakelockPlus.disable();
+
+      // 发送下载状态事件（对应原项目 onCompletion）
+      eventBus.emit(event_bus.EventBus.upDownloadState, '');
     }
+  }
+
+  /// 并发下载章节（通过信号量控制并发数）
+  Future<void> _concurrentDownload(
+    _Semaphore semaphore,
+    String bookUrl,
+    int chapterIndex,
+  ) async {
+    await semaphore.acquire();
+    try {
+      await _downloadChapter(bookUrl, chapterIndex);
+    } finally {
+      semaphore.release();
+    }
+  }
+
+  /// 检查 Future 是否已完成
+  bool _isFutureComplete(Future<void> future) {
+    var completed = false;
+    future.whenComplete(() => completed = true);
+    return completed;
   }
 
   /// 下载单个章节（内部方法）
@@ -633,3 +698,36 @@ final cacheBookProvider =
     StateNotifierProvider<CacheBookNotifier, CacheBookState>((ref) {
       return CacheBookNotifier();
     });
+
+/// 简单信号量实现（用于并发控制）
+///
+/// 对应原项目 Kotlin 的 Semaphore 和 onEachParallel 的并发控制
+class _Semaphore {
+  final int _maxCount;
+  int _currentCount = 0;
+  final _waitQueue = <Completer<void>>[];
+
+  _Semaphore(this._maxCount);
+
+  /// 获取许可（对应原项目 Semaphore.acquire）
+  Future<void> acquire() async {
+    if (_currentCount < _maxCount) {
+      _currentCount++;
+      return;
+    }
+    // 等待有许可释放
+    final completer = Completer<void>();
+    _waitQueue.add(completer);
+    await completer.future;
+  }
+
+  /// 释放许可（对应原项目 Semaphore.release）
+  void release() {
+    if (_waitQueue.isNotEmpty) {
+      final completer = _waitQueue.removeAt(0);
+      completer.complete();
+    } else {
+      _currentCount--;
+    }
+  }
+}
