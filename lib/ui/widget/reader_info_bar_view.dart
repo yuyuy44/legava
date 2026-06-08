@@ -143,12 +143,6 @@ class _InfoBarPainter extends CustomPainter {
       ..color = colorOutline
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.0); // 阴影效果
 
-    // 创建填充画笔
-    final fillPaint = Paint()
-      ..isAntiAlias = true
-      ..style = PaintingStyle.fill
-      ..color = colorText;
-
     // 计算文本位置
     final textSpan = TextSpan(
       text: label,
@@ -192,14 +186,54 @@ class _InfoBarPainter extends CustomPainter {
       textPainter.textAlign = TextAlign.left;
     }
 
-    // 使用 TextPainter 直接绘制（Flutter 不支持 STROKE/FILL 分离）
-    // 对应原项目 Line 111-122
-    textPainter.paint(canvas, Offset(textX, baseY));
+    // 使用描边+填充方式绘制文字（对齐原项目 Line 178-185 drawTextOutline）
+    // 先绘制描边（STROKE），再绘制填充（FILL），实现文字描边效果
 
-    // 绘制时间文本（对齐原项目 Line 117-122）
+    // 绘制主文本描边+填充（对齐原项目 Line 111-115）
+    final textOffset = Offset(textX, baseY);
+    // 先绘制描边
+    canvas.save();
+    final textStrokeSpan = TextSpan(
+      text: label,
+      style: TextStyle(
+        fontSize: fontSize,
+        foreground: outlinePaint,
+      ),
+    );
+    final textStrokePainter = TextPainter(
+      text: textStrokeSpan,
+      textDirection: TextDirection.ltr,
+    );
+    textStrokePainter.layout();
+    textStrokePainter.textAlign = textPainter.textAlign;
+    textStrokePainter.paint(canvas, textOffset);
+    canvas.restore();
+    // 再绘制填充
+    textPainter.paint(canvas, textOffset);
+
+    // 绘制时间文本描边+填充（对齐原项目 Line 117-122）
     timePainter.textAlign = TextAlign.right;
     final timeX = size.width - insetEnd;
-    timePainter.paint(canvas, Offset(timeX, baseY));
+    final timeOffset = Offset(timeX, baseY);
+    // 先绘制描边
+    canvas.save();
+    final timeStrokeSpan = TextSpan(
+      text: timeText,
+      style: TextStyle(
+        fontSize: fontSize,
+        foreground: outlinePaint,
+      ),
+    );
+    final timeStrokePainter = TextPainter(
+      text: timeStrokeSpan,
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.right,
+    );
+    timeStrokePainter.layout();
+    timeStrokePainter.paint(canvas, timeOffset);
+    canvas.restore();
+    // 再绘制填充
+    timePainter.paint(canvas, timeOffset);
   }
 
   /// 计算字体大小（对齐原项目 Line 151-176）

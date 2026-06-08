@@ -64,10 +64,30 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(openUrlConfirmProvider);
-    final notifier = ref.read(openUrlConfirmProvider.notifier);
 
     return AlertDialog(
-      title: const Text('打开链接确认'),
+      title: Row(
+        children: [
+          const Expanded(child: Text('打开链接确认')),
+          PopupMenuButton<String>(
+            onSelected: (result) {
+              final notifier = ref.read(openUrlConfirmProvider.notifier);
+              switch (result) {
+                case 'disable':
+                  _disableSource(notifier);
+                  break;
+                case 'delete':
+                  _confirmDelete(notifier);
+                  break;
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem<String>(value: 'disable', child: Text('禁用书源')),
+              const PopupMenuItem<String>(value: 'delete', child: Text('删除书源')),
+            ],
+          ),
+        ],
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -130,37 +150,6 @@ class _OpenUrlConfirmDialogState extends ConsumerState<OpenUrlConfirmDialog> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('打开链接失败: $e')));
-    }
-  }
-
-  /// 显示菜单
-  Future<void> _showMenu() async {
-    final state = ref.read(openUrlConfirmProvider);
-    final notifier = ref.read(openUrlConfirmProvider.notifier);
-
-    final result = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        MediaQuery.of(context).size.width - 50,
-        kToolbarHeight,
-        0,
-        0,
-      ),
-      items: [
-        const PopupMenuItem<String>(value: 'disable', child: Text('禁用书源')),
-        const PopupMenuItem<String>(value: 'delete', child: Text('删除书源')),
-      ],
-    );
-
-    if (result == null || !mounted) return;
-
-    switch (result) {
-      case 'disable':
-        await _disableSource(notifier);
-        break;
-      case 'delete':
-        await _confirmDelete(notifier);
-        break;
     }
   }
 

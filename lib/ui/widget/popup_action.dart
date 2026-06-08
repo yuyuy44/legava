@@ -8,7 +8,7 @@ library;
 
 import 'package:flutter/material.dart';
 
-/// 选择项模型（对齐原项目 SelectItem<String>）
+/// 选择项模型（对齐原项目 `SelectItem<String>`）
 class SelectItem<T> {
   /// 标题
   final String title;

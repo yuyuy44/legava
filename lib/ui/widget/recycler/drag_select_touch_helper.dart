@@ -124,7 +124,6 @@ class _DragSelectListViewState extends State<DragSelectListView> {
   late ScrollController _controller;
   bool _isSelecting = false;
   int? _lastSelectedIndex;
-  final GlobalKey _listKey = GlobalKey(); // 用于获取 ListView 的位置
   Timer? _autoScrollTimer; // 自动滚动定时器
   double _scrollVelocity = 0.0; // 滚动速度
 

@@ -77,7 +77,6 @@ class KF6Book extends MobiBook {
     var buffer = StringBuffer();
     var droppedOffset = 0;
     var nextStart = 0;
-    var position = 0;
 
     // 读取所有文本
     for (final record in inputStream) {
@@ -94,7 +93,6 @@ class KF6Book extends MobiBook {
       final start = nextStart;
       final end = match.start + droppedOffset;
       nextStart = match.end + droppedOffset;
-      position = match.end;
       final length = end - start;
       final href = 'filepos:${start.toString().padLeft(10, '0')}';
 

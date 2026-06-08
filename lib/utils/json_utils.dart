@@ -6,7 +6,7 @@ import 'dart:convert';
 class JsonUtils {
   /// 从 JSON 字符串解析对象
   ///
-  /// 对应原项目: GSON.fromJsonObject<T>(json).getOrNull()
+  /// 对应原项目: `GSON.fromJsonObject<T>(json).getOrNull()`
   static T? fromJson<T>(
     String? json,
     T Function(Map<String, dynamic>) fromJsonFunc,
@@ -25,7 +25,7 @@ class JsonUtils {
 
   /// 从 JSON 字符串解析对象列表
   ///
-  /// 对应原项目: GSON.fromJsonArray<T>(json).getOrNull()
+  /// 对应原项目: `GSON.fromJsonArray<T>(json).getOrNull()`
   static List<T>? fromJsonList<T>(
     String? json,
     T Function(Map<String, dynamic>) fromJsonFunc,

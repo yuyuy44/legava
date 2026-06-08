@@ -69,8 +69,14 @@ class ShortCuts {
   static Future<void> buildShortCuts() async {
     try {
       if (Platform.isAndroid || Platform.isIOS) {
+        // 构建快捷方式信息列表（对应原项目 Line 54-60）
+        final shortcuts = [
+          _buildReadBookShortCutInfo(),
+          _buildReadAloudShortCutInfo(),
+          _buildBookShelfShortCutInfo(),
+        ];
         // 调用原生代码构建快捷方式
-        await _channel.invokeMethod('buildShortcuts');
+        await _channel.invokeMethod('buildShortcuts', shortcuts);
         print('✅ 快捷方式构建成功 (${Platform.operatingSystem})');
       } else {
         // Windows/Linux/macOS 不支持

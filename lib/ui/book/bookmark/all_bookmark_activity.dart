@@ -161,9 +161,8 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
           _jumpToBookmark(bookmark);
         },
         onDelete: () async {
-          await ref.read(allBookmarkProvider.notifier).deleteBookmark(bookmark);
-          if (!context.mounted) return;
           Navigator.of(context).pop();
+          await _showDeleteConfirmDialog(bookmark, position);
         },
         onUpdate: (updatedBookmark) async {
           await ref

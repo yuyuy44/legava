@@ -477,7 +477,6 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
   /// 选择背景图片操作（对应原项目 ThemeConfigFragment.selectBgAction Line 238-274）
   void _selectBgAction(bool isNight) {
-    final bgKey = isNight ? 'bgImageN' : 'bgImage';
     final currentBgPath = isNight
         ? AppConfig.instance.bgImageN
         : AppConfig.instance.bgImage;

@@ -134,7 +134,7 @@ class SharedReceiverActivity {
 
   /// 导航到在线导入页面
   ///
-  /// 对应原项目: startActivity<OnLineImportActivity> { data = uri }
+  /// 对应原项目: `startActivity<OnLineImportActivity>` { data = uri }
   static void _navigateToOnLineImport(String url) {
     final context = navigatorKey.currentContext;
     if (context == null) {
@@ -151,7 +151,7 @@ class SharedReceiverActivity {
 
   /// 导航到搜索页
   ///
-  /// 对应原项目: startActivity<SearchActivity> { putExtra("key", keyword) }
+  /// 对应原项目: `startActivity<SearchActivity>` { putExtra("key", keyword) }
   static void _navigateToSearch(String keyword) {
     final context = navigatorKey.currentContext;
     if (context == null) {

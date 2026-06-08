@@ -140,6 +140,7 @@ class WebTileService {
       await _webService.stop();
       await _updateNativeTile(false);
       await _updateHomeWidget(false);
+      await _hideNotification();
     }
   }
 

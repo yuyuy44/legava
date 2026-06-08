@@ -108,8 +108,6 @@ class _FileAssociationActivityState
   /// 对应原项目: FileAssociationActivity.onActivityCreated() L62-129
   Future<void> _handleFileAssociation() async {
     try {
-      final notifier = ref.read(fileAssociationProvider.notifier);
-
       // 判断是本地文件还是在线 URL
       if (widget.filePath.startsWith('http://') ||
           widget.filePath.startsWith('https://')) {
@@ -242,7 +240,12 @@ class _FileAssociationActivityState
       );
 
       if (defaultBookTreeUri == null || defaultBookTreeUri.isEmpty) {
-        // 2. 如果没有，使用系统默认目录（对应原项目 Line 134-145）
+        // 2. 如果没有默认目录，显示目录选择对话框（对应原项目 localBookTreeSelect）
+        if (!mounted) return;
+        final confirmed = await _showDirectorySelectionDialog();
+        if (!confirmed) return;
+
+        // 使用系统默认目录（对应原项目 Line 134-145）
         // 跨平台实现：使用 path_provider 获取应用文档目录
         final appDocDir = await getApplicationDocumentsDirectory();
         final defaultDir = appDocDir.path;
@@ -292,26 +295,6 @@ class _FileAssociationActivityState
 
   /// 显示成功对话框
   void _showSuccessDialog(String title, String message) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              Navigator.of(context).pop();
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 显示信息对话框
-  void _showInfoDialog(String title, String message) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(

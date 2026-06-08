@@ -7,11 +7,12 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:legado_flutter/data/app_database.dart';
 
+import '../../constants/book_type.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_source.dart';
-import '../../constants/book_type.dart';
 import '../replace_analyzer.dart';
 
 /// 导入旧数据类
@@ -136,7 +137,7 @@ class ImportOldData {
 
   /// 从旧格式解析书籍列表
   ///
-  /// 对应原项目: private fun fromOldBooks(json: String): List<Book>
+  /// 对应原项目: private fun fromOldBooks(json: String): List< Book >
   static List<Book> _fromOldBooks(String json) {
     final books = <Book>[];
 

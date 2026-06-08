@@ -58,9 +58,6 @@ class _SmoothCheckBoxState extends State<SmoothCheckBox>
   late Animation<double> _scaleAnimation;
   late Animation<double> _floorScaleAnimation;
 
-  // 绘制相关
-  late Paint _tickPaint;
-
   // 尺寸相关
   final Offset _centerPoint = Offset.zero;
   final List<Offset> _tickPoints = [Offset.zero, Offset.zero, Offset.zero];
@@ -86,12 +83,6 @@ class _SmoothCheckBoxState extends State<SmoothCheckBox>
     _uncheckedColor = widget.uncheckedColor ?? const Color(0xFFE0E0E0);
     _tickColor = widget.tickColor ?? Theme.of(context).colorScheme.primary;
     _floorColor = widget.floorColor ?? const Color(0x4D000000);
-
-    // 初始化画笔
-    _tickPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..color = _tickColor;
 
     // 初始化动画控制器
     _scaleController = AnimationController(

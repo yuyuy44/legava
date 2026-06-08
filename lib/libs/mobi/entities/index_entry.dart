@@ -6,7 +6,7 @@ import 'index_tag.dart';
 ///
 /// 存储单个索引条目的信息
 ///
-/// 注意：原项目使用Android的SparseArray，Flutter中使用Map<int, IndexTag>替代
+/// 注意：原项目使用Android的SparseArray，Flutter中使用`Map<int, IndexTag>`替代
 class IndexEntry {
   /// 标签
   final String label;
@@ -14,7 +14,7 @@ class IndexEntry {
   /// 标签列表
   final List<IndexTag> tags;
 
-  /// 标签映射（原项目为SparseArray<IndexTag>，Flutter使用Map<int, IndexTag>）
+  /// 标签映射（原项目为`SparseArray<IndexTag>`，Flutter使用`Map<int, IndexTag>`）
   final Map<int, IndexTag> tagMap;
 
   const IndexEntry({

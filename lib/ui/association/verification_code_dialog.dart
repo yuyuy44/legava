@@ -72,7 +72,32 @@ class _VerificationCodeDialogState
     final notifier = ref.read(verificationCodeProvider.notifier);
 
     return AlertDialog(
-      title: const Text('输入验证码'),
+      title: Row(
+        children: [
+          const Expanded(child: Text('输入验证码')),
+          PopupMenuButton<String>(
+            onSelected: (result) {
+              final notifier = ref.read(verificationCodeProvider.notifier);
+              switch (result) {
+                case 'ok':
+                  _submitCode(notifier);
+                  break;
+                case 'disable':
+                  _disableSource(notifier);
+                  break;
+                case 'delete':
+                  _confirmDelete(notifier);
+                  break;
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem<String>(value: 'ok', child: Text('确定')),
+              const PopupMenuItem<String>(value: 'disable', child: Text('禁用书源')),
+              const PopupMenuItem<String>(value: 'delete', child: Text('删除书源')),
+            ],
+          ),
+        ],
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -193,41 +218,6 @@ class _VerificationCodeDialogState
       context: context,
       builder: (context) => PhotoDialog(src: imageUrl),
     );
-  }
-
-  /// 显示菜单
-  Future<void> _showMenu() async {
-    final state = ref.read(verificationCodeProvider);
-    final notifier = ref.read(verificationCodeProvider.notifier);
-
-    final result = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        MediaQuery.of(context).size.width - 50,
-        kToolbarHeight,
-        0,
-        0,
-      ),
-      items: [
-        const PopupMenuItem<String>(value: 'ok', child: Text('确定')),
-        const PopupMenuItem<String>(value: 'disable', child: Text('禁用书源')),
-        const PopupMenuItem<String>(value: 'delete', child: Text('删除书源')),
-      ],
-    );
-
-    if (result == null || !mounted) return;
-
-    switch (result) {
-      case 'ok':
-        await _submitCode(notifier);
-        break;
-      case 'disable':
-        await _disableSource(notifier);
-        break;
-      case 'delete':
-        await _confirmDelete(notifier);
-        break;
-    }
   }
 
   /// 禁用书源
