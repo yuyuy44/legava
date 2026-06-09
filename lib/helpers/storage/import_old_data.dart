@@ -13,6 +13,7 @@ import 'package:legado_flutter/data/app_database.dart';
 import '../../constants/book_type.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_source.dart';
+import '../../data/entities/rule/toc_rule.dart';
 import '../replace_analyzer.dart';
 
 /// 导入旧数据类
@@ -212,5 +213,270 @@ class ImportOldData {
     }
 
     return sources;
+  }
+
+  /// 从旧格式 JSON 对象解析单个书源
+  ///
+  /// 对应原项目: fun fromOldBookSource(jsonItem: DocumentContext): BookSource (Line 174-243)
+  ///
+  /// [jsonItem] 旧格式书源的 JSON 对象
+  static BookSource fromOldBookSource(Map<String, dynamic> jsonItem) {
+    final source = BookSource();
+
+    // 基础字段
+    source.bookSourceUrl =
+        jsonItem['bookSourceUrl'] as String? ?? '';
+    if (source.bookSourceUrl.isEmpty) {
+      throw Exception('格式不对: 缺少 bookSourceUrl');
+    }
+    source.bookSourceName = jsonItem['bookSourceName'] as String? ?? '';
+    source.bookSourceGroup = jsonItem['bookSourceGroup'] as String?;
+    source.loginUrl = jsonItem['loginUrl'] as String?;
+    source.loginUi = jsonItem['loginUi'] as String?;
+    source.loginCheckJs = jsonItem['loginCheckJs'] as String?;
+    source.coverDecodeJs = jsonItem['coverDecodeJs'] as String?;
+    source.bookSourceComment = jsonItem['bookSourceComment'] as String? ?? '';
+    source.bookUrlPattern = jsonItem['ruleBookUrlPattern'] as String?;
+    source.customOrder = jsonItem['serialNumber'] as int? ?? 0;
+    source.header = _uaToHeader(jsonItem['httpUserAgent'] as String?);
+    source.searchUrl = _toNewUrl(jsonItem['ruleSearchUrl'] as String?);
+    source.exploreUrl = _toNewUrls(jsonItem['ruleFindUrl'] as String?);
+
+    // 书源类型
+    final bookSourceTypeStr = jsonItem['bookSourceType'] as String?;
+    source.bookSourceType =
+        bookSourceTypeStr == 'AUDIO' ? 1 : 0; // 1=audio, 0=default
+
+    source.enabled = jsonItem['enable'] as bool? ?? true;
+    if (source.exploreUrl == null || source.exploreUrl!.trim().isEmpty) {
+      source.enabledExplore = false;
+    }
+
+    // 搜索规则（对应原项目 Line 197-206）
+    source.ruleSearch = SearchRule(
+      bookList: _toNewRule(jsonItem['ruleSearchList'] as String?),
+      name: _toNewRule(jsonItem['ruleSearchName'] as String?),
+      author: _toNewRule(jsonItem['ruleSearchAuthor'] as String?),
+      intro: _toNewRule(jsonItem['ruleSearchIntroduce'] as String?),
+      kind: _toNewRule(jsonItem['ruleSearchKind'] as String?),
+      bookUrl: _toNewRule(jsonItem['ruleSearchNoteUrl'] as String?),
+      coverUrl: _toNewRule(jsonItem['ruleSearchCoverUrl'] as String?),
+      lastChapter: _toNewRule(jsonItem['ruleSearchLastChapter'] as String?),
+    );
+
+    // 发现规则（对应原项目 Line 207-216）
+    source.ruleExplore = ExploreRule(
+      bookList: _toNewRule(jsonItem['ruleFindList'] as String?),
+      name: _toNewRule(jsonItem['ruleFindName'] as String?),
+      author: _toNewRule(jsonItem['ruleFindAuthor'] as String?),
+      intro: _toNewRule(jsonItem['ruleFindIntroduce'] as String?),
+      kind: _toNewRule(jsonItem['ruleFindKind'] as String?),
+      bookUrl: _toNewRule(jsonItem['ruleFindNoteUrl'] as String?),
+      coverUrl: _toNewRule(jsonItem['ruleFindCoverUrl'] as String?),
+      lastChapter: _toNewRule(jsonItem['ruleFindLastChapter'] as String?),
+    );
+
+    // 详情规则（对应原项目 Line 217-226）
+    source.ruleBookInfo = BookInfoRule(
+      init: _toNewRule(jsonItem['ruleBookInfoInit'] as String?),
+      name: _toNewRule(jsonItem['ruleBookName'] as String?),
+      author: _toNewRule(jsonItem['ruleBookAuthor'] as String?),
+      intro: _toNewRule(jsonItem['ruleIntroduce'] as String?),
+      kind: _toNewRule(jsonItem['ruleBookKind'] as String?),
+      coverUrl: _toNewRule(jsonItem['ruleCoverUrl'] as String?),
+      lastChapter: _toNewRule(jsonItem['ruleBookLastChapter'] as String?),
+      tocUrl: _toNewRule(jsonItem['ruleChapterUrl'] as String?),
+    );
+
+    // 目录规则（对应原项目 Line 227-232）
+    source.ruleToc = TocRule(
+      chapterList: _toNewRule(jsonItem['ruleChapterList'] as String?),
+      chapterName: _toNewRule(jsonItem['ruleChapterName'] as String?),
+      chapterUrl: _toNewRule(jsonItem['ruleContentUrl'] as String?),
+      nextTocUrl: _toNewRule(jsonItem['ruleChapterUrlNext'] as String?),
+    );
+
+    // 正文规则（对应原项目 Line 233-241）
+    var content = _toNewRule(jsonItem['ruleBookContent'] as String?) ?? '';
+    if (content.startsWith('\$') && !content.startsWith('\$.')) {
+      content = content.substring(1);
+    }
+    source.ruleContent = ContentRule(
+      content: content,
+      replaceRegex:
+          _toNewRule(jsonItem['ruleBookContentReplace'] as String?),
+      nextContentUrl: _toNewRule(jsonItem['ruleContentUrlNext'] as String?),
+    );
+
+    return source;
+  }
+
+  // ==================== 旧格式规则转换辅助方法 ====================
+  // 对应原项目: ImportOldData.kt Line 246-371
+
+  /// 旧规则适配（对应原项目 toNewRule Line 250-301）
+  ///
+  /// 转换规则：
+  /// - #正则#替换内容 替换成 ##正则##替换内容
+  /// - | 替换成 ||
+  /// - & 替换成 &&
+  static String? _toNewRule(String? oldRule) {
+    if (oldRule == null || oldRule.trim().isEmpty) return null;
+    var newRule = oldRule;
+    var reverse = false;
+    var allinone = false;
+
+    if (oldRule.startsWith('-')) {
+      reverse = true;
+      newRule = oldRule.substring(1);
+    }
+    if (newRule.startsWith('+')) {
+      allinone = true;
+      newRule = newRule.substring(1);
+    }
+
+    if (!_isSpecialRule(newRule)) {
+      if (newRule.contains('#') && !newRule.contains('##')) {
+        newRule = newRule.replaceAll('#', '##');
+      }
+      if (newRule.contains('|') && !newRule.contains('||')) {
+        if (newRule.contains('##')) {
+          final list = newRule.split('##');
+          if (list[0].contains('|')) {
+            newRule = list[0].replaceAll('|', '||');
+            for (var i = 1; i < list.length; i++) {
+              newRule += '##${list[i]}';
+            }
+          }
+        } else {
+          newRule = newRule.replaceAll('|', '||');
+        }
+      }
+      if (newRule.contains('&') &&
+          !newRule.contains('&&') &&
+          !newRule.contains('http') &&
+          !newRule.startsWith('/')) {
+        newRule = newRule.replaceAll('&', '&&');
+      }
+    }
+
+    if (allinone) {
+      newRule = '+$newRule';
+    }
+    if (reverse) {
+      newRule = '-$newRule';
+    }
+    return newRule;
+  }
+
+  /// 判断是否为特殊规则（不需要转换 # | & 的规则）
+  static bool _isSpecialRule(String rule) {
+    return rule.toLowerCase().startsWith('@css:') ||
+        rule.toLowerCase().startsWith('@xpath:') ||
+        rule.startsWith('//') ||
+        rule.startsWith('##') ||
+        rule.startsWith(':') ||
+        rule.toLowerCase().contains('@js:') ||
+        rule.toLowerCase().contains('<js>');
+  }
+
+  /// 旧 URL 格式转换（多 URL，对应原项目 toNewUrls Line 304-316）
+  static String? _toNewUrls(String? oldUrls) {
+    if (oldUrls == null || oldUrls.trim().isEmpty) return null;
+    if (oldUrls.startsWith('@js:') || oldUrls.startsWith('<js>')) {
+      return oldUrls;
+    }
+    if (!oldUrls.contains('\n') && !oldUrls.contains('&&')) {
+      return _toNewUrl(oldUrls);
+    }
+    final urls = oldUrls.split(RegExp(r'(&&|\r?\n)+'));
+    return urls
+        .map((it) => _toNewUrl(it)?.replaceAll(RegExp(r'\n\s*'), '') ?? '')
+        .where((it) => it.isNotEmpty)
+        .join('\n');
+  }
+
+  /// 旧 URL 格式转换（单个 URL，对应原项目 toNewUrl Line 318-365）
+  static String? _toNewUrl(String? oldUrl) {
+    if (oldUrl == null || oldUrl.trim().isEmpty) return null;
+    var url = oldUrl;
+
+    if (oldUrl.toLowerCase().startsWith('<js>')) {
+      url = url.replaceAll('=searchKey', '={{key}}')
+          .replaceAll('=searchPage', '={{page}}');
+      return url;
+    }
+
+    final map = <String, String>{};
+
+    // 处理 header（对应原项目 headerPattern）
+    final headerMatch = RegExp(r'@Header:\{.*?\}').firstMatch(url);
+    if (headerMatch != null) {
+      final header = headerMatch.group(0)!;
+      url = url.replaceAll(header, '');
+      map['headers'] = header.substring(8); // 去掉 @Header:
+    }
+
+    var urlList = url.split('|');
+    url = urlList[0];
+    if (urlList.length > 1) {
+      final charsetPart = urlList[1];
+      final charsetMatch = RegExp(r'charset=([^&]+)').firstMatch(charsetPart);
+      if (charsetMatch != null) {
+        map['charset'] = charsetMatch.group(1)!;
+      }
+    }
+
+    // 处理 JS 嵌入（对应原项目 jsPattern）
+    final jsPattern = RegExp(r'@js:[\s\S]*?(?=@|$)');
+    final jsList = <String>[];
+    var jsMatch = jsPattern.firstMatch(url);
+    while (jsMatch != null) {
+      jsList.add(jsMatch.group(0)!);
+      url = url.replaceFirst(jsMatch.group(0)!, '\$${jsList.length - 1}');
+      jsMatch = jsPattern.firstMatch(url);
+    }
+
+    url = url.replaceAll('{', '<').replaceAll('}', '>');
+    url = url.replaceAll('searchKey', '{{key}}');
+    url = url.replaceAllMapped(
+      RegExp(r'<searchPage([-+]1)>'),
+      (m) => '{{page${m.group(1)}}}',
+    );
+    url = url.replaceAllMapped(
+      RegExp(r'searchPage([-+]1)'),
+      (m) => '{{page${m.group(1)}}}',
+    );
+    url = url.replaceAll('searchPage', '{{page}}');
+
+    for (var i = 0; i < jsList.length; i++) {
+      url = url.replaceAll(
+        '\$$i',
+        jsList[i]
+            .replaceAll('searchKey', 'key')
+            .replaceAll('searchPage', 'page'),
+      );
+    }
+
+    urlList = url.split('@');
+    url = urlList[0];
+    if (urlList.length > 1) {
+      map['method'] = 'POST';
+      map['body'] = urlList[1];
+    }
+
+    if (map.isNotEmpty) {
+      url += ',${jsonEncode(map)}';
+    }
+
+    return url;
+  }
+
+  /// UA 转 Header（对应原项目 uaToHeader Line 367-371）
+  static String? _uaToHeader(String? ua) {
+    if (ua == null || ua.isEmpty) return null;
+    const uaName = 'User-Agent';
+    final map = {uaName: ua};
+    return jsonEncode(map);
   }
 }

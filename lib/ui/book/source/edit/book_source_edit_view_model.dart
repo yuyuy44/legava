@@ -2,14 +2,20 @@
 library;
 
 import 'dart:convert';
+import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/data/entities/rule/toc_rule.dart';
+import 'package:legado_flutter/helpers/config/source_config.dart';
 import 'package:legado_flutter/helpers/crash_handler.dart';
 import 'package:legado_flutter/helpers/http/cookie_store.dart';
 import 'package:legado_flutter/helpers/rule_complete.dart';
+import 'package:legado_flutter/helpers/source/book_source_extensions.dart';
+import 'package:legado_flutter/helpers/source/source_help.dart';
+import 'package:legado_flutter/helpers/storage/import_old_data.dart';
+import 'package:legado_flutter/models/shared_js_scope.dart';
 
 /// 编辑字段定义
 class EditFieldDef {
@@ -665,7 +671,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
 
   // ==================== 业务方法 ====================
 
-  /// 保存书源（对应原项目 save）
+  /// 保存书源（对应原项目 save Line 52-83）
   Future<BookSource?> save() async {
     try {
       final source = state.buildSource();
@@ -679,14 +685,27 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
       final oldSource = state.originalSource ?? BookSource();
       if (!source.equal(oldSource)) {
         source.lastUpdateTime = DateTime.now().millisecondsSinceEpoch;
+        // exploreUrl 变更时清除发现分类缓存（对应原项目 Line 59-61）
+        if (oldSource.exploreUrl != source.exploreUrl) {
+          await oldSource.clearExploreKindsCache();
+        }
+        // jsLib 变更时清除共享 JS 作用域（对应原项目 Line 62-64）
+        if (oldSource.jsLib != source.jsLib) {
+          await SharedJsScope.remove(oldSource.jsLib);
+        }
       }
 
-      // 如果 URL 变更，删除旧书源
-      if (oldSource.bookSourceUrl.isNotEmpty &&
-          oldSource.bookSourceUrl != source.bookSourceUrl) {
-        await appDb.bookSourceDao.deleteByUrl(
-          key: oldSource.bookSourceUrl,
-        );
+      // 处理旧书源（对应原项目 Line 66-73）
+      if (oldSource.bookSourceUrl.isNotEmpty) {
+        if (oldSource.bookSourceUrl != source.bookSourceUrl) {
+          // URL 变更时，使用 SourceHelp.deleteBookSource 删除旧书源
+          // （对应原项目 Line 68: SourceHelp.deleteBookSource(it.bookSourceUrl)）
+          await SourceHelp.deleteBookSource(oldSource.bookSourceUrl);
+        } else {
+          // URL 未变更时，先删除旧记录再插入（对应原项目 Line 70-71）
+          await appDb.bookSourceDao.deleteBookSource(oldSource);
+          SourceConfig.removeSource(oldSource.bookSourceUrl);
+        }
       }
 
       await appDb.bookSourceDao.insertBookSource(bookSource: source);
@@ -710,7 +729,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
         return null;
       }
 
-      final source = importSource(text);
+      final source = await importSource(text);
       if (source != null) {
         _loadSource(source);
         return source;
@@ -722,25 +741,80 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
     }
   }
 
-  /// 导入书源（对应原项目 importSource）
-  BookSource? importSource(String text) {
+  /// 导入书源（对应原项目 importSource Line 110-138）
+  ///
+  /// 支持三种格式：
+  /// 1. URL 导入：text 为绝对 URL 时先下载远程内容再解析
+  /// 2. 旧格式兼容：检测 ruleSearchUrl 或 ruleFindUrl 字段，调用转换
+  /// 3. 标准 JSON：直接解析
+  Future<BookSource?> importSource(String text) async {
     final trimmed = text.trim();
     try {
-      if (trimmed.startsWith('{')) {
-        // JSON 对象
-        final json = jsonDecode(trimmed) as Map<String, dynamic>;
-        return BookSource.fromJson(json);
-      } else if (trimmed.startsWith('[')) {
-        // JSON 数组，取第一个
-        final list = jsonDecode(trimmed) as List<dynamic>;
-        if (list.isNotEmpty) {
-          return BookSource.fromJson(list[0] as Map<String, dynamic>);
+      // 1. URL 导入（对应原项目 text.isAbsUrl()）
+      if (_isAbsUrl(trimmed)) {
+        final remoteContent = await _downloadFromUrl(trimmed);
+        if (remoteContent != null && remoteContent.isNotEmpty) {
+          return importSource(remoteContent);
         }
+        return null;
       }
+
+      // 2. JSON 数组格式
+      if (trimmed.startsWith('[')) {
+        final list = jsonDecode(trimmed) as List<dynamic>;
+        if (list.isEmpty) return null;
+
+        final firstItem = list[0];
+        if (firstItem is! Map<String, dynamic>) return null;
+
+        // 检测旧格式（对应原项目 Line 118: text.contains("ruleSearchUrl") || text.contains("ruleFindUrl")）
+        if (trimmed.contains('ruleSearchUrl') ||
+            trimmed.contains('ruleFindUrl')) {
+          return ImportOldData.fromOldBookSource(firstItem);
+        }
+
+        return BookSource.fromJson(firstItem);
+      }
+
+      // 3. JSON 对象格式
+      if (trimmed.startsWith('{')) {
+        final json = jsonDecode(trimmed) as Map<String, dynamic>;
+
+        // 检测旧格式（对应原项目 Line 128-129）
+        if (trimmed.contains('ruleSearchUrl') ||
+            trimmed.contains('ruleFindUrl')) {
+          return ImportOldData.fromOldBookSource(json);
+        }
+
+        return BookSource.fromJson(json);
+      }
+
+      // 其他格式不支持
+      CrashHandler().talker.warning('导入书源格式不对: $trimmed');
     } catch (e) {
       CrashHandler().talker.warning('导入书源解析失败: $e');
     }
     return null;
+  }
+
+  /// 判断是否为绝对 URL（对应原项目 text.isAbsUrl()）
+  static bool _isAbsUrl(String text) {
+    return text.startsWith('http://') || text.startsWith('https://');
+  }
+
+  /// 从 URL 下载内容（对应原项目 okHttpClient.newCallStrResponse）
+  static Future<String?> _downloadFromUrl(String url) async {
+    try {
+      final dio = Dio();
+      final response = await dio.get<String>(
+        url,
+        options: Options(responseType: ResponseType.plain),
+      );
+      return response.data;
+    } catch (e) {
+      CrashHandler().talker.warning('URL 导入下载失败: $e');
+      return null;
+    }
   }
 
   /// 清除 Cookie（对应原项目 clearCookie）

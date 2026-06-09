@@ -7,10 +7,12 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/helpers/http/cookie_store.dart';
+import 'package:legado_flutter/helpers/http/http_helper.dart';
 import 'package:legado_flutter/helpers/rule_complete.dart';
 import 'package:legado_flutter/helpers/source/rss_source_extensions.dart';
 import 'package:legado_flutter/helpers/source/source_help.dart';
 import 'package:legado_flutter/models/shared_js_scope.dart';
+import 'package:legado_flutter/utils/string_extensions.dart';
 
 /// RSS 源编辑状态
 class RssSourceEditState {
@@ -117,6 +119,8 @@ class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
   }
 
   /// 从剪贴板粘贴源（对应原项目 Line 77-93）
+  ///
+  /// 支持 JSON 对象和 JSON 数组格式
   Future<void> pasteSource() async {
     try {
       final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
@@ -127,27 +131,137 @@ class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
         return;
       }
 
-      // 解析 JSON（对应原项目 Line 81）
-      final jsonMap = jsonDecode(json) as Map<String, dynamic>;
-      final source = RssSource.fromJson(jsonMap);
-
-      state = state.copyWith(rssSource: source, error: null);
+      final source = await _parseSource(json);
+      if (source != null) {
+        state = state.copyWith(rssSource: source, error: null);
+      } else {
+        state = state.copyWith(error: '格式不对');
+      }
     } catch (e) {
       state = state.copyWith(error: '格式不对: $e');
     }
   }
 
   /// 导入源（对应原项目 Line 95-105）
+  ///
+  /// 支持：
+  /// - URL 导入：下载远程内容再解析
+  /// - JSON 数组：取第一个元素解析
+  /// - JSON 对象：直接解析
+  /// - 旧格式兼容：检测旧字段名转换
   Future<void> importSource(String text) async {
     try {
-      final trimmedText = text.trim();
-      final jsonMap = jsonDecode(trimmedText) as Map<String, dynamic>;
-      final source = RssSource.fromJson(jsonMap);
-
-      state = state.copyWith(rssSource: source, error: null);
+      final source = await _parseSource(text.trim());
+      if (source != null) {
+        state = state.copyWith(rssSource: source, error: null);
+      } else {
+        state = state.copyWith(error: '格式不对');
+      }
     } catch (e) {
       state = state.copyWith(error: '导入失败: $e');
     }
+  }
+
+  /// 解析源文本（对应原项目 BookSourceEditViewModel.importSource 的完整逻辑）
+  ///
+  /// 支持三种输入格式：
+  /// 1. URL：下载远程内容后递归解析
+  /// 2. JSON 数组：取第一个元素解析
+  /// 3. JSON 对象：直接解析（含旧格式兼容）
+  Future<RssSource?> _parseSource(String text) async {
+    if (text.isEmpty) return null;
+
+    // 1. URL 导入：下载远程内容再解析（对应原项目 text.isAbsUrl() 分支）
+    if (text.isAbsUrl()) {
+      try {
+        final response = await HttpHelper().get(text);
+        final body = response.body;
+        if (body != null && body.isNotEmpty) {
+          return _parseSource(body.trim());
+        }
+      } catch (e) {
+        throw Exception('下载远程源失败: $e');
+      }
+      return null;
+    }
+
+    // 2. JSON 数组：取第一个元素解析（对应原项目 text.isJsonArray() 分支）
+    if (text.isJsonArray()) {
+      try {
+        final list = jsonDecode(text) as List<dynamic>;
+        if (list.isNotEmpty) {
+          final firstItem = list[0] as Map<String, dynamic>;
+          return RssSource.fromJson(_convertOldFormat(firstItem));
+        }
+      } catch (e) {
+        throw Exception('JSON数组解析失败: $e');
+      }
+      return null;
+    }
+
+    // 3. JSON 对象：直接解析（对应原项目 text.isJsonObject() 分支）
+    if (text.isJsonObject()) {
+      try {
+        final jsonMap = jsonDecode(text) as Map<String, dynamic>;
+        return RssSource.fromJson(_convertOldFormat(jsonMap));
+      } catch (e) {
+        throw Exception('JSON对象解析失败: $e');
+      }
+    }
+
+    return null;
+  }
+
+  /// 旧格式兼容：检测旧字段名（camelCase）并转换为 snake_case
+  ///
+  /// 对应原项目 BookSourceEditViewModel 中对旧格式的检测逻辑
+  /// （原项目使用 ImportOldData.fromOldBookSource 处理旧书源格式）
+  ///
+  /// RssSource 的 JSON 键使用 snake_case（如 source_url），
+  /// 旧格式可能使用 camelCase（如 sourceUrl），需要转换
+  Map<String, dynamic> _convertOldFormat(Map<String, dynamic> json) {
+    // 旧格式 camelCase → 新格式 snake_case 映射
+    const fieldMapping = <String, String>{
+      'sourceUrl': 'source_url',
+      'sourceName': 'source_name',
+      'sourceIcon': 'source_icon',
+      'sourceGroup': 'source_group',
+      'sourceComment': 'source_comment',
+      'variableComment': 'variable_comment',
+      'jsLib': 'js_lib',
+      'enabledCookieJar': 'enabled_cookie_jar',
+      'concurrentRate': 'concurrent_rate',
+      'loginUrl': 'login_url',
+      'loginUi': 'login_ui',
+      'loginCheckJs': 'login_check_js',
+      'coverDecodeJs': 'cover_decode_js',
+      'sortUrl': 'sort_url',
+      'singleUrl': 'single_url',
+      'articleStyle': 'article_style',
+      'ruleArticles': 'rule_articles',
+      'ruleNextPage': 'rule_next_page',
+      'ruleTitle': 'rule_title',
+      'rulePubDate': 'rule_pub_date',
+      'ruleDescription': 'rule_description',
+      'ruleImage': 'rule_image',
+      'ruleLink': 'rule_link',
+      'ruleContent': 'rule_content',
+      'contentWhitelist': 'content_whitelist',
+      'contentBlacklist': 'content_blacklist',
+      'shouldOverrideUrlLoading': 'should_override_url_loading',
+      'enableJs': 'enable_js',
+      'loadWithBaseUrl': 'load_with_base_url',
+      'injectJs': 'inject_js',
+      'lastUpdateTime': 'last_update_time',
+      'customOrder': 'custom_order',
+    };
+
+    final converted = <String, dynamic>{};
+    for (final entry in json.entries) {
+      final newKey = fieldMapping[entry.key] ?? entry.key;
+      converted[newKey] = entry.value;
+    }
+    return converted;
   }
 
   /// 清除 Cookie（对应原项目 Line 106-110）

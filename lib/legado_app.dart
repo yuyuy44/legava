@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // flutter_localization
+import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/ui/app_router.dart';
 import 'package:legado_flutter/ui/theme_adapter.dart';
 import 'package:legado_flutter/ui/localization_config.dart';
@@ -23,30 +24,57 @@ class _LegadoAppState extends State<LegadoApp> {
 
     // 初始化 flutter_localization（配置 JSON 资源路径）
     AppLocalizationsConfig.init(
-      defaultLocale: const Locale('zh'), // 默认使用简体中文
+      defaultLocale: AppConfig.instance.localeNotifier.value,
     );
+
+    // 监听 AppConfig.localeNotifier 变化，动态切换语言
+    // 替代原项目的 appCtx.restart()，无需重启应用
+    AppConfig.instance.localeNotifier.addListener(_onLocaleChanged);
   }
 
-  /// 语言切换回调
+  @override
+  void dispose() {
+    AppConfig.instance.localeNotifier.removeListener(_onLocaleChanged);
+    super.dispose();
+  }
+
+  /// 语言切换回调（flutter_localization 翻译完成后触发）
   void _onTranslatedLanguage(Locale? locale) {
     setState(() {});
   }
 
+  /// AppConfig.localeNotifier 变化回调
+  ///
+  /// 当用户在设置中切换语言时，AppConfig.language setter 会更新 localeNotifier，
+  /// 此回调负责调用 flutter_localization 的 translate() 方法加载新语言资源，
+  /// 然后通过 onTranslatedLanguage 回调触发 setState 重建 UI
+  void _onLocaleChanged() {
+    final locale = AppConfig.instance.localeNotifier.value;
+    // 使用 flutter_localization 切换语言（会自动触发 onTranslatedLanguage 回调）
+    AppLocalizationsConfig.changeLanguage(locale.languageCode);
+  }
+
   @override
   Widget build(BuildContext context) {
-    // 使用 go_router 配置路由
-    return MaterialApp.router(
-      title: '开源阅读',
-      debugShowCheckedModeBanner: false,
-      routerConfig: appRouter,
-      theme: ThemeAdapter.lightTheme,
-      darkTheme: ThemeAdapter.darkTheme,
-      themeMode: ThemeAdapter.themeMode,
-      // 国际化配置（使用 flutter_localization 提供的配置）
-      localizationsDelegates:
-          FlutterLocalization.instance.localizationsDelegates,
-      supportedLocales: FlutterLocalization.instance.supportedLocales,
-      locale: FlutterLocalization.instance.currentLocale,
+    // 使用 ValueListenableBuilder 监听 localeNotifier 变化
+    // 当语言切换时，重建 MaterialApp 以应用新的 locale
+    return ValueListenableBuilder<Locale>(
+      valueListenable: AppConfig.instance.localeNotifier,
+      builder: (context, locale, _) {
+        return MaterialApp.router(
+          title: '开源阅读',
+          debugShowCheckedModeBanner: false,
+          routerConfig: appRouter,
+          theme: ThemeAdapter.lightTheme,
+          darkTheme: ThemeAdapter.darkTheme,
+          themeMode: ThemeAdapter.themeMode,
+          // 国际化配置（使用 flutter_localization 提供的配置）
+          localizationsDelegates:
+              FlutterLocalization.instance.localizationsDelegates,
+          supportedLocales: FlutterLocalization.instance.supportedLocales,
+          locale: locale,
+        );
+      },
     );
   }
 }

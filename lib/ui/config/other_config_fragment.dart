@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/ui/localization_config.dart';
 import 'package:legado_flutter/constants/prefer_key.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/direct_link_upload.dart';
@@ -554,12 +555,13 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             onPressed: () {
               Navigator.pop(context);
               final changed = AppConfig.instance.language != item.$2;
-              setState(() {
-                AppConfig.instance.language = item.$2;
-              });
-              // 语言变更后重启应用（对应原项目 appCtx.restart()）
               if (changed) {
-                ref.read(configViewModelProvider.notifier).restartApp();
+                // 动态切换语言，无需重启应用
+                // AppConfig.language setter 会更新 localeNotifier，
+                // 触发 LegadoApp 重建 MaterialApp 应用新 locale
+                final languageCode = item.$2 == 'auto' ? 'zh' : item.$2;
+                AppLocalizationsConfig.changeLanguage(languageCode);
+                AppConfig.instance.language = item.$2;
               }
             },
             child: Row(

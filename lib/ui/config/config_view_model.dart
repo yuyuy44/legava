@@ -2,6 +2,7 @@
 library;
 
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/helpers/app_webdav.dart';
@@ -89,17 +90,14 @@ class ConfigViewModel extends StateNotifier<ConfigState> {
 
   /// 重启应用（对应原项目 ContextExtensions.kt Line 209-222）
   ///
-  /// 注意：Flutter 中重启应用的实现因平台而异
-  /// - Desktop (Windows/Linux/macOS): 使用 Process.start 重新启动（已实现）
-  /// - Android: 需要使用 platform channel 调用原生代码（当前实现：退出应用）
-  /// - iOS: iOS 不允许应用自行重启（Apple 政策限制，当前实现：退出应用）
-  /// - Web: 可以使用 window.location.reload()（当前实现：退出应用）
+  /// 注意：语言切换场景不再使用此方法，改为通过 localeNotifier 动态切换。
+  /// 此方法仅在 clearWebViewData 等真正需要重启的场景使用。
+  ///
+  /// 平台差异：
+  /// - Desktop (Windows/Linux/macOS): 使用 Process.start 重新启动
+  /// - Android/iOS: 使用 SystemNavigator.pop() 优雅退出（而非 exit(0)）
   void restartApp() {
-    // 当前实现：简单退出应用（用户需要手动重新启动）
-    // 对于 Desktop 平台，会尝试重新启动
     print('重启应用');
-    print('Desktop 平台：自动重新启动');
-    print('移动平台/Web：退出应用，请手动重新启动');
 
     // 对于桌面平台，可以尝试重新启动
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
@@ -115,8 +113,10 @@ class ConfigViewModel extends StateNotifier<ConfigState> {
         exit(0);
       }
     } else {
-      // 移动平台/Web：简单退出
-      exit(0);
+      // 移动平台：使用 SystemNavigator.pop() 优雅退出
+      // 比 exit(0) 更安全，允许 Flutter 引擎正常清理资源
+      // exit(0) 会立即终止进程，可能导致数据丢失
+      SystemNavigator.pop();
     }
   }
 }

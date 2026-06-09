@@ -4,23 +4,25 @@ library;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:pretty_qr_code/pretty_qr_code.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legado_flutter/ui/book/source/debug/book_source_debug_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
+import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/url_option_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
-import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:legado_flutter/ui/widget/keyboard/keyboard_tool_pop.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:pretty_qr_code/pretty_qr_code.dart';
+import 'package:share_plus/share_plus.dart';
+
 import 'book_source_edit_view_model.dart';
 
 /// 书源编辑界面 - 对应原 Android 项目的 BookSourceEditActivity.kt
@@ -34,8 +36,7 @@ class BookSourceEditActivity extends ConsumerStatefulWidget {
       _BookSourceEditActivityState();
 }
 
-class _BookSourceEditActivityState
-    extends ConsumerState<BookSourceEditActivity>
+class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     with SingleTickerProviderStateMixin
     implements KeyboardToolCallback, VariableDialogCallback {
   late TabController _tabController;
@@ -44,14 +45,7 @@ class _BookSourceEditActivityState
   String? _activeFieldKey;
 
   /// Tab 标签列表（对应原项目 initView 中的 tabLayout）
-  static const List<String> _tabLabels = [
-    '基础',
-    '搜索',
-    '发现',
-    '详情',
-    '目录',
-    '正文',
-  ];
+  static const List<String> _tabLabels = ['基础', '搜索', '发现', '详情', '目录', '正文'];
 
   @override
   void initState() {
@@ -87,9 +81,7 @@ class _BookSourceEditActivityState
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            widget.bookSourceUrl == null ? '新书源' : '编辑书源',
-          ),
+          title: Text(widget.bookSourceUrl == null ? '新书源' : '编辑书源'),
           actions: [
             // 保存按钮（对应原项目 menu_save）
             IconButton(
@@ -99,8 +91,7 @@ class _BookSourceEditActivityState
             ),
             // 更多菜单（对应原项目 onCreateOptionsMenu）
             PopupMenuButton<String>(
-              onSelected: (value) =>
-                  _handleMenuAction(value, notifier),
+              onSelected: (value) => _handleMenuAction(value, notifier),
               itemBuilder: (context) => [
                 // 登录（仅 loginUrl 非空时显示，对应原项目 onMenuOpened）
                 if (notifier.loginUrl != null &&
@@ -120,16 +111,12 @@ class _BookSourceEditActivityState
                   child: Row(
                     children: [
                       const Expanded(child: Text('自动补全')),
-                      if (state.autoComplete)
-                        const Icon(Icons.check, size: 18),
+                      if (state.autoComplete) const Icon(Icons.check, size: 18),
                     ],
                   ),
                 ),
                 // 复制书源（对应原项目 menu_copy_source）
-                const PopupMenuItem<String>(
-                  value: 'copy',
-                  child: Text('复制书源'),
-                ),
+                const PopupMenuItem<String>(value: 'copy', child: Text('复制书源')),
                 // 粘贴书源（对应原项目 menu_paste_source）
                 const PopupMenuItem<String>(
                   value: 'paste',
@@ -166,10 +153,7 @@ class _BookSourceEditActivityState
                   child: Text('文字分享'),
                 ),
                 // 帮助（对应原项目 menu_help）
-                const PopupMenuItem<String>(
-                  value: 'help',
-                  child: Text('帮助'),
-                ),
+                const PopupMenuItem<String>(value: 'help', child: Text('帮助')),
               ],
             ),
           ],
@@ -223,10 +207,7 @@ class _BookSourceEditActivityState
               ),
             ),
             // 键盘工具栏（对应原项目 softKeyboardTool）
-            KeyboardToolPop(
-              focusNode: _currentFocusNode,
-              callback: this,
-            ),
+            KeyboardToolPop(focusNode: _currentFocusNode, callback: this),
           ],
         ),
       ),
@@ -244,10 +225,7 @@ class _BookSourceEditActivityState
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         border: Border(
-          bottom: BorderSide(
-            color: Theme.of(context).dividerColor,
-            width: 0.5,
-          ),
+          bottom: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
         ),
       ),
       child: Wrap(
@@ -363,14 +341,14 @@ class _BookSourceEditActivityState
     if (!mounted) return;
 
     if (source != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('书源已保存')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('书源已保存')));
       Navigator.pop(context, source.bookSourceUrl);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('保存失败，书源名称和URL不能为空')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('保存失败，书源名称和URL不能为空')));
     }
   }
 
@@ -403,9 +381,9 @@ class _BookSourceEditActivityState
         final source = notifier.buildCurrentSource();
         notifier.clearCookie(source.bookSourceUrl);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Cookie已清除')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Cookie已清除')));
 
       // 自动补全（对应原项目 menu_auto_complete）
       case 'autoComplete':
@@ -420,13 +398,13 @@ class _BookSourceEditActivityState
         final source = await notifier.pasteSource();
         if (!mounted) return;
         if (source != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('书源已粘贴')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('书源已粘贴')));
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('剪贴板中没有有效的书源数据')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('剪贴板中没有有效的书源数据')));
         }
 
       // 扫描二维码导入（对应原项目 qrCodeResult）
@@ -434,15 +412,15 @@ class _BookSourceEditActivityState
         final result = await QrCodeResult.launch();
         if (!mounted) return;
         if (result != null && result.isNotEmpty) {
-          final source = notifier.importSource(result);
+          final source = await notifier.importSource(result);
           if (source != null) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('书源已导入')),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('书源已导入')));
           } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('二维码内容不是有效的书源数据')),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('二维码内容不是有效的书源数据')));
           }
         }
 
@@ -454,15 +432,14 @@ class _BookSourceEditActivityState
           await Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => BookSourceDebugScreen(
-                bookSourceUrl: source.bookSourceUrl,
-              ),
+              builder: (context) =>
+                  BookSourceDebugScreen(bookSourceUrl: source.bookSourceUrl),
             ),
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('保存失败，无法调试')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('保存失败，无法调试')));
         }
 
       // 测试书源（对应原项目 menu_search）
@@ -479,9 +456,9 @@ class _BookSourceEditActivityState
             ),
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('保存失败，无法测试')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('保存失败，无法测试')));
         }
 
       // 设置源变量（对应原项目 menu_set_source_variable）
@@ -509,14 +486,14 @@ class _BookSourceEditActivityState
       final jsonMap = source.toJson();
       final jsonString = const JsonEncoder.withIndent('  ').convert(jsonMap);
       Clipboard.setData(ClipboardData(text: jsonString));
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('书源已复制到剪贴板')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('书源已复制到剪贴板')));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('复制失败: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('复制失败: $e')));
     }
   }
 
@@ -533,9 +510,9 @@ class _BookSourceEditActivityState
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('分享失败: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('分享失败: $e')));
     }
   }
 
@@ -566,27 +543,30 @@ class _BookSourceEditActivityState
   /// 显示帮助（对应原项目 menu_help -> showHelp("ruleHelp")）
   void _showHelp() {
     try {
-      rootBundle.loadString('assets/web/help/md/ruleHelp.md').then((mdText) {
-        if (!mounted) return;
-        showDialog(
-          context: context,
-          builder: (context) => TextDialog(
-            title: '帮助',
-            content: mdText,
-            mode: TextDialogMode.md,
-          ),
-        );
-      }).catchError((e) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('加载帮助文件失败: $e')),
-        );
-      });
+      rootBundle
+          .loadString('assets/web/help/md/ruleHelp.md')
+          .then((mdText) {
+            if (!mounted) return;
+            showDialog(
+              context: context,
+              builder: (context) => TextDialog(
+                title: '帮助',
+                content: mdText,
+                mode: TextDialogMode.md,
+              ),
+            );
+          })
+          .catchError((e) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
+          });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('加载帮助文件失败: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
     }
   }
 
@@ -596,9 +576,9 @@ class _BookSourceEditActivityState
       final groups = await appDb.bookSourceDao.allGroups();
       if (!mounted) return;
       if (groups.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('没有可用的分组')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('没有可用的分组')));
         return;
       }
       showDialog(
@@ -618,9 +598,9 @@ class _BookSourceEditActivityState
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('获取分组失败: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('获取分组失败: $e')));
     }
   }
 
@@ -634,9 +614,9 @@ class _BookSourceEditActivityState
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('选择文件失败: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('选择文件失败: $e')));
     }
   }
 
@@ -689,8 +669,9 @@ class _BookSourceEditActivityState
                 final navigator = Navigator.of(dialogContext);
                 final messenger = ScaffoldMessenger.of(context);
                 try {
-                  final boundary = qrKey.currentContext
-                      ?.findRenderObject() as RenderRepaintBoundary?;
+                  final boundary =
+                      qrKey.currentContext?.findRenderObject()
+                          as RenderRepaintBoundary?;
                   if (boundary == null) {
                     if (!mounted) return;
                     messenger.showSnackBar(
@@ -699,8 +680,9 @@ class _BookSourceEditActivityState
                     return;
                   }
                   final image = await boundary.toImage(pixelRatio: 3.0);
-                  final byteData =
-                      await image.toByteData(format: ui.ImageByteFormat.png);
+                  final byteData = await image.toByteData(
+                    format: ui.ImageByteFormat.png,
+                  );
                   final pngBytes = byteData?.buffer.asUint8List();
                   if (pngBytes == null || pngBytes.isEmpty) {
                     if (!mounted) return;
@@ -722,9 +704,7 @@ class _BookSourceEditActivityState
                   navigator.pop();
                 } catch (e) {
                   if (!mounted) return;
-                  messenger.showSnackBar(
-                    SnackBar(content: Text('分享失败: $e')),
-                  );
+                  messenger.showSnackBar(SnackBar(content: Text('分享失败: $e')));
                 }
               },
               child: const Text('分享'),
@@ -734,9 +714,9 @@ class _BookSourceEditActivityState
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('生成二维码失败: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('生成二维码失败: $e')));
     }
   }
 
@@ -792,9 +772,7 @@ class _BookSourceEditActivityState
       case 'urlOption':
         showDialog(
           context: context,
-          builder: (_) => UrlOptionDialog(
-            callback: _UrlOptionCallback(this),
-          ),
+          builder: (_) => UrlOptionDialog(callback: _UrlOptionCallback(this)),
         );
         break;
       case 'ruleHelp':
@@ -817,7 +795,8 @@ class _BookSourceEditActivityState
     // 查找当前焦点对应的 EditableText state 并插入文本
     final editableContext = focusNode.context;
     if (editableContext == null) return;
-    final editableState = editableContext.findAncestorStateOfType<EditableTextState>();
+    final editableState = editableContext
+        .findAncestorStateOfType<EditableTextState>();
     if (editableState != null) {
       final textEditingValue = editableState.currentTextEditingValue;
       final selStart = textEditingValue.selection.start;

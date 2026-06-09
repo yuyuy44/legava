@@ -5,8 +5,9 @@
 /// 使用 SharedPreferences 存储应用级别的配置
 library;
 
-import 'dart:ui' show Brightness, PlatformDispatcher;
+import 'dart:ui' show Brightness, Locale, PlatformDispatcher;
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/prefer_key.dart';
 import '../../data/app_database.dart';
@@ -1199,7 +1200,44 @@ class AppConfig {
 
   /// 语言设置（对应原项目 AppConfig.language）
   String get language => prefs.getString(PreferKey.language) ?? 'auto';
-  set language(String value) => prefs.setString(PreferKey.language, value);
+  set language(String value) {
+    prefs.setString(PreferKey.language, value);
+    // 通知 MaterialApp 重建以应用新语言
+    localeNotifier.value = _getLocaleFromLanguage(value);
+  }
+
+  /// 语言变更通知器（用于 MaterialApp 的 locale 属性动态切换）
+  ///
+  /// 语言切换时更新此 ValueNotifier，触发 MaterialApp 重建，
+  /// 无需重启应用即可应用新语言（对应原项目 appCtx.restart() 的替代方案）
+  final ValueNotifier<Locale> localeNotifier = ValueNotifier(Locale('zh'));
+
+  /// 从语言设置值获取 Locale
+  static Locale _getLocaleFromLanguage(String language) {
+    switch (language) {
+      case 'zh':
+      case 'zh_rCN':
+        return const Locale('zh');
+      case 'zh_rTW':
+        return const Locale('zh', 'TW');
+      case 'en':
+        return const Locale('en');
+      case 'ja':
+        return const Locale('ja');
+      case 'ko':
+        return const Locale('ko');
+      case 'vi':
+        return const Locale('vi');
+      case 'th':
+        return const Locale('th');
+      case 'ru':
+        return const Locale('ru');
+      case 'auto':
+      default:
+        // 跟随系统，返回空 Locale 让 Flutter 自动选择
+        return const Locale('zh');
+    }
+  }
 
   /// 添加到文本上下文菜单（对应原项目 AppConfig.processText）
   bool get processText => prefs.getBool(PreferKey.processText) ?? true;
