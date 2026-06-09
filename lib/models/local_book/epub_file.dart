@@ -1,10 +1,13 @@
 /// EPUB文件解析器 - 对应原 Android 项目的 model/localBook/EpubFile.kt
 ///
 /// 负责解析EPUB格式电子书，支持目录、章节内容和图片提取
+/// 支持 startFragmentId/endFragmentId 精确定位章节内容
 library;
 
 import 'dart:io';
 import 'package:epub_plus/epub_plus.dart';
+import 'package:html/parser.dart' as html_parser;
+import 'package:html/dom.dart' as dom;
 import 'package:image/image.dart' as img; // 图片处理库
 import 'package:path_provider/path_provider.dart'; // 路径提供者
 import '../../data/entities/book.dart';
@@ -93,7 +96,6 @@ class EpubFile implements BaseLocalBookParse {
         throw Exception('文件不存在: ${_book.bookUrl}');
       }
 
-      // 使用epubx库读取EPUB文件
       final bytes = await file.readAsBytes();
       final epubBook = await EpubReader.readBook(bytes);
 
@@ -110,7 +112,7 @@ class EpubFile implements BaseLocalBookParse {
     return _epubBook;
   }
 
-  /// 内部方法：获取章节列表
+  /// 内部方法：获取章节列表（对应原项目 EpubFile.getChapterList Line 310-356）
   Future<List<BookChapter>> _getChapterList() async {
     try {
       final epubBook = await _getEpubBook();
@@ -122,20 +124,21 @@ class EpubFile implements BaseLocalBookParse {
 
       // 从TOC（目录）中获取章节
       if (epubBook.chapters.isNotEmpty) {
-        await _parseChaptersFromToc(epubBook.chapters, chapters, 0);
+        // 对应原项目 parseFirstPage + parseMenu
+        _parseFirstPage(epubBook, chapters);
+        _parseMenu(epubBook.chapters, chapters);
+        // 设置章节索引（对应原项目 Line 350-352）
+        for (int i = 0; i < chapters.length; i++) {
+          chapters[i].index = i;
+        }
       } else if (epubBook.content?.html != null) {
-        // 如果没有TOC，从HTML文件中提取
-        _parseChaptersFromHtml(epubBook.content!.html, chapters);
+        // 如果没有TOC，从HTML文件中提取（对应原项目 spineReferences 逻辑）
+        _parseChaptersFromHtml(epubBook, chapters);
       }
 
-      // 设置章节索引和URL
+      // 设置书籍URL和生成唯一URL
       for (int i = 0; i < chapters.length; i++) {
-        chapters[i].index = i;
         chapters[i].bookUrl = _book.bookUrl;
-
-        // 生成唯一URL
-        final url = '${chapters[i].url}#$i';
-        chapters[i].url = MD5Utils.md5Encode(url).substring(0, 16);
       }
 
       return chapters;
@@ -145,49 +148,152 @@ class EpubFile implements BaseLocalBookParse {
     }
   }
 
-  /// 从TOC解析章节
-  Future<void> _parseChaptersFromToc(
-    List<EpubChapter> tocChapters,
-    List<BookChapter> chapters,
-    int startIndex,
-  ) async {
-    for (final tocChapter in tocChapters) {
-      final title = tocChapter.title ?? '未知章节';
+  /// 获取书籍起始页内容（对应原项目 parseFirstPage Line 361-407）
+  ///
+  /// 部分书籍第一章之前存在封面、引言、扉页等内容
+  void _parseFirstPage(EpubBook epubBook, List<BookChapter> chapters) {
+    final htmlFiles = epubBook.content?.html;
+    if (htmlFiles == null || epubBook.chapters.isEmpty) return;
 
-      // epub_plus中，章节的URL可以从htmlContent推断，或者使用title作为标识
-      // 这里我们使用标题的MD5作为唯一标识
-      final url = MD5Utils.md5Encode(title).substring(0, 16);
+    // 找到第一个有资源的TOC章节
+    final firstTocChapter = epubBook.chapters.firstWhere(
+      (ch) => ch.contentFileName != null,
+      orElse: () => epubBook.chapters.first,
+    );
 
-      final chapter = BookChapter(title: title, url: url);
+    // 获取第一个TOC章节的href（不含fragment）
+    final firstRefHref = firstTocChapter.contentFileName?.split('#').first ?? '';
+
+    // 遍历HTML文件，找到第一个TOC章节之前的文件
+    for (final entry in htmlFiles.entries) {
+      final href = entry.key;
+      // 检查是否到达第一章
+      if (href.split('#').first == firstRefHref) break;
+
+      final contentFile = entry.value;
+      final content = contentFile.content;
+      if (content == null || content.isEmpty) continue;
+
+      final chapter = BookChapter();
+      chapter.bookUrl = _book.bookUrl;
+
+      // 尝试从HTML中获取标题
+      String? title;
+      try {
+        final doc = html_parser.parse(content);
+        final titleElements = doc.getElementsByTagName('title');
+        if (titleElements.isNotEmpty && titleElements.first.text.trim().isNotEmpty) {
+          title = titleElements.first.text.trim();
+        }
+      } catch (e) {
+        // 忽略解析错误
+      }
+
+      chapter.title = title?.isNotEmpty == true ? title! : '--卷首--';
+      chapter.url = href;
+
+      // 提取fragmentId（对应原项目 startFragmentId）
+      final fragmentPart = href.contains('#') ? href.split('#').last : null;
+      if (fragmentPart != null && fragmentPart != href) {
+        chapter.startFragmentId = fragmentPart;
+      }
+
+      // 设置上一章的 endFragmentId 和 nextUrl（对应原项目 Line 401-402）
+      chapters.lastOrNull?.endFragmentId = chapter.startFragmentId;
+      chapters.lastOrNull?.putVariable('nextUrl', chapter.url);
 
       chapters.add(chapter);
+    }
+  }
+
+  /// 从TOC解析章节（对应原项目 parseMenu Line 409-431）
+  void _parseMenu(
+    List<EpubChapter> tocChapters,
+    List<BookChapter> chapters,
+  ) {
+    for (final tocChapter in tocChapters) {
+      if (tocChapter.contentFileName != null) {
+        final chapter = BookChapter();
+        chapter.bookUrl = _book.bookUrl;
+        chapter.title = tocChapter.title ?? '未知章节';
+        chapter.url = tocChapter.contentFileName!;
+
+        // 设置 startFragmentId（对应原项目 ref.fragmentId）
+        // epub_plus 中 anchor 字段对应 fragmentId
+        if (tocChapter.anchor != null && tocChapter.anchor!.isNotEmpty) {
+          chapter.startFragmentId = tocChapter.anchor;
+        } else {
+          // 从URL中提取fragmentId
+          final urlParts = tocChapter.contentFileName!.split('#');
+          if (urlParts.length > 1 && urlParts.last.isNotEmpty) {
+            chapter.startFragmentId = urlParts.last;
+          }
+        }
+
+        // 设置上一章的 endFragmentId 和 nextUrl（对应原项目 Line 421-422）
+        chapters.lastOrNull?.endFragmentId = chapter.startFragmentId;
+        chapters.lastOrNull?.putVariable('nextUrl', chapter.url);
+
+        chapters.add(chapter);
+      }
 
       // 递归处理子章节
       if (tocChapter.subChapters.isNotEmpty) {
-        await _parseChaptersFromToc(
-          tocChapter.subChapters,
-          chapters,
-          chapters.length,
-        );
+        // 上一章标记为卷名（对应原项目 Line 427）
+        chapters.lastOrNull?.isVolume = true;
+        _parseMenu(tocChapter.subChapters, chapters);
       }
     }
   }
 
-  /// 从HTML文件解析章节
-  void _parseChaptersFromHtml(
-    Map<String, EpubContentFile> htmlFiles,
-    List<BookChapter> chapters,
-  ) {
+  /// 从HTML文件解析章节（对应原项目 spineReferences 逻辑 Line 317-346）
+  void _parseChaptersFromHtml(EpubBook epubBook, List<BookChapter> chapters) {
+    final htmlFiles = epubBook.content?.html;
+    if (htmlFiles == null) return;
+
     int index = 0;
-    htmlFiles.forEach((href, contentFile) {
-      final chapter = BookChapter(title: '第${index + 1}章', url: href);
+    for (final entry in htmlFiles.entries) {
+      final href = entry.key;
+      final contentFile = entry.value;
+      final content = contentFile.content;
+
+      // 尝试获取标题
+      String? title;
+      if (content != null && content.isNotEmpty) {
+        try {
+          final doc = html_parser.parse(content);
+          final titleElements = doc.getElementsByTagName('title');
+          if (titleElements.isNotEmpty) {
+            title = titleElements.first.text.trim();
+          }
+        } catch (e) {
+          // 忽略解析错误
+        }
+      }
+
+      final chapter = BookChapter();
+      chapter.index = index;
+      chapter.bookUrl = _book.bookUrl;
+      chapter.url = href;
+
+      if (index == 0 && (title == null || title.isEmpty)) {
+        chapter.title = '封面';
+      } else {
+        chapter.title = title?.isNotEmpty == true ? title! : '第${index + 1}章';
+      }
+
+      // 设置上一章的 nextUrl（对应原项目 Line 343）
+      chapters.lastOrNull?.putVariable('nextUrl', chapter.url);
 
       chapters.add(chapter);
       index++;
-    });
+    }
   }
 
-  /// 内部方法：获取章节内容
+  /// 内部方法：获取章节内容（对应原项目 EpubFile.getContent Line 123-180）
+  ///
+  /// 支持 startFragmentId/endFragmentId 精确定位章节内容，
+  /// 处理跨资源的章节内容
   Future<String?> _getContent(BookChapter chapter) async {
     try {
       final epubBook = await _getEpubBook();
@@ -195,27 +301,155 @@ class EpubFile implements BaseLocalBookParse {
         return null;
       }
 
-      // 根据URL查找对应的HTML内容
-      // epub_plus中，我们需要遍历所有章节找到匹配的章节
-      EpubChapter? matchedChapter;
+      final htmlFiles = epubBook.content!.html;
+      final nextChapterFirstResourceHref =
+          chapter.getVariable('nextUrl').split('#').first;
+      final currentChapterFirstResourceHref = chapter.url.split('#').first;
+      final isLastChapter = nextChapterFirstResourceHref.isEmpty;
+      final startFragmentId = chapter.startFragmentId;
+      final endFragmentId = chapter.endFragmentId;
+      final elements = <dom.Element>[];
+      var findChapterFirstSource = false;
+      final includeNextChapterResource =
+          endFragmentId != null && endFragmentId.isNotEmpty;
 
-      matchedChapter = _findChapterByTitle(epubBook.chapters, chapter.title);
+      // 遍历HTML资源文件，根据fragmentId精确截取章节内容
+      // 对应原项目 Line 136-159
+      for (final entry in htmlFiles.entries) {
+        final href = entry.key;
+        final contentFile = entry.value;
+        final content = contentFile.content;
+        if (content == null || content.isEmpty) continue;
 
-      if (matchedChapter == null || matchedChapter.htmlContent == null) {
-        return null;
+        if (!findChapterFirstSource) {
+          if (currentChapterFirstResourceHref != href) continue;
+          findChapterFirstSource = true;
+          // 第一个xhtml文件（对应原项目 Line 141-143）
+          elements.add(
+            _getBody(content, href, startFragmentId, endFragmentId),
+          );
+          // 不是最后章节 且 已经遍历到下一章节的内容时停止
+          if (!isLastChapter && href == nextChapterFirstResourceHref) break;
+          continue;
+        }
+        if (nextChapterFirstResourceHref != href) {
+          // 其余部分（对应原项目 Line 149-150）
+          elements.add(_getBody(content, href, null, null));
+        } else {
+          // 下一章节的第一个xhtml（对应原项目 Line 152-157）
+          if (includeNextChapterResource) {
+            // 有Fragment 则添加到上一章节
+            elements.add(_getBody(content, href, null, endFragmentId));
+          }
+          break;
+        }
       }
 
-      // 获取HTML内容（epub_plus中htmlContent是String类型）
-      String content = matchedChapter.htmlContent!;
+      // 清理不需要的元素（对应原项目 Line 161-177）
+      for (final element in elements) {
+        element.querySelectorAll('title').forEach((e) => e.remove());
+        element
+            .querySelectorAll('[style*=display:none]')
+            .forEach((e) => e.remove());
+        // 处理img标签
+        element.querySelectorAll('img').forEach((imgElement) {
+          if (imgElement.attributes.length <= 1) return;
+          final src = imgElement.attributes['src'];
+          imgElement.attributes.clear();
+          if (src != null) {
+            imgElement.attributes['src'] = src;
+          }
+        });
+      }
 
-      // 格式化HTML
-      content = HtmlFormatter.format(content);
-
-      return content;
+      // 拼接HTML并格式化（对应原项目 Line 178-179）
+      final html = elements.map((e) => e.outerHtml).join('');
+      return HtmlFormatter.formatKeepImg(html);
     } catch (e) {
       print('获取EPUB章节内容失败: $e');
       return null;
     }
+  }
+
+  /// 解析HTML资源并根据fragmentId截取内容（对应原项目 EpubFile.getBody Line 182-250）
+  ///
+  /// [htmlContent] HTML内容字符串
+  /// [href] 资源路径
+  /// [startFragmentId] 起始fragment ID
+  /// [endFragmentId] 结束fragment ID
+  dom.Element _getBody(
+    String htmlContent,
+    String href,
+    String? startFragmentId,
+    String? endFragmentId,
+  ) {
+    // 封面页处理（对应原项目 Line 188-192）
+    if (href.contains('titlepage.xhtml') || href.contains('cover')) {
+      final doc = html_parser.parse('<body><img src="cover.jpeg" /></body>');
+      return doc.body!;
+    }
+
+    // 解析HTML
+    var bodyElement = html_parser.parse(htmlContent).body!;
+    // 移除script和style标签
+    bodyElement.querySelectorAll('script').forEach((e) => e.remove());
+    bodyElement.querySelectorAll('style').forEach((e) => e.remove());
+
+    // 获取body的HTML字符串
+    var bodyString = bodyElement.outerHtml;
+    final originBodyString = bodyString;
+
+    // 根据startFragmentId截取（对应原项目 Line 215-219）
+    if (startFragmentId != null && startFragmentId.isNotEmpty) {
+      final startElement = _getElementById(bodyElement, startFragmentId);
+      if (startElement != null) {
+        final tagStart = startElement.outerHtml.split('\n').first;
+        final tagStartIndex = bodyString.indexOf(tagStart);
+        if (tagStartIndex >= 0) {
+          bodyString = tagStart + bodyString.substring(tagStartIndex + tagStart.length);
+        }
+      }
+    }
+
+    // 根据endFragmentId截取（对应原项目 Line 221-225）
+    if (endFragmentId != null &&
+        endFragmentId.isNotEmpty &&
+        endFragmentId != startFragmentId) {
+      final endElement = _getElementById(bodyElement, endFragmentId);
+      if (endElement != null) {
+        final tagStart = endElement.outerHtml.split('\n').first;
+        final tagStartIndex = bodyString.indexOf(tagStart);
+        if (tagStartIndex >= 0) {
+          bodyString = bodyString.substring(0, tagStartIndex);
+        }
+      }
+    }
+
+    // 如果截取过，重新解析（对应原项目 Line 228-229）
+    if (bodyString != originBodyString) {
+      bodyElement = html_parser.parse(bodyString).body!;
+    }
+
+    // 处理image标签（对应原项目 Line 239-248）
+    bodyElement.querySelectorAll('image').forEach((imgElement) {
+      imgElement.replaceWith(dom.Element.tag('img')
+        ..attributes['src'] = imgElement.attributes['xlink:href'] ?? '');
+    });
+
+    // 处理img标签的相对路径
+    bodyElement.querySelectorAll('img').forEach((imgElement) {
+      final src = imgElement.attributes['src']?.trim();
+      if (src != null && src.isNotEmpty) {
+        try {
+          final resolvedSrc = Uri.parse(href).resolve(src).toString();
+          imgElement.attributes['src'] = Uri.decodeComponent(resolvedSrc);
+        } catch (e) {
+          // URL解析失败，保持原样
+        }
+      }
+    });
+
+    return bodyElement;
   }
 
   /// 内部方法：获取图片
@@ -336,20 +570,12 @@ class EpubFile implements BaseLocalBookParse {
     return '${coversDir.path}/$fileName';
   }
 
-  /// 根据标题查找章节
-  EpubChapter? _findChapterByTitle(List<EpubChapter> chapters, String title) {
-    for (final chapter in chapters) {
-      if (chapter.title == title) {
-        return chapter;
-      }
-
-      // 递归搜索子章节
-      if (chapter.subChapters.isNotEmpty) {
-        final found = _findChapterByTitle(chapter.subChapters, title);
-        if (found != null) {
-          return found;
-        }
-      }
+  /// 通过ID查找DOM元素（html库的Element没有getElementById方法，需手动遍历）
+  dom.Element? _getElementById(dom.Element root, String id) {
+    if (root.id == id) return root;
+    for (final child in root.children) {
+      final found = _getElementById(child, id);
+      if (found != null) return found;
     }
     return null;
   }

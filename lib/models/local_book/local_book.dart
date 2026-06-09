@@ -15,6 +15,7 @@ import '../../data/entities/book_chapter.dart'; // BookChapter
 import '../../constants/constants.dart';
 // Book扩展方法
 import '../../helpers/book/book_help.dart'; // BookHelp
+import '../../helpers/book/content_processor.dart'; // ContentProcessor
 import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import 'text_file.dart'; // TextFile解析器
@@ -60,9 +61,14 @@ class LocalBookUtils {
     }
   }
 
-  /// 获取章节列表（对应原项目 LocalBook.getChapterList Line 119-143）
+  /// 获取章节列表（对应原项目 LocalBook.getChapterList Line 119-160）
   ///
-  /// 根据书籍格式调用相应的解析器
+  /// 根据书籍格式调用相应的解析器，并进行后处理：
+  /// 1. 章节列表去重（基于 url+title）
+  /// 2. 空标题填充为"无标题章节"
+  /// 3. 设置章节 index
+  /// 4. 应用替换规则
+  /// 5. 设置 durChapterTitle 和 latestChapterTitle
   /// [book] 书籍实体
   /// 返回：章节列表
   static Future<List<BookChapter>> getChapterList(Book book) async {
@@ -94,6 +100,59 @@ class LocalBookUtils {
           chapters = await TextFile.parseChapterList(book);
           break;
       }
+
+      // 后处理（对应原项目 Line 141-159）
+
+      // 1. 章节列表去重（对应原项目 ArrayList(LinkedHashSet(chapters))）
+      // 基于 url+title 去重，保持顺序
+      final seen = <String>{};
+      chapters = chapters.where((ch) {
+        final key = '${ch.url}_${ch.title}';
+        if (seen.contains(key)) return false;
+        seen.add(key);
+        return true;
+      }).toList();
+
+      // 2. 空标题填充 + 3. 设置章节 index（对应原项目 Line 145-149）
+      for (int i = 0; i < chapters.length; i++) {
+        chapters[i].index = i;
+        if (chapters[i].title.isEmpty) {
+          chapters[i].title = '无标题章节';
+        }
+      }
+
+      // 4. 应用替换规则（对应原项目 Line 151-156）
+      final replaceRules = ContentProcessor.get(book).getTitleReplaceRules();
+
+      // 5. 设置 durChapterTitle 和 latestChapterTitle（对应原项目 Line 152-158）
+      final durChapterIndex = book.durChapterIndex;
+      final useReplace = book.getUseReplaceRule();
+      if (durChapterIndex < chapters.length) {
+        book.durChapterTitle = chapters[durChapterIndex].getDisplayTitle(
+          replaceRules: replaceRules,
+          useReplace: useReplace,
+        );
+      } else if (chapters.isNotEmpty) {
+        book.durChapterTitle = chapters.last.getDisplayTitle(
+          replaceRules: replaceRules,
+          useReplace: useReplace,
+        );
+      }
+
+      final totalChapterNum = book.simulatedTotalChapterNum();
+      final latestIndex =
+          totalChapterNum > 0 && totalChapterNum <= chapters.length
+              ? totalChapterNum - 1
+              : chapters.length - 1;
+      if (latestIndex >= 0 && latestIndex < chapters.length) {
+        book.latestChapterTitle = chapters[latestIndex].getDisplayTitle(
+          replaceRules: replaceRules,
+          useReplace: useReplace,
+        );
+      }
+
+      book.totalChapterNum = chapters.length;
+      book.latestChapterTime = DateTime.now().millisecondsSinceEpoch;
 
       return chapters;
     } catch (e) {

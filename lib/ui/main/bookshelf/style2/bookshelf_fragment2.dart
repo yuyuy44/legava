@@ -487,8 +487,8 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   ? defaultScrollNotificationPredicate
                   : (_) => false,
               child: isList
-                  ? _buildListView(items)
-                  : _buildGridView(items, layout),
+                  ? _buildListView(items, bookshelfState.bookSort)
+                  : _buildGridView(items, layout, bookshelfState.bookSort),
             ),
     );
   }
@@ -511,7 +511,35 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   }
 
   /// 构建列表视图
-  Widget _buildListView(List<dynamic> items) {
+  Widget _buildListView(List<dynamic> items, int bookSort) {
+    // 手动排序模式下使用 ReorderableListView（对应原项目 ItemTouchHelper）
+    final canReorder = bookSort == 3;
+
+    if (canReorder) {
+      return ReorderableListView.builder(
+        buildDefaultDragHandles: false,
+        itemCount: items.length,
+        onReorderItem: (oldIndex, newIndex) {
+          _onReorder(items, oldIndex, newIndex);
+        },
+        itemBuilder: (context, index) {
+          final item = items[index];
+          if (item is BookGroup) {
+            // 分组项不可拖拽
+            return _buildGroupListItem(item, key: ValueKey('group_${item.groupId}'));
+          } else if (item is BookItem) {
+            // 书籍项可拖拽（对应原项目 ItemTouchCallback.isCanDrag）
+            return ReorderableDragStartListener(
+              key: ValueKey('book_${item.bookUrl}'),
+              index: index,
+              child: _buildBookListItem(item),
+            );
+          }
+          return SizedBox.shrink(key: ValueKey('empty_$index'));
+        },
+      );
+    }
+
     return ListView.builder(
       itemCount: items.length,
       itemBuilder: (context, index) {
@@ -527,8 +555,15 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   }
 
   /// 构建网格视图
-  Widget _buildGridView(List<dynamic> items, int layout) {
+  Widget _buildGridView(List<dynamic> items, int layout, int bookSort) {
     final crossAxisCount = layout == 0 ? 3 : layout + 2;
+    // 手动排序模式下启用拖拽（对应原项目 ItemTouchHelper）
+    final canReorder = bookSort == 3;
+
+    if (canReorder) {
+      return _buildReorderableGridView(items, crossAxisCount);
+    }
+
     return GridView.builder(
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
@@ -549,9 +584,92 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     );
   }
 
+  /// 构建可拖拽排序的网格视图（对应原项目 ItemTouchHelper + GridLayoutManager）
+  Widget _buildReorderableGridView(List<dynamic> items, int crossAxisCount) {
+    return GridView.builder(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        childAspectRatio: 0.65,
+        crossAxisSpacing: 4,
+        mainAxisSpacing: 4,
+      ),
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final item = items[index];
+        if (item is BookGroup) {
+          return _buildGroupGridItem(item);
+        } else if (item is BookItem) {
+          // 手动排序模式下长按拖拽（对应原项目 isLongPressDragEnabled）
+          return LongPressDraggable<int>(
+            data: index,
+            feedback: Material(
+              elevation: 6,
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                width: MediaQuery.of(context).size.width / crossAxisCount - 8,
+                child: _buildBookGridItem(item),
+              ),
+            ),
+            childWhenDragging: Opacity(
+              opacity: 0.3,
+              child: _buildBookGridItem(item),
+            ),
+            child: DragTarget<int>(
+              onWillAcceptWithDetails: (details) {
+                return details.data != index;
+              },
+              onAcceptWithDetails: (details) {
+                _onReorder(items, details.data, index);
+              },
+              builder: (context, candidateData, rejectedData) {
+                return _buildBookGridItem(item);
+              },
+            ),
+          );
+        }
+        return const SizedBox.shrink();
+      },
+    );
+  }
+
+  /// 拖拽排序回调（对应原项目 ItemTouchCallback.onMove + onClearView）
+  void _onReorder(List<dynamic> items, int oldIndex, int newIndex) {
+    // onReorderItem 已经处理了索引调整，直接使用
+
+    // 只允许书籍项之间拖拽（对应原项目 ItemTouchHelper 仅对 Book 类型启用拖拽）
+    final item = items[oldIndex];
+    if (item is! BookItem) return;
+
+    setState(() {
+      final movedItem = items.removeAt(oldIndex);
+      items.insert(newIndex, movedItem);
+    });
+
+    // 提取书籍项并更新 order（对应原项目 onClearView 中更新数据库）
+    final bookItems = items.whereType<BookItem>().toList();
+    _updateBookOrder(bookItems);
+  }
+
+  /// 更新书籍排序顺序到数据库（对应原项目 onClearView 中更新 order 字段）
+  Future<void> _updateBookOrder(List<BookItem> bookItems) async {
+    final bookshelfVm = ref.read(bookshelfProvider.notifier);
+    final reorderedBooks = <Book>[];
+
+    for (var i = 0; i < bookItems.length; i++) {
+      final book = await appDb.bookDao.getBook(bookItems[i].bookUrl);
+      if (book != null) {
+        book.order = i;
+        reorderedBooks.add(book);
+      }
+    }
+
+    await bookshelfVm.updateBookOrder(reorderedBooks);
+  }
+
   /// 构建分组列表项（对应原项目 BookGroup ViewHolder）
-  Widget _buildGroupListItem(BookGroup group) {
+  Widget _buildGroupListItem(BookGroup group, {Key? key}) {
     return GestureDetector(
+      key: key,
       onTap: () => _onGroupClick(group),
       onLongPress: () => _onGroupLongClick(group),
       child: Padding(

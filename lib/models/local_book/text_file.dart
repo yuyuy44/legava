@@ -7,6 +7,9 @@ import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data'; // Uint8List
 import 'package:charset/charset.dart'; // 字符编码支持（GBK等）
+import 'package:legado_flutter/data/app_database.dart'; // appDb
+import 'package:legado_flutter/data/entities/txt_toc_rule.dart'; // TxtTocRule
+import 'package:legado_flutter/helpers/default_data.dart'; // DefaultData
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import 'base_local_book_parse.dart';
@@ -76,8 +79,8 @@ class TextFile implements BaseLocalBookParse {
     return null;
   }
 
-  /// 内部方法：获取章节列表
-  List<BookChapter> _getChapterList() {
+  /// 内部方法：获取章节列表（对应原项目 TextFile.getChapterList）
+  Future<List<BookChapter>> _getChapterList() async {
     try {
       final file = File(_book.bookUrl);
       if (!file.existsSync()) {
@@ -102,18 +105,16 @@ class TextFile implements BaseLocalBookParse {
         content = utf8.decode(bytes, allowMalformed: true);
       }
 
-      // 分析目录
-      final tocRule = _book.tocUrl.isNotEmpty
-          ? _book.tocUrl
-          : _getTocRule(content);
-      if (tocRule.isNotEmpty) {
-        _book.tocUrl = tocRule;
+      // 分析目录（对应原项目 Line 89-92）
+      if (_book.tocUrl.isEmpty) {
+        final tocPattern = await _getTocRule(content);
+        _book.tocUrl = tocPattern;
       }
 
       // 解析章节
-      final chapters = _analyzeChapters(content, tocRule);
+      final chapters = _analyzeChapters(content, _book.tocUrl);
 
-      // 设置章节索引和书籍URL
+      // 设置章节索引和书籍URL（对应原项目 Line 97-101）
       for (int i = 0; i < chapters.length; i++) {
         chapters[i].index = i;
         chapters[i].bookUrl = _book.bookUrl;
@@ -170,11 +171,11 @@ class TextFile implements BaseLocalBookParse {
       final safeEnd = end.clamp(safeStart, content.length);
       final chapterContent = content.substring(safeStart, safeEnd);
 
-      // 去除章节标题和填充空白（与原项目一致）
+      // 去除章节标题和填充空白（对应原项目 .replace(padRegex, "　　")）
       return chapterContent
           .split(chapter.title)
           .last
-          .replaceAll(RegExp(r'^[\n\s]+'), '  ');
+          .replaceAll(RegExp(r'^[\n\s]+'), '\u3000\u3000');
     } catch (e) {
       print('获取章节内容失败: $e');
       return null;
@@ -279,26 +280,58 @@ class TextFile implements BaseLocalBookParse {
     }
   }
 
-  /// 获取目录规则（正则表达式）
-  String _getTocRule(String content) {
-    // 常见的TXT目录正则
-    final patterns = [
-      r'^\s*第[零一二三四五六七八九十百千万0-9]+[章回节卷集部篇]\s+.+$',
-      r'^\s*\d+[\.\、]\s*.+$',
-      r'^\s*【[^】]+】\s*.+$',
-    ];
+  /// 获取合适的目录规则（对应原项目 TextFile.getTocRule Line 436-462）
+  ///
+  /// 从数据库获取所有启用的 TxtTocRule，遍历所有规则找最佳匹配
+  /// （匹配章节数最多的规则）
+  Future<String> _getTocRule(String content) async {
+    final rules = await _getTocRules();
+    // 反转列表（对应原项目 .reversed()）
+    final reversedRules = rules.reversed.toList();
+    var maxNum = 1;
+    String? tocPattern;
 
-    for (final pattern in patterns) {
-      final regex = RegExp(pattern, multiLine: true);
-      if (regex.hasMatch(content)) {
-        return pattern;
+    for (final tocRule in reversedRules) {
+      try {
+        final regex = RegExp(tocRule.rule, multiLine: true);
+        final matches = regex.allMatches(content);
+        var start = 0;
+        var num = 0;
+        for (final match in matches) {
+          if (start == 0 || match.start - start > 1000) {
+            num++;
+            start = match.end;
+          }
+        }
+        if (num >= maxNum) {
+          maxNum = num;
+          tocPattern = tocRule.rule;
+        }
+      } catch (e) {
+        print('TXT目录规则正则语法错误:${tocRule.name}\n$e');
+        continue;
       }
     }
 
-    return '';
+    return tocPattern ?? '';
   }
 
-  /// 解析章节
+  /// 获取启用的目录规则（对应原项目 TextFile.getTocRules Line 467-477）
+  Future<List<TxtTocRule>> _getTocRules() async {
+    var rules = await appDb.txtTocRuleDao.enabled;
+    final count = await appDb.txtTocRuleDao.count;
+    if (count == 0) {
+      // 数据库为空，加载默认规则（对应原项目 DefaultData.txtTocRules）
+      final defaultRules = await DefaultData.txtTocRules;
+      for (final item in defaultRules) {
+        await appDb.txtTocRuleDao.insertTxtTocRule(rule: item);
+      }
+      rules = defaultRules.where((it) => it.enable).toList();
+    }
+    return rules;
+  }
+
+  /// 解析章节（对应原项目 TextFile.analyze Line 146-330）
   List<BookChapter> _analyzeChapters(String content, String tocRule) {
     final chapters = <BookChapter>[];
 
@@ -326,12 +359,97 @@ class TextFile implements BaseLocalBookParse {
 
         final chapter = BookChapter(title: title, start: start, end: end);
 
+        // 长章节拆分（对应原项目 Line 196-213）
+        if (_book.getSplitLongChapter() &&
+            chapters.isNotEmpty &&
+            (start - (chapters.last.end ?? 0)) > maxLengthWithToc) {
+          // 上一章节太长，进行拆分
+          final lastChapter = chapters.last;
+          final lastTitle = lastChapter.title;
+          final lastStart = lastChapter.start ?? 0;
+          final lastEnd = start;
+          // 拆分上一章节
+          final splitChapters = _splitLongChapter(
+            content,
+            lastStart,
+            lastEnd,
+            lastTitle,
+          );
+          if (splitChapters.isNotEmpty) {
+            // 移除原来的长章节
+            chapters.removeLast();
+            chapters.addAll(splitChapters);
+          }
+        }
+
         chapters.add(chapter);
+      }
+
+      // 处理最后一个章节的长章节拆分（对应原项目 Line 309-325）
+      if (chapters.isNotEmpty && _book.getSplitLongChapter()) {
+        final lastChapter = chapters.last;
+        final lastStart = lastChapter.start ?? 0;
+        final lastEnd = lastChapter.end ?? 0;
+        if (lastEnd - lastStart > maxLengthWithToc) {
+          final lastTitle = lastChapter.title;
+          final splitChapters = _splitLongChapter(
+            content,
+            lastStart,
+            lastEnd,
+            lastTitle,
+          );
+          if (splitChapters.isNotEmpty) {
+            chapters.removeLast();
+            chapters.addAll(splitChapters);
+          }
+        }
       }
     } catch (e) {
       print('解析章节失败: $e');
       // 解析失败，按固定长度分割
       return _splitByLength(content);
+    }
+
+    return chapters;
+  }
+
+  /// 拆分超长章节（对应原项目 TextFile.analyze 中的长章节拆分逻辑 Line 196-213）
+  ///
+  /// 当章节字符数超过阈值（maxLengthWithToc = 102400）时自动拆分，
+  /// 拆分后的子章节命名为"章节名(1)"、"章节名(2)"等
+  List<BookChapter> _splitLongChapter(
+    String content,
+    int start,
+    int end,
+    String title,
+  ) {
+    final chapters = <BookChapter>[];
+    var curOffset = start;
+    var partIndex = 1;
+
+    while (curOffset < end) {
+      var chapterEnd = curOffset + maxLengthWithToc;
+      if (chapterEnd >= end) {
+        chapterEnd = end;
+      } else {
+        // 寻找换行符作为终止点（对应原项目寻找 blank 字符）
+        for (int i = chapterEnd; i < end && i < chapterEnd + 1024; i++) {
+          if (content[i] == '\n') {
+            chapterEnd = i + 1;
+            break;
+          }
+        }
+      }
+
+      final partTitle = '$title($partIndex)';
+      final chapter = BookChapter(
+        title: partTitle,
+        start: curOffset,
+        end: chapterEnd,
+      );
+      chapters.add(chapter);
+      curOffset = chapterEnd;
+      partIndex++;
     }
 
     return chapters;

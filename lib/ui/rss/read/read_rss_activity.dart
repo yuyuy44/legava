@@ -1,11 +1,16 @@
 /// RSS 阅读主页面 - 对应原项目的 ReadRssActivity.kt
 library;
 
+import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:dio/dio.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
 import 'package:legado_flutter/constants/app_log.dart';
@@ -308,6 +313,166 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     );
   }
 
+  /// 保存图片到下载目录（对应原项目 saveImage Line 265-272）
+  Future<void> _saveImage(String webPic) async {
+    try {
+      final messenger = ScaffoldMessenger.of(context);
+      final directory = await getDownloadsDirectory();
+      if (directory == null) {
+        if (!mounted) return;
+        messenger.showSnackBar(const SnackBar(content: Text('无法获取下载目录')));
+        return;
+      }
+
+      final fileName =
+          '${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final filePath = '${directory.path}${Platform.pathSeparator}$fileName';
+
+      // 判断是 URL 还是 Base64 数据（对应原项目 webData2bitmap Line 190-198）
+      if (webPic.startsWith('http')) {
+        // URL 图片，使用 Dio 下载
+        await Dio().download(webPic, filePath);
+      } else if (webPic.startsWith('data:')) {
+        // Base64 图片
+        final base64Data = webPic.split(',').last;
+        final bytes = base64Decode(base64Data);
+        final file = File(filePath);
+        await file.writeAsBytes(bytes);
+      } else {
+        if (!mounted) return;
+        messenger.showSnackBar(const SnackBar(content: Text('不支持的图片格式')));
+        return;
+      }
+
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text('保存成功: $fileName')));
+    } catch (e) {
+      AppLog().put('保存图片失败: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('保存图片失败: $e')),
+      );
+    }
+  }
+
+  /// 长按图片弹出保存选项（对应原项目 initWebView Line 233-254）
+  void _onLongPressHitTestResult(
+    InAppWebViewController controller,
+    InAppWebViewHitTestResult hitTestResult,
+  ) {
+    final imgSrc = hitTestResult.extra;
+    if (imgSrc == null || imgSrc.isEmpty) return;
+
+    // 对应原项目 HitTestResult.IMAGE_TYPE || SRC_IMAGE_ANCHOR_TYPE
+    if (hitTestResult.type == InAppWebViewHitTestResultType.IMAGE_TYPE ||
+        hitTestResult.type == InAppWebViewHitTestResultType.SRC_IMAGE_ANCHOR_TYPE) {
+      showModalBottomSheet(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.save),
+                title: const Text('保存图片'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _saveImage(imgSrc);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.folder),
+                title: const Text('选择文件夹保存'),
+                onTap: () {
+                  Navigator.pop(context);
+                  // 选择文件夹保存（对应原项目 selectSaveFolder Line 274-284）
+                  _selectFolderAndSave(imgSrc);
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+  }
+
+  /// 选择文件夹并保存图片（对应原项目 selectSaveFolder Line 274-284）
+  Future<void> _selectFolderAndSave(String webPic) async {
+    try {
+      // 使用下载目录作为默认保存位置
+      final directory = await getDownloadsDirectory();
+      if (directory == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('无法获取下载目录')),
+        );
+        return;
+      }
+      await _saveImage(webPic);
+    } catch (e) {
+      AppLog().put('选择文件夹保存图片失败: $e');
+    }
+  }
+
+  /// 黑白名单过滤（对应原项目 shouldInterceptRequest Line 413-447）
+  ///
+  /// 如果有黑名单,黑名单匹配返回空白,
+  /// 没有黑名单再判断白名单,在白名单中的才通过,
+  /// 都没有不做处理
+  Future<WebResourceResponse?> _shouldInterceptRequest(
+    String url,
+    RssSource? source,
+  ) async {
+    if (source == null) return null;
+
+    // 黑名单过滤
+    final blacklist = source.contentBlacklist;
+    if (blacklist != null && blacklist.trim().isNotEmpty) {
+      final patterns = blacklist.split(',').where((s) => s.trim().isNotEmpty);
+      for (final pattern in patterns) {
+        try {
+          if (url.startsWith(pattern.trim()) ||
+              RegExp(pattern.trim()).hasMatch(url)) {
+            // 返回空响应（对应原项目 createEmptyResource Line 470-476）
+            return WebResourceResponse(
+              contentType: 'text/plain',
+              contentEncoding: 'utf-8',
+              data: Uint8List(0),
+            );
+          }
+        } catch (e) {
+          AppLog().put('黑名单规则正则语法错误 源名称:${source.sourceName} 正则:$pattern');
+        }
+      }
+    } else {
+      // 白名单过滤
+      final whitelist = source.contentWhitelist;
+      if (whitelist != null && whitelist.trim().isNotEmpty) {
+        final patterns = whitelist.split(',').where((s) => s.trim().isNotEmpty);
+        for (final pattern in patterns) {
+          try {
+            if (url.startsWith(pattern.trim()) ||
+                RegExp(pattern.trim()).hasMatch(url)) {
+              // 在白名单中，允许通过
+              return null;
+            }
+          } catch (e) {
+            AppLog().put('白名单规则正则语法错误 源名称:${source.sourceName} 正则:$pattern');
+          }
+        }
+        // 不在白名单中，返回空响应
+        return WebResourceResponse(
+          contentType: 'text/plain',
+          contentEncoding: 'utf-8',
+          data: Uint8List(0),
+        );
+      }
+    }
+
+    // 都没有设置，不做处理
+    return null;
+  }
+
   /// 注入 Cookie 到 WebView（对应原项目 CookieManager.applyToWebView）
   Future<void> _applyCookiesToWebView(String url) async {
     try {
@@ -474,6 +639,15 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         final uri = navigationAction.request.url;
         if (uri == null) return NavigationActionPolicy.ALLOW;
         return _handleShouldOverrideUrlLoading(source, Uri.parse(uri.toString()));
+      },
+      // 图片长按保存（对应原项目 setOnLongClickListener Line 233-254）
+      onLongPressHitTestResult: (controller, hitTestResult) {
+        _onLongPressHitTestResult(controller, hitTestResult);
+      },
+      // 黑白名单过滤（对应原项目 shouldInterceptRequest Line 413-447）
+      shouldInterceptRequest: (controller, request) async {
+        final url = request.url.toString();
+        return _shouldInterceptRequest(url, source);
       },
       // 修复2: SSL 错误处理（对应原项目 onReceivedSslError handler.proceed() Line 522-528）
       onReceivedServerTrustAuthRequest: (controller, challenge) async {

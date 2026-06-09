@@ -270,6 +270,21 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     }
   }
 
+  /// 更新书籍排序顺序（对应原项目 ItemTouchCallback.swap + onClearView）
+  ///
+  /// 拖拽完成后更新所有受影响书籍的 order 字段
+  Future<void> updateBookOrder(List<Book> reorderedBooks) async {
+    try {
+      // 更新每本书的 order 字段
+      for (var i = 0; i < reorderedBooks.length; i++) {
+        reorderedBooks[i].order = i;
+      }
+      await appDb.bookDao.updateBook(booksList: reorderedBooks);
+    } catch (e) {
+      state = state.copyWith(error: '更新排序失败: $e');
+    }
+  }
+
   /// 清除状态
   void clear() {
     state = const BookshelfState();
