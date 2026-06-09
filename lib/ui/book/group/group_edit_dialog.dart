@@ -195,6 +195,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
                       onPressed: () {
                         Navigator.pop(context); // 关闭确认对话框
                         widget.onDelete!(); // 调用删除回调
+                        Navigator.pop(context); // 关闭编辑对话框
                       },
                       style: TextButton.styleFrom(foregroundColor: Colors.red),
                       child: const Text('删除'),

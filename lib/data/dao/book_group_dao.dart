@@ -304,7 +304,21 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   // ==================== 数据映射方法 ====================
 
   /// 将 Drift 行数据映射到 BookGroup 实体
+  /// 支持 Drift 类型安全查询（select）和 customSelect 两种方式
   bg.BookGroup _mapToBookGroup(dynamic row) {
+    // customSelect 返回 QueryRow，需要用 row.read<T>('column_name') 方式访问
+    if (row is QueryRow) {
+      return bg.BookGroup(
+        groupId: row.read<int>('group_id'),
+        groupName: row.read<String>('group_name'),
+        cover: row.read<String?>('cover'),
+        order: row.read<int>('order'),
+        enableRefresh: row.read<int>('enable_refresh') == 1,
+        show: row.read<int>('show') == 1,
+        bookSort: row.read<int>('book_sort'),
+      );
+    }
+    // Drift 类型安全查询返回 BookGroupsData，使用属性访问
     return bg.BookGroup(
       groupId: row.groupId as int,
       groupName: row.groupName as String,
