@@ -77,6 +77,7 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
   /// 对应原项目 BookGroupDao.kt Line 26-56: `val show: LiveData<List<BookGroup>>`
   /// 注意：Drift 将驼峰命名转换为下划线命名，所以 groupId -> group_id
   /// 注意：group 是 SQLite 保留关键字，需要用反引号包裹
+  /// BookType 常量：text=8, updateError=16, audio=32, local=256
   Stream<List<bg.BookGroup>> flowShow() {
     // 由于查询非常复杂，使用 customSelect 实现
     return customSelect(
@@ -98,26 +99,26 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
         OR group_id = -1
         OR (group_id = -2 AND EXISTS (
           SELECT 1 FROM books
-          WHERE books.type & 1 > 0  -- BookType.local = 1
+          WHERE books.type & 256 > 0  -- BookType.local = 256
         ))
         OR (group_id = -3 AND EXISTS (
           SELECT 1 FROM books
-          WHERE books.type & 2 > 0  -- BookType.audio = 2
+          WHERE books.type & 32 > 0  -- BookType.audio = 32
         ))
         OR (group_id = -11 AND EXISTS (
           SELECT 1 FROM books
-          WHERE books.type & 2048 > 0  -- BookType.updateError = 2048
+          WHERE books.type & 16 > 0  -- BookType.updateError = 16
         ))
         OR (group_id = -4 AND EXISTS (
           SELECT 1 FROM books
-          WHERE books.type & 2 = 0  -- 不是音频
-          AND books.type & 1 = 0    -- 不是本地
+          WHERE books.type & 32 = 0  -- 不是音频
+          AND books.type & 256 = 0   -- 不是本地
           AND const.sumGroupId & books.`group` = 0
         ))
         OR (group_id = -5 AND EXISTS (
           SELECT 1 FROM books
-          WHERE books.type & 2 = 0  -- 不是音频
-          AND books.type & 1 > 0    -- 是本地
+          WHERE books.type & 32 = 0  -- 不是音频
+          AND books.type & 256 > 0   -- 是本地
           AND const.sumGroupId & books.`group` = 0
         ))
       )

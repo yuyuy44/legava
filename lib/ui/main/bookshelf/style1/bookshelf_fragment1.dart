@@ -17,6 +17,7 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_group.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/constants/book_type.dart';
 import 'package:legado_flutter/ui/main/bookshelf/base_bookshelf_fragment.dart';
 import 'package:legado_flutter/ui/main/main_view_model.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
@@ -561,14 +562,34 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     if (groupId == BookGroup.idAll) {
       // 全部分组，显示所有书籍
       filtered = allBooks;
+    } else if (groupId == BookGroup.idLocal) {
+      // 本地分组
+      filtered = allBooks.where((book) => book.isLocal).toList();
+    } else if (groupId == BookGroup.idAudio) {
+      // 音频分组
+      filtered = allBooks.where((book) => book.isType(BookType.audio)).toList();
+    } else if (groupId == BookGroup.idError) {
+      // 更新失败分组
+      filtered = allBooks.where((book) => book.isType(BookType.updateError)).toList();
+    } else if (groupId == BookGroup.idNetNone) {
+      // 网络未分组
+      final sumGroupId = _getSumGroupId();
+      filtered = allBooks.where((book) =>
+        !book.isType(BookType.audio) &&
+        !book.isLocal &&
+        (sumGroupId & book.group) == 0
+      ).toList();
+    } else if (groupId == BookGroup.idLocalNone) {
+      // 本地未分组
+      final sumGroupId = _getSumGroupId();
+      filtered = allBooks.where((book) =>
+        !book.isType(BookType.audio) &&
+        book.isLocal &&
+        (sumGroupId & book.group) == 0
+      ).toList();
     } else {
-      // 按分组过滤
-      filtered = allBooks.where((book) {
-        if (groupId == BookGroup.idLocal) {
-          return book.isLocal;
-        }
-        return (book.group & groupId) > 0;
-      }).toList();
+      // 用户分组（groupId >= 0，使用位运算）
+      filtered = allBooks.where((book) => (book.group & groupId) > 0).toList();
     }
 
     // 搜索关键字过滤（对应原项目 SearchView.onQueryTextChange）
@@ -595,6 +616,18 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
       lastCheckCount: book.lastCheckCount,
       group: book.group,
     )).toList();
+  }
+
+  /// 获取所有用户分组的 groupId 之和（对应原项目 BookGroupDao.idsSum）
+  /// 用于判断书籍是否属于任何用户分组
+  int _getSumGroupId() {
+    int sum = 0;
+    for (final group in _bookGroups) {
+      if (group.groupId > 0) {
+        sum |= group.groupId;
+      }
+    }
+    return sum;
   }
 
   /// 获取书架样式（对应原项目 BooksFragment.kt Line 65-72）

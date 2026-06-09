@@ -20,6 +20,7 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_group.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/constants/book_type.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/ui/main/bookshelf/base_bookshelf_fragment.dart';
 import 'package:legado_flutter/ui/main/main_view_model.dart';
@@ -134,6 +135,17 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     super.dispose();
   }
 
+  /// 获取所有用户分组的 groupId 之和（对应原项目 BookGroupDao.idsSum）
+  int _getSumGroupId() {
+    int sum = 0;
+    for (final group in _bookGroups) {
+      if (group.groupId > 0) {
+        sum |= group.groupId;
+      }
+    }
+    return sum;
+  }
+
   /// 启动最后更新时间定时刷新（对应原项目 startLastUpdateTimeJob）
   void _startLastUpdateTimeJob() {
     _lastUpdateTimeTimer?.cancel();
@@ -195,6 +207,16 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       _currentBooks = _mapBooks(allBooks.where((book) {
         if (_currentGroupId == BookGroup.idLocal) {
           return book.isLocal;
+        } else if (_currentGroupId == BookGroup.idAudio) {
+          return book.isType(BookType.audio);
+        } else if (_currentGroupId == BookGroup.idError) {
+          return book.isType(BookType.updateError);
+        } else if (_currentGroupId == BookGroup.idNetNone) {
+          final sumGroupId = _getSumGroupId();
+          return !book.isType(BookType.audio) && !book.isLocal && (sumGroupId & book.group) == 0;
+        } else if (_currentGroupId == BookGroup.idLocalNone) {
+          final sumGroupId = _getSumGroupId();
+          return !book.isType(BookType.audio) && book.isLocal && (sumGroupId & book.group) == 0;
         }
         return (book.group & _currentGroupId) > 0;
       }));
