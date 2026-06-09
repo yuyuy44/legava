@@ -28,9 +28,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   Widget build(BuildContext context) {
     final viewModel = ref.read(configViewModelProvider.notifier);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('其他设置')),
-      body: ListView(
+    return ListView(
         children: [
           // ==================== 语言设置（对应原项目 XML Line 5-10）====================
           ListTile(
@@ -115,7 +113,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Text(
-              '其他设置',
+              '其它设置',
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -484,7 +482,6 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             },
           ),
         ],
-      ),
     );
   }
 

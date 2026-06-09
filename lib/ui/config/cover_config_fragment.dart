@@ -24,9 +24,7 @@ class CoverConfigFragment extends ConsumerStatefulWidget {
 class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('封面设置')),
-      body: ListView(
+    return ListView(
         children: [
           // ==================== 基本设置（对应原项目 XML Line 5-26）====================
 
@@ -167,7 +165,6 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
                 : null,
           ),
         ],
-      ),
     );
   }
 

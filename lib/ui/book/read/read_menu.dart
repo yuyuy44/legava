@@ -48,6 +48,8 @@ class ReadMenu extends StatefulWidget {
   final bool isAutoPaging;
   final VoidCallback? onReadAloudLongPress;
   final bool hasVipChapter;
+  /// 书源是否有loginUrl（对应原项目 !ReadBook.bookSource?.loginUrl.isNullOrEmpty()）
+  final bool hasLoginUrl;
   final VoidCallback? onChapterPay;
   final VoidCallback? onChapterNameTap;
   /// 换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_change_source
@@ -160,6 +162,7 @@ class ReadMenu extends StatefulWidget {
     this.isAutoPaging = false,
     this.onReadAloudLongPress,
     this.hasVipChapter = false,
+    this.hasLoginUrl = false,
     this.onChapterPay,
     this.onChapterNameTap,
     this.onChangeSource,
@@ -212,6 +215,9 @@ class _ReadMenuState extends State<ReadMenu>
 
   // 章节跳转确认状态（对应原项目 ReadMenu.kt Line 65）
   bool _confirmSkipToChapter = false;
+
+  // 拖动进度：拖动时跟踪手指位置，松手后重置为null
+  double? _draggingProgress;
 
   // 顶部栏动画控制器（入场200ms，出场200ms，对应原项目 anim_readbook_top_in.xml）
   late AnimationController _topAnimController;
@@ -439,9 +445,55 @@ class _ReadMenuState extends State<ReadMenu>
         onDismiss: () => entry.remove(),
         sourceName: widget.sourceName,
         hasVipChapter: widget.hasVipChapter,
+        hasLoginUrl: widget.hasLoginUrl,
       ),
     );
     overlay.insert(entry);
+  }
+
+  /// 显示换源子菜单（对应原项目 book_read_change_source.xml）
+  /// 长按换源按钮触发，包含：换源、换章节源
+  void _showChangeSourceSubMenu(BuildContext context) {
+    showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        MediaQuery.of(context).size.width,
+        MediaQuery.of(context).padding.top + 48,
+        0,
+        0,
+      ),
+      items: [
+        const PopupMenuItem(value: 'change_source', child: Text('换源')),
+        const PopupMenuItem(value: 'chapter_change_source', child: Text('换章节源')),
+      ],
+    ).then((value) {
+      if (value != null) {
+        _handleOptionMenuSelected(value);
+      }
+    });
+  }
+
+  /// 显示刷新子菜单（对应原项目 book_read_refresh.xml）
+  /// 长按刷新按钮触发，包含：刷新当前、刷新后面、刷新全部
+  void _showRefreshSubMenu(BuildContext context) {
+    showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        MediaQuery.of(context).size.width,
+        MediaQuery.of(context).padding.top + 48,
+        0,
+        0,
+      ),
+      items: [
+        const PopupMenuItem(value: 'refresh_current', child: Text('刷新当前')),
+        const PopupMenuItem(value: 'refresh_after', child: Text('刷新后面')),
+        const PopupMenuItem(value: 'refresh_all', child: Text('刷新全部')),
+      ],
+    ).then((value) {
+      if (value != null) {
+        _handleOptionMenuSelected(value);
+      }
+    });
   }
 
   /// 获取进度条显示文本
@@ -627,6 +679,30 @@ class _ReadMenuState extends State<ReadMenu>
                         ),
                       ),
                     ),
+                  ),
+                // 换源按钮 - 对应原项目 menu_change_source (showAsAction="always")
+                // 长按子菜单对应原项目 book_read_change_source.xml：换源、换章节源
+                if (!widget.isLocalBook)
+                  IconButton(
+                    icon: Icon(
+                      Icons.swap_horiz,
+                      color: isEInkMode ? Colors.black : _textColor,
+                    ),
+                    onPressed: widget.onChangeSource,
+                    onLongPress: () => _showChangeSourceSubMenu(context),
+                    tooltip: '换源',
+                  ),
+                // 刷新按钮 - 对应原项目 menu_refresh (showAsAction="always")
+                // 长按子菜单对应原项目 book_read_refresh.xml：刷新当前、刷新后面、刷新全部
+                if (!widget.isLocalBook)
+                  IconButton(
+                    icon: Icon(
+                      Icons.refresh,
+                      color: isEInkMode ? Colors.black : _textColor,
+                    ),
+                    onPressed: widget.onRefreshCurrent,
+                    onLongPress: () => _showRefreshSubMenu(context),
+                    tooltip: '刷新',
                   ),
                 // 更多选项菜单 - 对应原项目 onCompatOptionsMenu/book_read.xml
                 PopupMenuButton<String>(
@@ -940,10 +1016,12 @@ class _ReadMenuState extends State<ReadMenu>
                       ),
                       child: Slider(
                         // 对应原项目 SeekBar 的 max 和 progress
-                        value: _seekBarMax > 0
-                            ? _seekBarProgress.clamp(0, _seekBarMax)
-                                .toDouble()
-                            : 0.0,
+                        value: _draggingProgress ??
+                            (_seekBarMax > 0
+                                ? _seekBarProgress
+                                    .clamp(0, _seekBarMax)
+                                    .toDouble()
+                                : 0.0),
                         min: 0,
                         max: _seekBarMax > 0
                             ? _seekBarMax.toDouble()
@@ -951,11 +1029,18 @@ class _ReadMenuState extends State<ReadMenu>
                         divisions: _seekBarMax > 0 ? _seekBarMax : null,
                         // 对应原项目：拖动过程中不实时跳转（onProgressChanged未覆写）
                         onChanged: (value) {
-                          // 仅更新视觉位置，不执行跳转
-                          setState(() {});
+                          // 更新视觉位置，使滑块跟随手指
+                          setState(() {
+                            _draggingProgress = value;
+                          });
                         },
                         // 对应原项目 onStopTrackingTouch：松手后才执行跳转
-                        onChangeEnd: _onSeekBarChangeEnd,
+                        onChangeEnd: (value) {
+                          setState(() {
+                            _draggingProgress = null;
+                          });
+                          _onSeekBarChangeEnd(value);
+                        },
                       ),
                     ),
                   ),
@@ -1045,8 +1130,8 @@ class _ReadMenuState extends State<ReadMenu>
   }
 
   /// 构建功能按钮栏（对应原项目 Line 275-464）
-  /// 5个按钮等间距分布：目录/换源/朗读/界面/设置
-  /// 对应原项目底部4按钮 + 换源按钮（原项目换源在OptionsMenu中，Flutter增加到底部菜单方便操作）
+  /// 4个按钮等间距分布：目录/朗读/界面/设置
+  /// 对应原项目底部4按钮（换源在顶部工具栏作为直接图标按钮）
   Widget _buildFunctionButtons(BuildContext context, bool isEInkMode) {
     final textColor = isEInkMode ? Colors.black : _textColor;
     return Row(
@@ -1059,17 +1144,6 @@ class _ReadMenuState extends State<ReadMenu>
           label: '目录',
           onPressed: widget.onCatalog,
           textColor: textColor,
-        ),
-        const Expanded(flex: 1, child: SizedBox()),
-        // 换源按钮 - 对应原项目 menu_change_source
-        _buildMenuButton(
-          icon: Icons.swap_horiz,
-          label: '换源',
-          onPressed: widget.isLocalBook ? null : widget.onChangeSource,
-          onLongPress: widget.isLocalBook ? null : widget.onChangeChapterSource,
-          textColor: widget.isLocalBook
-              ? textColor.withValues(alpha: 0.4)
-              : textColor,
         ),
         const Expanded(flex: 1, child: SizedBox()),
         // 朗读按钮
@@ -1148,12 +1222,10 @@ class _ReadMenuState extends State<ReadMenu>
     final items = <PopupMenuEntry<String>>[];
 
     // 在线书籍菜单组 - 对应原项目 menu_group_on_line
+    // 换源和刷新已移至顶部工具栏直接图标按钮（showAsAction="always"），此处不再重复
     if (!widget.isLocalBook) {
       items.addAll([
-        const PopupMenuItem(value: 'change_source', child: Text('换源')),
-        const PopupMenuItem(value: 'refresh_current', child: Text('刷新')),
         const PopupMenuItem(value: 'download', child: Text('下载')),
-        const PopupMenuItem(value: 'chapter_change_source', child: Text('章节换源')),
         const PopupMenuDivider(),
       ]);
     }
@@ -1270,14 +1342,13 @@ class _ReadMenuState extends State<ReadMenu>
     ]);
 
     // 在线书籍特有菜单
+    // 刷新后续、刷新全部已移至顶部刷新按钮长按子菜单，此处不再重复
     if (!widget.isLocalBook) {
       items.addAll([
         const PopupMenuDivider(),
         const PopupMenuItem(value: 'open_in_browser', child: Text('浏览器打开')),
         const PopupMenuItem(value: 'chinese_convert', child: Text('繁简转换')),
         const PopupMenuItem(value: 'copy_url', child: Text('复制URL')),
-        const PopupMenuItem(value: 'refresh_after', child: Text('刷新后续')),
-        const PopupMenuItem(value: 'refresh_all', child: Text('刷新全部')),
       ]);
     }
 
@@ -1384,6 +1455,8 @@ class _SourcePopupMenu extends StatelessWidget {
   final VoidCallback onDismiss;
   final String? sourceName;
   final bool hasVipChapter;
+  /// 书源是否有loginUrl（对应原项目 !ReadBook.bookSource?.loginUrl.isNullOrEmpty()）
+  final bool hasLoginUrl;
 
   const _SourcePopupMenu({
     required this.onLogin,
@@ -1393,6 +1466,7 @@ class _SourcePopupMenu extends StatelessWidget {
     required this.onDismiss,
     this.sourceName,
     this.hasVipChapter = false,
+    this.hasLoginUrl = false,
   });
 
   @override
@@ -1422,14 +1496,16 @@ class _SourcePopupMenu extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // 登录
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.login,
-                    label: '登录',
-                    onTap: onLogin,
-                  ),
-                  const Divider(height: 1),
+                  // 登录 - 仅当书源有loginUrl时显示（对应原项目 menu_login isVisible = !loginUrl.isNullOrEmpty()）
+                  if (hasLoginUrl) ...[
+                    _buildMenuItem(
+                      context: context,
+                      icon: Icons.login,
+                      label: '登录',
+                      onTap: onLogin,
+                    ),
+                    const Divider(height: 1),
+                  ],
                   // 编辑书源
                   _buildMenuItem(
                     context: context,
@@ -1445,9 +1521,10 @@ class _SourcePopupMenu extends StatelessWidget {
                     label: '禁用书源',
                     onTap: onDisableSource,
                   ),
-                  if (hasVipChapter) ...[
+                  // 章节付费 - 仅当有loginUrl且当前章节为VIP且未付费时显示
+                  // 对应原项目 menu_chapter_pay isVisible = !loginUrl.isNullOrEmpty() && isVip && !isPay
+                  if (hasLoginUrl && hasVipChapter) ...[
                     const Divider(height: 1),
-                    // 章节付费
                     _buildMenuItem(
                       context: context,
                       icon: Icons.payment,

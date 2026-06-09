@@ -21,13 +21,13 @@ class FileManageActivity extends ConsumerStatefulWidget {
 class _FileManageActivityState extends ConsumerState<FileManageActivity> {
   final List<Directory> _subDocs = [];
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
   final List<FileSystemEntity> _currentFiles = [];
   String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
-    _searchController.addListener(_onSearchChanged);
 
     // 初始化加载文件
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -41,22 +41,21 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
-  void _onSearchChanged() {
-    setState(() {
-      _searchQuery = _searchController.text.toLowerCase();
-    });
-  }
-
-  /// 获取过滤后的文件列表
+  /// 获取过滤后的文件列表（对应原项目 updateFiles 方法）
+  /// 搜索时保留 ".." 父目录项（对应原项目 it.name == dirParent || it.name.contains(searchView.query)）
   List<FileSystemEntity> get _filteredFiles {
     if (_searchQuery.isEmpty) {
       return _currentFiles;
     }
 
     return _currentFiles.where((file) {
+      final isLastDir = _subDocs.isNotEmpty && _subDocs.last.path == file.path;
+      // 对应原项目: it.name == dirParent || it.name.contains(searchView.query)
+      if (isLastDir) return true;
       final name = _getFileName(file).toLowerCase();
       return name.contains(_searchQuery);
     }).toList();
@@ -66,7 +65,7 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     return entity.path.split(Platform.pathSeparator).last;
   }
 
-  /// 返回上一级目录
+  /// 返回上一级目录（对应原项目 gotoLastDir）
   void _gotoLastDir() {
     if (_subDocs.isNotEmpty) {
       _subDocs.removeLast();
@@ -75,53 +74,112 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
     }
   }
 
+  /// 是否在子目录中（对应原项目 viewModel.lastDir != viewModel.rootDoc）
+  bool get _isInSubDir => _subDocs.isNotEmpty;
+
   @override
   Widget build(BuildContext context) {
     final viewModel = ref.watch(fileManageViewModelProvider);
+    final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('file_manage'.getString(context)),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            if (_subDocs.isNotEmpty) {
-              _gotoLastDir();
-            } else {
-              Navigator.pop(context);
-            }
-          },
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
+    // 对应原项目 view_search.xml: 圆角半透明背景搜索栏
+    final searchBgColor = theme.brightness == Brightness.dark
+        ? Colors.white.withValues(alpha: 0.1)
+        : Colors.black.withValues(alpha: 0.05);
+
+    // 对应原项目 onBackPressedDispatcher.addCallback: 子目录中按返回键返回上级
+    return PopScope(
+      canPop: !_isInSubDir,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _gotoLastDir();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          // 对应原项目 TitleBar: 嵌入 SearchView（search_view）在标题区域
+          title: SizedBox(
+            height: 30,
+            // 对应原项目 bg_searchview: 圆角35dp半透明背景
+            child: TextField(
+              controller: _searchController,
+              focusNode: _searchFocusNode,
+              decoration: InputDecoration(
+                // 对应原项目 queryHint = "屏幕查找 • 文件管理"
+                hintText: '${'screen'.getString(context)} • ${'file_manage'.getString(context)}',
+                hintStyle: const TextStyle(fontSize: 14),
+                // 对应原项目 searchHintIcon = ic_search_hint
+                prefixIcon: const Icon(Icons.search, size: 16),
+                prefixIconConstraints:
+                    const BoxConstraints(minWidth: 28, minHeight: 0),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? GestureDetector(
+                        onTap: () {
+                          _searchController.clear();
+                          setState(() {
+                            _searchQuery = '';
+                          });
+                        },
+                        child: const Icon(Icons.clear, size: 16),
+                      )
+                    : null,
+                suffixIconConstraints:
+                    const BoxConstraints(minWidth: 28, minHeight: 0),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                filled: true,
+                fillColor: searchBgColor,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(35),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(35),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(35),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+              style: const TextStyle(fontSize: 14),
+              // 对应原项目 onQueryTextChange: 实时过滤
+              onChanged: (value) {
+                setState(() {
+                  _searchQuery = value.toLowerCase();
+                });
+              },
+            ),
+          ),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
             onPressed: () {
-              showSearch(
-                context: context,
-                delegate: _FileSearchDelegate(_currentFiles),
-              );
+              if (_isInSubDir) {
+                _gotoLastDir();
+              } else {
+                Navigator.pop(context);
+              }
             },
           ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // 路径导航栏
-          _buildPathBar(),
+        ),
+        body: Column(
+          children: [
+            // 路径导航栏
+            _buildPathBar(),
 
-          // 文件列表
-          Expanded(
-            child: viewModel.isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : ListView.builder(
-                    itemCount: _filteredFiles.length,
-                    itemBuilder: (context, index) {
-                      final file = _filteredFiles[index];
-                      return _buildFileItem(file);
-                    },
-                  ),
-          ),
-        ],
+            // 文件列表
+            Expanded(
+              child: viewModel.isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : ListView.builder(
+                      itemCount: _filteredFiles.length,
+                      itemBuilder: (context, index) {
+                        final file = _filteredFiles[index];
+                        return _buildFileItem(file);
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -293,71 +351,5 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
         context,
       ).showSnackBar(SnackBar(content: Text('打开文件失败: $e')));
     }
-  }
-}
-
-/// 文件搜索代理
-class _FileSearchDelegate extends SearchDelegate<FileSystemEntity?> {
-  final List<FileSystemEntity> files;
-
-  _FileSearchDelegate(this.files);
-
-  @override
-  List<Widget> buildActions(BuildContext context) {
-    return [
-      IconButton(
-        icon: const Icon(Icons.clear),
-        onPressed: () {
-          query = '';
-        },
-      ),
-    ];
-  }
-
-  @override
-  Widget buildLeading(BuildContext context) {
-    return IconButton(
-      icon: const Icon(Icons.arrow_back),
-      onPressed: () {
-        close(context, null);
-      },
-    );
-  }
-
-  @override
-  Widget buildResults(BuildContext context) {
-    return _buildSearchList();
-  }
-
-  @override
-  Widget buildSuggestions(BuildContext context) {
-    return _buildSearchList();
-  }
-
-  Widget _buildSearchList() {
-    final results = files.where((file) {
-      final name = file.path.split(Platform.pathSeparator).last.toLowerCase();
-      return name.contains(query.toLowerCase());
-    }).toList();
-
-    return ListView.builder(
-      itemCount: results.length,
-      itemBuilder: (context, index) {
-        final file = results[index];
-        final fileName = file.path.split(Platform.pathSeparator).last;
-
-        return ListTile(
-          leading: Icon(
-            file is Directory
-                ? FilePickerIcon.getFolder()
-                : FilePickerIcon.getFile(),
-          ),
-          title: Text(fileName),
-          onTap: () {
-            close(context, file);
-          },
-        );
-      },
-    );
   }
 }

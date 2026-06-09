@@ -353,6 +353,87 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // 分组样式选择（对应原项目 Line 184）
+                    Text(
+                      'group_style'.getString(context), // "分组样式"
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    // 分组样式下拉选择（对应原项目 Line 184: spGroupStyle）
+                    DropdownButtonFormField<int>(
+                      initialValue: bookGroupStyle,
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
+                      items: AppArrays.groupStyle.asMap().entries.map((entry) {
+                        return DropdownMenuItem<int>(
+                          value: entry.key,
+                          child: Text(entry.value),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() {
+                            bookGroupStyle = value;
+                          });
+                        }
+                      },
+                    ),
+                    const Divider(),
+                    // 显示未读章节数（对应原项目 Line 185）
+                    SwitchListTile(
+                      title: Text('show_unread'.getString(context)), // "显示未读标记"
+                      value: showUnread,
+                      onChanged: (value) {
+                        setState(() {
+                          showUnread = value;
+                        });
+                      },
+                    ),
+                    // 显示最后更新时间（对应原项目 Line 186）
+                    SwitchListTile(
+                      title: Text(
+                        'show_last_update_time'.getString(context),
+                      ), // "显示最后更新时间"
+                      value: showLastUpdateTime,
+                      onChanged: (value) {
+                        setState(() {
+                          showLastUpdateTime = value;
+                        });
+                      },
+                    ),
+                    // 显示等待更新数（对应原项目 Line 187）
+                    SwitchListTile(
+                      title: Text(
+                        'show_wait_up_count'.getString(context),
+                      ), // "显示等待更新数"
+                      value: showWaitUpCount,
+                      onChanged: (value) {
+                        setState(() {
+                          showWaitUpCount = value;
+                        });
+                      },
+                    ),
+                    // 显示书架快速滚动条（对应原项目 Line 188）
+                    SwitchListTile(
+                      title: Text(
+                        'show_bookshelf_fast_scroller'.getString(context),
+                      ), // "显示快速滚动条"
+                      value: showBookshelfFastScroller,
+                      onChanged: (value) {
+                        setState(() {
+                          showBookshelfFastScroller = value;
+                        });
+                      },
+                    ),
+                    const Divider(),
                     // 左右并排：布局选项 + 排序选项（对应原项目 DialogBookshelfConfigBinding）
                     IntrinsicHeight(
                       child: Row(
@@ -494,87 +575,6 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                           ),
                         ],
                       ),
-                    ),
-                    const Divider(),
-                    // 分组样式选择（对应原项目 Line 184）
-                    Text(
-                      'group_style'.getString(context), // "分组样式"
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    // 分组样式下拉选择（对应原项目 Line 184: spGroupStyle）
-                    DropdownButtonFormField<int>(
-                      initialValue: bookGroupStyle,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                      ),
-                      items: AppArrays.groupStyle.asMap().entries.map((entry) {
-                        return DropdownMenuItem<int>(
-                          value: entry.key,
-                          child: Text(entry.value),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() {
-                            bookGroupStyle = value;
-                          });
-                        }
-                      },
-                    ),
-                    const Divider(),
-                    // 显示未读章节数（对应原项目 Line 185）
-                    SwitchListTile(
-                      title: Text('show_unread'.getString(context)), // "显示未读标记"
-                      value: showUnread,
-                      onChanged: (value) {
-                        setState(() {
-                          showUnread = value;
-                        });
-                      },
-                    ),
-                    // 显示最后更新时间（对应原项目 Line 186）
-                    SwitchListTile(
-                      title: Text(
-                        'show_last_update_time'.getString(context),
-                      ), // "显示最后更新时间"
-                      value: showLastUpdateTime,
-                      onChanged: (value) {
-                        setState(() {
-                          showLastUpdateTime = value;
-                        });
-                      },
-                    ),
-                    // 显示等待更新数（对应原项目 Line 187）
-                    SwitchListTile(
-                      title: Text(
-                        'show_wait_up_count'.getString(context),
-                      ), // "显示等待更新数"
-                      value: showWaitUpCount,
-                      onChanged: (value) {
-                        setState(() {
-                          showWaitUpCount = value;
-                        });
-                      },
-                    ),
-                    // 显示书架快速滚动条（对应原项目 Line 188）
-                    SwitchListTile(
-                      title: Text(
-                        'show_bookshelf_fast_scroller'.getString(context),
-                      ), // "显示快速滚动条"
-                      value: showBookshelfFastScroller,
-                      onChanged: (value) {
-                        setState(() {
-                          showBookshelfFastScroller = value;
-                        });
-                      },
                     ),
                   ],
                 ),

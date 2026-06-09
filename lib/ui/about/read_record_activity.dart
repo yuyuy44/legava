@@ -3,9 +3,8 @@
 /// 功能：
 /// - 显示所有书籍的阅读记录（阅读时长、最后阅读时间）
 /// - 支持排序（按名称、阅读时长、阅读时间）
-/// - 支持搜索
+/// - 支持搜索（AppBar 内嵌 SearchView，实时过滤）
 /// - 支持启用/禁用阅读记录功能
-/// - 支持清除全部记录（对应原项目菜单项）
 /// - 支持单条删除记录（对应原项目滑动删除）
 library;
 
@@ -28,11 +27,20 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
   bool _isLoading = true;
   int _sortMode = 0; // 0: 按名称, 1: 按阅读时长, 2: 按阅读时间
   String _searchKeyword = '';
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
 
   @override
   void initState() {
     super.initState();
     _loadRecords();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
   }
 
   /// 加载阅读记录
@@ -82,86 +90,114 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // 对应原项目 view_search.xml: 圆角半透明背景搜索栏
+    final searchBgColor = theme.brightness == Brightness.dark
+        ? Colors.white.withValues(alpha: 0.1)
+        : Colors.black.withValues(alpha: 0.05);
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('阅读记录'),
-        actions: [
-          // 搜索按钮
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () => _showSearchDialog(),
-          ),
-          // 更多菜单
-          PopupMenuButton<int>(
-            onSelected: (value) => _handleMenuAction(value),
-            itemBuilder: (context) => [
-              PopupMenuItem<int>(
-                value: 0,
-                child: Row(
-                  children: [
-                    Checkbox(
-                      value: AppConfig.instance.enableReadRecord,
-                      onChanged: (value) {
-                        setState(() {
-                          AppConfig.instance.enableReadRecord = value ?? false;
-                        });
+        // 对应原项目 TitleBar: 标题 + 搜索栏嵌入（SearchView 始终可见）
+        title: SizedBox(
+          height: 30,
+          // 对应原项目 bg_searchview: 圆角35dp半透明背景
+          child: TextField(
+            controller: _searchController,
+            focusNode: _searchFocusNode,
+            decoration: InputDecoration(
+              // 对应原项目 queryHint = "搜索"
+              hintText: '搜索',
+              hintStyle: const TextStyle(fontSize: 14),
+              // 对应原项目 searchHintIcon = ic_search_hint
+              prefixIcon: const Icon(Icons.search, size: 16),
+              prefixIconConstraints:
+                  const BoxConstraints(minWidth: 28, minHeight: 0),
+              suffixIcon: _searchController.text.isNotEmpty
+                  ? GestureDetector(
+                      onTap: () {
+                        _searchController.clear();
+                        setState(() => _searchKeyword = '');
                       },
-                    ),
-                    const Text('启用阅读记录'),
-                  ],
-                ),
+                      child: const Icon(Icons.clear, size: 16),
+                    )
+                  : null,
+              suffixIconConstraints:
+                  const BoxConstraints(minWidth: 28, minHeight: 0),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 0),
+              filled: true,
+              fillColor: searchBgColor,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(35),
+                borderSide: BorderSide.none,
               ),
-              const PopupMenuDivider(),
-              PopupMenuItem<int>(
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(35),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(35),
+                borderSide: BorderSide.none,
+              ),
+            ),
+            style: const TextStyle(fontSize: 14),
+            textInputAction: TextInputAction.search,
+            // 对应原项目 onQueryTextChange: 实时过滤
+            onChanged: (value) {
+              setState(() => _searchKeyword = value);
+            },
+            // 对应原项目 onQueryTextSubmit: 清除焦点
+            onSubmitted: (value) {
+              _searchFocusNode.unfocus();
+            },
+          ),
+        ),
+        actions: [
+          // 排序按钮（对应原项目 menu_sort: ic_baseline_sort_24, showAsAction="always"）
+          PopupMenuButton<int>(
+            icon: const Icon(Icons.sort),
+            tooltip: '排序',
+            onSelected: (value) {
+              setState(() {
+                _sortMode = value;
+                _records = _sortRecords(_records);
+              });
+            },
+            itemBuilder: (context) => [
+              // 对应原项目 menu_group_sort: checkableBehavior="single"
+              CheckedPopupMenuItem<int>(
+                value: 0,
+                checked: _sortMode == 0,
+                child: const Text('按名称排序'),
+              ),
+              CheckedPopupMenuItem<int>(
                 value: 1,
-                child: Row(
-                  children: [
-                    _sortMode == 0
-                        ? const Icon(Icons.check, size: 20)
-                        : const SizedBox(width: 20),
-                    const SizedBox(width: 8),
-                    const Text('按名称排序'),
-                  ],
-                ),
+                checked: _sortMode == 1,
+                child: const Text('按阅读时长排序'),
               ),
-              PopupMenuItem<int>(
+              CheckedPopupMenuItem<int>(
                 value: 2,
-                child: Row(
-                  children: [
-                    _sortMode == 1
-                        ? const Icon(Icons.check, size: 20)
-                        : const SizedBox(width: 20),
-                    const SizedBox(width: 8),
-                    const Text('按阅读时长排序'),
-                  ],
-                ),
+                checked: _sortMode == 2,
+                child: const Text('按阅读时间排序'),
               ),
-              PopupMenuItem<int>(
-                value: 3,
-                child: Row(
-                  children: [
-                    _sortMode == 2
-                        ? const Icon(Icons.check, size: 20)
-                        : const SizedBox(width: 20),
-                    const SizedBox(width: 8),
-                    const Text('按阅读时间排序'),
-                  ],
-                ),
-              ),
-              const PopupMenuDivider(),
-              // 清除全部记录（对应原项目菜单项）
-              PopupMenuItem<int>(
-                value: 4,
-                child: Row(
-                  children: [
-                    const Icon(Icons.delete_sweep, size: 20, color: Colors.red),
-                    const SizedBox(width: 8),
-                    const Text(
-                      '清除全部记录',
-                      style: TextStyle(color: Colors.red),
-                    ),
-                  ],
-                ),
+            ],
+          ),
+          // 启用阅读记录（对应原项目 menu_enable_record: checkable, showAsAction="never"）
+          PopupMenuButton<int>(
+            onSelected: (value) {
+              if (value == 0) {
+                setState(() {
+                  AppConfig.instance.enableReadRecord =
+                      !AppConfig.instance.enableReadRecord;
+                });
+              }
+            },
+            itemBuilder: (context) => [
+              CheckedPopupMenuItem<int>(
+                value: 0,
+                checked: AppConfig.instance.enableReadRecord,
+                child: const Text('启用阅读记录'),
               ),
             ],
           ),
@@ -277,63 +313,6 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     }
   }
 
-  /// 处理菜单操作
-  void _handleMenuAction(int value) {
-    if (value >= 1 && value <= 3) {
-      setState(() {
-        _sortMode = value - 1;
-        _records = _sortRecords(_records);
-      });
-    } else if (value == 4) {
-      // 清除全部记录
-      _clearAllRecords();
-    }
-  }
-
-  /// 清除全部记录（对应原项目菜单项）
-  Future<void> _clearAllRecords() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('清除全部记录'),
-        content: const Text('确定要清除所有阅读记录吗？此操作不可撤销。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text(
-              '清除',
-              style: TextStyle(color: Colors.red),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      try {
-        await appDb.readRecordDao.clear();
-        if (mounted) {
-          setState(() {
-            _records.clear();
-          });
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('已清除所有阅读记录')));
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('清除失败: $e')));
-        }
-      }
-    }
-  }
-
   /// 确认删除单条记录（Dismissible 滑动删除确认）
   Future<bool> _confirmDeleteRecord(ReadRecordShow record) async {
     final confirmed = await showDialog<bool>(
@@ -383,38 +362,6 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     if (confirmed) {
       await _deleteRecord(record);
     }
-  }
-
-  /// 显示搜索对话框
-  void _showSearchDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('搜索'),
-        content: TextField(
-          decoration: const InputDecoration(
-            hintText: '输入书名',
-            prefixIcon: Icon(Icons.search),
-          ),
-          onChanged: (value) {
-            setState(() => _searchKeyword = value);
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              setState(() => _searchKeyword = '');
-              Navigator.pop(context);
-            },
-            child: const Text('清除'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('关闭'),
-          ),
-        ],
-      ),
-    );
   }
 
   /// 格式化时长（秒 -> 可读格式，支持天）

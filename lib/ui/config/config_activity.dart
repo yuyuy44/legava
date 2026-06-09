@@ -3,8 +3,14 @@ library;
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/constants/event_bus.dart' as event_bus_constants;
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart'
+    as theme_config_helper;
+import 'package:legado_flutter/ui/about/app_log_dialog.dart';
+import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:legado_flutter/utils/event_bus_extensions.dart';
 import 'config_tag.dart';
 import 'other_config_fragment.dart';
@@ -50,7 +56,10 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_getTitle(widget.configTag))),
+      appBar: AppBar(
+        title: Text(_getTitle(widget.configTag)),
+        actions: _getAppBarActions(widget.configTag),
+      ),
       body: _buildConfigContent(widget.configTag),
     );
   }
@@ -59,11 +68,11 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
   String _getTitle(String configTag) {
     switch (configTag) {
       case ConfigTag.otherConfig:
-        return '其他设置';
+        return '其它设置';
       case ConfigTag.themeConfig:
         return '主题设置';
       case ConfigTag.backupConfig:
-        return '备份设置';
+        return '备份与恢复';
       case ConfigTag.coverConfig:
         return '封面设置';
       case ConfigTag.welcomeConfig:
@@ -88,6 +97,72 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
         return const WelcomeConfigFragment();
       default:
         return const Center(child: Text('未知的配置类型'));
+    }
+  }
+
+  /// 根据配置标签获取 AppBar actions
+  List<Widget> _getAppBarActions(String configTag) {
+    switch (configTag) {
+      case ConfigTag.themeConfig:
+        // 切换日间/夜间模式（对应原项目 ThemeConfigFragment Line 129-133）
+        return [
+          IconButton(
+            icon: Icon(
+              AppConfig.instance.isNightTheme
+                  ? Icons.light_mode
+                  : Icons.dark_mode,
+            ),
+            onPressed: () {
+              setState(() {
+                AppConfig.instance.isNightTheme =
+                    !AppConfig.instance.isNightTheme;
+              });
+              // 应用主题变更（对应原项目 Line 130-132）
+              theme_config_helper.ThemeConfig.applyDayNight(context);
+            },
+          ),
+        ];
+      case ConfigTag.backupConfig:
+        return [
+          // 帮助（对应原项目 BackupConfigFragment Line 162）
+          IconButton(
+            icon: const Icon(Icons.help_outline),
+            onPressed: () => _showWebDavHelp(),
+          ),
+          // 日志（对应原项目 BackupConfigFragment Line 166）
+          IconButton(
+            icon: const Icon(Icons.bug_report),
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (context) => const AppLogDialog(),
+              );
+            },
+          ),
+        ];
+      default:
+        return [];
+    }
+  }
+
+  /// 显示 WebDav 帮助文档（对应原项目 BackupConfigFragment Line 162）
+  Future<void> _showWebDavHelp() async {
+    try {
+      final mdText = await rootBundle.loadString(
+        'assets/web/help/md/webDavHelp.md',
+      );
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (context) =>
+            TextDialog(title: '帮助', content: mdText, mode: TextDialogMode.md),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('加载帮助文档失败: $e')));
+      }
     }
   }
 }

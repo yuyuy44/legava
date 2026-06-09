@@ -23,9 +23,7 @@ class WelcomeConfigFragment extends ConsumerStatefulWidget {
 class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('启动页设置')),
-      body: ListView(
+    return ListView(
         children: [
           // ==================== 通用设置（对应原项目 XML Line 5-12）====================
 
@@ -67,15 +65,11 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
             title: const Text('显示文字'),
             subtitle: const Text('在启动页显示应用名称'),
             value: AppConfig.instance.welcomeShowText,
-            onChanged:
-                AppConfig.instance.welcomeImage != null &&
-                    AppConfig.instance.welcomeImage!.isNotEmpty
-                ? (value) {
-                    setState(() {
-                      AppConfig.instance.welcomeShowText = value;
-                    });
-                  }
-                : null,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.welcomeShowText = value;
+              });
+            },
           ),
 
           // 显示图标（对应原项目 XML Line 38-45）
@@ -83,15 +77,11 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
             title: const Text('显示图标'),
             subtitle: const Text('在启动页显示应用图标'),
             value: AppConfig.instance.welcomeShowIcon,
-            onChanged:
-                AppConfig.instance.welcomeImage != null &&
-                    AppConfig.instance.welcomeImage!.isNotEmpty
-                ? (value) {
-                    setState(() {
-                      AppConfig.instance.welcomeShowIcon = value;
-                    });
-                  }
-                : null,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.welcomeShowIcon = value;
+              });
+            },
           ),
 
           const Divider(),
@@ -120,15 +110,11 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
             title: const Text('显示文字'),
             subtitle: const Text('在启动页显示应用名称'),
             value: AppConfig.instance.welcomeShowTextDark,
-            onChanged:
-                AppConfig.instance.welcomeImageDark != null &&
-                    AppConfig.instance.welcomeImageDark!.isNotEmpty
-                ? (value) {
-                    setState(() {
-                      AppConfig.instance.welcomeShowTextDark = value;
-                    });
-                  }
-                : null,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.welcomeShowTextDark = value;
+              });
+            },
           ),
 
           // 显示图标（对应原项目 XML Line 73-80）
@@ -136,18 +122,13 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
             title: const Text('显示图标'),
             subtitle: const Text('在启动页显示应用图标'),
             value: AppConfig.instance.welcomeShowIconDark,
-            onChanged:
-                AppConfig.instance.welcomeImageDark != null &&
-                    AppConfig.instance.welcomeImageDark!.isNotEmpty
-                ? (value) {
-                    setState(() {
-                      AppConfig.instance.welcomeShowIconDark = value;
-                    });
-                  }
-                : null,
+            onChanged: (value) {
+              setState(() {
+                AppConfig.instance.welcomeShowIconDark = value;
+              });
+            },
           ),
         ],
-      ),
     );
   }
 

@@ -14,6 +14,7 @@ import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
 import 'package:legado_flutter/ui/rss/source/edit/rss_source_edit_activity.dart';
 import 'package:legado_flutter/ui/rss/source/manage/group_manage_dialog.dart';
 import 'package:legado_flutter/ui/rss/source/manage/rss_source_adapter.dart';
+import 'package:legado_flutter/ui/rss/source/manage/rss_source_sort.dart';
 import 'package:legado_flutter/ui/rss/source/manage/rss_source_view_model.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:path_provider/path_provider.dart';
@@ -36,16 +37,24 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   StreamSubscription<List<RssSource>>? _sourcesSubscription;
   String _currentSearchKey = '';
   bool _isSearching = false; // 搜索框是否展开
+  // 排序状态（对应原项目 sort / sortAscending）
+  RssSourceSort _sortType = RssSourceSort.defaultSort;
+  bool _sortAscending = true;
+  // 分组列表（对应原项目 groups / groupMenu）
+  List<String> _groups = [];
+  StreamSubscription<List<String>>? _groupsSubscription;
 
   @override
   void initState() {
     super.initState();
     _listenSourcesStream();
+    _listenGroupsStream();
   }
 
   @override
   void dispose() {
     _sourcesSubscription?.cancel();
+    _groupsSubscription?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -76,7 +85,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     _sourcesSubscription = stream.listen((sources) {
       if (mounted) {
         setState(() {
-          _sources = sources;
+          _sources = _sortSources(sources, _sortType, _sortAscending);
         });
       }
     });
@@ -100,30 +109,91 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       appBar: AppBar(
         title: const Text('RSS 源管理'),
         actions: [
-          // 添加按钮（对应原项目 Line 120）
-          IconButton(
-            icon: const Icon(Icons.add),
-            tooltip: '添加',
-            onPressed: () {
-              _navigateToEdit(null);
-            },
-          ),
-          // 更多菜单
+          // 排序按钮（对应原项目 ic_sort showAsAction="always"）
           PopupMenuButton<String>(
+            icon: const Icon(Icons.sort),
+            tooltip: '排序',
+            onSelected: _handleSortAction,
             itemBuilder: (context) => [
+              // 降序开关（对应原项目 menu_sort_desc checkable）
+              CheckedPopupMenuItem<String>(
+                value: 'sort_desc',
+                checked: !_sortAscending,
+                child: const Text('降序'),
+              ),
+              const PopupMenuDivider(),
+              // 排序方式（对应原项目 menu_group_sort checkableBehavior="single"）
+              ...RssSourceSort.values.map((sortType) {
+                String label;
+                switch (sortType) {
+                  case RssSourceSort.defaultSort:
+                    label = '手动排序';
+                  case RssSourceSort.name:
+                    label = '名称排序';
+                  case RssSourceSort.url:
+                    label = 'URL排序';
+                  case RssSourceSort.enable:
+                    label = '启用状态排序';
+                }
+                return CheckedPopupMenuItem<String>(
+                  value: 'sort_${sortType.name}',
+                  checked: _sortType == sortType,
+                  child: Text(label),
+                );
+              }),
+            ],
+          ),
+          // 分组按钮（对应原项目 ic_groups showAsAction="always"）
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.group),
+            tooltip: '分组',
+            onSelected: _handleGroupAction,
+            itemBuilder: (context) => [
+              // 分组管理（对应原项目 menu_group_manage）
+              const PopupMenuItem(
+                value: 'group_manage',
+                child: Text('分组管理'),
+              ),
+              const PopupMenuDivider(),
+              // 固定分组过滤（对应原项目菜单中的分组子菜单）
+              const PopupMenuItem(
+                value: 'filter_enabled',
+                child: Text('已启用'),
+              ),
+              const PopupMenuItem(
+                value: 'filter_disabled',
+                child: Text('已禁用'),
+              ),
+              const PopupMenuItem(
+                value: 'filter_need_login',
+                child: Text('需要登录'),
+              ),
+              const PopupMenuItem(
+                value: 'filter_no_group',
+                child: Text('无分组'),
+              ),
+              // 动态分组列表（对应原项目 source_group）
+              if (_groups.isNotEmpty) const PopupMenuDivider(),
+              ..._groups.map(
+                (group) => PopupMenuItem(
+                  value: 'filter_group:$group',
+                  child: Text(group),
+                ),
+              ),
+            ],
+          ),
+          // 更多操作菜单（对应原项目 rss_source.xml showAsAction="never"）
+          PopupMenuButton<String>(
+            onSelected: _onMenuSelected,
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'add', child: Text('添加')),
               const PopupMenuItem(value: 'import_local', child: Text('本地导入')),
               const PopupMenuItem(value: 'import_online', child: Text('在线导入')),
               const PopupMenuItem(value: 'import_qr', child: Text('二维码导入')),
-              const PopupMenuItem(value: 'export', child: Text('导出')),
-              const PopupMenuItem(value: 'group_manage', child: Text('分组管理')),
               const PopupMenuItem(value: 'import_default', child: Text('导入默认')),
-              const PopupMenuItem(value: 'enabled_group', child: Text('已启用')),
-              const PopupMenuItem(value: 'disabled_group', child: Text('已禁用')),
-              const PopupMenuItem(value: 'group_login', child: Text('需要登录')),
-              const PopupMenuItem(value: 'group_null', child: Text('无分组')),
+              const PopupMenuItem(value: 'export', child: Text('导出')),
               const PopupMenuItem(value: 'help', child: Text('帮助')),
             ],
-            onSelected: _onMenuSelected,
           ),
         ],
       ),
@@ -341,9 +411,141 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     );
   }
 
+  /// 监听分组列表数据变化（对应原项目 initGroupFlow）
+  void _listenGroupsStream() {
+    _groupsSubscription?.cancel();
+    _groupsSubscription = appDb.rssSourceDao.flowGroups().listen((groups) {
+      if (mounted) {
+        setState(() {
+          _groups = groups;
+        });
+      }
+    });
+  }
+
+  /// 处理排序菜单操作（对应原项目 action_sort 子菜单）
+  void _handleSortAction(String action) {
+    if (action == 'sort_desc') {
+      // 切换降序（对应原项目 menu_sort_desc）
+      setState(() {
+        _sortAscending = !_sortAscending;
+      });
+      _applySort();
+    } else if (action.startsWith('sort_')) {
+      final sortName = action.substring(5);
+      final sortType = RssSourceSort.values.firstWhere(
+        (e) => e.name == sortName,
+        orElse: () => RssSourceSort.defaultSort,
+      );
+      setState(() {
+        _sortType = sortType;
+      });
+      _applySort();
+    }
+  }
+
+  /// 应用排序到当前源列表
+  void _applySort() {
+    setState(() {
+      _sources = _sortSources(_sources, _sortType, _sortAscending);
+    });
+  }
+
+  /// 对源列表进行排序（对应原项目 BookSourceActivity sort 逻辑）
+  List<RssSource> _sortSources(
+    List<RssSource> data,
+    RssSourceSort sort,
+    bool ascending,
+  ) {
+    final sorted = List<RssSource>.from(data);
+    if (sort == RssSourceSort.defaultSort) {
+      sorted.sort((a, b) => a.customOrder.compareTo(b.customOrder));
+      if (!ascending) {
+        return sorted.reversed.toList();
+      }
+      return sorted;
+    }
+    if (ascending) {
+      switch (sort) {
+        case RssSourceSort.name:
+          sorted.sort((a, b) => a.sourceName.compareTo(b.sourceName));
+        case RssSourceSort.url:
+          sorted.sort((a, b) => a.sourceUrl.compareTo(b.sourceUrl));
+        case RssSourceSort.enable:
+          sorted.sort((a, b) {
+            var sortNum = -(a.enabled ? 1 : 0).compareTo(b.enabled ? 1 : 0);
+            if (sortNum == 0) {
+              sortNum = a.sourceName.compareTo(b.sourceName);
+            }
+            return sortNum;
+          });
+        case RssSourceSort.defaultSort:
+          break;
+      }
+    } else {
+      switch (sort) {
+        case RssSourceSort.name:
+          sorted.sort((a, b) => b.sourceName.compareTo(a.sourceName));
+        case RssSourceSort.url:
+          sorted.sort((a, b) => b.sourceUrl.compareTo(a.sourceUrl));
+        case RssSourceSort.enable:
+          sorted.sort((a, b) {
+            var sortNum = (a.enabled ? 1 : 0).compareTo(b.enabled ? 1 : 0);
+            if (sortNum == 0) {
+              sortNum = a.sourceName.compareTo(b.sourceName);
+            }
+            return sortNum;
+          });
+        case RssSourceSort.defaultSort:
+          break;
+      }
+    }
+    return sorted;
+  }
+
+  /// 处理分组菜单操作（对应原项目 menu_group 子菜单）
+  void _handleGroupAction(String action) {
+    switch (action) {
+      case 'group_manage':
+        // 分组管理（对应原项目 menu_group_manage）
+        showDialog(
+          context: context,
+          builder: (context) => const GroupManageDialog(),
+        );
+      case 'filter_enabled':
+        // 已启用（对应原项目 menu_enabled_group）
+        _searchController.text = 'enabled';
+        _listenSourcesStream(searchKey: 'enabled');
+      case 'filter_disabled':
+        // 已禁用（对应原项目 menu_disabled_group）
+        _searchController.text = 'disabled';
+        _listenSourcesStream(searchKey: 'disabled');
+      case 'filter_need_login':
+        // 需要登录（对应原项目 menu_group_login）
+        _searchController.text = 'need_login';
+        _listenSourcesStream(searchKey: 'need_login');
+      case 'filter_no_group':
+        // 无分组（对应原项目 menu_group_null）
+        _searchController.text = 'no_group';
+        _listenSourcesStream(searchKey: 'no_group');
+      default:
+        // 动态分组（对应原项目 source_group）
+        if (action.startsWith('filter_group:')) {
+          final group = action.substring(13);
+          _searchController.text = 'group:$group';
+          _listenSourcesStream(searchKey: 'group:$group');
+        }
+    }
+  }
+
   /// 菜单选择处理（对应原项目 Line 118-152）
   Future<void> _onMenuSelected(String value) async {
     switch (value) {
+      case 'add':
+        // 添加（对应原项目 menu_add）
+        _navigateToEdit(null);
+        break;
+
       case 'import_local':
         // 本地导入（对应原项目 Line 121-124）
         await _importLocalFile();
@@ -366,46 +568,14 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         }
         break;
 
-      case 'export':
-        // 导出（对应原项目 Line 162-169）
-        await _exportSources(_sources);
-        break;
-
-      case 'group_manage':
-        // 分组管理（对应原项目 Line 128）
-        showDialog(
-          context: context,
-          builder: (context) => const GroupManageDialog(),
-        );
-        break;
-
       case 'import_default':
         // 导入默认（对应原项目 Line 129）
         await _importDefaultSources();
         break;
 
-      case 'enabled_group':
-        // 显示已启用（对应原项目 Line 130-132）
-        _searchController.text = 'enabled';
-        _listenSourcesStream(searchKey: 'enabled');
-        break;
-
-      case 'disabled_group':
-        // 显示已禁用（对应原项目 Line 134-136）
-        _searchController.text = 'disabled';
-        _listenSourcesStream(searchKey: 'disabled');
-        break;
-
-      case 'group_login':
-        // 显示需要登录（对应原项目 Line 138-140）
-        _searchController.text = 'need_login';
-        _listenSourcesStream(searchKey: 'need_login');
-        break;
-
-      case 'group_null':
-        // 显示无分组（对应原项目 Line 142-144）
-        _searchController.text = 'no_group';
-        _listenSourcesStream(searchKey: 'no_group');
+      case 'export':
+        // 导出（对应原项目 Line 162-169）
+        await _exportSources(_sources);
         break;
 
       case 'help':

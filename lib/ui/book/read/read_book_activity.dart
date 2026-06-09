@@ -548,6 +548,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       onSourceEdit: _openSourceEdit,
       onSourceDisable: _disableSource,
       hasVipChapter: _hasVipChapter(),
+      hasLoginUrl: _readState.bookSource?.loginUrl != null &&
+          _readState.bookSource!.loginUrl!.isNotEmpty,
       onChapterPay: _chapterPay,
       // 换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_change_source
       onChangeSource: _openChangeBookSourceDialog,

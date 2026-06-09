@@ -15,6 +15,7 @@ import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
 import 'package:legado_flutter/ui/book/changecover/change_cover_dialog.dart';
+import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'book_info_view_model.dart';
 import '../changesource/change_book_source_dialog.dart';
 import '../group/group_select_dialog.dart';
@@ -286,6 +287,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                   icon: const Icon(Icons.more_vert),
                   onSelected: (value) => _handleMenuAction(value, book),
                   itemBuilder: (context) => [
+                    // 上传到远程（对应原项目 menu_upload，仅本地书籍可见）
+                    if (book.isLocal)
+                      const PopupMenuItem(value: 'upload', child: Text('上传到远程')),
                     const PopupMenuItem(value: 'refresh', child: Text('刷新')),
                     if (state.bookSource?.loginUrl != null &&
                         state.bookSource!.loginUrl!.isNotEmpty)
@@ -322,11 +326,19 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                         checked: book.getSplitLongChapter(),
                         child: const Text('分割长章节'),
                       ),
+                    // 删除确认（对应原项目 menu_delete_alert，checkable）
+                    CheckedPopupMenuItem(
+                      value: 'delete_alert',
+                      checked: LocalConfig.bookInfoDeleteAlert,
+                      child: const Text('删除确认'),
+                    ),
                     const PopupMenuItem(
                       value: 'clear_cache',
                       child: Text('清除缓存'),
                     ),
                     const PopupMenuItem(value: 'delete', child: Text('删除')),
+                    // 日志（对应原项目 menu_log）
+                    const PopupMenuItem(value: 'log', child: Text('日志')),
                   ],
                 ),
               ],
@@ -339,28 +351,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 操作按钮
-                    _buildActionButtons(book),
-
-                    const SizedBox(height: 24),
-
                     // 简介
                     _buildIntroSection(book),
 
                     const SizedBox(height: 24),
 
-                    // 最新章节
-                    _buildLatestChapterSection(book),
-
-                    const SizedBox(height: 24),
-
-                    // 阅读进度
-                    _buildReadingProgressSection(book),
-
-                    const SizedBox(height: 24),
-
-                    // 书籍信息
-                    _buildBookInfoSection(book, state.bookSource),
+                    // 书籍信息（含内联按钮：换源、查看目录、换组）
+                    _buildBookInfoSection(book, state.bookSource, state),
                   ],
                 ),
               ),
@@ -368,63 +365,58 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           ],
         ),
       ),
-      // 底部操作栏（对应原项目 flAction，包含 tvShelf、tvChangeSource、tvTocView、tvChangeGroup）
+      // 底部操作栏（对应原项目 fl_action，包含 tvShelf + tvRead）
       bottomNavigationBar: BottomAppBar(
+        padding: EdgeInsets.zero,
         child: Row(
           children: [
             // 加入/移出书架按钮（对应原项目 tvShelf）
             Expanded(
-              child: TextButton.icon(
-                onPressed: () => _toggleBookshelf(book, state.inBookshelf),
-                icon: Icon(
-                  state.inBookshelf ? Icons.remove_circle_outline : Icons.add_circle_outline,
+              child: SizedBox(
+                height: 50,
+                child: InkWell(
+                  onTap: () => _toggleBookshelf(book, state.inBookshelf),
+                  child: Center(
+                    child: Text(
+                      state.inBookshelf ? '移出书架' : '加入书架',
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
                 ),
-                label: Text(
-                  state.inBookshelf ? '移出书架' : '加入书架',
+              ),
+            ),
+            // 阅读按钮（对应原项目 tvRead，AccentBgTextView 强调色背景）
+            Expanded(
+              child: Container(
+                height: 50,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary,
+                  borderRadius: BorderRadius.zero,
                 ),
-              ),
-            ),
-            // 换源按钮（对应原项目 tvChangeSource）
-            Expanded(
-              child: TextButton.icon(
-                onPressed: () => _changeSource(book),
-                icon: const Icon(Icons.swap_horiz),
-                label: const Text('换源'),
-              ),
-            ),
-            // 目录按钮（对应原项目 tvTocView）
-            Expanded(
-              child: TextButton.icon(
-                onPressed: () => _viewToc(),
-                icon: const Icon(Icons.list),
-                label: const Text('目录'),
-              ),
-            ),
-            // 分组按钮（对应原项目 tvChangeGroup）
-            Expanded(
-              child: TextButton.icon(
-                onPressed: () => _changeGroup(book),
-                icon: const Icon(Icons.folder),
-                label: Text(_getGroupLabel(state)),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => _openReader(),
+                    child: Center(
+                      child: Text(
+                        '阅读',
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: Theme.of(context).colorScheme.onPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildActionButtons(Book book) {
-    return Row(
-      children: [
-        Expanded(
-          child: ElevatedButton.icon(
-            onPressed: () => _openReader(),
-            icon: const Icon(Icons.menu_book),
-            label: const Text('开始阅读'),
-          ),
-        ),
-      ],
     );
   }
 
@@ -451,115 +443,10 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     );
   }
 
-  Widget _buildLatestChapterSection(Book book) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          '最新章节',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.new_releases, size: 20),
-          title: Text(
-            book.latestChapterTitle ?? '未知',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: Text(
-            _formatTime(book.latestChapterTime),
-            style: TextStyle(
-              fontSize: 12,
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: 0.6),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _buildBookInfoSection(Book book, BookSource? bookSource, BookInfoState state) {
+    final accentColor = Theme.of(context).colorScheme.primary;
+    final onAccentColor = Theme.of(context).colorScheme.onPrimary;
 
-  Widget _buildReadingProgressSection(Book book) {
-    final unreadCount = book.getUnreadChapterNum();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          '阅读进度',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      book.durChapterTitle ?? '未开始阅读',
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                    if (unreadCount > 0)
-                      Chip(
-                        label: Text('$unreadCount 章未读'),
-                        backgroundColor: Theme.of(
-                          context,
-                        ).colorScheme.primaryContainer,
-                        labelStyle: TextStyle(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onPrimaryContainer,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: book.totalChapterNum > 0
-                      ? (book.durChapterIndex + 1) / book.totalChapterNum
-                      : 0,
-                  minHeight: 6,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '第 ${book.durChapterIndex + 1}/${book.totalChapterNum} 章',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.6),
-                      ),
-                    ),
-                    Text(
-                      '${((book.durChapterIndex + 1) / book.totalChapterNum * 100).toStringAsFixed(1)}%',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.6),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBookInfoSection(Book book, BookSource? bookSource) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -571,23 +458,101 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         Card(
           child: Column(
             children: [
-              // 书源名称可点击跳转编辑（对应原项目 tvOrigin.setOnClickListener）
+              // 书源名称 + 换源按钮（对应原项目 tvOrigin + tvChangeSource）
               InkWell(
                 onTap: () => _editSource(book, bookSource),
-                child: _buildInfoRow('书源', book.originName),
+                child: _buildInfoRowWithAction(
+                  label: '书源',
+                  value: book.originName,
+                  actionText: '换源',
+                  accentColor: accentColor,
+                  onAccentColor: onAccentColor,
+                  onActionTap: () => _changeSource(book),
+                ),
+              ),
+              const Divider(height: 1),
+              // 最新章节（对应原项目 tvLasted）
+              _buildInfoRow('最新章节', book.latestChapterTitle ?? '未知'),
+              const Divider(height: 1),
+              // 分组 + 换组按钮（对应原项目 tvGroup + tvChangeGroup）
+              _buildInfoRowWithAction(
+                label: '分组',
+                value: _getGroupLabel(state),
+                actionText: '换组',
+                accentColor: accentColor,
+                onAccentColor: onAccentColor,
+                onActionTap: () => _changeGroup(book),
+              ),
+              const Divider(height: 1),
+              // 目录 + 查看目录按钮（对应原项目 tvToc + tvTocView）
+              _buildInfoRowWithAction(
+                label: '目录',
+                value: '共 ${book.totalChapterNum} 章',
+                actionText: '查看目录',
+                accentColor: accentColor,
+                onAccentColor: onAccentColor,
+                onActionTap: () => _viewToc(),
               ),
               const Divider(height: 1),
               _buildInfoRow('类型', book.kind ?? '未知'),
               const Divider(height: 1),
               _buildInfoRow('字数', book.wordCount ?? '未知'),
               const Divider(height: 1),
-              _buildInfoRow('总章节', '${book.totalChapterNum} 章'),
-              const Divider(height: 1),
               _buildInfoRow('更新时间', _formatTime(book.lastCheckTime)),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  /// 构建带内联操作按钮的信息行（对应原项目 AccentBgTextView 样式）
+  Widget _buildInfoRowWithAction({
+    required String label,
+    required String value,
+    required String actionText,
+    required Color accentColor,
+    required Color onAccentColor,
+    required VoidCallback onActionTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 80,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.6),
+              ),
+            ),
+          ),
+          Expanded(child: Text(value, style: const TextStyle(fontSize: 14))),
+          const SizedBox(width: 8),
+          // 内联操作按钮（对应原项目 AccentBgTextView）
+          Material(
+            color: accentColor,
+            borderRadius: BorderRadius.circular(2),
+            child: InkWell(
+              onTap: onActionTap,
+              borderRadius: BorderRadius.circular(2),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                child: Text(
+                  actionText,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: onAccentColor,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -630,6 +595,12 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   void _handleMenuAction(String action, Book book) {
     final notifier = ref.read(bookInfoProvider.notifier);
     switch (action) {
+      case 'upload':
+        // TODO: [WebDAV] 需实现上传到远程逻辑，对应原项目 menu_upload
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('功能开发中')));
+        break;
       case 'refresh':
         notifier.refreshBook(book);
         break;
@@ -697,8 +668,20 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           context,
         ).showSnackBar(const SnackBar(content: Text('缓存已清除')));
         break;
+      case 'delete_alert':
+        // 对应原项目 menu_delete_alert Line 268
+        LocalConfig.bookInfoDeleteAlert = !LocalConfig.bookInfoDeleteAlert;
+        setState(() {});
+        break;
       case 'delete':
         _confirmDelete(book);
+        break;
+      case 'log':
+        // 对应原项目 menu_log Line 257
+        showDialog(
+          context: context,
+          builder: (context) => const AppLogDialog(),
+        );
         break;
     }
   }

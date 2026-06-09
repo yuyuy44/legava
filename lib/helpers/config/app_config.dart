@@ -1156,7 +1156,7 @@ class AppConfig {
   set brightnessVwPos(bool value) =>
       prefs.setBool(PreferKey.brightnessVwPos, value);
 
-  // ==================== 其他设置 ====================
+  // ==================== 其它设置 ====================
 
   /// 书源编辑最大行数（对应原项目 AppConfig.sourceEditMaxLine）
   int get sourceEditMaxLine =>

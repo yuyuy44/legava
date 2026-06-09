@@ -228,35 +228,63 @@ class _BookSourceManageScreenState
               });
             },
           ),
-          // 更多操作菜单（对应原项目 book_source.xml）
+          // 排序按钮（对应原项目 ic_sort showAsAction="always"）
           PopupMenuButton<String>(
+            icon: const Icon(Icons.sort),
+            tooltip: '排序',
             onSelected: (value) {
-              _handleMenuAction(context, value, ref);
+              _handleSortAction(value, ref);
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'import',
-                child: Text('导入书源（网络）'),
-              ),
-              const PopupMenuItem(
-                value: 'importLocal',
-                child: Text('导入书源（本地文件）'),
-              ),
-              const PopupMenuItem(
-                value: 'importQr',
-                child: Text('导入书源（二维码）'),
-              ),
-              const PopupMenuItem(value: 'export', child: Text('导出书源')),
-              const PopupMenuItem(value: 'sort', child: Text('排序')),
-              const PopupMenuItem(value: 'group', child: Text('分组管理')),
-              const PopupMenuItem(value: 'check', child: Text('校验书源')),
-              // 按域名分组（对应原项目 menu_group_sources_by_domain）
-              const PopupMenuItem(
-                value: 'group_by_domain',
-                child: Text('按域名分组'),
+              // 降序开关（对应原项目 menu_sort_desc checkable）
+              CheckedPopupMenuItem<String>(
+                value: 'sort_desc',
+                checked: !state.sortAscending,
+                child: const Text('降序'),
               ),
               const PopupMenuDivider(),
-              // 分组过滤（对应原项目菜单中的分组子菜单 Line 233-255）
+              // 排序方式（对应原项目 menu_group_sort checkableBehavior="single"）
+              ...BookSourceSort.values.map((sortType) {
+                String label;
+                switch (sortType) {
+                  case BookSourceSort.defaultSort:
+                    label = '手动排序';
+                  case BookSourceSort.weight:
+                    label = '权重排序';
+                  case BookSourceSort.name:
+                    label = '名称排序';
+                  case BookSourceSort.url:
+                    label = 'URL排序';
+                  case BookSourceSort.update:
+                    label = '更新时间排序';
+                  case BookSourceSort.respond:
+                    label = '响应时间排序';
+                  case BookSourceSort.enable:
+                    label = '启用状态排序';
+                }
+                return CheckedPopupMenuItem<String>(
+                  value: 'sort_${sortType.name}',
+                  checked: state.sortType == sortType,
+                  child: Text(label),
+                );
+              }),
+            ],
+          ),
+          // 分组按钮（对应原项目 ic_groups showAsAction="always"）
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.group),
+            tooltip: '分组',
+            onSelected: (value) {
+              _handleGroupAction(context, value, ref);
+            },
+            itemBuilder: (context) => [
+              // 分组管理（对应原项目 menu_group_manage）
+              const PopupMenuItem(
+                value: 'group_manage',
+                child: Text('分组管理'),
+              ),
+              const PopupMenuDivider(),
+              // 固定分组过滤（对应原项目菜单中的分组子菜单）
               const PopupMenuItem(
                 value: 'filter_enabled',
                 child: Text('已启用'),
@@ -271,7 +299,7 @@ class _BookSourceManageScreenState
               ),
               const PopupMenuItem(
                 value: 'filter_no_group',
-                child: Text('未分组'),
+                child: Text('无分组'),
               ),
               const PopupMenuItem(
                 value: 'filter_enabled_explore',
@@ -281,7 +309,7 @@ class _BookSourceManageScreenState
                 value: 'filter_disabled_explore',
                 child: Text('已禁用发现'),
               ),
-              // 动态分组子菜单（对应原项目 groupMenu Line 579-584）
+              // 动态分组列表（对应原项目 source_group）
               if (state.groups.isNotEmpty) const PopupMenuDivider(),
               ...state.groups.map(
                 (group) => PopupMenuItem(
@@ -289,6 +317,38 @@ class _BookSourceManageScreenState
                   child: Text(group),
                 ),
               ),
+            ],
+          ),
+          // 更多操作菜单（对应原项目 book_source.xml showAsAction="never"）
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              _handleMenuAction(context, value, ref);
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'add_source',
+                child: Text('添加书源'),
+              ),
+              const PopupMenuItem(
+                value: 'importLocal',
+                child: Text('本地导入'),
+              ),
+              const PopupMenuItem(
+                value: 'import',
+                child: Text('网络导入'),
+              ),
+              const PopupMenuItem(
+                value: 'importQr',
+                child: Text('二维码导入'),
+              ),
+              const PopupMenuItem(value: 'export', child: Text('导出书源')),
+              const PopupMenuItem(value: 'check', child: Text('校验书源')),
+              // 按域名分组（对应原项目 menu_group_sources_by_domain checkable）
+              const PopupMenuItem(
+                value: 'group_by_domain',
+                child: Text('按域名分组'),
+              ),
+              const PopupMenuItem(value: 'help', child: Text('帮助')),
             ],
           ),
         ],
@@ -490,48 +550,36 @@ class _BookSourceManageScreenState
     }
   }
 
-  /// 处理菜单操作
-  Future<void> _handleMenuAction(
+  /// 处理排序菜单操作（对应原项目 action_sort 子菜单）
+  void _handleSortAction(String action, WidgetRef ref) {
+    final notifier = ref.read(bookSourceManageProvider.notifier);
+
+    if (action == 'sort_desc') {
+      // 切换降序（对应原项目 menu_sort_desc）
+      notifier.toggleSortAscending();
+    } else if (action.startsWith('sort_')) {
+      final sortName = action.substring(5);
+      final sortType = BookSourceSort.values.firstWhere(
+        (e) => e.name == sortName,
+        orElse: () => BookSourceSort.defaultSort,
+      );
+      notifier.setSortType(sortType);
+    }
+  }
+
+  /// 处理分组菜单操作（对应原项目 menu_group 子菜单）
+  void _handleGroupAction(
     BuildContext context,
     String action,
     WidgetRef ref,
-  ) async {
+  ) {
     final notifier = ref.read(bookSourceManageProvider.notifier);
 
     switch (action) {
-      case 'import':
-        // 显示导入对话框（从剪贴板或 URL）
-        _showImportDialog(context);
+      case 'group_manage':
+        // 分组管理（对应原项目 menu_group_manage）
+        _showGroupManageDialog(context, ref);
         break;
-      case 'importLocal':
-        // 本地文件导入（对应原项目 importDoc Line 111-115）
-        await _importFromLocalFile(context);
-        break;
-      case 'importQr':
-        // 二维码导入（对应原项目 qrResult.launch Line 107-110）
-        await _importFromQrCode(context);
-        break;
-      case 'export':
-        // 导出所有书源到剪贴板
-        await _exportSources(context, ref);
-        break;
-      case 'sort':
-        // 显示排序对话框
-        await _showSortDialog(context, ref);
-        break;
-      case 'group':
-        // 显示分组管理对话框
-        await _showGroupManageDialog(context, ref);
-        break;
-      case 'check':
-        // 显示校验书源对话框
-        await _showCheckSourceDialog(context, ref);
-        break;
-      case 'group_by_domain':
-        // 切换按域名分组（对应原项目 menu_group_sources_by_domain Line 257-262）
-        notifier.setShowSourceHost(!ref.read(bookSourceManageProvider).showSourceHost);
-        break;
-      // 特殊关键字过滤（对应原项目分组子菜单 Line 233-255）
       case 'filter_enabled':
         _searchController.text = BookSourceSearchKey.enabled;
         notifier.setSearchKey(BookSourceSearchKey.enabled);
@@ -575,7 +623,7 @@ class _BookSourceManageScreenState
         });
         break;
       default:
-        // 动态分组过滤（对应原项目 groupId == R.id.source_group Line 266-268）
+        // 动态分组过滤（对应原项目 groupId == R.id.source_group）
         if (action.startsWith('filter_group:')) {
           final groupName = action.substring('filter_group:'.length);
           final searchKey = '${BookSourceSearchKey.groupPrefix}$groupName';
@@ -585,6 +633,55 @@ class _BookSourceManageScreenState
             _showSearchBar = true;
           });
         }
+        break;
+    }
+  }
+
+  /// 处理菜单操作（对应原项目 book_source.xml showAsAction="never"）
+  Future<void> _handleMenuAction(
+    BuildContext context,
+    String action,
+    WidgetRef ref,
+  ) async {
+    final notifier = ref.read(bookSourceManageProvider.notifier);
+
+    switch (action) {
+      case 'add_source':
+        // 添加书源（对应原项目 menu_add_book_source）
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const BookSourceEditActivity(),
+          ),
+        );
+        break;
+      case 'import':
+        // 显示导入对话框（从剪贴板或 URL）
+        _showImportDialog(context);
+        break;
+      case 'importLocal':
+        // 本地文件导入（对应原项目 importDoc Line 111-115）
+        await _importFromLocalFile(context);
+        break;
+      case 'importQr':
+        // 二维码导入（对应原项目 qrResult.launch Line 107-110）
+        await _importFromQrCode(context);
+        break;
+      case 'export':
+        // 导出所有书源到剪贴板
+        await _exportSources(context, ref);
+        break;
+      case 'check':
+        // 显示校验书源对话框
+        await _showCheckSourceDialog(context, ref);
+        break;
+      case 'group_by_domain':
+        // 切换按域名分组（对应原项目 menu_group_sources_by_domain Line 257-262）
+        notifier.setShowSourceHost(!ref.read(bookSourceManageProvider).showSourceHost);
+        break;
+      case 'help':
+        // 帮助（对应原项目 menu_help）
+        // TODO: 帮助页面需实现具体功能
         break;
     }
   }
@@ -1060,84 +1157,6 @@ class _BookSourceManageScreenState
         context,
       ).showSnackBar(SnackBar(content: Text('分享失败: $e')));
     }
-  }
-
-  /// 显示排序对话框（对应原项目 Line 185-231）
-  Future<void> _showSortDialog(BuildContext context, WidgetRef ref) async {
-    final notifier = ref.read(bookSourceManageProvider.notifier);
-    final currentState = ref.read(bookSourceManageProvider);
-
-    await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('排序方式'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 排序方向切换（对应原项目 menu_sort_desc）
-            SwitchListTile(
-              title: const Text('降序排列'),
-              value: !currentState.sortAscending,
-              onChanged: (value) {
-                Navigator.pop(context);
-                notifier.toggleSortAscending();
-              },
-            ),
-            const Divider(),
-            // 排序方式列表（对应原项目 BookSourceSort 枚举）
-            RadioGroup<BookSourceSort>(
-              groupValue: currentState.sortType,
-              onChanged: (value) {
-                if (value != null) {
-                  Navigator.pop(context);
-                  notifier.setSortType(value);
-                }
-              },
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: BookSourceSort.values.map((sortType) {
-                  String label;
-                  switch (sortType) {
-                    case BookSourceSort.defaultSort:
-                      label = '手动排序';
-                      break;
-                    case BookSourceSort.name:
-                      label = '名称';
-                      break;
-                    case BookSourceSort.url:
-                      label = 'URL';
-                      break;
-                    case BookSourceSort.weight:
-                      label = '权重（自动）';
-                      break;
-                    case BookSourceSort.update:
-                      label = '更新时间';
-                      break;
-                    case BookSourceSort.enable:
-                      label = '启用状态';
-                      break;
-                    case BookSourceSort.respond:
-                      label = '响应时间';
-                      break;
-                  }
-
-                  return ListTile(
-                    title: Text(label),
-                    leading: Radio<BookSourceSort>(value: sortType),
-                  );
-                }).toList(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-        ],
-      ),
-    );
   }
 
   /// 显示校验书源对话框（对应原项目 checkSource Line 499-528）

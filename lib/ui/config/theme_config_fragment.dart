@@ -16,6 +16,8 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
 import 'cover_config_fragment.dart';
+import 'config_activity.dart';
+import 'config_tag.dart';
 import 'theme_list_dialog.dart';
 
 /// 主题设置 Fragment
@@ -30,31 +32,26 @@ class ThemeConfigFragment extends ConsumerStatefulWidget {
 class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('主题设置'),
-        actions: [
-          // 切换日间/夜间模式（对应原项目 Line 129-133）
-          IconButton(
-            icon: Icon(
-              AppConfig.instance.isNightTheme
-                  ? Icons.light_mode
-                  : Icons.dark_mode,
-            ),
-            onPressed: () {
-              setState(() {
-                AppConfig.instance.isNightTheme =
-                    !AppConfig.instance.isNightTheme;
-              });
-              // 应用主题变更（对应原项目 Line 130-132）
-              theme_config_helper.ThemeConfig.applyDayNight(context);
-            },
-          ),
-        ],
-      ),
-      body: ListView(
+    return ListView(
         children: [
           // ==================== 通用设置（对应原项目 XML Line 5-60）====================
+
+          // 启动页样式（对应原项目 XML Line 5-18, welcomeStyle）
+          ListTile(
+            title: const Text('启动页样式'),
+            subtitle: const Text('配置启动页显示样式'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ConfigActivity(
+                    configTag: ConfigTag.welcomeConfig,
+                  ),
+                ),
+              );
+            },
+          ),
 
           // 透明状态栏（对应原项目 XML Line 20-25）
           SwitchListTile(
@@ -316,7 +313,6 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
             onTap: () => _alertSaveTheme(true),
           ),
         ],
-      ),
     );
   }
 

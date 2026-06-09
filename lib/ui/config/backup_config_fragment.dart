@@ -2,15 +2,12 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/helpers/storage/backup.dart';
 import 'package:legado_flutter/helpers/storage/restore.dart';
 import 'package:legado_flutter/helpers/storage/backup_config.dart';
 import 'package:legado_flutter/helpers/app_webdav.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/ui/about/app_log_dialog.dart';
-import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:legado_flutter/helpers/storage/import_old_data.dart';
 import 'package:file_selector/file_selector.dart';
 import 'dart:io';
@@ -25,7 +22,6 @@ class BackupConfigFragment extends ConsumerStatefulWidget {
 }
 
 class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
-  bool _autoBackup = false;
   String _backupPath = '';
   bool _isLoading = false;
 
@@ -53,7 +49,6 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
   /// 加载配置
   Future<void> _loadConfig() async {
     setState(() {
-      _autoBackup = AppConfig.instance.autoBackup;
       _backupPath = AppConfig.instance.backupPath ?? '';
 
       // WebDav 配置
@@ -307,121 +302,50 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
     }
   }
 
-  /// 显示 WebDav 配置对话框（对应原项目 XML Line 12-42）
-  Future<void> _showWebDavConfigDialog() async {
-    final urlController = TextEditingController(text: _webDavUrl);
-    final accountController = TextEditingController(text: _webDavAccount);
-    final passwordController = TextEditingController(text: _webDavPassword);
-    final dirController = TextEditingController(text: _webDavDir);
-    final deviceNameController = TextEditingController(text: _webDavDeviceName);
-
-    await showDialog(
+  /// 编辑单个 WebDav 字段（对应原项目 EditTextPreference）
+  Future<void> _editWebDavField({
+    required String title,
+    required String currentValue,
+    required String hint,
+    bool obscureText = false,
+    required ValueChanged<String> onSave,
+  }) async {
+    final controller = TextEditingController(text: currentValue);
+    final result = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('WebDav 设置'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: urlController,
-                decoration: const InputDecoration(
-                  labelText: 'WebDav URL',
-                  hintText: 'https://dav.jianguoyun.com/dav/',
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: accountController,
-                decoration: const InputDecoration(labelText: '账号'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: passwordController,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: '密码'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: dirController,
-                decoration: const InputDecoration(
-                  labelText: '子目录',
-                  hintText: 'legado',
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: deviceNameController,
-                decoration: const InputDecoration(
-                  labelText: '设备名称',
-                  hintText: '用于备份文件名',
-                ),
-              ),
-            ],
-          ),
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          obscureText: obscureText,
+          decoration: InputDecoration(hintText: hint),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('取消'),
           ),
           TextButton(
-            onPressed: () async {
-              setState(() {
-                _webDavUrl = urlController.text;
-                _webDavAccount = accountController.text;
-                _webDavPassword = passwordController.text;
-                _webDavDir = dirController.text.isEmpty
-                    ? 'legado'
-                    : dirController.text;
-                _webDavDeviceName = deviceNameController.text;
-
-                // 保存配置
-                AppConfig.instance.webDavUrl = _webDavUrl;
-                AppConfig.instance.webDavAccount = _webDavAccount;
-                AppConfig.instance.webDavPassword = _webDavPassword;
-                AppConfig.instance.webDavDir = _webDavDir;
-                AppConfig.instance.webDavDeviceName = _webDavDeviceName;
-              });
-              // 保存后重新初始化 WebDav 连接（对应原项目 BackupConfigFragment.kt Line 182-185）
-              final scaffoldMessenger = ScaffoldMessenger.of(context);
-              Navigator.pop(context);
-              try {
-                await AppWebDav().upConfig();
-              } catch (e) {
-                scaffoldMessenger.showSnackBar(
-                  SnackBar(content: Text('WebDav 配置更新失败: $e')),
-                );
-              }
-            },
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
             child: const Text('确定'),
           ),
         ],
       ),
     );
-  }
 
-  /// 显示帮助文档（对应原项目 Line 162）
-  Future<void> _showHelp() async {
-    try {
-      // 从 assets 加载 Markdown 文件（对应原项目 FragmentExtensions.kt Line 109）
-      final mdText = await rootBundle.loadString(
-        'assets/web/help/md/webDavHelp.md',
-      );
-
-      if (!mounted) return;
-
-      // 使用 TextDialog 显示（对应原项目 Line 110）
-      showDialog(
-        context: context,
-        builder: (context) =>
-            TextDialog(title: '帮助', content: mdText, mode: TextDialogMode.md),
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('加载帮助文档失败: $e')));
+    if (result != null && mounted) {
+      setState(() {
+        onSave(result);
+      });
+      // 保存后重新初始化 WebDav 连接（对应原项目 BackupConfigFragment.kt Line 182-185）
+      try {
+        await AppWebDav().upConfig();
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('WebDav 配置更新失败: $e')),
+          );
+        }
       }
     }
   }
@@ -481,39 +405,85 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('备份与恢复'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.help_outline),
-            onPressed: () {
-              // 显示帮助文档（对应原项目 Line 162）
-              _showHelp();
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.bug_report),
-            onPressed: () {
-              // 显示日志（对应原项目 Line 166）
-              showDialog(
-                context: context,
-                builder: (context) => const AppLogDialog(),
-              );
-            },
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
+    return _isLoading
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(
               children: [
                 // ==================== WebDav 设置区域（对应原项目 XML Line 5-63）====================
+                // WebDav URL（对应原项目 XML Line 12-16 EditTextPreference）
                 ListTile(
-                  title: const Text('WebDav 设置'),
-                  subtitle: const Text('配置 WebDav 服务器信息'),
-                  trailing: const Icon(Icons.cloud),
-                  onTap: _showWebDavConfigDialog,
+                  title: const Text('WebDav URL'),
+                  subtitle: Text(_webDavUrl.isEmpty ? '未设置' : _webDavUrl),
+                  onTap: () => _editWebDavField(
+                    title: 'WebDav URL',
+                    currentValue: _webDavUrl,
+                    hint: 'https://dav.jianguoyun.com/dav/',
+                    onSave: (value) {
+                      _webDavUrl = value;
+                      AppConfig.instance.webDavUrl = value;
+                    },
+                  ),
+                ),
+
+                // WebDav 账号（对应原项目 XML Line 18-22 EditTextPreference）
+                ListTile(
+                  title: const Text('WebDav 账号'),
+                  subtitle: Text(_webDavAccount.isEmpty ? '未设置' : _webDavAccount),
+                  onTap: () => _editWebDavField(
+                    title: 'WebDav 账号',
+                    currentValue: _webDavAccount,
+                    hint: '请输入账号',
+                    onSave: (value) {
+                      _webDavAccount = value;
+                      AppConfig.instance.webDavAccount = value;
+                    },
+                  ),
+                ),
+
+                // WebDav 密码（对应原项目 XML Line 24-28 EditTextPreference）
+                ListTile(
+                  title: const Text('WebDav 密码'),
+                  subtitle: Text(_webDavPassword.isEmpty ? '未设置' : '••••••'),
+                  onTap: () => _editWebDavField(
+                    title: 'WebDav 密码',
+                    currentValue: _webDavPassword,
+                    hint: '请输入密码',
+                    obscureText: true,
+                    onSave: (value) {
+                      _webDavPassword = value;
+                      AppConfig.instance.webDavPassword = value;
+                    },
+                  ),
+                ),
+
+                // WebDav 子目录（对应原项目 XML Line 30-35 EditTextPreference）
+                ListTile(
+                  title: const Text('WebDav 子目录'),
+                  subtitle: Text(_webDavDir.isEmpty ? 'legado' : _webDavDir),
+                  onTap: () => _editWebDavField(
+                    title: 'WebDav 子目录',
+                    currentValue: _webDavDir,
+                    hint: 'legado',
+                    onSave: (value) {
+                      _webDavDir = value.isEmpty ? 'legado' : value;
+                      AppConfig.instance.webDavDir = _webDavDir;
+                    },
+                  ),
+                ),
+
+                // 设备名称（对应原项目 XML Line 37-42 EditTextPreference）
+                ListTile(
+                  title: const Text('设备名称'),
+                  subtitle: Text(_webDavDeviceName.isEmpty ? '未设置' : _webDavDeviceName),
+                  onTap: () => _editWebDavField(
+                    title: '设备名称',
+                    currentValue: _webDavDeviceName,
+                    hint: '用于备份文件名',
+                    onSave: (value) {
+                      _webDavDeviceName = value;
+                      AppConfig.instance.webDavDeviceName = value;
+                    },
+                  ),
                 ),
 
                 // 同步阅读进度（对应原项目 XML Line 44-51）
@@ -547,19 +517,6 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 const Divider(),
 
                 // ==================== 备份与恢复区域（对应原项目 XML Line 65-117）====================
-                // 自动备份
-                SwitchListTile(
-                  title: const Text('自动备份'),
-                  subtitle: const Text('每次退出应用时自动备份'),
-                  value: _autoBackup,
-                  onChanged: (value) {
-                    setState(() {
-                      _autoBackup = value;
-                      AppConfig.instance.autoBackup = value;
-                    });
-                  },
-                ),
-
                 // 备份路径
                 ListTile(
                   title: const Text('备份路径'),
@@ -653,7 +610,6 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                   },
                 ),
               ],
-            ),
     );
   }
 }
