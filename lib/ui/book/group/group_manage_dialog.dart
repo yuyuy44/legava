@@ -160,12 +160,33 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
     if (!mounted) return;
     final result = await showDialog<bool>(
       context: context,
-      builder: (context) => GroupEditDialog(onSave: (_, _, _, _) {}),
+      builder: (context) => GroupEditDialog(
+        onSave: (groupName, bookSort, enableRefresh, cover) async {
+          final messenger = ScaffoldMessenger.of(context);
+          try {
+            // 获取未使用的 ID（对应原项目 GroupViewModel.addGroup）
+            final groupId = await appDb.bookGroupDao.getUnusedId();
+            // 获取最大 order
+            final maxOrder = await appDb.bookGroupDao.maxOrder;
+            final bookGroup = BookGroup(
+              groupId: groupId,
+              groupName: groupName,
+              cover: cover,
+              bookSort: bookSort,
+              enableRefresh: enableRefresh,
+              order: (maxOrder ?? 0) + 1,
+            );
+            await appDb.bookGroupDao.insertBookGroup(bookGroup: bookGroup);
+          } catch (e) {
+            if (!mounted) return;
+            messenger.showSnackBar(SnackBar(content: Text('添加分组失败: $e')));
+          }
+        },
+      ),
     );
 
     if (result == true) {
-      // 重新加载列表
-      await _loadGroups();
+      // 流式监听会自动更新 UI，无需手动重新加载
     }
   }
 
@@ -174,13 +195,29 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
     if (!mounted) return;
     final result = await showDialog<bool>(
       context: context,
-      builder: (context) =>
-          GroupEditDialog(group: group, onSave: (_, _, _, _) {}),
+      builder: (context) => GroupEditDialog(
+        group: group,
+        onSave: (groupName, bookSort, enableRefresh, cover) async {
+          final messenger = ScaffoldMessenger.of(context);
+          try {
+            // 更新分组（对应原项目 GroupViewModel.upGroup）
+            final updatedGroup = group.copyWith(
+              groupName: groupName,
+              bookSort: bookSort,
+              enableRefresh: enableRefresh,
+              cover: cover,
+            );
+            await appDb.bookGroupDao.updateBookGroup(bookGroup: updatedGroup);
+          } catch (e) {
+            if (!mounted) return;
+            messenger.showSnackBar(SnackBar(content: Text('更新分组失败: $e')));
+          }
+        },
+      ),
     );
 
     if (result == true) {
-      // 重新加载列表
-      await _loadGroups();
+      // 流式监听会自动更新 UI，无需手动重新加载
     }
   }
 

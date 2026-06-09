@@ -217,6 +217,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
             }
 
             widget.onSave(groupName, _bookSort, _enableRefresh, _cover);
+            Navigator.pop(context, true);
           },
           child: const Text('保存'),
         ),

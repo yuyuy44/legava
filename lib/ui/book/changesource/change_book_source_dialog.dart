@@ -294,11 +294,6 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                         child: Text('刷新列表'),
                       ),
                       const PopupMenuDivider(),
-                      // 关闭（对应原项目 menu_close）
-                      const PopupMenuItem(
-                        value: 'close',
-                        child: Text('关闭'),
-                      ),
                     ],
                   ),
                   IconButton(
@@ -508,9 +503,6 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
         break;
       case 'refresh_list':
         _startSearch();
-        break;
-      case 'close':
-        Navigator.pop(context);
         break;
     }
   }
