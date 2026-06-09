@@ -184,6 +184,8 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     setState(() {
       _currentGroupId = group.groupId;
     });
+    // 通知 ViewModel 更新 groupId，使排序方式跟随分组独立配置
+    ref.read(bookshelfProvider.notifier).setGroupId(group.groupId);
     _loadBooksForGroup();
   }
 

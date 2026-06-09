@@ -69,7 +69,7 @@ class ConfigViewModel extends StateNotifier<ConfigState> {
 
       // 4. 延迟3秒后重启应用（对应原项目 Line 38-39）
       await Future.delayed(const Duration(seconds: 3));
-      _restartApp();
+      restartApp();
     } catch (e) {
       print('清除 WebView 数据失败: $e');
       rethrow;
@@ -94,7 +94,7 @@ class ConfigViewModel extends StateNotifier<ConfigState> {
   /// - Android: 需要使用 platform channel 调用原生代码（当前实现：退出应用）
   /// - iOS: iOS 不允许应用自行重启（Apple 政策限制，当前实现：退出应用）
   /// - Web: 可以使用 window.location.reload()（当前实现：退出应用）
-  void _restartApp() {
+  void restartApp() {
     // 当前实现：简单退出应用（用户需要手动重新启动）
     // 对于 Desktop 平台，会尝试重新启动
     print('重启应用');

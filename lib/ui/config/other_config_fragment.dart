@@ -553,9 +553,14 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           return SimpleDialogOption(
             onPressed: () {
               Navigator.pop(context);
+              final changed = AppConfig.instance.language != item.$2;
               setState(() {
                 AppConfig.instance.language = item.$2;
               });
+              // 语言变更后重启应用（对应原项目 appCtx.restart()）
+              if (changed) {
+                ref.read(configViewModelProvider.notifier).restartApp();
+              }
             },
             child: Row(
               children: [
