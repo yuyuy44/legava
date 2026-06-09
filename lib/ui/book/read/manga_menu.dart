@@ -151,6 +151,7 @@ class _MangaMenuState extends ConsumerState<MangaMenu>
                 end: Offset.zero,
               ).animate(_topAnimation),
               child: AppBar(
+                automaticallyImplyLeading: false,
                 title: Text(book?.name ?? '漫画阅读器'),
                 actions: [
                   IconButton(

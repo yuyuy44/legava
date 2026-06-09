@@ -38,8 +38,8 @@ import 'package:legado_flutter/ui/book/search/book_search_activity.dart'; // Sea
 import 'package:legado_flutter/ui/file/file_picker_dialog.dart'; // FilePickerDialog
 import 'package:legado_flutter/ui/file/handle_file_contract.dart'; // HandleFileContract
 import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart'; // bookshelfProvider
-import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart'; // showWaitDialog, hideWaitDialog
 import 'package:legado_flutter/ui/main/bookshelf/style2/bookshelf_fragment2.dart'; // BookshelfFragment2
+import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart'; // showWaitDialog, hideWaitDialog
 import 'package:legado_flutter/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
 
 import 'style1/books/base_books_adapter.dart'; // BookItem
@@ -47,7 +47,8 @@ import 'style1/books/books_fragment.dart'; // BooksFragment, BookshelfStyle
 
 export 'style1/books/base_books_adapter.dart' show BookItem;
 // 导出必要的类型
-export 'style1/books/books_fragment.dart' show BookshelfStyle, BooksFragmentCallback;
+export 'style1/books/books_fragment.dart'
+    show BookshelfStyle, BooksFragmentCallback;
 
 /// 基础书架 Fragment 回调接口
 abstract class BaseBookshelfFragmentCallback {
@@ -382,50 +383,41 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                                   ),
                                   const SizedBox(height: 8),
                                   // bookshelfLayout: 0=列表, 1=网格3列, 2=网格4列, 3=网格5列, 4=网格6列
-                                  InkWell(
-                                    onTap: () => setState(() => bookshelfLayout = 0),
-                                    child: Row(
-                                      children: [
-                                        Radio<int>(value: 0),
-                                        Expanded(child: Text('layout_list'.getString(context))), // "列表"
-                                      ],
+                                  RadioListTile<int>(
+                                    value: 0,
+                                    title: Text(
+                                      'layout_list'.getString(context),
                                     ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  InkWell(
-                                    onTap: () => setState(() => bookshelfLayout = 1),
-                                    child: Row(
-                                      children: [
-                                        Radio<int>(value: 1),
-                                        Expanded(child: Text('layout_grid3'.getString(context))), // "网格(3列)"
-                                      ],
+                                  RadioListTile<int>(
+                                    value: 1,
+                                    title: Text(
+                                      'layout_grid3'.getString(context),
                                     ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  InkWell(
-                                    onTap: () => setState(() => bookshelfLayout = 2),
-                                    child: Row(
-                                      children: [
-                                        Radio<int>(value: 2),
-                                        Expanded(child: Text('layout_grid4'.getString(context))), // "网格(4列)"
-                                      ],
+                                  RadioListTile<int>(
+                                    value: 2,
+                                    title: Text(
+                                      'layout_grid4'.getString(context),
                                     ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  InkWell(
-                                    onTap: () => setState(() => bookshelfLayout = 3),
-                                    child: Row(
-                                      children: [
-                                        Radio<int>(value: 3),
-                                        const Expanded(child: Text('网格(5列)')),
-                                      ],
-                                    ),
+                                  RadioListTile<int>(
+                                    value: 3,
+                                    title: const Text('网格(5列)'),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  InkWell(
-                                    onTap: () => setState(() => bookshelfLayout = 4),
-                                    child: Row(
-                                      children: [
-                                        Radio<int>(value: 4),
-                                        const Expanded(child: Text('网格(6列)')),
-                                      ],
-                                    ),
+                                  RadioListTile<int>(
+                                    value: 4,
+                                    title: const Text('网格(6列)'),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
                                 ],
                               ),
@@ -452,59 +444,53 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                                     ),
                                   ),
                                   const SizedBox(height: 8),
-                                  InkWell(
-                                    onTap: () => setState(() => bookshelfSort = 0),
-                                    child: Row(
-                                      children: [
-                                        Radio<int>(value: 0),
-                                        Expanded(child: Text('bookshelf_px_0'.getString(context))),
-                                      ],
+                                  RadioListTile<int>(
+                                    value: 0,
+                                    title: Text(
+                                      'bookshelf_px_0'.getString(context),
                                     ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  InkWell(
-                                    onTap: () => setState(() => bookshelfSort = 1),
-                                    child: Row(
-                                      children: [
-                                        Radio<int>(value: 1),
-                                        Expanded(child: Text('bookshelf_px_1'.getString(context))),
-                                      ],
+                                  RadioListTile<int>(
+                                    value: 1,
+                                    title: Text(
+                                      'bookshelf_px_1'.getString(context),
                                     ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  InkWell(
-                                    onTap: () => setState(() => bookshelfSort = 2),
-                                    child: Row(
-                                      children: [
-                                        Radio<int>(value: 2),
-                                        Expanded(child: Text('bookshelf_px_2'.getString(context))),
-                                      ],
+                                  RadioListTile<int>(
+                                    value: 2,
+                                    title: Text(
+                                      'bookshelf_px_2'.getString(context),
                                     ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  InkWell(
-                                    onTap: () => setState(() => bookshelfSort = 3),
-                                    child: Row(
-                                      children: [
-                                        Radio<int>(value: 3),
-                                        Expanded(child: Text('bookshelf_px_3'.getString(context))),
-                                      ],
+                                  RadioListTile<int>(
+                                    value: 3,
+                                    title: Text(
+                                      'bookshelf_px_3'.getString(context),
                                     ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  InkWell(
-                                    onTap: () => setState(() => bookshelfSort = 4),
-                                    child: Row(
-                                      children: [
-                                        Radio<int>(value: 4),
-                                        Expanded(child: Text('bookshelf_px_4'.getString(context))),
-                                      ],
+                                  RadioListTile<int>(
+                                    value: 4,
+                                    title: Text(
+                                      'bookshelf_px_4'.getString(context),
                                     ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  InkWell(
-                                    onTap: () => setState(() => bookshelfSort = 5),
-                                    child: Row(
-                                      children: [
-                                        Radio<int>(value: 5),
-                                        Expanded(child: Text('bookshelf_px_5'.getString(context))),
-                                      ],
+                                  RadioListTile<int>(
+                                    value: 5,
+                                    title: Text(
+                                      'bookshelf_px_5'.getString(context),
                                     ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
                                 ],
                               ),
@@ -864,14 +850,18 @@ class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
       ref.read(bookshelfProvider.notifier).loadBooks();
     });
     // 监听书架回到顶部事件（对应原项目 BaseBookshelfFragment.gotoTop）
-    _eventUnsubscribes.add(observeEvent(EventBus.bookshelfGotoTop, (data) {
-      gotoTop();
-    }));
+    _eventUnsubscribes.add(
+      observeEvent(EventBus.bookshelfGotoTop, (data) {
+        gotoTop();
+      }),
+    );
     // 监听布局变更事件（对应原项目 recreate）
-    _eventUnsubscribes.add(observeEvent(EventBus.recreate, (_) {
-      if (!mounted) return;
-      setState(() {});
-    }));
+    _eventUnsubscribes.add(
+      observeEvent(EventBus.recreate, (_) {
+        if (!mounted) return;
+        setState(() {});
+      }),
+    );
   }
 
   @override
@@ -1060,21 +1050,7 @@ class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
         );
         break;
       case 'group_manage':
-        showDialog(
-          context: context,
-          builder: (dialogContext) {
-            return AlertDialog(
-              title: const Text('分组管理'),
-              content: const GroupManageDialog(),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('关闭'),
-                ),
-              ],
-            );
-          },
-        );
+        showDialog(context: context, builder: (_) => const GroupManageDialog());
         break;
       case 'layout':
         configBookshelf();
@@ -1108,7 +1084,8 @@ class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
 }
 
 /// 书架页面回调实现（style1 使用）
-class _BookshelfPageCallback implements BaseBooksAdapterCallback, BooksFragmentCallback {
+class _BookshelfPageCallback
+    implements BaseBooksAdapterCallback, BooksFragmentCallback {
   final WidgetRef ref;
   final BuildContext context;
 
@@ -1197,18 +1174,6 @@ class _DefaultBookshelfCallback implements BaseBookshelfFragmentCallback {
 
   @override
   void editGroup() {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('分组管理'),
-        content: const GroupManageDialog(),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('关闭'),
-          ),
-        ],
-      ),
-    );
+    showDialog(context: context, builder: (_) => const GroupManageDialog());
   }
 }

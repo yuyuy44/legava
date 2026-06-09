@@ -628,14 +628,6 @@ class _ReadMenuState extends State<ReadMenu>
                       ),
                     ),
                   ),
-                IconButton(
-                  icon: Icon(
-                    Icons.close,
-                    color: isEInkMode ? Colors.black : _textColor,
-                  ),
-                  onPressed: widget.onClose,
-                  tooltip: '关闭',
-                ),
                 // 更多选项菜单 - 对应原项目 onCompatOptionsMenu/book_read.xml
                 PopupMenuButton<String>(
                   icon: Icon(
