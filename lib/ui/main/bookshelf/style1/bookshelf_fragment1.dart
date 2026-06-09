@@ -63,6 +63,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
 
   /// 事件取消订阅函数
   Function()? _eventUnsubscribe;
+  final List<Function()> _eventUnsubscribes = [];
 
   /// 保存的 Tab 位置（对应原项目 AppConfig.saveTabPosition）
   int _savedTabPosition = 0;
@@ -105,11 +106,19 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     _eventUnsubscribe = observeEvent(EventBus.upBookShelf, (data) {
       ref.read(bookshelfProvider.notifier).loadBooks();
     });
+    _eventUnsubscribes.add(observeEvent(EventBus.recreate, (_) {
+      if (!mounted) return;
+      setState(() {});
+    }));
   }
 
   @override
   void dispose() {
     _eventUnsubscribe?.call();
+    for (final unsubscribe in _eventUnsubscribes) {
+      unsubscribe();
+    }
+    _eventUnsubscribes.clear();
     _tabController?.removeListener(_onTabChanged);
     _tabController?.dispose();
     _searchController.dispose();

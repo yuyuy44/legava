@@ -104,12 +104,18 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// 注册 EventBus 事件监听（对应原项目 observeLiveBus）
   /// - UP_BOOKSHELF → 单本书刷新
   /// - BOOKSHELF_REFRESH → 整体刷新
+  /// - RECREATE → 布局变更后重建界面
   void _setupEventListeners() {
     _eventUnsubscribes.add(observeEvent(EventBus.upBookShelf, (data) {
       ref.read(bookshelfProvider.notifier).loadBooks();
     }));
     _eventUnsubscribes.add(observeEvent(EventBus.bookshelfRefresh, (data) {
       ref.read(bookshelfProvider.notifier).loadBooks();
+    }));
+    _eventUnsubscribes.add(observeEvent(EventBus.recreate, (_) {
+      if (!mounted) return;
+      // 布局变更后重建界面（对应原项目 recreate()）
+      setState(() {});
     }));
   }
 
