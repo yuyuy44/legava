@@ -40,7 +40,8 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
     return legado_time.TimeUtils.formatRelativeTime(timestamp);
   }
 
-  /// 构建列表书籍项（对齐原项目：显示最新章节、阅读进度为章节标题、Badge、更新时间）
+  /// 构建列表书籍项（对齐原项目 item_bookshelf_list.xml）
+  /// 原项目：ConstraintLayout + selectableItemBackground 涟漪效果，无卡片无阴影
   Widget _buildBookListItem(BookItem book) {
     final showUnread = AppConfig.instance.showUnread;
     final showLastUpdateTime = AppConfig.instance.showLastUpdateTime;
@@ -51,20 +52,34 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
     // 最新章节标题
     final latestChapter = book.latestChapterTitle;
 
-    return GestureDetector(
+    // 对应原项目：vw_foreground 使用 selectableItemBackground 提供涟漪效果
+    return InkWell(
       onTap: () => widget.callback.clickBook(book),
       onLongPress: () => widget.callback.longClickBook(book),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: double.infinity),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+      child: Container(
+        // 对应原项目：封面 marginStart=16dp, marginTop=16dp, marginBottom=12dp
+        padding: const EdgeInsets.only(
+          left: 16,
+          top: 16,
+          right: 16,
+          bottom: 8,
+        ),
+        // 底部分隔线（对应原项目列表项之间的视觉分隔）
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: Theme.of(context).dividerColor,
+              width: 0.5,
+            ),
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 封面图片 + Badge
+            // 封面图片 + Badge（对应原项目 iv_cover: 66dp x 90dp）
             SizedBox(
-              width: 50,
-              height: 70,
+              width: 66,
+              height: 90,
               child: Stack(
                 children: [
                   // 封面
@@ -128,86 +143,82 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
               ),
             ),
 
-            const SizedBox(width: 12),
+            // 对应原项目：tv_name marginLeft=10dp
+            const SizedBox(width: 10),
 
             // 书籍信息
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 书名（有更新时高亮）
+                  // 书名（对应原项目 tv_name: 16sp, primaryText, 单行）
                   Text(
                     book.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                      // 有更新时书名颜色高亮（对应原项目更新状态显示）
+                      fontSize: 16,
+                      // 有更新时书名颜色高亮
                       color: book.hasUpdate
                           ? Theme.of(context).colorScheme.primary
                           : null,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  // 作者
-                  Text(
-                    book.author,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 2),
-                  // 阅读进度（显示为章节标题，对应原项目）
+                  // 对应原项目：作者/进度/最新章节前有 iv_author/iv_read/iv_last 图标
+                  // 作者（对应原项目 tv_author: 13sp, tv_text_summary）
+                  _buildInfoRow(Icons.person_outline, book.author),
+                  // 阅读进度（对应原项目 tv_read: 13sp, tv_text_summary）
                   if (readProgress.isNotEmpty)
-                    Text(
-                      readProgress,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: Colors.blue),
-                    ),
-                  // 最新章节
-                  if (latestChapter != null && latestChapter.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
+                    _buildInfoRow(Icons.menu_book_outlined, readProgress),
+                  // 最新章节（对应原项目 tv_last: 13sp, tv_text_summary）
+                  if (latestChapter != null && latestChapter.isNotEmpty)
+                    _buildInfoRow(
+                      Icons.new_releases_outlined,
                       latestChapter,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: book.hasUpdate
-                            ? Theme.of(context).colorScheme.primary
-                            : Colors.grey,
-                      ),
+                      color: book.hasUpdate
+                          ? Theme.of(context).colorScheme.primary
+                          : null,
                     ),
-                  ],
-                  // 最后更新时间（对应原项目 showLastUpdateTime）
-                  if (showLastUpdateTime && book.latestChapterTime > 0) ...[
-                    const SizedBox(height: 2),
-                    Text(
+                  // 最后更新时间（对应原项目 tv_last_update_time）
+                  if (showLastUpdateTime && book.latestChapterTime > 0)
+                    _buildInfoRow(
+                      Icons.access_time,
                       _formatTime(book.latestChapterTime),
-                      maxLines: 1,
-                      style: const TextStyle(fontSize: 11, color: Colors.grey),
                     ),
-                  ],
                   // 等待更新数（对应原项目 showWaitUpCount）
-                  if (showWaitUpCount && book.lastCheckCount > 0) ...[
-                    const SizedBox(height: 2),
-                    Text(
+                  if (showWaitUpCount && book.lastCheckCount > 0)
+                    _buildInfoRow(
+                      Icons.update_outlined,
                       '${book.lastCheckCount}章待更新',
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Theme.of(context).colorScheme.error,
-                      ),
+                      color: Theme.of(context).colorScheme.error,
                     ),
-                  ],
                 ],
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  /// 构建带图标的文字行（对应原项目每行前的 iv_author/iv_read/iv_last 图标）
+  Widget _buildInfoRow(IconData icon, String text, {Color? color}) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: color ?? Colors.grey),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, color: color ?? Colors.grey),
+            ),
+          ),
+        ],
       ),
     );
   }

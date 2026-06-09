@@ -12,7 +12,6 @@ import 'package:legado_flutter/ui/book/explore/explore_activity.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legado_flutter/ui/book/search/search_scope.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
-import 'package:legado_flutter/ui/book/source/manage/book_source_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
 import 'explore_view_model.dart';
 
@@ -50,7 +49,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                 controller: _searchController,
                 focusNode: _searchFocusNode,
                 decoration: const InputDecoration(
-                  hintText: '筛选发现',
+                  hintText: '屏幕查找',
                   border: InputBorder.none,
                 ),
                 textInputAction: TextInputAction.search,
@@ -75,7 +74,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
               });
             },
           ),
-          // 分组菜单按钮（对应原项目 menu_group）
+          // 分组菜单按钮（对应原项目 menu_group，带子菜单）
           PopupMenuButton<String>(
             icon: const Icon(Icons.group),
             tooltip: '分组',
@@ -95,17 +94,6 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                         child: Text(group),
                       ))
                   .toList();
-            },
-          ),
-          // 书源管理按钮（对应原项目 BookSourceActivity）
-          IconButton(
-            icon: const Icon(Icons.manage_search),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const BookSourceManageScreen(),
-                ),
-              );
             },
           ),
         ],
@@ -172,7 +160,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     );
   }
 
-  /// 显示书源项长按菜单
+  /// 显示书源项长按菜单（对应原项目 PopupMenu，不是 BottomSheet）
   ///
   /// 对应原项目 ExploreAdapter.showMenu()
   void _showItemMenu(
@@ -180,116 +168,93 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     int index,
     ExploreViewModel viewModel,
   ) {
-    showModalBottomSheet(
+    // 对应原项目 explore_item.xml 的 PopupMenu
+    showMenu<String>(
       context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 书源名称标题
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                source.bookSourceName,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const Divider(height: 1),
-            // 编辑书源（对应原项目 menu_edit）
-            ListTile(
-              leading: const Icon(Icons.edit),
-              title: const Text('编辑书源'),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => BookSourceEditActivity(
-                      bookSourceUrl: source.bookSourceUrl,
-                    ),
-                  ),
-                );
-              },
-            ),
-            // 置顶（对应原项目 menu_top）
-            ListTile(
-              leading: const Icon(Icons.vertical_align_top),
-              title: const Text('置顶'),
-              onTap: () {
-                Navigator.of(context).pop();
-                viewModel.topSource(source);
-              },
-            ),
-            // 登录书源（对应原项目 menu_login）- 仅当有登录URL时显示
-            if (source.hasLoginUrl)
-              ListTile(
-                leading: const Icon(Icons.login),
-                title: const Text('登录书源'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => SourceLoginActivity(
-                        sourceType: 'bookSource',
-                        sourceKey: source.bookSourceUrl,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            // 搜索书源（对应原项目 menu_search）
-            ListTile(
-              leading: const Icon(Icons.search),
-              title: const Text('搜索书源'),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => SearchScreen(
-                      searchScope:
-                          SearchScope.fromBookSourcePart(source).toString(),
-                    ),
-                  ),
-                );
-              },
-            ),
-            // 刷新探索分类（对应原项目 menu_refresh）
-            ListTile(
-              leading: const Icon(Icons.refresh),
-              title: const Text('刷新探索分类'),
-              onTap: () async {
-                Navigator.of(context).pop();
-                try {
-                  final bookSource =
-                      await appDb.bookSourceDao.getBookSource(
-                    source.bookSourceUrl,
-                  );
-                  if (bookSource != null) {
-                    await bookSource.clearExploreKindsCache();
-                  }
-                } catch (e) {
-                  // 忽略
-                }
-                // 先折叠再展开以刷新分类
-                viewModel.compressExplore();
-                viewModel.toggleExpand(index);
-              },
-            ),
-            // 删除（对应原项目 menu_del）
-            ListTile(
-              leading: const Icon(Icons.delete, color: Colors.red),
-              title: const Text('删除', style: TextStyle(color: Colors.red)),
-              onTap: () {
-                Navigator.of(context).pop();
-                _showDeleteConfirmDialog(source, viewModel);
-              },
-            ),
-          ],
-        ),
+      position: RelativeRect.fromLTRB(
+        MediaQuery.of(context).size.width,
+        0,
+        0,
+        0,
       ),
-    );
+      items: [
+        // 编辑书源（对应原项目 menu_edit）
+        const PopupMenuItem(value: 'edit', child: Text('编辑')),
+        // 置顶（对应原项目 menu_top）
+        const PopupMenuItem(value: 'top', child: Text('置顶')),
+        // 登录书源（对应原项目 menu_login）- 仅当有登录URL时显示
+        if (source.hasLoginUrl)
+          const PopupMenuItem(value: 'login', child: Text('登录')),
+        // 搜索书源（对应原项目 menu_search）
+        const PopupMenuItem(value: 'search', child: Text('搜索')),
+        // 刷新探索分类（对应原项目 menu_refresh）
+        const PopupMenuItem(value: 'refresh', child: Text('刷新')),
+        // 删除（对应原项目 menu_del）
+        const PopupMenuItem(value: 'delete', child: Text('删除')),
+      ],
+    ).then((value) {
+      if (value == null || !mounted) return;
+      switch (value) {
+        case 'edit':
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => BookSourceEditActivity(
+                bookSourceUrl: source.bookSourceUrl,
+              ),
+            ),
+          );
+          break;
+        case 'top':
+          viewModel.topSource(source);
+          break;
+        case 'login':
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => SourceLoginActivity(
+                sourceType: 'bookSource',
+                sourceKey: source.bookSourceUrl,
+              ),
+            ),
+          );
+          break;
+        case 'search':
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => SearchScreen(
+                searchScope:
+                    SearchScope.fromBookSourcePart(source).toString(),
+              ),
+            ),
+          );
+          break;
+        case 'refresh':
+          _refreshExplore(source, index, viewModel);
+          break;
+        case 'delete':
+          _showDeleteConfirmDialog(source, viewModel);
+          break;
+      }
+    });
+  }
+
+  /// 刷新探索分类
+  void _refreshExplore(
+    BookSourcePart source,
+    int index,
+    ExploreViewModel viewModel,
+  ) async {
+    try {
+      final bookSource = await appDb.bookSourceDao.getBookSource(
+        source.bookSourceUrl,
+      );
+      if (bookSource != null) {
+        await bookSource.clearExploreKindsCache();
+      }
+    } catch (e) {
+      // 忽略
+    }
+    viewModel.compressExplore();
+    viewModel.toggleExpand(index);
   }
 
   /// 显示删除确认对话框
@@ -323,6 +288,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
 /// 书源项 Widget（支持展开/折叠探索分类）
 ///
 /// 对应原项目 ExploreAdapter 中的 ItemFindBookBinding 布局
+/// 原项目布局：ll_title（名称 + 加载动画 + 箭头）+ flexbox（分类标签）
 class _ExploreSourceItem extends StatefulWidget {
   final BookSourcePart source;
   final bool isExpanded;
@@ -407,84 +373,87 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // 对应原项目 bg_find_book_group: 圆角6dp半透明背景
+    final groupBgColor = theme.brightness == Brightness.dark
+        ? Colors.white.withValues(alpha: 0.1)
+        : Colors.black.withValues(alpha: 0.05);
+
     return InkWell(
       onTap: widget.onToggle,
       onLongPress: widget.onLongPress,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 书源标题行（对应原项目 llTitle）
-            Row(
-              children: [
-                // 展开/折叠箭头图标
-                Icon(
-                  widget.isExpanded
-                      ? Icons.keyboard_arrow_down
-                      : Icons.keyboard_arrow_right,
-                  size: 24,
-                  color: widget.source.enabled ? null : Colors.grey,
-                ),
-                const SizedBox(width: 8),
-                // 书源名称
-                Expanded(
-                  child: Text(
-                    widget.source.bookSourceName,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: widget.source.enabled ? null : Colors.grey,
+            // 标题行（对应原项目 ll_title: 名称 + 加载动画 + 箭头）
+            Container(
+              // 对应原项目 bg_find_book_group: 圆角6dp半透明背景
+              decoration: BoxDecoration(
+                color: groupBgColor,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Row(
+                children: [
+                  // 书源名称（对应原项目 tv_name: weight=1, primaryText）
+                  Expanded(
+                    child: Text(
+                      widget.source.bookSourceName,
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: theme.textTheme.bodyLarge?.color,
+                      ),
                     ),
                   ),
-                ),
-                // 启用状态指示器
-                Icon(
-                  widget.source.enabled ? Icons.check_circle : Icons.cancel,
-                  color: widget.source.enabled ? Colors.green : Colors.red,
-                  size: 18,
-                ),
-              ],
-            ),
-            // 分组信息
-            if (widget.source.bookSourceGroup != null &&
-                widget.source.bookSourceGroup!.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 32, top: 2),
-                child: Text(
-                  widget.source.bookSourceGroup!,
-                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                ),
+                  // 加载动画（对应原项目 rotate_loading: 20dp x 20dp）
+                  if (_isLoadingKinds)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.5,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  // 展开/折叠箭头（对应原项目 iv_status: 20dp x 20dp, ic_arrow_right/ic_arrow_down）
+                  Icon(
+                    widget.isExpanded
+                        ? Icons.keyboard_arrow_down
+                        : Icons.keyboard_arrow_right,
+                    size: 20,
+                    color: theme.hintColor,
+                  ),
+                ],
               ),
+            ),
             // 探索分类标签区域（对应原项目 flexbox）
             if (widget.isExpanded) ...[
-              const SizedBox(height: 8),
-              if (_isLoadingKinds)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                )
-              else if (_exploreKinds != null && _exploreKinds!.isNotEmpty)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: _exploreKinds!.map((kind) {
-                    // 对应原项目 kind.style().apply(tv)
-                    final kindStyle = kind.getStyle();
-                    return _buildKindChip(kind, kindStyle);
-                  }).toList(),
-                )
-              else if (_exploreKinds != null && _exploreKinds!.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text('暂无分类', style: TextStyle(color: Colors.grey)),
-                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: _isLoadingKinds
+                    ? const SizedBox.shrink()
+                    : _exploreKinds != null && _exploreKinds!.isNotEmpty
+                        ? Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: _exploreKinds!.map((kind) {
+                              final kindStyle = kind.getStyle();
+                              return _buildKindChip(kind, kindStyle);
+                            }).toList(),
+                          )
+                        : _exploreKinds != null && _exploreKinds!.isEmpty
+                            ? const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 8),
+                                child: Text('暂无分类',
+                                    style: TextStyle(color: Colors.grey)),
+                              )
+                            : const SizedBox.shrink(),
+              ),
             ],
           ],
         ),
@@ -492,24 +461,48 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
     );
   }
 
-  /// 构建分类标签（对应原项目 ExploreAdapter.upKindList 中 kind.style().apply(tv)）
+  /// 构建分类标签（对应原项目 item_fillet_text.xml）
+  /// 原项目：圆角16dp按钮风格，14sp文字，margin=3dp，padding 4dp上下/12dp左右
   Widget _buildKindChip(ExploreKind kind, FlexChildStyle kindStyle) {
-    // 对应原项目 FlexChildStyle.apply() 中的布局参数
-    // layoutWrapBefore: 强制在此子项前换行
-    // layoutFlexBasisPercent: 基于百分比的宽度（-1 表示不设置）
-    final chip = ActionChip(
-      label: Text(kind.title),
-      onPressed: kind.url != null && kind.url!.isNotEmpty
+    final theme = Theme.of(context);
+    // 对应原项目 selector_fillet_btn_bg: 圆角16dp半透明背景
+    final chipBgColor = theme.brightness == Brightness.dark
+        ? Colors.white.withValues(alpha: 0.15)
+        : Colors.black.withValues(alpha: 0.08);
+
+    // 对应原项目 item_fillet_text.xml: 14sp, primaryText
+    final textStyle = TextStyle(
+      fontSize: 14,
+      color: theme.textTheme.bodyLarge?.color,
+    );
+
+    Widget chip = GestureDetector(
+      onTap: kind.url != null && kind.url!.isNotEmpty
           ? () => widget.onExploreKindTap(kind)
           : null,
+      child: Container(
+        // 对应原项目 margin=3dp
+        margin: const EdgeInsets.all(3),
+        // 对应原项目 shape_fillet_btn: 圆角16dp
+        decoration: BoxDecoration(
+          color: chipBgColor,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        // 对应原项目 padding: 4dp上下, 12dp左右
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Text(
+          kind.title,
+          style: textStyle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
     );
 
     // 应用 FlexChildStyle（对应原项目 kind.style().apply(tv)）
-    // Flutter 的 Wrap 不支持 FlexboxLayout 的全部属性，
-    // 但可以通过 SizedBox 控制宽度和换行行为
     if (kindStyle.layoutFlexBasisPercent > 0) {
       // layoutFlexBasisPercent: 基于父容器宽度的百分比
-      return SizedBox(
+      chip = SizedBox(
         width: kindStyle.layoutFlexBasisPercent *
             MediaQuery.of(context).size.width,
         child: chip,
@@ -518,7 +511,7 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
 
     if (kindStyle.layoutWrapBefore) {
       // layoutWrapBefore: 在此子项前强制换行
-      return Wrap(
+      chip = Wrap(
         children: [
           const SizedBox(width: double.infinity, height: 0),
           chip,

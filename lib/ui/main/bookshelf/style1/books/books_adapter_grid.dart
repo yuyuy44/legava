@@ -50,6 +50,7 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
     final showUnread = AppConfig.instance.showUnread;
 
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () => widget.callback.clickBook(book),
       onLongPress: () => widget.callback.longClickBook(book),
       child: Column(

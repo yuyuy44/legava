@@ -8,6 +8,7 @@ import 'package:legado_flutter/helpers/source/rss_source_extensions.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
 import 'package:legado_flutter/ui/rss/article/rss_articles_screen.dart';
 import 'package:legado_flutter/ui/rss/article/rss_sort_view_model.dart';
+import 'package:legado_flutter/ui/rss/article/read_record_dialog.dart';
 import 'package:legado_flutter/ui/rss/source/edit/rss_source_edit_activity.dart';
 import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
 
@@ -112,6 +113,8 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
                 const PopupMenuItem(value: 'login', child: Text('登录')),
               const PopupMenuItem(value: 'set_variable', child: Text('设置源变量')),
               const PopupMenuItem(value: 'edit_source', child: Text('编辑源')),
+              // 阅读记录（对应原项目 menu_read_record）
+              const PopupMenuItem(value: 'read_record', child: Text('阅读记录')),
               const PopupMenuItem(value: 'clear_articles', child: Text('清除文章')),
             ],
           ),
@@ -201,6 +204,15 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
           await _upFragments();
           messenger.showSnackBar(const SnackBar(content: Text('源已更新')));
         }
+        break;
+
+      case 'read_record':
+        // 阅读记录（对应原项目 Line 94-96: showDialogFragment<ReadRecordDialog>()）
+        if (!mounted) return;
+        showDialog(
+          context: context,
+          builder: (_) => const ReadRecordDialog(),
+        );
         break;
 
       case 'clear_articles':
