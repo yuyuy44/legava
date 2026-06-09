@@ -257,10 +257,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   configBookshelf();
                   break;
                 case 'group_manage':
-                  showDialog(
-                    context: context,
-                    builder: (_) => const GroupManageDialog(),
-                  );
+                  GroupManageDialog.show(context);
                   break;
                 case 'add_local':
                   Navigator.of(context).push(

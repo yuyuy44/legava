@@ -993,10 +993,7 @@ class _BookshelfPageCallback
 
   @override
   void editGroup() {
-    showDialog(
-      context: context,
-      builder: (_) => const GroupManageDialog(),
-    );
+    GroupManageDialog.show(context);
   }
 }
 
@@ -1045,6 +1042,6 @@ class _DefaultBookshelfCallback implements BaseBookshelfFragmentCallback {
 
   @override
   void editGroup() {
-    showDialog(context: context, builder: (_) => const GroupManageDialog());
+    GroupManageDialog.show(context);
   }
 }

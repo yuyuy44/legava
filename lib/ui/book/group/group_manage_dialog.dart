@@ -11,8 +11,18 @@ import 'group_edit_dialog.dart';
 /// - 使用 GroupViewModel 统一处理增删改
 /// - 对话框尺寸占屏幕 90% x 90%
 /// - 使用 flowAll() 流式监听分组数据变化
+/// - 点击外部区域不关闭（对齐原项目行为）
 class GroupManageDialog extends ConsumerStatefulWidget {
   const GroupManageDialog({super.key});
+
+  /// 统一显示分组管理对话框，确保 barrierDismissible: false
+  static Future<void> show(BuildContext context) {
+    return showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const GroupManageDialog(),
+    );
+  }
 
   @override
   ConsumerState<GroupManageDialog> createState() => _GroupManageDialogState();

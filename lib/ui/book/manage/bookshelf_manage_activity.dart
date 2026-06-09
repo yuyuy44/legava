@@ -333,7 +333,7 @@ class _BookshelfManageActivityState
   void _onAppBarMenuSelected(String value) {
     switch (value) {
       case 'group_manage':
-        showDialog(context: context, builder: (_) => const GroupManageDialog());
+        GroupManageDialog.show(context);
         break;
       case 'open_book_info':
         AppConfig.instance.openBookInfoByClickTitle =
