@@ -356,111 +356,159 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 布局样式选择（对应原项目 Line 189）
-                    Text(
-                      'view'.getString(context), // "视图"
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    RadioGroup<int>(
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() {
-                            bookshelfLayout = value;
-                          });
-                        }
-                      },
-                      child: Column(
+                    // 左右并排：布局选项 + 排序选项（对应原项目 DialogBookshelfConfigBinding）
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // 对应原项目5种布局：列表、网格3列、网格4列、网格5列、网格6列
-                          // bookshelfLayout: 0=网格3列, 1=列表, 2=网格4列, 3=网格5列, 4=网格6列
-                          ListTile(
-                            leading: Radio<int>(value: 1),
-                            title: Text(
-                              'layout_list'.getString(context),
-                            ), // "列表"
+                          // 左侧：布局选项（对应原项目 rgLayout）
+                          Expanded(
+                            child: RadioGroup<int>(
+                              groupValue: bookshelfLayout,
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setState(() => bookshelfLayout = value);
+                                }
+                              },
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'view'.getString(context), // "视图"
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  // bookshelfLayout: 0=列表, 1=网格3列, 2=网格4列, 3=网格5列, 4=网格6列
+                                  InkWell(
+                                    onTap: () => setState(() => bookshelfLayout = 0),
+                                    child: Row(
+                                      children: [
+                                        Radio<int>(value: 0),
+                                        Expanded(child: Text('layout_list'.getString(context))), // "列表"
+                                      ],
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () => setState(() => bookshelfLayout = 1),
+                                    child: Row(
+                                      children: [
+                                        Radio<int>(value: 1),
+                                        Expanded(child: Text('layout_grid3'.getString(context))), // "网格(3列)"
+                                      ],
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () => setState(() => bookshelfLayout = 2),
+                                    child: Row(
+                                      children: [
+                                        Radio<int>(value: 2),
+                                        Expanded(child: Text('layout_grid4'.getString(context))), // "网格(4列)"
+                                      ],
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () => setState(() => bookshelfLayout = 3),
+                                    child: Row(
+                                      children: [
+                                        Radio<int>(value: 3),
+                                        const Expanded(child: Text('网格(5列)')),
+                                      ],
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () => setState(() => bookshelfLayout = 4),
+                                    child: Row(
+                                      children: [
+                                        Radio<int>(value: 4),
+                                        const Expanded(child: Text('网格(6列)')),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                          ListTile(
-                            leading: Radio<int>(value: 0),
-                            title: Text(
-                              'layout_grid3'.getString(context),
-                            ), // "网格(3列)"
-                          ),
-                          ListTile(
-                            leading: Radio<int>(value: 2),
-                            title: Text(
-                              'layout_grid4'.getString(context),
-                            ), // "网格(4列)"
-                          ),
-                          ListTile(
-                            leading: Radio<int>(value: 3),
-                            title: const Text('网格(5列)'),
-                          ),
-                          ListTile(
-                            leading: Radio<int>(value: 4),
-                            title: const Text('网格(6列)'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Divider(),
-                    // 排序方式选择（对应原项目 Line 190）
-                    Text(
-                      'sort'.getString(context), // "排序"
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    RadioGroup<int>(
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() {
-                            bookshelfSort = value;
-                          });
-                        }
-                      },
-                      child: Column(
-                        children: [
-                          ListTile(
-                            leading: Radio<int>(value: 0),
-                            title: Text(
-                              'bookshelf_px_0'.getString(context),
-                            ), // "按阅读时间"
-                          ),
-                          ListTile(
-                            leading: Radio<int>(value: 1),
-                            title: Text(
-                              'bookshelf_px_1'.getString(context),
-                            ), // "按更新时间"
-                          ),
-                          ListTile(
-                            leading: Radio<int>(value: 2),
-                            title: Text(
-                              'bookshelf_px_2'.getString(context),
-                            ), // "按书名"
-                          ),
-                          ListTile(
-                            leading: Radio<int>(value: 3),
-                            title: Text(
-                              'bookshelf_px_3'.getString(context),
-                            ), // "手动排序"
-                          ),
-                          ListTile(
-                            leading: Radio<int>(value: 4),
-                            title: Text(
-                              'bookshelf_px_4'.getString(context),
-                            ), // "综合排序"
-                          ),
-                          ListTile(
-                            leading: Radio<int>(value: 5),
-                            title: Text(
-                              'bookshelf_px_5'.getString(context),
-                            ), // "按作者"
+                          const VerticalDivider(),
+                          // 右侧：排序选项（对应原项目 rgSort）
+                          Expanded(
+                            child: RadioGroup<int>(
+                              groupValue: bookshelfSort,
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setState(() => bookshelfSort = value);
+                                }
+                              },
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'sort'.getString(context), // "排序"
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  InkWell(
+                                    onTap: () => setState(() => bookshelfSort = 0),
+                                    child: Row(
+                                      children: [
+                                        Radio<int>(value: 0),
+                                        Expanded(child: Text('bookshelf_px_0'.getString(context))),
+                                      ],
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () => setState(() => bookshelfSort = 1),
+                                    child: Row(
+                                      children: [
+                                        Radio<int>(value: 1),
+                                        Expanded(child: Text('bookshelf_px_1'.getString(context))),
+                                      ],
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () => setState(() => bookshelfSort = 2),
+                                    child: Row(
+                                      children: [
+                                        Radio<int>(value: 2),
+                                        Expanded(child: Text('bookshelf_px_2'.getString(context))),
+                                      ],
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () => setState(() => bookshelfSort = 3),
+                                    child: Row(
+                                      children: [
+                                        Radio<int>(value: 3),
+                                        Expanded(child: Text('bookshelf_px_3'.getString(context))),
+                                      ],
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () => setState(() => bookshelfSort = 4),
+                                    child: Row(
+                                      children: [
+                                        Radio<int>(value: 4),
+                                        Expanded(child: Text('bookshelf_px_4'.getString(context))),
+                                      ],
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () => setState(() => bookshelfSort = 5),
+                                    child: Row(
+                                      children: [
+                                        Radio<int>(value: 5),
+                                        Expanded(child: Text('bookshelf_px_5'.getString(context))),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -921,8 +969,8 @@ class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
                 );
               }).toList();
 
-              // bookshelfLayout: 0=网格3列, 1=列表, 2=网格4列
-              final layoutStyle = AppConfig.instance.bookshelfLayout == 1
+              // bookshelfLayout: 0=列表, 1=网格3列, 2=网格4列, 3=网格5列, 4=网格6列
+              final layoutStyle = AppConfig.instance.bookshelfLayout == 0
                   ? BookshelfStyle.list
                   : BookshelfStyle.grid;
 

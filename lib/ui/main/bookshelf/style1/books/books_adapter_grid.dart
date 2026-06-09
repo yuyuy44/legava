@@ -25,9 +25,9 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
   Widget build(BuildContext context) {
     // 根据 bookshelfLayout 动态调整列数（对应原项目 bookshelfLayout + 2）
     // 原项目: GridLayoutManager(context, bookshelfLayout + 2)
-    // bookshelfLayout: 0=网格3列, 1=列表, 2=网格4列, 3=网格5列, 4=网格6列
+    // bookshelfLayout: 0=列表, 1=网格3列, 2=网格4列, 3=网格5列, 4=网格6列
     final layout = AppConfig.instance.bookshelfLayout;
-    final crossAxisCount = layout == 0 ? 3 : layout + 2;
+    final crossAxisCount = layout + 2;
 
     return GridView.builder(
       controller: widget.scrollController,

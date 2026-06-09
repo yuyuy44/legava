@@ -20,17 +20,18 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_group.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/ui/main/bookshelf/base_bookshelf_fragment.dart';
 import 'package:legado_flutter/ui/main/main_view_model.dart';
 import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart';
 import 'package:legado_flutter/ui/book/import/remote/remote_book_activity.dart';
-import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legado_flutter/ui/book/import/local/import_local_activity.dart';
 import 'package:legado_flutter/ui/book/manage/bookshelf_activity.dart';
 import 'package:legado_flutter/ui/book/cache/cache_activity.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart';
 import 'package:legado_flutter/ui/book/group/group_edit_dialog.dart';
+import 'package:legado_flutter/ui/book/read/open_read_book.dart';
 import 'package:legado_flutter/utils/time_utils.dart' as legado_time;
 
 /// 样式2书架 Fragment（对应原项目 BookshelfFragment2.kt）
@@ -65,6 +66,18 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// 最后更新时间定时器（对应原项目 upLastUpdateTimeJob）
   Timer? _lastUpdateTimeTimer;
 
+  /// EventBus 事件取消订阅回调列表
+  final List<Function()> _eventUnsubscribes = [];
+
+  /// 搜索关键词（对应原项目 SearchView.OnQueryTextListener 的 query）
+  String _searchQuery = '';
+
+  /// 是否显示搜索框
+  bool _isSearching = false;
+
+  /// 搜索控制器
+  final TextEditingController _searchController = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -83,11 +96,32 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
     // 启动最后更新时间定时刷新
     _startLastUpdateTimeJob();
+
+    // 注册 EventBus 事件监听（对应原项目 BaseBookshelfFragment.observeLiveBus）
+    _setupEventListeners();
+  }
+
+  /// 注册 EventBus 事件监听（对应原项目 observeLiveBus）
+  /// - UP_BOOKSHELF → 单本书刷新
+  /// - BOOKSHELF_REFRESH → 整体刷新
+  void _setupEventListeners() {
+    _eventUnsubscribes.add(observeEvent(EventBus.upBookShelf, (data) {
+      ref.read(bookshelfProvider.notifier).loadBooks();
+    }));
+    _eventUnsubscribes.add(observeEvent(EventBus.bookshelfRefresh, (data) {
+      ref.read(bookshelfProvider.notifier).loadBooks();
+    }));
   }
 
   @override
   void dispose() {
     _lastUpdateTimeTimer?.cancel();
+    _searchController.dispose();
+    // 取消 EventBus 事件监听
+    for (final unsubscribe in _eventUnsubscribes) {
+      unsubscribe();
+    }
+    _eventUnsubscribes.clear();
     // 停止数据库实时监听
     ref.read(bookshelfProvider.notifier).stopListening();
     disposeBookGroupData();
@@ -114,11 +148,21 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
   /// 获取混合列表项（对应原项目 getItems）
   /// 根级别返回 bookGroups + books，子分组只返回 books
+  /// 支持搜索过滤（对应原项目 SearchView.OnQueryTextListener）
   List<dynamic> _getItems() {
-    if (_currentGroupId == BookGroup.idRoot) {
-      return [..._bookGroups, ..._currentBooks];
+    List<BookItem> filteredBooks = _currentBooks;
+    if (_searchQuery.isNotEmpty) {
+      final query = _searchQuery.toLowerCase();
+      filteredBooks = _currentBooks.where((book) {
+        return book.name.toLowerCase().contains(query) ||
+            book.author.toLowerCase().contains(query);
+      }).toList();
     }
-    return _currentBooks;
+
+    if (_currentGroupId == BookGroup.idRoot) {
+      return [..._bookGroups, ...filteredBooks];
+    }
+    return filteredBooks;
   }
 
   /// 返回上级分组（对应原项目 back()）
@@ -218,8 +262,18 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   }
 
   /// 点击书籍项（对应原项目 onItemClick -> Book -> startActivityForBook）
-  void _onBookClick(BookItem book) {
-    widget.callback.clickBook(book);
+  /// 原项目逻辑（FragmentExtensions.kt 第 92-102 行）：
+  /// - 音频书籍 → AudioPlayActivity
+  /// - 漫画书籍（isImage && showMangaUi）→ ReadMangaActivity
+  /// - 其他 → ReadBookActivity
+  void _onBookClick(BookItem book) async {
+    final fullBook = await appDb.bookDao.getBook(book.bookUrl);
+    if (fullBook == null) {
+      ref.read(bookshelfProvider.notifier).loadBooks();
+      return;
+    }
+    if (!mounted) return;
+    await openReadBook(context, book: fullBook);
   }
 
   /// 长按书籍项（对应原项目 onItemLongClick -> Book -> BookInfoActivity）
@@ -268,7 +322,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
     final items = _getItems();
     final layout = AppConfig.instance.bookshelfLayout;
-    final isList = layout == 1;
+    final isList = layout == 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -280,10 +334,49 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               )
             : null,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: widget.callback.search,
-          ),
+          if (_isSearching)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: TextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    hintText: '搜索书架',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {
+                          _searchQuery = '';
+                          _isSearching = false;
+                        });
+                      },
+                    ),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  onChanged: (value) {
+                    setState(() {
+                      _searchQuery = value;
+                    });
+                  },
+                ),
+              ),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.search),
+              onPressed: () {
+                setState(() {
+                  _isSearching = true;
+                });
+              },
+            ),
           PopupMenuButton<String>(
             onSelected: (value) async {
               switch (value) {
@@ -292,11 +385,6 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                     MaterialPageRoute(
                       builder: (_) => const RemoteBookActivity(),
                     ),
-                  );
-                  break;
-                case 'search':
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const SearchScreen()),
                   );
                   break;
                 case 'update_toc':
@@ -397,39 +485,21 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
             },
             itemBuilder: (context) => [
               const PopupMenuItem(
-                value: 'remote',
-                child: Row(
-                  children: [Icon(Icons.cloud_download), SizedBox(width: 8), Text('远程书籍')],
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'search',
-                child: Row(
-                  children: [Icon(Icons.search), SizedBox(width: 8), Text('搜索')],
-                ),
-              ),
-              const PopupMenuItem(
                 value: 'update_toc',
                 child: Row(
                   children: [Icon(Icons.refresh), SizedBox(width: 8), Text('更新目录')],
                 ),
               ),
               const PopupMenuItem(
-                value: 'layout',
-                child: Row(
-                  children: [Icon(Icons.view_quilt), SizedBox(width: 8), Text('书架布局')],
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'group_manage',
-                child: Row(
-                  children: [Icon(Icons.groups), SizedBox(width: 8), Text('分组管理')],
-                ),
-              ),
-              const PopupMenuItem(
                 value: 'add_local',
                 child: Row(
                   children: [Icon(Icons.add), SizedBox(width: 8), Text('添加本地书籍')],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'remote',
+                child: Row(
+                  children: [Icon(Icons.cloud_download), SizedBox(width: 8), Text('远程书籍')],
                 ),
               ),
               const PopupMenuItem(
@@ -448,6 +518,18 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 value: 'download',
                 child: Row(
                   children: [Icon(Icons.download), SizedBox(width: 8), Text('下载管理')],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'group_manage',
+                child: Row(
+                  children: [Icon(Icons.groups), SizedBox(width: 8), Text('分组管理')],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'layout',
+                child: Row(
+                  children: [Icon(Icons.view_quilt), SizedBox(width: 8), Text('书架布局')],
                 ),
               ),
               const PopupMenuItem(
@@ -558,7 +640,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
   /// 构建网格视图
   Widget _buildGridView(List<dynamic> items, int layout, int bookSort) {
-    final crossAxisCount = layout == 0 ? 3 : layout + 2;
+    final crossAxisCount = layout + 2;
     // 手动排序模式下启用拖拽（对应原项目 ItemTouchHelper）
     final canReorder = bookSort == 3;
 
