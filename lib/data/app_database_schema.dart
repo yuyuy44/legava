@@ -524,6 +524,21 @@ class AppDatabase extends _$AppDatabase {
           await DatabaseMigrations.migrate(this, version, version + 1);
         }
       },
+      // 对应原项目 AppDatabase.kt onOpen 中插入默认分组逻辑（Line 163-205）
+      // 每次打开数据库时检查并补充缺失的默认分组
+      beforeOpen: (details) async {
+        // 使用 INSERT OR IGNORE 确保幂等性（对应原项目 WHERE NOT EXISTS）
+        await customStatement('''
+          INSERT OR IGNORE INTO book_groups (group_id, group_name, `order`, enable_refresh, show, book_sort)
+          VALUES
+            (-1, '全部', -10, 1, 1, -1),
+            (-2, '本地', -9, 0, 1, -1),
+            (-3, '音频', -8, 1, 1, -1),
+            (-4, '网络未分组', -7, 1, 1, -1),
+            (-5, '本地未分组', -6, 1, 0, -1),
+            (-11, '更新失败', -1, 1, 1, -1)
+        ''');
+      },
     );
   }
 }

@@ -5,7 +5,12 @@ import 'package:legado_flutter/data/entities/book_group.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'group_edit_dialog.dart';
 
-/// 分组管理对话框 - 对应原 Android 项目的 GroupManageDialog
+/// 分组管理对话框 - 对应原 Android 项目的 GroupManageDialog.kt
+///
+/// 原项目架构：GroupManageDialog : BaseDialogFragment
+/// - 使用 GroupViewModel 统一处理增删改
+/// - 对话框尺寸占屏幕 90% x 90%
+/// - 使用 flowAll() 流式监听分组数据变化
 class GroupManageDialog extends ConsumerStatefulWidget {
   const GroupManageDialog({super.key});
 
@@ -30,10 +35,9 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
     super.dispose();
   }
 
-  /// 加载分组列表（使用 Flow 实时监听）
+  /// 加载分组列表（使用 Flow 实时监听，对应原项目 Line 78-84）
   Future<void> _loadGroups() async {
     try {
-      // 使用 watchAll 流式监听（对应原项目 Line 78-84）
       _subscription = appDb.bookGroupDao.flowAll().listen(
         (groups) {
           if (mounted) {
@@ -60,14 +64,29 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
 
   @override
   Widget build(BuildContext context) {
+    // 对应原项目 setLayout(0.9f, 0.9f) — 宽高各占屏幕90%
+    final screenSize = MediaQuery.of(context).size;
+    final dialogWidth = screenSize.width * 0.9;
+    final dialogHeight = screenSize.height * 0.9;
+
     return AlertDialog(
-      title: const Text('分组管理'),
+      title: Row(
+        children: [
+          const Expanded(child: Text('分组管理')),
+          // 添加按钮（对应原项目 Toolbar 右上角 menu_add）
+          IconButton(
+            icon: const Icon(Icons.add),
+            tooltip: '添加分组',
+            onPressed: _addGroup,
+          ),
+        ],
+      ),
       content: SizedBox(
-        width: double.maxFinite,
-        height: 400,
+        width: dialogWidth,
+        height: dialogHeight - 120, // 减去标题和按钮区域高度
         child: ReorderableListView.builder(
           itemCount: _groups.length,
-          onReorder: _onReorder,
+          onReorderItem: _onReorder,
           itemBuilder: (context, index) {
             final group = _groups[index];
             return Dismissible(
@@ -79,22 +98,15 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
         ),
       ),
       actions: [
-        // 添加按钮
-        IconButton(
-          icon: const Icon(Icons.add),
-          tooltip: '添加分组',
-          onPressed: _addGroup,
-        ),
-        const Spacer(),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
+          child: const Text('确定'),
         ),
       ],
     );
   }
 
-  /// 构建分组项
+  /// 构建分组项（对应原项目 GroupManageAdapter）
   Widget _buildGroupAdapter(BookGroup group, int index) {
     return Container(
       key: ValueKey(group.groupId),
@@ -109,7 +121,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
       ),
       child: Row(
         children: [
-          // 拖拽手柄
+          // 拖拽手柄（对应原项目 ItemTouchHelper 整行可拖拽）
           ReorderableDragStartListener(
             index: index,
             child: const Icon(Icons.drag_handle, color: Colors.grey),
@@ -117,7 +129,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
 
           const SizedBox(width: 8),
 
-          // 分组名称
+          // 分组名称（对应原项目 tvGroupName，使用 getManageName）
           Expanded(
             child: Text(
               group.getManageName(),
@@ -125,7 +137,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             ),
           ),
 
-          // 显示/隐藏开关
+          // 显示/隐藏开关（对应原项目 swShow）
           Switch(
             value: group.show,
             onChanged: (value) {
@@ -133,7 +145,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             },
           ),
 
-          // 编辑按钮
+          // 编辑按钮（对应原项目 tvEdit）
           IconButton(
             icon: const Icon(Icons.edit),
             tooltip: '编辑',
@@ -146,10 +158,11 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
     );
   }
 
-  /// 添加分组
+  /// 添加分组（对应原项目 GroupViewModel.addGroup）
   Future<void> _addGroup() async {
-    // 检查是否可以添加（最多 64 个分组）
-    if (_groups.length >= 64) {
+    // 检查是否可以添加（对应原项目 canAddGroup）
+    final canAdd = await appDb.bookGroupDao.canAddGroup;
+    if (!canAdd) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -158,11 +171,10 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
     }
 
     if (!mounted) return;
-    final result = await showDialog<bool>(
+    await showDialog<bool>(
       context: context,
-      builder: (context) => GroupEditDialog(
+      builder: (dialogContext) => GroupEditDialog(
         onSave: (groupName, bookSort, enableRefresh, cover) async {
-          final messenger = ScaffoldMessenger.of(context);
           try {
             // 获取未使用的 ID（对应原项目 GroupViewModel.addGroup）
             final groupId = await appDb.bookGroupDao.getUnusedId();
@@ -176,31 +188,51 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
               enableRefresh: enableRefresh,
               order: (maxOrder ?? 0) + 1,
             );
+
+            // 对应原项目 addGroup 中的逻辑：
+            // 如果该 groupId 在数据库中不存在，先清理书籍中残留的该分组引用
+            final existingGroup = await appDb.bookGroupDao.getByID(groupId);
+            if (existingGroup == null) {
+              await appDb.bookDao.removeGroup(groupId);
+            }
+
             await appDb.bookGroupDao.insertBookGroup(bookGroup: bookGroup);
           } catch (e) {
-            if (!mounted) return;
-            messenger.showSnackBar(SnackBar(content: Text('添加分组失败: $e')));
+            if (!dialogContext.mounted) return;
+            ScaffoldMessenger.of(dialogContext)
+                .showSnackBar(SnackBar(content: Text('添加分组失败: $e')));
           }
         },
       ),
     );
-
-    if (result == true) {
-      // 流式监听会自动更新 UI，无需手动重新加载
-    }
   }
 
-  /// 编辑分组
+  /// 编辑分组（对应原项目 GroupViewModel.upGroup）
   Future<void> _editGroup(BookGroup group) async {
     if (!mounted) return;
-    final result = await showDialog<bool>(
+    await showDialog<bool>(
       context: context,
-      builder: (context) => GroupEditDialog(
+      builder: (dialogContext) => GroupEditDialog(
         group: group,
+        // 传入 onDelete 回调，使删除按钮可用
+        // 对应原项目：仅 groupId > 0 时可删除
+        onDelete: group.groupId > 0
+            ? () async {
+                try {
+                  // 对应原项目 GroupViewModel.delGroup：
+                  // 先删除分组，再清理书籍中该分组引用
+                  await appDb.bookGroupDao.deleteBookGroup(bookGroup: group);
+                  await appDb.bookDao.removeGroup(group.groupId);
+                } catch (e) {
+                  if (!dialogContext.mounted) return;
+                  ScaffoldMessenger.of(dialogContext)
+                      .showSnackBar(SnackBar(content: Text('删除分组失败: $e')));
+                }
+              }
+            : null,
         onSave: (groupName, bookSort, enableRefresh, cover) async {
-          final messenger = ScaffoldMessenger.of(context);
           try {
-            // 更新分组（对应原项目 GroupViewModel.upGroup）
+            // 对应原项目 GroupViewModel.upGroup
             final updatedGroup = group.copyWith(
               groupName: groupName,
               bookSort: bookSort,
@@ -209,31 +241,22 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             );
             await appDb.bookGroupDao.updateBookGroup(bookGroup: updatedGroup);
           } catch (e) {
-            if (!mounted) return;
-            messenger.showSnackBar(SnackBar(content: Text('更新分组失败: $e')));
+            if (!dialogContext.mounted) return;
+            ScaffoldMessenger.of(dialogContext)
+                .showSnackBar(SnackBar(content: Text('更新分组失败: $e')));
           }
         },
       ),
     );
-
-    if (result == true) {
-      // 流式监听会自动更新 UI，无需手动重新加载
-    }
   }
 
-  /// 切换显示/隐藏状态
+  /// 切换显示/隐藏状态（对应原项目 swShow.setOnUserCheckedChangeListener）
   Future<void> _toggleShow(BookGroup group, bool show) async {
     try {
       final updatedGroup = group.copyWith(show: show);
-      await appDb.bookGroupDao.insertBookGroup(bookGroup: updatedGroup);
-
-      // 更新本地列表
-      setState(() {
-        final index = _groups.indexWhere((g) => g.groupId == group.groupId);
-        if (index != -1) {
-          _groups[index] = updatedGroup;
-        }
-      });
+      // 对应原项目使用 update() 而非 insert()
+      await appDb.bookGroupDao.updateBookGroup(bookGroup: updatedGroup);
+      // Flow 监听会自动更新 UI，无需手动 setState
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -242,18 +265,16 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
     }
   }
 
-  /// 拖拽重排序
+  /// 拖拽重排序（对应原项目 ItemTouchCallback）
+  /// onReorderItem 已自动调整 newIndex，无需手动减1
   Future<void> _onReorder(int oldIndex, int newIndex) async {
     setState(() {
-      if (newIndex > oldIndex) {
-        newIndex -= 1;
-      }
       final item = _groups.removeAt(oldIndex);
       _groups.insert(newIndex, item);
       _isMoved = true;
     });
 
-    // 更新所有分组的 order
+    // 更新所有分组的 order（对应原项目 onClearView 中批量更新）
     if (_isMoved) {
       try {
         final updatedGroups = <BookGroup>[];
@@ -265,7 +286,8 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
         }
 
         if (updatedGroups.isNotEmpty) {
-          await appDb.bookGroupDao.insertBookGroup(
+          // 对应原项目使用 update() 批量更新
+          await appDb.bookGroupDao.updateBookGroup(
             bookGroupList: updatedGroups,
           );
         }

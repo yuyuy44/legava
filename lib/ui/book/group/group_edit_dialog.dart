@@ -61,6 +61,10 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
       text: widget.group?.groupName ?? '',
     );
     _bookSort = widget.group?.bookSort ?? -1;
+    // 对应原项目：校验 bookSort 是否在有效范围内，不在则重置为 -1
+    if (_bookSort + 1 < 0 || _bookSort + 1 > 4) {
+      _bookSort = -1;
+    }
     _enableRefresh = widget.group?.enableRefresh ?? true;
     _cover = widget.group?.cover;
   }

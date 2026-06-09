@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 part 'book_group.g.dart';
@@ -71,30 +70,31 @@ class BookGroup {
     return groupId < 0;
   }
 
-  /// 获取分组显示名称
+  /// 获取分组显示名称（对应原项目 getPageTitle 使用 groupName）
+  /// Tab 标签栏直接显示 groupName
   String getDisplayName() {
-    switch (groupId) {
-      case idAll:
-        return '$groupName (全部)';
-      case idAudio:
-        return '$groupName (音频)';
-      case idLocal:
-        return '$groupName (本地)';
-      case idNetNone:
-        return '$groupName (网络未分组)';
-      case idLocalNone:
-        return '$groupName (本地未分组)';
-      case idError:
-        return '$groupName (更新失败)';
-      default:
-        return groupName;
-    }
+    return groupName;
   }
 
   /// 获取管理界面显示名称（对应原项目 getManageName）
-  String getManageName([BuildContext? context]) {
-    // 原项目使用 Context.getString()，Flutter 中简化为直接返回
-    return getDisplayName();
+  /// 管理对话框中显示带后缀的名称，如 "全部(全部)"
+  String getManageName() {
+    switch (groupId) {
+      case idAll:
+        return '$groupName(全部)';
+      case idAudio:
+        return '$groupName(音频)';
+      case idLocal:
+        return '$groupName(本地)';
+      case idNetNone:
+        return '$groupName(网络未分组)';
+      case idLocalNone:
+        return '$groupName(本地未分组)';
+      case idError:
+        return '$groupName(更新失败)';
+      default:
+        return groupName;
+    }
   }
 
   @override

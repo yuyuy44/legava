@@ -486,7 +486,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
           // 长按弹出 GroupEditDialog（对应原项目 tab.view.setOnLongClickListener）
           _showGroupEditDialog(group);
         },
-        child: Tab(text: group.getDisplayName()),
+        child: Tab(text: group.groupName),
       );
     }).toList();
   }
@@ -600,10 +600,11 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     )).toList();
   }
 
-  /// 获取书架样式
+  /// 获取书架样式（对应原项目 BooksFragment.kt Line 65-72）
+  /// bookshelfLayout: 0=列表, 1=网格3列, 2=网格4列, 3=网格5列, 4=网格6列
   books_frag.BookshelfStyle _getBookshelfStyle() {
     final layout = AppConfig.instance.bookshelfLayout;
-    if (layout == 1) {
+    if (layout == 0) {
       return books_frag.BookshelfStyle.list;
     }
     return books_frag.BookshelfStyle.grid;

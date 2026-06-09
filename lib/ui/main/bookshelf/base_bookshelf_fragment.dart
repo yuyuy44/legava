@@ -26,19 +26,15 @@ import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook
 // AppStrings
 import 'package:legado_flutter/res/values/app_arrays.dart'; // AppArrays
-import 'package:legado_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
-import 'package:legado_flutter/ui/book/cache/cache_activity.dart'; // CacheActivity
 import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart'; // GroupManageDialog
-import 'package:legado_flutter/ui/book/import/local/import_local_activity.dart'; // ImportBookScreen
-import 'package:legado_flutter/ui/book/import/remote/remote_book_activity.dart'; // RemoteBookActivity
 import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
-import 'package:legado_flutter/ui/book/manage/bookshelf_manage_activity.dart'; // BookshelfManageActivity
 import 'package:legado_flutter/ui/book/read/open_read_book.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart'; // SearchScreen
 import 'package:legado_flutter/ui/file/file_picker_dialog.dart'; // FilePickerDialog
 import 'package:legado_flutter/ui/file/handle_file_contract.dart'; // HandleFileContract
 import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart'; // bookshelfProvider
 import 'package:legado_flutter/ui/main/bookshelf/style2/bookshelf_fragment2.dart'; // BookshelfFragment2
+import 'package:legado_flutter/ui/main/bookshelf/style1/bookshelf_fragment1.dart'; // BookshelfFragment1
 import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart'; // showWaitDialog, hideWaitDialog
 import 'package:legado_flutter/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
 
@@ -840,8 +836,8 @@ class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
       ref.read(bookshelfProvider.notifier).loadBooks();
       // 监听书架刷新事件
       _setupEventListeners();
-      // 初始化分组数据
-      initBookGroupData();
+      // 注意：不在此处调用 initBookGroupData()，因为 BookshelfFragment1/2
+      // 各自会订阅 flowShow() 来更新分组数据，此处订阅是冗余的
     });
   }
 
@@ -871,7 +867,7 @@ class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
       unsubscribe();
     }
     _eventUnsubscribes.clear();
-    disposeBookGroupData();
+    // 不需要调用 disposeBookGroupData()，因为未在此处订阅 flowShow()
     super.dispose();
   }
 
@@ -895,197 +891,56 @@ class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
   Widget build(BuildContext context) {
     final state = ref.watch(bookshelfProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('书架'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SearchScreen()),
-              );
-            },
-          ),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert),
-            position: PopupMenuPosition.under,
-            onSelected: (value) => _handleMenuAction(value),
-            itemBuilder: (context) {
-              return [
-                PopupMenuItem(value: 'update_toc', child: const Text('更新目录')),
-                PopupMenuItem(value: 'add_local', child: const Text('添加本地书籍')),
-                PopupMenuItem(value: 'remote_book', child: const Text('远程书籍')),
-                PopupMenuItem(value: 'add_url', child: const Text('添加URL书籍')),
-                PopupMenuItem(
-                  value: 'bookshelf_manage',
-                  child: const Text('书架管理'),
-                ),
-                PopupMenuItem(value: 'cache', child: const Text('缓存管理')),
-                PopupMenuItem(value: 'group_manage', child: const Text('分组管理')),
-                PopupMenuItem(value: 'layout', child: const Text('书架布局')),
-                PopupMenuItem(value: 'export', child: const Text('导出书架')),
-                PopupMenuItem(value: 'import', child: const Text('导入书架')),
-                PopupMenuItem(value: 'log', child: const Text('日志')),
-              ];
-            },
-          ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          // 根据 bookGroupStyle 选择书架样式（对应原项目 getFragmentId）
-          // bookGroupStyle == 1 使用 style2，否则使用 style1
-          Consumer(
-            builder: (context, ref, child) {
-              // bookGroupStyle: 0=style1(分组+书籍), 1=style2(单列表)
-              final bookGroupStyle = AppConfig.instance.bookGroupStyle;
+    // 根据 bookGroupStyle 选择书架样式（对应原项目 getFragmentId）
+    // BookshelfFragment1 和 BookshelfFragment2 各自有自己的 Scaffold + AppBar
+    final bookGroupStyle = AppConfig.instance.bookGroupStyle;
 
-              if (bookGroupStyle == 1) {
-                // 使用 style2（对应原项目 BookshelfFragment2）
-                return BookshelfFragment2(
-                  callback: _DefaultBookshelfCallback(ref, context),
-                );
-              }
+    Widget bookshelfWidget;
+    if (bookGroupStyle == 1) {
+      // 使用 style2（对应原项目 BookshelfFragment2 - Folder 模式）
+      bookshelfWidget = BookshelfFragment2(
+        callback: _DefaultBookshelfCallback(ref, context),
+      );
+    } else {
+      // 使用 style1（对应原项目 BookshelfFragment1 - Tab 标签栏模式）
+      bookshelfWidget = BookshelfFragment1(
+        style: BookshelfStyle.grid,
+        callback: _BookshelfPageCallback(ref, context),
+      );
+    }
 
-              // 使用 style1（对应原项目 BookshelfFragment1）
-              final state = ref.watch(bookshelfProvider);
-              books = state.books.map((book) {
-                return BookItem(
-                  bookUrl: book.bookUrl,
-                  name: book.name,
-                  author: book.author,
-                  coverUrl: book.coverUrl,
-                  durChapterIndex: book.durChapterIndex,
-                  totalChapterNum: book.totalChapterNum,
-                  isLocal: book.isLocal,
-                  durChapterTitle: book.durChapterTitle,
-                  latestChapterTitle: book.latestChapterTitle,
-                  durChapterTime: book.durChapterTime,
-                  latestChapterTime: book.latestChapterTime,
-                  lastCheckCount: book.lastCheckCount,
-                  group: book.group,
-                );
-              }).toList();
-
-              // bookshelfLayout: 0=列表, 1=网格3列, 2=网格4列, 3=网格5列, 4=网格6列
-              final layoutStyle = AppConfig.instance.bookshelfLayout == 0
-                  ? BookshelfStyle.list
-                  : BookshelfStyle.grid;
-
-              return BooksFragment(
-                books: books,
-                style: layoutStyle,
-                callback: _BookshelfPageCallback(ref, context),
-              );
-            },
-          ),
-          // 显示添加进度
-          if (state.addBookProgress >= 0)
-            Positioned(
-              bottom: 16,
-              left: 16,
-              right: 16,
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('正在添加书籍... (${state.addBookProgress})'),
-                      const SizedBox(height: 8),
-                      const LinearProgressIndicator(),
-                    ],
-                  ),
+    return Stack(
+      children: [
+        bookshelfWidget,
+        // 显示添加进度
+        if (state.addBookProgress >= 0)
+          Positioned(
+            bottom: 16,
+            left: 16,
+            right: 16,
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('正在添加书籍... (${state.addBookProgress})'),
+                    const SizedBox(height: 8),
+                    const LinearProgressIndicator(),
+                  ],
                 ),
               ),
             ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: showAddBookByUrlAlert,
-        child: const Icon(Icons.add),
-      ),
+          ),
+      ],
     );
   }
 
-  Future<void> _handleMenuAction(String action) async {
-    switch (action) {
-      case 'update_toc':
-        if (books.isNotEmpty) {
-          // ignore: use_build_context_synchronously
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('已添加 ${books.length} 本书籍到更新队列')),
-          );
-        }
-        break;
-      case 'add_local':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const ImportBookScreen()),
-        );
-        break;
-      case 'remote_book':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const RemoteBookActivity()),
-        );
-        break;
-      case 'add_url':
-        showAddBookByUrlAlert();
-        break;
-      case 'bookshelf_manage':
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => const BookshelfManageActivity(groupId: -1),
-          ),
-        );
-        break;
-      case 'cache':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const CacheActivity()),
-        );
-        break;
-      case 'group_manage':
-        showDialog(context: context, builder: (_) => const GroupManageDialog());
-        break;
-      case 'layout':
-        configBookshelf();
-        break;
-      case 'export':
-        final messenger = ScaffoldMessenger.of(context);
-        final viewModel = ref.read(bookshelfProvider.notifier);
-        if (books.isEmpty) {
-          messenger.showSnackBar(const SnackBar(content: Text('书架为空，无法导出')));
-          return;
-        }
-        try {
-          await viewModel.exportBookshelf(books.cast(), (filePath) {
-            messenger.showSnackBar(SnackBar(content: Text('导出成功: $filePath')));
-          });
-        } catch (e) {
-          messenger.showSnackBar(SnackBar(content: Text('导出失败: $e')));
-        }
-        break;
-      case 'import':
-        importBookshelfAlert(0);
-        break;
-      case 'log':
-        showDialog(
-          context: context,
-          builder: (dialogContext) => const AppLogDialog(),
-        );
-        break;
-    }
-  }
 }
 
 /// 书架页面回调实现（style1 使用）
 class _BookshelfPageCallback
-    implements BaseBooksAdapterCallback, BooksFragmentCallback {
+    implements BaseBookshelfFragmentCallback, BaseBooksAdapterCallback, BooksFragmentCallback {
   final WidgetRef ref;
   final BuildContext context;
 
@@ -1126,6 +981,22 @@ class _BookshelfPageCallback
   Future<void> onRefresh() async {
     // 下拉刷新：重新加载书籍列表（对应原项目 SwipeRefreshLayout.onRefresh）
     await ref.read(bookshelfProvider.notifier).loadBooks();
+  }
+
+  @override
+  void search() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SearchScreen()),
+    );
+  }
+
+  @override
+  void editGroup() {
+    showDialog(
+      context: context,
+      builder: (_) => const GroupManageDialog(),
+    );
   }
 }
 
