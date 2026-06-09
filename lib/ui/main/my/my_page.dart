@@ -32,9 +32,9 @@ class _MyPageState extends ConsumerState<MyPage> {
   /// 主题模式选项（对应原项目 NameListPreference）
   static const List<_ThemeOption> _themeOptions = [
     _ThemeOption(key: '0', label: '跟随系统', icon: Icons.brightness_auto),
-    _ThemeOption(key: '1', label: '日间', icon: Icons.light_mode),
-    _ThemeOption(key: '2', label: '夜间', icon: Icons.dark_mode),
-    _ThemeOption(key: '3', label: 'E-Ink', icon: Icons.chrome_reader_mode),
+    _ThemeOption(key: '1', label: '亮色主题', icon: Icons.light_mode),
+    _ThemeOption(key: '2', label: '暗色主题', icon: Icons.dark_mode),
+    _ThemeOption(key: '3', label: 'E-Ink(墨水屏)', icon: Icons.chrome_reader_mode),
   ];
 
   /// Web 服务状态事件监听取消函数
@@ -78,7 +78,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           ListTile(
             leading: const Icon(Icons.source),
             title: const Text('书源管理'),
-            subtitle: const Text('管理书籍书源'),
+            subtitle: const Text('新建、导入、编辑或管理书源'),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
@@ -92,7 +92,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           ListTile(
             leading: const Icon(Icons.list_alt),
             title: const Text('TXT 目录规则'),
-            subtitle: const Text('管理 TXT 书籍目录识别规则'),
+            subtitle: const Text('配置 TXT 目录规则'),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const TxtTocRuleActivity()),
@@ -100,11 +100,11 @@ class _MyPageState extends ConsumerState<MyPage> {
             },
           ),
 
-          // 净化替换（对应原项目 pref_main.xml Line 21-26: replaceManage）
+          // 替换净化（对应原项目 pref_main.xml Line 21-26: replaceManage）
           ListTile(
             leading: const Icon(Icons.cleaning_services),
-            title: const Text('净化替换'),
-            subtitle: const Text('管理文本替换规则'),
+            title: const Text('替换净化'),
+            subtitle: const Text('配置替换净化规则'),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const ReplaceRuleActivity()),
@@ -112,11 +112,11 @@ class _MyPageState extends ConsumerState<MyPage> {
             },
           ),
 
-          // 词典规则（对应原项目 pref_main.xml Line 28-33: dictRuleManage）
+          // 字典规则（对应原项目 pref_main.xml Line 28-33: dictRuleManage）
           ListTile(
             leading: const Icon(Icons.translate),
-            title: const Text('词典规则'),
-            subtitle: const Text('管理词典查询规则'),
+            title: const Text('字典规则'),
+            subtitle: const Text('配置字典规则'),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const DictRuleActivity()),
@@ -128,30 +128,40 @@ class _MyPageState extends ConsumerState<MyPage> {
           ListTile(
             leading: Icon(_currentThemeIcon),
             title: const Text('主题模式'),
-            subtitle: Text(_currentThemeLabel),
+            subtitle: const Text('选择主题模式'),
             onTap: () => _showThemeModeDialog(),
           ),
 
           // Web 服务开关（对应原项目 pref_main.xml Line 45-52: webService）
-          // 使用 GestureDetector 包裹 SwitchListTile 以支持长按
           GestureDetector(
             onLongPress: () => _showWebServiceMenu(),
             child: SwitchListTile(
               secondary: const Icon(Icons.language),
-              title: const Text('Web服务'),
+              title: const Text('Web 服务'),
               subtitle: Text(_webServiceSubtitle),
               value: AppConfig.instance.webServiceEnable,
               onChanged: (value) => _toggleWebService(value),
             ),
           ),
 
-          const Divider(),
+          // "设置"分组标题（对应原项目 PreferenceCategory title="设置"）
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(
+              '设置',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey,
+              ),
+            ),
+          ),
 
           // 备份与恢复（对应原项目 pref_main.xml Line 60-65: web_dav_setting）
           ListTile(
             leading: const Icon(Icons.backup),
             title: const Text('备份与恢复'),
-            subtitle: const Text('WebDav、本地备份'),
+            subtitle: const Text('WebDav 设置/导入旧版本数据'),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
@@ -165,7 +175,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           ListTile(
             leading: const Icon(Icons.palette),
             title: const Text('主题设置'),
-            subtitle: const Text('日间/夜间模式、主题颜色'),
+            subtitle: const Text('与界面/颜色相关的一些设置'),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
@@ -175,11 +185,11 @@ class _MyPageState extends ConsumerState<MyPage> {
             },
           ),
 
-          // 其他设置（对应原项目 pref_main.xml Line 74-80: setting）
+          // 其它设置（对应原项目 pref_main.xml Line 74-80: setting）
           ListTile(
             leading: const Icon(Icons.settings),
-            title: const Text('其他设置'),
-            subtitle: const Text('应用配置、阅读设置等'),
+            title: const Text('其它设置'),
+            subtitle: const Text('与功能相关的一些设置'),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
@@ -189,13 +199,24 @@ class _MyPageState extends ConsumerState<MyPage> {
             },
           ),
 
-          const Divider(),
+          // "其它"分组标题（对应原项目 PreferenceCategory title="其它"）
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(
+              '其它',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey,
+              ),
+            ),
+          ),
 
           // 书签（对应原项目 pref_main.xml Line 92-97: bookmark）
           ListTile(
             leading: const Icon(Icons.bookmark),
             title: const Text('书签'),
-            subtitle: const Text('查看所有书签'),
+            subtitle: const Text('所有书签'),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const AllBookmarkActivity()),
@@ -207,7 +228,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           ListTile(
             leading: const Icon(Icons.history),
             title: const Text('阅读记录'),
-            subtitle: const Text('查看阅读历史记录'),
+            subtitle: const Text('阅读时间记录'),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const ReadRecordActivity()),
@@ -219,7 +240,7 @@ class _MyPageState extends ConsumerState<MyPage> {
           ListTile(
             leading: const Icon(Icons.folder),
             title: const Text('文件管理'),
-            subtitle: const Text('管理本地书籍文件'),
+            subtitle: const Text('管理私有文件夹的文件'),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const FileManageActivity()),
@@ -231,7 +252,6 @@ class _MyPageState extends ConsumerState<MyPage> {
           ListTile(
             leading: const Icon(Icons.info),
             title: const Text('关于'),
-            subtitle: const Text('版本信息、开源许可'),
             onTap: () {
               Navigator.of(
                 context,
@@ -259,7 +279,7 @@ class _MyPageState extends ConsumerState<MyPage> {
     if (webService.isRunning) {
       return webService.httpUrl;
     }
-    return AppConfig.instance.webServiceEnable ? '已启用（未运行）' : '未启用';
+    return '用浏览器写源或看书';
   }
 
   /// 切换 Web 服务开关
@@ -368,15 +388,6 @@ class _MyPageState extends ConsumerState<MyPage> {
   }
 
   // ==================== 主题模式相关 ====================
-
-  /// 当前主题模式标签
-  String get _currentThemeLabel {
-    final mode = AppConfig.instance.themeMode;
-    return _themeOptions.firstWhere(
-      (opt) => opt.key == mode,
-      orElse: () => _themeOptions.first,
-    ).label;
-  }
 
   /// 当前主题模式图标
   IconData get _currentThemeIcon {

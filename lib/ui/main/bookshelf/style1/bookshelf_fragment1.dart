@@ -233,11 +233,6 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                     ),
                   );
                   break;
-                case 'search':
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const SearchScreen()),
-                  );
-                  break;
                 case 'update_toc':
                   final mainVm = ref.read(mainViewModelProvider.notifier);
                   final messenger = ScaffoldMessenger.of(context);
@@ -332,26 +327,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'remote',
-                child: Row(
-                  children: [
-                    Icon(Icons.cloud_download),
-                    SizedBox(width: 8),
-                    Text('远程书籍'),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'search',
-                child: Row(
-                  children: [
-                    Icon(Icons.search),
-                    SizedBox(width: 8),
-                    Text('搜索'),
-                  ],
-                ),
-              ),
+              // 对应原项目 main_bookshelf.xml 菜单顺序
               const PopupMenuItem(
                 value: 'update_toc',
                 child: Row(
@@ -363,32 +339,22 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 ),
               ),
               const PopupMenuItem(
-                value: 'layout',
-                child: Row(
-                  children: [
-                    Icon(Icons.view_quilt),
-                    SizedBox(width: 8),
-                    Text('书架布局'),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'group_manage',
-                child: Row(
-                  children: [
-                    Icon(Icons.groups),
-                    SizedBox(width: 8),
-                    Text('分组管理'),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
                 value: 'add_local',
                 child: Row(
                   children: [
                     Icon(Icons.add),
                     SizedBox(width: 8),
-                    Text('添加本地书籍'),
+                    Text('本地导入'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'remote',
+                child: Row(
+                  children: [
+                    Icon(Icons.cloud_download),
+                    SizedBox(width: 8),
+                    Text('远程书籍'),
                   ],
                 ),
               ),
@@ -398,7 +364,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.link),
                     SizedBox(width: 8),
-                    Text('添加URL书籍'),
+                    Text('网址导入'),
                   ],
                 ),
               ),
@@ -418,7 +384,27 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.download),
                     SizedBox(width: 8),
-                    Text('下载管理'),
+                    Text('缓存导出'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'group_manage',
+                child: Row(
+                  children: [
+                    Icon(Icons.groups),
+                    SizedBox(width: 8),
+                    Text('分组管理'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'layout',
+                child: Row(
+                  children: [
+                    Icon(Icons.view_quilt),
+                    SizedBox(width: 8),
+                    Text('书架布局'),
                   ],
                 ),
               ),

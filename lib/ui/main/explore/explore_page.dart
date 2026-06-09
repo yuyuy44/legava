@@ -25,7 +25,6 @@ class ExplorePage extends ConsumerStatefulWidget {
 
 class _ExplorePageState extends ConsumerState<ExplorePage> {
   final ScrollController _scrollController = ScrollController();
-  bool _isSearching = false;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
 
@@ -41,51 +40,76 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   Widget build(BuildContext context) {
     final state = ref.watch(exploreViewModelProvider);
     final viewModel = ref.read(exploreViewModelProvider.notifier);
+    final theme = Theme.of(context);
+
+    // 对应原项目 view_search.xml: 圆角半透明背景搜索栏
+    final searchBgColor = theme.brightness == Brightness.dark
+        ? Colors.white.withValues(alpha: 0.1)
+        : Colors.black.withValues(alpha: 0.05);
 
     return Scaffold(
       appBar: AppBar(
-        title: _isSearching
-            ? TextField(
-                controller: _searchController,
-                focusNode: _searchFocusNode,
-                decoration: const InputDecoration(
-                  hintText: '屏幕查找',
-                  border: InputBorder.none,
-                ),
-                textInputAction: TextInputAction.search,
-                onChanged: (value) {
-                  viewModel.search(value.isEmpty ? null : value);
-                },
-              )
-            : const Text('发现'),
-        actions: [
-          // 搜索按钮
-          IconButton(
-            icon: Icon(_isSearching ? Icons.close : Icons.search),
-            onPressed: () {
-              setState(() {
-                _isSearching = !_isSearching;
-                if (!_isSearching) {
-                  _searchController.clear();
-                  viewModel.search(null);
-                } else {
-                  _searchFocusNode.requestFocus();
-                }
-              });
+        // 对应原项目 TitleBar: 标题 + 搜索栏嵌入
+        title: SizedBox(
+          height: 30,
+          // 对应原项目 bg_searchview: 圆角35dp半透明背景
+          child: TextField(
+            controller: _searchController,
+            focusNode: _searchFocusNode,
+            decoration: InputDecoration(
+              // 对应原项目 queryHint = "屏幕查找"
+              hintText: '屏幕查找',
+              hintStyle: const TextStyle(fontSize: 14),
+              // 对应原项目 searchHintIcon = ic_search_hint
+              prefixIcon: const Icon(Icons.search, size: 16),
+              prefixIconConstraints:
+                  const BoxConstraints(minWidth: 28, minHeight: 0),
+              suffixIcon: _searchController.text.isNotEmpty
+                  ? GestureDetector(
+                      onTap: () {
+                        _searchController.clear();
+                        viewModel.search(null);
+                        setState(() {});
+                      },
+                      child: const Icon(Icons.clear, size: 16),
+                    )
+                  : null,
+              suffixIconConstraints:
+                  const BoxConstraints(minWidth: 28, minHeight: 0),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 0),
+              filled: true,
+              fillColor: searchBgColor,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(35),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(35),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(35),
+                borderSide: BorderSide.none,
+              ),
+            ),
+            style: const TextStyle(fontSize: 14),
+            textInputAction: TextInputAction.search,
+            onChanged: (value) {
+              viewModel.search(value.isEmpty ? null : value);
+              setState(() {});
             },
           ),
-          // 分组菜单按钮（对应原项目 menu_group，带子菜单）
+        ),
+        actions: [
+          // 分组菜单按钮（对应原项目 menu_group: ic_groups, 带子菜单）
           PopupMenuButton<String>(
             icon: const Icon(Icons.group),
             tooltip: '分组',
             onSelected: (group) {
               _searchController.text = 'group:$group';
               viewModel.search('group:$group');
-              if (!_isSearching) {
-                setState(() {
-                  _isSearching = true;
-                });
-              }
+              setState(() {});
             },
             itemBuilder: (context) {
               return state.groups
@@ -383,7 +407,8 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
       onTap: widget.onToggle,
       onLongPress: widget.onLongPress,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        // 对应原项目 item_find_book.xml: padding 16dp水平, 12dp垂直
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -431,10 +456,10 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
                 ],
               ),
             ),
-            // 探索分类标签区域（对应原项目 flexbox）
+            // 探索分类标签区域（对应原项目 flexbox: marginTop=8dp, padding=3dp）
             if (widget.isExpanded) ...[
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.only(left: 8, right: 8, top: 8),
                 child: _isLoadingKinds
                     ? const SizedBox.shrink()
                     : _exploreKinds != null && _exploreKinds!.isNotEmpty
@@ -480,21 +505,28 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
       onTap: kind.url != null && kind.url!.isNotEmpty
           ? () => widget.onExploreKindTap(kind)
           : null,
-      child: Container(
-        // 对应原项目 margin=3dp
-        margin: const EdgeInsets.all(3),
-        // 对应原项目 shape_fillet_btn: 圆角16dp
-        decoration: BoxDecoration(
-          color: chipBgColor,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        // 对应原项目 padding: 4dp上下, 12dp左右
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: Text(
-          kind.title,
-          style: textStyle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+      child: InkWell(
+        // 对应原项目 selector_fillet_btn_bg: 圆角16dp，有按压状态颜色变化
+        borderRadius: BorderRadius.circular(16),
+        onTap: kind.url != null && kind.url!.isNotEmpty
+            ? () => widget.onExploreKindTap(kind)
+            : null,
+        child: Container(
+          // 对应原项目 margin=3dp
+          margin: const EdgeInsets.all(3),
+          // 对应原项目 shape_fillet_btn: 圆角16dp
+          decoration: BoxDecoration(
+            color: chipBgColor,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          // 对应原项目 padding: 4dp上下, 12dp左右
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Text(
+            kind.title,
+            style: textStyle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ),
     );

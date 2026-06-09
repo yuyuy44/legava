@@ -509,6 +509,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               }
             },
             itemBuilder: (context) => [
+              // 对应原项目 main_bookshelf.xml 菜单顺序
               const PopupMenuItem(
                 value: 'update_toc',
                 child: Row(
@@ -518,7 +519,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               const PopupMenuItem(
                 value: 'add_local',
                 child: Row(
-                  children: [Icon(Icons.add), SizedBox(width: 8), Text('添加本地书籍')],
+                  children: [Icon(Icons.add), SizedBox(width: 8), Text('本地导入')],
                 ),
               ),
               const PopupMenuItem(
@@ -530,7 +531,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               const PopupMenuItem(
                 value: 'add_url',
                 child: Row(
-                  children: [Icon(Icons.link), SizedBox(width: 8), Text('添加URL书籍')],
+                  children: [Icon(Icons.link), SizedBox(width: 8), Text('网址导入')],
                 ),
               ),
               const PopupMenuItem(
@@ -542,7 +543,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               const PopupMenuItem(
                 value: 'download',
                 child: Row(
-                  children: [Icon(Icons.download), SizedBox(width: 8), Text('下载管理')],
+                  children: [Icon(Icons.download), SizedBox(width: 8), Text('缓存导出')],
                 ),
               ),
               const PopupMenuItem(
@@ -572,7 +573,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               const PopupMenuItem(
                 value: 'log',
                 child: Row(
-                  children: [Icon(Icons.info), SizedBox(width: 8), Text('日志查看')],
+                  children: [Icon(Icons.info), SizedBox(width: 8), Text('日志')],
                 ),
               ),
             ],
