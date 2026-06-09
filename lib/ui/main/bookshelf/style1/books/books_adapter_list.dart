@@ -54,9 +54,11 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
     return GestureDetector(
       onTap: () => widget.callback.clickBook(book),
       onLongPress: () => widget.callback.longClickBook(book),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Row(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: double.infinity),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             // 封面图片 + Badge
@@ -205,6 +207,7 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
