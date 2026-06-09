@@ -842,6 +842,7 @@ class BookshelfPageWidget extends ConsumerStatefulWidget {
 class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
     with BaseBookshelfFragmentMixin<BookshelfPageWidget> {
   Function()? _eventUnsubscribe;
+  final List<Function()> _eventUnsubscribes = [];
 
   @override
   void initState() {
@@ -863,14 +864,23 @@ class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
       ref.read(bookshelfProvider.notifier).loadBooks();
     });
     // 监听书架回到顶部事件（对应原项目 BaseBookshelfFragment.gotoTop）
-    observeEvent(EventBus.bookshelfGotoTop, (data) {
+    _eventUnsubscribes.add(observeEvent(EventBus.bookshelfGotoTop, (data) {
       gotoTop();
-    });
+    }));
+    // 监听布局变更事件（对应原项目 recreate）
+    _eventUnsubscribes.add(observeEvent(EventBus.recreate, (_) {
+      if (!mounted) return;
+      setState(() {});
+    }));
   }
 
   @override
   void dispose() {
     _eventUnsubscribe?.call();
+    for (final unsubscribe in _eventUnsubscribes) {
+      unsubscribe();
+    }
+    _eventUnsubscribes.clear();
     disposeBookGroupData();
     super.dispose();
   }
