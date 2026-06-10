@@ -167,6 +167,11 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
     await delete(searchKeywords).go();
   }
 
+  /// 根据关键词文字删除（对应原项目 delete(searchKeyword) 简化调用）
+  Future<void> deleteByWord(String word) async {
+    await (delete(searchKeywords)..where((t) => t.word.equals(word))).go();
+  }
+
   // ==================== 辅助方法 ====================
 
   /// 将 Drift 行数据映射到 SearchKeyword 实体

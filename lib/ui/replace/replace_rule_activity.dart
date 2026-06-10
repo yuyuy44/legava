@@ -1,6 +1,7 @@
 /// 替换规则管理页面 - 对应原 Android 项目的 ReplaceRuleActivity.kt
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -33,6 +34,8 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
   String _searchKeyword = '';
   bool _isSelectionMode = false;
   List<String> _groups = []; // 分组列表（对应原项目 groups）
+  StreamSubscription<List<String>>? _groupsSubscription; // 分组数据流订阅（对应原项目 observeGroupData）
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -40,27 +43,31 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
     // 加载数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(replaceRuleViewModelProvider.notifier).loadRules();
-      _loadGroups();
+      _listenGroupsStream();
     });
   }
 
   @override
   void dispose() {
+    _groupsSubscription?.cancel();
+    _searchController.dispose();
     // 对应原项目 onDestroy Line 314-317: ContentProcessor.upReplaceRules()
     // 原项目调用伴生对象的静态方法更新所有处理器的替换规则
     ContentProcessor.updateAllReplaceRules();
     super.dispose();
   }
 
-  /// 加载分组列表（对应原项目 observeGroupData）
-  Future<void> _loadGroups() async {
-    final groups =
-        await ref.read(replaceRuleViewModelProvider.notifier).getGroups();
-    if (mounted) {
-      setState(() {
-        _groups = groups;
-      });
-    }
+  /// 实时监听分组数据变化（对应原项目 observeGroupData）
+  void _listenGroupsStream() {
+    _groupsSubscription?.cancel();
+    _groupsSubscription =
+        ref.read(replaceRuleViewModelProvider.notifier).flowGroups().listen((groups) {
+      if (mounted) {
+        setState(() {
+          _groups = groups;
+        });
+      }
+    });
   }
 
   @override
@@ -69,8 +76,41 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('替换规则管理'),
+        // 搜索框内嵌在 TitleBar（对应原项目 TitleBar + SearchView）
+        title: TextField(
+          controller: _searchController,
+          decoration: InputDecoration(
+            hintText: '搜索替换规则',
+            border: InputBorder.none,
+            hintStyle: const TextStyle(color: Colors.white70),
+          ),
+          style: const TextStyle(color: Colors.white),
+          onChanged: (value) {
+            // 实时搜索（对应原项目 onQueryTextChange）
+            _searchKeyword = value.trim();
+            if (_searchKeyword.isEmpty) {
+              ref.read(replaceRuleViewModelProvider.notifier).loadRules();
+            } else if (_searchKeyword == '无分组') {
+              ref.read(replaceRuleViewModelProvider.notifier).loadNoGroupRules();
+            } else if (_searchKeyword.startsWith('group:')) {
+              final group = _searchKeyword.substring(6);
+              ref.read(replaceRuleViewModelProvider.notifier).searchByGroup(group);
+            } else {
+              ref.read(replaceRuleViewModelProvider.notifier).searchRules(_searchKeyword);
+            }
+          },
+        ),
         actions: [
+          // 清除搜索按钮
+          if (_searchController.text.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.clear),
+              onPressed: () {
+                _searchController.clear();
+                _searchKeyword = '';
+                ref.read(replaceRuleViewModelProvider.notifier).loadRules();
+              },
+            ),
           // 分组过滤菜单（对应原项目 menu_group，showAsAction="always"）
           PopupMenuButton<String>(
             icon: const Icon(Icons.group),
@@ -113,17 +153,15 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                   )),
             ],
           ),
-          // 搜索框
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () => _showSearchDialog(),
-          ),
-          // 添加规则
-          IconButton(icon: const Icon(Icons.add), onPressed: () => _addRule()),
           // 更多菜单（对应原项目 replace_rule.xml）
           PopupMenuButton<String>(
             onSelected: _onMenuSelected,
             itemBuilder: (context) => [
+              // 添加替换规则（对应原项目 menu_add_replace_rule）
+              const PopupMenuItem(
+                value: 'add',
+                child: Text('添加替换规则'),
+              ),
               const PopupMenuItem(
                 value: 'import_online',
                 child: Text('在线导入'),
@@ -161,12 +199,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
           ),
         ],
       ),
-      floatingActionButton: _isSelectionMode
-          ? null
-          : FloatingActionButton(
-              onPressed: _addRule,
-              child: const Icon(Icons.add),
-            ),
+      // 原项目无 FAB，添加规则通过菜单项实现
     );
   }
 
@@ -258,47 +291,6 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
     );
   }
 
-  /// 显示搜索对话框
-  Future<void> _showSearchDialog() async {
-    final controller = TextEditingController(text: _searchKeyword);
-
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('搜索替换规则'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            hintText: '输入关键词搜索',
-            prefixIcon: Icon(Icons.search),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: const Text('搜索'),
-          ),
-        ],
-      ),
-    );
-
-    if (result != null) {
-      setState(() {
-        _searchKeyword = result;
-      });
-
-      if (result.isEmpty) {
-        ref.read(replaceRuleViewModelProvider.notifier).loadRules();
-      } else {
-        ref.read(replaceRuleViewModelProvider.notifier).searchRules(result);
-      }
-    }
-  }
-
   /// 添加规则
   Future<void> _addRule() async {
     final result = await Navigator.of(context).push(
@@ -313,6 +305,11 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
   /// 菜单选择处理（对应原项目 ReplaceRuleActivity.onCompatOptionsItemSelected Line 221-245）
   Future<void> _onMenuSelected(String value) async {
     switch (value) {
+      case 'add':
+        // 添加替换规则（对应原项目 menu_add_replace_rule）
+        await _addRule();
+        break;
+
       case 'import_online':
         // 在线导入（对应原项目 Line 228, 273-303）
         await _showImportOnlineDialog();
@@ -348,12 +345,12 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
     switch (value) {
       case 'group_manage':
         await _showGroupManageDialog();
-        // 重新加载分组列表
-        await _loadGroups();
+        // 分组数据已通过 flowGroups 实时监听，无需手动刷新
         break;
 
       case 'group_null':
         // 无分组（对应原项目 searchView.setQuery(getString(R.string.no_group), true)）
+        _searchController.text = '无分组';
         ref.read(replaceRuleViewModelProvider.notifier).loadNoGroupRules();
         break;
 
@@ -361,6 +358,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
         // 动态分组项（对应原项目 else if (item.groupId == R.id.replace_group)）
         if (value.startsWith('group:')) {
           final group = value.substring(6);
+          _searchController.text = 'group:$group';
           ref.read(replaceRuleViewModelProvider.notifier).searchByGroup(group);
         }
         break;

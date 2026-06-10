@@ -81,7 +81,7 @@ class CacheViewModel extends StateNotifier<CacheState> {
           books.sort((a, b) => b.durChapterTime.compareTo(a.durChapterTime));
           break;
         case 1: // 按 latestChapterTime 降序
-          books.sort((a, b) => (b.latestChapterTime ?? 0).compareTo(a.latestChapterTime ?? 0));
+          books.sort((a, b) => (b.latestChapterTime).compareTo(a.latestChapterTime));
           break;
         case 2: // 按书名中文排序
           books.sort((a, b) => a.name.cnCompare(b.name));
@@ -91,8 +91,8 @@ class CacheViewModel extends StateNotifier<CacheState> {
           break;
         case 4: // 按 max(latestChapterTime, durChapterTime) 降序
           books.sort((a, b) {
-            final aLatest = a.latestChapterTime ?? 0;
-            final bLatest = b.latestChapterTime ?? 0;
+            final aLatest = a.latestChapterTime;
+            final bLatest = b.latestChapterTime;
             final aTime = aLatest > a.durChapterTime ? aLatest : a.durChapterTime;
             final bTime = bLatest > b.durChapterTime ? bLatest : b.durChapterTime;
             return bTime.compareTo(aTime);

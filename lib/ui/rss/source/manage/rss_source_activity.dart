@@ -14,7 +14,6 @@ import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
 import 'package:legado_flutter/ui/rss/source/edit/rss_source_edit_activity.dart';
 import 'package:legado_flutter/ui/rss/source/manage/group_manage_dialog.dart';
 import 'package:legado_flutter/ui/rss/source/manage/rss_source_adapter.dart';
-import 'package:legado_flutter/ui/rss/source/manage/rss_source_sort.dart';
 import 'package:legado_flutter/ui/rss/source/manage/rss_source_view_model.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart';
@@ -38,9 +37,6 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   StreamSubscription<List<RssSource>>? _sourcesSubscription;
   String _currentSearchKey = '';
   bool _isSearching = false; // 搜索框是否展开
-  // 排序状态（对应原项目 sort / sortAscending）
-  RssSourceSort _sortType = RssSourceSort.defaultSort;
-  bool _sortAscending = true;
   // 分组列表（对应原项目 groups / groupMenu）
   List<String> _groups = [];
   StreamSubscription<List<String>>? _groupsSubscription;
@@ -86,7 +82,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     _sourcesSubscription = stream.listen((sources) {
       if (mounted) {
         setState(() {
-          _sources = _sortSources(sources, _sortType, _sortAscending);
+          _sources = sources;
         });
       }
     });
@@ -110,41 +106,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       appBar: AppBar(
         title: const Text('RSS 源管理'),
         actions: [
-          // 排序按钮（对应原项目 ic_sort showAsAction="always"）
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.sort),
-            tooltip: '排序',
-            onSelected: _handleSortAction,
-            itemBuilder: (context) => [
-              // 降序开关（对应原项目 menu_sort_desc checkable）
-              CheckedPopupMenuItem<String>(
-                value: 'sort_desc',
-                checked: !_sortAscending,
-                child: const Text('降序'),
-              ),
-              const PopupMenuDivider(),
-              // 排序方式（对应原项目 menu_group_sort checkableBehavior="single"）
-              ...RssSourceSort.values.map((sortType) {
-                String label;
-                switch (sortType) {
-                  case RssSourceSort.defaultSort:
-                    label = '手动排序';
-                  case RssSourceSort.name:
-                    label = '名称排序';
-                  case RssSourceSort.url:
-                    label = 'URL排序';
-                  case RssSourceSort.enable:
-                    label = '启用状态排序';
-                }
-                return CheckedPopupMenuItem<String>(
-                  value: 'sort_${sortType.name}',
-                  checked: _sortType == sortType,
-                  child: Text(label),
-                );
-              }),
-            ],
-          ),
-          // 分组按钮（对应原项目 ic_groups showAsAction="always"）
+          // 分组按钮（对应原项目 menu_group showAsAction="always"）
           PopupMenuButton<String>(
             icon: const Icon(Icons.group),
             tooltip: '分组',
@@ -192,7 +154,6 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
               const PopupMenuItem(value: 'import_online', child: Text('在线导入')),
               const PopupMenuItem(value: 'import_qr', child: Text('二维码导入')),
               const PopupMenuItem(value: 'import_default', child: Text('导入默认')),
-              const PopupMenuItem(value: 'export', child: Text('导出')),
               const PopupMenuItem(value: 'help', child: Text('帮助')),
             ],
           ),
@@ -424,86 +385,6 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     });
   }
 
-  /// 处理排序菜单操作（对应原项目 action_sort 子菜单）
-  void _handleSortAction(String action) {
-    if (action == 'sort_desc') {
-      // 切换降序（对应原项目 menu_sort_desc）
-      setState(() {
-        _sortAscending = !_sortAscending;
-      });
-      _applySort();
-    } else if (action.startsWith('sort_')) {
-      final sortName = action.substring(5);
-      final sortType = RssSourceSort.values.firstWhere(
-        (e) => e.name == sortName,
-        orElse: () => RssSourceSort.defaultSort,
-      );
-      setState(() {
-        _sortType = sortType;
-      });
-      _applySort();
-    }
-  }
-
-  /// 应用排序到当前源列表
-  void _applySort() {
-    setState(() {
-      _sources = _sortSources(_sources, _sortType, _sortAscending);
-    });
-  }
-
-  /// 对源列表进行排序（对应原项目 BookSourceActivity sort 逻辑）
-  List<RssSource> _sortSources(
-    List<RssSource> data,
-    RssSourceSort sort,
-    bool ascending,
-  ) {
-    final sorted = List<RssSource>.from(data);
-    if (sort == RssSourceSort.defaultSort) {
-      sorted.sort((a, b) => a.customOrder.compareTo(b.customOrder));
-      if (!ascending) {
-        return sorted.reversed.toList();
-      }
-      return sorted;
-    }
-    if (ascending) {
-      switch (sort) {
-        case RssSourceSort.name:
-          sorted.sort((a, b) => a.sourceName.compareTo(b.sourceName));
-        case RssSourceSort.url:
-          sorted.sort((a, b) => a.sourceUrl.compareTo(b.sourceUrl));
-        case RssSourceSort.enable:
-          sorted.sort((a, b) {
-            var sortNum = -(a.enabled ? 1 : 0).compareTo(b.enabled ? 1 : 0);
-            if (sortNum == 0) {
-              sortNum = a.sourceName.compareTo(b.sourceName);
-            }
-            return sortNum;
-          });
-        case RssSourceSort.defaultSort:
-          break;
-      }
-    } else {
-      switch (sort) {
-        case RssSourceSort.name:
-          sorted.sort((a, b) => b.sourceName.compareTo(a.sourceName));
-        case RssSourceSort.url:
-          sorted.sort((a, b) => b.sourceUrl.compareTo(a.sourceUrl));
-        case RssSourceSort.enable:
-          sorted.sort((a, b) {
-            var sortNum = (a.enabled ? 1 : 0).compareTo(b.enabled ? 1 : 0);
-            if (sortNum == 0) {
-              sortNum = a.sourceName.compareTo(b.sourceName);
-            }
-            return sortNum;
-          });
-        case RssSourceSort.defaultSort:
-          break;
-      }
-    }
-    return sorted;
-  }
-
   /// 处理分组菜单操作（对应原项目 menu_group 子菜单）
   void _handleGroupAction(String action) {
     switch (action) {
@@ -572,11 +453,6 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       case 'import_default':
         // 导入默认（对应原项目 Line 129）
         await _importDefaultSources();
-        break;
-
-      case 'export':
-        // 导出（对应原项目 Line 162-169）
-        await _exportSources(_sources);
         break;
 
       case 'help':

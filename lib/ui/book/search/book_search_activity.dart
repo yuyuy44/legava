@@ -9,6 +9,7 @@ import 'package:legado_flutter/data/entities/search_book.dart';
 import 'package:legado_flutter/data/entities/search_keyword.dart'; // SearchKeyword
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/models/web_book/search_model.dart'; // SearchModelNotifier, searchModelProvider
+import 'package:legado_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
 import 'package:legado_flutter/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
 import 'search_scope.dart'; // SearchScope
@@ -90,6 +91,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             keys.add('$name-$author');
           }
           keys.add(name);
+          keys.add(book.bookUrl); // 对应原项目 keys.add(it.bookUrl)
         }
       }
       if (mounted) {
@@ -357,6 +359,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
+  /// 删除单条搜索历史（对应原项目 HistoryKeyAdapter.onLongClick -> deleteHistory）
+  Future<void> _deleteHistory(String keyword) async {
+    try {
+      await appDb.searchKeywordDao.deleteByWord(keyword);
+      if (mounted) {
+        setState(() {
+          _searchHistory.remove(keyword);
+        });
+      }
+    } catch (e) {
+      debugPrint('删除搜索历史失败: $e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -428,6 +444,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       : '搜索范围: ${_searchScope.displayNames.join(', ')}',
                 ),
               ),
+              // 日志（对应原项目 menu_log）
+              const PopupMenuItem(
+                value: 'log',
+                child: Text('日志'),
+              ),
             ],
           ),
         ],
@@ -498,6 +519,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       case 'search_scope':
         _showSearchScopeDialog();
         break;
+      case 'log':
+        // 日志（对应原项目 menu_log -> AppLogDialog）
+        showDialog(
+          context: context,
+          builder: (context) => const AppLogDialog(),
+        );
+        break;
     }
   }
 
@@ -565,17 +593,23 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
         const SizedBox(height: 8),
 
-        // 历史记录列表
+        // 历史记录列表（对应原项目 HistoryKeyAdapter，支持长按单条删除）
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: _searchHistory.map((keyword) {
-            return ActionChip(
-              label: Text(keyword),
-              onPressed: () {
-                _searchController.text = keyword;
-                _performSearch(keyword);
+            return InkWell(
+              onLongPress: () {
+                // 长按删除单条历史（对应原项目 HistoryKeyAdapter.onLongClick -> deleteHistory）
+                _deleteHistory(keyword);
               },
+              child: ActionChip(
+                label: Text(keyword),
+                onPressed: () {
+                  _searchController.text = keyword;
+                  _performSearch(keyword);
+                },
+              ),
             );
           }).toList(),
         ),
@@ -851,8 +885,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   bool _isInBookshelf(SearchBook book) {
     final name = book.name;
     final author = book.author;
+    final bookUrl = book.bookUrl;
     final key = author.isNotEmpty ? '$name-$author' : name;
-    return _bookshelfKeys.contains(key) || _bookshelfKeys.contains(name);
+    return _bookshelfKeys.contains(key) || _bookshelfKeys.contains(bookUrl);
   }
 
   @override

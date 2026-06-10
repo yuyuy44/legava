@@ -8,6 +8,7 @@ import 'package:legado_flutter/helpers/storage/restore.dart';
 import 'package:legado_flutter/helpers/storage/backup_config.dart';
 import 'package:legado_flutter/helpers/app_webdav.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/local_config.dart';
 import 'package:legado_flutter/helpers/storage/import_old_data.dart';
 import 'package:file_selector/file_selector.dart';
 import 'dart:io';
@@ -44,6 +45,38 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
   void initState() {
     super.initState();
     _loadConfig();
+    // 首次 WebDav 帮助自动提示（对应原项目 BackupConfigFragment.kt Line 149-151）
+    // _isLastVersion 在首次调用时如果版本低于 lastVersion 会返回 false 并自动更新版本号
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!LocalConfig.backupHelpVersionIsLast) {
+        _showHelp('webDavHelp');
+      }
+    });
+  }
+
+  /// 显示帮助（对应原项目 showHelp）
+  Future<void> _showHelp(String fileName) async {
+    try {
+      final mdText = await DefaultAssetBundle.of(
+        context,
+      ).loadString('assets/web/help/md/$fileName.md');
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('帮助'),
+          content: SingleChildScrollView(child: Text(mdText)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('确定'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      // 帮助文件不存在时忽略
+    }
   }
 
   /// 加载配置
@@ -79,15 +112,22 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
     }
   }
 
-  /// 手动备份
+  /// 手动备份（对应原项目 backup()，先本地备份再 WebDav 备份）
   Future<void> _manualBackup() async {
     if (_isLoading) return;
+
+    // 对应原项目：如果备份路径为空，先选择路径
+    if (_backupPath.isEmpty) {
+      await _selectBackupPath();
+      if (_backupPath.isEmpty) return;
+    }
 
     setState(() {
       _isLoading = true;
     });
 
     try {
+      // 1. 本地备份（对应原项目 Backup.backupLocked -> copyBackup）
       final path = _backupPath.isNotEmpty
           ? _backupPath
           : await Backup.backupPath;
@@ -96,44 +136,30 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('备份成功')));
+        ).showSnackBar(const SnackBar(content: Text('本地备份成功')));
+      }
+
+      // 2. 尝试 WebDav 备份（对应原项目 Backup.backup 中的 AppWebDav.backUpWebDav）
+      try {
+        await AppWebDav().backup();
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('WebDav 备份成功')));
+        }
+      } catch (e) {
+        // WebDav 备份失败不影响本地备份（对应原项目 try-catch 包裹）
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('WebDav 备份失败: $e')));
+        }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('备份失败: $e')));
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
-  /// WebDav 备份
-  Future<void> _webDavBackup() async {
-    if (_isLoading) return;
-
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      await AppWebDav().backup();
-
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('WebDav 备份成功')));
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('WebDav 备份失败: $e')));
       }
     } finally {
       if (mounted) {
@@ -525,54 +551,30 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                   onTap: _selectBackupPath,
                 ),
 
-                const Divider(),
+                // 备份（对应原项目 web_dav_backup，同时支持本地和 WebDav）
+                ListTile(
+                  title: const Text('备份'),
+                  subtitle: const Text('备份数据到本地或 WebDav'),
+                  trailing: const Icon(Icons.backup),
+                  onTap: _manualBackup,
+                ),
 
-                // 备份忽略设置
+                // 恢复（对应原项目 web_dav_restore，优先 WebDav 恢复，长按本地恢复）
+                ListTile(
+                  title: const Text('恢复'),
+                  subtitle: const Text('从 WebDav 恢复数据，长按从本地恢复'),
+                  trailing: const Icon(Icons.restore),
+                  onTap: _webDavRestore,
+                  onLongPress: _restoreFromLocal,
+                ),
+
+                // 恢复忽略设置
                 ListTile(
                   title: const Text('恢复忽略设置'),
                   subtitle: const Text('选择恢复时忽略的数据项'),
                   trailing: const Icon(Icons.settings),
                   onTap: _showBackupIgnoreDialog,
                 ),
-
-                const Divider(),
-
-                // 本地备份
-                ListTile(
-                  title: const Text('本地备份'),
-                  subtitle: const Text('将数据备份到本地'),
-                  trailing: const Icon(Icons.backup),
-                  onTap: _manualBackup,
-                ),
-
-                // 本地恢复
-                ListTile(
-                  title: const Text('本地恢复'),
-                  subtitle: const Text('从本地备份文件恢复'),
-                  trailing: const Icon(Icons.restore),
-                  onTap: _restoreFromLocal,
-                ),
-
-                const Divider(),
-
-                // WebDav 备份
-                ListTile(
-                  title: const Text('WebDav 备份'),
-                  subtitle: const Text('将数据备份到 WebDav'),
-                  trailing: const Icon(Icons.cloud_upload),
-                  onTap: _webDavBackup,
-                ),
-
-                // WebDav 恢复（长按直接从本地恢复，对应原项目 BackupConfigFragment.kt Line 136-140）
-                ListTile(
-                  title: const Text('WebDav 恢复'),
-                  subtitle: const Text('从 WebDav 恢复数据'),
-                  trailing: const Icon(Icons.cloud_download),
-                  onTap: _webDavRestore,
-                  onLongPress: _restoreFromLocal,
-                ),
-
-                const Divider(),
 
                 // 导入旧版本备份
                 ListTile(

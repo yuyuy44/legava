@@ -80,29 +80,21 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
             )
           : state.books.isEmpty && state.isLoading
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: () async {
-                await notifier.init(
-                  widget.sourceUrl,
-                  widget.exploreUrl,
-                  widget.exploreName,
-                );
+          // 原项目不支持下拉刷新，无 refreshLayout
+          : ListView.builder(
+              controller: _scrollController,
+              itemCount: state.books.length + 1,
+              itemBuilder: (context, index) {
+                if (index == state.books.length) {
+                  // 加载更多状态指示器（对应原项目 LoadMoreView）
+                  return _buildLoadMoreIndicator(state);
+                }
+
+                final book = state.books[index];
+                final isInShelf = notifier.isInBookshelf(book);
+
+                return _buildBookCard(book, isInShelf);
               },
-              child: ListView.builder(
-                controller: _scrollController,
-                itemCount: state.books.length + 1,
-                itemBuilder: (context, index) {
-                  if (index == state.books.length) {
-                    // 加载更多状态指示器（对应原项目 LoadMoreView）
-                    return _buildLoadMoreIndicator(state);
-                  }
-
-                  final book = state.books[index];
-                  final isInShelf = notifier.isInBookshelf(book);
-
-                  return _buildBookCard(book, isInShelf);
-                },
-              ),
             ),
     );
   }
