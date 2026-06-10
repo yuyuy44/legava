@@ -225,8 +225,8 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
       builder: (dialogContext) => GroupEditDialog(
         group: group,
         // 传入 onDelete 回调，使删除按钮可用
-        // 对应原项目：仅 groupId > 0 时可删除
-        onDelete: group.groupId > 0
+        // 对应原项目：groupId > 0 或 groupId == Long.MIN_VALUE 时可删除
+        onDelete: (group.groupId > 0 || group.groupId == -9223372036854775808)
             ? () async {
                 try {
                   // 对应原项目 GroupViewModel.delGroup：

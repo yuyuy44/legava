@@ -84,20 +84,7 @@ class _BookSourceManageScreenState
       child: Scaffold(
         appBar: _buildAppBar(context, state, notifier, ref),
         body: _buildBody(context, state, notifier),
-        floatingActionButton: state.isMultiSelectMode
-            ? null
-            : FloatingActionButton(
-                onPressed: () {
-                  // 跳转到书源编辑页面（添加模式）
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const BookSourceEditActivity(),
-                    ),
-                  );
-                },
-                child: const Icon(Icons.add),
-              ),
+        // 原项目无 FAB，添加书源仅通过菜单项 menu_add_book_source
       ),
     );
   }

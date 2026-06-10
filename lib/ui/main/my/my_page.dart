@@ -102,7 +102,7 @@ class _MyPageState extends ConsumerState<MyPage> {
 
           // 替换净化（对应原项目 pref_main.xml Line 21-26: replaceManage）
           ListTile(
-            leading: const Icon(Icons.cleaning_services),
+            leading: const Icon(Icons.find_replace),
             title: const Text('替换净化'),
             subtitle: const Text('配置替换净化规则'),
             onTap: () {

@@ -88,17 +88,17 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         appBar: AppBar(
           title: Text(widget.bookSourceUrl == null ? '新书源' : '编辑书源'),
           actions: [
+            // 保存按钮（对应原项目 menu_save，showAsAction="always"，排在调试前面）
+            IconButton(
+              icon: const Icon(Icons.save),
+              onPressed: () => _saveSource(notifier),
+              tooltip: '保存',
+            ),
             // 调试书源按钮（对应原项目 menu_debug_source，showAsAction="always"）
             IconButton(
               icon: const Icon(Icons.bug_report),
               onPressed: () => _handleMenuAction('debug', notifier),
               tooltip: '调试书源',
-            ),
-            // 保存按钮（对应原项目 menu_save）
-            IconButton(
-              icon: const Icon(Icons.save),
-              onPressed: () => _saveSource(notifier),
-              tooltip: '保存',
             ),
             // 更多菜单（对应原项目 onCreateOptionsMenu）
             PopupMenuButton<String>(
@@ -111,6 +111,11 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
                     value: 'login',
                     child: Text('登录'),
                   ),
+                // 测试书源（对应原项目 menu_search，原项目在登录后面）
+                const PopupMenuItem<String>(
+                  value: 'search',
+                  child: Text('测试书源'),
+                ),
                 // 清除Cookie（对应原项目 menu_clear_cookie）
                 const PopupMenuItem<String>(
                   value: 'clearCookie',
@@ -133,20 +138,15 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
                   value: 'paste',
                   child: Text('粘贴书源'),
                 ),
-                // 扫描二维码导入（对应原项目 qrCodeResult）
-                const PopupMenuItem<String>(
-                  value: 'scanQr',
-                  child: Text('扫描二维码导入'),
-                ),
-                // 测试书源（对应原项目 menu_search）
-                const PopupMenuItem<String>(
-                  value: 'search',
-                  child: Text('测试书源'),
-                ),
                 // 设置源变量（对应原项目 menu_set_source_variable）
                 const PopupMenuItem<String>(
                   value: 'setVariable',
                   child: Text('设置源变量'),
+                ),
+                // 扫描二维码导入（对应原项目 menu_qr_code_camera）
+                const PopupMenuItem<String>(
+                  value: 'scanQr',
+                  child: Text('扫描二维码导入'),
                 ),
                 // 二维码分享（对应原项目 menu_share_qr）
                 const PopupMenuItem<String>(
@@ -245,6 +245,8 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         spacing: 16,
         runSpacing: 4,
         children: [
+          // 书源类型选择器（对应原项目 spType，原项目类型在前开关在后）
+          _buildTypeSelector(context, state, notifier),
           // 启用搜索（对应原项目 cbIsEnable）
           _buildSwitchItem(
             label: '启用搜索',
@@ -263,8 +265,6 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
             value: state.enabledCookieJar,
             onChanged: (v) => notifier.toggleEnabledCookieJar(v),
           ),
-          // 书源类型选择器（对应原项目 spType）
-          _buildTypeSelector(context, state, notifier),
         ],
       ),
     );

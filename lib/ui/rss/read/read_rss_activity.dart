@@ -141,22 +141,16 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           // 对应原项目 onPageFinished 中更新标题（修复6: 页面标题同步）
           title: Text(_pageTitle ?? widget.title ?? 'RSS 阅读'),
         actions: [
-          // 收藏按钮（对应原项目 Line 163-180）
+          // 收藏按钮（对应原项目 menu_rss_star, showAsAction="always"）
+          // 原项目行为：点击总是先 addFavorite() 再弹对话框，图标用 primaryTextColor 着色
           IconButton(
             icon: Icon(
               state.isStarred ? Icons.star : Icons.star_border,
-              color: state.isStarred ? Colors.amber : null,
             ),
             onPressed: () {
-              // 收藏时弹出 RssFavoritesDialog（对应原项目 Line 189-199）
-              if (state.isStarred) {
-                // 已收藏，弹出配置对话框
-                _showFavoriteDialog();
-              } else {
-                // 未收藏，先添加收藏再弹出配置对话框
-                notifier.addFavorite();
-                _showFavoriteDialog();
-              }
+              // 对应原项目：总是先 addFavorite 再弹配置对话框
+              notifier.addFavorite();
+              _showFavoriteDialog();
             },
             tooltip: state.isStarred ? '收藏配置' : '收藏',
           ),
@@ -176,10 +170,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                   value: 'login',
                   child: Text('登录'),
                 ),
-              const PopupMenuItem(
-                value: 'favorite_config',
-                child: Text('收藏配置'),
-              ),
               const PopupMenuItem(value: 'share', child: Text('分享')),
               // TTS 朗读功能（对应原项目 Line 176, 345-361）
               PopupMenuItem(
@@ -231,9 +221,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                       await launchUrl(uri, mode: LaunchMode.externalApplication);
                     }
                   }
-                  break;
-                case 'favorite_config':
-                  _showFavoriteDialog();
                   break;
                 case 'share':
                   // 分享（对应原项目 Line 168-174）
@@ -288,16 +275,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             const Center(child: CircularProgressIndicator()),
         ],
       ),
-      floatingActionButton: _isFullScreen
-          ? FloatingActionButton(
-              onPressed: () {
-                setState(() {
-                  _isFullScreen = false;
-                });
-              },
-              child: const Icon(Icons.fullscreen_exit),
-            )
-          : null,
+      // 原项目无 FAB，全屏退出通过系统返回键处理
       ),
     );
   }

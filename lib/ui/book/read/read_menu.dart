@@ -900,15 +900,12 @@ class _ReadMenuState extends State<ReadMenu>
             fabColor: fabColor,
             iconColor: fabIconColor,
           ),
+          // 替换规则按钮（对应原项目 fabReplaceRule，点击打开替换规则页面）
           _buildMiniFab(
-            icon: widget.isReplaceRuleEnabled
-                ? Icons.find_replace
-                : Icons.find_replace_outlined,
-            onPressed: widget.onReplaceRuleToggle ?? widget.onReplaceRule,
+            icon: Icons.find_replace,
+            onPressed: widget.onReplaceRule,
             fabColor: fabColor,
-            iconColor: widget.isReplaceRuleEnabled
-                ? _getAccentColor()
-                : fabIconColor,
+            iconColor: fabIconColor,
           ),
           _buildMiniFab(
             icon: AppConfig.instance.isNightTheme
@@ -1347,7 +1344,6 @@ class _ReadMenuState extends State<ReadMenu>
       items.addAll([
         const PopupMenuDivider(),
         const PopupMenuItem(value: 'open_in_browser', child: Text('浏览器打开')),
-        const PopupMenuItem(value: 'chinese_convert', child: Text('繁简转换')),
         const PopupMenuItem(value: 'copy_url', child: Text('复制URL')),
       ]);
     }
@@ -1396,9 +1392,6 @@ class _ReadMenuState extends State<ReadMenu>
         break;
       case 'open_in_browser':
         widget.onOpenInBrowser?.call();
-        break;
-      case 'chinese_convert':
-        widget.onChineseConvert?.call();
         break;
       case 'copy_url':
         widget.onCopyUrl?.call();

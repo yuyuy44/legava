@@ -131,7 +131,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Text(
-              '日间模式',
+              '日间',
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),

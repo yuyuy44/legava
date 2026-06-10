@@ -45,7 +45,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
 
   bool _isRegex = false;
   bool _scopeTitle = false;
-  bool _scopeContent = false;
+  bool _scopeContent = true; // 对应原项目布局 checked="true"
 
   @override
   void initState() {
@@ -97,14 +97,9 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('编辑替换规则'),
+        title: const Text('替换规则编辑'),
         actions: [
-          // 正则帮助按钮
-          IconButton(
-            icon: const Icon(Icons.help_outline),
-            tooltip: '正则帮助',
-            onPressed: () => _showRegexHelp(),
-          ),
+          // 保存按钮（对应原项目 menu_save, showAsAction="always"）
           IconButton(
             icon: const Icon(Icons.save),
             onPressed: () => _saveRule(),
@@ -135,7 +130,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(
-                labelText: '名称',
+                labelText: '替换规则名称',
                 border: OutlineInputBorder(),
               ),
               validator: (value) {
@@ -157,26 +152,37 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
             TextFormField(
               controller: _patternController,
               decoration: const InputDecoration(
-                labelText: '匹配规则',
+                labelText: '替换规则',
                 border: OutlineInputBorder(),
               ),
-              maxLines: 3,
               validator: (value) {
                 if (value == null || value.isEmpty) {
-                  return '请输入匹配规则';
+                  return '请输入替换规则';
                 }
                 return null;
               },
             ),
             const SizedBox(height: 16),
-            CheckboxListTile(
-              title: const Text('使用正则表达式'),
-              value: _isRegex,
-              onChanged: (value) {
-                setState(() {
-                  _isRegex = value ?? false;
-                });
-              },
+            // 对应原项目：cb_use_regex + iv_help 同一行
+            Row(
+              children: [
+                Checkbox(
+                  value: _isRegex,
+                  onChanged: (value) {
+                    setState(() {
+                      _isRegex = value ?? false;
+                    });
+                  },
+                ),
+                const Text('使用正则表达式'),
+                const SizedBox(width: 8),
+                // 对应原项目 iv_help 帮助图标
+                IconButton(
+                  icon: const Icon(Icons.help_outline, size: 20),
+                  tooltip: '正则帮助',
+                  onPressed: () => _showRegexHelp(),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -185,32 +191,37 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
                 labelText: '替换为',
                 border: OutlineInputBorder(),
               ),
-              maxLines: 3,
             ),
             const SizedBox(height: 16),
-            CheckboxListTile(
-              title: const Text('应用于标题'),
-              value: _scopeTitle,
-              onChanged: (value) {
-                setState(() {
-                  _scopeTitle = value ?? false;
-                });
-              },
-            ),
-            CheckboxListTile(
-              title: const Text('应用于内容'),
-              value: _scopeContent,
-              onChanged: (value) {
-                setState(() {
-                  _scopeContent = value ?? false;
-                });
-              },
+            // 对应原项目：cb_scope_title + cb_scope_content 水平排列同一行
+            Row(
+              children: [
+                Checkbox(
+                  value: _scopeTitle,
+                  onChanged: (value) {
+                    setState(() {
+                      _scopeTitle = value ?? false;
+                    });
+                  },
+                ),
+                const Text('作用于标题'),
+                const SizedBox(width: 16),
+                Checkbox(
+                  value: _scopeContent,
+                  onChanged: (value) {
+                    setState(() {
+                      _scopeContent = value ?? false;
+                    });
+                  },
+                ),
+                const Text('作用于正文'),
+              ],
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _scopeController,
               decoration: const InputDecoration(
-                labelText: '作用范围',
+                labelText: '替换范围，选填书名或者书源 URL',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -218,7 +229,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
             TextFormField(
               controller: _excludeScopeController,
               decoration: const InputDecoration(
-                labelText: '排除范围',
+                labelText: '排除范围，选填书名或者书源 URL',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -226,7 +237,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
             TextFormField(
               controller: _timeoutController,
               decoration: const InputDecoration(
-                labelText: '超时时间（毫秒）',
+                labelText: '超时毫秒数',
                 border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.number,
