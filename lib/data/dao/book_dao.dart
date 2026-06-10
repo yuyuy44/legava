@@ -224,6 +224,135 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     );
   }
 
+  /// 根据分组获取书籍列表（一次性查询，不使用 Stream）
+  /// 用于 loadBooks() 等不需要实时监听的场景，避免 Stream.first 可能的卡死问题
+  Future<List<b.Book>> getByGroup(int groupId) async {
+    List<b.Book> books;
+
+    switch (groupId) {
+      case 0: // BookGroup.IdRoot
+        books = await _getRootBooks();
+        break;
+      case -1: // BookGroup.IdAll
+        books = await all;
+        break;
+      case -2: // BookGroup.IdLocal
+        books = await _getLocalBooks();
+        break;
+      case -3: // BookGroup.IdAudio
+        books = await _getAudioBooks();
+        break;
+      case -4: // BookGroup.IdNetNone
+        books = await _getNetNoGroupBooks();
+        break;
+      case -5: // BookGroup.IdLocalNone
+        books = await _getLocalNoGroupBooks();
+        break;
+      case -6: // BookGroup.IdError
+        books = await _getUpdateErrorBooks();
+        break;
+      default:
+        books = await getBooksByGroup(groupId);
+    }
+
+    // 过滤掉不在书架的书籍
+    return books.where((book) => !book.isNotShelf).toList();
+  }
+
+  /// 获取根目录书籍（一次性查询）
+  Future<List<b.Book>> _getRootBooks() async {
+    final rows = await customSelect(
+      '''
+      SELECT * FROM books 
+      WHERE type & ? > 0 
+      AND type & ? = 0 
+      AND ((SELECT COALESCE(SUM(group_id), 0) FROM book_groups WHERE group_id > 0) & `group`) = 0 
+      AND (SELECT show FROM book_groups WHERE group_id = ?) != 1
+      ORDER BY dur_chapter_time DESC
+      ''',
+      variables: [
+        Variable.withInt(BookType.text),
+        Variable.withInt(BookType.local),
+        Variable.withInt(-4), // BookGroup.IdNetNone
+      ],
+      readsFrom: {books},
+    ).get();
+    return rows.map((row) => _mapRowToBook(row)).toList();
+  }
+
+  /// 获取本地书籍（一次性查询）
+  Future<List<b.Book>> _getLocalBooks() async {
+    final rows = await (select(books)
+          ..where(
+            (t) => t.type
+                .bitwiseAnd(Constant(BookType.local))
+                .isBiggerThanValue(0),
+          )
+          ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+        .get();
+    return rows.map((row) => _mapToBook(row)).toList();
+  }
+
+  /// 获取音频书籍（一次性查询）
+  Future<List<b.Book>> _getAudioBooks() async {
+    final rows = await (select(books)
+          ..where(
+            (t) => t.type
+                .bitwiseAnd(Constant(BookType.audio))
+                .isBiggerThanValue(0),
+          )
+          ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+        .get();
+    return rows.map((row) => _mapToBook(row)).toList();
+  }
+
+  /// 获取未分组网络书籍（一次性查询）
+  Future<List<b.Book>> _getNetNoGroupBooks() async {
+    final rows = await customSelect(
+      '''
+      SELECT * FROM books 
+      WHERE type & ? = 0 
+      AND type & ? = 0 
+      AND ((SELECT COALESCE(SUM(group_id), 0) FROM book_groups WHERE group_id > 0) & `group`) = 0
+      ORDER BY dur_chapter_time DESC
+      ''',
+      variables: [
+        Variable.withInt(BookType.audio),
+        Variable.withInt(BookType.local),
+      ],
+      readsFrom: {books},
+    ).get();
+    return rows.map((row) => _mapRowToBook(row)).toList();
+  }
+
+  /// 获取未分组本地书籍（一次性查询）
+  Future<List<b.Book>> _getLocalNoGroupBooks() async {
+    final rows = await customSelect(
+      '''
+      SELECT * FROM books 
+      WHERE type & ? > 0 
+      AND ((SELECT COALESCE(SUM(group_id), 0) FROM book_groups WHERE group_id > 0) & `group`) = 0
+      ORDER BY dur_chapter_time DESC
+      ''',
+      variables: [Variable.withInt(BookType.local)],
+      readsFrom: {books},
+    ).get();
+    return rows.map((row) => _mapRowToBook(row)).toList();
+  }
+
+  /// 获取更新错误书籍（一次性查询）
+  Future<List<b.Book>> _getUpdateErrorBooks() async {
+    final rows = await (select(books)
+          ..where(
+            (t) => t.type
+                .bitwiseAnd(Constant(BookType.updateError))
+                .isBiggerThanValue(0),
+          )
+          ..orderBy([(t) => OrderingTerm.desc(t.durChapterTime)]))
+        .get();
+    return rows.map((row) => _mapToBook(row)).toList();
+  }
+
   /// 获取根目录书籍流（对应原项目 flowRoot）
   ///
   /// 使用自定义 SQL 实现位运算和子查询

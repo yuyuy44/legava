@@ -181,16 +181,9 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     _isLoadingBooks = true;
     state = state.copyWith(isLoading: true);
     try {
-      // 根据分组获取书籍（对应原项目 flowByGroup）
+      // 根据分组获取书籍（使用一次性查询，避免 Stream.first 可能的卡死问题）
       final groupId = state.groupId;
-      List<Book> books;
-      if (groupId == -1) {
-        // 全部书籍
-        books = await appDb.bookDao.all;
-      } else {
-        // 按分组过滤
-        books = await appDb.bookDao.flowByGroup(groupId).first;
-      }
+      final books = await appDb.bookDao.getByGroup(groupId);
 
       // 获取排序方式（优先使用分组自定义排序，否则使用全局排序）
       final bookSort = await AppConfig.instance.getBookSortByGroupId(groupId);
@@ -218,7 +211,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   Future<void> addBook(Book book) async {
     try {
       await appDb.bookDao.insertBook(book: book);
-      await loadBooks(); // 重新加载列表
+      // 不需要手动调用 loadBooks()，startListening() 的数据库 Stream 会自动刷新
       postEvent(EventBus.upBookShelf, null); // 发出刷新事件
     } catch (e) {
       state = state.copyWith(error: '添加书籍失败: $e');
@@ -233,7 +226,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       if (book.isLocal) {
         await BookHelp.clearCacheByBook(book);
       }
-      await loadBooks();
+      // 不需要手动调用 loadBooks()，startListening() 的数据库 Stream 会自动刷新
       postEvent(EventBus.upBookShelf, null);
     } catch (e) {
       state = state.copyWith(error: '删除书籍失败: $e');
@@ -244,7 +237,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   Future<void> updateBook(Book book) async {
     try {
       await appDb.bookDao.updateBook(book: book);
-      await loadBooks(); // 重新加载列表
+      // 不需要手动调用 loadBooks()，startListening() 的数据库 Stream 会自动刷新
       postEvent(EventBus.upBookShelf, null); // 发出刷新事件
     } catch (e) {
       state = state.copyWith(error: '更新书籍失败: $e');
