@@ -17,6 +17,7 @@ import 'package:legado_flutter/ui/rss/source/manage/rss_source_adapter.dart';
 import 'package:legado_flutter/ui/rss/source/manage/rss_source_sort.dart';
 import 'package:legado_flutter/ui/rss/source/manage/rss_source_view_model.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
+import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -604,41 +605,24 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   }
 
   /// 显示在线导入对话框（对应原项目 Line 350-380）
-  void _showImportOnlineDialog() {
-    final controller = TextEditingController();
-
-    showDialog(
+  Future<void> _showImportOnlineDialog() async {
+    final url = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('在线导入'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            hintText: '输入URL',
-            prefixIcon: Icon(Icons.link),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final url = controller.text.trim();
-              if (url.isNotEmpty) {
-                Navigator.of(context).pop();
-                showDialog(
-                  context: context,
-                  builder: (context) => ImportRssSourceDialog(source: url),
-                );
-              }
-            },
-            child: const Text('确定'),
-          ),
-        ],
+      builder: (dialogContext) => const ImportUrlDialog(
+        title: '在线导入',
+        hintText: '输入URL',
+        cacheKey: 'rssSourceRecordKey',
       ),
     );
+
+    if (!mounted) return;
+
+    if (url != null && url.isNotEmpty) {
+      showDialog(
+        context: context,
+        builder: (context) => ImportRssSourceDialog(source: url),
+      );
+    }
   }
 
   /// 选择菜单处理（对应原项目 Line 154-178）

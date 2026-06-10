@@ -1074,6 +1074,23 @@ class AppConfig {
   set parallelExportBook(bool value) =>
       prefs.setBool(PreferKey.parallelExportBook, value);
 
+  /// 导出到WebDAV（对应原项目 AppConfig.exportToWebDav）
+  bool get exportToWebDav =>
+      prefs.getBool(PreferKey.exportToWebDav) ?? false;
+  set exportToWebDav(bool value) =>
+      prefs.setBool(PreferKey.exportToWebDav, value);
+
+  /// 导出文件名配置（对应原项目 AppConfig.bookExportFileName）
+  String? get bookExportFileName =>
+      prefs.getString(PreferKey.bookExportFileName);
+  set bookExportFileName(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.bookExportFileName);
+    } else {
+      prefs.setString(PreferKey.bookExportFileName, value);
+    }
+  }
+
   /// 导出书籍路径（对应原项目 ACache exportBookPath）
   String? get exportBookPath => prefs.getString(PreferKey.exportBookPath);
   set exportBookPath(String? value) {

@@ -19,10 +19,12 @@ import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/url_option_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
 import 'package:legado_flutter/ui/widget/keyboard/keyboard_tool_pop.dart';
+import 'package:legado_flutter/ui/widget/text/edit_entity.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'book_source_edit_adapter.dart';
 import 'book_source_edit_view_model.dart';
 
 /// 书源编辑界面 - 对应原 Android 项目的 BookSourceEditActivity.kt
@@ -41,8 +43,11 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     implements KeyboardToolCallback, VariableDialogCallback {
   late TabController _tabController;
   final FocusNode _currentFocusNode = FocusNode();
-  FocusNode? _activeFocusNode;
   String? _activeFieldKey;
+
+  /// 每个 Tab 对应的 Adapter GlobalKey，用于访问 CodeForgeController
+  final List<GlobalKey<BookSourceEditAdapterState>> _adapterKeys =
+      List.generate(6, (_) => GlobalKey<BookSourceEditAdapterState>());
 
   /// Tab 标签列表（对应原项目 initView 中的 tabLayout）
   static const List<String> _tabLabels = ['基础', '搜索', '发现', '详情', '目录', '正文'];
@@ -175,31 +180,37 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
                 controller: _tabController,
                 children: [
                   _buildTabContent(
+                    tabIndex: 0,
                     fields: sourceFieldDefs,
                     values: state.sourceFields,
                     onUpdate: notifier.updateSourceField,
                   ),
                   _buildTabContent(
+                    tabIndex: 1,
                     fields: searchFieldDefs,
                     values: state.searchFields,
                     onUpdate: notifier.updateSearchField,
                   ),
                   _buildTabContent(
+                    tabIndex: 2,
                     fields: exploreFieldDefs,
                     values: state.exploreFields,
                     onUpdate: notifier.updateExploreField,
                   ),
                   _buildTabContent(
+                    tabIndex: 3,
                     fields: infoFieldDefs,
                     values: state.infoFields,
                     onUpdate: notifier.updateInfoField,
                   ),
                   _buildTabContent(
+                    tabIndex: 4,
                     fields: tocFieldDefs,
                     values: state.tocFields,
                     onUpdate: notifier.updateTocField,
                   ),
                   _buildTabContent(
+                    tabIndex: 5,
                     fields: contentFieldDefs,
                     values: state.contentFields,
                     onUpdate: notifier.updateContentField,
@@ -309,26 +320,26 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
 
   /// 构建 Tab 内容（对应原项目 recyclerView + adapter）
   Widget _buildTabContent({
+    required int tabIndex,
     required List<EditFieldDef> fields,
     required Map<String, String?> values,
     required void Function(String key, String? value) onUpdate,
   }) {
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      itemCount: fields.length,
-      itemBuilder: (context, index) {
-        final field = fields[index];
-        final value = values[field.key] ?? '';
-        return _EditFieldItem(
-          key: ValueKey('edit_${field.key}'),
-          field: field,
-          value: value,
-          onUpdate: onUpdate,
-          onFocusChanged: (focusNode) {
-            _activeFocusNode = focusNode;
-            _activeFieldKey = field.key;
-          },
-        );
+    final editEntities = fields.map((field) {
+      return EditEntity(
+        key: field.key,
+        value: values[field.key],
+        hint: field.label,
+        maxLines: field.maxLines,
+      );
+    }).toList();
+
+    return BookSourceEditAdapter(
+      key: _adapterKeys[tabIndex],
+      editEntities: editEntities,
+      onValueChanged: onUpdate,
+      onFocusChanged: (key) {
+        _activeFieldKey = key;
       },
     );
   }
@@ -791,29 +802,17 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
   void sendText(String text) {
     if (text.isEmpty) return;
     // 对应原项目 sendText：在当前焦点输入框的光标位置插入文本
-    final focusNode = _activeFocusNode;
-    if (focusNode == null || !focusNode.hasFocus) return;
-    // 查找当前焦点对应的 EditableText state 并插入文本
-    final editableContext = focusNode.context;
-    if (editableContext == null) return;
-    final editableState = editableContext
-        .findAncestorStateOfType<EditableTextState>();
-    if (editableState != null) {
-      final textEditingValue = editableState.currentTextEditingValue;
-      final selStart = textEditingValue.selection.start;
-      final selEnd = textEditingValue.selection.end;
-      final newText = textEditingValue.text.replaceRange(
-        selStart < 0 ? 0 : selStart,
-        selEnd < 0 ? 0 : selEnd,
-        text,
-      );
-      final newSelection = TextSelection.collapsed(
-        offset: (selStart < 0 ? 0 : selStart) + text.length,
-      );
-      editableState.userUpdateTextEditingValue(
-        TextEditingValue(text: newText, selection: newSelection),
-        SelectionChangedCause.keyboard,
-      );
+    final activeKey = _activeFieldKey;
+    if (activeKey == null) return;
+    // 遍历所有 adapter 查找包含活跃字段的控制器
+    for (final adapterKey in _adapterKeys) {
+      final adapterState = adapterKey.currentState;
+      if (adapterState == null) continue;
+      final controller = adapterState.getController(activeKey);
+      if (controller != null) {
+        controller.insertAtCurrentCursor(text);
+        return;
+      }
     }
   }
 
@@ -835,94 +834,5 @@ class _UrlOptionCallback implements UrlOptionCallback {
   @override
   void onSuccess(String jsonOptions) {
     _state.sendText(jsonOptions);
-  }
-}
-
-/// 编辑字段组件（对应原项目 ItemSourceEditBinding）
-///
-/// 使用独立 StatefulWidget 管理 TextEditingController，
-/// 避免重建时光标重置问题
-class _EditFieldItem extends StatefulWidget {
-  final EditFieldDef field;
-  final String value;
-  final void Function(String key, String? value) onUpdate;
-  final void Function(FocusNode focusNode) onFocusChanged;
-
-  const _EditFieldItem({
-    super.key,
-    required this.field,
-    required this.value,
-    required this.onUpdate,
-    required this.onFocusChanged,
-  });
-
-  @override
-  State<_EditFieldItem> createState() => _EditFieldItemState();
-}
-
-class _EditFieldItemState extends State<_EditFieldItem> {
-  late TextEditingController _controller;
-  late FocusNode _focusNode;
-  bool _isUpdating = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.value);
-    _focusNode = FocusNode();
-    _focusNode.addListener(_onFocusChange);
-  }
-
-  @override
-  void didUpdateWidget(covariant _EditFieldItem oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // 仅在外部值变更时更新控制器（避免用户输入时重置光标）
-    if (widget.value != oldWidget.value && widget.value != _controller.text) {
-      _isUpdating = true;
-      final selection = _controller.selection;
-      _controller.text = widget.value;
-      // 尝试保持光标位置
-      if (selection.start >= 0 && selection.start <= widget.value.length) {
-        _controller.selection = selection;
-      }
-      _isUpdating = false;
-    }
-  }
-
-  @override
-  void dispose() {
-    _focusNode.removeListener(_onFocusChange);
-    _focusNode.dispose();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _onFocusChange() {
-    if (_focusNode.hasFocus) {
-      widget.onFocusChanged(_focusNode);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: TextField(
-        controller: _controller,
-        focusNode: _focusNode,
-        decoration: InputDecoration(
-          labelText: widget.field.label,
-          hintText: widget.field.hint.isNotEmpty ? widget.field.hint : null,
-          isDense: true,
-          border: const OutlineInputBorder(),
-        ),
-        maxLines: widget.field.maxLines,
-        onChanged: (v) {
-          if (!_isUpdating) {
-            widget.onUpdate(widget.field.key, v);
-          }
-        },
-      ),
-    );
   }
 }

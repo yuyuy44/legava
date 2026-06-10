@@ -5,6 +5,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/models/cache_book.dart';
+import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'cache_view_model.dart';
 import '../group/group_select_dialog.dart';
 import '../../file/file_picker_dialog.dart';
@@ -119,23 +120,77 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 ? null
                 : () => _onDownloadPressed(notifier, isCacheBookRunning),
           ),
-          // 导出菜单（对应原项目 menu_export_all）
+          // 导出菜单（对应原项目 book_cache.xml）
           PopupMenuButton<String>(
             icon: const Icon(Icons.file_download),
             tooltip: '导出',
             onSelected: (value) => _handleExportAction(value, notifier),
             itemBuilder: (context) => [
+              // menu_export_all - 导出全部
               const PopupMenuItem<String>(
-                value: 'export_all_txt',
-                child: Text('导出全部(TXT)'),
+                value: 'export_all',
+                child: Text('导出全部'),
               ),
-              const PopupMenuItem<String>(
-                value: 'export_all_epub',
-                child: Text('导出全部(EPUB)'),
+              // menu_enable_replace - 使用替换规则 (checkable)
+              CheckedPopupMenuItem<String>(
+                value: 'enable_replace',
+                checked: AppConfig.instance.exportUseReplace,
+                child: const Text('使用替换规则'),
               ),
+              // menu_enable_custom_export - 自定义导出章节 (checkable)
+              CheckedPopupMenuItem<String>(
+                value: 'enable_custom_export',
+                checked: AppConfig.instance.enableCustomExport,
+                child: const Text('自定义导出章节'),
+              ),
+              // menu_export_web_dav - 导出到WebDAV (checkable)
+              CheckedPopupMenuItem<String>(
+                value: 'export_web_dav',
+                checked: AppConfig.instance.exportToWebDav,
+                child: const Text('导出到WebDAV'),
+              ),
+              // menu_export_no_chapter_name - 不包含章节名 (checkable)
+              CheckedPopupMenuItem<String>(
+                value: 'export_no_chapter_name',
+                checked: AppConfig.instance.exportNoChapterName,
+                child: const Text('不包含章节名'),
+              ),
+              // menu_export_pics_file - 导出图片文件 (checkable)
+              CheckedPopupMenuItem<String>(
+                value: 'export_pics_file',
+                checked: AppConfig.instance.exportPictureFile,
+                child: const Text('导出图片文件'),
+              ),
+              // menu_parallel_export - 并行导出 (checkable)
+              CheckedPopupMenuItem<String>(
+                value: 'parallel_export',
+                checked: AppConfig.instance.parallelExportBook,
+                child: const Text('并行导出'),
+              ),
+              // menu_export_folder - 选择导出目录
               const PopupMenuItem<String>(
                 value: 'export_folder',
                 child: Text('选择导出目录'),
+              ),
+              // menu_export_file_name - 导出文件名配置
+              const PopupMenuItem<String>(
+                value: 'export_file_name',
+                child: Text('导出文件名配置'),
+              ),
+              // menu_export_type - 导出类型选择
+              PopupMenuItem<String>(
+                value: 'export_type',
+                child: Text('导出类型(${_getTypeName()})'),
+              ),
+              // menu_export_charset - 字符集选择
+              PopupMenuItem<String>(
+                value: 'export_charset',
+                child: Text('字符集(${AppConfig.instance.exportCharset})'),
+              ),
+              // menu_log - 日志
+              const PopupMenuItem<String>(
+                value: 'log',
+                child: Text('日志'),
               ),
             ],
           ),
@@ -422,16 +477,197 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
     CacheViewModel notifier,
   ) async {
     switch (action) {
-      case 'export_all_txt':
-        _showExportAllDialog(context, 'txt');
+      case 'export_all':
+        _showExportAllDialog(context, _getExportType());
         break;
-      case 'export_all_epub':
-        _showExportAllDialog(context, 'epub');
+      case 'enable_replace':
+        AppConfig.instance.exportUseReplace = !AppConfig.instance.exportUseReplace;
+        setState(() {});
+        break;
+      case 'enable_custom_export':
+        AppConfig.instance.enableCustomExport = !AppConfig.instance.enableCustomExport;
+        setState(() {});
+        break;
+      case 'export_web_dav':
+        AppConfig.instance.exportToWebDav = !AppConfig.instance.exportToWebDav;
+        setState(() {});
+        break;
+      case 'export_no_chapter_name':
+        AppConfig.instance.exportNoChapterName = !AppConfig.instance.exportNoChapterName;
+        setState(() {});
+        break;
+      case 'export_pics_file':
+        AppConfig.instance.exportPictureFile = !AppConfig.instance.exportPictureFile;
+        setState(() {});
+        break;
+      case 'parallel_export':
+        AppConfig.instance.parallelExportBook = !AppConfig.instance.parallelExportBook;
+        setState(() {});
         break;
       case 'export_folder':
         _selectExportFolder(context);
         break;
+      case 'export_file_name':
+        _showExportFileNameDialog(context);
+        break;
+      case 'export_type':
+        _showExportTypeDialog(context);
+        break;
+      case 'export_charset':
+        _showCharsetConfigDialog(context);
+        break;
+      case 'log':
+        showDialog(
+          context: context,
+          builder: (context) => const AppLogDialog(),
+        );
+        break;
     }
+  }
+
+  /// 获取导出类型名称（对应原项目 getTypeName）
+  String _getTypeName() {
+    const exportTypes = ['txt', 'epub'];
+    final type = AppConfig.instance.exportType;
+    if (type >= 0 && type < exportTypes.length) {
+      return exportTypes[type];
+    }
+    return exportTypes[0];
+  }
+
+  /// 获取导出类型字符串（对应原项目 startExport 中的 exportType 逻辑）
+  String _getExportType() {
+    const exportTypes = ['txt', 'epub'];
+    final type = AppConfig.instance.exportType;
+    if (type >= 0 && type < exportTypes.length) {
+      return exportTypes[type];
+    }
+    return 'txt';
+  }
+
+  /// 显示导出类型选择对话框（对应原项目 showExportTypeConfig）
+  void _showExportTypeDialog(BuildContext context) {
+    const exportTypes = ['txt', 'epub'];
+    showDialog(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('导出类型'),
+        children: exportTypes.asMap().entries.map((entry) {
+          return SimpleDialogOption(
+            onPressed: () {
+              AppConfig.instance.exportType = entry.key;
+              Navigator.pop(context);
+              setState(() {});
+            },
+            child: Row(
+              children: [
+                if (AppConfig.instance.exportType == entry.key)
+                  const Icon(Icons.check, size: 18),
+                if (AppConfig.instance.exportType == entry.key)
+                  const SizedBox(width: 8),
+                Text(entry.value.toUpperCase()),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  /// 显示字符集配置对话框（对应原项目 showCharsetConfig）
+  void _showCharsetConfigDialog(BuildContext context) {
+    const charsets = ['UTF-8', 'GBK', 'GB2312', 'BIG5'];
+    final controller = TextEditingController(
+      text: AppConfig.instance.exportCharset,
+    );
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('设置字符集'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: controller,
+              decoration: const InputDecoration(
+                hintText: '字符集名称',
+                labelText: '字符集',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: charsets.map((cs) {
+                return ActionChip(
+                  label: Text(cs),
+                  onPressed: () {
+                    controller.text = cs;
+                  },
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              final value = controller.text.trim();
+              if (value.isNotEmpty) {
+                AppConfig.instance.exportCharset = value;
+              }
+              Navigator.pop(dialogContext);
+              setState(() {});
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示导出文件名配置对话框（对应原项目 alertExportFileName）
+  void _showExportFileNameDialog(BuildContext context) {
+    final controller = TextEditingController(
+      text: AppConfig.instance.bookExportFileName ?? '',
+    );
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('导出文件名'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('可用变量: name, author'),
+            const SizedBox(height: 8),
+            TextField(
+              controller: controller,
+              decoration: const InputDecoration(
+                hintText: '文件名 JS 脚本',
+                labelText: '文件名配置',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              AppConfig.instance.bookExportFileName = controller.text;
+              Navigator.pop(dialogContext);
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
   }
 
   /// 显示导出全部对话框（对应原项目 CacheActivity.exportAll）

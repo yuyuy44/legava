@@ -12,6 +12,7 @@ import 'package:legado_flutter/helpers/book/content_processor.dart';
 import 'package:legado_flutter/ui/association/import_replace_rule_dialog.dart';
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
+import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart';
 import 'group_manage_dialog.dart';
 import 'replace_rule_adapter.dart';
 import 'replace_rule_view_model.dart';
@@ -432,29 +433,12 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
 
   /// 显示在线导入对话框（对应原项目 ReplaceRuleActivity.showImportDialog Line 273-303）
   Future<void> _showImportOnlineDialog() async {
-    final controller = TextEditingController();
-
     final url = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('在线导入'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            hintText: '输入 URL',
-            prefixIcon: Icon(Icons.link),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: const Text('导入'),
-          ),
-        ],
+      builder: (dialogContext) => const ImportUrlDialog(
+        title: '在线导入',
+        hintText: '输入 URL',
+        cacheKey: 'replaceRuleRecordKey',
       ),
     );
 

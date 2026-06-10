@@ -11,6 +11,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:html/parser.dart' as html_parser;
+import 'package:html/dom.dart' as dom;
 import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
 import 'package:legado_flutter/constants/app_log.dart';
@@ -251,22 +253,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                   break;
                 case 'tts':
                   // TTS 朗读（对应原项目 Line 176, 345-361）
-                  final articleContent = notifier.rssArticle?.description;
-
-                  if (articleContent != null && articleContent.isNotEmpty) {
-                    // 如果有文章内容，直接朗读
-                    await notifier.readAloud(articleContent);
-                  } else if (state.content != null &&
-                      state.content!.isNotEmpty) {
-                    // 如果有加载的内容，朗读内容
-                    await notifier.readAloud(state.content!);
-                  } else {
-                    // 无法获取内容
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('无法获取文章内容，无法朗读')),
-                    );
-                  }
+                  // 原项目通过 evaluateJavascript("document.documentElement.outerHTML")
+                  // 获取 WebView 渲染后的完整 HTML，再用 Jsoup 解析提取文本
+                  await _startTtsFromWebView(notifier, state);
                   break;
               }
             },
@@ -311,6 +300,149 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           : null,
       ),
     );
+  }
+
+  /// 从 WebView 提取渲染后的内容进行 TTS 朗读（对应原项目 Line 345-361）
+  ///
+  /// 原项目逻辑：
+  /// 1. binding.webView.evaluateJavascript("document.documentElement.outerHTML")
+  /// 2. Jsoup.parse(html).textArray() 提取文本
+  /// 3. 使用 TTS 朗读提取的文本
+  Future<void> _startTtsFromWebView(
+    ReadRssViewModel notifier,
+    ReadRssState state,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+
+    // 如果正在朗读，则停止
+    if (state.isTtsPlaying) {
+      await notifier.stopReadAloud();
+      return;
+    }
+
+    // 尝试从 WebView 获取渲染后的 HTML（对应原项目 evaluateJavascript）
+    if (_webViewController != null) {
+      try {
+        final result = await _webViewController!.evaluateJavascript(
+          source: 'document.documentElement.outerHTML',
+        );
+
+        if (result != null && result is String && result.isNotEmpty) {
+          // evaluateJavascript 返回的字符串可能是 JSON 编码的（带引号和转义），
+          // 需要解码获取实际 HTML
+          String html = result;
+          if (html.startsWith('"') && html.endsWith('"')) {
+            try {
+              html = jsonDecode(html) as String;
+            } catch (_) {
+              // JSON 解码失败，使用原始字符串
+            }
+          }
+
+          // 解析 HTML 提取文本（对应原项目 Jsoup.parse(html).textArray()）
+          final text = _parseHtmlToText(html);
+
+          if (text.isNotEmpty) {
+            await notifier.readAloud(text);
+            return;
+          }
+        }
+      } catch (e) {
+        AppLog().put('TTS: 从 WebView 提取内容失败: $e');
+      }
+    }
+
+    // WebView 不可用或提取失败，回退到原始数据
+    final articleContent = notifier.rssArticle?.description;
+    if (articleContent != null && articleContent.isNotEmpty) {
+      await notifier.readAloud(articleContent);
+    } else if (state.content != null && state.content!.isNotEmpty) {
+      await notifier.readAloud(state.content!);
+    } else {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(content: Text('无法获取文章内容，无法朗读')),
+      );
+    }
+  }
+
+  /// 解析 HTML 提取纯文本（对应原项目 Jsoup.parse(html).textArray()）
+  ///
+  /// 剥离 HTML 标签，解码 HTML 实体，返回干净的文本内容
+  String _parseHtmlToText(String html) {
+    try {
+      final document = html_parser.parse(html);
+      final body = document.body;
+      if (body == null) return '';
+
+      // 收集所有文本节点，按块级元素分段（对应原项目 textArray()）
+      final buffer = StringBuffer();
+      _extractTextNodes(body, buffer);
+      return buffer.toString().trim();
+    } catch (e) {
+      AppLog().put('HTML 解析失败: $e');
+      // 后备方案：正则移除标签
+      var text = html.replaceAll(RegExp(r'<[^>]*>'), '');
+      text = _decodeHtmlEntities(text);
+      return text.trim();
+    }
+  }
+
+  /// 递归提取 DOM 节点中的文本，块级元素后添加换行（对应原项目 textArray 逻辑）
+  void _extractTextNodes(dom.Node node, StringBuffer buffer) {
+    // 块级元素标签（对应原项目 Jsoup 块级元素分段行为）
+    const blockTags = {
+      'p', 'div', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+      'li', 'tr', 'blockquote', 'section', 'article', 'header',
+      'footer', 'main', 'aside', 'nav', 'details', 'summary',
+    };
+
+    if (node is dom.Text) {
+      final text = node.text;
+      if (text.isNotEmpty) {
+        buffer.write(text);
+      }
+    } else if (node is dom.Element) {
+      final tag = node.localName?.toLowerCase() ?? '';
+      final isBlock = blockTags.contains(tag);
+
+      if (tag == 'br') {
+        buffer.write('\n');
+        return;
+      }
+
+      // 块级元素前换行
+      if (isBlock && buffer.isNotEmpty && !buffer.toString().endsWith('\n')) {
+        buffer.write('\n');
+      }
+
+      // 递归处理子节点
+      for (final child in node.nodes) {
+        _extractTextNodes(child, buffer);
+      }
+
+      // 块级元素后换行
+      if (isBlock) {
+        buffer.write('\n');
+      }
+    } else {
+      // 其他节点类型（如注释等），递归处理子节点
+      for (final child in node.nodes) {
+        _extractTextNodes(child, buffer);
+      }
+    }
+  }
+
+  /// 解码常见 HTML 实体
+  String _decodeHtmlEntities(String text) {
+    return text
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&apos;', "'")
+        .replaceAll('&nbsp;', ' ');
   }
 
   /// 保存图片到下载目录（对应原项目 saveImage Line 265-272）

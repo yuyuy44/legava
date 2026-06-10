@@ -7,6 +7,8 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
+import 'package:legado_flutter/helpers/book/content_processor.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 
 /// 章节列表片段 - 对应原 Android 项目的 ChapterListFragment.kt
 class ChapterListFragment extends ConsumerStatefulWidget {
@@ -142,6 +144,11 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
                       chapter: chapter,
                       isCurrentChapter: isCurrentChapter,
                       hasCache: hasCache,
+                      titleReplaceRules: ContentProcessor.getByName(
+                        ref.read(tocViewModelProvider).book?.name ?? '',
+                        ref.read(tocViewModelProvider).book?.origin ?? '',
+                      ).getTitleReplaceRules(),
+                      useReplace: AppConfig.instance.tocUiUseReplace,
                       onTap: () {
                         // 跳转到章节（对应原项目 openChapter Line 174-183）
                         // 注意：chapterPos 始终为 0，因为从目录跳转时应该从章节开头开始阅读

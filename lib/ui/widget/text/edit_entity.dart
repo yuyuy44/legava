@@ -28,10 +28,14 @@ class EditEntity {
   /// 视图类型（对齐原项目 Line 25-29）
   int viewType;
 
+  /// 最大行数（对应原项目 AppConfig.sourceEditMaxLine）
+  int maxLines;
+
   EditEntity({
     required this.key,
     this.value,
     required this.hint,
     this.viewType = ViewType.normal,
+    this.maxLines = 5,
   });
 }

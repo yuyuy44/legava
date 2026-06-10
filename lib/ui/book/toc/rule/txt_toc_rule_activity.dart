@@ -6,6 +6,7 @@ import 'txt_toc_rule_view_model.dart';
 import 'txt_toc_rule_adapter.dart';
 import 'txt_toc_rule_edit_dialog.dart';
 import 'package:legado_flutter/ui/association/import_txt_toc_rule_dialog.dart'; // 导入对话框
+import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart'; // 导入URL对话框
 
 /// TXT 目录规则管理界面 - 对应原 Android 项目的 TxtTocRuleActivity.kt
 class TxtTocRuleActivity extends ConsumerWidget {
@@ -296,29 +297,12 @@ class TxtTocRuleActivity extends ConsumerWidget {
     BuildContext context,
     TxtTocRuleViewModel notifier,
   ) async {
-    final controller = TextEditingController();
-
     final url = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('在线导入'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            hintText: '输入 JSON 文件 URL',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, null),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('导入'),
-          ),
-        ],
+      builder: (dialogContext) => const ImportUrlDialog(
+        title: '在线导入',
+        hintText: '输入 JSON 文件 URL',
+        cacheKey: 'txtTocRuleRecordKey',
       ),
     );
 

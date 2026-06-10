@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
+import 'package:legado_flutter/data/entities/replace_rule.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 
 /// 章节列表项 - 对应原 Android 项目的 item_chapter_list.xml
@@ -7,6 +8,8 @@ class ChapterListAdapter extends StatelessWidget {
   final BookChapter chapter;
   final bool isCurrentChapter;
   final bool hasCache;
+  final List<ReplaceRule>? titleReplaceRules;
+  final bool useReplace;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -15,6 +18,8 @@ class ChapterListAdapter extends StatelessWidget {
     required this.chapter,
     required this.isCurrentChapter,
     required this.hasCache,
+    this.titleReplaceRules,
+    this.useReplace = true,
     this.onTap,
     this.onLongPress,
   });
@@ -64,9 +69,12 @@ class ChapterListAdapter extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 章节标题（对应原项目 tv_chapter_name）
+                  // 章节标题（对应原项目 tv_chapter_name，应用替换规则）
                   Text(
-                    chapter.getDisplayTitle(),
+                    chapter.getDisplayTitle(
+                      replaceRules: titleReplaceRules,
+                      useReplace: useReplace,
+                    ),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: isCurrentChapter
                           ? FontWeight.bold

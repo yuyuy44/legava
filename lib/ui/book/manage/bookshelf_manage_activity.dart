@@ -77,6 +77,13 @@ class _BookshelfManageActivityState
   }
 
   Future<void> _initGroupName() async {
+    if (_currentGroupId == -1) {
+      if (!mounted) return;
+      setState(() {
+        _groupName = '全部';
+      });
+      return;
+    }
     final group = await appDb.bookGroupDao.getByID(_currentGroupId);
     if (!mounted) return;
     setState(() {
@@ -216,31 +223,47 @@ class _BookshelfManageActivityState
           ),
         ),
         actions: [
+          // 对应原项目 menu_book_group：ic_groups 图标按钮，带 SubMenu（分组管理 + 动态分组列表）
           PopupMenuButton<String>(
-            icon: const Icon(Icons.folder),
+            icon: const Icon(Icons.group),
             tooltip: '切换分组',
-            onSelected: (value) => _switchGroup(value),
-            itemBuilder: (context) => _groupList
-                .map(
-                  (g) => PopupMenuItem<String>(
-                    value: g.groupId.toString(),
-                    child: Text(g.groupName),
-                  ),
-                )
-                .toList(),
+            onSelected: (value) {
+              if (value == 'group_manage') {
+                GroupManageDialog.show(context);
+              } else {
+                _switchGroup(value);
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem<String>(
+                value: 'group_manage',
+                child: Text('分组管理'),
+              ),
+              const PopupMenuDivider(),
+              const PopupMenuItem<String>(
+                value: '-1',
+                child: Text('全部'),
+              ),
+              ..._groupList.map(
+                (g) => PopupMenuItem<String>(
+                  value: g.groupId.toString(),
+                  child: Text(g.groupName),
+                ),
+              ),
+            ],
           ),
+          // 对应原项目溢出菜单：导出使用的书源、点击书名打开详情
           PopupMenuButton<String>(
             onSelected: _onAppBarMenuSelected,
             itemBuilder: (context) => [
-              const PopupMenuItem(value: 'group_manage', child: Text('分组管理')),
+              const PopupMenuItem(
+                value: 'export_source',
+                child: Text('导出使用的书源'),
+              ),
               CheckedPopupMenuItem(
                 value: 'open_book_info',
                 checked: AppConfig.instance.openBookInfoByClickTitle,
                 child: const Text('点击书名打开详情'),
-              ),
-              const PopupMenuItem(
-                value: 'export_source',
-                child: Text('导出使用的书源'),
               ),
             ],
           ),
@@ -318,23 +341,27 @@ class _BookshelfManageActivityState
   }
 
   Future<void> _switchGroup(String groupIdStr) async {
-    final groupId = int.tryParse(groupIdStr) ?? 0;
-    final group = _groupList.firstWhere(
-      (g) => g.groupId == groupId,
-      orElse: () => BookGroup(groupId: groupId, groupName: '无分组', order: 0),
-    );
+    final groupId = int.tryParse(groupIdStr) ?? -1;
+    // 对应原项目 onCompatOptionsItemSelected 中 item.groupId == R.id.menu_group 的逻辑
+    String groupName;
+    if (groupId == -1) {
+      groupName = '全部';
+    } else {
+      final group = _groupList.firstWhere(
+        (g) => g.groupId == groupId,
+        orElse: () => BookGroup(groupId: groupId, groupName: '无分组', order: 0),
+      );
+      groupName = group.groupName;
+    }
     setState(() {
       _currentGroupId = groupId;
-      _groupName = group.groupName;
+      _groupName = groupName;
     });
     _subscribeBooks();
   }
 
   void _onAppBarMenuSelected(String value) {
     switch (value) {
-      case 'group_manage':
-        GroupManageDialog.show(context);
-        break;
       case 'open_book_info':
         AppConfig.instance.openBookInfoByClickTitle =
             !AppConfig.instance.openBookInfoByClickTitle;
