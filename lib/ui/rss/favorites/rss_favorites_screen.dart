@@ -95,14 +95,9 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
 
   @override
   Widget build(BuildContext context) {
+    // 对应原项目 refreshLayout.isEnabled = false，不使用下拉刷新
     return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: () async {
-          // 重新订阅 Stream 以刷新数据
-          _listenFavoritesStream();
-        },
-        child: RssFavoritesAdapter(favorites: _favorites, callback: this),
-      ),
+      body: RssFavoritesAdapter(favorites: _favorites, callback: this),
     );
   }
 }

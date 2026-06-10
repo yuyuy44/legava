@@ -41,79 +41,80 @@ class _RssFavoritesAdapterState extends State<RssFavoritesAdapter> {
       );
     }
 
-    return ListView.builder(
+    return ListView.separated(
       itemCount: widget.favorites.length,
+      // 对应原项目 recyclerView.addItemDecoration(VerticalDivider(requireContext()))
+      separatorBuilder: (context, index) => const Divider(height: 0.5, thickness: 0.5),
       itemBuilder: (context, index) {
         return _buildItem(widget.favorites[index]);
       },
     );
   }
 
-  /// 构建列表项
+  /// 构建列表项（对应原项目 item_rss_article.xml 扁平 ConstraintLayout 布局）
   Widget _buildItem(RssStar star) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: InkWell(
-        onTap: () => widget.callback.readRss(star),
-        onLongPress: () => widget.callback.delStar(star),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 图片（左侧）
-              if (star.image != null && star.image!.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: Image.network(
-                      star.image!,
-                      width: 80,
-                      height: 80,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          width: 80,
-                          height: 80,
-                          color: Colors.grey[200],
-                          child: const Icon(
-                            Icons.broken_image,
-                            color: Colors.grey,
-                          ),
-                        );
-                      },
+    final hasImage = star.image != null && star.image!.isNotEmpty;
+
+    return InkWell(
+      onTap: () => widget.callback.readRss(star),
+      onLongPress: () => widget.callback.delStar(star),
+      child: Container(
+        // 对应原项目固定高度 100dp
+        constraints: const BoxConstraints(minHeight: 100),
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 标题和日期（左侧，对应原项目 tv_title + tv_pub_date）
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 标题（对应原项目 tv_title，加粗 16sp，最多 2 行）
+                  Text(
+                    star.title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
                     ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-              // 标题和日期
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                  const SizedBox(height: 4),
+                  // 发布日期（对应原项目 tv_pub_date，12sp，斜体，最多 1 行）
+                  if (star.pubDate != null && star.pubDate!.isNotEmpty)
                     Text(
-                      star.title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
+                      star.pubDate!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).hintColor,
+                        fontStyle: FontStyle.italic,
                       ),
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 4),
-                    if (star.pubDate != null && star.pubDate!.isNotEmpty)
-                      Text(
-                        star.pubDate!,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
-                      ),
-                  ],
+                ],
+              ),
+            ),
+            // 图片（右侧，对应原项目 image_view，110x68，visibility=gone 默认隐藏）
+            if (hasImage)
+              Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: Image.network(
+                    star.image!,
+                    width: 110,
+                    height: 68,
+                    fit: BoxFit.cover,
+                    // 对应原项目加载失败时 imageView.gone()
+                    errorBuilder: (context, error, stackTrace) {
+                      return const SizedBox.shrink();
+                    },
+                  ),
                 ),
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );

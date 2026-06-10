@@ -5,7 +5,9 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/services/export_book_service.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/models/cache_book.dart';
+import 'package:legado_flutter/utils/string_extensions.dart';
 
 /// 缓存管理状态
 class CacheState {
@@ -71,6 +73,32 @@ class CacheViewModel extends StateNotifier<CacheState> {
 
       // 过滤掉本地书籍和音频书籍（只显示在线书籍）
       books = books.where((book) => !book.isLocal && !book.isAudio).toList();
+
+      // 排序（对应原项目 getBookSortByGroupId）
+      final sortBy = await AppConfig.instance.getBookSortByGroupId(state.selectedGroupId);
+      switch (sortBy) {
+        case 0: // 按 durChapterTime 降序（默认）
+          books.sort((a, b) => b.durChapterTime.compareTo(a.durChapterTime));
+          break;
+        case 1: // 按 latestChapterTime 降序
+          books.sort((a, b) => (b.latestChapterTime ?? 0).compareTo(a.latestChapterTime ?? 0));
+          break;
+        case 2: // 按书名中文排序
+          books.sort((a, b) => a.name.cnCompare(b.name));
+          break;
+        case 3: // 按 order 排序
+          books.sort((a, b) => a.order.compareTo(b.order));
+          break;
+        case 4: // 按 max(latestChapterTime, durChapterTime) 降序
+          books.sort((a, b) {
+            final aLatest = a.latestChapterTime ?? 0;
+            final bLatest = b.latestChapterTime ?? 0;
+            final aTime = aLatest > a.durChapterTime ? aLatest : a.durChapterTime;
+            final bTime = bLatest > b.durChapterTime ? bLatest : b.durChapterTime;
+            return bTime.compareTo(aTime);
+          });
+          break;
+      }
 
       state = state.copyWith(bookList: books, isLoading: false);
 

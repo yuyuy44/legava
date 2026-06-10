@@ -341,12 +341,11 @@ class _BookSourceManageScreenState
                 value: 'importQr',
                 child: Text('二维码导入'),
               ),
-              const PopupMenuItem(value: 'export', child: Text('导出书源')),
-              const PopupMenuItem(value: 'check', child: Text('校验书源')),
               // 按域名分组（对应原项目 menu_group_sources_by_domain checkable）
-              const PopupMenuItem(
+              CheckedPopupMenuItem(
                 value: 'group_by_domain',
-                child: Text('按域名分组'),
+                checked: state.showSourceHost,
+                child: const Text('按域名分组'),
               ),
               const PopupMenuItem(value: 'help', child: Text('帮助')),
             ],
@@ -667,14 +666,6 @@ class _BookSourceManageScreenState
         // 二维码导入（对应原项目 qrResult.launch Line 107-110）
         await _importFromQrCode(context);
         break;
-      case 'export':
-        // 导出所有书源到剪贴板
-        await _exportSources(context, ref);
-        break;
-      case 'check':
-        // 显示校验书源对话框
-        await _showCheckSourceDialog(context, ref);
-        break;
       case 'group_by_domain':
         // 切换按域名分组（对应原项目 menu_group_sources_by_domain Line 257-262）
         notifier.setShowSourceHost(!ref.read(bookSourceManageProvider).showSourceHost);
@@ -811,22 +802,6 @@ class _BookSourceManageScreenState
                     builder: (context) => SearchScreen(
                       searchScope:
                           SearchScope.fromBookSourcePart(source).toString(),
-                    ),
-                  ),
-                );
-              },
-            ),
-            // 编辑
-            ListTile(
-              leading: const Icon(Icons.edit),
-              title: const Text('编辑'),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => BookSourceEditActivity(
-                      bookSourceUrl: source.bookSourceUrl,
                     ),
                   ),
                 );
@@ -1222,6 +1197,10 @@ class _BookSourceManageScreenState
   void _autoFilterInvalidSources(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(bookSourceManageProvider.notifier);
     final state = ref.read(bookSourceManageProvider);
+
+    // 对应原项目：仅在搜索框为空时才自动筛选失效源
+    // if (group.contains("失效") && searchView.query.isEmpty())
+    if (_searchController.text.isNotEmpty) return;
 
     // 检查分组中是否有"失效"关键字
     for (final group in state.groups) {
