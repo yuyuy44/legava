@@ -4,19 +4,23 @@ library;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
 import 'package:legado_flutter/ui/login/source_login_dialog.dart';
 import 'package:legado_flutter/ui/rss/source/debug/rss_source_debug_activity.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
+import 'package:legado_flutter/ui/widget/dialog/url_option_dialog.dart';
+import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
+import 'package:legado_flutter/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'rss_source_edit_view_model.dart';
 
 /// RSS 源编辑主页面
@@ -31,9 +35,12 @@ class RssSourceEditActivity extends ConsumerStatefulWidget {
 }
 
 class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin
+    implements KeyboardToolCallback {
   final _formKey = GlobalKey<FormState>();
   late TabController _tabController;
+  final FocusNode _currentFocusNode = FocusNode();
+  String? _activeFieldKey;
 
   // 标记是否已加载初始数据，避免 _isModified 在初始化时误判
   bool _initialized = false;
@@ -79,6 +86,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   bool _loadWithBaseUrl = true;
   bool _singleUrl = false;
   bool _enabledCookieJar = true;
+  bool _enabled = true;
   int _articleStyle = 0;
 
   @override
@@ -137,6 +145,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   @override
   void dispose() {
     _tabController.dispose();
+    _currentFocusNode.dispose();
     // 基础字段
     _sourceNameController.dispose();
     _sourceUrlController.dispose();
@@ -218,6 +227,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       _loadWithBaseUrl = source.loadWithBaseUrl;
       _singleUrl = source.singleUrl;
       _enabledCookieJar = source.enabledCookieJar;
+      _enabled = source.enabled;
       _articleStyle = source.articleStyle;
       _initialized = true;
     });
@@ -264,6 +274,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           : _concurrentRateController.text,
       jsLib: _jsLibController.text.isEmpty ? null : _jsLibController.text,
       enabledCookieJar: _enabledCookieJar,
+      enabled: _enabled,
       singleUrl: _singleUrl,
       articleStyle: _articleStyle,
       ruleArticles: ruleArticles,
@@ -384,6 +395,12 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       appBar: AppBar(
         title: Text(widget.sourceUrl == null ? '新建RSS源' : '编辑RSS源'),
         actions: [
+          // 调试源按钮（对应原项目 menu_debug_source，showAsAction="always"）
+          IconButton(
+            icon: const Icon(Icons.bug_report),
+            tooltip: '调试源',
+            onPressed: () => _onMenuSelected('debug'),
+          ),
           // 保存按钮（对应原项目 menu_save Line 128-131）
           IconButton(
             icon: const Icon(Icons.check),
@@ -422,10 +439,6 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                   value: 'set_source_variable',
                   child: Text('设置源变量'),
                 ),
-                const PopupMenuItem(
-                  value: 'debug',
-                  child: Text('调试源'),
-                ), // menu_debug_source
                 const PopupMenuItem(
                   value: 'clear_cookie',
                   child: Text('清除Cookie'),
@@ -473,15 +486,23 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       ),
       body: Form(
         key: _formKey,
-        child: TabBarView(
-          controller: _tabController,
+        child: Column(
           children: [
-            // 基础 Tab
-            _buildBasicTab(),
-            // 列表 Tab
-            _buildListTab(),
-            // WebView Tab
-            _buildWebViewTab(),
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  // 基础 Tab
+                  _buildBasicTab(),
+                  // 列表 Tab
+                  _buildListTab(),
+                  // WebView Tab
+                  _buildWebViewTab(),
+                ],
+              ),
+            ),
+            // 软键盘辅助工具（对应原项目 softKeyboardTool）
+            KeyboardToolPop(focusNode: _currentFocusNode, callback: this),
           ],
         ),
       ),
@@ -494,6 +515,16 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // 启用开关（对应原项目 RssSourceEditActivity 顶部 checkbox）
+        SwitchListTile(
+          title: const Text('启用'),
+          value: _enabled,
+          onChanged: (value) {
+            setState(() {
+              _enabled = value;
+            });
+          },
+        ),
         TextFormField(
           controller: _sourceNameController,
           decoration: const InputDecoration(
@@ -1147,6 +1178,178 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         break;
     }
   }
+
+  // ==================== KeyboardToolCallback 实现 ====================
+
+  /// 帮助动作列表（对应原项目 RssSourceEditActivity.helpActions）
+  @override
+  List<KeyboardHelpAction> helpActions() {
+    final actions = <KeyboardHelpAction>[
+      const KeyboardHelpAction(label: '插入URL参数', value: 'urlOption'),
+      const KeyboardHelpAction(label: '订阅源教程', value: 'ruleHelp'),
+      const KeyboardHelpAction(label: 'js教程', value: 'jsHelp'),
+      const KeyboardHelpAction(label: '正则教程', value: 'regexHelp'),
+    ];
+    // 根据当前焦点输入框动态添加帮助选项（对应原项目 helpActions）
+    if (_activeFieldKey == 'sourceGroup') {
+      actions.add(const KeyboardHelpAction(label: '插入分组', value: 'addGroup'));
+    } else {
+      actions.add(const KeyboardHelpAction(label: '选择文件', value: 'selectFile'));
+    }
+    return actions;
+  }
+
+  /// 帮助动作选择回调（对应原项目 RssSourceEditActivity.onHelpActionSelect）
+  @override
+  void onHelpActionSelect(String action) {
+    switch (action) {
+      case 'addGroup':
+        _alertGroups();
+      case 'urlOption':
+        showDialog(
+          context: context,
+          builder: (_) => UrlOptionDialog(callback: _RssUrlOptionCallback(this)),
+        );
+      case 'ruleHelp':
+        _showHelp('ruleHelp');
+      case 'jsHelp':
+        _showHelp('jsHelp');
+      case 'regexHelp':
+        _showHelp('regexHelp');
+      case 'selectFile':
+        _selectFile();
+    }
+  }
+
+  /// 在当前焦点输入框光标位置插入文本（对应原项目 RssSourceEditActivity.sendText）
+  @override
+  void sendText(String text) {
+    if (text.isEmpty) return;
+    final activeKey = _activeFieldKey;
+    if (activeKey == null) return;
+
+    // 根据 activeKey 找到对应的 TextEditingController 并插入文本
+    final controller = _getControllerByKey(activeKey);
+    if (controller != null) {
+      final selection = controller.selection;
+      final currentText = controller.text;
+      if (selection.isValid) {
+        final newText = currentText.replaceRange(
+          selection.start, selection.end, text,
+        );
+        controller.text = newText;
+        controller.selection = TextSelection.collapsed(
+          offset: selection.start + text.length,
+        );
+      } else {
+        controller.text = currentText + text;
+        controller.selection = TextSelection.collapsed(
+          offset: controller.text.length,
+        );
+      }
+    }
+  }
+
+  /// 根据字段 key 获取对应的 TextEditingController
+  TextEditingController? _getControllerByKey(String key) {
+    switch (key) {
+      case 'sourceName': return _sourceNameController;
+      case 'sourceUrl': return _sourceUrlController;
+      case 'sourceIcon': return _sourceIconController;
+      case 'sourceGroup': return _sourceGroupController;
+      case 'sourceComment': return _sourceCommentController;
+      case 'sortUrl': return _sortUrlController;
+      case 'loginUrl': return _loginUrlController;
+      case 'header': return _headerController;
+      case 'loginUi': return _loginUiController;
+      case 'loginCheckJs': return _loginCheckJsController;
+      case 'coverDecodeJs': return _coverDecodeJsController;
+      case 'variableComment': return _variableCommentController;
+      case 'concurrentRate': return _concurrentRateController;
+      case 'jsLib': return _jsLibController;
+      case 'ruleArticles': return _ruleArticlesController;
+      case 'ruleNextPage': return _ruleNextPageController;
+      case 'ruleTitle': return _ruleTitleController;
+      case 'rulePubDate': return _rulePubDateController;
+      case 'ruleDescription': return _ruleDescriptionController;
+      case 'ruleImage': return _ruleImageController;
+      case 'ruleLink': return _ruleLinkController;
+      case 'ruleContent': return _ruleContentController;
+      case 'style': return _styleController;
+      case 'injectJs': return _injectJsController;
+      case 'contentWhitelist': return _contentWhitelistController;
+      case 'contentBlacklist': return _contentBlacklistController;
+      case 'shouldOverrideUrlLoading': return _shouldOverrideUrlLoadingController;
+      default: return null;
+    }
+  }
+
+  /// 显示帮助文件（对应原项目 showHelp）
+  void _showHelp([String helpName = 'ruleHelp']) {
+    try {
+      rootBundle
+          .loadString('assets/web/help/md/$helpName.md')
+          .then((mdText) {
+        if (!mounted) return;
+        showDialog(
+          context: context,
+          builder: (context) => TextDialog(
+            title: '帮助',
+            content: mdText,
+            mode: TextDialogMode.md,
+          ),
+        );
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
+    }
+  }
+
+  /// 插入分组（对应原项目 alertGroups）
+  Future<void> _alertGroups() async {
+    try {
+      final groups = await appDb.rssSourceDao.allGroups();
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('选择分组'),
+          children: groups.map((group) {
+            return SimpleDialogOption(
+              onPressed: () {
+                Navigator.pop(context);
+                sendText(group);
+              },
+              child: Text(group),
+            );
+          }).toList(),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('获取分组失败: $e')));
+    }
+  }
+
+  /// 选择文件（对应原项目 selectFile）
+  Future<void> _selectFile() async {
+    try {
+      final result = await getDirectoryPath();
+      if (result != null && result.isNotEmpty) {
+        sendText(result);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('选择文件失败: $e')));
+    }
+  }
 }
 
 /// RSS 源变量设置回调（对应原项目 VariableDialog.Callback）
@@ -1159,5 +1362,16 @@ class _RssSourceVariableCallback implements VariableDialogCallback {
   void setVariable(String key, String? variable) {
     final state = _ref.read(rssSourceEditViewModelProvider);
     state.rssSource?.setVariable(variable);
+  }
+}
+
+/// URL 参数回调（对应原项目 UrlOptionDialog.Callback）
+class _RssUrlOptionCallback implements UrlOptionCallback {
+  final _RssSourceEditActivityState _state;
+  _RssUrlOptionCallback(this._state);
+
+  @override
+  void onSuccess(String jsonOptions) {
+    _state.sendText(jsonOptions);
   }
 }

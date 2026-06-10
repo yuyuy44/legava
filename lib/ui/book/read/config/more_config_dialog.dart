@@ -4,7 +4,6 @@
 /// - 下拉选择：屏幕方向、屏幕超时、横屏双页、进度条行为
 /// - 开关设置：隐藏状态栏、隐藏导航栏、全屏布局、中文排版等
 /// - 点击项：点击区域配置、自定义翻页键
-/// - 保留原有入口：边距配置、提示信息、背景与文本、自动滚动、朗读控制、朗读引擎
 ///
 /// 使用底部弹出样式（与 ReadStyleDialog 一致）
 library;
@@ -16,26 +15,12 @@ import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
 import 'package:legado_flutter/utils/color_utils.dart';
 
-import 'padding_config_dialog.dart';
-import 'tip_config_dialog.dart';
-import 'bg_text_config_dialog.dart';
 import 'click_action_config_dialog.dart';
 import 'page_key_dialog.dart';
-import 'auto_read_dialog.dart';
-import 'read_aloud_dialog.dart';
-import 'read_aloud_config_dialog.dart';
-import 'speak_engine_dialog.dart';
 
 class MoreConfigDialog extends StatefulWidget {
-  final ReadAloudDialogCallBack? readAloudCallBack;
-  final AutoReadDialogCallBack? autoReadCallBack;
-  final VoidCallback? onAutoPageStart;
-
   const MoreConfigDialog({
     super.key,
-    this.readAloudCallBack,
-    this.autoReadCallBack,
-    this.onAutoPageStart,
   });
 
   @override
@@ -434,118 +419,6 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                             isScrollControlled: true,
                             backgroundColor: Colors.transparent,
                             builder: (context) => const PageKeyDialog(),
-                          );
-                        },
-                      ),
-                      _buildDivider(dividerColor),
-
-                      // ===== 外观配置入口 =====
-                      _buildSectionTitle('外观配置', accentColor),
-                      _buildTapTile(
-                        title: '边距配置',
-                        subtitle: '上下左右页边距',
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onTap: () {
-                          Navigator.pop(context);
-                          showDialog(
-                            context: context,
-                            builder: (context) =>
-                                const PaddingConfigDialog(),
-                          );
-                        },
-                      ),
-                      _buildTapTile(
-                        title: '提示信息',
-                        subtitle: '显示章节名、时间等',
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onTap: () {
-                          Navigator.pop(context);
-                          showDialog(
-                            context: context,
-                            builder: (context) => const TipConfigDialog(),
-                          );
-                        },
-                      ),
-                      _buildTapTile(
-                        title: '背景与文本',
-                        subtitle: '背景颜色、文本颜色',
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onTap: () {
-                          Navigator.pop(context);
-                          showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: Colors.transparent,
-                            builder: (_) => BgTextConfigDialog(
-                              configIndex: ReadBookConfig.styleSelect,
-                            ),
-                          );
-                        },
-                      ),
-                      _buildDivider(dividerColor),
-
-                      // ===== 自动与朗读 =====
-                      _buildSectionTitle('自动与朗读', accentColor),
-                      _buildTapTile(
-                        title: '朗读配置',
-                        subtitle: '来电暂停、唤醒锁、流式音频等',
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onTap: () {
-                          showDialog(
-                            context: context,
-                            builder: (context) =>
-                                const ReadAloudConfigDialog(),
-                          );
-                        },
-                      ),
-                      _buildTapTile(
-                        title: '自动滚动',
-                        subtitle: '定时自动翻页',
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onTap: () {
-                          widget.onAutoPageStart?.call();
-                          showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: Colors.transparent,
-                            builder: (context) => AutoReadDialog(
-                                callBack: widget.autoReadCallBack),
-                          );
-                        },
-                      ),
-                      _buildTapTile(
-                        title: '朗读控制',
-                        subtitle: '开始/暂停朗读',
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onTap: () {
-                          showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: Colors.transparent,
-                            builder: (context) => ReadAloudDialog(
-                              callBack: widget.readAloudCallBack,
-                            ),
-                          );
-                        },
-                      ),
-                      _buildTapTile(
-                        title: '朗读引擎',
-                        subtitle: 'TTS引擎选择与配置',
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onTap: () {
-                          showModalBottomSheet(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: Colors.transparent,
-                            builder: (context) =>
-                                const SpeakEngineDialog(),
                           );
                         },
                       ),

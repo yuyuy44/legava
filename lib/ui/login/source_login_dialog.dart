@@ -326,7 +326,9 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     if (loginData.isEmpty) {
       source.removeLoginInfo();
       if (mounted) {
-        Navigator.pop(context);
+        // 对应原项目 onDismiss -> activity?.finish()
+        Navigator.pop(context); // 关闭对话框
+        Navigator.pop(context); // 关闭 SourceLoginActivity
       }
       return;
     }
@@ -366,7 +368,9 @@ if(typeof login=='function'){
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('登录成功')));
-        Navigator.pop(context);
+        // 对应原项目 onDismiss -> activity?.finish()
+        Navigator.pop(context); // 关闭对话框
+        Navigator.pop(context); // 关闭 SourceLoginActivity
       }
     } catch (e) {
       if (mounted) {

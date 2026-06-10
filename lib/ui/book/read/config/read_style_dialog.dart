@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/constants/page_anim.dart';
@@ -7,6 +8,7 @@ import 'package:legado_flutter/ui/book/read/config/bg_text_config_dialog.dart';
 import 'package:legado_flutter/ui/book/read/config/padding_config_dialog.dart';
 import 'package:legado_flutter/ui/book/read/config/tip_config_dialog.dart';
 import 'package:legado_flutter/ui/font/font_select_dialog.dart';
+import 'package:legado_flutter/utils/chinese_utils.dart';
 import 'package:legado_flutter/utils/color_utils.dart';
 
 /// 阅读样式对话框 - 对应原 Android 项目的 ReadStyleDialog.kt
@@ -470,7 +472,6 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   Widget _buildStyleItem(int index, Color textColor, Color accentColor) {
     final config = ReadBookConfig.configList[index];
     final isSelected = index == _styleSelect;
-    final bgColor = _parseConfigBgColor(config);
     final fgColor = _parseConfigTextColor(config);
 
     return GestureDetector(
@@ -487,7 +488,14 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: bgColor,
+                // 背景支持纯色和图片（对应原项目 ivStyle.setImageDrawable(item.curBgDrawable(100, 150))）
+                color: config.curBgType() == 0 ? _parseConfigBgColor(config) : null,
+                image: config.curBgType() != 0
+                    ? DecorationImage(
+                        image: _getConfigBgImage(config),
+                        fit: BoxFit.cover,
+                      )
+                    : null,
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: isSelected ? accentColor : fgColor.withValues(alpha: 0.3),
@@ -496,7 +504,8 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
               ),
               alignment: Alignment.center,
               child: Text(
-                '文字',
+                // 对应原项目 ivStyle.setText(item.name.ifBlank { "文字" })
+                config.name.isNotEmpty ? config.name : '文字',
                 style: TextStyle(
                   color: fgColor,
                   fontSize: 12,
@@ -514,9 +523,12 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   Widget _buildAddStyleItem(Color textColor, Color accentColor) {
     return GestureDetector(
       onTap: () {
+        // 对应原项目：添加新配置后立即打开 BgTextConfigDialog 让用户编辑
         ReadBookConfig.configList.add(Config());
+        final newIndex = ReadBookConfig.configList.length - 1;
         ReadBookConfig.saveConfigList();
         setState(() {});
+        _showBgTextConfig(newIndex);
       },
       child: Container(
         width: 60,
@@ -618,19 +630,29 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   void _cycleChineseConverter() {
     final type = AppConfig.instance.chineseConverterType;
     AppConfig.instance.chineseConverterType = (type + 1) % 3;
+    // 对应原项目 ChineseUtils.unLoad(*TransType.entries.toTypedArray())
+    ChineseUtils.unLoad(TransType.values);
     setState(() {});
     _notifyConfigChanged([5]);
   }
 
   /// 显示边距配置（对应原项目 tvPadding.setOnClickListener）
+  /// 原项目先关闭 ReadStyleDialog 再打开 PaddingConfigDialog
   void _showPaddingConfig() {
-    Navigator.pop(context);
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const PaddingConfigDialog(),
-    );
+    // 对应原项目 dismissAllowingStateLoss() 后 callBack?.showPaddingConfig()
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    // 使用 WidgetsBinding 在下一帧打开新对话框，避免 context 失效
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => const PaddingConfigDialog(),
+        );
+      }
+    });
   }
 
   /// 显示提示信息配置（对应原项目 tvTip.setOnClickListener）
@@ -645,6 +667,8 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
 
   /// 设置翻页动画（对应原项目 rgPageAnim.setOnCheckedChangeListener）
   void _setPageAnim(int anim) {
+    // 对应原项目 ReadBook.book?.setPageAnim(-1) 重置当前翻页动画
+    ReadBookConfig.durConfig.setCurPageAnim(-1);
     setState(() => _pageAnim = anim);
     ReadBookConfig.durConfig.setCurPageAnim(anim);
     _notifyConfigChanged([1, 2, 5]);
@@ -673,14 +697,19 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   }
 
   /// 显示背景文字配置（对应原项目 showBgTextConfig）
+  /// 原项目先关闭 ReadStyleDialog 再打开 BgTextConfigDialog
   void _showBgTextConfig(int index) {
     _changeStyleSelect(index);
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => BgTextConfigDialog(configIndex: index),
-    );
+    // 对应原项目 dismissAllowingStateLoss() 后 callBack?.showBgTextConfig()
+    Navigator.pop(context);
+    if (mounted) {
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => BgTextConfigDialog(configIndex: index),
+      );
+    }
   }
 
   /// 通知配置变更（对应原项目 postEvent(EventBus.UP_CONFIG, ...)）
@@ -705,6 +734,22 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
       }
     } catch (_) {}
     return const Color(0xFFEEEEEE);
+  }
+
+  /// 获取配置背景图片（对应原项目 item.curBgDrawable(100, 150)）
+  /// bgType=1 为 Assets 图片，bgType=2 为本地文件图片
+  ImageProvider _getConfigBgImage(Config config) {
+    final bgType = config.curBgType();
+    final bgStr = config.curBgStr();
+    if (bgType == 1 && bgStr.isNotEmpty) {
+      // Assets 图片
+      return AssetImage(bgStr);
+    } else if (bgType == 2 && bgStr.isNotEmpty) {
+      // 本地文件图片
+      return FileImage(File(bgStr));
+    }
+    // 回退到默认颜色
+    return const AssetImage('');
   }
 
   /// 解析配置文字颜色

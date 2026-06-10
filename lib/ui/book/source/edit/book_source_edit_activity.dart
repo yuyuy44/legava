@@ -553,10 +553,12 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
   }
 
   /// 显示帮助（对应原项目 menu_help -> showHelp("ruleHelp")）
-  void _showHelp() {
+  /// 显示帮助文件（对应原项目 showHelp）
+  /// [helpName] 帮助文件名称：ruleHelp、jsHelp、regexHelp
+  void _showHelp([String helpName = 'ruleHelp']) {
     try {
       rootBundle
-          .loadString('assets/web/help/md/ruleHelp.md')
+          .loadString('assets/web/help/md/$helpName.md')
           .then((mdText) {
             if (!mounted) return;
             showDialog(
@@ -788,9 +790,13 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         );
         break;
       case 'ruleHelp':
+        _showHelp('ruleHelp');
+        break;
       case 'jsHelp':
+        _showHelp('jsHelp');
+        break;
       case 'regexHelp':
-        _showHelp();
+        _showHelp('regexHelp');
         break;
       case 'selectFile':
         _selectFile();

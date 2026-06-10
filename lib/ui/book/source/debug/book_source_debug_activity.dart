@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/ui/association/import_book_source_dialog.dart';
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
 import 'book_source_debug_view_model.dart';
 
@@ -228,19 +227,40 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('书源调试'),
+        // 搜索框嵌入 AppBar（对应原项目 TitleBar + SearchView）
+        title: TextField(
+          controller: _searchController,
+          focusNode: _searchFocusNode,
+          decoration: InputDecoration(
+            hintText: '输入搜索关键词',
+            border: InputBorder.none,
+            hintStyle: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface,
+            fontSize: 16,
+          ),
+          onSubmitted: (value) {
+            _searchFocusNode.unfocus();
+            setState(() => _showHelp = false);
+            _startSearch(value.trim().isEmpty ? '我的' : value.trim());
+          },
+        ),
         actions: [
-          // 扫描二维码（对应原项目 menu_scan）
+          // 扫描二维码（对应原项目 menu_scan + qrCodeResult）
           IconButton(
             icon: const Icon(Icons.qr_code_scanner),
             onPressed: () async {
               final result = await QrCodeResult.launch(context);
               if (!mounted) return;
               if (result != null && result.isNotEmpty) {
-                showDialog(
-                  context: context,
-                  builder: (_) => ImportBookSourceDialog(source: result),
-                );
+                // 扫描结果作为搜索关键词进行调试（对应原项目 startSearch(it)）
+                _searchController.text = result;
+                _searchFocusNode.unfocus();
+                setState(() => _showHelp = false);
+                _startSearch(result);
               }
             },
             tooltip: '扫描二维码',
@@ -279,34 +299,6 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
       ),
       body: Column(
         children: [
-          // 搜索框（对应原项目 initSearchView Line 70-85）
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: TextField(
-              controller: _searchController,
-              focusNode: _searchFocusNode,
-              decoration: InputDecoration(
-                hintText: '输入搜索关键词',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.send),
-                  onPressed: () {
-                    _searchFocusNode.unfocus();
-                    setState(() => _showHelp = false);
-                    final keyword = _searchController.text.trim();
-                    _startSearch(keyword.isEmpty ? '我的' : keyword);
-                  },
-                ),
-                border: const OutlineInputBorder(),
-              ),
-              onSubmitted: (value) {
-                _searchFocusNode.unfocus();
-                setState(() => _showHelp = false);
-                _startSearch(value.trim().isEmpty ? '我的' : value.trim());
-              },
-            ),
-          ),
-
           // 帮助视图（对应原项目 help 布局 Line 39-205）
           // 仅在搜索框有焦点时显示
           if (_showHelp) _buildHelpView(state, notifier),

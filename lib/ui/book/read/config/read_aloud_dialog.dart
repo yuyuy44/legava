@@ -268,31 +268,37 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                           onPressed: _showTimerSelector,
                         ),
                       ),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
+                      Row(
                         children: [
-                          OutlinedButton.icon(
-                            icon: const Icon(Icons.menu, size: 18),
-                            label: const Text('菜单'),
-                            onPressed:
-                                widget.callBack?.showMenuBar == null
-                                    ? null
-                                    : () => _runCallback(
-                                        widget.callBack!.showMenuBar),
-                          ),
-                          OutlinedButton.icon(
-                            icon: const Icon(Icons.list, size: 18),
-                            label: const Text('目录'),
+                          _BottomButton(
+                            icon: Icons.list,
+                            label: '目录',
                             onPressed:
                                 widget.callBack?.openChapterList == null
                                     ? null
                                     : () => _runCallback(
                                         widget.callBack!.openChapterList),
                           ),
-                          OutlinedButton.icon(
-                            icon: const Icon(Icons.settings, size: 18),
-                            label: const Text('朗读配置'),
+                          _BottomButton(
+                            icon: Icons.menu,
+                            label: '菜单',
+                            onPressed:
+                                widget.callBack?.showMenuBar == null
+                                    ? null
+                                    : () => _runCallback(
+                                        widget.callBack!.showMenuBar),
+                          ),
+                          _BottomButton(
+                            icon: Icons.visibility_off,
+                            label: '后台',
+                            onPressed: widget.callBack?.finish == null
+                                ? _closeDialog
+                                : () =>
+                                    _runCallback(widget.callBack!.finish),
+                          ),
+                          _BottomButton(
+                            icon: Icons.settings,
+                            label: '设置',
                             onPressed: () {
                               _closeDialog();
                               showModalBottomSheet(
@@ -303,14 +309,6 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                                     const ReadAloudConfigDialog(),
                               );
                             },
-                          ),
-                          OutlinedButton.icon(
-                            icon: const Icon(Icons.minimize, size: 18),
-                            label: const Text('后台'),
-                            onPressed: widget.callBack?.finish == null
-                                ? _closeDialog
-                                : () =>
-                                    _runCallback(widget.callBack!.finish),
                           ),
                         ],
                       ),
@@ -399,5 +397,45 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     AppConfig.instance.ttsTimer = selected;
     ref.read(readAloudProvider.notifier).setTimer(selected);
     postEvent(EventBus.readAloudDs, selected);
+  }
+}
+
+/// 底部垂直图标+文字按钮，等宽排列，对应原项目 LinearLayout(vertical)
+class _BottomButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  const _BottomButton({
+    required this.icon,
+    required this.label,
+    this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final iconColor = isLight ? Colors.black54 : Colors.white60;
+
+    return Expanded(
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 22, color: iconColor),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: TextStyle(fontSize: 12, color: iconColor),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

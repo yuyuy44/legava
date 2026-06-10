@@ -41,11 +41,13 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
     _groupsSubscription?.cancel();
     _groupsSubscription = appDb.rssStarDao.flowGroups().listen((groups) {
       if (mounted) {
+        // 先移除旧监听器再销毁旧 TabController，避免在 setState 内操作
+        _tabController.removeListener(_onTabChanged);
+        _tabController.dispose();
+        _tabController = TabController(length: groups.length, vsync: this);
+        _tabController.addListener(_onTabChanged);
         setState(() {
           _groups = groups;
-          _tabController.dispose();
-          _tabController = TabController(length: groups.length, vsync: this);
-          _tabController.addListener(_onTabChanged);
         });
       }
     });
@@ -117,17 +119,28 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
       appBar: AppBar(
         title: const Text('RSS 收藏'),
         actions: [
-          // 分组菜单
+          // 分组图标按钮 - 对应原项目 menu_group (showAsAction="always")
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.group),
+            itemBuilder: (context) {
+              return _groups.map((group) {
+                return PopupMenuItem<String>(
+                  value: group,
+                  child: Text(group),
+                );
+              }).toList();
+            },
+            onSelected: (value) {
+              final index = _groups.indexOf(value);
+              if (index != -1) {
+                _tabController.animateTo(index);
+              }
+            },
+          ),
+          // 溢出菜单 - 对应原项目 showAsAction="never" 的项
           PopupMenuButton<String>(
             itemBuilder: (context) {
               return [
-                ..._groups.asMap().entries.map((entry) {
-                  return PopupMenuItem<String>(
-                    value: entry.value,
-                    child: Text(entry.value),
-                  );
-                }),
-                const PopupMenuDivider(),
                 const PopupMenuItem<String>(
                   value: 'delete_group',
                   child: Text('删除分组'),
@@ -143,12 +156,6 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
                 _deleteGroup();
               } else if (value == 'delete_all') {
                 _deleteAll();
-              } else {
-                // 切换到指定分组
-                final index = _groups.indexOf(value);
-                if (index != -1) {
-                  _tabController.animateTo(index);
-                }
               }
             },
           ),

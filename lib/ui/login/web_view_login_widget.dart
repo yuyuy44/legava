@@ -8,6 +8,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart'; // url_launcher
 // AppStrings
 import 'package:legado_flutter/helpers/http/cookie_store.dart'; // cookieStore
+import 'package:legado_flutter/utils/network_utils.dart'; // NetworkUtils
 import 'source_login_view_model.dart';
 
 /// WebView 登录组件
@@ -50,7 +51,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
           // WebView
           InAppWebView(
             initialUrlRequest: URLRequest(
-              url: WebUri(source.loginUrl ?? ''),
+              url: WebUri(NetworkUtils.getAbsoluteURL(source.getKey(), source.loginUrl ?? '')),
               headers: state.headerMap,
             ),
             initialSettings: InAppWebViewSettings(
@@ -180,9 +181,10 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
     if (source != null && _webViewController != null) {
       final loginUrl = source.loginUrl;
       if (loginUrl != null) {
+        final absoluteUrl = NetworkUtils.getAbsoluteURL(source.getKey(), loginUrl);
         await _webViewController!.loadUrl(
           urlRequest: URLRequest(
-            url: WebUri(loginUrl),
+            url: WebUri(absoluteUrl),
             headers: state.headerMap,
           ),
         );

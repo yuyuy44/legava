@@ -731,11 +731,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => MoreConfigDialog(
-        readAloudCallBack: _readAloudCallBack,
-        autoReadCallBack: _autoReadCallBack,
-        onAutoPageStart: _autoPage,
-      ),
+      builder: (_) => const MoreConfigDialog(),
     );
   }
 

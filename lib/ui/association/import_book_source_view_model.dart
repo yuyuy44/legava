@@ -7,6 +7,8 @@
 /// - 导入到数据库
 library;
 
+import 'dart:convert';
+
 import 'package:flutter_riverpod/legacy.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
@@ -106,32 +108,79 @@ class ImportBookSourceViewModel extends StateNotifier<ImportBookSourceState> {
 
     try {
       final trimmedText = text.trim();
+      final allSources = <BookSource>[];
 
-      // 判断输入类型并处理
-      String jsonText;
-      if (AssociationImportHelper.isAbsUrl(trimmedText)) {
+      // 判断输入类型并处理，顺序与原项目一致：
+      // JSON对象 → JSON数组 → URL → URI
+      if (_isJsonObject(trimmedText)) {
+        // JSON 对象 - 先尝试 sourceUrls，再尝试单个书源
+        // 对应原项目 L134-150: 使用 JsonPath $.sourceUrls 提取 URL 列表
+        final sourceUrls = _tryExtractSourceUrls(trimmedText);
+        if (sourceUrls != null && sourceUrls.isNotEmpty) {
+          // 从 sourceUrls 列表中的每个 URL 导入
+          for (final url in sourceUrls) {
+            try {
+              final jsonText =
+                  await AssociationImportHelper.importFromUrl(url);
+              allSources.addAll(await _parseJsonToSources(jsonText));
+            } catch (_) {
+              // 单个 URL 导入失败不影响其他
+            }
+          }
+        } else {
+          // 尝试解析为单个书源
+          allSources.addAll(await _parseJsonToSources(trimmedText));
+        }
+      } else if (AssociationImportHelper.isAbsUrl(trimmedText)) {
         // URL 导入
-        jsonText = await AssociationImportHelper.importFromUrl(trimmedText);
+        final jsonText =
+            await AssociationImportHelper.importFromUrl(trimmedText);
+        allSources.addAll(await _parseJsonToSources(jsonText));
       } else if (AssociationImportHelper.isUri(trimmedText)) {
         // URI/文件导入
-        jsonText = await AssociationImportHelper.importFromUri(trimmedText);
+        final jsonText =
+            await AssociationImportHelper.importFromUri(trimmedText);
+        allSources.addAll(await _parseJsonToSources(jsonText));
       } else {
-        // 直接 JSON 字符串
-        jsonText = trimmedText;
+        // 直接 JSON 字符串（数组等）
+        allSources.addAll(await _parseJsonToSources(trimmedText));
       }
 
-      // 解析 JSON
-      final sources = await _parseJsonToSources(jsonText);
-
-      if (sources.isEmpty) {
+      if (allSources.isEmpty) {
         state = state.copyWith(isLoading: false, error: '未找到有效书源');
         return;
       }
 
       // 对比现有书源
-      await _comparisonSource(sources);
+      await _comparisonSource(allSources);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '导入失败: $e');
+    }
+  }
+
+  /// 判断文本是否为 JSON 对象
+  ///
+  /// 对应原项目: StringUtils.isJsonObject()
+  bool _isJsonObject(String text) {
+    return text.trimLeft().startsWith('{');
+  }
+
+  /// 尝试从 JSON 对象中提取 sourceUrls 列表
+  ///
+  /// 对应原项目: ImportBookSourceViewModel.importSource() L134-143
+  /// 使用 JsonPath $.sourceUrls 提取 URL 列表
+  List<String>? _tryExtractSourceUrls(String jsonText) {
+    try {
+      final json = jsonDecode(jsonText);
+      if (json is Map && json.containsKey('sourceUrls')) {
+        final urls = json['sourceUrls'];
+        if (urls is List && urls.isNotEmpty) {
+          return urls.map((e) => e.toString()).toList();
+        }
+      }
+      return null;
+    } catch (_) {
+      return null;
     }
   }
 

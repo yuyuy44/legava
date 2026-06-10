@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/entities/replace_rule.dart';
+import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
+import 'package:legado_flutter/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'replace_edit_view_model.dart';
 
 /// 编辑替换规则页面
@@ -28,8 +30,11 @@ class ReplaceEditActivity extends ConsumerStatefulWidget {
       _ReplaceEditActivityState();
 }
 
-class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity> {
+class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
+    implements KeyboardToolCallback {
   final _formKey = GlobalKey<FormState>();
+  final FocusNode _currentFocusNode = FocusNode();
+  String? _activeFieldKey;
   late TextEditingController _nameController;
   late TextEditingController _groupController;
   late TextEditingController _patternController;
@@ -68,6 +73,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity> {
 
   @override
   void dispose() {
+    _currentFocusNode.dispose();
     _nameController.dispose();
     _groupController.dispose();
     _patternController.dispose();
@@ -120,9 +126,12 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
+        child: Column(
           children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(
@@ -226,6 +235,11 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity> {
               const SizedBox(height: 16),
               Text(state.error!, style: const TextStyle(color: Colors.red)),
             ],
+          ],
+              ),
+            ),
+            // 软键盘辅助工具（对应原项目 softKeyboardTool）
+            KeyboardToolPop(focusNode: _currentFocusNode, callback: this),
           ],
         ),
       ),
@@ -333,55 +347,88 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity> {
     }
   }
 
-  /// 显示正则帮助
-  ///
-  /// 对应原项目 ReplaceEditActivity 的帮助入口
+  /// 显示正则帮助（对应原项目 ReplaceEditActivity.helpActions 中的"正则教程"）
   void _showRegexHelp() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('正则语法参考'),
-        content: const SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('常用正则语法：', style: TextStyle(fontWeight: FontWeight.bold)),
-              SizedBox(height: 8),
-              Text('• . 匹配任意字符（除换行符）'),
-              Text('• * 匹配前一个字符0次或多次'),
-              Text('• + 匹配前一个字符1次或多次'),
-              Text('• ? 匹配前一个字符0次或1次'),
-              Text('• ^ 匹配行首'),
-              Text('• \$ 匹配行尾'),
-              Text('• \\d 匹配数字'),
-              Text('• \\w 匹配字母、数字、下划线'),
-              Text('• \\s 匹配空白字符'),
-              Text('• [abc] 匹配字符集'),
-              Text('• (abc) 分组捕获'),
-              Text('• | 或运算'),
-              Text('• {n,m} 匹配n到m次'),
-              SizedBox(height: 12),
-              Text('替换引用：', style: TextStyle(fontWeight: FontWeight.bold)),
-              SizedBox(height: 8),
-              Text('• \$1 引用第1个捕获组'),
-              Text('• \$2 引用第2个捕获组'),
-              SizedBox(height: 12),
-              Text('示例：', style: TextStyle(fontWeight: FontWeight.bold)),
-              SizedBox(height: 8),
-              Text('匹配: 【(.*?)】'),
-              Text('替换: [\$1]'),
-              Text('效果: 【标题】→ [标题]'),
-            ],
+    try {
+      rootBundle
+          .loadString('assets/web/help/md/regexHelp.md')
+          .then((mdText) {
+        if (!mounted) return;
+        showDialog(
+          context: context,
+          builder: (context) => TextDialog(
+            title: '正则帮助',
+            content: mdText,
+            mode: TextDialogMode.md,
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('关闭'),
-          ),
-        ],
-      ),
-    );
+        );
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
+    }
+  }
+
+  // ==================== KeyboardToolCallback 实现 ====================
+
+  /// 帮助动作列表（对应原项目 ReplaceEditActivity.helpActions）
+  @override
+  List<KeyboardHelpAction> helpActions() {
+    return [
+      const KeyboardHelpAction(label: '正则教程', value: 'regexHelp'),
+    ];
+  }
+
+  /// 帮助动作选择回调（对应原项目 ReplaceEditActivity.onHelpActionSelect）
+  @override
+  void onHelpActionSelect(String action) {
+    switch (action) {
+      case 'regexHelp':
+        _showRegexHelp();
+    }
+  }
+
+  /// 在当前焦点输入框光标位置插入文本（对应原项目 ReplaceEditActivity.sendText）
+  @override
+  void sendText(String text) {
+    if (text.isEmpty) return;
+    final activeKey = _activeFieldKey;
+    if (activeKey == null) return;
+
+    final controller = _getControllerByKey(activeKey);
+    if (controller != null) {
+      final selection = controller.selection;
+      final currentText = controller.text;
+      if (selection.isValid) {
+        final newText = currentText.replaceRange(
+          selection.start, selection.end, text,
+        );
+        controller.text = newText;
+        controller.selection = TextSelection.collapsed(
+          offset: selection.start + text.length,
+        );
+      } else {
+        controller.text = currentText + text;
+        controller.selection = TextSelection.collapsed(
+          offset: controller.text.length,
+        );
+      }
+    }
+  }
+
+  /// 根据字段 key 获取对应的 TextEditingController
+  TextEditingController? _getControllerByKey(String key) {
+    switch (key) {
+      case 'name': return _nameController;
+      case 'group': return _groupController;
+      case 'pattern': return _patternController;
+      case 'replacement': return _replacementController;
+      case 'scope': return _scopeController;
+      case 'excludeScope': return _excludeScopeController;
+      case 'timeout': return _timeoutController;
+      default: return null;
+    }
   }
 }
