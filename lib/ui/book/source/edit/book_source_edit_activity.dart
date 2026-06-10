@@ -83,6 +83,12 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         appBar: AppBar(
           title: Text(widget.bookSourceUrl == null ? '新书源' : '编辑书源'),
           actions: [
+            // 调试书源按钮（对应原项目 menu_debug_source，showAsAction="always"）
+            IconButton(
+              icon: const Icon(Icons.bug_report),
+              onPressed: () => _handleMenuAction('debug', notifier),
+              tooltip: '调试书源',
+            ),
             // 保存按钮（对应原项目 menu_save）
             IconButton(
               icon: const Icon(Icons.save),
@@ -126,11 +132,6 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
                 const PopupMenuItem<String>(
                   value: 'scanQr',
                   child: Text('扫描二维码导入'),
-                ),
-                // 调试书源（对应原项目 menu_debug_source）
-                const PopupMenuItem<String>(
-                  value: 'debug',
-                  child: Text('调试书源'),
                 ),
                 // 测试书源（对应原项目 menu_search）
                 const PopupMenuItem<String>(

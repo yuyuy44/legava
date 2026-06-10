@@ -135,28 +135,11 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
   Widget build(BuildContext context) {
     final state = ref.watch(rssArticlesViewModelProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.sortName),
-        actions: [
-          IconButton(
-            icon: Icon(widget.isGridLayout ? Icons.view_list : Icons.grid_view),
-            onPressed: () {
-              // 切换布局模式（对应原项目 RssSortViewModel.switchLayout Line 37-48）
-              ref.read(rssSortViewModelProvider.notifier).switchLayout();
-            },
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _onRefresh,
-        child: state.isLoading && _articles.isEmpty
-            ? const Center(child: CircularProgressIndicator())
-            : _buildArticlesAdapter(),
-      ),
-      bottomNavigationBar: state.isLoading
-          ? const LinearProgressIndicator()
-          : null,
+    return RefreshIndicator(
+      onRefresh: _onRefresh,
+      child: state.isLoading && _articles.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : _buildArticlesAdapter(),
     );
   }
 

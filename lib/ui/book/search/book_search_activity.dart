@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 // debugPrint
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // ConsumerState, ConsumerStatefulWidget, ref
@@ -27,6 +29,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   final FocusNode _searchFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
 
+  StreamSubscription? _historySubscription;
+  StreamSubscription? _bookshelfSubscription;
+
   List<SearchBook> _searchResults = [];
   List<Book> _bookshelfResults = []; // 书架搜索结果（对应原项目 bookAdapter）
   List<String> _searchHistory = [];
@@ -45,8 +50,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     if (widget.searchScope != null && widget.searchScope!.isNotEmpty) {
       _searchScope.update(widget.searchScope!, postValue: false);
     }
-    _loadSearchHistory();
     _loadBookshelfKeys();
+    upHistory(null);
 
     // 监听滚动到底部事件（对应原项目 SearchActivity Line 247-268）
     _scrollController.addListener(_onScroll);
@@ -97,18 +102,44 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
   }
 
-  Future<void> _loadSearchHistory() async {
-    try {
-      // 从数据库加载搜索历史，按使用时间排序（对应原项目 Line 394）
-      final keywords = await appDb.searchKeywordDao.all;
+  /// 统一更新搜索历史和书架搜索结果（对应原项目 upHistory Line 374-390）
+  void upHistory(String? key) {
+    // 取消之前的订阅
+    _historySubscription?.cancel();
+    _bookshelfSubscription?.cancel();
+    _historySubscription = null;
+    _bookshelfSubscription = null;
 
+    if (key == null || key.isEmpty) {
+      // 无搜索关键字：订阅全部搜索历史，隐藏书架结果
+      _historySubscription = appDb.searchKeywordDao.flowByTime().listen((keywords) {
+        if (mounted) {
+          setState(() {
+            _searchHistory = keywords.map((k) => k.word).toList();
+          });
+        }
+      });
       if (mounted) {
         setState(() {
-          _searchHistory = keywords.map((k) => k.word).toList();
+          _bookshelfResults = [];
         });
       }
-    } catch (e) {
-      debugPrint('加载搜索历史失败: $e');
+    } else {
+      // 有关键字：订阅过滤后的搜索历史，订阅书架搜索结果
+      _historySubscription = appDb.searchKeywordDao.flowSearch(key).listen((keywords) {
+        if (mounted) {
+          setState(() {
+            _searchHistory = keywords.map((k) => k.word).toList();
+          });
+        }
+      });
+      _bookshelfSubscription = appDb.bookDao.flowSearch(key).listen((books) {
+        if (mounted) {
+          setState(() {
+            _bookshelfResults = books;
+          });
+        }
+      });
     }
   }
 
@@ -254,32 +285,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  /// 搜索书架（对应原项目 upHistory Line 374-390）
-  Future<void> _searchBookshelf(String keyword) async {
-    if (keyword.isEmpty) {
-      if (mounted) {
-        setState(() {
-          _bookshelfResults = [];
-        });
-      }
-      return;
-    }
-
-    try {
-      // 从 BookDao 搜索书架中的书籍（对应原项目 appDb.bookDao.flowSearch(key)）
-      // 注意：flowSearch 返回 Stream，这里使用 first 获取第一个值
-      final books = await appDb.bookDao.flowSearch(keyword).first;
-
-      if (mounted) {
-        setState(() {
-          _bookshelfResults = books;
-        });
-      }
-    } catch (e) {
-      debugPrint('搜索书架失败: $e');
-    }
-  }
-
   Future<void> _saveSearchHistory(String keyword) async {
     try {
       // 检查是否已存在
@@ -366,19 +371,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
           style: const TextStyle(color: Colors.white),
           onChanged: (value) {
-            // 输入变化时自动搜索书架（对应原项目 upHistory Line 374-390）
+            // 输入变化时实时过滤搜索历史和书架（对应原项目 upHistory Line 374-390）
             final keyword = value.trim();
-            if (keyword.isEmpty) {
-              setState(() {
-                _showHistory = true;
-                _bookshelfResults = [];
-              });
-            } else {
-              setState(() {
-                _showHistory = true;
-              });
-              _searchBookshelf(keyword);
-            }
+            upHistory(keyword.isEmpty ? null : keyword);
+            setState(() {
+              _showHistory = true;
+            });
           },
           onSubmitted: _performSearch,
         ),

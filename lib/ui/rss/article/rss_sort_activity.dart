@@ -79,7 +79,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
     return Scaffold(
       appBar: AppBar(
         title: Text(state.title),
-        bottom: _sortList.isNotEmpty
+        bottom: _sortList.length > 1
             ? TabBar(
                 controller: _tabController,
                 isScrollable: true,
@@ -87,33 +87,17 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
               )
             : null,
         actions: [
-          // 切换布局
-          IconButton(
-            icon: Icon(state.isGridLayout ? Icons.view_list : Icons.grid_view),
-            onPressed: () {
-              ref.read(rssSortViewModelProvider.notifier).switchLayout();
-            },
-          ),
-          // 刷新分类（对应原项目 Line 75）
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () async {
-              await ref
-                  .read(rssSortViewModelProvider.notifier)
-                  .clearSortCache();
-              await _upFragments();
-            },
-          ),
-          // 更多菜单
+          // 更多菜单（对应原项目 rss_articles.xml，所有菜单项 showAsAction="never"）
           PopupMenuButton<String>(
             onSelected: _onMenuSelected,
             itemBuilder: (context) => [
               if (state.rssSource?.loginUrl != null &&
                   state.rssSource!.loginUrl!.isNotEmpty)
                 const PopupMenuItem(value: 'login', child: Text('登录')),
+              const PopupMenuItem(value: 'refresh_sort', child: Text('刷新分类')),
               const PopupMenuItem(value: 'set_variable', child: Text('设置源变量')),
               const PopupMenuItem(value: 'edit_source', child: Text('编辑源')),
-              // 阅读记录（对应原项目 menu_read_record）
+              const PopupMenuItem(value: 'switch_layout', child: Text('切换布局')),
               const PopupMenuItem(value: 'read_record', child: Text('阅读记录')),
               const PopupMenuItem(value: 'clear_articles', child: Text('清除文章')),
             ],
@@ -153,6 +137,12 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
             ),
           ),
         );
+        break;
+
+      case 'refresh_sort':
+        // 刷新分类（对应原项目 Line 75）
+        await notifier.clearSortCache();
+        await _upFragments();
         break;
 
       case 'set_variable':
@@ -213,6 +203,12 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
           context: context,
           builder: (_) => const ReadRecordDialog(),
         );
+        break;
+
+      case 'switch_layout':
+        // 切换布局（对应原项目 Line 89-92）
+        notifier.switchLayout();
+        await _upFragments();
         break;
 
       case 'clear_articles':

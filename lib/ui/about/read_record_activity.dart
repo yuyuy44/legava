@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/read_record_show.dart';
 import '../../helpers/config/app_config.dart';
+import '../../utils/string_extensions.dart';
 
 /// 阅读记录页面
 class ReadRecordActivity extends StatefulWidget {
@@ -75,8 +76,8 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
         // 按最后阅读时间降序
         return records..sort((a, b) => b.lastRead.compareTo(a.lastRead));
       default:
-        // 按名称升序（本地化排序）
-        return records..sort((a, b) => a.bookName.compareTo(b.bookName));
+        // 按名称升序（中文拼音排序，对应原项目 Collator.getInstance(Locale.CHINA).compare）
+        return records..sort((a, b) => a.bookName.cnCompare(b.bookName));
     }
   }
 

@@ -502,6 +502,19 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     }
   }
 
+  /// 注入 thisActivity JS 桥接对象（对应原项目 addJavascriptInterface(this, "thisActivity") Line 232）
+  ///
+  /// 原项目通过 @JavascriptInterface 暴露 isNightTheme() 方法，
+  /// Flutter InAppWebView 不支持同步 JS 接口，因此直接注入当前值。
+  void _injectThisActivityBridge(InAppWebViewController controller) {
+    final isNight = AppConfig.instance.isNightTheme;
+    controller.evaluateJavascript(source: '''
+      window.thisActivity = {
+        isNightTheme: function() { return $isNight; }
+      };
+    ''');
+  }
+
   /// 更新页面标题（对应原项目 onPageFinished Line 449-462）
   Future<void> _updatePageTitle() async {
     if (_webViewController == null) return;
@@ -634,6 +647,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         _webViewController = controller;
         // 注入 Cookie（对应原项目 CookieManager.applyToWebView）
         _applyCookiesToWebView(baseUrl);
+        // 对应原项目 addJavascriptInterface(this, "thisActivity") Line 232
+        _injectThisActivityBridge(controller);
       },
       shouldOverrideUrlLoading: (controller, navigationAction) async {
         final uri = navigationAction.request.url;
@@ -656,6 +671,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       onLoadStop: (controller, url) async {
         // 修复6: 页面标题同步（对应原项目 onPageFinished Line 449-462）
         await _updatePageTitle();
+
+        // 重新注入 thisActivity 桥接对象（页面导航后 JS 上下文会重置）
+        _injectThisActivityBridge(controller);
 
         // 注入自定义 JS（对应原项目 injectJs Line 463-467）
         final injectJs = source?.injectJs;

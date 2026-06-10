@@ -195,6 +195,19 @@ class _VisibleWebViewState extends State<VisibleWebView> {
     return null;
   }
 
+  /// 注入 thisActivity JS 桥接对象（对应原项目 addJavascriptInterface(this, "thisActivity") Line 232）
+  ///
+  /// 原项目通过 @JavascriptInterface 暴露 isNightTheme() 方法，
+  /// Flutter InAppWebView 不支持同步 JS 接口，因此直接注入当前值。
+  void _injectThisActivityBridge(InAppWebViewController controller) {
+    final isNight = AppConfig.instance.isNightTheme;
+    controller.evaluateJavascript(source: '''
+      window.thisActivity = {
+        isNightTheme: function() { return $isNight; }
+      };
+    ''');
+  }
+
   /// 保存图片到下载目录（对应原项目 saveImage Line 265-272）
   Future<void> _saveImage(String webPic) async {
     try {
@@ -291,6 +304,8 @@ class _VisibleWebViewState extends State<VisibleWebView> {
       ),
       onWebViewCreated: (controller) {
         widget.onWebViewCreated?.call(controller);
+        // 对应原项目 addJavascriptInterface(this, "thisActivity") Line 232
+        _injectThisActivityBridge(controller);
       },
       // 修复3: shouldOverrideUrlLoading 完整逻辑
       shouldOverrideUrlLoading: (controller, navigationAction) async {
@@ -319,6 +334,8 @@ class _VisibleWebViewState extends State<VisibleWebView> {
         }
       },
       onLoadStop: (controller, url) {
+        // 重新注入 thisActivity 桥接对象（页面导航后 JS 上下文会重置）
+        _injectThisActivityBridge(controller);
         if (url != null) {
           widget.onPageFinished?.call(url.toString());
         }

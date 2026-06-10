@@ -47,72 +47,71 @@ class _RssArticlesAdapter1State extends State<RssArticlesAdapter1> {
     );
   }
 
-  /// 构建列表项（样式1：左侧图片，右侧标题）
+  /// 构建列表项（样式1：图片在上，标题在下 - 对应原项目 item_rss_article_1.xml）
   Widget _buildListItem(RssArticle article) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: InkWell(
-        onTap: () => widget.callback.readRss(article),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 图片（左侧）
-              if (article.image != null && article.image!.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: Image.network(
-                      article.image!,
-                      width: 100,
-                      height: 100,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          width: 100,
-                          height: 100,
-                          color: Colors.grey[200],
-                          child: const Icon(
-                            Icons.broken_image,
-                            color: Colors.grey,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              // 标题和日期
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      article.title,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: article.read ? Colors.grey : Colors.black87,
+    return InkWell(
+      onTap: () => widget.callback.readRss(article),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 图片（顶部，对应原项目 image_view constraintTop_toTopOf="parent"）
+          if (article.image != null && article.image!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 12, left: 12, right: 12),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: Image.network(
+                  article.image!,
+                  width: double.infinity,
+                  height: 220,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      width: double.infinity,
+                      height: 220,
+                      color: Colors.grey[200],
+                      child: const Icon(
+                        Icons.broken_image,
+                        color: Colors.grey,
                       ),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    if (article.pubDate != null && article.pubDate!.isNotEmpty)
-                      Text(
-                        article.pubDate!,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
-                      ),
-                  ],
+                    );
+                  },
                 ),
               ),
-            ],
+            ),
+          // 标题（对应原项目 tv_title constraintTop_toBottomOf="@+id/image_view"）
+          Padding(
+            padding: const EdgeInsets.only(top: 12, left: 12, right: 12),
+            child: Text(
+              article.title,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: article.read ? Colors.grey : Colors.black87,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
+          // 日期（对应原项目 tv_pub_date constraintTop_toBottomOf="@+id/tv_title"）
+          if (article.pubDate != null && article.pubDate!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10, left: 12, right: 12),
+              child: Text(
+                article.pubDate!,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Colors.grey,
+                ),
+                maxLines: 1,
+              ),
+            ),
+          // 分割线（对应原项目 View constraintTop_toBottomOf="@+id/tv_pub_date"）
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: Divider(height: 8, thickness: 0.5),
+          ),
+        ],
       ),
     );
   }

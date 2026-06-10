@@ -13,6 +13,7 @@ import 'package:semaphore/semaphore.dart'; // LocalSemaphore
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_source.dart'; // BookSource
+import 'package:legado_flutter/utils/string_extensions.dart'; // cnCompare
 // BookSourcePart
 import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook.preciseSearchAwait, WebBook.getBookInfoAwait, WebBook.getChapterListAwait
 import 'package:legado_flutter/helpers/book/book_help.dart';
@@ -141,8 +142,8 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       case 1: // 更新时间（按 latestChapterTime）
         sortedBooks.sort((a, b) => a.latestChapterTime.compareTo(b.latestChapterTime));
         break;
-      case 2: // 书名（按 name 中文排序）
-        sortedBooks.sort((a, b) => a.name.compareTo(b.name));
+      case 2: // 书名（按 name 中文拼音排序，对应原项目 Collator.getInstance(Locale.CHINA).compare）
+        sortedBooks.sort((a, b) => a.name.cnCompare(b.name));
         break;
       case 3: // 手动排序（按 order）
         sortedBooks.sort((a, b) => a.order.compareTo(b.order));

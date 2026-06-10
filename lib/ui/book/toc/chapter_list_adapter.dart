@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 
 /// 章节列表项 - 对应原 Android 项目的 item_chapter_list.xml
 class ChapterListAdapter extends StatelessWidget {
@@ -20,12 +21,24 @@ class ChapterListAdapter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isVipLocked = chapter.isVip && !chapter.isPay;
+    final showWordCount = AppConfig.instance.tocCountWords &&
+        chapter.wordCount != null &&
+        chapter.wordCount!.isNotEmpty &&
+        !chapter.isVolume;
+    final showTag = chapter.tag != null &&
+        chapter.tag!.isNotEmpty &&
+        !chapter.isVolume;
+
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
+          color: chapter.isVolume
+              ? Theme.of(context).colorScheme.surfaceContainerHighest
+              : null,
           border: Border(
             bottom: BorderSide(
               color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
@@ -35,22 +48,23 @@ class ChapterListAdapter extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // 左侧：缓存标记
-            if (hasCache)
+            // 左侧：VIP锁图标（对应原项目 iv_locked）
+            if (isVipLocked)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: Icon(
-                  Icons.download_done,
+                  Icons.lock_outline,
                   size: 16,
-                  color: Theme.of(context).primaryColor,
+                  color: Colors.red,
                 ),
               ),
 
-            // 中间：章节标题和标签
+            // 中间：章节标题、字数和标签
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // 章节标题（对应原项目 tv_chapter_name）
                   Text(
                     chapter.getDisplayTitle(),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -61,43 +75,70 @@ class ChapterListAdapter extends StatelessWidget {
                           ? Theme.of(context).primaryColor
                           : null,
                     ),
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (chapter.tag != null && chapter.tag!.isNotEmpty)
+                  // 字数和标签行（对应原项目 tv_word_count + tv_tag）
+                  if (showWordCount || showTag)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        chapter.tag!,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.grey,
-                          fontSize: 11,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: Row(
+                        children: [
+                          if (showWordCount)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 18),
+                              child: Text(
+                                chapter.wordCount!,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          if (showTag)
+                            Expanded(
+                              child: Text(
+                                chapter.tag!,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                 ],
               ),
             ),
 
-            // 右侧：VIP/付费标记
-            if (chapter.isVip || chapter.isPay)
+            // 右侧：缓存/当前章节标记（对应原项目 iv_checked）
+            if (isCurrentChapter)
               Padding(
                 padding: const EdgeInsets.only(left: 8),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: chapter.isVip ? Colors.red : Colors.orange,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    chapter.isVip ? 'VIP' : '付费',
-                    style: const TextStyle(color: Colors.white, fontSize: 10),
-                  ),
+                child: Icon(
+                  Icons.check,
+                  size: 16,
+                  color: Theme.of(context).primaryColor,
+                ),
+              )
+            else if (!hasCache)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Icon(
+                  Icons.cloud_outlined,
+                  size: 16,
+                  color: Theme.of(context).hintColor,
                 ),
               ),
           ],

@@ -125,9 +125,6 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
 
     return Column(
       children: [
-        // 顶部信息栏（对应原项目 Line 47-53）
-        _buildChapterInfoBar(context, book),
-        const Divider(height: 1),
         // 章节列表
         Expanded(
           child: chapters.isEmpty
@@ -172,65 +169,94 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
                   },
                 ),
         ),
+        // 底部信息栏（对应原项目 fragment_chapter_list.xml ll_chapter_base_info）
+        _buildChapterInfoBar(context, book),
       ],
     );
   }
 
-  /// 构建章节信息栏
-  Widget _buildChapterInfoBar(BuildContext context, book) {
+  /// 构建底部章节信息栏（对应原项目 fragment_chapter_list.xml ll_chapter_base_info）
+  Widget _buildChapterInfoBar(BuildContext context, Book? book) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          // 滚动到顶部（对应原项目 ivChapterTop.setOnClickListener Line 67-69）
-          IconButton(
-            icon: const Icon(Icons.keyboard_arrow_up),
-            onPressed: () {
-              _scrollController.animateTo(
-                0,
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeInOut,
-              );
-            },
-            tooltip: '滚动到顶部',
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.1),
+            offset: const Offset(0, -1),
+            blurRadius: 3,
           ),
-          // 当前章节信息（对应原项目 tvCurrentChapterInfo Line 86-87, 75-77）
-          GestureDetector(
-            onTap: () {
-              // 滚动到当前章节
-              final scrollPos = widget.durChapterIndex;
-              if (_scrollController.hasClients) {
-                _scrollController.animateTo(
-                  scrollPos * 60.0, // 估算每项高度
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOut,
-                );
-              }
-            },
-            child: Text(
-              book != null
-                  ? '${book.durChapterTitle}(${widget.durChapterIndex + 1}/${book.totalChapterNum})'
-                  : '第 ${widget.durChapterIndex + 1}/${widget.totalChapters} 章',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ],
+      ),
+      child: Row(
+        children: [
+          // 当前章节信息（对应原项目 tv_current_chapter_info，权重1）
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                // 点击滚动到当前章节
+                final scrollPos = widget.durChapterIndex;
+                if (_scrollController.hasClients) {
+                  _scrollController.animateTo(
+                    scrollPos * 60.0, // 估算每项高度
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOut,
+                  );
+                }
+              },
+              child: Container(
+                height: 36,
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  book != null
+                      ? '${book.durChapterTitle}(${widget.durChapterIndex + 1}/${book.totalChapterNum})'
+                      : '第 ${widget.durChapterIndex + 1}/${widget.totalChapters} 章',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontSize: 12,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           ),
-          // 滚动到底部（对应原项目 ivChapterBottom.setOnClickListener Line 70-74）
-          IconButton(
-            icon: const Icon(Icons.keyboard_arrow_down),
-            onPressed: () {
-              if (_scrollController.hasClients) {
+          // 置顶按钮（对应原项目 iv_chapter_top）
+          SizedBox(
+            width: 36,
+            height: 36,
+            child: IconButton(
+              icon: const Icon(Icons.arrow_drop_up),
+              padding: EdgeInsets.zero,
+              onPressed: () {
                 _scrollController.animateTo(
-                  _scrollController.position.maxScrollExtent,
+                  0,
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeInOut,
                 );
-              }
-            },
-            tooltip: '滚动到底部',
+              },
+              tooltip: '置顶',
+            ),
+          ),
+          // 置底按钮（对应原项目 iv_chapter_bottom）
+          SizedBox(
+            width: 36,
+            height: 36,
+            child: IconButton(
+              icon: const Icon(Icons.arrow_drop_down),
+              padding: EdgeInsets.zero,
+              onPressed: () {
+                if (_scrollController.hasClients) {
+                  _scrollController.animateTo(
+                    _scrollController.position.maxScrollExtent,
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeInOut,
+                  );
+                }
+              },
+              tooltip: '置底',
+            ),
           ),
         ],
       ),
