@@ -125,7 +125,10 @@ class _RssPageState extends ConsumerState<RssPage> {
               hintStyle: const TextStyle(fontSize: 14),
               // 对应原项目 searchHintIcon = ic_search_hint
               prefixIcon: const Icon(Icons.search, size: 16),
-              prefixIconConstraints: const BoxConstraints(minWidth: 28, minHeight: 0),
+              prefixIconConstraints: const BoxConstraints(
+                minWidth: 28,
+                minHeight: 0,
+              ),
               suffixIcon: _searchKey.isNotEmpty
                   ? GestureDetector(
                       onTap: () {
@@ -136,7 +139,10 @@ class _RssPageState extends ConsumerState<RssPage> {
                       child: const Icon(Icons.clear, size: 16),
                     )
                   : null,
-              suffixIconConstraints: const BoxConstraints(minWidth: 28, minHeight: 0),
+              suffixIconConstraints: const BoxConstraints(
+                minWidth: 28,
+                minHeight: 0,
+              ),
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(vertical: 0),
               filled: true,
@@ -179,9 +185,7 @@ class _RssPageState extends ConsumerState<RssPage> {
             tooltip: '收藏',
             onPressed: () {
               Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const RssFavoritesActivity(),
-                ),
+                MaterialPageRoute(builder: (_) => const RssFavoritesActivity()),
               );
             },
           ),
@@ -238,9 +242,9 @@ class _RssPageState extends ConsumerState<RssPage> {
       title: const Text('规则订阅'),
       trailing: const Icon(Icons.chevron_right),
       onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const RuleSubActivity()),
-        );
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const RuleSubActivity()));
       },
     );
   }
@@ -268,7 +272,7 @@ class _RssPageState extends ConsumerState<RssPage> {
                     ? Image.network(
                         source.sourceIcon,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(
+                        errorBuilder: (_, _, _) => const Icon(
                           Icons.rss_feed,
                           size: 24,
                           color: Colors.grey,
@@ -284,9 +288,7 @@ class _RssPageState extends ConsumerState<RssPage> {
                 source.sourceName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: source.enabled ? null : Colors.grey,
-                ),
+                style: TextStyle(color: source.enabled ? null : Colors.grey),
               ),
             ),
           ],
@@ -324,9 +326,8 @@ class _RssPageState extends ConsumerState<RssPage> {
         case 'edit':
           Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => RssSourceEditActivity(
-                sourceUrl: source.sourceUrl,
-              ),
+              builder: (_) =>
+                  RssSourceEditActivity(sourceUrl: source.sourceUrl),
             ),
           );
           break;
@@ -406,15 +407,15 @@ class _RssPageState extends ConsumerState<RssPage> {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('无法打开 URL: $url')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('无法打开 URL: $url')));
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('打开 URL 失败: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('打开 URL 失败: $e')));
     }
   }
 }
