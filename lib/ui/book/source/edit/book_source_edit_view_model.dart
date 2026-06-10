@@ -140,6 +140,9 @@ class BookSourceEditState {
   final Map<String, String?> tocFields;
   final Map<String, String?> contentFields;
 
+  /// 源变量（对应原项目 viewModel.bookSource?.variable）
+  final String? sourceVariable;
+
   const BookSourceEditState({
     this.originalSource,
     this.enabled = true,
@@ -153,6 +156,7 @@ class BookSourceEditState {
     this.infoFields = const {},
     this.tocFields = const {},
     this.contentFields = const {},
+    this.sourceVariable,
   });
 
   /// 是否有变更（对应原项目 finish() 中的比较逻辑）
@@ -382,6 +386,9 @@ class BookSourceEditState {
     source.ruleToc = tocRule;
     source.ruleContent = contentRule;
 
+    // 应用源变量（对应原项目 viewModel.bookSource?.variable）
+    source.setVariable(sourceVariable);
+
     return source;
   }
 
@@ -420,6 +427,8 @@ class BookSourceEditState {
     Map<String, String?>? infoFields,
     Map<String, String?>? tocFields,
     Map<String, String?>? contentFields,
+    String? sourceVariable,
+    bool clearSourceVariable = false,
   }) {
     return BookSourceEditState(
       originalSource: originalSource ?? this.originalSource,
@@ -434,6 +443,7 @@ class BookSourceEditState {
       infoFields: infoFields ?? this.infoFields,
       tocFields: tocFields ?? this.tocFields,
       contentFields: contentFields ?? this.contentFields,
+      sourceVariable: clearSourceVariable ? null : (sourceVariable ?? this.sourceVariable),
     );
   }
 }
@@ -466,7 +476,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
     try {
       final source = await appDb.bookSourceDao.getBookSource(sourceUrl);
       if (source != null) {
-        _loadSource(source);
+        loadSource(source);
       }
     } catch (e) {
       CrashHandler().talker.warning('加载书源失败: $e');
@@ -474,7 +484,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
   }
 
   /// 从 BookSource 填充字段映射（对应原项目 upSourceView）
-  void _loadSource(BookSource source) {
+  void loadSource(BookSource source) {
     state = BookSourceEditState(
       originalSource: _deepCopy(source),
       enabled: source.enabled,
@@ -487,6 +497,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
       infoFields: _populateInfoFields(source),
       tocFields: _populateTocFields(source),
       contentFields: _populateContentFields(source),
+      sourceVariable: source.getVariable(),
     );
   }
 
@@ -731,7 +742,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
 
       final source = await importSource(text);
       if (source != null) {
-        _loadSource(source);
+        loadSource(source);
         return source;
       }
       return null;
@@ -832,6 +843,14 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
 
   /// 构建当前书源（对应原项目 getSource()）
   BookSource buildCurrentSource() => state.buildSource();
+
+  /// 更新源变量（对应原项目 viewModel.bookSource?.setVariable(variable)）
+  void updateSourceVariable(String? variable) {
+    state = state.copyWith(
+      sourceVariable: variable,
+      clearSourceVariable: variable == null,
+    );
+  }
 }
 
 final bookSourceEditViewModelProvider =

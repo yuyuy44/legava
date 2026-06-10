@@ -326,17 +326,16 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                         checked: book.getSplitLongChapter(),
                         child: const Text('分割长章节'),
                       ),
-                    // 删除确认（对应原项目 menu_delete_alert，checkable）
+                    // 删除提醒（对应原项目 menu_delete_alert，checkable）
                     CheckedPopupMenuItem(
                       value: 'delete_alert',
                       checked: LocalConfig.bookInfoDeleteAlert,
-                      child: const Text('删除确认'),
+                      child: const Text('删除提醒'),
                     ),
                     const PopupMenuItem(
                       value: 'clear_cache',
                       child: Text('清除缓存'),
                     ),
-                    const PopupMenuItem(value: 'delete', child: Text('删除')),
                     // 日志（对应原项目 menu_log）
                     const PopupMenuItem(value: 'log', child: Text('日志')),
                   ],
@@ -672,9 +671,6 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         // 对应原项目 menu_delete_alert Line 268
         LocalConfig.bookInfoDeleteAlert = !LocalConfig.bookInfoDeleteAlert;
         setState(() {});
-        break;
-      case 'delete':
-        _confirmDelete(book);
         break;
       case 'log':
         // 对应原项目 menu_log Line 257

@@ -123,32 +123,32 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     loadBooks();
   }
 
-  /// 对书籍列表排序（对应原项目 BookSort 排序逻辑）
+  /// 对书籍列表排序（对应原项目 BooksFragment.upRecyclerData() 排序逻辑）
   ///
   /// 排序方式：
   /// 0 - 按 durChapterTime 降序（最近阅读，默认）
   /// 1 - 按 latestChapterTime 降序（更新时间）
-  /// 2 - 按 name 排序（书名）
+  /// 2 - 按 name 排序（书名，升序）
   /// 3 - 按 order 升序（手动排序）
-  /// 4 - 综合排序
-  /// 5 - 按作者排序
+  /// 4 - 综合排序（降序）
+  /// 5 - 按作者排序（升序）
   List<Book> _sortBooks(List<Book> books, int bookSort, bool ascending) {
     final sortedBooks = List<Book>.from(books);
 
     switch (bookSort) {
-      case 0: // 最近阅读（按 durChapterTime）
-        sortedBooks.sort((a, b) => a.durChapterTime.compareTo(b.durChapterTime));
+      case 0: // 最近阅读（按 durChapterTime 降序）
+        sortedBooks.sort((a, b) => b.durChapterTime.compareTo(a.durChapterTime));
         break;
-      case 1: // 更新时间（按 latestChapterTime）
-        sortedBooks.sort((a, b) => a.latestChapterTime.compareTo(b.latestChapterTime));
+      case 1: // 更新时间（按 latestChapterTime 降序）
+        sortedBooks.sort((a, b) => b.latestChapterTime.compareTo(a.latestChapterTime));
         break;
-      case 2: // 书名（按 name 中文拼音排序，对应原项目 Collator.getInstance(Locale.CHINA).compare）
+      case 2: // 书名（按 name 中文拼音排序升序，对应原项目 Collator.getInstance(Locale.CHINA).compare）
         sortedBooks.sort((a, b) => a.name.cnCompare(b.name));
         break;
-      case 3: // 手动排序（按 order）
+      case 3: // 手动排序（按 order 升序）
         sortedBooks.sort((a, b) => a.order.compareTo(b.order));
         break;
-      case 4: // 综合排序（按 durChapterTime + 最新章节时间综合）
+      case 4: // 综合排序（按 max(durChapterTime, latestChapterTime) 降序）
         sortedBooks.sort((a, b) {
           final aTime = a.durChapterTime > a.latestChapterTime
               ? a.durChapterTime
@@ -156,21 +156,21 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
           final bTime = b.durChapterTime > b.latestChapterTime
               ? b.durChapterTime
               : b.latestChapterTime;
-          return aTime.compareTo(bTime);
+          return bTime.compareTo(aTime);
         });
         break;
-      case 5: // 按作者排序
-        sortedBooks.sort((a, b) => a.author.compareTo(b.author));
+      case 5: // 按作者排序（升序，对应原项目 cnCompare）
+        sortedBooks.sort((a, b) => a.author.cnCompare(b.author));
         break;
       default:
-        sortedBooks.sort((a, b) => a.durChapterTime.compareTo(b.durChapterTime));
+        sortedBooks.sort((a, b) => b.durChapterTime.compareTo(a.durChapterTime));
     }
 
+    // ascending 为 true 时反转排序方向（对应原项目排序方向切换）
     if (ascending) {
-      return sortedBooks;
-    } else {
       return sortedBooks.reversed.toList();
     }
+    return sortedBooks;
   }
 
   Future<void> loadBooks() async {

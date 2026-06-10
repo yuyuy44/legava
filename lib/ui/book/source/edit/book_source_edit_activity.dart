@@ -426,10 +426,14 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
         if (result != null && result.isNotEmpty) {
           final source = await notifier.importSource(result);
           if (source != null) {
+            // 导入成功后刷新编辑界面（对应原项目 importSource { upSourceView(it) }）
+            notifier.loadSource(source);
+            if (!mounted) return;
             ScaffoldMessenger.of(
               context,
             ).showSnackBar(const SnackBar(content: Text('书源已导入')));
           } else {
+            if (!mounted) return;
             ScaffoldMessenger.of(
               context,
             ).showSnackBar(const SnackBar(content: Text('二维码内容不是有效的书源数据')));
@@ -827,8 +831,8 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
   @override
   void setVariable(String key, String? variable) {
     final notifier = ref.read(bookSourceEditViewModelProvider.notifier);
-    final source = notifier.buildCurrentSource();
-    source.setVariable(variable);
+    // 更新状态中的源变量（对应原项目 viewModel.bookSource?.setVariable(variable)）
+    notifier.updateSourceVariable(variable);
   }
 }
 

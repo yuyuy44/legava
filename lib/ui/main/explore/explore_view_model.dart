@@ -85,30 +85,8 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
       final key = searchKey.substring(6);
       stream = appDb.bookSourceDao.flowGroupExplore(key);
     } else {
-      // 特殊关键字过滤
-      switch (searchKey) {
-        case '启用':
-          stream = appDb.bookSourceDao.flowEnabled();
-          break;
-        case '禁用':
-          stream = appDb.bookSourceDao.flowDisabled();
-          break;
-        case '需要登录':
-          stream = appDb.bookSourceDao.flowLogin();
-          break;
-        case '无分组':
-          stream = appDb.bookSourceDao.flowNoGroup();
-          break;
-        case '启用发现':
-          stream = appDb.bookSourceDao.flowEnabledExplore();
-          break;
-        case '禁用发现':
-          stream = appDb.bookSourceDao.flowDisabledExplore();
-          break;
-        default:
-          // 普通关键字搜索
-          stream = appDb.bookSourceDao.flowExploreByKey(searchKey);
-      }
+      // 普通关键字搜索
+      stream = appDb.bookSourceDao.flowExploreByKey(searchKey);
     }
 
     _exploreSubscription = stream.listen((sources) {

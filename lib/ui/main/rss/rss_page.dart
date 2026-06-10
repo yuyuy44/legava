@@ -15,7 +15,6 @@ import 'package:legado_flutter/ui/rss/read/read_rss_activity.dart';
 import 'package:legado_flutter/ui/rss/article/rss_sort_activity.dart';
 import 'package:legado_flutter/ui/rss/favorites/rss_favorites_activity.dart';
 import 'package:legado_flutter/ui/rss/subscription/rule_sub_activity.dart';
-import 'package:legado_flutter/ui/rss/article/rss_read_record_dialog.dart';
 
 /// RSS 订阅页面
 ///
@@ -168,17 +167,6 @@ class _RssPageState extends ConsumerState<RssPage> {
           ),
         ),
         actions: [
-          // 历史记录按钮
-          IconButton(
-            icon: const Icon(Icons.history),
-            tooltip: '历史记录',
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (_) => const RssReadRecordDialog(),
-              );
-            },
-          ),
           // 收藏按钮（对应原项目 menu_rss_star: ic_star, showAsAction=always）
           IconButton(
             icon: const Icon(Icons.star),

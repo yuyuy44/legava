@@ -135,6 +135,12 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
       // 保存选中位置（对应原项目 AppConfig.saveTabPosition = tab.position）
       final position = _tabController!.index;
       AppConfig.instance.prefs.setInt('saveTabPosition', position);
+      // 更新 ViewModel 的 groupId，使分组自定义排序生效
+      // （对应原项目 BooksFragment 中通过 group.getRealBookSort() 获取排序方式）
+      if (position < _bookGroups.length) {
+        final groupId = _bookGroups[position].groupId;
+        ref.read(bookshelfProvider.notifier).setGroupId(groupId);
+      }
     }
   }
 
@@ -528,6 +534,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
         latestChapterTime: book.latestChapterTime,
         lastCheckCount: book.lastCheckCount,
         group: book.group,
+        order: book.order,
       );
     }).toList();
     books = allBookItems;
@@ -601,6 +608,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
       latestChapterTime: book.latestChapterTime,
       lastCheckCount: book.lastCheckCount,
       group: book.group,
+      order: book.order,
     )).toList();
   }
 
@@ -655,12 +663,24 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   }
 
   /// Tab 再次选中回调（对应原项目 onTabReselected）
-  /// 显示分组名称和书籍数量
+  /// 显示分组名称和书籍数量，并滚动到顶部
   @override
   void gotoTop() {
     // 对应原项目 Line 134-136: fragmentMap[groupId]?.gotoTop()
     final key = _fragmentKeys[groupId];
     key?.currentState?.gotoTop();
+    // 对应原项目 onTabReselected: toast 显示分组名称和书籍数量
+    if (_tabController != null && _tabController!.index < _bookGroups.length) {
+      final group = _bookGroups[_tabController!.index];
+      final bookshelfState = ref.read(bookshelfProvider);
+      final count = _filterBooksByGroup(bookshelfState.books, group.groupId).length;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${group.groupName}($count)'),
+          duration: const Duration(seconds: 1),
+        ),
+      );
+    }
   }
 
   @override
@@ -692,8 +712,8 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
 
   @override
   void upSort() {
-    // 对应原项目 Line 108-110: adapter.notifyDataSetChanged()
-    setState(() {});
+    // 对应原项目 Line 108-110: 重新加载书籍并排序
+    ref.read(bookshelfProvider.notifier).loadBooks();
   }
 }
 

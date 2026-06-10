@@ -18,6 +18,7 @@ class BookItem {
   final int latestChapterTime; // 最新章节更新时间
   final int lastCheckCount; // 最近一次发现新章节的数量（>0表示有更新）
   final int group; // 书籍所属分组
+  final int order; // 手动排序字段（对应原项目 Book.order）
 
   const BookItem({
     required this.bookUrl,
@@ -33,6 +34,7 @@ class BookItem {
     this.latestChapterTime = 0,
     this.lastCheckCount = 0,
     this.group = 0,
+    this.order = 0,
   });
 
   /// 获取未读章节数（对应原项目 Book.getUnreadChapterNum）

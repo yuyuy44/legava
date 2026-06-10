@@ -22,7 +22,8 @@ class TocScreen extends ConsumerStatefulWidget {
 class _TocScreenState extends ConsumerState<TocScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  TextEditingController? _searchController;
+  final TextEditingController _searchController = TextEditingController();
+  bool _isSearching = false;
 
   @override
   void initState() {
@@ -38,7 +39,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
   @override
   void dispose() {
     _tabController.dispose();
-    _searchController?.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -49,7 +50,27 @@ class _TocScreenState extends ConsumerState<TocScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(tocState.book?.name ?? '目录'),
+        // 搜索框内嵌在 TitleBar（对应原项目 SearchView 内嵌 TitleBar）
+        title: _isSearching
+            ? TextField(
+                controller: _searchController,
+                decoration: const InputDecoration(
+                  hintText: '搜索章节或书签',
+                  border: InputBorder.none,
+                  hintStyle: TextStyle(color: Colors.white70),
+                ),
+                style: const TextStyle(color: Colors.white),
+                onChanged: (value) {
+                  // 实时搜索（对应原项目 onQueryTextChange）
+                  final tabIndex = _tabController.index;
+                  if (tabIndex == 0) {
+                    notifier.searchChapters(value);
+                  } else {
+                    notifier.searchBookmarks(value);
+                  }
+                },
+              )
+            : Text(tocState.book?.name ?? '目录'),
         bottom: TabBar(
           controller: _tabController,
           tabs: const [
@@ -58,21 +79,35 @@ class _TocScreenState extends ConsumerState<TocScreen>
           ],
           onTap: (index) {
             // 切换标签时清空搜索
-            if (_searchController != null &&
-                _searchController!.text.isNotEmpty) {
-              _searchController!.clear();
+            if (_searchController.text.isNotEmpty) {
+              _searchController.clear();
               notifier.clearSearch();
             }
           },
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () {
-              _showSearchDialog(notifier);
-            },
-            tooltip: '搜索',
-          ),
+          // 搜索/关闭搜索按钮（对应原项目 SearchView 展开/收起）
+          if (_isSearching)
+            IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () {
+                _searchController.clear();
+                notifier.clearSearch();
+                setState(() {
+                  _isSearching = false;
+                });
+              },
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.search),
+              onPressed: () {
+                setState(() {
+                  _isSearching = true;
+                });
+              },
+              tooltip: '搜索',
+            ),
           PopupMenuButton<String>(
             onSelected: (value) {
               _onMenuSelected(value, notifier);
@@ -327,42 +362,6 @@ class _TocScreenState extends ConsumerState<TocScreen>
     }
   }
 
-  /// 显示搜索对话框
-  void _showSearchDialog(TocNotifier notifier) {
-    _searchController ??= TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('搜索'),
-        content: TextField(
-          controller: _searchController,
-          decoration: const InputDecoration(
-            hintText: '输入搜索关键词',
-            prefixIcon: Icon(Icons.search),
-          ),
-          onChanged: (value) {
-            final tabIndex = _tabController.index;
-            if (tabIndex == 0) {
-              notifier.searchChapters(value);
-            } else {
-              notifier.searchBookmarks(value);
-            }
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              _searchController?.clear();
-              notifier.clearSearch();
-              Navigator.pop(context);
-            },
-            child: const Text('取消'),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// 章节列表标签页 - 对应 ChapterListFragment

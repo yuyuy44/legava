@@ -443,10 +443,17 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                   value: 'clear_cookie',
                   child: Text('清除Cookie'),
                 ), // menu_clear_cookie
-                const PopupMenuItem(
+                // 自动补全（可勾选，对应原项目 menu_auto_complete checkable=true）
+                PopupMenuItem(
                   value: 'auto_complete',
-                  child: Text('自动补全'),
-                ), // menu_auto_complete
+                  child: Row(
+                    children: [
+                      const Expanded(child: Text('自动补全')),
+                      if (ref.read(rssSourceEditViewModelProvider).autoComplete)
+                        const Icon(Icons.check, size: 18),
+                    ],
+                  ),
+                ),
                 const PopupMenuItem(
                   value: 'copy',
                   child: Text('复制源'),
@@ -510,6 +517,29 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     );
   }
 
+  /// 构建带焦点追踪的 TextFormField（对应原项目 window.decorView.findFocus() 焦点追踪）
+  Widget _buildFormField({
+    required String fieldKey,
+    required TextEditingController controller,
+    required InputDecoration decoration,
+    int maxLines = 1,
+    String? Function(String?)? validator,
+  }) {
+    return Focus(
+      onFocusChange: (hasFocus) {
+        if (hasFocus) {
+          _activeFieldKey = fieldKey;
+        }
+      },
+      child: TextFormField(
+        controller: controller,
+        decoration: decoration,
+        maxLines: maxLines,
+        validator: validator,
+      ),
+    );
+  }
+
   /// 构建基础 Tab（对应原项目 RssSourceEditActivity 基础编辑区域）
   Widget _buildBasicTab() {
     return ListView(
@@ -525,7 +555,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             });
           },
         ),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'sourceName',
           controller: _sourceNameController,
           decoration: const InputDecoration(
             labelText: '源名称',
@@ -540,7 +571,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           },
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'sourceUrl',
           controller: _sourceUrlController,
           decoration: const InputDecoration(
             labelText: '源URL',
@@ -555,7 +587,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           },
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'sourceIcon',
           controller: _sourceIconController,
           decoration: const InputDecoration(
             labelText: '源图标',
@@ -564,7 +597,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           ),
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'sourceGroup',
           controller: _sourceGroupController,
           decoration: const InputDecoration(
             labelText: '源分组',
@@ -573,7 +607,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           ),
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'sourceComment',
           controller: _sourceCommentController,
           decoration: const InputDecoration(
             labelText: '注释',
@@ -583,7 +618,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'sortUrl',
           controller: _sortUrlController,
           decoration: const InputDecoration(
             labelText: '分类URL',
@@ -593,7 +629,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'loginUrl',
           controller: _loginUrlController,
           decoration: const InputDecoration(
             labelText: '登录URL',
@@ -602,7 +639,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           ),
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'loginUi',
           controller: _loginUiController,
           decoration: const InputDecoration(
             labelText: '登录界面',
@@ -612,7 +650,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'loginCheckJs',
           controller: _loginCheckJsController,
           decoration: const InputDecoration(
             labelText: '登录检测JS',
@@ -622,7 +661,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'coverDecodeJs',
           controller: _coverDecodeJsController,
           decoration: const InputDecoration(
             labelText: '封面解密JS',
@@ -632,7 +672,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'variableComment',
           controller: _variableCommentController,
           decoration: const InputDecoration(
             labelText: '变量说明',
@@ -642,7 +683,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'concurrentRate',
           controller: _concurrentRateController,
           decoration: const InputDecoration(
             labelText: '并发率',
@@ -651,7 +693,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           ),
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'header',
           controller: _headerController,
           decoration: const InputDecoration(
             labelText: '请求头',
@@ -661,7 +704,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 5,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'jsLib',
           controller: _jsLibController,
           decoration: const InputDecoration(
             labelText: 'JS库',
@@ -692,52 +736,6 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             });
           },
         ),
-        // 列表样式选择
-        ListTile(
-          title: const Text('列表样式'),
-          subtitle: Text(
-            _articleStyle == 0
-                ? '默认样式'
-                : _articleStyle == 1
-                    ? '样式1'
-                    : '样式2',
-          ),
-          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-          onTap: () {
-            showDialog(
-              context: context,
-              builder: (context) => SimpleDialog(
-                title: const Text('选择列表样式'),
-                children: [
-                  SimpleDialogOption(
-                    onPressed: () {
-                      Navigator.of(context).pop(0);
-                    },
-                    child: const Text('默认样式'),
-                  ),
-                  SimpleDialogOption(
-                    onPressed: () {
-                      Navigator.of(context).pop(1);
-                    },
-                    child: const Text('样式1'),
-                  ),
-                  SimpleDialogOption(
-                    onPressed: () {
-                      Navigator.of(context).pop(2);
-                    },
-                    child: const Text('样式2'),
-                  ),
-                ],
-              ),
-            ).then((value) {
-              if (value != null) {
-                setState(() {
-                  _articleStyle = value as int;
-                });
-              }
-            });
-          },
-        ),
       ],
     );
   }
@@ -747,7 +745,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'ruleArticles',
           controller: _ruleArticlesController,
           decoration: const InputDecoration(
             labelText: '列表规则',
@@ -757,7 +756,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'ruleNextPage',
           controller: _ruleNextPageController,
           decoration: const InputDecoration(
             labelText: '下一页规则',
@@ -767,7 +767,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'ruleTitle',
           controller: _ruleTitleController,
           decoration: const InputDecoration(
             labelText: '标题规则',
@@ -777,7 +778,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'rulePubDate',
           controller: _rulePubDateController,
           decoration: const InputDecoration(
             labelText: '发布日期规则',
@@ -787,7 +789,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'ruleDescription',
           controller: _ruleDescriptionController,
           decoration: const InputDecoration(
             labelText: '描述规则',
@@ -797,7 +800,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'ruleImage',
           controller: _ruleImageController,
           decoration: const InputDecoration(
             labelText: '图片规则',
@@ -807,7 +811,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'ruleLink',
           controller: _ruleLinkController,
           decoration: const InputDecoration(
             labelText: '链接规则',
@@ -846,7 +851,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           },
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'ruleContent',
           controller: _ruleContentController,
           decoration: const InputDecoration(
             labelText: '正文规则',
@@ -856,7 +862,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'style',
           controller: _styleController,
           decoration: const InputDecoration(
             labelText: '样式',
@@ -866,7 +873,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 5,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'injectJs',
           controller: _injectJsController,
           decoration: const InputDecoration(
             labelText: '注入JS',
@@ -876,7 +884,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 5,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'contentWhitelist',
           controller: _contentWhitelistController,
           decoration: const InputDecoration(
             labelText: '正文URL白名单',
@@ -886,7 +895,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'contentBlacklist',
           controller: _contentBlacklistController,
           decoration: const InputDecoration(
             labelText: '正文URL黑名单',
@@ -896,7 +906,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        _buildFormField(
+          fieldKey: 'shouldOverrideUrlLoading',
           controller: _shouldOverrideUrlLoadingController,
           decoration: const InputDecoration(
             labelText: '跳转URL拦截',
@@ -956,7 +967,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         break;
 
       case 'debug':
-        // 跳转到调试页面（对应原项目 Line 133-137）
+        // 先保存再跳转调试页面（对应原项目 Line 133-137: viewModel.save(getRssSource())）
         final source = _getSourceFromUI();
         if (source.sourceUrl.isEmpty) {
           if (!mounted) return;
@@ -965,6 +976,11 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           ).showSnackBar(const SnackBar(content: Text('请先输入源URL')));
           return;
         }
+
+        final success = await ref
+            .read(rssSourceEditViewModelProvider.notifier)
+            .save(source);
+        if (!mounted || !success) return;
 
         await Navigator.of(context).push(
           MaterialPageRoute(
