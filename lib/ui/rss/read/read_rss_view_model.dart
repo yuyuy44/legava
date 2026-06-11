@@ -81,7 +81,7 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
         if (article.description != null && article.description!.isNotEmpty) {
           state = state.copyWith(content: article.description);
         } else {
-          // 否则加载内容
+          // 否则加载内容（对应原项目 ReadRssViewModel.initData Line 48-53）
           final source = rssSource;
           if (source != null) {
             final ruleContent = source.ruleContent;
@@ -90,6 +90,10 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
             } else {
               state = state.copyWith(url: article.link);
             }
+          } else {
+            // rssSource 为 null 时，直接使用 WebView 加载链接
+            // 对应原项目: rssSource?.let { ... } ?: loadUrl(rssArticle.link, rssArticle.origin)
+            state = state.copyWith(url: article.link);
           }
         }
       } else {

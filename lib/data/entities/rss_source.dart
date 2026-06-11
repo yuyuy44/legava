@@ -262,30 +262,34 @@ class RssSource with JsExtensions, BaseSource {
     return '$sourceName ($sourceGroup)';
   }
 
-  /// 添加分组
+  /// 添加分组（对应原项目 addGroup，使用 [,;，；] 分割）
   RssSource addGroup(String groups) {
+    // 对应原项目 AppPattern.splitGroupRegex = Regex("[,;，；]")
+    final splitRegex = RegExp(r'[,;，；]');
     if (sourceGroup != null && sourceGroup!.isNotEmpty) {
       final groupSet = sourceGroup!
-          .split(',')
+          .split(splitRegex)
           .where((g) => g.isNotEmpty)
           .toSet();
-      final newGroups = groups.split(',').where((g) => g.isNotEmpty);
+      final newGroups = groups.split(splitRegex).where((g) => g.isNotEmpty);
       groupSet.addAll(newGroups);
       sourceGroup = groupSet.join(',');
     } else {
-      sourceGroup = groups;
+      sourceGroup = groups.split(splitRegex).where((g) => g.isNotEmpty).join(',');
     }
     return this;
   }
 
-  /// 移除分组
+  /// 移除分组（对应原项目 removeGroup，使用 [,;，；] 分割）
   RssSource removeGroup(String groups) {
+    // 对应原项目 AppPattern.splitGroupRegex = Regex("[,;，；]")
+    final splitRegex = RegExp(r'[,;，；]');
     if (sourceGroup != null && sourceGroup!.isNotEmpty) {
       final groupSet = sourceGroup!
-          .split(',')
+          .split(splitRegex)
           .where((g) => g.isNotEmpty)
           .toSet();
-      final removeGroups = groups.split(',').where((g) => g.isNotEmpty).toSet();
+      final removeGroups = groups.split(splitRegex).where((g) => g.isNotEmpty).toSet();
       groupSet.removeAll(removeGroups);
       sourceGroup = groupSet.join(',');
     }

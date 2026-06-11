@@ -133,20 +133,33 @@ class RssArticle with RuleDataInterface, BaseRssArticle {
     return _variableMap!;
   }
 
-  /// 保存变量（对应原项目 putVariable）
+  /// 保存变量（对应原项目 BaseRssArticle.putVariable）
+  ///
+  /// 原项目逻辑：
+  /// - value == null: 从 variableMap 和 bigVariable 中移除
+  /// - value.length < 10000: 先清除 bigVariable，再存入 variableMap
+  /// - value.length >= 10000: 从 variableMap 移除，存入 bigVariable
+  /// 最后将 variableMap 序列化为 JSON 保存到 variable 字段
   @override
   bool putVariable(String key, String? value) {
     final keyExist = variableMap.containsKey(key);
 
-    if (value == null || value.isEmpty) {
-      // 值为空，删除变量
+    if (value == null) {
+      // 值为null，删除变量（对应原项目 super.putVariable 删除逻辑）
       variableMap.remove(key);
-    } else {
-      // 保存变量
+      putBigVariable(key, null);
+    } else if (value.length < 10000) {
+      // 先清除 bigVariable，再存入 variableMap（对应原项目 RuleDataInterface.putVariable）
+      putBigVariable(key, null);
       variableMap[key] = value;
+    } else {
+      // 大变量存入 bigVariable（对应原项目 RuleDataInterface.putVariable）
+      variableMap.remove(key);
+      putBigVariable(key, value);
     }
-    // 更新 variable 字段
-    variable = jsonEncode(variableMap);
+
+    // 更新 variable 字段（对应原项目 BaseRssArticle: variable = GSON.toJson(variableMap)）
+    variable = variableMap.isEmpty ? null : jsonEncode(variableMap);
 
     return keyExist;
   }

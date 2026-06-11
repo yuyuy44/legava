@@ -117,6 +117,7 @@ class RssNotifier extends StateNotifier<RssState> {
       redirectUrl: res.url,
       body: res.body,
       rssSource: rssSource,
+      ruleData: ruleData,
     );
   }
 
@@ -202,11 +203,13 @@ class RssNotifier extends StateNotifier<RssState> {
       // 构建请求URL（对应原项目 Line 41-48）
       final sortUrl = rssSource.sortUrl ?? rssSource.sourceUrl;
 
+      final ruleData = RuleData('', null);
+
       final analyzeUrl = AnalyzeUrl(
         mUrl: sortUrl,
         page: page,
         source: rssSource,
-        ruleData: null, // RSS不需要ruleData
+        ruleData: ruleData,
         hasLoginHeader: false,
       );
 
@@ -223,6 +226,7 @@ class RssNotifier extends StateNotifier<RssState> {
         redirectUrl: res.url,
         body: res.body,
         rssSource: rssSource,
+        ruleData: ruleData,
       );
 
       state = state.copyWith(

@@ -4,16 +4,17 @@
 library;
 
 import '../../data/entities/rss_article.dart';
+import '../debug.dart';
 import 'package:xml/xml.dart' as xmllib;
 
 /// RSS默认解析器
 class RssParserDefault {
   /// 解析XML内容
-  /// 
+  ///
   /// [sortName] 分类名称
   /// [xml] XML字符串
   /// [sourceUrl] 源URL
-  /// 
+  ///
   /// 返回: (文章列表, null)
   static (List<RssArticle>, String?) parseXML({
     required String sortName,
@@ -24,13 +25,14 @@ class RssParserDefault {
 
     try {
       final document = xmllib.XmlDocument.parse(xml);
-      
+
       // 查找所有item元素（RSS 2.0）或entry元素（Atom）
       final items = document.findAllElements('item').isEmpty
-          ? document.findAllElements('entry')
-          : document.findAllElements('item');
+          ? document.findAllElements('entry').toList()
+          : document.findAllElements('item').toList();
 
-      for (final item in items) {
+      for (var index = 0; index < items.length; index++) {
+        final item = items[index];
         final currentArticle = RssArticle();
 
         // 获取标题
@@ -42,21 +44,29 @@ class RssParserDefault {
         // 获取链接
         final linkElement = item.findElements('link').firstOrNull;
         if (linkElement != null) {
-          final link = linkElement.innerText.isNotEmpty 
-              ? linkElement.innerText 
+          final link = linkElement.innerText.isNotEmpty
+              ? linkElement.innerText
               : linkElement.getAttribute('href');
           if (link != null) {
             currentArticle.link = link.trim();
           }
         }
 
-        // 获取图片（media:thumbnail或enclosure）
-        final thumbnail = item.findElements('thumbnail').firstOrNull;
+        // 获取图片（media:thumbnail 或 thumbnail）
+        // 原项目使用 isNamespaceAware=false，所以 media:thumbnail 作为完整标签名匹配
+        var thumbnail = item.findElements('thumbnail').firstOrNull;
+        // 尝试带命名空间查找
+        thumbnail ??= item
+            .findAllElements('thumbnail')
+            .where((e) =>
+                e.name.local == 'thumbnail' &&
+                (e.name.namespaceUri?.contains('media') ?? false))
+            .firstOrNull;
         if (thumbnail != null) {
           currentArticle.image = thumbnail.getAttribute('url');
         }
 
-        // 获取enclosure中的图片
+        // 获取enclosure中的图片（对应原项目 Line 71-76）
         if (currentArticle.image == null) {
           final enclosure = item.findElements('enclosure').firstOrNull;
           if (enclosure != null) {
@@ -67,26 +77,48 @@ class RssParserDefault {
           }
         }
 
-        // 获取描述
-        final description = item.findElements('description').firstOrNull?.innerText;
+        // 获取描述（对应原项目 Line 78-82）
+        final description =
+            item.findElements('description').firstOrNull?.innerText;
         if (description != null) {
           currentArticle.description = description.trim();
           // 如果还没有图片，从描述中提取
           currentArticle.image ??= _getImageUrl(description);
         }
 
-        // 获取内容
-        final content = item.findElements('content').firstOrNull?.innerText ??
-                       item.findElements('content', namespace: 'http://purl.org/rss/1.0/modules/content/').firstOrNull?.innerText;
+        // 获取内容（对应原项目 Line 84-89: content:encoded 和 content）
+        // 原项目先检查 content:encoded（RSS），再检查 content（Atom）
+        final contentEncoded = item
+            .findElements('content',
+                namespace: 'http://purl.org/rss/1.0/modules/content/')
+            .firstOrNull
+            ?.innerText;
+        final contentAtom =
+            item.findElements('content').firstOrNull?.innerText;
+        final content = contentEncoded ?? contentAtom;
         if (content != null) {
+          // 对应原项目: currentArticle.content = content（之前缺失！）
+          currentArticle.content = content.trim();
           // 如果还没有图片，从内容中提取
           currentArticle.image ??= _getImageUrl(content);
         }
 
-        // 获取发布时间
-        final pubDate = item.findElements('pubDate').firstOrNull?.innerText ??
-                       item.findElements('published').firstOrNull?.innerText ??
-                       item.findElements('updated').firstOrNull?.innerText;
+        // 获取 Atom 的 summary 标签（对应 Atom feed 的 summary，相当于 RSS 的 description）
+        if (currentArticle.description == null || currentArticle.description!.isEmpty) {
+          final summary = item.findElements('summary').firstOrNull?.innerText;
+          if (summary != null) {
+            currentArticle.description = summary.trim();
+            currentArticle.image ??= _getImageUrl(summary);
+          }
+        }
+
+        // 获取发布时间（对应原项目 Line 91-98）
+        // 原项目支持: pubDate, published, updated, time
+        final pubDate =
+            item.findElements('pubDate').firstOrNull?.innerText ??
+            item.findElements('published').firstOrNull?.innerText ??
+            item.findElements('updated').firstOrNull?.innerText ??
+            item.findElements('time').firstOrNull?.innerText; // 对应原项目 RSS_ITEM_TIME
         if (pubDate != null) {
           currentArticle.pubDate = pubDate.trim();
         }
@@ -99,25 +131,37 @@ class RssParserDefault {
         if (currentArticle.title.isNotEmpty) {
           articleList.add(currentArticle);
         }
+
+        // 输出第一篇文章的调试日志（对应原项目 Line 100-115）
+        if (index == 0) {
+          Debug.log(sourceUrl: sourceUrl, msg: '┌默认解析第一篇');
+          Debug.log(sourceUrl: sourceUrl, msg: '└标题:${currentArticle.title}');
+          Debug.log(sourceUrl: sourceUrl, msg: '  链接:${currentArticle.link}');
+          Debug.log(sourceUrl: sourceUrl, msg: '  时间:${currentArticle.pubDate}');
+          Debug.log(sourceUrl: sourceUrl, msg: '  描述:${currentArticle.description}');
+          Debug.log(sourceUrl: sourceUrl, msg: '  图片:${currentArticle.image}');
+        }
       }
     } catch (e) {
-      // 解析失败时返回空列表
+      Debug.log(sourceUrl: sourceUrl, msg: '默认解析失败: $e');
       return (<RssArticle>[], null);
     }
 
     return (articleList, null);
   }
 
-  /// 从HTML内容中提取第一张图片URL
+  /// 从HTML内容中提取第一张图片URL（对应原项目 getImageUrl）
   static String? _getImageUrl(String input) {
     // 匹配<img标签
-    final imgPattern = RegExp(r'<img\s+[^>]*src\s*=\s*["\x27]([^"\x27]+)["\x27][^>]*>', caseSensitive: false);
+    final imgPattern = RegExp(
+        r'<img\s+[^>]*src\s*=\s*["\x27]([^"\x27]+)["\x27][^>]*>',
+        caseSensitive: false);
     final match = imgPattern.firstMatch(input);
-    
+
     if (match != null && match.groupCount >= 1) {
       return match.group(1)?.trim();
     }
-    
+
     return null;
   }
 }

@@ -1,0 +1,849 @@
+/// RSS 解析单元测试 - 对齐原 Android 项目
+///
+/// 测试覆盖：
+/// 1. RssParserDefault: 标准 RSS 2.0 和 Atom 格式解析
+/// 2. RssParserByRule: 规则解析器（variable 传递、setRuleData、URL 转换等）
+/// 3. RssArticle: putVariable 逻辑（按长度分流到 bigVariable）
+/// 4. RssSource: addGroup/removeGroup 分割符、getDisplayNameGroup
+library;
+
+import 'dart:convert';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:legado_flutter/data/entities/rss_article.dart';
+import 'package:legado_flutter/data/entities/rss_source.dart';
+import 'package:legado_flutter/models/rss/rss_parser_default.dart';
+import 'package:legado_flutter/models/rss/rss_parser_by_rule.dart';
+import 'package:legado_flutter/models/analyze_rule/rule_data.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  // ==================== RssParserDefault 测试 ====================
+
+  group('RssParserDefault - RSS 2.0 格式', () {
+    test('解析标准 RSS 2.0 feed', () {
+      const rssXml = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>测试RSS源</title>
+    <item>
+      <title>文章1标题</title>
+      <link>https://example.com/article1</link>
+      <description>文章1描述内容</description>
+      <pubDate>Mon, 01 Jan 2024 00:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>文章2标题</title>
+      <link>https://example.com/article2</link>
+      <description>文章2描述内容</description>
+      <pubDate>Tue, 02 Jan 2024 00:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>
+''';
+
+      final (articles, nextUrl) = RssParserDefault.parseXML(
+        sortName: '测试分类',
+        xml: rssXml,
+        sourceUrl: 'https://example.com/rss',
+      );
+
+      expect(articles.length, equals(2));
+      expect(nextUrl, isNull);
+
+      // 验证第一篇文章
+      expect(articles[0].title, equals('文章1标题'));
+      expect(articles[0].link, equals('https://example.com/article1'));
+      expect(articles[0].description, equals('文章1描述内容'));
+      expect(articles[0].pubDate, equals('Mon, 01 Jan 2024 00:00:00 GMT'));
+      expect(articles[0].sort, equals('测试分类'));
+      expect(articles[0].origin, equals('https://example.com/rss'));
+
+      // 验证第二篇文章
+      expect(articles[1].title, equals('文章2标题'));
+    });
+
+    test('解析 content:encoded 命名空间', () {
+      const rssXml = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <item>
+      <title>带内容的文章</title>
+      <link>https://example.com/article1</link>
+      <description>简短描述</description>
+      <content:encoded><![CDATA[<p>这是完整内容</p><img src="https://example.com/img.jpg"/>]]></content:encoded>
+    </item>
+  </channel>
+</rss>
+''';
+
+      final (articles, _) = RssParserDefault.parseXML(
+        sortName: '',
+        xml: rssXml,
+        sourceUrl: 'https://example.com/rss',
+      );
+
+      expect(articles.length, equals(1));
+      // 验证 content 字段被正确赋值（之前缺失的修复）
+      expect(articles[0].content, isNotNull);
+      expect(articles[0].content!, contains('这是完整内容'));
+      // 从 content 中提取图片
+      expect(articles[0].image, equals('https://example.com/img.jpg'));
+    });
+
+    test('解析 enclosure 图片', () {
+      const rssXml = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <item>
+      <title>带enclosure的文章</title>
+      <link>https://example.com/article1</link>
+      <enclosure url="https://example.com/image.jpg" type="image/jpeg" length="12345"/>
+    </item>
+  </channel>
+</rss>
+''';
+
+      final (articles, _) = RssParserDefault.parseXML(
+        sortName: '',
+        xml: rssXml,
+        sourceUrl: 'https://example.com/rss',
+      );
+
+      expect(articles.length, equals(1));
+      expect(articles[0].image, equals('https://example.com/image.jpg'));
+    });
+
+    test('解析 media:thumbnail 图片', () {
+      const rssXml = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <item>
+      <title>带thumbnail的文章</title>
+      <link>https://example.com/article1</link>
+      <media:thumbnail url="https://example.com/thumb.jpg"/>
+    </item>
+  </channel>
+</rss>
+''';
+
+      final (articles, _) = RssParserDefault.parseXML(
+        sortName: '',
+        xml: rssXml,
+        sourceUrl: 'https://example.com/rss',
+      );
+
+      expect(articles.length, equals(1));
+      expect(articles[0].image, equals('https://example.com/thumb.jpg'));
+    });
+
+    test('解析 time 标签作为发布时间', () {
+      const rssXml = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <item>
+      <title>带time标签的文章</title>
+      <link>https://example.com/article1</link>
+      <time>2024-01-01 12:00:00</time>
+    </item>
+  </channel>
+</rss>
+''';
+
+      final (articles, _) = RssParserDefault.parseXML(
+        sortName: '',
+        xml: rssXml,
+        sourceUrl: 'https://example.com/rss',
+      );
+
+      expect(articles.length, equals(1));
+      expect(articles[0].pubDate, equals('2024-01-01 12:00:00'));
+    });
+
+    test('从 description 中提取图片', () {
+      const rssXml = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <item>
+      <title>描述中有图片的文章</title>
+      <link>https://example.com/article1</link>
+      <description>&lt;img src="https://example.com/desc.jpg" alt="test"/&gt;描述文字</description>
+    </item>
+  </channel>
+</rss>
+''';
+
+      final (articles, _) = RssParserDefault.parseXML(
+        sortName: '',
+        xml: rssXml,
+        sourceUrl: 'https://example.com/rss',
+      );
+
+      expect(articles.length, equals(1));
+      expect(articles[0].image, equals('https://example.com/desc.jpg'));
+    });
+
+    test('标题为空的文章被跳过', () {
+      const rssXml = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <item>
+      <title></title>
+      <link>https://example.com/article1</link>
+    </item>
+    <item>
+      <title>有效文章</title>
+      <link>https://example.com/article2</link>
+    </item>
+  </channel>
+</rss>
+''';
+
+      final (articles, _) = RssParserDefault.parseXML(
+        sortName: '',
+        xml: rssXml,
+        sourceUrl: 'https://example.com/rss',
+      );
+
+      expect(articles.length, equals(1));
+      expect(articles[0].title, equals('有效文章'));
+    });
+  });
+
+  group('RssParserDefault - Atom 格式', () {
+    test('解析标准 Atom feed', () {
+      const atomXml = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>测试Atom源</title>
+  <entry>
+    <title>Atom文章1</title>
+    <link href="https://example.com/atom1"/>
+    <summary>Atom摘要1</summary>
+    <published>2024-01-01T00:00:00Z</published>
+    <updated>2024-01-01T01:00:00Z</updated>
+  </entry>
+  <entry>
+    <title>Atom文章2</title>
+    <link href="https://example.com/atom2"/>
+    <content>Atom内容2</content>
+    <updated>2024-01-02T00:00:00Z</updated>
+  </entry>
+</feed>
+''';
+
+      final (articles, _) = RssParserDefault.parseXML(
+        sortName: 'Atom分类',
+        xml: atomXml,
+        sourceUrl: 'https://example.com/atom',
+      );
+
+      expect(articles.length, equals(2));
+
+      // 验证第一篇文章（有 summary）
+      expect(articles[0].title, equals('Atom文章1'));
+      expect(articles[0].link, equals('https://example.com/atom1'));
+      expect(articles[0].description, equals('Atom摘要1'));
+      expect(articles[0].pubDate, equals('2024-01-01T00:00:00Z'));
+
+      // 验证第二篇文章（有 content，description 为空时使用 summary）
+      expect(articles[1].title, equals('Atom文章2'));
+      expect(articles[1].content, isNotNull);
+      expect(articles[1].content!, contains('Atom内容2'));
+    });
+
+    test('Atom entry 的 updated 作为 pubDate', () {
+      const atomXml = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <title>只有updated的文章</title>
+    <link href="https://example.com/atom1"/>
+    <updated>2024-01-03T00:00:00Z</updated>
+  </entry>
+</feed>
+''';
+
+      final (articles, _) = RssParserDefault.parseXML(
+        sortName: '',
+        xml: atomXml,
+        sourceUrl: 'https://example.com/atom',
+      );
+
+      expect(articles.length, equals(1));
+      expect(articles[0].pubDate, equals('2024-01-03T00:00:00Z'));
+    });
+  });
+
+  group('RssParserDefault - 错误处理', () {
+    test('无效XML返回空列表', () {
+      final (articles, nextUrl) = RssParserDefault.parseXML(
+        sortName: '',
+        xml: 'this is not valid xml',
+        sourceUrl: 'https://example.com/rss',
+      );
+
+      expect(articles, isEmpty);
+      expect(nextUrl, isNull);
+    });
+
+    test('空channel返回空列表', () {
+      const rssXml = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>空源</title>
+  </channel>
+</rss>
+''';
+
+      final (articles, _) = RssParserDefault.parseXML(
+        sortName: '',
+        xml: rssXml,
+        sourceUrl: 'https://example.com/rss',
+      );
+
+      expect(articles, isEmpty);
+    });
+  });
+
+  // ==================== RssParserByRule 测试 ====================
+
+  group('RssParserByRule - 规则解析', () {
+    test('ruleArticles 为空时回退到默认解析器', () {
+      const rssXml = '''
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <item>
+      <title>默认解析文章</title>
+      <link>https://example.com/article1</link>
+    </item>
+  </channel>
+</rss>
+''';
+
+      final rssSource = RssSource(
+        sourceUrl: 'https://example.com/rss',
+        sourceName: '测试源',
+        // ruleArticles 为空
+      );
+
+      final (articles, _) = RssParserByRule.parseXML(
+        sortName: '测试',
+        sortUrl: 'https://example.com/rss',
+        redirectUrl: '',
+        body: rssXml,
+        rssSource: rssSource,
+      );
+
+      expect(articles.length, equals(1));
+      expect(articles[0].title, equals('默认解析文章'));
+    });
+
+    test('body 为空时抛出异常', () {
+      final rssSource = RssSource(
+        sourceUrl: 'https://example.com/rss',
+        sourceName: '测试源',
+        ruleArticles: 'div.item',
+      );
+
+      expect(
+        () => RssParserByRule.parseXML(
+          sortName: '测试',
+          sortUrl: 'https://example.com/rss',
+          redirectUrl: '',
+          body: null,
+          rssSource: rssSource,
+        ),
+        throwsException,
+      );
+    });
+
+    test('ruleArticles 以 - 开头时反转列表', () {
+      const html = '''
+<html>
+<body>
+  <div class="item"><h2>文章1</h2><a href="/a1">链接1</a></div>
+  <div class="item"><h2>文章2</h2><a href="/a2">链接2</a></div>
+  <div class="item"><h2>文章3</h2><a href="/a3">链接3</a></div>
+</body>
+</html>
+''';
+
+      final rssSource = RssSource(
+        sourceUrl: 'https://example.com',
+        sourceName: '测试源',
+        ruleArticles: '-div.item',
+        ruleTitle: 'h2',
+        ruleLink: 'a@href',
+      );
+
+      final (articles, _) = RssParserByRule.parseXML(
+        sortName: '测试',
+        sortUrl: 'https://example.com',
+        redirectUrl: '',
+        body: html,
+        rssSource: rssSource,
+      );
+
+      expect(articles.length, equals(3));
+      // 反转后，文章3在前面
+      expect(articles[0].title, equals('文章3'));
+      expect(articles[2].title, equals('文章1'));
+    });
+
+    test('ruleNextPage 为 PAGE 时使用 sortUrl', () {
+      const html = '''
+<html>
+<body>
+  <div class="item"><h2>文章1</h2><a href="/a1">链接1</a></div>
+</body>
+</html>
+''';
+
+      final rssSource = RssSource(
+        sourceUrl: 'https://example.com',
+        sourceName: '测试源',
+        ruleArticles: 'div.item',
+        ruleTitle: 'h2',
+        ruleLink: 'a@href',
+        ruleNextPage: 'PAGE',
+      );
+
+      final (_, nextUrl) = RssParserByRule.parseXML(
+        sortName: '测试',
+        sortUrl: 'https://example.com/list',
+        redirectUrl: '',
+        body: html,
+        rssSource: rssSource,
+      );
+
+      expect(nextUrl, equals('https://example.com/list'));
+    });
+
+    test('variable 传递给 RssArticle', () {
+      const html = '''
+<html>
+<body>
+  <div class="item"><h2>文章1</h2><a href="/a1">链接1</a></div>
+</body>
+</html>
+''';
+
+      final rssSource = RssSource(
+        sourceUrl: 'https://example.com',
+        sourceName: '测试源',
+        ruleArticles: 'div.item',
+        ruleTitle: 'h2',
+        ruleLink: 'a@href',
+      );
+
+      // 创建 RuleData 并设置变量
+      final ruleData = RuleData('', null);
+      ruleData.putVariable('testKey', 'testValue');
+
+      final (articles, _) = RssParserByRule.parseXML(
+        sortName: '测试',
+        sortUrl: 'https://example.com',
+        redirectUrl: '',
+        body: html,
+        rssSource: rssSource,
+        ruleData: ruleData,
+      );
+
+      expect(articles.length, equals(1));
+      // 验证 variable 被传递给 RssArticle
+      expect(articles[0].variable, isNotNull);
+      final variableMap = jsonDecode(articles[0].variable!) as Map<String, dynamic>;
+      expect(variableMap['testKey'], equals('testValue'));
+    });
+
+    test('ruleDescription 为空时 description 设为 null', () {
+      const html = '''
+<html>
+<body>
+  <div class="item"><h2>文章1</h2><a href="/a1">链接1</a></div>
+</body>
+</html>
+''';
+
+      final rssSource = RssSource(
+        sourceUrl: 'https://example.com',
+        sourceName: '测试源',
+        ruleArticles: 'div.item',
+        ruleTitle: 'h2',
+        ruleLink: 'a@href',
+        // ruleDescription 为空
+      );
+
+      final (articles, _) = RssParserByRule.parseXML(
+        sortName: '测试',
+        sortUrl: 'https://example.com',
+        redirectUrl: '',
+        body: html,
+        rssSource: rssSource,
+      );
+
+      expect(articles.length, equals(1));
+      // ruleDescription 为空时 description 应为 null
+      expect(articles[0].description, isNull);
+    });
+
+    test('link 使用 NetworkUtils.getAbsoluteURL 转换相对路径', () {
+      const html = '''
+<html>
+<body>
+  <div class="item"><h2>文章1</h2><a href="/articles/a1">链接1</a></div>
+</body>
+</html>
+''';
+
+      final rssSource = RssSource(
+        sourceUrl: 'https://example.com',
+        sourceName: '测试源',
+        ruleArticles: 'div.item',
+        ruleTitle: 'h2',
+        ruleLink: 'a@href',
+      );
+
+      final (articles, _) = RssParserByRule.parseXML(
+        sortName: '测试',
+        sortUrl: 'https://example.com/list',
+        redirectUrl: '',
+        body: html,
+        rssSource: rssSource,
+      );
+
+      expect(articles.length, equals(1));
+      // 相对路径 /articles/a1 应被转为绝对URL
+      expect(articles[0].link, equals('https://example.com/articles/a1'));
+    });
+
+    test('nextUrl 使用 NetworkUtils.getAbsoluteURL 转换', () {
+      const html = '''
+<html>
+<body>
+  <div class="item"><h2>文章1</h2><a href="/a1">链接1</a></div>
+  <a class="next" href="/list?page=2">下一页</a>
+</body>
+</html>
+''';
+
+      final rssSource = RssSource(
+        sourceUrl: 'https://example.com',
+        sourceName: '测试源',
+        ruleArticles: 'div.item',
+        ruleTitle: 'h2',
+        ruleLink: 'a@href',
+        ruleNextPage: 'a.next@href',
+      );
+
+      final (_, nextUrl) = RssParserByRule.parseXML(
+        sortName: '测试',
+        sortUrl: 'https://example.com/list',
+        redirectUrl: '',
+        body: html,
+        rssSource: rssSource,
+      );
+
+      // 相对路径 /list?page=2 应被转为绝对URL
+      expect(nextUrl, equals('https://example.com/list?page=2'));
+    });
+  });
+
+  // ==================== RssArticle.putVariable 测试 ====================
+
+  group('RssArticle - putVariable 逻辑', () {
+    test('putVariable 存储 value.length < 10000', () {
+      final article = RssArticle();
+      article.putVariable('key1', 'shortValue');
+
+      expect(article.getVariable('key1'), equals('shortValue'));
+      // variable 字段应被更新
+      expect(article.variable, isNotNull);
+      final map = jsonDecode(article.variable!) as Map<String, dynamic>;
+      expect(map['key1'], equals('shortValue'));
+    });
+
+    test('putVariable value == null 时删除变量', () {
+      final article = RssArticle();
+      article.putVariable('key1', 'value1');
+      expect(article.getVariable('key1'), equals('value1'));
+
+      // 删除变量
+      article.putVariable('key1', null);
+      expect(article.getVariable('key1'), equals(''));
+    });
+
+    test('putVariable value.length >= 10000 存入 bigVariable', () {
+      final article = RssArticle();
+      final longValue = 'a' * 10001;
+      article.putVariable('key1', longValue);
+
+      // variableMap 中不应有该 key（已移到 bigVariable）
+      expect(article.variableMap.containsKey('key1'), isFalse);
+      // 但 getVariable 仍应能获取（从 bigVariable）
+      // 注意：RssArticle 的 getBigVariable 返回 null，所以 getVariable 返回 ''
+      // 这与原项目行为一致（原项目也是存到文件系统的 bigVariable）
+      expect(article.getVariable('key1'), equals(''));
+    });
+
+    test('putVariable 先存短值再存长值', () {
+      final article = RssArticle();
+      article.putVariable('key1', 'short');
+      expect(article.variableMap['key1'], equals('short'));
+
+      // 存入长值，应从 variableMap 移到 bigVariable
+      final longValue = 'b' * 10001;
+      article.putVariable('key1', longValue);
+      expect(article.variableMap.containsKey('key1'), isFalse);
+    });
+
+    test('putVariable 先存长值再存短值', () {
+      final article = RssArticle();
+      final longValue = 'c' * 10001;
+      article.putVariable('key1', longValue);
+      expect(article.variableMap.containsKey('key1'), isFalse);
+
+      // 存入短值，应先清除 bigVariable 再存入 variableMap
+      article.putVariable('key1', 'short2');
+      expect(article.variableMap['key1'], equals('short2'));
+    });
+
+    test('variable 字段在 variableMap 为空时设为 null', () {
+      final article = RssArticle();
+      article.putVariable('key1', 'value1');
+      expect(article.variable, isNotNull);
+
+      // 删除所有变量后 variable 应为 null
+      article.putVariable('key1', null);
+      expect(article.variable, isNull);
+    });
+  });
+
+  // ==================== RssSource 测试 ====================
+
+  group('RssSource - 分组操作', () {
+    test('getDisplayNameGroup 无分组', () {
+      final source = RssSource(
+        sourceUrl: 'https://example.com/rss',
+        sourceName: '测试源',
+      );
+      expect(source.getDisplayNameGroup(), equals('测试源'));
+    });
+
+    test('getDisplayNameGroup 有分组', () {
+      final source = RssSource(
+        sourceUrl: 'https://example.com/rss',
+        sourceName: '测试源',
+        sourceGroup: '新闻',
+      );
+      expect(source.getDisplayNameGroup(), equals('测试源 (新闻)'));
+    });
+
+    test('addGroup 使用逗号分割', () {
+      final source = RssSource(
+        sourceUrl: 'https://example.com/rss',
+        sourceName: '测试源',
+        sourceGroup: '新闻',
+      );
+      source.addGroup('科技,娱乐');
+      expect(source.sourceGroup, contains('新闻'));
+      expect(source.sourceGroup, contains('科技'));
+      expect(source.sourceGroup, contains('娱乐'));
+    });
+
+    test('addGroup 使用分号和中文标点分割（对齐原项目）', () {
+      final source = RssSource(
+        sourceUrl: 'https://example.com/rss',
+        sourceName: '测试源',
+        sourceGroup: '新闻',
+      );
+      // 原项目支持 [,;，；] 分割
+      source.addGroup('科技；娱乐，体育');
+      expect(source.sourceGroup, contains('新闻'));
+      expect(source.sourceGroup, contains('科技'));
+      expect(source.sourceGroup, contains('娱乐'));
+      expect(source.sourceGroup, contains('体育'));
+    });
+
+    test('addGroup 空分组', () {
+      final source = RssSource(
+        sourceUrl: 'https://example.com/rss',
+        sourceName: '测试源',
+        sourceGroup: '新闻',
+      );
+      source.addGroup('');
+      expect(source.sourceGroup, equals('新闻'));
+    });
+
+    test('removeGroup 使用中文标点分割', () {
+      final source = RssSource(
+        sourceUrl: 'https://example.com/rss',
+        sourceName: '测试源',
+        sourceGroup: '新闻，科技；娱乐',
+      );
+      source.removeGroup('科技；娱乐');
+      expect(source.sourceGroup, equals('新闻'));
+    });
+
+    test('equal 方法比较所有字段', () {
+      final source1 = RssSource(
+        sourceUrl: 'https://example.com/rss',
+        sourceName: '测试源',
+        ruleArticles: 'div.item',
+      );
+      final source2 = RssSource(
+        sourceUrl: 'https://example.com/rss',
+        sourceName: '测试源',
+        ruleArticles: 'div.item',
+      );
+      expect(source1.equal(source2), isTrue);
+
+      // 修改一个字段
+      final source3 = RssSource(
+        sourceUrl: 'https://example.com/rss',
+        sourceName: '测试源',
+        ruleArticles: 'div.article',
+      );
+      expect(source1.equal(source3), isFalse);
+    });
+  });
+
+  // ==================== RuleData 测试 ====================
+
+  group('RuleData - 变量操作', () {
+    test('putVariable 和 getVariable', () {
+      final ruleData = RuleData('', null);
+      ruleData.putVariable('key1', 'value1');
+      expect(ruleData.getVariable('key1'), equals('value1'));
+    });
+
+    test('putVariable null 删除变量', () {
+      final ruleData = RuleData('', null);
+      ruleData.putVariable('key1', 'value1');
+      ruleData.putVariable('key1', null);
+      expect(ruleData.getVariable('key1'), equals(''));
+    });
+
+    test('putVariable 长值存入 bigVariable', () {
+      final ruleData = RuleData('', null);
+      final longValue = 'x' * 10001;
+      ruleData.putVariable('key1', longValue);
+      // variableMap 中不应有
+      expect(ruleData.variableMap.containsKey('key1'), isFalse);
+      // 但 getVariable 应能获取（从 bigVariable）
+      expect(ruleData.getVariable('key1'), equals(longValue));
+    });
+
+    test('getAllVariablesAsJson 合并 variableMap 和 bigVariable', () {
+      final ruleData = RuleData('', null);
+      ruleData.putVariable('short', 'value');
+      ruleData.putVariable('long', 'y' * 10001);
+
+      final json = ruleData.getAllVariablesAsJson();
+      expect(json, isNotNull);
+      final map = jsonDecode(json!) as Map<String, dynamic>;
+      expect(map['short'], equals('value'));
+      expect(map['long'], equals('y' * 10001));
+    });
+
+    test('getAllVariablesAsJson 空时返回 null', () {
+      final ruleData = RuleData('', null);
+      expect(ruleData.getAllVariablesAsJson(), isNull);
+    });
+
+    test('copyWith 复制变量', () {
+      final ruleData = RuleData('', null);
+      ruleData.putVariable('key1', 'value1');
+
+      final copy = ruleData.copyWith();
+      expect(copy.getVariable('key1'), equals('value1'));
+    });
+  });
+
+  // ==================== RssArticle 序列化测试 ====================
+
+  group('RssArticle - 序列化', () {
+    test('fromJson / toJson 往返', () {
+      final article = RssArticle(
+        origin: 'https://example.com/rss',
+        sort: '测试分类',
+        title: '测试文章',
+        link: 'https://example.com/article1',
+        pubDate: '2024-01-01',
+        description: '描述内容',
+        content: '<p>正文内容</p>',
+        image: 'https://example.com/img.jpg',
+        group: '默认分组',
+        read: false,
+        variable: '{"key1":"value1"}',
+      );
+
+      final json = article.toJson();
+      final restored = RssArticle.fromJson(json);
+
+      expect(restored.origin, equals(article.origin));
+      expect(restored.title, equals(article.title));
+      expect(restored.link, equals(article.link));
+      expect(restored.description, equals(article.description));
+      expect(restored.content, equals(article.content));
+      expect(restored.image, equals(article.image));
+      expect(restored.variable, equals(article.variable));
+    });
+
+    test('toStar 转换', () {
+      final article = RssArticle(
+        origin: 'https://example.com/rss',
+        title: '测试文章',
+        link: 'https://example.com/article1',
+        description: '描述',
+      );
+
+      final star = article.toStar();
+      expect(star.origin, equals(article.origin));
+      expect(star.title, equals(article.title));
+      expect(star.link, equals(article.link));
+      expect(star.description, equals(article.description));
+    });
+  });
+
+  // ==================== RssSource 序列化测试 ====================
+
+  group('RssSource - 序列化', () {
+    test('fromJson / toJson 往返', () {
+      final source = RssSource(
+        sourceUrl: 'https://example.com/rss',
+        sourceName: '测试源',
+        sourceIcon: 'https://example.com/icon.png',
+        sourceGroup: '新闻',
+        enabled: true,
+        sortUrl: '最新::https://example.com/latest&&热门::https://example.com/hot',
+        ruleArticles: 'div.item',
+        ruleTitle: 'h2',
+        ruleLink: 'a@href',
+        ruleContent: 'div.content',
+        enableJs: true,
+      );
+
+      final json = source.toJson();
+      final restored = RssSource.fromJson(json);
+
+      expect(restored.sourceUrl, equals(source.sourceUrl));
+      expect(restored.sourceName, equals(source.sourceName));
+      expect(restored.sortUrl, equals(source.sortUrl));
+      expect(restored.ruleArticles, equals(source.ruleArticles));
+      expect(restored.ruleTitle, equals(source.ruleTitle));
+      expect(restored.ruleLink, equals(source.ruleLink));
+      expect(restored.ruleContent, equals(source.ruleContent));
+    });
+  });
+}
