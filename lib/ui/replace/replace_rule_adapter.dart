@@ -61,50 +61,52 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
     );
   }
 
-  /// 构建规则项
+  /// 构建规则项 - 对应原项目 item_replace_rule.xml
   Widget _buildRuleItem(ReplaceRule rule) {
     final isSelected = widget.selected.contains(rule);
+    final index = widget.rules.indexOf(rule);
 
-    return Card(
+    return ReorderableDelayedDragStartListener(
       key: ValueKey(rule.id),
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: ListTile(
-        leading: Row(
-          mainAxisSize: MainAxisSize.min,
+      index: index,
+      child: Container(
+        // 对应原项目 root.setBackgroundColor(ColorUtils.withAlpha(context.backgroundColor, 0.5f))
+        color: Theme.of(context).colorScheme.surfaceContainerHighest
+            .withValues(alpha: 0.5),
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+        child: Row(
           children: [
-            ReorderableDragStartListener(
-              index: widget.rules.indexOf(rule),
-              child: const Icon(Icons.drag_handle, color: Colors.grey),
+            // 对应原项目 cb_name（CheckBox 带文字，占据剩余空间）
+            Expanded(
+              child: Row(
+                children: [
+                  Checkbox(
+                    value: isSelected,
+                    onChanged: (value) {
+                      setState(() {
+                        if (value == true) {
+                          widget.selected.add(rule);
+                        } else {
+                          widget.selected.remove(rule);
+                        }
+                      });
+                      widget.callback.upCountView(
+                        widget.selected.length,
+                        widget.rules.length,
+                      );
+                    },
+                  ),
+                  Expanded(
+                    child: Text(
+                      _getDisplayNameGroup(rule),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            Checkbox(
-              value: isSelected,
-              onChanged: (value) {
-                setState(() {
-                  if (value == true) {
-                    widget.selected.add(rule);
-                  } else {
-                    widget.selected.remove(rule);
-                  }
-                });
-                widget.callback.upCountView(
-                  widget.selected.length,
-                  widget.rules.length,
-                );
-              },
-            ),
-          ],
-        ),
-        title: Text(
-          _getDisplayNameGroup(rule),
-          style: TextStyle(
-            decoration: rule.isEnabled ? null : TextDecoration.lineThrough,
-            color: rule.isEnabled ? null : Colors.grey,
-          ),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 启用/禁用开关
+            // 对应原项目 swt_enabled（启用/禁用开关）
             Switch(
               value: rule.isEnabled,
               onChanged: (value) {
@@ -112,14 +114,20 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
                 widget.callback.update(rule);
               },
             ),
-            // 编辑按钮
+            // 对应原项目 iv_edit（编辑按钮，36dp x 36dp）
             IconButton(
-              icon: const Icon(Icons.edit),
+              icon: const Icon(Icons.edit, size: 20),
               onPressed: () => widget.callback.edit(rule),
+              padding: EdgeInsets.zero,
+              constraints:
+                  const BoxConstraints(minWidth: 36, minHeight: 36),
             ),
-            // 更多菜单
+            // 对应原项目 iv_menu_more（更多菜单，36dp x 36dp）
             PopupMenuButton<String>(
               onSelected: (value) => _onMenuSelected(value, rule),
+              padding: EdgeInsets.zero,
+              constraints:
+                  const BoxConstraints(minWidth: 36, minHeight: 36),
               itemBuilder: (context) => [
                 const PopupMenuItem(value: 'top', child: Text('置顶')),
                 const PopupMenuItem(value: 'bottom', child: Text('置底')),

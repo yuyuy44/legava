@@ -28,10 +28,10 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
         children: [
           // ==================== 基本设置（对应原项目 XML Line 5-26）====================
 
-          // 仅在 WiFi 下加载封面（对应原项目 XML Line 5-9）
+          // 仅WiFi（对应原项目 XML Line 5-9，标题为"仅WiFi"）
           SwitchListTile(
-            title: const Text('仅在 WiFi 下加载封面'),
-            subtitle: const Text('节省流量，仅在连接 WiFi 时加载网络封面'),
+            title: const Text('仅WiFi'),
+            subtitle: const Text('仅在WiFi下加载网络封面'),
             value: AppConfig.instance.loadCoverOnlyWifi,
             onChanged: (value) {
               setState(() {
@@ -43,7 +43,7 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
           // 封面规则配置（对应原项目 XML Line 11-17）
           ListTile(
             title: const Text('封面规则'),
-            subtitle: const Text('自定义封面获取规则'),
+            subtitle: const Text('进入详情页时使用封面规则重新获取封面'),
             trailing: const Icon(Icons.rule),
             onTap: () {
               showDialog(
@@ -53,10 +53,10 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
             },
           ),
 
-          // 使用默认封面（对应原项目 XML Line 19-26）
+          // 总是使用默认封面（对应原项目 XML Line 19-26，标题为"总是使用默认封面"）
           SwitchListTile(
-            title: const Text('使用默认封面'),
-            subtitle: const Text('当书籍没有封面时，使用默认封面'),
+            title: const Text('总是使用默认封面'),
+            subtitle: const Text('总是显示默认封面（不显示网络封面）'),
             value: AppConfig.instance.useDefaultCover,
             onChanged: (value) {
               setState(() {
@@ -67,21 +67,21 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
 
           const Divider(),
 
-          // ==================== 日间模式（对应原项目 XML Line 28-61）====================
+          // ==================== 白天（对应原项目 XML Line 28-61，标题为"白天"）====================
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Text(
-              '日间模式',
+              '白天',
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
 
-          // 日间默认封面（对应原项目 XML Line 36-41）
+          // 日间默认封面（对应原项目 XML Line 36-41，空值时summary为"选择图片"）
           ListTile(
             title: const Text('默认封面'),
-            subtitle: Text(AppConfig.instance.defaultCover ?? '未设置'),
+            subtitle: Text(AppConfig.instance.defaultCover ?? '选择图片'),
             trailing: const Icon(Icons.image),
             onTap: () => _selectCoverImage(true),
           ),
@@ -89,7 +89,7 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
           // 日间显示书名（对应原项目 XML Line 43-50）
           SwitchListTile(
             title: const Text('显示书名'),
-            subtitle: const Text('在封面上显示书籍名称'),
+            subtitle: const Text('封面上显示书名'),
             value: AppConfig.instance.coverShowName,
             onChanged: (value) {
               setState(() {
@@ -103,7 +103,7 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
           // enabled 状态依赖"显示书名"的开关状态（对应原项目 CoverConfigFragment Line 50-51）
           SwitchListTile(
             title: const Text('显示作者'),
-            subtitle: const Text('在封面上显示作者名称'),
+            subtitle: const Text('封面上显示作者'),
             value: AppConfig.instance.coverShowAuthor,
             onChanged: AppConfig.instance.coverShowName
                 ? (value) {
@@ -117,21 +117,21 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
 
           const Divider(),
 
-          // ==================== 夜间模式（对应原项目 XML Line 63-96）====================
+          // ==================== 夜间（对应原项目 XML Line 63-96，标题为"夜间"）====================
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Text(
-              '夜间模式',
+              '夜间',
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
 
-          // 夜间默认封面（对应原项目 XML Line 71-76）
+          // 夜间默认封面（对应原项目 XML Line 71-76，空值时summary为"选择图片"）
           ListTile(
             title: const Text('默认封面'),
-            subtitle: Text(AppConfig.instance.defaultCoverDark ?? '未设置'),
+            subtitle: Text(AppConfig.instance.defaultCoverDark ?? '选择图片'),
             trailing: const Icon(Icons.image),
             onTap: () => _selectCoverImage(false),
           ),
@@ -139,7 +139,7 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
           // 夜间显示书名（对应原项目 XML Line 78-85）
           SwitchListTile(
             title: const Text('显示书名'),
-            subtitle: const Text('在封面上显示书籍名称'),
+            subtitle: const Text('封面上显示书名'),
             value: AppConfig.instance.coverShowNameN,
             onChanged: (value) {
               setState(() {
@@ -153,7 +153,7 @@ class _CoverConfigFragmentState extends ConsumerState<CoverConfigFragment> {
           // enabled 状态依赖"显示书名"的开关状态（对应原项目 CoverConfigFragment Line 52-53）
           SwitchListTile(
             title: const Text('显示作者'),
-            subtitle: const Text('在封面上显示作者名称'),
+            subtitle: const Text('封面上显示作者'),
             value: AppConfig.instance.coverShowAuthorN,
             onChanged: AppConfig.instance.coverShowNameN
                 ? (value) {

@@ -75,6 +75,7 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   }
 
   /// 构建文本输入项（对应原项目 Line 29-95）
+  /// 原项目使用 TextInputLayout（下划线边框风格），此处对齐使用下划线风格
   Widget _buildTextFieldItem(BuildContext context, EditEntity editEntity) {
     // 为每个字段创建或复用 CodeForgeController
     if (!_controllers.containsKey(editEntity.key)) {
@@ -85,36 +86,30 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
       _controllers[editEntity.key] = controller;
     }
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 标题（对应原项目 textInputLayout.hint）
-            Text(
-              editEntity.hint,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 8),
-            // 代码编辑器（对应原项目 editText + addLegadoPattern/addJsonPattern/addJsPattern）
-            SizedBox(
-              height: editEntity.maxLines * 24.0, // 估算高度
-              child: _CodeViewWithSyntaxHighlight(
-                key: ValueKey(editEntity.key), // 使用 key 确保重建
-                controller: _controllers[editEntity.key]!,
-                hintText: editEntity.hint,
-                maxLines: editEntity.maxLines,
-                onChanged: (value) {
-                  widget.onValueChanged(editEntity.key, value);
-                },
-                onFocusChanged: () {
-                  widget.onFocusChanged?.call(editEntity.key);
-                },
-              ),
-            ),
-          ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: editEntity.hint,
+          border: const UnderlineInputBorder(),
+          enabledBorder: const UnderlineInputBorder(),
+          focusedBorder: const UnderlineInputBorder(),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        ),
+        child: SizedBox(
+          height: editEntity.maxLines * 24.0, // 估算高度
+          child: _CodeViewWithSyntaxHighlight(
+            key: ValueKey(editEntity.key), // 使用 key 确保重建
+            controller: _controllers[editEntity.key]!,
+            hintText: editEntity.hint,
+            maxLines: editEntity.maxLines,
+            onChanged: (value) {
+              widget.onValueChanged(editEntity.key, value);
+            },
+            onFocusChanged: () {
+              widget.onFocusChanged?.call(editEntity.key);
+            },
+          ),
         ),
       ),
     );

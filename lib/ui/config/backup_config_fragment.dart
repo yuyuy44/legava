@@ -389,7 +389,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
-          title: const Text('恢复忽略设置'),
+          title: const Text('恢复忽略列表'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -438,10 +438,10 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 // ==================== WebDav 设置区域（对应原项目 XML Line 5-63）====================
                 // WebDav URL（对应原项目 XML Line 12-16 EditTextPreference）
                 ListTile(
-                  title: const Text('WebDav URL'),
-                  subtitle: Text(_webDavUrl.isEmpty ? '未设置' : _webDavUrl),
+                  title: const Text('WebDav 服务器地址'),
+                  subtitle: Text(_webDavUrl.isEmpty ? '输入你的服务器地址' : _webDavUrl),
                   onTap: () => _editWebDavField(
-                    title: 'WebDav URL',
+                    title: 'WebDav 服务器地址',
                     currentValue: _webDavUrl,
                     hint: 'https://dav.jianguoyun.com/dav/',
                     onSave: (value) {
@@ -454,7 +454,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 // WebDav 账号（对应原项目 XML Line 18-22 EditTextPreference）
                 ListTile(
                   title: const Text('WebDav 账号'),
-                  subtitle: Text(_webDavAccount.isEmpty ? '未设置' : _webDavAccount),
+                  subtitle: Text(_webDavAccount.isEmpty ? '输入你的 WebDav 账号' : _webDavAccount),
                   onTap: () => _editWebDavField(
                     title: 'WebDav 账号',
                     currentValue: _webDavAccount,
@@ -469,7 +469,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 // WebDav 密码（对应原项目 XML Line 24-28 EditTextPreference）
                 ListTile(
                   title: const Text('WebDav 密码'),
-                  subtitle: Text(_webDavPassword.isEmpty ? '未设置' : '••••••'),
+                  subtitle: Text(_webDavPassword.isEmpty ? '输入你的 WebDav 授权密码' : '••••••'),
                   onTap: () => _editWebDavField(
                     title: 'WebDav 密码',
                     currentValue: _webDavPassword,
@@ -484,10 +484,10 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
                 // WebDav 子目录（对应原项目 XML Line 30-35 EditTextPreference）
                 ListTile(
-                  title: const Text('WebDav 子目录'),
+                  title: const Text('子文件夹'),
                   subtitle: Text(_webDavDir.isEmpty ? 'legado' : _webDavDir),
                   onTap: () => _editWebDavField(
-                    title: 'WebDav 子目录',
+                    title: '子文件夹',
                     currentValue: _webDavDir,
                     hint: 'legado',
                     onSave: (value) {
@@ -500,7 +500,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 // 设备名称（对应原项目 XML Line 37-42 EditTextPreference）
                 ListTile(
                   title: const Text('设备名称'),
-                  subtitle: Text(_webDavDeviceName.isEmpty ? '未设置' : _webDavDeviceName),
+                  subtitle: Text(_webDavDeviceName.isEmpty ? '' : _webDavDeviceName),
                   onTap: () => _editWebDavField(
                     title: '设备名称',
                     currentValue: _webDavDeviceName,
@@ -515,7 +515,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 // 同步阅读进度（对应原项目 XML Line 44-51）
                 SwitchListTile(
                   title: const Text('同步阅读进度'),
-                  subtitle: const Text('自动同步书籍阅读进度到 WebDav'),
+                  subtitle: const Text('进入退出阅读界面时同步阅读进度'),
                   value: _syncBookProgress,
                   onChanged: (value) {
                     setState(() {
@@ -528,7 +528,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 // 增强同步（对应原项目 XML Line 53-61）
                 SwitchListTile(
                   title: const Text('增强同步'),
-                  subtitle: const Text('同步更多数据（需要开启同步阅读进度）'),
+                  subtitle: const Text('重新进入页面（息屏、后台返回等）或者网络变为可用时同步云端进度，同步新进度会询问'),
                   value: _syncBookProgressPlus,
                   onChanged: _syncBookProgress
                       ? (value) {
@@ -546,7 +546,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 // 备份路径
                 ListTile(
                   title: const Text('备份路径'),
-                  subtitle: Text(_backupPath.isEmpty ? '未设置' : _backupPath),
+                  subtitle: Text(_backupPath.isEmpty ? '请选择备份路径' : _backupPath),
                   trailing: const Icon(Icons.folder_open),
                   onTap: _selectBackupPath,
                 ),
@@ -554,7 +554,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 // 备份（对应原项目 web_dav_backup，同时支持本地和 WebDav）
                 ListTile(
                   title: const Text('备份'),
-                  subtitle: const Text('备份数据到本地或 WebDav'),
+                  subtitle: const Text('本地和 WebDav 一起备份'),
                   trailing: const Icon(Icons.backup),
                   onTap: _manualBackup,
                 ),
@@ -562,7 +562,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 // 恢复（对应原项目 web_dav_restore，优先 WebDav 恢复，长按本地恢复）
                 ListTile(
                   title: const Text('恢复'),
-                  subtitle: const Text('从 WebDav 恢复数据，长按从本地恢复'),
+                  subtitle: const Text('优先从 WebDav 恢复，长按从本地恢复'),
                   trailing: const Icon(Icons.restore),
                   onTap: _webDavRestore,
                   onLongPress: _restoreFromLocal,
@@ -570,16 +570,16 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
 
                 // 恢复忽略设置
                 ListTile(
-                  title: const Text('恢复忽略设置'),
-                  subtitle: const Text('选择恢复时忽略的数据项'),
+                  title: const Text('恢复忽略列表'),
+                  subtitle: const Text('恢复时忽略一些内容不恢复，方便不同手机配置不同'),
                   trailing: const Icon(Icons.settings),
                   onTap: _showBackupIgnoreDialog,
                 ),
 
                 // 导入旧版本备份
                 ListTile(
-                  title: const Text('导入旧版本备份'),
-                  subtitle: const Text('从旧版本阅读备份导入'),
+                  title: const Text('导入旧版数据'),
+                  subtitle: const Text('选择旧版备份文件夹'),
                   trailing: const Icon(Icons.import_export),
                   onTap: _importOldBackup,
                 ),
@@ -589,7 +589,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 // 仅保留最新备份（对应原项目 XML Line 101-106）
                 SwitchListTile(
                   title: const Text('仅保留最新备份'),
-                  subtitle: const Text('自动删除旧备份，只保留最新的备份文件'),
+                  subtitle: const Text('本地备份仅保留最新备份文件'),
                   value: _onlyLatestBackup,
                   onChanged: (value) {
                     setState(() {
@@ -602,7 +602,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 // 自动检查新备份（对应原项目 XML Line 108-115）
                 SwitchListTile(
                   title: const Text('自动检查新备份'),
-                  subtitle: const Text('启动时自动检查 WebDav 上的新备份'),
+                  subtitle: const Text('打开软件时检查是否有新备份，有新备份时提示是否更新'),
                   value: _autoCheckNewBackup,
                   onChanged: (value) {
                     setState(() {

@@ -30,7 +30,7 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
           // 自定义启动页（对应原项目 XML Line 5-12）
           SwitchListTile(
             title: const Text('自定义启动页'),
-            subtitle: const Text('启用自定义启动页样式'),
+            subtitle: const Text('是否使用自定义欢迎页'),
             value: AppConfig.instance.customWelcome,
             onChanged: (value) {
               setState(() {
@@ -61,36 +61,44 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
           ),
 
           // 显示文字（对应原项目 XML Line 29-36）
+          // enabled 状态依赖"背景图片"是否已设置（对应原项目 WelcomeConfigFragment Line 51-53）
           SwitchListTile(
             title: const Text('显示文字'),
-            subtitle: const Text('在启动页显示应用名称'),
+            subtitle: const Text('阅读|享受美好时光'),
             value: AppConfig.instance.welcomeShowText,
-            onChanged: (value) {
-              setState(() {
-                AppConfig.instance.welcomeShowText = value;
-              });
-            },
+            onChanged: !(AppConfig.instance.welcomeImage == null ||
+                    AppConfig.instance.welcomeImage!.isEmpty)
+                ? (value) {
+                    setState(() {
+                      AppConfig.instance.welcomeShowText = value;
+                    });
+                  }
+                : null,
           ),
 
           // 显示图标（对应原项目 XML Line 38-45）
+          // enabled 状态依赖"背景图片"是否已设置（对应原项目 WelcomeConfigFragment Line 54-56）
           SwitchListTile(
             title: const Text('显示图标'),
-            subtitle: const Text('在启动页显示应用图标'),
+            subtitle: const Text('显示默认书籍图标'),
             value: AppConfig.instance.welcomeShowIcon,
-            onChanged: (value) {
-              setState(() {
-                AppConfig.instance.welcomeShowIcon = value;
-              });
-            },
+            onChanged: !(AppConfig.instance.welcomeImage == null ||
+                    AppConfig.instance.welcomeImage!.isEmpty)
+                ? (value) {
+                    setState(() {
+                      AppConfig.instance.welcomeShowIcon = value;
+                    });
+                  }
+                : null,
           ),
 
           const Divider(),
 
-          // ==================== 夜间模式（对应原项目 XML Line 49-82）====================
+          // ==================== 夜间（对应原项目 XML Line 49-82，标题为"夜间"）====================
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Text(
-              '夜间模式',
+              '夜间',
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -106,27 +114,35 @@ class _WelcomeConfigFragmentState extends ConsumerState<WelcomeConfigFragment> {
           ),
 
           // 显示文字（对应原项目 XML Line 64-71）
+          // enabled 状态依赖"背景图片"是否已设置（对应原项目 WelcomeConfigFragment Line 57-59）
           SwitchListTile(
             title: const Text('显示文字'),
-            subtitle: const Text('在启动页显示应用名称'),
+            subtitle: const Text('阅读|享受美好时光'),
             value: AppConfig.instance.welcomeShowTextDark,
-            onChanged: (value) {
-              setState(() {
-                AppConfig.instance.welcomeShowTextDark = value;
-              });
-            },
+            onChanged: !(AppConfig.instance.welcomeImageDark == null ||
+                    AppConfig.instance.welcomeImageDark!.isEmpty)
+                ? (value) {
+                    setState(() {
+                      AppConfig.instance.welcomeShowTextDark = value;
+                    });
+                  }
+                : null,
           ),
 
           // 显示图标（对应原项目 XML Line 73-80）
+          // enabled 状态依赖"背景图片"是否已设置（对应原项目 WelcomeConfigFragment Line 60-62）
           SwitchListTile(
             title: const Text('显示图标'),
-            subtitle: const Text('在启动页显示应用图标'),
+            subtitle: const Text('显示默认书籍图标'),
             value: AppConfig.instance.welcomeShowIconDark,
-            onChanged: (value) {
-              setState(() {
-                AppConfig.instance.welcomeShowIconDark = value;
-              });
-            },
+            onChanged: !(AppConfig.instance.welcomeImageDark == null ||
+                    AppConfig.instance.welcomeImageDark!.isEmpty)
+                ? (value) {
+                    setState(() {
+                      AppConfig.instance.welcomeShowIconDark = value;
+                    });
+                  }
+                : null,
           ),
         ],
     );

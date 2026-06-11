@@ -210,19 +210,15 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
           if (_isSelectionMode) _buildSelectActionBar(),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          // 跳转到编辑页面添加新源（对应原项目 Line 120）
-          _navigateToEdit(null);
-        },
-        child: const Icon(Icons.add),
-      ),
+      // 原项目无 FAB，添加功能通过菜单项 menu_add 触发
     ),
     );
   }
 
   /// 构建可拖拽排序的列表（对应原项目 ItemTouchHelper 拖拽排序）
   /// 仅在非选择模式下使用 ReorderableListView
+  /// 列表项布局对应原项目 item_rss_source.xml：
+  /// cb_source(名称+分组) + swt_enabled(开关) + iv_edit(编辑) + iv_menu_more(更多菜单)
   Widget _buildReorderableListView() {
     return ReorderableListView.builder(
       buildDefaultDragHandles: false,
@@ -248,17 +244,54 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
           },
           child: ListTile(
             key: ValueKey(source.sourceUrl),
-            title: Text(source.sourceName),
-            subtitle: Text(source.sourceUrl),
+            title: Text(source.getDisplayNameGroup()),
             leading: ReorderableDragStartListener(
               index: index,
               child: const Icon(Icons.drag_handle),
             ),
-            trailing: Switch(
-              value: source.enabled,
-              onChanged: (value) {
-                _toggleEnabled(source, value);
-              },
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // swt_enabled（对应原项目 ThemeSwitch）
+                Switch(
+                  value: source.enabled,
+                  onChanged: (value) {
+                    _toggleEnabled(source, value);
+                  },
+                ),
+                // iv_edit（对应原项目编辑图标按钮）
+                IconButton(
+                  icon: const Icon(Icons.edit, size: 20),
+                  tooltip: '编辑',
+                  onPressed: () {
+                    _navigateToEdit(source.sourceUrl);
+                  },
+                ),
+                // iv_menu_more（对应原项目更多菜单图标按钮）
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert, size: 20),
+                  tooltip: '更多',
+                  padding: EdgeInsets.zero,
+                  onSelected: (value) {
+                    _onItemMenuSelected(value, source);
+                  },
+                  itemBuilder: (context) => [
+                    // 对应原项目 rss_source_item.xml 菜单
+                    const PopupMenuItem(
+                      value: 'top',
+                      child: Text('置顶'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'bottom',
+                      child: Text('置底'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'del',
+                      child: Text('删除'),
+                    ),
+                  ],
+                ),
+              ],
             ),
             onTap: () {
               _navigateToEdit(source.sourceUrl);
@@ -274,6 +307,8 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   }
 
   /// 构建选择模式的列表（对应原项目选择模式下的列表）
+  /// 列表项布局对应原项目 item_rss_source.xml：
+  /// cb_source(CheckBox+名称+分组) + swt_enabled(开关) + iv_edit(编辑) + iv_menu_more(更多菜单)
   Widget _buildSelectionListView() {
     return ListView.builder(
       itemCount: _sources.length,
@@ -299,19 +334,56 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
           child: ListTile(
             key: ValueKey(source.sourceUrl),
             selected: isSelected,
-            title: Text(source.sourceName),
-            subtitle: Text(source.sourceUrl),
+            title: Text(source.getDisplayNameGroup()),
             leading: Checkbox(
               value: isSelected,
               onChanged: (value) {
                 _toggleSelection(source.sourceUrl);
               },
             ),
-            trailing: Switch(
-              value: source.enabled,
-              onChanged: (value) {
-                _toggleEnabled(source, value);
-              },
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // swt_enabled（对应原项目 ThemeSwitch）
+                Switch(
+                  value: source.enabled,
+                  onChanged: (value) {
+                    _toggleEnabled(source, value);
+                  },
+                ),
+                // iv_edit（对应原项目编辑图标按钮）
+                IconButton(
+                  icon: const Icon(Icons.edit, size: 20),
+                  tooltip: '编辑',
+                  onPressed: () {
+                    _navigateToEdit(source.sourceUrl);
+                  },
+                ),
+                // iv_menu_more（对应原项目更多菜单图标按钮）
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert, size: 20),
+                  tooltip: '更多',
+                  padding: EdgeInsets.zero,
+                  onSelected: (value) {
+                    _onItemMenuSelected(value, source);
+                  },
+                  itemBuilder: (context) => [
+                    // 对应原项目 rss_source_item.xml 菜单
+                    const PopupMenuItem(
+                      value: 'top',
+                      child: Text('置顶'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'bottom',
+                      child: Text('置底'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'del',
+                      child: Text('删除'),
+                    ),
+                  ],
+                ),
+              ],
             ),
             onTap: () {
               _toggleSelection(source.sourceUrl);
@@ -691,6 +763,28 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     setState(() {});
   }
 
+  /// 列表项更多菜单选择处理（对应原项目 RssSourceAdapter.showMenu）
+  /// 菜单项对应原项目 rss_source_item.xml：置顶、置底、删除
+  Future<void> _onItemMenuSelected(String value, RssSource source) async {
+    switch (value) {
+      case 'top':
+        // 对应原项目 menu_top -> callBack.toTop(source)
+        await ref.read(rssSourceViewModelProvider.notifier).topSource([source]);
+        _listenSourcesStream();
+      case 'bottom':
+        // 对应原项目 menu_bottom -> callBack.toBottom(source)
+        await ref
+            .read(rssSourceViewModelProvider.notifier)
+            .bottomSource([source]);
+        _listenSourcesStream();
+      case 'del':
+        // 对应原项目 menu_del -> callBack.del(source)
+        final confirmed = await _confirmDelete(source);
+        if (!confirmed || !mounted) return;
+        await _deleteSource(source);
+    }
+  }
+
   /// 切换选择模式
   void _toggleSelectionMode() {
     setState(() {
@@ -842,6 +936,18 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   @override
   void onToggleEnabled(RssSource source) {
     _toggleEnabled(source, !source.enabled);
+  }
+
+  @override
+  void onToTop(RssSource source) {
+    ref.read(rssSourceViewModelProvider.notifier).topSource([source]);
+    _listenSourcesStream();
+  }
+
+  @override
+  void onToBottom(RssSource source) {
+    ref.read(rssSourceViewModelProvider.notifier).bottomSource([source]);
+    _listenSourcesStream();
   }
 
   // ==================== 辅助方法 ====================

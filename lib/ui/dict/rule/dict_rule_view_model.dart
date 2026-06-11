@@ -119,6 +119,32 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
     }
   }
 
+  /// 拖拽排序（对应原项目 DictRuleAdapter.swap + onClearView）
+  Future<void> reorder(int oldIndex, int newIndex) async {
+    try {
+      final allRules = await appDb.dictRuleDao.all;
+
+      if (oldIndex < 0 ||
+          oldIndex >= allRules.length ||
+          newIndex < 0 ||
+          newIndex >= allRules.length) {
+        return;
+      }
+
+      // 移动元素
+      final item = allRules.removeAt(oldIndex);
+      allRules.insert(newIndex, item);
+
+      // 更新所有规则的 sortNumber
+      for (var i = 0; i < allRules.length; i++) {
+        allRules[i] = allRules[i].copyWith(sortNumber: i + 1);
+        await appDb.dictRuleDao.updateDictRule(dictRule: allRules[i]);
+      }
+    } catch (e) {
+      Debug.log(msg: '拖拽排序失败: $e', print: false);
+    }
+  }
+
   /// 导入默认词典规则（对应原项目 Line 58-62）
   Future<void> importDefault() async {
     try {

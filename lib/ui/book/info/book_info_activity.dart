@@ -6,7 +6,6 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/constants/book_type.dart';
-import 'package:legado_flutter/helpers/book/book_extensions.dart';
 import 'package:legado_flutter/helpers/config/local_config.dart';
 import 'package:legado_flutter/ui/book/read/open_read_book.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
@@ -446,17 +445,19 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     final accentColor = Theme.of(context).colorScheme.primary;
     final onAccentColor = Theme.of(context).colorScheme.onPrimary;
 
+    // 获取类型标签列表（对应原项目 BaseBook.getKindList()，字数+类型合并为标签）
+    final kindList = book.getKindList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          '书籍信息',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
+        // 信息行列表（对应原项目 ll_info，顺序：作者→书源→最新章节→分组→目录）
         Card(
           child: Column(
             children: [
+              // 作者行（对应原项目 tv_author，图标 ic_author，格式"作者：xxx"）
+              _buildInfoRow('作者', book.author),
+              const Divider(height: 1),
               // 书源名称 + 换源按钮（对应原项目 tvOrigin + tvChangeSource）
               InkWell(
                 onTap: () => _editSource(book, bookSource),
@@ -470,8 +471,8 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 ),
               ),
               const Divider(height: 1),
-              // 最新章节（对应原项目 tvLasted）
-              _buildInfoRow('最新章节', book.latestChapterTitle ?? '未知'),
+              // 最新章节（对应原项目 tvLasted，格式"最新：xxx"）
+              _buildInfoRow('最新', book.latestChapterTitle ?? '未知'),
               const Divider(height: 1),
               // 分组 + 换组按钮（对应原项目 tvGroup + tvChangeGroup）
               _buildInfoRowWithAction(
@@ -487,20 +488,28 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
               _buildInfoRowWithAction(
                 label: '目录',
                 value: '共 ${book.totalChapterNum} 章',
-                actionText: '查看目录',
+                actionText: '查看',
                 accentColor: accentColor,
                 onAccentColor: onAccentColor,
                 onActionTap: () => _viewToc(),
               ),
-              const Divider(height: 1),
-              _buildInfoRow('类型', book.kind ?? '未知'),
-              const Divider(height: 1),
-              _buildInfoRow('字数', book.wordCount ?? '未知'),
-              const Divider(height: 1),
-              _buildInfoRow('更新时间', _formatTime(book.lastCheckTime)),
             ],
           ),
         ),
+        // 类型标签栏（对应原项目 lb_kind LabelsBar，字数+类型合并为标签展示）
+        if (kindList.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: kindList.map((kind) => Chip(
+              label: Text(kind, style: const TextStyle(fontSize: 12)),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+            )).toList(),
+          ),
+        ],
       ],
     );
   }
@@ -975,25 +984,6 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         builder: (context) => BookInfoEditActivity(bookUrl: book.bookUrl),
       ),
     );
-  }
-
-  String _formatTime(int timestamp) {
-    if (timestamp == 0) return '未知';
-    final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
-    final now = DateTime.now();
-    final diff = now.difference(date);
-
-    if (diff.inDays > 365) {
-      return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-    } else if (diff.inDays > 0) {
-      return '${diff.inDays}天前';
-    } else if (diff.inHours > 0) {
-      return '${diff.inHours}小时前';
-    } else if (diff.inMinutes > 0) {
-      return '${diff.inMinutes}分钟前';
-    } else {
-      return '刚刚';
-    }
   }
 }
 

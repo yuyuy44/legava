@@ -496,20 +496,6 @@ class _ReadMenuState extends State<ReadMenu>
     });
   }
 
-  /// 获取进度条显示文本
-  /// 对应原项目 PageView.setProgress 中的 tvTotalProgress1: "${chapterIndex.plus(1)}/${chapterSize}"
-  String get _progressText {
-    if (_isPageMode) {
-      final page = widget.currentPageIndex + 1;
-      final total = widget.pageSize;
-      return '$page/$total';
-    } else {
-      final chapter = widget.currentChapterIndex + 1;
-      final total = widget.simulatedChapterSize;
-      return '$chapter/$total';
-    }
-  }
-
   /// 获取 SeekBar 的当前值（对应原项目 upSeekBar 中的 progress）
   int get _seekBarProgress {
     if (_isPageMode) {
@@ -703,6 +689,36 @@ class _ReadMenuState extends State<ReadMenu>
                     onPressed: widget.onRefreshCurrent,
                     onLongPress: () => _showRefreshSubMenu(context),
                     tooltip: '刷新',
+                  ),
+                // 下载按钮 - 对应原项目 menu_download (showAsAction="always", menu_group_on_line)
+                if (!widget.isLocalBook)
+                  IconButton(
+                    icon: Icon(
+                      Icons.download,
+                      color: isEInkMode ? Colors.black : _textColor,
+                    ),
+                    onPressed: widget.onDownload,
+                    tooltip: '下载',
+                  ),
+                // 目录正则按钮 - 对应原项目 menu_toc_regex (showAsAction="always", menu_group_text)
+                if (widget.isLocalTxt)
+                  IconButton(
+                    icon: Icon(
+                      Icons.swap_horiz,
+                      color: isEInkMode ? Colors.black : _textColor,
+                    ),
+                    onPressed: widget.onTocRegex,
+                    tooltip: '目录正则',
+                  ),
+                // 编码设置按钮 - 对应原项目 menu_set_charset (showAsAction="always", menu_group_local)
+                if (widget.isLocalBook)
+                  IconButton(
+                    icon: Icon(
+                      Icons.translate,
+                      color: isEInkMode ? Colors.black : _textColor,
+                    ),
+                    onPressed: widget.onSetCharset,
+                    tooltip: '编码设置',
                   ),
                 // 更多选项菜单 - 对应原项目 onCompatOptionsMenu/book_read.xml
                 PopupMenuButton<String>(
@@ -907,10 +923,12 @@ class _ReadMenuState extends State<ReadMenu>
             fabColor: fabColor,
             iconColor: fabIconColor,
           ),
+          // 夜间模式按钮（对应原项目 fabNightMode）
+          // 原项目：夜间模式用 ic_brightness（月亮图标），日间模式用 ic_daytime（太阳图标）
           _buildMiniFab(
             icon: AppConfig.instance.isNightTheme
-                ? Icons.light_mode
-                : Icons.dark_mode,
+                ? Icons.dark_mode  // 夜间模式时显示月亮图标
+                : Icons.light_mode, // 日间模式时显示太阳图标
             onPressed: widget.onNightMode,
             fabColor: fabColor,
             iconColor: fabIconColor,
@@ -993,67 +1011,50 @@ class _ReadMenuState extends State<ReadMenu>
             ),
           ),
 
-          // 进度滑块 + 进度文本（高度25dp，center_vertical）
+          // 进度滑块（高度25dp，center_vertical）
           // 对应原项目 upSeekBar: page模式 max=pageSize-1 progress=durPageIndex
           //                        chapter模式 max=simulatedChapterSize-1 progress=durChapterIndex
+          // 注意：原项目进度文本在 PageView 内部显示，不在进度条旁边
           Expanded(
             child: SizedBox(
               height: 25,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: SliderTheme(
-                      data: SliderThemeData(
-                        activeTrackColor: accentColor,
-                        thumbColor: accentColor,
-                        inactiveTrackColor:
-                            textColor.withValues(alpha: 0.3),
-                        overlayColor:
-                            accentColor.withValues(alpha: 0.12),
-                      ),
-                      child: Slider(
-                        // 对应原项目 SeekBar 的 max 和 progress
-                        value: _draggingProgress ??
-                            (_seekBarMax > 0
-                                ? _seekBarProgress
-                                    .clamp(0, _seekBarMax)
-                                    .toDouble()
-                                : 0.0),
-                        min: 0,
-                        max: _seekBarMax > 0
-                            ? _seekBarMax.toDouble()
-                            : 1.0,
-                        divisions: _seekBarMax > 0 ? _seekBarMax : null,
-                        // 对应原项目：拖动过程中不实时跳转（onProgressChanged未覆写）
-                        onChanged: (value) {
-                          // 更新视觉位置，使滑块跟随手指
-                          setState(() {
-                            _draggingProgress = value;
-                          });
-                        },
-                        // 对应原项目 onStopTrackingTouch：松手后才执行跳转
-                        onChangeEnd: (value) {
-                          setState(() {
-                            _draggingProgress = null;
-                          });
-                          _onSeekBarChangeEnd(value);
-                        },
-                      ),
-                    ),
-                  ),
-                  // 进度信息文本
-                  SizedBox(
-                    width: 50,
-                    child: Text(
-                      _progressText,
-                      style: TextStyle(
-                        color: textColor.withValues(alpha: 0.7),
-                        fontSize: 11,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ],
+              child: SliderTheme(
+                data: SliderThemeData(
+                  activeTrackColor: accentColor,
+                  thumbColor: accentColor,
+                  inactiveTrackColor:
+                      textColor.withValues(alpha: 0.3),
+                  overlayColor:
+                      accentColor.withValues(alpha: 0.12),
+                ),
+                child: Slider(
+                  // 对应原项目 SeekBar 的 max 和 progress
+                  value: _draggingProgress ??
+                      (_seekBarMax > 0
+                          ? _seekBarProgress
+                              .clamp(0, _seekBarMax)
+                              .toDouble()
+                          : 0.0),
+                  min: 0,
+                  max: _seekBarMax > 0
+                      ? _seekBarMax.toDouble()
+                      : 1.0,
+                  divisions: _seekBarMax > 0 ? _seekBarMax : null,
+                  // 对应原项目：拖动过程中不实时跳转（onProgressChanged未覆写）
+                  onChanged: (value) {
+                    // 更新视觉位置，使滑块跟随手指
+                    setState(() {
+                      _draggingProgress = value;
+                    });
+                  },
+                  // 对应原项目 onStopTrackingTouch：松手后才执行跳转
+                  onChangeEnd: (value) {
+                    setState(() {
+                      _draggingProgress = null;
+                    });
+                    _onSeekBarChangeEnd(value);
+                  },
+                ),
               ),
             ),
           ),
@@ -1219,29 +1220,11 @@ class _ReadMenuState extends State<ReadMenu>
     final items = <PopupMenuEntry<String>>[];
 
     // 在线书籍菜单组 - 对应原项目 menu_group_on_line
-    // 换源和刷新已移至顶部工具栏直接图标按钮（showAsAction="always"），此处不再重复
-    if (!widget.isLocalBook) {
-      items.addAll([
-        const PopupMenuItem(value: 'download', child: Text('下载')),
-        const PopupMenuDivider(),
-      ]);
-    }
-
-    // 本地TXT菜单组 - 对应原项目 menu_group_text（仅本地TXT可见）
-    if (widget.isLocalTxt) {
-      items.addAll([
-        const PopupMenuItem(value: 'toc_regex', child: Text('目录正则')),
-        const PopupMenuDivider(),
-      ]);
-    }
-
+    // 换源、刷新、下载已移至顶部工具栏直接图标按钮（showAsAction="always"），此处不再重复
+    // 本地TXT菜单组 - 对应原项目 menu_group_text
+    // 目录正则已移至顶部工具栏直接图标按钮（showAsAction="always"），此处不再重复
     // 本地书籍菜单组 - 对应原项目 menu_group_local
-    if (widget.isLocalBook) {
-      items.addAll([
-        const PopupMenuItem(value: 'set_charset', child: Text('编码设置')),
-        const PopupMenuDivider(),
-      ]);
-    }
+    // 编码设置已移至顶部工具栏直接图标按钮（showAsAction="always"），此处不再重复
 
     // 通用菜单项 - 对应原项目 book_read.xml 中的非分组菜单项
     items.addAll([

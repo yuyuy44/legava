@@ -130,8 +130,7 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(
-                labelText: '替换规则名称',
-                border: OutlineInputBorder(),
+                labelText: '替换规则摘要',
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) {
@@ -145,7 +144,6 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
               controller: _groupController,
               decoration: const InputDecoration(
                 labelText: '分组',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -153,7 +151,6 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
               controller: _patternController,
               decoration: const InputDecoration(
                 labelText: '替换规则',
-                border: OutlineInputBorder(),
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) {
@@ -189,7 +186,6 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
               controller: _replacementController,
               decoration: const InputDecoration(
                 labelText: '替换为',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -222,7 +218,6 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
               controller: _scopeController,
               decoration: const InputDecoration(
                 labelText: '替换范围，选填书名或者书源 URL',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -230,7 +225,6 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
               controller: _excludeScopeController,
               decoration: const InputDecoration(
                 labelText: '排除范围，选填书名或者书源 URL',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -238,7 +232,6 @@ class _ReplaceEditActivityState extends ConsumerState<ReplaceEditActivity>
               controller: _timeoutController,
               decoration: const InputDecoration(
                 labelText: '超时毫秒数',
-                border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.number,
             ),

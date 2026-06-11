@@ -6,9 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
+import 'dart:io';
 import 'package:legado_flutter/data/entities/dict_rule.dart';
 import 'package:legado_flutter/ui/association/import_dict_rule_dialog.dart';
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
+import 'package:legado_flutter/ui/widget/select_action_bar.dart';
+import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart';
+import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import 'dict_rule_adapter.dart';
 import 'dict_rule_view_model.dart';
@@ -25,7 +29,8 @@ class DictRuleActivity extends ConsumerStatefulWidget {
 class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
     implements DictRuleAdapterCallback {
   final Set<DictRule> _selectedRules = {};
-  final bool _isSelectionMode = true; // 默认进入选择模式
+  // 对应原项目 dragSelectTouchHelper.activeSlideSelect()，默认进入选择模式
+  bool _isSelectionMode = true;
 
   @override
   void initState() {
@@ -53,23 +58,37 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       appBar: AppBar(
         title: const Text('词典规则管理'),
         actions: [
-          // 添加按钮
+          // 添加按钮（对应原项目 menu_add, showAsAction="always"）
           IconButton(
             icon: const Icon(Icons.add),
             tooltip: '添加',
             onPressed: () => _showEditDialog(),
           ),
-          // 导入本地文件
+          // 更多菜单（对应原项目 dict_rule.xml）
           PopupMenuButton<String>(
             onSelected: _handleMenuAction,
             itemBuilder: (context) => [
-              const PopupMenuItem(value: 'import_local', child: Text('导入本地文件')),
-              const PopupMenuItem(value: 'import_online', child: Text('在线导入')),
-              const PopupMenuItem(value: 'import_qr', child: Text('二维码导入')),
+              // 对应原项目 menu_import_local
+              const PopupMenuItem(
+                value: 'import_local',
+                child: Text('导入本地文件'),
+              ),
+              // 对应原项目 menu_import_onLine
+              const PopupMenuItem(
+                value: 'import_online',
+                child: Text('在线导入'),
+              ),
+              // 对应原项目 menu_import_qr
+              const PopupMenuItem(
+                value: 'import_qr',
+                child: Text('二维码导入'),
+              ),
+              // 对应原项目 menu_import_default
               const PopupMenuItem(
                 value: 'import_default',
                 child: Text('导入默认规则'),
               ),
+              // 对应原项目 menu_help
               const PopupMenuItem(value: 'help', child: Text('帮助')),
             ],
           ),
@@ -77,6 +96,62 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       ),
       body: Column(
         children: [
+          // 选择操作栏（对应原项目 SelectActionBar + dict_rule_sel.xml）
+          if (_isSelectionMode)
+            SelectActionBar(
+              selectCount: _selectedRules.length,
+              allCount: state.rules.length,
+              mainActionText: '删除',
+              callback: SelectActionBarCallback(
+                onSelectAll: (selectAll) {
+                  if (selectAll) {
+                    _selectAll();
+                  } else {
+                    _revertSelection();
+                  }
+                },
+                onRevertSelection: _revertSelection,
+                onClickSelectBarMainAction: _deleteSelection,
+              ),
+              // 对应原项目 dict_rule_sel.xml 菜单项
+              actions: [
+                // 对应原项目 menu_enable_selection
+                const PopupMenuItem(
+                  value: 'enable_selection',
+                  child: Row(
+                    children: [
+                      Icon(Icons.check_circle),
+                      SizedBox(width: 8),
+                      Text('启用选中'),
+                    ],
+                  ),
+                ),
+                // 对应原项目 menu_disable_selection
+                const PopupMenuItem(
+                  value: 'disable_selection',
+                  child: Row(
+                    children: [
+                      Icon(Icons.block),
+                      SizedBox(width: 8),
+                      Text('禁用选中'),
+                    ],
+                  ),
+                ),
+                // 对应原项目 menu_export_selection
+                const PopupMenuItem(
+                  value: 'export_selection',
+                  child: Row(
+                    children: [
+                      Icon(Icons.file_upload),
+                      SizedBox(width: 8),
+                      Text('导出选中'),
+                    ],
+                  ),
+                ),
+              ],
+              onActionSelected: _onSelectionMenuSelected,
+            ),
+
           // 规则列表
           Expanded(
             child: DictRuleAdapter(
@@ -85,49 +160,67 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
               selectedRules: _selectedRules,
             ),
           ),
-
-          // 底部操作栏（选择模式）
-          if (_isSelectionMode && _selectedRules.isNotEmpty)
-            Container(
-              color: Theme.of(context).primaryColor,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  Text(
-                    '已选 ${_selectedRules.length}/${state.rules.length}',
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                  const Spacer(),
-                  // 启用选中
-                  IconButton(
-                    icon: const Icon(Icons.check_circle, color: Colors.white),
-                    tooltip: '启用选中',
-                    onPressed: _enableSelection,
-                  ),
-                  // 禁用选中
-                  IconButton(
-                    icon: const Icon(Icons.cancel, color: Colors.white),
-                    tooltip: '禁用选中',
-                    onPressed: _disableSelection,
-                  ),
-                  // 导出选中
-                  IconButton(
-                    icon: const Icon(Icons.upload, color: Colors.white),
-                    tooltip: '导出选中',
-                    onPressed: _exportSelection,
-                  ),
-                  // 删除选中
-                  IconButton(
-                    icon: const Icon(Icons.delete, color: Colors.white),
-                    tooltip: '删除选中',
-                    onPressed: _deleteSelection,
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
     );
+  }
+
+  /// 全选（对应原项目 DictRuleAdapter.selectAll）
+  void _selectAll() {
+    setState(() {
+      _selectedRules.clear();
+      _selectedRules.addAll(ref.read(dictRuleViewModelProvider).rules);
+      _isSelectionMode = true;
+    });
+  }
+
+  /// 反选（对应原项目 DictRuleAdapter.revertSelection）
+  void _revertSelection() {
+    setState(() {
+      final allRules = ref.read(dictRuleViewModelProvider).rules;
+      for (final rule in allRules) {
+        if (_selectedRules.contains(rule)) {
+          _selectedRules.remove(rule);
+        } else {
+          _selectedRules.add(rule);
+        }
+      }
+      _isSelectionMode = _selectedRules.isNotEmpty;
+    });
+  }
+
+  /// 选择操作菜单选择处理（对应原项目 DictRuleActivity.onMenuItemClick）
+  Future<void> _onSelectionMenuSelected(String value) async {
+    if (_selectedRules.isEmpty) return;
+
+    switch (value) {
+      // 对应原项目 menu_enable_selection
+      case 'enable_selection':
+        await ref
+            .read(dictRuleViewModelProvider.notifier)
+            .enableSelection(_selectedRules.toList());
+        setState(() {
+          _selectedRules.clear();
+          _isSelectionMode = false;
+        });
+        break;
+
+      // 对应原项目 menu_disable_selection
+      case 'disable_selection':
+        await ref
+            .read(dictRuleViewModelProvider.notifier)
+            .disableSelection(_selectedRules.toList());
+        setState(() {
+          _selectedRules.clear();
+          _isSelectionMode = false;
+        });
+        break;
+
+      // 对应原项目 menu_export_selection
+      case 'export_selection':
+        await _exportSelection();
+        break;
+    }
   }
 
   /// 处理菜单操作
@@ -163,7 +256,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
   Future<void> _importLocalFile() async {
     try {
       // 文件选择器（对应原项目 HandleFileContract.FILE）
-      final typeGroup = XTypeGroup(
+      const typeGroup = XTypeGroup(
         label: 'Dict Rule Files',
         extensions: ['txt', 'json'],
       );
@@ -186,43 +279,25 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
   }
 
   /// 在线导入（对应原项目 Line 134, 210-240）
-  void _importOnline() {
-    // 显示在线导入对话框
-    final controller = TextEditingController();
-
-    showDialog(
+  Future<void> _importOnline() async {
+    final url = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('在线导入'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            hintText: 'url',
-            labelText: '请输入词典规则 URL',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () {
-              final url = controller.text.trim();
-              if (url.isNotEmpty) {
-                Navigator.pop(context);
-                // 显示导入对话框（对应原项目 Line 233-235）
-                showDialog(
-                  context: context,
-                  builder: (context) => ImportDictRuleDialog(source: url),
-                );
-              }
-            },
-            child: const Text('确定'),
-          ),
-        ],
+      builder: (dialogContext) => const ImportUrlDialog(
+        title: '在线导入',
+        hintText: '输入 URL',
+        cacheKey: 'dictRuleUrls',
       ),
     );
+
+    if (!mounted) return;
+
+    if (url != null && url.isNotEmpty) {
+      // 显示导入对话框（对应原项目 Line 233-235）
+      showDialog(
+        context: context,
+        builder: (context) => ImportDictRuleDialog(source: url),
+      );
+    }
   }
 
   /// 二维码导入（对应原项目 Line 135, 53-56）
@@ -251,105 +326,45 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
     ref.read(dictRuleViewModelProvider.notifier).importDefault();
   }
 
-  /// 显示帮助（对应原项目 Line 137）
-  void _showHelp() {
-    // 显示帮助文档（对应原项目 showHelp("dictRuleHelp")）
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('词典规则帮助'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                '词典规则用于配置词典查询功能。',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              const Text('规则格式：'),
-              const Text('- name: 规则名称'),
-              const Text('- urlTemplate: URL 模板'),
-              const Text('- ruleContent: 内容提取规则'),
-              const SizedBox(height: 8),
-              const Text('示例：'),
-              const Text('{'),
-              const Text('  "name": "有道词典",'),
-              const Text(
-                '  "urlTemplate": "https://dict.youdao.com/w/{word}",',
-              ),
-              const Text('  "ruleContent": "//div[@class="trans-container"]"'),
-              const Text('}'),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('关闭'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 启用选中
-  void _enableSelection() {
-    if (_selectedRules.isEmpty) return;
-
-    ref
-        .read(dictRuleViewModelProvider.notifier)
-        .enableSelection(_selectedRules.toList());
-
-    setState(() {
-      _selectedRules.clear();
-    });
-  }
-
-  /// 禁用选中
-  void _disableSelection() {
-    if (_selectedRules.isEmpty) return;
-
-    ref
-        .read(dictRuleViewModelProvider.notifier)
-        .disableSelection(_selectedRules.toList());
-
-    setState(() {
-      _selectedRules.clear();
-    });
-  }
-
-  /// 导出选中（对应原项目 Line 152-159）
-  void _exportSelection() {
-    if (_selectedRules.isEmpty) return;
-
+  /// 显示帮助（对应原项目 Line 137, showHelp("dictRuleHelp")）
+  Future<void> _showHelp() async {
     try {
-      // 将选中的规则转换为 JSON（对应原项目 Line 156）
-      final json = jsonEncode(
-        _selectedRules.map((rule) => rule.toJson()).toList(),
+      // 从 assets 加载 Markdown 文件（对应原项目 assets.open("web/help/md/dictRuleHelp.md")）
+      final mdText = await rootBundle.loadString(
+        'assets/web/help/md/dictRuleHelp.md',
       );
-
-      // 复制到剪贴板（对应原项目 Line 74）
-      Clipboard.setData(ClipboardData(text: json));
 
       if (!mounted) return;
 
-      // 显示导出成功对话框（对应原项目 Line 64-77）
+      // 显示文本对话框（对应原项目 TextDialog）
+      showDialog(
+        context: context,
+        builder: (context) =>
+            TextDialog(title: '帮助', content: mdText, mode: TextDialogMode.md),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      // 如果帮助文件不存在，显示简单帮助对话框
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('导出成功'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('词典规则已复制到剪贴板'),
-              const SizedBox(height: 8),
-              const Text(
-                '您可以将其粘贴到文本文件中保存',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
-              ),
-            ],
+          title: const Text('词典规则帮助'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '词典规则用于配置词典查询功能。',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                const Text('规则格式：'),
+                const Text('- name: 规则名称'),
+                const Text('- urlRule: URL 规则'),
+                const Text('- showRule: 显示规则'),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -359,6 +374,41 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
           ],
         ),
       );
+    }
+  }
+
+  /// 导出选中（对应原项目 Line 152-159）
+  Future<void> _exportSelection() async {
+    if (_selectedRules.isEmpty) return;
+
+    try {
+      // 生成 JSON 数据（对应原项目 GSON.toJson(adapter.selection)）
+      final jsonList = _selectedRules.map((rule) => rule.toJson()).toList();
+      final jsonStr = JsonEncoder.withIndent('  ').convert(jsonList);
+
+      // 使用 file_selector 选择保存位置（对应原项目 exportResult.launch）
+      const fileName = 'exportDictRule.json';
+      final outputLocation = await getSaveLocation(
+        suggestedName: fileName,
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'JSON', extensions: ['json']),
+        ],
+      );
+
+      if (outputLocation == null) return;
+
+      // 写入文件
+      final file = File(outputLocation.path);
+      await file.writeAsString(jsonStr);
+
+      // 复制路径到剪贴板（对应原项目 sendToClip(uri.toString())）
+      await Clipboard.setData(ClipboardData(text: outputLocation.path));
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('导出成功，路径已复制: ${outputLocation.path}')),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -367,37 +417,37 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
     }
   }
 
-  /// 删除选中
-  void _deleteSelection() {
+  /// 删除选中（对应原项目 onClickSelectBarMainAction）
+  Future<void> _deleteSelection() async {
     if (_selectedRules.isEmpty) return;
 
-    showDialog(
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('确认删除'),
         content: Text('确定要删除选中的 ${_selectedRules.length} 个规则吗？'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.of(context).pop(false),
             child: const Text('取消'),
           ),
-          TextButton(
-            onPressed: () {
-              ref
-                  .read(dictRuleViewModelProvider.notifier)
-                  .deleteAll(_selectedRules.toList());
-
-              setState(() {
-                _selectedRules.clear();
-              });
-
-              Navigator.pop(context);
-            },
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
             child: const Text('删除'),
           ),
         ],
       ),
     );
+
+    if (confirmed == true) {
+      await ref
+          .read(dictRuleViewModelProvider.notifier)
+          .deleteAll(_selectedRules.toList());
+      setState(() {
+        _selectedRules.clear();
+        _isSelectionMode = false;
+      });
+    }
   }
 
   // ==================== DictRuleAdapterCallback 实现 ====================
@@ -419,7 +469,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
             onPressed: () => Navigator.pop(context),
             child: const Text('取消'),
           ),
-          TextButton(
+          ElevatedButton(
             onPressed: () {
               ref.read(dictRuleViewModelProvider.notifier).delete(rule);
               Navigator.pop(context);
@@ -442,10 +492,15 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
   }
 
   @override
+  void reorder(int oldIndex, int newIndex) {
+    ref.read(dictRuleViewModelProvider.notifier).reorder(oldIndex, newIndex);
+  }
+
+  @override
   void upCountView(int selectedCount, int totalCount) {
-    // 更新计数视图（已在底部操作栏中显示）
+    // 更新计数视图（对应原项目 upCountView 更新 SelectActionBar）
     setState(() {
-      // 触发重建以更新 UI
+      _isSelectionMode = selectedCount > 0 || _isSelectionMode;
     });
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
 import 'book_source_debug_view_model.dart';
@@ -116,7 +117,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('关闭'),
+            child: Text('close'.getString(context)),
           ),
         ],
       ),
@@ -128,7 +129,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('帮助'),
+        title: Text('help'.getString(context)),
         content: const SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,7 +169,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('确定'),
+            child: Text('dialog_confirm'.getString(context)),
           ),
         ],
       ),
@@ -232,7 +233,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           controller: _searchController,
           focusNode: _searchFocusNode,
           decoration: InputDecoration(
-            hintText: '输入搜索关键词',
+            hintText: 'search_book_key'.getString(context),
             border: InputBorder.none,
             hintStyle: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -263,35 +264,35 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
                 _startSearch(result);
               }
             },
-            tooltip: '扫描二维码',
+            tooltip: 'scan_qr_code'.getString(context),
           ),
           // 更多菜单（对应原项目 onCompatCreateOptionsMenu）
           PopupMenuButton<String>(
             onSelected: (value) => _onMenuItemSelected(value, state, notifier),
             itemBuilder: (context) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'menu_search_src',
-                child: Text('搜索源码'),
+                child: Text('search_src'.getString(context)),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'menu_book_src',
-                child: Text('详情源码'),
+                child: Text('boo_src'.getString(context)),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'menu_toc_src',
-                child: Text('目录源码'),
+                child: Text('toc_src'.getString(context)),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'menu_content_src',
-                child: Text('正文源码'),
+                child: Text('content_src'.getString(context)),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'menu_refresh_explore',
-                child: Text('刷新发现'),
+                child: Text('refresh_explore'.getString(context)),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'menu_help',
-                child: Text('帮助'),
+                child: Text('help'.getString(context)),
               ),
             ],
           ),
@@ -473,16 +474,16 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
       BookSourceDebugNotifier notifier) {
     switch (value) {
       case 'menu_search_src':
-        _showSourceDialog('搜索源码', state.searchSrc);
+        _showSourceDialog('search_src'.getString(context), state.searchSrc);
         break;
       case 'menu_book_src':
-        _showSourceDialog('详情源码', state.bookSrc);
+        _showSourceDialog('boo_src'.getString(context), state.bookSrc);
         break;
       case 'menu_toc_src':
-        _showSourceDialog('目录源码', state.tocSrc);
+        _showSourceDialog('toc_src'.getString(context), state.tocSrc);
         break;
       case 'menu_content_src':
-        _showSourceDialog('正文源码', state.contentSrc);
+        _showSourceDialog('content_src'.getString(context), state.contentSrc);
         break;
       case 'menu_refresh_explore':
         notifier.refreshExploreKinds();

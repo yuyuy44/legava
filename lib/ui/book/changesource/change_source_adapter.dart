@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
 
 /// 换源列表项 - 对应原 Android 项目的 item_change_source.xml
+///
+/// 原项目布局：左侧赞/踩图标竖排 → 中间文字信息 → 右侧选中对勾
 class ChangeSourceAdapter extends StatelessWidget {
   final SearchBook searchBook;
   final bool isChecked;
@@ -37,149 +39,107 @@ class ChangeSourceAdapter extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
-            // 左侧：书源名称和评分图标
+            // 左侧：赞/踩图标竖排（对应原项目 iv_good + iv_bad）
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 好评图标（对应原项目 iv_good，ic_praise）
+                GestureDetector(
+                  onTap: () => onSetScore?.call(bookScore > 0 ? 0 : 1),
+                  child: Icon(
+                    Icons.thumb_up,
+                    size: 16,
+                    color: bookScore > 0 ? Colors.red : Theme.of(context).hintColor,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                // 差评图标（对应原项目 iv_bad，ic_praise 旋转180度）
+                GestureDetector(
+                  onTap: () => onSetScore?.call(bookScore < 0 ? 0 : -1),
+                  child: Icon(
+                    Icons.thumb_down,
+                    size: 16,
+                    color: bookScore < 0 ? Colors.blue.shade300 : Theme.of(context).hintColor,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 12),
+            // 中间：文字信息（对应原项目 tv_origin + tv_author + tv_last + tv_current_chapter_word_count + tv_respond_time）
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // 第一行：源名称 + 作者（对应原项目 tv_origin + tv_author）
                   Row(
                     children: [
-                      // 书源名称
                       Expanded(
                         child: Text(
                           searchBook.originName,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.bold),
+                          style: const TextStyle(fontSize: 14),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       const SizedBox(width: 8),
-                      // 评分图标（好评/差评）
-                      if (bookScore > 0)
-                        Icon(Icons.thumb_up, color: Colors.red, size: 16)
-                      else if (bookScore < 0)
-                        Icon(
-                          Icons.thumb_down,
-                          color: Colors.blue.shade100,
-                          size: 16,
+                      SizedBox(
+                        width: 100,
+                        child: Text(
+                          searchBook.author,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Theme.of(context).hintColor,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
                         ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  // 作者
-                  Text(
-                    searchBook.author,
-                    style: Theme.of(context).textTheme.bodySmall,
-                    overflow: TextOverflow.ellipsis,
-                  ),
                   const SizedBox(height: 2),
-                  // 最新章节
+                  // 第二行：最新章节（对应原项目 tv_last）
                   Text(
                     searchBook.getDisplayLastChapterTitle(),
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Theme.of(context).hintColor,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 2),
-                  // 响应时间和字数
-                  Row(
-                    children: [
-                      Text(
-                        '响应时间: ${searchBook.respondTime}ms',
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.copyWith(fontSize: 11),
+                  // 第三行：当前章节字数（对应原项目 tv_current_chapter_word_count，仅 changeSourceLoadWordCount 开启且非空时显示）
+                  if (searchBook.chapterWordCountText != null &&
+                      searchBook.chapterWordCountText!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      searchBook.chapterWordCountText!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).hintColor,
                       ),
-                      const SizedBox(width: 16),
-                      if (searchBook.chapterWordCountText != null &&
-                          searchBook.chapterWordCountText!.isNotEmpty)
-                        Text(
-                          searchBook.chapterWordCountText!,
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodySmall?.copyWith(fontSize: 11),
-                        ),
-                    ],
-                  ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  // 第四行：响应时间（对应原项目 tv_respond_time，仅 respondTime >= 0 时显示）
+                  if (searchBook.respondTime >= 0) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '响应时间: ${searchBook.respondTime}ms',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).hintColor,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            // 右侧：选中标记和操作按钮
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // 选中标记
-                if (isChecked)
-                  Icon(
-                    Icons.check_circle,
-                    color: Theme.of(context).primaryColor,
-                    size: 24,
-                  ),
-                const SizedBox(height: 8),
-                // 操作按钮
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, size: 20),
-                  onSelected: (value) {
-                    switch (value) {
-                      case 'view':
-                        onViewSource?.call();
-                        break;
-                      case 'edit':
-                        onEditSource?.call();
-                        break;
-                      case 'top':
-                        onTopSource?.call();
-                        break;
-                      case 'bottom':
-                        onBottomSource?.call();
-                        break;
-                      case 'good':
-                        onSetScore?.call(1);
-                        break;
-                      case 'bad':
-                        onSetScore?.call(-1);
-                        break;
-                      case 'neutral':
-                        onSetScore?.call(0);
-                        break;
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem<String>(
-                      value: 'view',
-                      child: Text('查看书源'),
-                    ),
-                    const PopupMenuItem<String>(
-                      value: 'edit',
-                      child: Text('编辑书源'),
-                    ),
-                    const PopupMenuDivider(),
-                    const PopupMenuItem<String>(
-                      value: 'top',
-                      child: Text('置顶'),
-                    ),
-                    const PopupMenuItem<String>(
-                      value: 'bottom',
-                      child: Text('置底'),
-                    ),
-                    const PopupMenuDivider(),
-                    const PopupMenuItem<String>(
-                      value: 'good',
-                      child: Text('好评'),
-                    ),
-                    const PopupMenuItem<String>(
-                      value: 'bad',
-                      child: Text('差评'),
-                    ),
-                    if (bookScore != 0)
-                      const PopupMenuItem<String>(
-                        value: 'neutral',
-                        child: Text('取消评分'),
-                      ),
-                  ],
-                ),
-              ],
-            ),
+            // 右侧：选中标记（对应原项目 iv_checked，仅当前使用的源显示）
+            if (isChecked)
+              Icon(
+                Icons.check,
+                size: 20,
+                color: Theme.of(context).primaryColor,
+              ),
           ],
         ),
       ),

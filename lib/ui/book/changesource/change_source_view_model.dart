@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
@@ -370,20 +371,58 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
     }
   }
 
-  /// 置顶书源（对应原项目 topSource）
-  void topSource(SearchBook searchBook) {
-    final results = List<SearchBook>.from(state.searchResults);
-    results.remove(searchBook);
-    results.insert(0, searchBook);
-    state = state.copyWith(searchResults: results);
+  /// 置顶书源（对应原项目 topSource，持久化到数据库 BookSource.customOrder）
+  Future<void> topSource(SearchBook searchBook) async {
+    try {
+      // 获取最小排序值 - 1（对应原项目 appDb.bookSourceDao.minOrder - 1）
+      final minOrder = await bookSourceDao.minOrder;
+      final newOrder = minOrder - 1;
+
+      // 更新 BookSource 的 customOrder（对应原项目 source.customOrder = newOrder; appDb.bookSourceDao.update(source)）
+      await bookSourceDao.upOrder(
+        bookSourceUrl: searchBook.origin,
+        customOrder: newOrder,
+      );
+
+      // 更新 SearchBook 的 originOrder（对应原项目 searchBook.originOrder = newOrder; appDb.searchBookDao.update(searchBook)）
+      searchBook.originOrder = newOrder;
+      await searchBookDao.updateSearchBook(searchBook: searchBook);
+
+      // 重新排序搜索结果（对应原项目 comparatorBase 中 thenBy { it.originOrder }）
+      final results = List<SearchBook>.from(state.searchResults);
+      results.remove(searchBook);
+      results.insert(0, searchBook);
+      state = state.copyWith(searchResults: results);
+    } catch (e) {
+      print('ChangeSource: 置顶失败 - $e');
+    }
   }
 
-  /// 置底书源（对应原项目 bottomSource）
-  void bottomSource(SearchBook searchBook) {
-    final results = List<SearchBook>.from(state.searchResults);
-    results.remove(searchBook);
-    results.add(searchBook);
-    state = state.copyWith(searchResults: results);
+  /// 置底书源（对应原项目 bottomSource，持久化到数据库 BookSource.customOrder）
+  Future<void> bottomSource(SearchBook searchBook) async {
+    try {
+      // 获取最大排序值 + 1（对应原项目 appDb.bookSourceDao.maxOrder + 1）
+      final maxOrder = await bookSourceDao.maxOrder;
+      final newOrder = maxOrder + 1;
+
+      // 更新 BookSource 的 customOrder
+      await bookSourceDao.upOrder(
+        bookSourceUrl: searchBook.origin,
+        customOrder: newOrder,
+      );
+
+      // 更新 SearchBook 的 originOrder
+      searchBook.originOrder = newOrder;
+      await searchBookDao.updateSearchBook(searchBook: searchBook);
+
+      // 重新排序搜索结果
+      final results = List<SearchBook>.from(state.searchResults);
+      results.remove(searchBook);
+      results.add(searchBook);
+      state = state.copyWith(searchResults: results);
+    } catch (e) {
+      print('ChangeSource: 置底失败 - $e');
+    }
   }
 
   /// 设置书源评分（对应原项目 setBookScore）
@@ -432,21 +471,31 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       if (state.screenKey.isEmpty) {
         if (checkAuthor) {
           results = await searchBookDao.changeSourceByGroup(
-            name, author, searchGroup,
+            name,
+            author,
+            searchGroup,
           );
         } else {
           results = await searchBookDao.changeSourceByGroup(
-            name, '', searchGroup,
+            name,
+            '',
+            searchGroup,
           );
         }
       } else {
         if (checkAuthor) {
           results = await searchBookDao.changeSourceSearch(
-            name, author, state.screenKey, searchGroup,
+            name,
+            author,
+            state.screenKey,
+            searchGroup,
           );
         } else {
           results = await searchBookDao.changeSourceSearch(
-            name, '', state.screenKey, searchGroup,
+            name,
+            '',
+            state.screenKey,
+            searchGroup,
           );
         }
       }

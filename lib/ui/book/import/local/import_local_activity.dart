@@ -7,12 +7,59 @@ import 'package:path_provider/path_provider.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
-import 'package:legado_flutter/models/local_book/epub_file.dart'; // EpubFile
-import 'package:legado_flutter/models/local_book/local_book.dart'; // LocalBookUtils
-import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart'; // BookshelfViewModel
+import 'package:legado_flutter/models/local_book/epub_file.dart';
+import 'package:legado_flutter/models/local_book/local_book.dart';
+import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart';
 import 'package:legado_flutter/constants/constants.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/constants/prefer_key.dart';
 
-/// 本地书籍导入界面 - 使用系统原生文件选择器
+/// 路径栈条目 - 用于目录导航时保存上下文
+class _PathEntry {
+  final String dirPath;
+  final String displayText;
+
+  _PathEntry({required this.dirPath, required this.displayText});
+}
+
+/// 导入文件项数据模型 - 对应原项目 ImportBook.kt
+class ImportBookItem {
+  final String name;
+  final String filePath;
+  final bool isDir;
+  final int size;
+  final int lastModified;
+  bool isOnBookShelf;
+
+  ImportBookItem({
+    required this.name,
+    required this.filePath,
+    required this.isDir,
+    this.size = 0,
+    this.lastModified = 0,
+    this.isOnBookShelf = false,
+  });
+
+  /// 获取文件扩展名标签
+  String get tag => isDir ? '' : name.substring(name.lastIndexOf('.') + 1);
+
+  /// 格式化文件大小
+  String get formatSize {
+    if (size <= 0) return '';
+    if (size < 1024) return '$size B';
+    if (size < 1024 * 1024) return '${(size / 1024).toStringAsFixed(1)} KB';
+    return '${(size / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  /// 格式化修改时间
+  String get formatDate {
+    if (lastModified <= 0) return '';
+    final dt = DateTime.fromMillisecondsSinceEpoch(lastModified);
+    return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+  }
+}
+
+/// 本地书籍导入界面 - 对应原项目 ImportBookActivity
 /// 适配 iOS、Android 和 Windows 平台
 class ImportBookScreen extends ConsumerStatefulWidget {
   const ImportBookScreen({super.key});
@@ -22,10 +69,6 @@ class ImportBookScreen extends ConsumerStatefulWidget {
 }
 
 class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
-  bool _isImporting = false;
-  int _successCount = 0;
-  int _failCount = 0;
-
   // 支持的书籍格式
   final List<String> _supportedExtensions = [
     'txt',
@@ -36,152 +79,469 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     'azw3',
   ];
 
+  // 文件列表
+  List<ImportBookItem> _fileItems = [];
+
+  // 选中的文件
+  final Set<ImportBookItem> _selectedItems = {};
+
+  // 当前目录路径栈（用于返回上级目录，存储每级的完整路径）
+  final List<_PathEntry> _pathStack = [];
+
+  // 当前根目录路径
+  String? _rootPath;
+
+  // 当前显示路径文本
+  String _currentPathText = '';
+
+  // 当前所在目录的完整路径
+  String _currentDirPath = '';
+
+  // 排序方式: 0=按名称, 1=按大小, 2=按时间
+  int _sortMode = 0;
+
+  // 搜索过滤关键词
+  String _filterKey = '';
+
+  // 是否正在扫描
+  bool _isScanning = false;
+
+  // 是否正在导入
+  bool _isImporting = false;
+  int _successCount = 0;
+  int _failCount = 0;
+
+  // 是否为空状态（未选择目录）
+  bool _isEmpty = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _sortMode = AppConfig.instance.prefs.getInt(PreferKey.localBookImportSort) ?? 0;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('导入本地书籍'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.help_outline),
-            onPressed: _showHelp,
-            tooltip: '帮助',
-          ),
-        ],
+        actions: _buildMenuActions(),
+        bottom: _rootPath != null ? _buildPathBar() : null,
       ),
-      body: _isImporting ? _buildImportingView() : _buildImportOptions(),
+      body: _isImporting
+          ? _buildImportingView()
+          : _isEmpty
+              ? _buildEmptyView()
+              : _buildFileListView(),
+      bottomNavigationBar: _isEmpty || _isImporting
+          ? null
+          : _buildSelectActionBar(),
     );
   }
 
-  Widget _buildImportOptions() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 说明卡片
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        '支持的格式',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _supportedExtensions.map((ext) {
-                      return Chip(
-                        label: Text(ext.toUpperCase()),
-                        backgroundColor: Theme.of(
-                          context,
-                        ).colorScheme.primaryContainer,
-                        labelStyle: TextStyle(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onPrimaryContainer,
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
+  /// 构建菜单项 - 对应原项目 import_book.xml
+  List<Widget> _buildMenuActions() {
+    return [
+      // 选择文件夹 - 对应原项目 menu_select_folder
+      IconButton(
+        icon: const Icon(Icons.folder_open),
+        onPressed: _pickDirectory,
+        tooltip: '选择文件夹',
+      ),
+      // 排序 - 对应原项目 menu_sort
+      PopupMenuButton<int>(
+        icon: const Icon(Icons.sort),
+        tooltip: '排序',
+        onSelected: (value) {
+          setState(() => _sortMode = value);
+          AppConfig.instance.prefs.setInt(PreferKey.localBookImportSort, value);
+          _sortFileItems();
+        },
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            value: 0,
+            child: Row(
+              children: [
+                if (_sortMode == 0)
+                  const Icon(Icons.check, size: 18)
+                else
+                  const SizedBox(width: 18),
+                const SizedBox(width: 8),
+                const Text('按名称排序'),
+              ],
+            ),
+          ),
+          PopupMenuItem(
+            value: 1,
+            child: Row(
+              children: [
+                if (_sortMode == 1)
+                  const Icon(Icons.check, size: 18)
+                else
+                  const SizedBox(width: 18),
+                const SizedBox(width: 8),
+                const Text('按大小排序'),
+              ],
+            ),
+          ),
+          PopupMenuItem(
+            value: 2,
+            child: Row(
+              children: [
+                if (_sortMode == 2)
+                  const Icon(Icons.check, size: 18)
+                else
+                  const SizedBox(width: 18),
+                const SizedBox(width: 8),
+                const Text('按时间排序'),
+              ],
+            ),
+          ),
+        ],
+      ),
+      // 更多菜单
+      PopupMenuButton<String>(
+        icon: const Icon(Icons.more_vert),
+        onSelected: (value) {
+          switch (value) {
+            case 'scan':
+              _scanFolder();
+              break;
+            case 'import_file_name':
+              _showImportFileNameDialog();
+              break;
+          }
+        },
+        itemBuilder: (context) => [
+          // 扫描文件夹 - 对应原项目 menu_scan_folder
+          const PopupMenuItem(
+            value: 'scan',
+            child: Row(
+              children: [
+                Icon(Icons.search, size: 18),
+                SizedBox(width: 8),
+                Text('智能扫描'),
+              ],
+            ),
+          ),
+          // 导入文件名 - 对应原项目 menu_import_file_name
+          const PopupMenuItem(
+            value: 'import_file_name',
+            child: Row(
+              children: [
+                Icon(Icons.edit, size: 18),
+                SizedBox(width: 8),
+                Text('导入文件名'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  /// 构建路径栏 - 对应原项目 tvPath + tvGoBack
+  PreferredSizeWidget? _buildPathBar() {
+    return PreferredSize(
+      preferredSize: const Size.fromHeight(40),
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                _currentPathText,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                ),
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-          ),
+            if (_pathStack.isNotEmpty)
+              TextButton(
+                onPressed: _goBackDir,
+                child: const Text('返回'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
-          const SizedBox(height: 24),
-
-          // 选择单个文件
-          ElevatedButton.icon(
-            onPressed: _pickSingleFile,
-            icon: const Icon(Icons.description),
-            label: const Text('选择单个文件'),
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
+  /// 构建空状态视图 - 未选择目录时显示
+  Widget _buildEmptyView() {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.menu_book,
+              size: 80,
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
             ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // 选择多个文件
-          ElevatedButton.icon(
-            onPressed: _pickMultipleFiles,
-            icon: const Icon(Icons.library_books),
-            label: const Text('选择多个文件'),
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
+            const SizedBox(height: 24),
+            const Text(
+              '请选择包含书籍文件的文件夹',
+              style: TextStyle(fontSize: 16),
             ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // 选择文件夹（仅桌面端）
-          if (Platform.isWindows || Platform.isMacOS || Platform.isLinux)
+            const SizedBox(height: 8),
+            Text(
+              '支持: ${_supportedExtensions.map((e) => e.toUpperCase()).join(', ')}',
+              style: TextStyle(
+                fontSize: 14,
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+              ),
+            ),
+            const SizedBox(height: 32),
+            // 选择文件夹
             ElevatedButton.icon(
               onPressed: _pickDirectory,
-              icon: const Icon(Icons.folder),
+              icon: const Icon(Icons.folder_open),
               label: const Text('选择文件夹'),
               style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
               ),
             ),
-
-          const SizedBox(height: 32),
-
-          // 提示信息
-          Card(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.lightbulb_outline,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        '提示',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  const Text('• TXT 文件将自动识别章节'),
-                  const Text('• EPUB 文件保留原有结构'),
-                  const Text('• 大文件可能需要较长时间处理'),
-                  const Text('• 导入后可在书架中查看'),
-                ],
+            const SizedBox(height: 16),
+            // 选择多个文件（备选方式）
+            OutlinedButton.icon(
+              onPressed: _pickMultipleFiles,
+              icon: const Icon(Icons.library_books),
+              label: const Text('选择多个文件'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
+  /// 构建文件列表视图 - 对应原项目 RecyclerView
+  Widget _buildFileListView() {
+    final filteredItems = _getFilteredItems();
+
+    if (_isScanning) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('正在扫描...'),
+          ],
+        ),
+      );
+    }
+
+    if (filteredItems.isEmpty) {
+      return Center(
+        child: Text(
+          '没有找到书籍文件',
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        // 搜索过滤栏
+        if (_rootPath != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: TextField(
+              decoration: InputDecoration(
+                hintText: '筛选 • 本地书籍',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onChanged: (value) {
+                setState(() => _filterKey = value);
+              },
+            ),
+          ),
+        // 文件列表
+        Expanded(
+          child: ListView.builder(
+            itemCount: filteredItems.length,
+            itemBuilder: (context, index) {
+              return _buildFileItem(filteredItems[index]);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 构建文件项 - 对应原项目 item_import_book.xml
+  Widget _buildFileItem(ImportBookItem item) {
+    return InkWell(
+      onTap: () => _onItemTap(item),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Row(
+          children: [
+            // 左侧：图标或复选框
+            SizedBox(
+              width: 48,
+              height: 60,
+              child: _buildItemLeading(item),
+            ),
+            // 右侧：文件信息
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 16),
+                  ),
+                  if (!item.isDir)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Row(
+                        children: [
+                          // 扩展名标签
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                            child: Text(
+                              item.tag.toUpperCase(),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Theme.of(context).colorScheme.onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          // 文件大小
+                          if (item.formatSize.isNotEmpty)
+                            Text(
+                              item.formatSize,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                              ),
+                            ),
+                          const SizedBox(width: 12),
+                          // 修改时间
+                          if (item.formatDate.isNotEmpty)
+                            Text(
+                              item.formatDate,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 构建文件项左侧图标 - 对应原项目 ivIcon/cbSelect
+  Widget _buildItemLeading(ImportBookItem item) {
+    if (item.isDir) {
+      // 文件夹图标
+      return const Icon(Icons.folder, size: 28);
+    } else if (item.isOnBookShelf) {
+      // 已在书架上的图标 - 对应原项目 ic_book_has
+      return const Icon(Icons.book, size: 28);
+    } else {
+      // 复选框
+      return Checkbox(
+        value: _selectedItems.contains(item),
+        onChanged: (checked) {
+          setState(() {
+            if (checked == true) {
+              _selectedItems.add(item);
+            } else {
+              _selectedItems.remove(item);
+            }
+          });
+        },
+      );
+    }
+  }
+
+  /// 构建底部选择操作栏 - 对应原项目 SelectActionBar
+  Widget _buildSelectActionBar() {
+    final checkableCount = _fileItems.where((item) => !item.isDir && !item.isOnBookShelf).length;
+    final selectedCount = _selectedItems.length;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.1),
+            blurRadius: 4,
+            offset: const Offset(0, -1),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            children: [
+              // 全选/取消全选
+              TextButton(
+                onPressed: checkableCount > 0
+                    ? () => _selectAll(selectedCount < checkableCount)
+                    : null,
+                child: Text(selectedCount < checkableCount ? '全选' : '取消全选'),
+              ),
+              // 反选
+              TextButton(
+                onPressed: checkableCount > 0 ? _revertSelection : null,
+                child: const Text('反选'),
+              ),
+              const Spacer(),
+              // 选中数量
+              Text(
+                '$selectedCount/$checkableCount',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                ),
+              ),
+              const SizedBox(width: 8),
+              // 添加到书架按钮 - 对应原项目 selectActionBar 主按钮
+              FilledButton(
+                onPressed: selectedCount > 0 ? _addToBookshelf : null,
+                child: const Text('加入书架'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 构建导入中视图
   Widget _buildImportingView() {
     return Center(
       child: Column(
@@ -195,9 +555,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             Text(
               '成功: $_successCount, 失败: $_failCount',
               style: TextStyle(
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurface.withValues(alpha: 0.7),
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
               ),
             ),
         ],
@@ -205,40 +563,54 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     );
   }
 
-  /// 选择单个文件
-  Future<void> _pickSingleFile() async {
-    try {
-      // 定义文件类型过滤器
-      final typeGroup = XTypeGroup(
-        label: 'Books',
-        extensions: _supportedExtensions,
-      );
+  // ==================== 文件操作 ====================
 
-      final file = await openFile(acceptedTypeGroups: [typeGroup]);
-
-      if (file != null) {
-        await _importFile(file.path);
-
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('导入成功')));
-          Navigator.pop(context, true);
+  /// 点击文件项 - 对应原项目 ImportBookAdapter.registerListener
+  void _onItemTap(ImportBookItem item) {
+    if (item.isDir) {
+      // 进入子目录
+      _enterDir(item);
+    } else if (item.isOnBookShelf) {
+      // 已在书架，点击开始阅读 - 对应原项目 startRead
+      // TODO: [阅读页面] 实现点击已导入书籍直接阅读
+    } else {
+      // 切换选中状态
+      setState(() {
+        if (_selectedItems.contains(item)) {
+          _selectedItems.remove(item);
+        } else {
+          _selectedItems.add(item);
         }
+      });
+    }
+  }
+
+  /// 选择文件夹 - 对应原项目 menu_select_folder
+  Future<void> _pickDirectory() async {
+    try {
+      final directoryPath = await getDirectoryPath();
+
+      if (directoryPath != null) {
+        _rootPath = directoryPath;
+        _currentDirPath = directoryPath;
+        _pathStack.clear();
+        _currentPathText = path.basename(directoryPath) + path.separator;
+        _selectedItems.clear();
+        _isEmpty = false;
+        await _loadDirectory(directoryPath);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('选择文件失败: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('选择文件夹失败: $e')),
+        );
       }
     }
   }
 
-  /// 选择多个文件
+  /// 选择多个文件（备选方式）
   Future<void> _pickMultipleFiles() async {
     try {
-      // 定义文件类型过滤器
       final typeGroup = XTypeGroup(
         label: 'Books',
         extensions: _supportedExtensions,
@@ -280,63 +652,321 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isImporting = false);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('选择文件失败: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('选择文件失败: $e')),
+        );
       }
     }
   }
 
-  /// 选择文件夹（仅桌面端）
-  Future<void> _pickDirectory() async {
+  /// 加载目录内容 - 对应原项目 ImportBookViewModel.loadDoc
+  Future<void> _loadDirectory(String dirPath) async {
     try {
-      final directoryPath = await getDirectoryPath();
+      final dir = Directory(dirPath);
+      if (!await dir.exists()) return;
 
-      if (directoryPath != null) {
-        setState(() {
-          _isImporting = true;
-          _successCount = 0;
-          _failCount = 0;
-        });
+      final items = <ImportBookItem>[];
+      final entities = dir.listSync();
 
-        final dir = Directory(directoryPath);
-        final files = dir.listSync().whereType<File>().where((file) {
-          final ext = path.extension(file.path).toLowerCase().substring(1);
-          return _supportedExtensions.contains(ext);
-        }).toList();
+      for (final entity in entities) {
+        final name = path.basename(entity.path);
+        // 跳过隐藏文件
+        if (name.startsWith('.')) continue;
 
-        for (final file in files) {
-          try {
-            await _importFile(file.path);
-            _successCount++;
-          } catch (e) {
-            _failCount++;
+        if (entity is Directory) {
+          items.add(ImportBookItem(
+            name: name,
+            filePath: entity.path,
+            isDir: true,
+          ));
+        } else if (entity is File) {
+          final ext = path.extension(entity.path).toLowerCase().substring(1);
+          if (_supportedExtensions.contains(ext)) {
+            // 检查是否已在书架
+            bool onShelf = false;
+            try {
+              onShelf = await LocalBookUtils.isOnBookShelf(name);
+            } catch (_) {}
+
+            FileStat stat = await entity.stat();
+            items.add(ImportBookItem(
+              name: name,
+              filePath: entity.path,
+              isDir: false,
+              size: stat.size,
+              lastModified: stat.modified.millisecondsSinceEpoch,
+              isOnBookShelf: onShelf,
+            ));
           }
         }
+      }
 
-        if (mounted) {
-          setState(() => _isImporting = false);
+      setState(() {
+        _fileItems = items;
+        _selectedItems.clear();
+      });
 
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('导入完成: 成功 $_successCount 本, 失败 $_failCount 本'),
-              duration: const Duration(seconds: 3),
-            ),
-          );
+      _sortFileItems();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('加载目录出错: $e')),
+        );
+      }
+    }
+  }
 
-          if (_successCount > 0) {
-            Navigator.pop(context, true);
+  /// 进入子目录 - 对应原项目 nextDoc
+  Future<void> _enterDir(ImportBookItem item) async {
+    _pathStack.add(_PathEntry(
+      dirPath: _currentDirPath,
+      displayText: _currentPathText,
+    ));
+    _currentDirPath = item.filePath;
+    _currentPathText = _currentPathText + item.name + path.separator;
+    await _loadDirectory(item.filePath);
+  }
+
+  /// 返回上级目录 - 对应原项目 goBackDir
+  Future<void> _goBackDir() async {
+    if (_pathStack.isNotEmpty) {
+      final entry = _pathStack.removeLast();
+      _currentDirPath = entry.dirPath;
+      _currentPathText = entry.displayText;
+      await _loadDirectory(entry.dirPath);
+    }
+  }
+
+  /// 扫描文件夹（递归扫描所有子目录） - 对应原项目 ImportBookViewModel.scanDoc
+  Future<void> _scanFolder() async {
+    if (_rootPath == null && _fileItems.isEmpty) {
+      // 先选择文件夹
+      await _pickDirectory();
+      if (_rootPath == null) return;
+    }
+
+    // 确定扫描的起始目录（扫描当前所在目录）
+    final scanPath = _currentDirPath.isNotEmpty ? _currentDirPath : _rootPath!;
+
+    setState(() => _isScanning = true);
+
+    try {
+      final items = <ImportBookItem>[];
+      await _scanDirectoryRecursive(scanPath, items);
+
+      if (mounted) {
+        setState(() {
+          _fileItems = items;
+          _selectedItems.clear();
+          _isScanning = false;
+          _isEmpty = false;
+          // 扫描后更新路径显示
+          _currentPathText = path.basename(scanPath) + path.separator + '(扫描结果)';
+          _pathStack.clear();
+        });
+
+        _sortFileItems();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isScanning = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('扫描文件夹出错: $e')),
+        );
+      }
+    }
+  }
+
+  /// 递归扫描目录 - 对应原项目 ImportBookViewModel.scanDoc
+  Future<void> _scanDirectoryRecursive(String dirPath, List<ImportBookItem> items) async {
+    try {
+      final dir = Directory(dirPath);
+      if (!await dir.exists()) return;
+
+      final entities = dir.listSync();
+      for (final entity in entities) {
+        final name = path.basename(entity.path);
+        // 跳过隐藏文件
+        if (name.startsWith('.')) continue;
+
+        if (entity is Directory) {
+          // 递归扫描子目录
+          await _scanDirectoryRecursive(entity.path, items);
+        } else if (entity is File) {
+          final ext = path.extension(entity.path).toLowerCase().substring(1);
+          if (_supportedExtensions.contains(ext)) {
+            // 检查是否已在书架
+            bool onShelf = false;
+            try {
+              onShelf = await LocalBookUtils.isOnBookShelf(name);
+            } catch (_) {}
+
+            FileStat stat = await entity.stat();
+            items.add(ImportBookItem(
+              name: name,
+              filePath: entity.path,
+              isDir: false,
+              size: stat.size,
+              lastModified: stat.modified.millisecondsSinceEpoch,
+              isOnBookShelf: onShelf,
+            ));
           }
         }
       }
     } catch (e) {
-      if (mounted) {
-        setState(() => _isImporting = false);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('选择文件夹失败: $e')));
+      // 忽略无法访问的目录
+    }
+  }
+
+  /// 排序文件列表 - 对应原项目 ImportBookViewModel.dataFlow 的排序逻辑
+  void _sortFileItems() {
+    setState(() {
+      _fileItems.sort((a, b) {
+        // 目录始终排在前面
+        if (a.isDir != b.isDir) {
+          return a.isDir ? -1 : 1;
+        }
+        // 根据排序模式排序
+        int result;
+        switch (_sortMode) {
+          case 1: // 按大小
+            result = b.size.compareTo(a.size);
+            break;
+          case 2: // 按时间
+            result = b.lastModified.compareTo(a.lastModified);
+            break;
+          default: // 按名称
+            result = a.name.compareTo(b.name);
+        }
+        return result;
+      });
+    });
+  }
+
+  /// 获取过滤后的文件列表 - 对应原项目 filterKey 过滤逻辑
+  List<ImportBookItem> _getFilteredItems() {
+    if (_filterKey.isEmpty) return _fileItems;
+    return _fileItems.where((item) => item.name.contains(_filterKey)).toList();
+  }
+
+  /// 全选/取消全选 - 对应原项目 ImportBookAdapter.selectAll
+  void _selectAll(bool selectAll) {
+    setState(() {
+      if (selectAll) {
+        for (final item in _fileItems) {
+          if (!item.isDir && !item.isOnBookShelf) {
+            _selectedItems.add(item);
+          }
+        }
+      } else {
+        _selectedItems.clear();
+      }
+    });
+  }
+
+  /// 反选 - 对应原项目 ImportBookAdapter.revertSelection
+  void _revertSelection() {
+    setState(() {
+      for (final item in _fileItems) {
+        if (!item.isDir && !item.isOnBookShelf) {
+          if (_selectedItems.contains(item)) {
+            _selectedItems.remove(item);
+          } else {
+            _selectedItems.add(item);
+          }
+        }
+      }
+    });
+  }
+
+  /// 添加到书架 - 对应原项目 ImportBookViewModel.addToBookshelf
+  Future<void> _addToBookshelf() async {
+    if (_selectedItems.isEmpty) return;
+
+    setState(() {
+      _isImporting = true;
+      _successCount = 0;
+      _failCount = 0;
+    });
+
+    for (final item in _selectedItems.toList()) {
+      try {
+        await _importFile(item.filePath);
+        _successCount++;
+      } catch (e) {
+        _failCount++;
       }
     }
+
+    if (mounted) {
+      setState(() {
+        _isImporting = false;
+        // 标记已导入的项为已在书架
+        for (final item in _selectedItems) {
+          item.isOnBookShelf = true;
+        }
+        _selectedItems.clear();
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('导入完成: 成功 $_successCount 本, 失败 $_failCount 本'),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+
+      if (_successCount > 0) {
+        Navigator.pop(context, true);
+      }
+    }
+  }
+
+  /// 导入文件名规则对话框 - 对应原项目 alertImportFileName
+  void _showImportFileNameDialog() {
+    final controller = TextEditingController(
+      text: AppConfig.instance.bookImportFileName ?? '',
+    );
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('导入文件名'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '使用js处理文件名变量src，将书名作者分别赋值到变量name author',
+                style: TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  hintText: 'js',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              AppConfig.instance.bookImportFileName = controller.text;
+              Navigator.pop(context);
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
   }
 
   /// 导入单个文件
@@ -436,60 +1066,17 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       case '.txt':
         return BookType.text;
       case '.epub':
-        return BookType.text; // epub也是文本类型
+        return BookType.text;
       case '.pdf':
-        return BookType.image; // pdf可能包含图片
+        return BookType.image;
       case '.mobi':
       case '.azw':
       case '.azw3':
-        return BookType.text; // mobi是文本类型
+        return BookType.text;
       case '.umd':
-        return BookType.text; // umd是文本类型
+        return BookType.text;
       default:
         return BookType.text;
     }
-  }
-
-  /// 显示帮助信息
-  void _showHelp() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('导入帮助'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                '如何选择文件：',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              if (Platform.isWindows) const Text('• Windows: 打开文件资源管理器选择文件'),
-              if (Platform.isMacOS) const Text('• macOS: 打开 Finder 选择文件'),
-              if (Platform.isLinux) const Text('• Linux: 打开文件管理器选择文件'),
-              if (Platform.isAndroid) const Text('• Android: 使用文件选择器浏览存储'),
-              if (Platform.isIOS) const Text('• iOS: 从"文件"应用选择'),
-              const SizedBox(height: 16),
-              const Text(
-                '支持的格式：',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              ..._supportedExtensions.map(
-                (ext) => Text('• ${ext.toUpperCase()}'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('知道了'),
-          ),
-        ],
-      ),
-    );
   }
 }

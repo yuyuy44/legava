@@ -36,10 +36,10 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
         children: [
           // ==================== 通用设置（对应原项目 XML Line 5-60）====================
 
-          // 启动页样式（对应原项目 XML Line 5-18, welcomeStyle）
+          // 启动界面样式（对应原项目 XML Line 5-18, welcomeStyle）
           ListTile(
-            title: const Text('启动页样式'),
-            subtitle: const Text('配置启动页显示样式'),
+            title: const Text('启动界面样式'),
+            subtitle: const Text('启动界面图片和是否显示文字等'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               Navigator.push(
@@ -53,10 +53,10 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
             },
           ),
 
-          // 透明状态栏（对应原项目 XML Line 20-25）
+          // 沉浸式状态栏（对应原项目 XML Line 20-25）
           SwitchListTile(
-            title: const Text('透明状态栏'),
-            subtitle: const Text('状态栏沉浸式效果'),
+            title: const Text('沉浸式状态栏'),
+            subtitle: const Text('状态栏颜色透明'),
             value: AppConfig.instance.transparentStatusBar,
             onChanged: (value) {
               setState(() {
@@ -67,10 +67,10 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
             },
           ),
 
-          // 沉浸导航栏（对应原项目 XML Line 27-32）
+          // 沉浸式导航栏（对应原项目 XML Line 27-32）
           SwitchListTile(
-            title: const Text('沉浸导航栏'),
-            subtitle: const Text('导航栏沉浸式效果'),
+            title: const Text('沉浸式导航栏'),
+            subtitle: const Text('导航栏颜色透明'),
             value: AppConfig.instance.immNavigationBar,
             onChanged: (value) {
               setState(() {
@@ -81,17 +81,17 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
             },
           ),
 
-          // 工具栏高度（对应原项目 XML Line 34-38, barElevation）
+          // 导航栏阴影（对应原项目 XML Line 34-38, barElevation）
           ListTile(
-            title: const Text('工具栏高度'),
-            subtitle: Text('当前: ${AppConfig.instance.elevation}'),
+            title: const Text('导航栏阴影'),
+            subtitle: Text('当前阴影大小（elevation）: ${AppConfig.instance.elevation}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _showElevationDialog(),
           ),
 
-          // 字体缩放（对应原项目 XML Line 40-44, fontScale）
+          // 字体大小（对应原项目 XML Line 40-44, fontScale）
           ListTile(
-            title: const Text('字体缩放'),
+            title: const Text('字体大小'),
             subtitle: Text(_getFontScaleSummary(AppConfig.instance.fontScale)),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _showFontScaleDialog(),
@@ -100,7 +100,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           // 封面设置（对应原项目 XML Line 46-52）
           ListTile(
             title: const Text('封面设置'),
-            subtitle: const Text('配置封面显示规则'),
+            subtitle: const Text('通用封面规则及默认封面样式'),
             trailing: const Icon(Icons.image),
             onTap: () {
               Navigator.push(
@@ -115,7 +115,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           // 主题列表（对应原项目 XML Line 54-60）
           ListTile(
             title: const Text('主题列表'),
-            subtitle: const Text('管理和应用自定义主题'),
+            subtitle: const Text('使用、保存、导入或分享主题'),
             trailing: const Icon(Icons.palette),
             onTap: () {
               showDialog(
@@ -127,11 +127,11 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
           const Divider(),
 
-          // ==================== 日间模式（对应原项目 XML Line 62-116）====================
+          // ==================== 白天模式（对应原项目 XML Line 62-116）====================
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Text(
-              '日间',
+              '白天',
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -141,7 +141,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           // 主色调（对应原项目 XML Line 70-76）
           ListTile(
             title: const Text('主色调'),
-            subtitle: Text('当前: ${AppConfig.instance.colorPrimary}'),
+            subtitle: const Text('白天，主色调'),
             trailing: Container(
               width: 24,
               height: 24,
@@ -156,7 +156,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           // 强调色（对应原项目 XML Line 78-84）
           ListTile(
             title: const Text('强调色'),
-            subtitle: Text('当前: ${AppConfig.instance.colorAccent}'),
+            subtitle: const Text('白天，强调色'),
             trailing: Container(
               width: 24,
               height: 24,
@@ -171,7 +171,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           // 背景色（对应原项目 XML Line 86-92）
           ListTile(
             title: const Text('背景色'),
-            subtitle: Text('当前: ${AppConfig.instance.colorBackground}'),
+            subtitle: const Text('白天，背景色'),
             trailing: Container(
               width: 24,
               height: 24,
@@ -183,10 +183,10 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
             onTap: () => _showColorPicker(false, true),
           ),
 
-          // 导航栏颜色（对应原项目 XML Line 94-102）
+          // 底部操作栏颜色（对应原项目 XML Line 94-102）
           ListTile(
-            title: const Text('导航栏颜色'),
-            subtitle: Text('当前: ${AppConfig.instance.colorBottomBackground}'),
+            title: const Text('底部操作栏颜色'),
+            subtitle: const Text('白天，底栏色'),
             trailing: Container(
               width: 24,
               height: 24,
@@ -213,18 +213,18 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           // 保存日间主题（对应原项目 XML Line 108-114）
           ListTile(
             title: const Text('保存主题配置'),
-            subtitle: const Text('保存当前日间主题配置'),
+            subtitle: const Text('保存白天主题配置以供调用和分享'),
             trailing: const Icon(Icons.save),
             onTap: () => _alertSaveTheme(false),
           ),
 
           const Divider(),
 
-          // ==================== 夜间模式（对应原项目 XML Line 118-170）====================
+          // ==================== 夜间（对应原项目 XML Line 118-170，标题为"夜间"）====================
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Text(
-              '夜间模式',
+              '夜间',
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -234,7 +234,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           // 主色调（对应原项目 XML Line 126-132）
           ListTile(
             title: const Text('主色调'),
-            subtitle: Text('当前: ${AppConfig.instance.colorPrimaryNight}'),
+            subtitle: const Text('夜间，主色调'),
             trailing: Container(
               width: 24,
               height: 24,
@@ -249,7 +249,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           // 强调色（对应原项目 XML Line 134-140）
           ListTile(
             title: const Text('强调色'),
-            subtitle: Text('当前: ${AppConfig.instance.colorAccentNight}'),
+            subtitle: const Text('夜间，强调色'),
             trailing: Container(
               width: 24,
               height: 24,
@@ -264,7 +264,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           // 背景色（对应原项目 XML Line 142-148）
           ListTile(
             title: const Text('背景色'),
-            subtitle: Text('当前: ${AppConfig.instance.colorBackgroundNight}'),
+            subtitle: const Text('夜间，背景色'),
             trailing: Container(
               width: 24,
               height: 24,
@@ -276,12 +276,10 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
             onTap: () => _showColorPicker(false, true, isNight: true),
           ),
 
-          // 导航栏颜色（对应原项目 XML Line 150-156）
+          // 底部操作栏颜色（对应原项目 XML Line 150-156）
           ListTile(
-            title: const Text('导航栏颜色'),
-            subtitle: Text(
-              '当前: ${AppConfig.instance.colorBottomBackgroundNight}',
-            ),
+            title: const Text('底部操作栏颜色'),
+            subtitle: const Text('夜间，底栏色'),
             trailing: Container(
               width: 24,
               height: 24,
@@ -308,7 +306,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           // 保存夜间主题（对应原项目 XML Line 162-168）
           ListTile(
             title: const Text('保存主题配置'),
-            subtitle: const Text('保存当前夜间主题配置'),
+            subtitle: const Text('保存夜间主题配置以供调用和分享'),
             trailing: const Icon(Icons.save),
             onTap: () => _alertSaveTheme(true),
           ),
@@ -381,7 +379,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                     // 日间背景不能太暗
                     if (!_isColorLight(pickerColor.toARGB32())) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('日间背景色不能太暗')),
+                        const SnackBar(content: Text('白天背景不能太暗')),
                       );
                       return;
                     }
@@ -389,7 +387,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                     // 夜间背景不能太亮
                     if (_isColorLight(pickerColor.toARGB32())) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('夜间背景色不能太亮')),
+                        const SnackBar(content: Text('夜间背景不能太亮')),
                       );
                       return;
                     }
@@ -422,13 +420,13 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
 
   /// 获取颜色选择器标题
   String _getColorPickerTitle(bool isPrimary, bool isBackground, bool isNight) {
-    final mode = isNight ? '夜间模式' : '日间模式';
+    final mode = isNight ? '夜间' : '白天';
     if (isPrimary) {
-      return '$mode - 主色调';
+      return '$mode，主色调';
     } else if (isBackground) {
-      return '$mode - 背景色';
+      return '$mode，背景色';
     } else {
-      return '$mode - 导航栏颜色';
+      return '$mode，底栏色';
     }
   }
 
@@ -477,7 +475,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
         ? AppConfig.instance.bgImageN
         : AppConfig.instance.bgImage;
 
-    final actions = ['背景图片模糊', '选择图片'];
+    final actions = ['背景图片虚化', '选择图片'];
     if (currentBgPath != null && currentBgPath.isNotEmpty) {
       actions.add('删除');
     }
@@ -529,7 +527,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('背景图片模糊'),
+        title: const Text('背景图片虚化'),
         content: StatefulBuilder(
           builder: (context, setDialogState) {
             return Column(
@@ -719,7 +717,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('工具栏高度'),
+        title: const Text('导航栏阴影'),
         content: StatefulBuilder(
           builder: (context, setDialogState) {
             return Column(
@@ -795,7 +793,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('字体缩放'),
+        title: const Text('字体大小'),
         content: StatefulBuilder(
           builder: (context, setDialogState) {
             return Column(

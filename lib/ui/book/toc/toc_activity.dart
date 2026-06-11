@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
@@ -70,12 +71,12 @@ class _TocScreenState extends ConsumerState<TocScreen>
                   }
                 },
               )
-            : Text(tocState.book?.name ?? '目录'),
+            : Text(tocState.book?.name ?? 'chapter_list'.getString(context)),
         bottom: TabBar(
           controller: _tabController,
-          tabs: const [
-            Tab(text: '章节'),
-            Tab(text: '书签'),
+          tabs: [
+            Tab(text: 'chapter_list'.getString(context)),
+            Tab(text: 'bookmark'.getString(context)),
           ],
           onTap: (index) {
             // 切换标签时清空搜索
@@ -106,7 +107,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
                   _isSearching = true;
                 });
               },
-              tooltip: '搜索',
+              tooltip: 'search'.getString(context),
             ),
           PopupMenuButton<String>(
             onSelected: (value) {
@@ -115,19 +116,19 @@ class _TocScreenState extends ConsumerState<TocScreen>
             itemBuilder: (context) {
               final isBookmarkTab = _tabController.index == 1;
               final book = ref.read(tocViewModelProvider).book;
-              final isLocalTxt = book?.isLocal ?? false;
+              final isLocalTxt = book?.isLocalTxt ?? false;
 
               return [
                 // ===== menu_group_text（仅本地 TXT 书籍显示，对应原项目 menu_group_text）=====
                 if (isLocalTxt && !isBookmarkTab) ...[
                   // 目录正则规则（对应原项目 menu_toc_regex）
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'toc_regex',
                     child: Row(
                       children: [
-                        Icon(Icons.rule),
-                        SizedBox(width: 8),
-                        Text('目录正则规则'),
+                        const Icon(Icons.rule),
+                        const SizedBox(width: 8),
+                        Text('txt_toc_rule'.getString(context)),
                       ],
                     ),
                   ),
@@ -142,7 +143,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
                               : Icons.check_box_outline_blank,
                         ),
                         const SizedBox(width: 8),
-                        const Text('分割长章节'),
+                        Text('split_long_chapter'.getString(context)),
                       ],
                     ),
                   ),
@@ -151,18 +152,18 @@ class _TocScreenState extends ConsumerState<TocScreen>
 
                 // ===== menu_group_toc（章节列表标签页显示，对应原项目 menu_group_toc）=====
                 if (!isBookmarkTab) ...[
-                  // 倒序（对应原项目 menu_reverse_toc）
-                  const PopupMenuItem(
+                  // 反转目录（对应原项目 menu_reverse_toc）
+                  PopupMenuItem(
                     value: 'reverse',
                     child: Row(
                       children: [
-                        Icon(Icons.swap_vert),
-                        SizedBox(width: 8),
-                        Text('倒序'),
+                        const Icon(Icons.swap_vert),
+                        const SizedBox(width: 8),
+                        Text('reverse_toc'.getString(context)),
                       ],
                     ),
                   ),
-                  // 使用替换规则（对应原项目 menu_use_replace，checkable）
+                  // 使用替换（对应原项目 menu_use_replace，checkable）
                   PopupMenuItem(
                     value: 'use_replace',
                     child: Row(
@@ -173,7 +174,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
                               : Icons.check_box_outline_blank,
                         ),
                         const SizedBox(width: 8),
-                        const Text('使用替换规则'),
+                        Text('use_replace'.getString(context)),
                       ],
                     ),
                   ),
@@ -188,7 +189,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
                               : Icons.check_box_outline_blank,
                         ),
                         const SizedBox(width: 8),
-                        const Text('加载字数'),
+                        Text('load_word_count'.getString(context)),
                       ],
                     ),
                   ),
@@ -196,23 +197,23 @@ class _TocScreenState extends ConsumerState<TocScreen>
 
                 // ===== menu_group_bookmark（书签标签页显示，对应原项目 menu_group_bookmark）=====
                 if (isBookmarkTab) ...[
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'export_bookmark',
                     child: Row(
                       children: [
-                        Icon(Icons.file_download),
-                        SizedBox(width: 8),
-                        Text('导出书签'),
+                        const Icon(Icons.file_download),
+                        const SizedBox(width: 8),
+                        Text('export'.getString(context)),
                       ],
                     ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'export_md',
                     child: Row(
                       children: [
-                        Icon(Icons.description),
-                        SizedBox(width: 8),
-                        Text('导出为Markdown'),
+                        const Icon(Icons.description),
+                        const SizedBox(width: 8),
+                        Text('export_md'.getString(context)),
                       ],
                     ),
                   ),
@@ -220,13 +221,13 @@ class _TocScreenState extends ConsumerState<TocScreen>
 
                 // ===== 日志（对应原项目 menu_log）=====
                 const PopupMenuDivider(),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'log',
                   child: Row(
                     children: [
-                      Icon(Icons.article),
-                      SizedBox(width: 8),
-                      Text('日志'),
+                      const Icon(Icons.article),
+                      const SizedBox(width: 8),
+                      Text('log'.getString(context)),
                     ],
                   ),
                 ),
@@ -409,7 +410,7 @@ class _ChapterListTabState extends State<ChapterListTab> {
   @override
   Widget build(BuildContext context) {
     if (widget.chapters.isEmpty) {
-      return const Center(child: Text('暂无章节'));
+      return Center(child: Text('chapter_list_empty'.getString(context)));
     }
 
     final primaryColor = Theme.of(context).colorScheme.primary;

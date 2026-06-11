@@ -447,6 +447,9 @@ class Book with RuleDataInterface, BaseBook {
     return isType(BookType.local);
   }
 
+  /// 是否是本地 TXT 书籍（对应原项目 BookExtensions.kt Line 53-54）
+  bool get isLocalTxt => isLocal && originName.toLowerCase().endsWith('.txt');
+
   /// 是否不在书架上（对应原项目 BookExtensions.kt Line 82-83）
   bool get isNotShelf => isType(BookType.notShelf);
 

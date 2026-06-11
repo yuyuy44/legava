@@ -437,25 +437,8 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                           bookScore: bookScore,
                           onTap: () => _selectSource(searchBook),
                           onLongPress: () => _showLongPressMenu(searchBook),
-                          onViewSource: () {
-                            Navigator.pop(context);
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (context) => BookSourceEditActivity(
-                                  bookSourceUrl: searchBook.origin,
-                                ),
-                              ),
-                            );
-                          },
-                          onEditSource: () {
-                            Navigator.pop(context);
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (context) => BookSourceEditActivity(
-                                  bookSourceUrl: searchBook.origin,
-                                ),
-                              ),
-                            );
+                          onSetScore: (score) {
+                            notifier.setBookScore(searchBook, score);
                           },
                         );
                       },
@@ -560,16 +543,11 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
     );
   }
 
-  /// 长按菜单（对应原项目 ChangeBookSourceAdapter 长按菜单）
+  /// 长按菜单（对应原项目 change_source_item.xml PopupMenu）
   ///
-  /// 添加禁用/删除书源选项（对应原项目 disableSource / deleteSource）
+  /// 包含：置顶、置底、编辑源、禁用源、删除源
   void _showLongPressMenu(SearchBook searchBook) {
     final notifier = ref.read(changeSourceViewModelProvider.notifier);
-    final bookScore = SourceConfig.getBookScore(
-      searchBook.origin,
-      searchBook.name,
-      searchBook.author,
-    );
 
     showModalBottomSheet(
       context: context,
@@ -595,41 +573,21 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                 notifier.bottomSource(searchBook);
               },
             ),
-            const Divider(),
-            // 好评（对应原项目 setBookScore 1）
+            // 编辑源（对应原项目 editSource）
             ListTile(
-              leading: Icon(
-                Icons.thumb_up,
-                color: bookScore > 0 ? Colors.red : null,
-              ),
-              title: const Text('好评'),
+              leading: const Icon(Icons.edit),
+              title: const Text('编辑源'),
               onTap: () {
                 Navigator.pop(context);
-                notifier.setBookScore(searchBook, 1);
+                Navigator.of(this.context).push(
+                  MaterialPageRoute(
+                    builder: (context) => BookSourceEditActivity(
+                      bookSourceUrl: searchBook.origin,
+                    ),
+                  ),
+                );
               },
             ),
-            // 差评（对应原项目 setBookScore -1）
-            ListTile(
-              leading: Icon(
-                Icons.thumb_down,
-                color: bookScore < 0 ? Colors.blue : null,
-              ),
-              title: const Text('差评'),
-              onTap: () {
-                Navigator.pop(context);
-                notifier.setBookScore(searchBook, -1);
-              },
-            ),
-            // 取消评分（对应原项目 setBookScore 0）
-            if (bookScore != 0)
-              ListTile(
-                leading: const Icon(Icons.remove_circle_outline),
-                title: const Text('取消评分'),
-                onTap: () {
-                  Navigator.pop(context);
-                  notifier.setBookScore(searchBook, 0);
-                },
-              ),
             const Divider(),
             // 禁用书源（对应原项目 disableSource）
             ListTile(
@@ -644,11 +602,11 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
             ListTile(
               leading: Icon(
                 Icons.delete,
-                color: Theme.of(context).colorScheme.error,
+                color: Theme.of(this.context).colorScheme.error,
               ),
               title: Text(
                 '删除书源',
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                style: TextStyle(color: Theme.of(this.context).colorScheme.error),
               ),
               onTap: () async {
                 Navigator.pop(context);

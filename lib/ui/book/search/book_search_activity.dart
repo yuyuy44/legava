@@ -32,10 +32,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   StreamSubscription? _historySubscription;
   StreamSubscription? _bookshelfSubscription;
+  StreamSubscription? _groupsSubscription;
 
   List<SearchBook> _searchResults = [];
   List<Book> _bookshelfResults = []; // 书架搜索结果（对应原项目 bookAdapter）
   List<String> _searchHistory = [];
+  List<String> _groups = []; // 启用的分组列表（对应原项目 SearchActivity.groups）
   bool _isSearching = false;
   bool _showHistory = true;
   late SearchScope _searchScope; // 搜索范围（对应原项目 SearchScope）
@@ -53,6 +55,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
     _loadBookshelfKeys();
     upHistory(null);
+
+    // 订阅启用的分组列表（对应原项目 SearchActivity.initData Line 308-312）
+    _groupsSubscription = appDb.bookSourceDao.flowEnabledGroups().listen((groups) {
+      if (mounted) {
+        setState(() {
+          _groups = groups;
+        });
+      }
+    });
 
     // 监听滚动到底部事件（对应原项目 SearchActivity Line 247-268）
     _scrollController.addListener(_onScroll);
@@ -420,7 +431,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               _performSearch(_searchController.text);
             },
           ),
-          // 菜单（对应原项目 book_search.xml 菜单项）
+          // 菜单（对应原项目 book_search.xml 菜单项 + onMenuOpened 动态分组）
           PopupMenuButton<String>(
             onSelected: (value) => _handleMenuAction(value),
             itemBuilder: (context) => [
@@ -444,7 +455,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       : '搜索范围: ${_searchScope.displayNames.join(', ')}',
                 ),
               ),
-              // 日志（对应原项目 menu_log）
+              // 动态分组选项（对应原项目 onMenuOpened Line 116-154）
+              ..._buildGroupMenuItems(),
+              // 日志（对应原项目 menu_log，orderInCategory=9999）
               const PopupMenuItem(
                 value: 'log',
                 child: Text('日志'),
@@ -519,6 +532,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       case 'search_scope':
         _showSearchScopeDialog();
         break;
+      case 'all_source':
+        // 全部书源（对应原项目 R.id.menu_1）
+        _searchScope.update('');
+        setState(() {});
+        break;
       case 'log':
         // 日志（对应原项目 menu_log -> AppLogDialog）
         showDialog(
@@ -526,7 +544,69 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           builder: (context) => const AppLogDialog(),
         );
         break;
+      default:
+        // 动态分组菜单项处理（对应原项目 onCompatOptionsItemSelected else 分支）
+        if (action.startsWith('group_remove:')) {
+          // 已选中的分组，点击移除（对应原项目 menu_group_1）
+          final groupName = action.substring('group_remove:'.length);
+          _searchScope.remove(groupName);
+          setState(() {});
+        } else if (action.startsWith('group_add:')) {
+          // 未选中的分组，点击选择（对应原项目 menu_group_2）
+          final groupName = action.substring('group_add:'.length);
+          _searchScope.update(groupName);
+          setState(() {});
+        }
     }
+  }
+
+  /// 构建动态分组菜单项（对应原项目 SearchActivity.onMenuOpened Line 116-154）
+  ///
+  /// Android 原项目使用两个菜单组：
+  /// - menu_group_1：已选中的分组（可多选，点击取消选中即移除）
+  /// - menu_group_2：未选中的分组 + "全部书源"（单选，点击选中即替换当前范围）
+  List<PopupMenuEntry<String>> _buildGroupMenuItems() {
+    final items = <PopupMenuEntry<String>>[];
+    final searchScopeNames = _searchScope.displayNames;
+
+    // menu_group_1：已选中的分组（对应原项目 onMenuOpened Line 122-127）
+    // 如果 searchScope 是书源类型，添加书源名称到已选中列表
+    if (_searchScope.isSource()) {
+      items.add(CheckedPopupMenuItem(
+        value: 'group_remove:${searchScopeNames.first}',
+        checked: true,
+        child: Text(searchScopeNames.first),
+      ));
+    }
+
+    // menu_group_2："全部书源" + 未选中的分组（对应原项目 onMenuOpened Line 128-145）
+    // "全部书源"（对应原项目 R.id.menu_1）
+    items.add(CheckedPopupMenuItem(
+      value: 'all_source',
+      checked: searchScopeNames.isEmpty,
+      child: const Text('全部书源'),
+    ));
+
+    // 遍历所有分组，添加到对应菜单组
+    for (final group in _groups) {
+      if (searchScopeNames.contains(group)) {
+        // 已选中的分组 → menu_group_1（点击可移除）
+        items.add(CheckedPopupMenuItem(
+          value: 'group_remove:$group',
+          checked: true,
+          child: Text(group),
+        ));
+      } else {
+        // 未选中的分组 → menu_group_2（点击可选中，替换当前范围）
+        items.add(CheckedPopupMenuItem(
+          value: 'group_add:$group',
+          checked: false,
+          child: Text(group),
+        ));
+      }
+    }
+
+    return items;
   }
 
   /// 显示搜索范围对话框（对应原项目 alertSearchScope）
@@ -674,208 +754,196 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final sourceCount = book.origins.length;
     // 检查是否已在书架（对应原项目 SearchViewModel.isInBookShelf）
     final isInBookshelf = _isInBookshelf(book);
+    // 获取分类标签列表（对应原项目 BaseBook.getKindList()，字数+类型合并为标签）
+    final kindList = book.getKindList();
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: InkWell(
-        onTap: () {
-          // 点击搜索结果直接进入书籍详情页（对应原项目 SearchAdapter 点击行为）
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => BookInfoActivity(
-                bookUrl: book.bookUrl,
-                name: book.name,
-                author: book.author,
-              ),
+    return InkWell(
+      onTap: () {
+        // 点击搜索结果直接进入书籍详情页（对应原项目 SearchAdapter 点击行为）
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => BookInfoActivity(
+              bookUrl: book.bookUrl,
+              name: book.name,
+              author: book.author,
             ),
-          );
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 封面
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: SizedBox(
-                  width: 80,
-                  height: 110,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                            ? Image.network(
-                                book.coverUrl!,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return Container(
+          ),
+        );
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 封面（对应原项目 CoverImageView 80x110dp）
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: SizedBox(
+                width: 80,
+                height: 110,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: book.coverUrl != null && book.coverUrl!.isNotEmpty
+                          ? Image.network(
+                              book.coverUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) {
+                                return Container(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.surfaceContainerHighest,
+                                  child: Icon(
+                                    Icons.book,
                                     color: Theme.of(
                                       context,
-                                    ).colorScheme.surfaceContainerHighest,
-                                    child: Icon(
-                                      Icons.book,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                                    ),
-                                  );
-                                },
-                              )
-                            : Container(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.surfaceContainerHighest,
-                                child: Icon(
-                                  Icons.book,
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                      ),
-                      // 已在书架标记（对应原项目 SearchAdapter 中的书架标记图标）
-                      if (isInBookshelf)
-                        Positioned(
-                          top: 2,
-                          left: 2,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: const Icon(
-                              Icons.bookmark,
-                              size: 12,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(width: 12),
-
-              // 信息
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 书名
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            book.name,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        // 书源数量徽章（对应原项目 SearchAdapter 中的源数量显示）
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '$sourceCount个书源',
-                            style: TextStyle(
-                              fontSize: 10,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                                );
+                              },
+                            )
+                          : Container(
                               color: Theme.of(
                                 context,
-                              ).colorScheme.onPrimaryContainer,
+                              ).colorScheme.surfaceContainerHighest,
+                              child: Icon(
+                                Icons.book,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                    ),
+                    // 源数量徽章（对应原项目 BadgeView bv_originCount，在封面右上角）
+                    if (sourceCount > 1)
+                      Positioned(
+                        top: 2,
+                        right: 2,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.error,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '$sourceCount',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
                         ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 4),
-
-                    // 作者
-                    Text(
-                      '作者:${book.author}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.7),
-                      ),
-                    ),
-
-                    const SizedBox(height: 4),
-
-                    // 分类
-                    if (book.kind != null && book.kind!.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.secondaryContainer,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          book.kind!,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSecondaryContainer,
-                          ),
-                        ),
-                      ),
-
-                    const SizedBox(height: 4),
-
-                    // 最新章节
-                    if (book.latestChapterTitle != null)
-                      Text(
-                        '最新:${book.latestChapterTitle}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onSurface.withValues(alpha: 0.6),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-
-                    const SizedBox(height: 4),
-
-                    // 简介
-                    if (book.intro != null && book.intro!.isNotEmpty)
-                      Text(
-                        book.intro!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onSurface.withValues(alpha: 0.6),
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                       ),
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+
+            const SizedBox(width: 12),
+
+            // 信息（对应原项目 SearchAdapter bind 中的文字区域）
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 书名 + 书架标记（对应原项目 tv_name + CircleImageView 绿色小圆点）
+                  Row(
+                    children: [
+                      // 书架标记（对应原项目 8x8dp 绿色小圆点，在书名左侧）
+                      if (isInBookshelf) ...[
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: Colors.green,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      Expanded(
+                        child: Text(
+                          book.name,
+                          style: const TextStyle(
+                            fontSize: 16,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 4),
+
+                  // 作者（对应原项目 tv_author，格式化字符串 R.string.author_show）
+                  Text(
+                    '作者:${book.author}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.7),
+                    ),
+                  ),
+
+                  // 分类标签栏（对应原项目 LabelsBar ll_kind，使用 getKindList() 多标签）
+                  if (kindList.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 2,
+                      children: kindList.map((kind) => Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.secondaryContainer,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          kind,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(context).colorScheme.onSecondaryContainer,
+                          ),
+                        ),
+                      )).toList(),
+                    ),
+                  ],
+
+                  const SizedBox(height: 2),
+
+                  // 最新章节（对应原项目 tv_lasted，格式化字符串 R.string.lasted_show）
+                  if (book.latestChapterTitle != null)
+                    Text(
+                      '最新:${book.latestChapterTitle}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+
+                  const SizedBox(height: 2),
+
+                  // 简介（对应原项目 tv_introduce，trimIntro() 处理）
+                  if (book.intro != null && book.intro!.isNotEmpty)
+                    Text(
+                      book.intro!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -895,6 +963,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _searchController.dispose();
     _searchFocusNode.dispose();
     _scrollController.dispose();
+    _groupsSubscription?.cancel();
     super.dispose();
   }
 }

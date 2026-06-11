@@ -10,6 +10,7 @@ abstract class DictRuleAdapterCallback {
   void delete(DictRule rule);
   void edit(DictRule rule);
   void upOrder();
+  void reorder(int oldIndex, int newIndex);
   void upCountView(int selectedCount, int totalCount);
 }
 
@@ -37,14 +38,21 @@ class _DictRuleAdapterState extends State<DictRuleAdapter> {
       return const Center(child: Text('暂无词典规则'));
     }
 
-    return ListView.builder(
+    // 对应原项目 ItemTouchCallback(isCanDrag = true) + ReorderableListView
+    return ReorderableListView.builder(
       itemCount: widget.rules.length,
+      onReorderItem: (int oldIndex, int newIndex) {
+        // 对应原项目 ItemTouchCallback.swap
+        widget.callback.reorder(oldIndex, newIndex);
+      },
       itemBuilder: (context, index) {
         final rule = widget.rules[index];
         final isSelected = widget.selectedRules.contains(rule);
 
         return _DictRuleItem(
+          key: ValueKey(rule.name),
           rule: rule,
+          index: index,
           isSelected: isSelected,
           onToggleSelected: () => _toggleSelection(rule),
           onEnabledChanged: (enabled) => _onEnabledChanged(rule, enabled),
@@ -75,9 +83,17 @@ class _DictRuleAdapterState extends State<DictRuleAdapter> {
   }
 }
 
-/// 词典规则列表项
+/// 词典规则列表项 - 对应原项目 item_dict_rule.xml
+///
+/// 原项目布局结构：
+/// LinearLayout (horizontal, padding=8dp, gravity=center)
+///   ├── ThemeCheckBox (cb_name, weight=1, 带文字)
+///   ├── ThemeSwitch (swt_enabled, marginLeft/Right=6dp)
+///   ├── AppCompatImageView (iv_edit, 36dp x 36dp, padding=6dp)
+///   └── AppCompatImageView (iv_delete, 36dp x 36dp, padding=6dp)
 class _DictRuleItem extends StatelessWidget {
   final DictRule rule;
+  final int index;
   final bool isSelected;
   final VoidCallback onToggleSelected;
   final ValueChanged<bool> onEnabledChanged;
@@ -85,7 +101,9 @@ class _DictRuleItem extends StatelessWidget {
   final VoidCallback onDelete;
 
   const _DictRuleItem({
+    super.key,
     required this.rule,
+    required this.index,
     required this.isSelected,
     required this.onToggleSelected,
     required this.onEnabledChanged,
@@ -95,39 +113,71 @@ class _DictRuleItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Theme.of(
-        context,
-      ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-      child: ListTile(
-        leading: Checkbox(
-          value: isSelected,
-          onChanged: (_) => onToggleSelected(),
-        ),
-        title: Text(rule.name),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 启用/禁用开关
-            Switch(
-              value: rule.enabled,
-              onChanged: (value) => onEnabledChanged(value),
+    // 对应原项目 root.setBackgroundColor(ColorUtils.withAlpha(context.backgroundColor, 0.5f))
+    return ReorderableDelayedDragStartListener(
+      index: index,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            color: Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest
+                .withValues(alpha: 0.5),
+            // 对应原项目 LinearLayout padding=8dp
+            padding: const EdgeInsets.all(8.0),
+            child: Row(
+              children: [
+                // 对应原项目 cb_name (CheckBox, weight=1, 带文字)
+                Expanded(
+                  child: Row(
+                    children: [
+                      Checkbox(
+                        value: isSelected,
+                        onChanged: (_) => onToggleSelected(),
+                      ),
+                      Expanded(
+                        child: Text(
+                          rule.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // 对应原项目 swt_enabled (Switch, marginLeft/Right=6dp)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6.0),
+                  child: Switch(
+                    value: rule.enabled,
+                    onChanged: (value) => onEnabledChanged(value),
+                  ),
+                ),
+                // 对应原项目 iv_edit (36dp x 36dp, padding=6dp)
+                IconButton(
+                  icon: const Icon(Icons.edit, size: 20),
+                  onPressed: onEdit,
+                  tooltip: '编辑',
+                  padding: const EdgeInsets.all(6.0),
+                  constraints:
+                      const BoxConstraints(minWidth: 36.0, minHeight: 36.0),
+                ),
+                // 对应原项目 iv_delete (36dp x 36dp, padding=6dp)
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, size: 20),
+                  onPressed: onDelete,
+                  tooltip: '删除',
+                  padding: const EdgeInsets.all(6.0),
+                  constraints:
+                      const BoxConstraints(minWidth: 36.0, minHeight: 36.0),
+                ),
+              ],
             ),
-            // 编辑按钮
-            IconButton(
-              icon: const Icon(Icons.edit),
-              onPressed: onEdit,
-              tooltip: '编辑',
-            ),
-            // 删除按钮
-            IconButton(
-              icon: const Icon(Icons.delete),
-              onPressed: onDelete,
-              tooltip: '删除',
-            ),
-          ],
-        ),
-        onTap: onToggleSelected,
+          ),
+          // 对应原项目 binding.recyclerView.addItemDecoration(VerticalDivider(this))
+          const Divider(height: 1, thickness: 1),
+        ],
       ),
     );
   }

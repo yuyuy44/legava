@@ -519,6 +519,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   }
 
   /// 构建带焦点追踪的 TextFormField（对应原项目 window.decorView.findFocus() 焦点追踪）
+  /// 原项目使用 TextInputLayout（下划线边框风格），此处对齐使用下划线风格
   Widget _buildFormField({
     required String fieldKey,
     required TextEditingController controller,
@@ -526,6 +527,12 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     int maxLines = 1,
     String? Function(String?)? validator,
   }) {
+    // 将 InputDecoration 的边框统一设置为下划线风格，对齐原项目 TextInputLayout
+    final underlineDecoration = decoration.copyWith(
+      border: const UnderlineInputBorder(),
+      enabledBorder: const UnderlineInputBorder(),
+      focusedBorder: const UnderlineInputBorder(),
+    );
     return Focus(
       onFocusChange: (hasFocus) {
         if (hasFocus) {
@@ -534,7 +541,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       },
       child: TextFormField(
         controller: controller,
-        decoration: decoration,
+        decoration: underlineDecoration,
         maxLines: maxLines,
         validator: validator,
       ),

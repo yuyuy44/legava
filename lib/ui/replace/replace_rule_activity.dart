@@ -162,14 +162,15 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                 value: 'add',
                 child: Text('添加替换规则'),
               ),
-              const PopupMenuItem(
-                value: 'import_online',
-                child: Text('在线导入'),
-              ), // menu_import_onLine
+              // 本地导入在前，在线导入在后（对应原项目菜单顺序 menu_import_local -> menu_import_onLine）
               const PopupMenuItem(
                 value: 'import_local',
                 child: Text('本地导入'),
               ), // menu_import_local
+              const PopupMenuItem(
+                value: 'import_online',
+                child: Text('在线导入'),
+              ), // menu_import_onLine
               const PopupMenuItem(
                 value: 'import_qr',
                 child: Text('二维码导入'),

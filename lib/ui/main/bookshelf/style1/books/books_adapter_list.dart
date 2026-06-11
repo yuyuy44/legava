@@ -76,7 +76,7 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 封面图片 + Badge（对应原项目 iv_cover: 66dp x 90dp）
+            // 封面图片（对应原项目 iv_cover: 66dp x 90dp，无 BadgeView）
             SizedBox(
               width: 66,
               height: 90,
@@ -116,29 +116,6 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                         ),
                       ),
                     ),
-                  // Badge 显示未读章节数（对应原项目 BadgeView）
-                  if (showUnread && book.unreadChapterNum > 0)
-                    Positioned(
-                      top: 2,
-                      right: 2,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.error,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        constraints: const BoxConstraints(minWidth: 14),
-                        child: Text(
-                          '${book.unreadChapterNum}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -151,23 +128,71 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 书名（对应原项目 tv_name: 16sp, primaryText, 单行）
-                  Text(
-                    book.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      // 有更新时书名颜色高亮
-                      color: book.hasUpdate
-                          ? Theme.of(context).colorScheme.primary
-                          : null,
+                  // 书名 + BadgeView（对应原项目 tv_name + fl_has_new）
+                  // 原项目 BadgeView 在书名右侧（fl_has_new），不在封面上
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          book.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            // 有更新时书名颜色高亮
+                            color: book.hasUpdate
+                                ? Theme.of(context).colorScheme.primary
+                                : null,
+                          ),
+                        ),
+                      ),
+                      // BadgeView 未读章节数（对应原项目 fl_has_new 中的 BadgeView，在书名右侧）
+                      if (showUnread && book.unreadChapterNum > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.error,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          constraints: const BoxConstraints(minWidth: 14),
+                          child: Text(
+                            '${book.unreadChapterNum}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                    ],
+                  ),
+                  // 作者 + 最后更新时间（对应原项目 tv_author + tv_last_update_time 同行）
+                  // 原项目：作者在左侧，最后更新时间在右侧，同一行
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Row(
+                      children: [
+                        Icon(Icons.person_outline, size: 14, color: Colors.grey),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            book.author,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13, color: Colors.grey),
+                          ),
+                        ),
+                        if (showLastUpdateTime && book.latestChapterTime > 0) ...[
+                          const SizedBox(width: 8),
+                          Text(
+                            _formatTime(book.latestChapterTime),
+                            style: const TextStyle(fontSize: 13, color: Colors.grey),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  // 对应原项目：作者/进度/最新章节前有 iv_author/iv_read/iv_last 图标
-                  // 作者（对应原项目 tv_author: 13sp, tv_text_summary）
-                  _buildInfoRow(Icons.person_outline, book.author),
                   // 阅读进度（对应原项目 tv_read: 13sp, tv_text_summary）
                   if (readProgress.isNotEmpty)
                     _buildInfoRow(Icons.menu_book_outlined, readProgress),
@@ -179,12 +204,6 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                       color: book.hasUpdate
                           ? Theme.of(context).colorScheme.primary
                           : null,
-                    ),
-                  // 最后更新时间（对应原项目 tv_last_update_time）
-                  if (showLastUpdateTime && book.latestChapterTime > 0)
-                    _buildInfoRow(
-                      Icons.access_time,
-                      _formatTime(book.latestChapterTime),
                     ),
                   // 等待更新数（对应原项目 showWaitUpCount）
                   if (showWaitUpCount && book.lastCheckCount > 0)

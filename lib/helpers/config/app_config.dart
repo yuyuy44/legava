@@ -702,6 +702,12 @@ class AppConfig {
   set readAloudWakeLock(bool value) =>
       prefs.setBool('readAloudWakeLock', value);
 
+  /// 音频播放时保持唤醒（对应原项目 AppConfig.audioPlayUseWakeLock）
+  bool get audioPlayUseWakeLock =>
+      prefs.getBool(PreferKey.audioPlayWakeLock) ?? false;
+  set audioPlayUseWakeLock(bool value) =>
+      prefs.setBool(PreferKey.audioPlayWakeLock, value);
+
   /// 按页朗读（对应原项目 AppConfig.readAloudByPage Line 72-74）
   bool get readAloudByPage => prefs.getBool('readAloudByPage') ?? false;
   set readAloudByPage(bool value) => prefs.setBool('readAloudByPage', value);

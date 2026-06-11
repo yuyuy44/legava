@@ -1,252 +1,494 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/models/audio_play.dart';
 import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/constants/book_type.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/ui/about/app_log_dialog.dart';
+import 'package:legado_flutter/ui/login/source_login_dialog.dart';
+import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
+import 'package:legado_flutter/ui/book/toc/toc_activity.dart';
+import 'package:legado_flutter/ui/book/audio/audio_play_view_model.dart';
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
 
 /// 音频播放界面 - 对应原 Android 项目的 AudioPlayActivity
-class AudioPlayActivity extends ConsumerWidget {
+class AudioPlayActivity extends ConsumerStatefulWidget {
   final String bookUrl;
 
-  const AudioPlayActivity({super.key, required this.bookUrl});
+  /// 是否在书架中打开（对应原项目 AudioPlay.inBookshelf）
+  final bool inBookshelf;
+
+  const AudioPlayActivity({
+    super.key,
+    required this.bookUrl,
+    this.inBookshelf = true,
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AudioPlayActivity> createState() => _AudioPlayActivityState();
+}
+
+class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
+  /// 是否在书架中（对应原项目 AudioPlay.inBookshelf）
+  bool _inBookshelf = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _inBookshelf = widget.inBookshelf;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final audioState = ref.watch(audioPlayProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(audioState.currentChapter?.title ?? '音频播放'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings),
-            tooltip: '设置',
-            onPressed: () {
-              _showSettingsDialog(context, ref);
-            },
-          ),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              switch (value) {
-                case 'change_source':
-                  _changeSource(context, ref);
-                  break;
-                case 'remove_from_bookshelf':
-                  _removeFromBookshelf(context, ref);
-                  break;
-              }
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem<String>(
-                value: 'change_source',
-                child: Row(
-                  children: [
-                    Icon(Icons.swap_horiz),
-                    SizedBox(width: 8),
-                    Text('换源'),
-                  ],
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: 'remove_from_bookshelf',
-                child: Row(
-                  children: [
-                    Icon(Icons.delete),
-                    SizedBox(width: 8),
-                    Text('从书架移除'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // 封面
-          Expanded(
-            flex: 3,
-            child: Center(
-              child:
-                  audioState.book != null &&
-                      (audioState.book!.coverUrl?.isNotEmpty ?? false)
-                  ? Image.network(
-                      audioState.book!.coverUrl!,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) {
-                        return const Icon(Icons.music_note, size: 100);
-                      },
-                    )
-                  : const Icon(Icons.music_note, size: 100),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBackPress();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(audioState.currentChapter?.title ?? '音频播放'),
+          actions: [
+            // 换源按钮（对应原项目 menu_change_source，showAsAction="always"）
+            IconButton(
+              icon: const Icon(Icons.swap_horiz),
+              tooltip: '换源',
+              onPressed: () => _changeSource(),
             ),
-          ),
-
-          // 播放控制区域
-          Expanded(
-            flex: 2,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // 章节标题
-                  Text(
-                    audioState.currentChapter?.title ?? '未知章节',
-                    style: Theme.of(context).textTheme.titleLarge,
-                    textAlign: TextAlign.center,
+            PopupMenuButton<String>(
+              onSelected: (value) => _onMenuSelected(value),
+              itemBuilder: (context) => [
+                // 登录源（对应原项目 menu_login，当源有 loginUrl 时显示）
+                if (audioState.bookSource?.loginUrl?.isNotEmpty ?? false)
+                  PopupMenuItem<String>(
+                    value: 'login',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.login),
+                        const SizedBox(width: 8),
+                        const Text('登录源'),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 16),
-
-                  // 进度条（包含缓冲进度）（对应原项目 Line 293-295）
-                  Stack(
+                // 复制音频URL（对应原项目 menu_copy_audio_url）
+                PopupMenuItem<String>(
+                  value: 'copy_audio_url',
+                  child: Row(
                     children: [
-                      Slider(
-                        value: audioState.currentPosition,
-                        max: audioState.duration > 0
-                            ? audioState.duration
-                            : 1.0,
-                        onChanged: (value) {
-                          ref.read(audioPlayProvider.notifier).seekTo(value);
-                        },
-                      ),
-                      // 缓冲进度指示器
-                      if (audioState.bufferProgress > 0)
-                        Positioned.fill(
-                          child: LinearProgressIndicator(
-                            value: audioState.bufferProgress / 100.0,
-                            backgroundColor: Colors.transparent,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white.withValues(alpha: 0.3),
-                            ),
-                          ),
-                        ),
+                      const Icon(Icons.content_copy),
+                      const SizedBox(width: 8),
+                      const Text('复制播放地址'),
                     ],
                   ),
-
-                  // 时间显示和定时倒计时（对应原项目 Line 301-304）
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                ),
+                // 编辑书源（对应原项目 menu_edit_source）
+                PopupMenuItem<String>(
+                  value: 'edit_source',
+                  child: Row(
                     children: [
-                      Text(audioState.currentTimeFormatted),
-                      Row(
-                        children: [
-                          if (audioState.timeMinute > 0)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: Text(
-                                '${audioState.timeMinute}m',
-                                style: TextStyle(
-                                  color: Theme.of(context).primaryColor,
-                                ),
+                      const Icon(Icons.edit),
+                      const SizedBox(width: 8),
+                      const Text('编辑书源'),
+                    ],
+                  ),
+                ),
+                // WakeLock开关（对应原项目 menu_wake_lock，checkable）
+                // TODO: [WakeLock] 平台限制，Flutter 暂未实现 WakeLock 功能，仅保留菜单项
+                PopupMenuItem<String>(
+                  value: 'wake_lock',
+                  child: Row(
+                    children: [
+                      Icon(
+                        AppConfig.instance.audioPlayUseWakeLock
+                            ? Icons.check_box
+                            : Icons.check_box_outline_blank,
+                      ),
+                      const SizedBox(width: 8),
+                      const Text('保持唤醒'),
+                    ],
+                  ),
+                ),
+                // 应用日志（对应原项目 menu_log）
+                PopupMenuItem<String>(
+                  value: 'log',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.article),
+                      const SizedBox(width: 8),
+                      const Text('日志'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            // 封面
+            Expanded(
+              flex: 3,
+              child: Center(
+                child:
+                    audioState.book != null &&
+                        (audioState.book!.coverUrl?.isNotEmpty ?? false)
+                    ? Image.network(
+                        audioState.book!.coverUrl!,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) {
+                          return const Icon(Icons.music_note, size: 100);
+                        },
+                      )
+                    : const Icon(Icons.music_note, size: 100),
+              ),
+            ),
+
+            // 播放控制区域
+            Expanded(
+              flex: 2,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // 章节标题
+                    Text(
+                      audioState.currentChapter?.title ?? '未知章节',
+                      style: Theme.of(context).textTheme.titleLarge,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+
+                    // 进度条（包含缓冲进度）（对应原项目 Line 293-295）
+                    Stack(
+                      children: [
+                        Slider(
+                          value: audioState.currentPosition,
+                          max: audioState.duration > 0
+                              ? audioState.duration
+                              : 1.0,
+                          onChanged: (value) {
+                            ref.read(audioPlayProvider.notifier).seekTo(value);
+                          },
+                        ),
+                        // 缓冲进度指示器
+                        if (audioState.bufferProgress > 0)
+                          Positioned.fill(
+                            child: LinearProgressIndicator(
+                              value: audioState.bufferProgress / 100.0,
+                              backgroundColor: Colors.transparent,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white.withValues(alpha: 0.3),
                               ),
                             ),
-                          Text(audioState.totalTimeFormatted),
-                        ],
-                      ),
-                    ],
-                  ),
+                          ),
+                      ],
+                    ),
 
-                  const SizedBox(height: 16),
-
-                  // 播放控制按钮
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.skip_previous),
-                        onPressed: () {
-                          ref.read(audioPlayProvider.notifier).prev();
-                        },
-                      ),
-                      IconButton(
-                        icon: Icon(
-                          audioState.isPlaying
-                              ? Icons.pause_circle_filled
-                              : Icons.play_circle_filled,
-                          size: 64,
+                    // 时间显示和定时倒计时（对应原项目 Line 301-304）
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(audioState.currentTimeFormatted),
+                        Row(
+                          children: [
+                            if (audioState.timeMinute > 0)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: Text(
+                                  '${audioState.timeMinute}m',
+                                  style: TextStyle(
+                                    color: Theme.of(context).primaryColor,
+                                  ),
+                                ),
+                              ),
+                            Text(audioState.totalTimeFormatted),
+                          ],
                         ),
-                        onPressed: () {
-                          if (audioState.isPlaying) {
-                            ref.read(audioPlayProvider.notifier).pause();
-                          } else {
-                            ref.read(audioPlayProvider.notifier).play();
-                          }
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.skip_next),
-                        onPressed: () {
-                          ref.read(audioPlayProvider.notifier).next();
-                        },
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
 
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 16),
 
-                  // 功能按钮
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.timer),
-                        tooltip: '定时关闭',
-                        onPressed: () {
-                          _showTimerDialog(context, ref);
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.speed),
-                        tooltip: '播放速度',
-                        onPressed: () {
-                          _showSpeedDialog(context, ref);
-                        },
-                      ),
-                    ],
-                  ),
-                ],
+                    // 播放控制按钮
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.skip_previous),
+                          onPressed: () {
+                            ref.read(audioPlayProvider.notifier).prev();
+                          },
+                        ),
+                        IconButton(
+                          icon: Icon(
+                            audioState.isPlaying
+                                ? Icons.pause_circle_filled
+                                : Icons.play_circle_filled,
+                            size: 64,
+                          ),
+                          onPressed: () {
+                            if (audioState.isPlaying) {
+                              ref.read(audioPlayProvider.notifier).pause();
+                            } else {
+                              ref.read(audioPlayProvider.notifier).play();
+                            }
+                          },
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.skip_next),
+                          onPressed: () {
+                            ref.read(audioPlayProvider.notifier).next();
+                          },
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // 功能按钮（对应原项目 ll_play_menu）
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        // 播放模式切换（对应原项目 ivPlayMode）
+                        IconButton(
+                          icon: Icon(_getPlayModeIcon(audioState.playMode)),
+                          tooltip: audioState.playMode.name,
+                          onPressed: () {
+                            ref.read(audioPlayProvider.notifier).changePlayMode();
+                          },
+                        ),
+                        // 定时关闭（对应原项目 ivTimer）
+                        IconButton(
+                          icon: const Icon(Icons.timer),
+                          tooltip: '定时关闭',
+                          onPressed: () {
+                            _showTimerDialog();
+                          },
+                        ),
+                        // 快退/减速（对应原项目 ivFastRewind）
+                        IconButton(
+                          icon: const Icon(Icons.fast_rewind),
+                          tooltip: '减速',
+                          onPressed: () {
+                            ref.read(audioPlayProvider.notifier).adjustSpeed(-0.1);
+                          },
+                        ),
+                        // 播放速度显示
+                        Text(
+                          '${audioState.speed.toStringAsFixed(1)}X',
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                        // 快进/加速（对应原项目 ivFastForward）
+                        IconButton(
+                          icon: const Icon(Icons.fast_forward),
+                          tooltip: '加速',
+                          onPressed: () {
+                            ref.read(audioPlayProvider.notifier).adjustSpeed(0.1);
+                          },
+                        ),
+                        // 章节导航（对应原项目 ivChapter）
+                        IconButton(
+                          icon: const Icon(Icons.list),
+                          tooltip: '章节列表',
+                          onPressed: () {
+                            _openToc();
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  /// 从书架移除
-  Future<void> _removeFromBookshelf(BuildContext context, WidgetRef ref) async {
-    final audioState = ref.read(audioPlayProvider);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('确认移除'),
-        content: const Text('确定要从书架移除此书籍吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('移除'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      final book = audioState.book;
-      if (book != null) {
-        await appDb.bookDao.deleteBook(book: book);
-        if (context.mounted) {
-          Navigator.pop(context); // 返回上一页
-        }
-      }
+  /// 获取播放模式图标（对应原项目 updatePlayModeIcon / playMode.iconRes）
+  IconData _getPlayModeIcon(PlayMode mode) {
+    switch (mode) {
+      case PlayMode.listEndStop:
+        return Icons.stop_circle_outlined;
+      case PlayMode.singleLoop:
+        return Icons.repeat_one;
+      case PlayMode.random:
+        return Icons.shuffle;
+      case PlayMode.listLoop:
+        return Icons.repeat;
     }
   }
 
+  /// 菜单项选择处理（对应原项目 onCompatOptionsItemSelected）
+  void _onMenuSelected(String value) {
+    final audioState = ref.read(audioPlayProvider);
+    switch (value) {
+      // 登录源（对应原项目 menu_login）
+      case 'login':
+        final bookSource = audioState.bookSource;
+        if (bookSource != null) {
+          showDialog(
+            context: context,
+            builder: (context) => SourceLoginDialog(
+              sourceKey: bookSource.bookSourceUrl,
+              sourceType: 'bookSource',
+            ),
+          );
+        }
+        break;
+      // 复制音频URL（对应原项目 menu_copy_audio_url）
+      case 'copy_audio_url':
+        // 对应原项目 sendToClip(AudioPlayService.url)
+        // TODO: [AudioPlayService] 需要从 AudioPlay 获取当前播放 URL
+        final playUrl = audioState.currentChapter?.url ?? '';
+        if (playUrl.isNotEmpty) {
+          Clipboard.setData(ClipboardData(text: playUrl));
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('已复制播放地址')));
+          }
+        } else {
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('暂无播放地址')));
+          }
+        }
+        break;
+      // 编辑书源（对应原项目 menu_edit_source）
+      case 'edit_source':
+        final bookSource = audioState.bookSource;
+        if (bookSource != null) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => BookSourceEditActivity(
+                bookSourceUrl: bookSource.bookSourceUrl,
+              ),
+            ),
+          ).then((_) {
+            // 编辑完成后更新书源（对应原项目 sourceEditResult）
+            ref.read(audioPlayViewModelProvider.notifier).upSource();
+          });
+        }
+        break;
+      // WakeLock开关（对应原项目 menu_wake_lock）
+      case 'wake_lock':
+        // TODO: [WakeLock] 平台限制，Flutter 暂未实现 WakeLock 功能
+        AppConfig.instance.audioPlayUseWakeLock =
+            !AppConfig.instance.audioPlayUseWakeLock;
+        setState(() {});
+        break;
+      // 应用日志（对应原项目 menu_log）
+      case 'log':
+        showDialog(
+          context: context,
+          builder: (context) => const AppLogDialog(),
+        );
+        break;
+    }
+  }
+
+  /// 处理返回键（对应原项目 AudioPlayActivity.finish）
+  Future<void> _handleBackPress() async {
+    if (!mounted) return;
+    final book = ref.read(audioPlayProvider).book;
+    if (book == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+
+    // 已在书架中，直接退出（对应原项目 if (AudioPlay.inBookshelf) return super.finish()）
+    if (_inBookshelf) {
+      Navigator.of(context).pop();
+      return;
+    }
+
+    // 不显示加入书架提示，直接从书架移除并退出（对应原项目 if (!AppConfig.showAddToShelfAlert)）
+    if (!AppConfig.instance.showAddToShelfAlert) {
+      await ref.read(audioPlayViewModelProvider.notifier).removeFromBookshelf();
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+      return;
+    }
+
+    // 显示加入书架提示对话框（对应原项目 alert(title = getString(R.string.add_to_bookshelf))）
+    _showAddToShelfDialog();
+  }
+
+  /// 显示加入书架提示对话框（对应原项目 AudioPlayActivity.finish 中的 alert）
+  void _showAddToShelfDialog() {
+    final book = ref.read(audioPlayProvider).book;
+    if (book == null) return;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('加入书架'),
+        content: Text('是否将《${book.name}》加入书架？'),
+        actions: [
+          // 不加入（对应原项目 noButton -> viewModel.removeFromBookshelf { super.finish() }）
+          TextButton(
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              await ref.read(audioPlayViewModelProvider.notifier).removeFromBookshelf();
+              if (mounted) {
+                Navigator.of(context).pop();
+              }
+            },
+            child: const Text('不加入'),
+          ),
+          // 加入书架（对应原项目 okButton -> book.removeType(notShelf); book.save(); inBookshelf=true）
+          TextButton(
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              book.removeType([BookType.notShelf]);
+              await appDb.bookDao.updateBook(book: book);
+              _inBookshelf = true;
+              if (mounted) {
+                setState(() {});
+              }
+            },
+            child: const Text('加入'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 打开章节目录（对应原项目 ivChapter.setOnClickListener -> tocActivityResult.launch）
+  void _openToc() {
+    final book = ref.read(audioPlayProvider).book;
+    if (book == null) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => TocScreen(bookUrl: book.bookUrl),
+      ),
+    ).then((result) {
+      // 对应原项目 tocActivityResult 回调
+      if (result != null && result is (int, int)) {
+        final chapterIndex = result.$1;
+        final pageIndex = result.$2;
+        final audioState = ref.read(audioPlayProvider);
+        if (chapterIndex != audioState.currentIndex || pageIndex == 0) {
+          ref.read(audioPlayProvider.notifier).jumpToChapter(chapterIndex);
+        }
+      }
+    });
+  }
+
   /// 显示定时关闭对话框
-  Future<void> _showTimerDialog(BuildContext context, WidgetRef ref) async {
+  Future<void> _showTimerDialog() async {
     final notifier = ref.read(audioPlayProvider.notifier);
     final currentMinutes = notifier.timeMinute;
 
@@ -306,83 +548,8 @@ class AudioPlayActivity extends ConsumerWidget {
     );
   }
 
-  /// 显示速度选择对话框
-  Future<void> _showSpeedDialog(BuildContext context, WidgetRef ref) async {
-    final notifier = ref.read(audioPlayProvider.notifier);
-    final audioState = ref.read(audioPlayProvider);
-    final currentSpeed = audioState.speed;
-
-    await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('播放速度'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.remove_circle_outline),
-                  onPressed: () {
-                    notifier.adjustSpeed(-0.1);
-                    Navigator.pop(context);
-                    _showSpeedDialog(context, ref); // 重新显示以更新速度
-                  },
-                ),
-                Text(
-                  currentSpeed.toStringAsFixed(1),
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.add_circle_outline),
-                  onPressed: () {
-                    notifier.adjustSpeed(0.1);
-                    Navigator.pop(context);
-                    _showSpeedDialog(context, ref); // 重新显示以更新速度
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('关闭'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 显示设置对话框
-  Future<void> _showSettingsDialog(BuildContext context, WidgetRef ref) async {
-    await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('音频播放设置'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('• 使用 Wake Lock 保持屏幕常亮'),
-            const Text('• 耳机拔出时自动暂停'),
-            const Text('• 允许与其他应用同时播放'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('关闭'),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// 换源（对应原项目 AudioPlayActivity.onCompatOptionsItemSelected Line 113）
-  void _changeSource(BuildContext context, WidgetRef ref) {
+  void _changeSource() {
     final audioState = ref.read(audioPlayProvider);
 
     if (audioState.book == null) {

@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // Clipboard
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_selector/file_selector.dart'; // 文件选择器
 import 'package:share_plus/share_plus.dart'; // 分享
@@ -15,7 +14,6 @@ import 'group_manage_dialog.dart'; // 分组管理对话框
 import 'package:legado_flutter/models/check_source.dart'; // CheckSource
 import 'package:legado_flutter/services/check_source_service.dart'; // checkSourceService
 import '../debug/book_source_debug_activity.dart'; // 书源调试页面
-import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart'; // 文本对话框
 import 'book_source_adapter.dart'; // BookSourceItem
 import 'package:legado_flutter/ui/login/source_login_activity.dart'; // 书源登录
 import 'package:legado_flutter/ui/book/search/search_scope.dart'; // SearchScope
@@ -921,59 +919,6 @@ class _BookSourceManageScreenState
         },
       ),
     );
-  }
-
-  /// 导出书源到剪贴板（对应原项目 saveToFile + share）
-  Future<void> _exportSources(BuildContext context, WidgetRef ref) async {
-    try {
-      // 获取所有书源
-      final state = ref.read(bookSourceManageProvider);
-      if (state.sources.isEmpty) {
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('没有可导出的书源')));
-        return;
-      }
-
-      // 获取完整的书源信息（需要查询数据库）
-      final allSources = await appDb.bookSourceDao.all;
-
-      // 导出为 JSON
-      final notifier = ref.read(bookSourceManageProvider.notifier);
-      final jsonString = await notifier.exportToFile(allSources);
-
-      if (jsonString == null || !context.mounted) return;
-
-      // 复制到剪贴板
-      await Clipboard.setData(ClipboardData(text: jsonString));
-
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('已导出 ${allSources.length} 个书源到剪贴板'),
-          action: SnackBarAction(
-            label: '查看',
-            onPressed: () {
-              // 显示 JSON 预览对话框（使用 TextDialog）
-              showDialog(
-                context: context,
-                builder: (context) => TextDialog(
-                  title: 'JSON 预览',
-                  content: jsonString,
-                  mode: TextDialogMode.text,
-                ),
-              );
-            },
-          ),
-        ),
-      );
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
-    }
   }
 
   /// 导出选中书源到文件（对应原项目 menu_export_selection Line 468-483）

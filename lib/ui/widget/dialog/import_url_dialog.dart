@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:legado_flutter/utils/import_url_cache.dart';
+import 'package:legado_flutter/utils/string_extensions.dart';
 
 /// 导入 URL 对话框（对应原项目 showImportDialog）
 ///
@@ -76,8 +77,9 @@ class _ImportUrlDialogState extends State<ImportUrlDialog> {
       if (text.isEmpty) {
         _filteredUrls = List.from(_allUrls);
       } else {
-        _filteredUrls =
-            _allUrls.where((url) => url.toLowerCase().contains(text)).toList();
+        _filteredUrls = _allUrls
+            .where((url) => url.toLowerCase().contains(text))
+            .toList();
       }
     });
   }
@@ -162,7 +164,7 @@ class _ImportUrlDialogState extends State<ImportUrlDialog> {
             final url = _controller.text.trim();
             if (url.isNotEmpty) {
               // 保存到历史记录（对应原项目 if (it.isAbsUrl() && !cacheUrls.contains(it))）
-              if (url.startsWith('http')) {
+              if (url.isAbsUrl()) {
                 ImportUrlCache.addUrl(widget.cacheKey, url);
               }
               Navigator.pop(context, url);

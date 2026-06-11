@@ -1,4 +1,6 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
 import 'explore_view_model.dart';
@@ -151,178 +153,194 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
     }
   }
 
-  /// 构建书籍卡片（对应原项目 item_search 布局）
+  /// 构建书籍列表项（对应原项目 item_search.xml + ExploreShowAdapter.bind）
   Widget _buildBookCard(SearchBook book, bool isInShelf) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: InkWell(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => BookInfoActivity(
-                name: book.name,
-                author: book.author,
-                bookUrl: book.bookUrl,
-              ),
+    final kindList = book.getKindList();
+
+    return InkWell(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => BookInfoActivity(
+              name: book.name,
+              author: book.author,
+              bookUrl: book.bookUrl,
             ),
-          );
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 封面
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
+          ),
+        );
+      },
+      child: Padding(
+        // 对应原项目 iv_cover 的 margin="8dp"
+        padding: const EdgeInsets.all(8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 封面（对应原项目 CoverImageView iv_cover, 80x110dp, margin=8dp）
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: SizedBox(
+                width: 80,
+                height: 110,
                 child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                    ? Image.network(
-                        book.coverUrl!,
-                        width: 80,
-                        height: 110,
+                    ? CachedNetworkImage(
+                        imageUrl: book.coverUrl!,
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            width: 80,
-                            height: 110,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHighest,
-                            child: Icon(
-                              Icons.book,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
-                            ),
-                          );
-                        },
+                        placeholder: (context, url) => Container(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
+                          child: Icon(
+                            Icons.book,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        errorWidget: (context, url, error) => Container(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
+                          child: Icon(
+                            Icons.book,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       )
                     : Container(
-                        width: 80,
-                        height: 110,
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceContainerHighest,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
                         child: Icon(
                           Icons.book,
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
               ),
+            ),
 
-              const SizedBox(width: 12),
+            // 对应原项目 iv_cover 右侧到信息区域的间距
+            const SizedBox(width: 8),
 
-              // 信息区域
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 书名 + 书架标记
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            book.name,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+            // 信息区域（对应原项目 LinearLayout，constraintLeft_toRightOf=iv_cover）
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 书名行（对应原项目 tv_name + iv_in_bookshelf）
+                  // 原项目: iv_in_bookshelf 在 tv_name 左侧，8x8dp 绿色小圆点
+                  // 原项目: tv_name constraintStart_toEndOf=iv_in_bookshelf
+                  Row(
+                    children: [
+                      // 书架标记（对应原项目 CircleImageView iv_in_bookshelf, 8x8dp, 绿色小圆点）
+                      if (isInShelf) ...[
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: Colors.green.shade600,
+                            borderRadius: BorderRadius.circular(4),
                           ),
                         ),
-                        if (isInShelf)
-                          const Icon(
-                            Icons.check_circle,
-                            color: Colors.green,
-                            size: 16,
-                          ),
+                        const SizedBox(width: 4),
                       ],
-                    ),
-
-                    const SizedBox(height: 4),
-
-                    // 作者
-                    Text(
-                      book.author,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.7),
-                      ),
-                    ),
-
-                    const SizedBox(height: 4),
-
-                    // 分类标签列表（对应原项目 getKindList）
-                    if (book.getKindList().isNotEmpty)
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: book.getKindList().map((tag) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.secondaryContainer,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              tag,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSecondaryContainer,
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-
-                    const SizedBox(height: 4),
-
-                    // 最新章节（对应原项目 latestChapterTitle）
-                    if (book.latestChapterTitle != null &&
-                        book.latestChapterTitle!.isNotEmpty)
-                      Text(
-                        book.latestChapterTitle!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onSurface.withValues(alpha: 0.6),
+                      // 书名（对应原项目 tv_name, 16sp, singleLine, textColor=primaryText）
+                      Expanded(
+                        child: Text(
+                          book.name,
+                          style: const TextStyle(fontSize: 16),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 3),
+
+                  // 下方信息区域（对应原项目 LinearLayout，marginTop=3dp，包含作者/分类/最新章节/简介）
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 作者（对应原项目 tv_author, 12sp, lines=1, textColor=primaryText）
+                      // 原项目使用 R.string.author_show 格式: "作者：%s"
+                      Text(
+                        'author_show'
+                            .getString(context)
+                            .replaceAll('%s', book.author),
+                        style: const TextStyle(fontSize: 12),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
 
-                    const SizedBox(height: 4),
-
-                    // 简介（对应原项目 intro）
-                    if (book.intro != null && book.intro!.isNotEmpty)
-                      Text(
-                        book.intro!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onSurface.withValues(alpha: 0.6),
+                      // 分类标签（对应原项目 LabelsBar ll_kind，在 tv_author 下方）
+                      if (kindList.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Wrap(
+                          spacing: 4,
+                          runSpacing: 2,
+                          children: kindList.map((kind) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .secondaryContainer,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                kind,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSecondaryContainer,
+                                ),
+                              ),
+                            );
+                          }).toList(),
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                  ],
-                ),
+                      ],
+
+                      // 最新章节（对应原项目 tv_lasted, 12sp, lines=1, textColor=primaryText）
+                      // 原项目使用 R.string.lasted_show 格式: "最新：%s"
+                      if (book.latestChapterTitle != null &&
+                          book.latestChapterTitle!.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'lasted_show'
+                              .getString(context)
+                              .replaceAll('%s', book.latestChapterTitle!),
+                          style: const TextStyle(fontSize: 12),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+
+                      // 简介（对应原项目 MultilineTextView tv_introduce, 12sp, match_parent 高度填满剩余空间）
+                      // 原项目使用 SearchBook.trimIntro(context) 处理，格式: "简介：%s" 或 "简介：暂无简介"
+                      if (book.intro != null && book.intro!.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          book.trimIntro(
+                            nullIntroText:
+                                'intro_show_null'.getString(context),
+                            introFormat: 'intro_show'.getString(context),
+                          ),
+                          style: const TextStyle(fontSize: 12),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
