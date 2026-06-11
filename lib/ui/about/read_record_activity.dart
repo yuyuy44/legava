@@ -219,19 +219,29 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                       return const CircularProgressIndicator();
                     }
                     final totalTime = snapshot.data ?? 0;
-                    return Column(
+                    return Row(
                       children: [
-                        const Text(
-                          '总阅读时间',
-                          style: TextStyle(fontSize: 14, color: Colors.grey),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _formatDuration(totalTime),
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
+                        Expanded(
+                          child: Column(
+                            children: [
+                              const Text(
+                                '总阅读时间',
+                                style: TextStyle(fontSize: 14, color: Colors.grey),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                _formatDuration(totalTime),
+                                style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
                           ),
+                        ),
+                        TextButton(
+                          onPressed: _clearAllRecords,
+                          child: const Text('清除'),
                         ),
                       ],
                     );
@@ -393,10 +403,49 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     return parts.join('');
   }
 
-  /// 格式化时间
+  /// 格式化时间（仅显示日期，对应原项目 yyyy-MM-dd 格式）
   String _formatTime(int timestamp) {
     final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
-    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')} '
-        '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+  }
+
+  /// 清除全部阅读记录（对应原项目 ReadRecordActivity 清除按钮）
+  Future<void> _clearAllRecords() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('清除全部'),
+        content: const Text('确定要清除所有阅读记录吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('清除', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      try {
+        await appDb.readRecordDao.clear();
+        if (mounted) {
+          setState(() {
+            _records.clear();
+          });
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('已清除所有阅读记录')));
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('清除失败: $e')));
+        }
+      }
+    }
   }
 }

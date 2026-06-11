@@ -179,7 +179,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
             child: Row(
               children: [
                 const Text(
-                  '编辑词典规则',
+                  '字典规则',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 18,
@@ -225,7 +225,7 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
                     TextField(
                       controller: _nameController,
                       decoration: const InputDecoration(
-                        labelText: '规则名称',
+                        labelText: '名称',
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -257,22 +257,6 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
                 ),
               ),
             ),
-
-          // 底部按钮
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('取消'),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(onPressed: _saveRule, child: const Text('保存')),
-              ],
-            ),
-          ),
         ],
       ),
     );

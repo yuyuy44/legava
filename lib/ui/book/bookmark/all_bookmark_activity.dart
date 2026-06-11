@@ -30,19 +30,20 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
       appBar: AppBar(
         title: const Text('所有书签'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.file_download),
-            tooltip: '导出为 JSON',
-            onPressed: () {
-              _pickDirectoryAndExport('json');
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              _pickDirectoryAndExport(value);
             },
-          ),
-          IconButton(
-            icon: const Icon(Icons.description),
-            tooltip: '导出为 Markdown',
-            onPressed: () {
-              _pickDirectoryAndExport('md');
-            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'json',
+                child: Text('导出为JSON'),
+              ),
+              const PopupMenuItem(
+                value: 'md',
+                child: Text('导出为Markdown'),
+              ),
+            ],
           ),
         ],
       ),

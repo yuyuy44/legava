@@ -43,7 +43,7 @@ class ReadRssActivity extends ConsumerStatefulWidget {
 
 class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     implements RssFavoritesDialogCallback {
-  bool _isFullScreen = false;
+  final bool _isFullScreen = false;
 
   /// WebView 控制器（用于返回键处理）
   InAppWebViewController? _webViewController;
@@ -140,142 +140,146 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         appBar: AppBar(
           // 对应原项目 onPageFinished 中更新标题（修复6: 页面标题同步）
           title: Text(_pageTitle ?? widget.title ?? 'RSS 阅读'),
-        actions: [
-          // 收藏按钮（对应原项目 menu_rss_star, showAsAction="always"）
-          // 原项目行为：点击总是先 addFavorite() 再弹对话框，图标用 primaryTextColor 着色
-          IconButton(
-            icon: Icon(
-              state.isStarred ? Icons.star : Icons.star_border,
+          actions: [
+            // 收藏按钮（对应原项目 menu_rss_star, showAsAction="always"）
+            // 原项目行为：点击总是先 addFavorite() 再弹对话框，图标用 primaryTextColor 着色
+            IconButton(
+              icon: Icon(state.isStarred ? Icons.star : Icons.star_border),
+              onPressed: () {
+                // 对应原项目：总是先 addFavorite 再弹配置对话框
+                notifier.addFavorite();
+                _showFavoriteDialog();
+              },
+              tooltip: state.isStarred ? '收藏配置' : '收藏',
             ),
-            onPressed: () {
-              // 对应原项目：总是先 addFavorite 再弹配置对话框
-              notifier.addFavorite();
-              _showFavoriteDialog();
-            },
-            tooltip: state.isStarred ? '收藏配置' : '收藏',
-          ),
-          // 更多菜单
-          PopupMenuButton<String>(
-            itemBuilder: (context) => [
-              const PopupMenuItem(value: 'refresh', child: Text('刷新')),
-              // 浏览器打开（对应原项目 Line 164-167）
-              const PopupMenuItem(
-                value: 'open_in_browser',
-                child: Text('浏览器打开'),
-              ),
-              // 登录（对应原项目 Line 178-180）
-              if (getSource()?.loginUrl != null &&
-                  getSource()!.loginUrl!.isNotEmpty)
+            // 更多菜单
+            PopupMenuButton<String>(
+              itemBuilder: (context) => [
+                const PopupMenuItem(value: 'refresh', child: Text('刷新')),
+                // 浏览器打开（对应原项目 Line 164-167）
                 const PopupMenuItem(
-                  value: 'login',
-                  child: Text('登录'),
+                  value: 'open_in_browser',
+                  child: Text('浏览器打开'),
                 ),
-              const PopupMenuItem(value: 'share', child: Text('分享')),
-              // TTS 朗读功能（对应原项目 Line 176, 345-361）
-              PopupMenuItem(
-                value: 'tts',
-                child: Row(
-                  children: [
-                    Icon(
-                      state.isTtsPlaying ? Icons.stop : Icons.volume_up,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(state.isTtsPlaying ? '停止朗读' : '朗读'),
-                  ],
+                // 登录（对应原项目 Line 178-180）
+                if (getSource()?.loginUrl != null &&
+                    getSource()!.loginUrl!.isNotEmpty)
+                  const PopupMenuItem(value: 'login', child: Text('登录')),
+                const PopupMenuItem(value: 'share', child: Text('分享')),
+                // TTS 朗读功能（对应原项目 Line 176, 345-361）
+                PopupMenuItem(
+                  value: 'tts',
+                  child: Row(
+                    children: [
+                      Icon(
+                        state.isTtsPlaying ? Icons.stop : Icons.volume_up,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(state.isTtsPlaying ? '停止朗读' : '朗读'),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-            onSelected: (value) async {
-              switch (value) {
-                case 'refresh':
-                  notifier.refresh();
-                  break;
-                case 'open_in_browser':
-                  // 浏览器打开（对应原项目 Line 164-167）
-                  final url = notifier.rssArticle?.link ?? state.url;
-                  final messenger = ScaffoldMessenger.of(context);
-                  if (url != null && url.isNotEmpty) {
-                    final uri = Uri.tryParse(url);
-                    if (uri != null && await canLaunchUrl(uri)) {
-                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+              ],
+              onSelected: (value) async {
+                switch (value) {
+                  case 'refresh':
+                    notifier.refresh();
+                    break;
+                  case 'open_in_browser':
+                    // 浏览器打开（对应原项目 Line 164-167）
+                    final url = notifier.rssArticle?.link ?? state.url;
+                    final messenger = ScaffoldMessenger.of(context);
+                    if (url != null && url.isNotEmpty) {
+                      final uri = Uri.tryParse(url);
+                      if (uri != null && await canLaunchUrl(uri)) {
+                        await launchUrl(
+                          uri,
+                          mode: LaunchMode.externalApplication,
+                        );
+                      } else {
+                        if (!mounted) return;
+                        messenger.showSnackBar(
+                          const SnackBar(content: Text('无法打开链接')),
+                        );
+                      }
                     } else {
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        const SnackBar(content: Text('无法打开链接')),
+                        const SnackBar(content: Text('URL 为空')),
                       );
                     }
-                  } else {
-                    if (!mounted) return;
-                    messenger.showSnackBar(
-                      const SnackBar(content: Text('URL 为空')),
-                    );
-                  }
-                  break;
-                case 'login':
-                  // 登录（对应原项目 Line 178-180）
-                  final loginUrl = getSource()?.loginUrl;
-                  if (loginUrl != null && loginUrl.isNotEmpty) {
-                    final uri = Uri.tryParse(loginUrl);
-                    if (uri != null) {
-                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                    break;
+                  case 'login':
+                    // 登录（对应原项目 Line 178-180）
+                    final loginUrl = getSource()?.loginUrl;
+                    if (loginUrl != null && loginUrl.isNotEmpty) {
+                      final uri = Uri.tryParse(loginUrl);
+                      if (uri != null) {
+                        await launchUrl(
+                          uri,
+                          mode: LaunchMode.externalApplication,
+                        );
+                      }
                     }
-                  }
-                  break;
-                case 'share':
-                  // 分享（对应原项目 Line 168-174）
-                  final state = ref.read(readRssViewModelProvider);
-                  final url = state.url ?? notifier.rssArticle?.link;
+                    break;
+                  case 'share':
+                    // 分享（对应原项目 Line 168-174）
+                    final state = ref.read(readRssViewModelProvider);
+                    final url = state.url ?? notifier.rssArticle?.link;
 
-                  if (url != null && url.isNotEmpty) {
-                    await SharePlus.instance.share(
-                      ShareParams(text: url, subject: widget.title ?? 'RSS 文章'),
-                    );
-                  } else {
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(const SnackBar(content: Text('URL 为空')));
-                  }
-                  break;
-                case 'tts':
-                  // TTS 朗读（对应原项目 Line 176, 345-361）
-                  // 原项目通过 evaluateJavascript("document.documentElement.outerHTML")
-                  // 获取 WebView 渲染后的完整 HTML，再用 Jsoup 解析提取文本
-                  await _startTtsFromWebView(notifier, state);
-                  break;
-              }
-            },
-          ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          // 内容区域（对应原项目 Line 368-392）
-          if (state.content != null)
-            // HTML 内容使用 WebView 渲染（对应原项目使用 WebView 加载 HTML）
-            _buildContentWebView(state, notifier)
-          else if (state.url != null)
-            // WebView
-            VisibleWebView(
-              initialUrl: state.url!,
-              headers: notifier.headerMap.isNotEmpty
-                  ? notifier.headerMap
-                  : null,
-              rssSource: getSource(),
-              onWebViewCreated: (controller) {
-                _webViewController = controller;
+                    if (url != null && url.isNotEmpty) {
+                      await SharePlus.instance.share(
+                        ShareParams(
+                          text: url,
+                          subject: widget.title ?? 'RSS 文章',
+                        ),
+                      );
+                    } else {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(const SnackBar(content: Text('URL 为空')));
+                    }
+                    break;
+                  case 'tts':
+                    // TTS 朗读（对应原项目 Line 176, 345-361）
+                    // 原项目通过 evaluateJavascript("document.documentElement.outerHTML")
+                    // 获取 WebView 渲染后的完整 HTML，再用 Jsoup 解析提取文本
+                    await _startTtsFromWebView(notifier, state);
+                    break;
+                }
               },
-              onPageFinished: (url) {
-                _updatePageTitle();
-              },
-            )
-          else
-            // 加载中
-            const Center(child: CircularProgressIndicator()),
-        ],
-      ),
-      // 原项目无 FAB，全屏退出通过系统返回键处理
+            ),
+          ],
+        ),
+        body: Stack(
+          children: [
+            // 内容区域（对应原项目 Line 368-392）
+            if (state.content != null)
+              // HTML 内容使用 WebView 渲染（对应原项目使用 WebView 加载 HTML）
+              _buildContentWebView(state, notifier)
+            else if (state.url != null)
+              // WebView
+              VisibleWebView(
+                initialUrl: state.url!,
+                headers: notifier.headerMap.isNotEmpty
+                    ? notifier.headerMap
+                    : null,
+                rssSource: getSource(),
+                onWebViewCreated: (controller) {
+                  _webViewController = controller;
+                },
+                onPageFinished: (url) {
+                  _updatePageTitle();
+                },
+              )
+            else
+              // 加载中
+              const Center(child: CircularProgressIndicator()),
+          ],
+        ),
+        // 原项目无 FAB，全屏退出通过系统返回键处理
       ),
     );
   }
@@ -338,9 +342,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       await notifier.readAloud(state.content!);
     } else {
       if (!mounted) return;
-      messenger.showSnackBar(
-        const SnackBar(content: Text('无法获取文章内容，无法朗读')),
-      );
+      messenger.showSnackBar(const SnackBar(content: Text('无法获取文章内容，无法朗读')));
     }
   }
 
@@ -370,9 +372,27 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   void _extractTextNodes(dom.Node node, StringBuffer buffer) {
     // 块级元素标签（对应原项目 Jsoup 块级元素分段行为）
     const blockTags = {
-      'p', 'div', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-      'li', 'tr', 'blockquote', 'section', 'article', 'header',
-      'footer', 'main', 'aside', 'nav', 'details', 'summary',
+      'p',
+      'div',
+      'br',
+      'h1',
+      'h2',
+      'h3',
+      'h4',
+      'h5',
+      'h6',
+      'li',
+      'tr',
+      'blockquote',
+      'section',
+      'article',
+      'header',
+      'footer',
+      'main',
+      'aside',
+      'nav',
+      'details',
+      'summary',
     };
 
     if (node is dom.Text) {
@@ -434,8 +454,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         return;
       }
 
-      final fileName =
-          '${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
       final filePath = '${directory.path}${Platform.pathSeparator}$fileName';
 
       // 判断是 URL 还是 Base64 数据（对应原项目 webData2bitmap Line 190-198）
@@ -459,9 +478,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     } catch (e) {
       AppLog().put('保存图片失败: $e');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('保存图片失败: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('保存图片失败: $e')));
     }
   }
 
@@ -475,7 +494,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
 
     // 对应原项目 HitTestResult.IMAGE_TYPE || SRC_IMAGE_ANCHOR_TYPE
     if (hitTestResult.type == InAppWebViewHitTestResultType.IMAGE_TYPE ||
-        hitTestResult.type == InAppWebViewHitTestResultType.SRC_IMAGE_ANCHOR_TYPE) {
+        hitTestResult.type ==
+            InAppWebViewHitTestResultType.SRC_IMAGE_ANCHOR_TYPE) {
       showModalBottomSheet(
         context: context,
         builder: (context) => SafeArea(
@@ -513,9 +533,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       final directory = await getDownloadsDirectory();
       if (directory == null) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('无法获取下载目录')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('无法获取下载目录')));
         return;
       }
       await _saveImage(webPic);
@@ -618,11 +638,14 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   /// Flutter InAppWebView 不支持同步 JS 接口，因此直接注入当前值。
   void _injectThisActivityBridge(InAppWebViewController controller) {
     final isNight = AppConfig.instance.isNightTheme;
-    controller.evaluateJavascript(source: '''
+    controller.evaluateJavascript(
+      source:
+          '''
       window.thisActivity = {
         isNightTheme: function() { return $isNight; }
       };
-    ''');
+    ''',
+    );
   }
 
   /// 更新页面标题（对应原项目 onPageFinished Line 449-462）
@@ -763,7 +786,10 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       shouldOverrideUrlLoading: (controller, navigationAction) async {
         final uri = navigationAction.request.url;
         if (uri == null) return NavigationActionPolicy.ALLOW;
-        return _handleShouldOverrideUrlLoading(source, Uri.parse(uri.toString()));
+        return _handleShouldOverrideUrlLoading(
+          source,
+          Uri.parse(uri.toString()),
+        );
       },
       // 图片长按保存（对应原项目 setOnLongClickListener Line 233-254）
       onLongPressHitTestResult: (controller, hitTestResult) {
@@ -776,7 +802,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       },
       // 修复2: SSL 错误处理（对应原项目 onReceivedSslError handler.proceed() Line 522-528）
       onReceivedServerTrustAuthRequest: (controller, challenge) async {
-        return ServerTrustAuthResponse(action: ServerTrustAuthResponseAction.PROCEED);
+        return ServerTrustAuthResponse(
+          action: ServerTrustAuthResponseAction.PROCEED,
+        );
       },
       onLoadStop: (controller, url) async {
         // 修复6: 页面标题同步（对应原项目 onPageFinished Line 449-462）

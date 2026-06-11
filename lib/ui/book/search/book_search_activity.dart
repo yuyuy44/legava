@@ -805,7 +805,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
                     // 作者
                     Text(
-                      book.author,
+                      '作者:${book.author}',
                       style: TextStyle(
                         fontSize: 13,
                         color: Theme.of(
@@ -845,7 +845,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     // 最新章节
                     if (book.latestChapterTitle != null)
                       Text(
-                        book.latestChapterTitle!,
+                        '最新:${book.latestChapterTitle}',
                         style: TextStyle(
                           fontSize: 12,
                           color: Theme.of(

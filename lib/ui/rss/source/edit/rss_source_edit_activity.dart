@@ -395,13 +395,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       appBar: AppBar(
         title: Text(widget.sourceUrl == null ? '新建RSS源' : '编辑RSS源'),
         actions: [
-          // 调试源按钮（对应原项目 menu_debug_source，showAsAction="always"）
-          IconButton(
-            icon: const Icon(Icons.bug_report),
-            tooltip: '调试源',
-            onPressed: () => _onMenuSelected('debug'),
-          ),
-          // 保存按钮（对应原项目 menu_save Line 128-131）
+          // 保存按钮（对应原项目 menu_save，showAsAction="always"，排在调试前面）
           IconButton(
             icon: const Icon(Icons.check),
             tooltip: '保存',
@@ -420,6 +414,12 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
               }
             },
           ),
+          // 调试源按钮（对应原项目 menu_debug_source，showAsAction="always"）
+          IconButton(
+            icon: const Icon(Icons.bug_report),
+            tooltip: '调试源',
+            onPressed: () => _onMenuSelected('debug'),
+          ),
           // 更多菜单
           PopupMenuButton<String>(
             onSelected: _onMenuSelected,
@@ -434,15 +434,11 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                     value: 'login',
                     child: Text('登录'),
                   ), // menu_login
-                // 设置源变量菜单（对应原项目 menu_set_source_variable Line 146）
-                const PopupMenuItem(
-                  value: 'set_source_variable',
-                  child: Text('设置源变量'),
-                ),
+                // 清除Cookie（对应原项目 menu_clear_cookie）
                 const PopupMenuItem(
                   value: 'clear_cookie',
                   child: Text('清除Cookie'),
-                ), // menu_clear_cookie
+                ),
                 // 自动补全（可勾选，对应原项目 menu_auto_complete checkable=true）
                 PopupMenuItem(
                   value: 'auto_complete',
@@ -462,18 +458,23 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                   value: 'paste',
                   child: Text('粘贴源'),
                 ), // menu_paste_source
+                // 设置源变量菜单（对应原项目 menu_set_source_variable）
+                const PopupMenuItem(
+                  value: 'set_source_variable',
+                  child: Text('设置源变量'),
+                ),
                 const PopupMenuItem(
                   value: 'qr_import',
                   child: Text('二维码导入'),
                 ), // menu_qr_code_camera
                 const PopupMenuItem(
-                  value: 'share_str',
-                  child: Text('文本分享'),
-                ), // menu_share_str
-                const PopupMenuItem(
                   value: 'share_qr',
                   child: Text('二维码分享'),
                 ), // menu_share_qr
+                const PopupMenuItem(
+                  value: 'share_str',
+                  child: Text('文本分享'),
+                ), // menu_share_str
                 const PopupMenuItem(
                   value: 'help',
                   child: Text('帮助'),
