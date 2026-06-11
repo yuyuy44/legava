@@ -14,6 +14,7 @@ import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/models/rss/rss_parser_default.dart';
 import 'package:legado_flutter/models/rss/rss_parser_by_rule.dart';
 import 'package:legado_flutter/models/analyze_rule/rule_data.dart';
+import 'package:legado_flutter/utils/json_utils.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -844,6 +845,127 @@ void main() {
       expect(restored.ruleTitle, equals(source.ruleTitle));
       expect(restored.ruleLink, equals(source.ruleLink));
       expect(restored.ruleContent, equals(source.ruleContent));
+    });
+  });
+
+  // ==================== camelCase/snake_case 兼容性测试 ====================
+
+  group('RssSource - camelCase JSON 兼容', () {
+    test('fromJson 支持 camelCase 键名（原项目格式）', () {
+      // 模拟从 https://www.yck2026.top/yuedu/rss/json/id/193.json 获取的数据
+      final camelCaseJson = {
+        'sourceUrl': 'https://example.com/rss',
+        'sourceName': '测试RSS源',
+        'sourceIcon': 'https://example.com/icon.png',
+        'sourceGroup': '新闻',
+        'enabled': true,
+        'sortUrl': '最新::https://example.com/latest',
+        'ruleArticles': 'div.item',
+        'ruleTitle': 'h2',
+        'ruleLink': 'a@href',
+        'ruleContent': 'div.content',
+        'enableJs': true,
+        'articleStyle': 0,
+        'singleUrl': false,
+      };
+
+      final source = RssSource.fromJson(camelCaseJson);
+
+      expect(source.sourceUrl, equals('https://example.com/rss'));
+      expect(source.sourceName, equals('测试RSS源'));
+      expect(source.sortUrl, equals('最新::https://example.com/latest'));
+      expect(source.ruleArticles, equals('div.item'));
+      expect(source.ruleTitle, equals('h2'));
+    });
+
+    test('fromJson 支持 snake_case 键名（数据库格式）', () {
+      final snakeCaseJson = {
+        'source_url': 'https://example.com/rss',
+        'source_name': '测试RSS源',
+        'source_icon': 'https://example.com/icon.png',
+        'source_group': '新闻',
+        'enabled': true,
+        'sort_url': '最新::https://example.com/latest',
+        'rule_articles': 'div.item',
+        'rule_title': 'h2',
+        'rule_link': 'a@href',
+        'rule_content': 'div.content',
+      };
+
+      final source = RssSource.fromJson(snakeCaseJson);
+
+      expect(source.sourceUrl, equals('https://example.com/rss'));
+      expect(source.sourceName, equals('测试RSS源'));
+      expect(source.ruleArticles, equals('div.item'));
+    });
+
+    test('fromJson 混合格式优先使用 snake_case', () {
+      // 当同时存在 camelCase 和 snake_case 键时，snake_case 优先
+      final mixedJson = {
+        'sourceUrl': 'https://camel.example.com/rss',
+        'source_url': 'https://snake.example.com/rss',
+        'sourceName': 'camel名称',
+        'source_name': 'snake名称',
+      };
+
+      final source = RssSource.fromJson(mixedJson);
+
+      // snake_case 键已存在时，camelCase 键转换后不会覆盖
+      expect(source.sourceUrl, equals('https://snake.example.com/rss'));
+      expect(source.sourceName, equals('snake名称'));
+    });
+
+    test('fromJson 支持标准在线导入 JSON 数组格式', () {
+      // 模拟从 URL 导入的 JSON 数组（camelCase 格式）
+      const jsonArrayStr = '''[
+        {
+          "sourceUrl": "https://rss1.example.com",
+          "sourceName": "RSS源1",
+          "sourceIcon": "https://rss1.example.com/icon.png",
+          "ruleArticles": "div.item",
+          "ruleTitle": "h2",
+          "ruleLink": "a@href"
+        },
+        {
+          "sourceUrl": "https://rss2.example.com",
+          "sourceName": "RSS源2",
+          "ruleArticles": "div.article",
+          "ruleTitle": "h3"
+        }
+      ]''';
+
+      final list = jsonDecode(jsonArrayStr) as List<dynamic>;
+      final sources = list
+          .whereType<Map<String, dynamic>>()
+          .map((json) => RssSource.fromJson(json))
+          .where((s) => s.sourceUrl.isNotEmpty)
+          .toList();
+
+      expect(sources.length, equals(2));
+      expect(sources[0].sourceUrl, equals('https://rss1.example.com'));
+      expect(sources[0].sourceName, equals('RSS源1'));
+      expect(sources[1].sourceUrl, equals('https://rss2.example.com'));
+    });
+
+    test('fromJson 嵌套对象也支持 camelCase', () {
+      // BookSource 的嵌套 rule 对象测试
+      final json = {
+        'bookSourceUrl': 'https://example.com',
+        'bookSourceName': '测试书源',
+        'ruleSearch': {
+          'bookList': 'div.item',
+          'name': 'h2',
+          'author': 'span.author',
+        },
+      };
+
+      // 使用 BookSource.fromJson 测试嵌套 camelCase
+      // 这里只验证 RssSource 不含嵌套对象，但 JsonUtils.camelToSnakeKeys 的递归处理
+      final converted = JsonUtils.camelToSnakeKeys(json);
+      expect(converted.containsKey('book_source_url'), isTrue);
+      expect(converted.containsKey('rule_search'), isTrue);
+      final ruleSearch = converted['rule_search'] as Map<String, dynamic>;
+      expect(ruleSearch.containsKey('book_list'), isTrue);
     });
   });
 }

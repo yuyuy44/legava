@@ -1,6 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'dart:convert';
 import '../../constants/constants.dart'; // AppPattern
+import '../../utils/json_utils.dart'; // JsonUtils
 import 'rule/explore_kind.dart';
 import 'rule/toc_rule.dart';
 import 'rule/explore_rule.dart';
@@ -183,8 +184,9 @@ class BookSource with JsExtensions, BaseSource {
     this.ruleReview,
   });
 
+  /// 从 JSON 反序列化，兼容 camelCase（原项目格式）和 snake_case（数据库格式）
   factory BookSource.fromJson(Map<String, dynamic> json) =>
-      _$BookSourceFromJson(json);
+      _$BookSourceFromJson(JsonUtils.camelToSnakeKeys(json));
   Map<String, dynamic> toJson() => _$BookSourceToJson(this);
 
   /// 获取搜索规则

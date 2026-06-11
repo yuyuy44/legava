@@ -8,6 +8,7 @@ import '../../helpers/rule_big_data_help.dart';
 import '../../models/analyze_rule/rule_data_interface.dart';
 import '../../utils/network_utils.dart';
 import '../../utils/md5_utils.dart';
+import '../../utils/json_utils.dart';
 import '../../helpers/config/app_config.dart';
 import '../../helpers/config/read_book_config.dart';
 import '../../models/local_book/local_book.dart';
@@ -204,7 +205,7 @@ class Book with RuleDataInterface, BaseBook {
     this.syncTime = 0,
   });
 
-  factory Book.fromJson(Map<String, dynamic> json) => _$BookFromJson(json);
+  factory Book.fromJson(Map<String, dynamic> json) => _$BookFromJson(JsonUtils.camelToSnakeKeys(json));
   Map<String, dynamic> toJson() => _$BookToJson(this);
 
   /// 获取显示封面
@@ -953,7 +954,7 @@ class ReadConfig {
   });
 
   factory ReadConfig.fromJson(Map<String, dynamic> json) =>
-      _$ReadConfigFromJson(json);
+      _$ReadConfigFromJson(JsonUtils.camelToSnakeKeys(json));
   Map<String, dynamic> toJson() => _$ReadConfigToJson(this);
 
   ReadConfig copyWith({

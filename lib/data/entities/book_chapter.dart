@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import '../../utils/network_utils.dart';
+import '../../utils/json_utils.dart';
 import 'replace_rule.dart';
 import '../../models/analyze_rule/analyze_url.dart';
 import '../../models/analyze_rule/rule_data_interface.dart';
@@ -105,7 +106,7 @@ class BookChapter with RuleDataInterface {
   });
 
   factory BookChapter.fromJson(Map<String, dynamic> json) =>
-      _$BookChapterFromJson(json);
+      _$BookChapterFromJson(JsonUtils.camelToSnakeKeys(json));
   Map<String, dynamic> toJson() => _$BookChapterToJson(this);
 
   /// 获取显示标题（对应原项目 BookChapter.getDisplayTitle）

@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+import '../../utils/json_utils.dart';
 
 part 'search_keyword.g.dart';
 
@@ -24,7 +25,7 @@ class SearchKeyword {
   }) : lastUseTime = lastUseTime ?? DateTime.now().millisecondsSinceEpoch;
 
   factory SearchKeyword.fromJson(Map<String, dynamic> json) =>
-      _$SearchKeywordFromJson(json);
+      _$SearchKeywordFromJson(JsonUtils.camelToSnakeKeys(json));
   
   Map<String, dynamic> toJson() => _$SearchKeywordToJson(this);
 

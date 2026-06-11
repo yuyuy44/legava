@@ -56,4 +56,62 @@ class JsonUtils {
   static String toJsonPretty(dynamic obj) {
     return JsonEncoder.withIndent('  ').convert(obj);
   }
+
+  /// 将 JSON Map 的 camelCase 键名转换为 snake_case（递归处理嵌套 Map）
+  ///
+  /// 原项目（Android）使用 GSON，字段名直接映射为 camelCase JSON 键名。
+  /// Flutter 项目使用 json_serializable，默认生成 snake_case 键名。
+  /// 此方法在反序列化前将 camelCase 键名转为 snake_case，
+  /// 使 Flutter 代码能兼容原项目的标准 JSON 格式。
+  ///
+  /// 例如: {"sourceUrl": "..."} -> {"source_url": "..."}
+  static Map<String, dynamic> camelToSnakeKeys(Map<String, dynamic> json) {
+    final result = <String, dynamic>{};
+    for (final entry in json.entries) {
+      final snakeKey = _camelToSnake(entry.key);
+      final value = entry.value;
+
+      // 递归处理嵌套 Map
+      dynamic convertedValue;
+      if (value is Map<String, dynamic>) {
+        convertedValue = camelToSnakeKeys(value);
+      } else if (value is List) {
+        convertedValue = value.map((item) {
+          if (item is Map<String, dynamic>) {
+            return camelToSnakeKeys(item);
+          }
+          return item;
+        }).toList();
+      } else {
+        convertedValue = value;
+      }
+
+      // 如果 snake_case 键已存在，优先保留已有的（避免覆盖数据库格式数据）
+      if (!json.containsKey(snakeKey) || snakeKey == entry.key) {
+        result[snakeKey] = convertedValue;
+      } else {
+        result[entry.key] = convertedValue;
+      }
+    }
+    return result;
+  }
+
+  /// 将 camelCase 字符串转换为 snake_case
+  ///
+  /// 例如: "sourceUrl" -> "source_url", "ruleArticles" -> "rule_articles"
+  static String _camelToSnake(String input) {
+    if (input.isEmpty) return input;
+    final buffer = StringBuffer();
+    for (var i = 0; i < input.length; i++) {
+      final char = input[i];
+      if (char.toUpperCase() == char && char.toLowerCase() != char) {
+        // 大写字母
+        if (i > 0) buffer.write('_');
+        buffer.write(char.toLowerCase());
+      } else {
+        buffer.write(char);
+      }
+    }
+    return buffer.toString();
+  }
 }

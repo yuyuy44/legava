@@ -13,7 +13,6 @@ import 'package:flutter_riverpod/legacy.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book_source_part.dart';
-import '../../utils/json_utils.dart';
 import '../../helpers/config/app_config.dart';
 import 'association_import_helper.dart';
 
@@ -189,36 +188,70 @@ class ImportBookSourceViewModel extends StateNotifier<ImportBookSourceState> {
   /// 对应原项目: ImportBookSourceViewModel.importSource() L131-187
   Future<List<BookSource>> _parseJsonToSources(String jsonText) async {
     try {
-      // 尝试解析为数组
-      final sources = JsonUtils.fromJsonList<BookSource>(
-        jsonText,
-        (json) => BookSource.fromJson(json),
-      );
-
-      if (sources != null && sources.isNotEmpty) {
-        // 验证书源有效性
-        final validSources = sources
-            .where((s) => s.bookSourceUrl.isNotEmpty)
-            .toList();
-        if (validSources.isEmpty) {
-          throw Exception('不是书源');
-        }
-        return validSources;
+      final decoded = _tryDecodeJson(jsonText);
+      if (decoded == null) {
+        throw Exception('不是书源');
       }
 
-      // 尝试解析为单个对象
-      final singleSource = JsonUtils.fromJson<BookSource>(
-        jsonText,
-        (json) => BookSource.fromJson(json),
-      );
+      // 对应原项目: 检查 sourceUrls 字段
+      if (decoded is Map<String, dynamic>) {
+        final sourceUrls = decoded['sourceUrls'];
+        if (sourceUrls is List && sourceUrls.isNotEmpty) {
+          // sourceUrls 格式: {"sourceUrls": ["url1", "url2", ...]}
+          final allSources = <BookSource>[];
+          for (final url in sourceUrls) {
+            if (url is String && url.isNotEmpty) {
+              try {
+                final urlJson = await AssociationImportHelper.importFromUrl(url);
+                final urlSources = await _parseJsonToSources(urlJson);
+                allSources.addAll(urlSources);
+              } catch (_) {
+                // 单个 URL 失败不影响其他
+              }
+            }
+          }
+          if (allSources.isNotEmpty) return allSources;
+        }
 
-      if (singleSource != null && singleSource.bookSourceUrl.isNotEmpty) {
-        return [singleSource];
+        // 单个 JSON 对象格式
+        final source = BookSource.fromJson(decoded);
+        if (source.bookSourceUrl.isNotEmpty) {
+          return [source];
+        }
+        throw Exception('不是书源');
+      }
+
+      // JSON 数组格式
+      if (decoded is List) {
+        final sources = <BookSource>[];
+        for (final item in decoded) {
+          if (item is Map<String, dynamic>) {
+            final source = BookSource.fromJson(item);
+            if (source.bookSourceUrl.isNotEmpty) {
+              sources.add(source);
+            }
+          }
+        }
+        if (sources.isNotEmpty) return sources;
+        throw Exception('不是书源');
       }
 
       throw Exception('不是书源');
     } catch (e) {
+      // 避免异常嵌套包装
+      if (e.toString().contains('不是书源')) {
+        rethrow;
+      }
       throw Exception('解析失败: $e');
+    }
+  }
+
+  /// 尝试解码 JSON
+  dynamic _tryDecodeJson(String jsonText) {
+    try {
+      return jsonDecode(jsonText);
+    } catch (_) {
+      return null;
     }
   }
 

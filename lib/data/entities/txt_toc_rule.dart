@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+import '../../utils/json_utils.dart';
 
 part 'txt_toc_rule.g.dart';
 
@@ -40,7 +41,7 @@ class TxtTocRule {
     this.enable = true,
   }) : id = id ?? DateTime.now().millisecondsSinceEpoch;
 
-  factory TxtTocRule.fromJson(Map<String, dynamic> json) => _$TxtTocRuleFromJson(json);
+  factory TxtTocRule.fromJson(Map<String, dynamic> json) => _$TxtTocRuleFromJson(JsonUtils.camelToSnakeKeys(json));
 
   Map<String, dynamic> toJson() => _$TxtTocRuleToJson(this);
 

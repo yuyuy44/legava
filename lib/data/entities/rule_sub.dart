@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+import '../../utils/json_utils.dart';
 
 part 'rule_sub.g.dart';
 
@@ -46,7 +47,7 @@ class RuleSub {
   }) : id = id ?? DateTime.now().millisecondsSinceEpoch,
        update = update ?? DateTime.now().millisecondsSinceEpoch;
 
-  factory RuleSub.fromJson(Map<String, dynamic> json) => _$RuleSubFromJson(json);
+  factory RuleSub.fromJson(Map<String, dynamic> json) => _$RuleSubFromJson(JsonUtils.camelToSnakeKeys(json));
 
   Map<String, dynamic> toJson() => _$RuleSubToJson(this);
 

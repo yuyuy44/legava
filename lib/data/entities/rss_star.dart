@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 import '../../utils/json_extensions.dart';
+import '../../utils/json_utils.dart';
 import 'rss_article.dart';
 
 part 'rss_star.g.dart';
@@ -68,7 +69,7 @@ class RssStar {
   });
 
   factory RssStar.fromJson(Map<String, dynamic> json) =>
-      _$RssStarFromJson(json);
+      _$RssStarFromJson(JsonUtils.camelToSnakeKeys(json));
 
   Map<String, dynamic> toJson() => _$RssStarToJson(this);
 

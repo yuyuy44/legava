@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+import '../../utils/json_utils.dart';
 
 part 'rss_read_record.g.dart';
 
@@ -28,7 +29,7 @@ class RssReadRecord {
     this.read = true,
   });
 
-  factory RssReadRecord.fromJson(Map<String, dynamic> json) => _$RssReadRecordFromJson(json);
+  factory RssReadRecord.fromJson(Map<String, dynamic> json) => _$RssReadRecordFromJson(JsonUtils.camelToSnakeKeys(json));
 
   Map<String, dynamic> toJson() => _$RssReadRecordToJson(this);
 

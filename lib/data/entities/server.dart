@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 import '../../utils/json_extensions.dart';
+import '../../utils/json_utils.dart';
 
 part 'server.g.dart';
 
@@ -36,7 +37,7 @@ class Server {
     this.sortNumber = 0,
   }) : id = id ?? DateTime.now().millisecondsSinceEpoch;
 
-  factory Server.fromJson(Map<String, dynamic> json) => _$ServerFromJson(json);
+  factory Server.fromJson(Map<String, dynamic> json) => _$ServerFromJson(JsonUtils.camelToSnakeKeys(json));
 
   Map<String, dynamic> toJson() => _$ServerToJson(this);
 
@@ -97,7 +98,7 @@ class WebDavConfig {
   WebDavConfig({this.url = '', this.username = '', this.password = ''});
 
   factory WebDavConfig.fromJson(Map<String, dynamic> json) =>
-      _$WebDavConfigFromJson(json);
+      _$WebDavConfigFromJson(JsonUtils.camelToSnakeKeys(json));
 
   Map<String, dynamic> toJson() => _$WebDavConfigToJson(this);
 

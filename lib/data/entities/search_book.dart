@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'book.dart';
 import '../../models/analyze_rule/rule_data_interface.dart';
 import '../../constants/constants.dart';
+import '../../utils/json_utils.dart';
 
 part 'search_book.g.dart';
 
@@ -113,7 +114,7 @@ class SearchBook with RuleDataInterface {
   });
 
   factory SearchBook.fromJson(Map<String, dynamic> json) =>
-      _$SearchBookFromJson(json);
+      _$SearchBookFromJson(JsonUtils.camelToSnakeKeys(json));
   Map<String, dynamic> toJson() => _$SearchBookToJson(this);
 
   /// 转换为 Book 对象

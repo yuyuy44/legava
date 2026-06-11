@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+import '../../utils/json_utils.dart';
 
 part 'keyboard_assist.g.dart';
 
@@ -30,7 +31,7 @@ class KeyboardAssist {
     this.serialNo = 0,
   });
 
-  factory KeyboardAssist.fromJson(Map<String, dynamic> json) => _$KeyboardAssistFromJson(json);
+  factory KeyboardAssist.fromJson(Map<String, dynamic> json) => _$KeyboardAssistFromJson(JsonUtils.camelToSnakeKeys(json));
 
   Map<String, dynamic> toJson() => _$KeyboardAssistToJson(this);
 

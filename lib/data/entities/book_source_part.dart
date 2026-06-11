@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 import '../app_database.dart';
+import '../../utils/json_utils.dart';
 import 'book_source.dart';
 
 part 'book_source_part.g.dart';
@@ -68,7 +69,7 @@ class BookSourcePart {
   });
 
   factory BookSourcePart.fromJson(Map<String, dynamic> json) =>
-      _$BookSourcePartFromJson(json);
+      _$BookSourcePartFromJson(JsonUtils.camelToSnakeKeys(json));
 
   Map<String, dynamic> toJson() => _$BookSourcePartToJson(this);
 

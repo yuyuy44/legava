@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 import '../../helpers/js_extensions.dart'; // JsExtensions
+import '../../utils/json_utils.dart'; // JsonUtils
 import 'base_source.dart'; // BaseSource
 
 part 'rss_source.g.dart';
@@ -196,8 +197,13 @@ class RssSource with JsExtensions, BaseSource {
     this.customOrder = 0,
   });
 
+  /// 从 JSON 反序列化，兼容 camelCase（原项目格式）和 snake_case（数据库格式）
+  ///
+  /// 原项目 GSON 使用 camelCase 键名（如 sourceUrl），
+  /// Flutter json_serializable 使用 snake_case（如 source_url）。
+  /// 此方法先转换键名再反序列化，确保两种格式都能正确解析。
   factory RssSource.fromJson(Map<String, dynamic> json) =>
-      _$RssSourceFromJson(json);
+      _$RssSourceFromJson(JsonUtils.camelToSnakeKeys(json));
 
   Map<String, dynamic> toJson() => _$RssSourceToJson(this);
 

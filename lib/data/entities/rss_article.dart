@@ -1,6 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'dart:convert';
 import '../../models/analyze_rule/rule_data_interface.dart'; // 添加 RuleDataInterface
+import '../../utils/json_utils.dart';
 import 'rss_star.dart';
 import 'base_rss_article.dart'; // 添加 BaseRssArticle 导入
 
@@ -81,7 +82,7 @@ class RssArticle with RuleDataInterface, BaseRssArticle {
   });
 
   factory RssArticle.fromJson(Map<String, dynamic> json) =>
-      _$RssArticleFromJson(json);
+      _$RssArticleFromJson(JsonUtils.camelToSnakeKeys(json));
 
   Map<String, dynamic> toJson() => _$RssArticleToJson(this);
 

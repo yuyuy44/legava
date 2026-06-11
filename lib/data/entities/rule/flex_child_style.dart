@@ -4,6 +4,7 @@
 library;
 
 import 'package:json_annotation/json_annotation.dart';
+import '../../../utils/json_utils.dart';
 
 part 'flex_child_style.g.dart';
 
@@ -42,7 +43,7 @@ class FlexChildStyle {
   static const defaultStyle = FlexChildStyle();
   
   factory FlexChildStyle.fromJson(Map<String, dynamic> json) =>
-      _$FlexChildStyleFromJson(json);
+      _$FlexChildStyleFromJson(JsonUtils.camelToSnakeKeys(json));
   
   Map<String, dynamic> toJson() => _$FlexChildStyleToJson(this);
   

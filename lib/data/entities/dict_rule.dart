@@ -1,6 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_url.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
+import '../../utils/json_utils.dart';
 
 part 'dict_rule.g.dart';
 
@@ -36,7 +37,7 @@ class DictRule {
   });
 
   factory DictRule.fromJson(Map<String, dynamic> json) =>
-      _$DictRuleFromJson(json);
+      _$DictRuleFromJson(JsonUtils.camelToSnakeKeys(json));
 
   Map<String, dynamic> toJson() => _$DictRuleToJson(this);
 

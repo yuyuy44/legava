@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+import '../../utils/json_utils.dart';
 
 part 'bookmark.g.dart';
 
@@ -49,7 +50,7 @@ class Bookmark {
   }) : time = time ?? DateTime.now().millisecondsSinceEpoch;
 
   factory Bookmark.fromJson(Map<String, dynamic> json) =>
-      _$BookmarkFromJson(json);
+      _$BookmarkFromJson(JsonUtils.camelToSnakeKeys(json));
   
   Map<String, dynamic> toJson() => _$BookmarkToJson(this);
 

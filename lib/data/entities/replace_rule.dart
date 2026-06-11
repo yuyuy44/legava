@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+import '../../utils/json_utils.dart';
 
 part 'replace_rule.g.dart';
 
@@ -74,7 +75,7 @@ class ReplaceRule {
   }) : id = id ?? DateTime.now().millisecondsSinceEpoch;
 
   factory ReplaceRule.fromJson(Map<String, dynamic> json) =>
-      _$ReplaceRuleFromJson(json);
+      _$ReplaceRuleFromJson(JsonUtils.camelToSnakeKeys(json));
 
   Map<String, dynamic> toJson() => _$ReplaceRuleToJson(this);
 
