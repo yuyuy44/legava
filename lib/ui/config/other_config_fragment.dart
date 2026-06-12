@@ -13,6 +13,7 @@ import 'package:legado_flutter/helpers/direct_link_upload.dart';
 import 'package:legado_flutter/services/web_service.dart';
 import 'package:legado_flutter/ui/config/config_view_model.dart';
 import 'package:legado_flutter/ui/localization_config.dart';
+import 'package:legado_flutter/utils/log_utils.dart';
 
 import 'check_source_config_dialog.dart';
 
@@ -464,6 +465,8 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             setState(() {
               AppConfig.instance.recordLog = value;
             });
+            // 对应原项目 MyFragment.onSharedPreferenceChanged "recordLog" -> LogUtils.upLevel()
+            LogUtils.setEnabled(value);
           },
         ),
 

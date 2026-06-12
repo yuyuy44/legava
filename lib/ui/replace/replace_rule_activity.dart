@@ -90,6 +90,12 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
             _searchKeyword = value.trim();
             if (_searchKeyword.isEmpty) {
               ref.read(replaceRuleViewModelProvider.notifier).loadRules();
+            } else if (_searchKeyword == '已启用') {
+              // 对应原项目搜索关键字"已启用"过滤
+              ref.read(replaceRuleViewModelProvider.notifier).loadEnabledRules();
+            } else if (_searchKeyword == '已禁用') {
+              // 对应原项目搜索关键字"已禁用"过滤
+              ref.read(replaceRuleViewModelProvider.notifier).loadDisabledRules();
             } else if (_searchKeyword == '无分组') {
               ref.read(replaceRuleViewModelProvider.notifier).loadNoGroupRules();
             } else if (_searchKeyword.startsWith('group:')) {
@@ -281,6 +287,17 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                   ],
                 ),
               ),
+              // 删除选中（对应原项目 menu_del_selection）
+              const PopupMenuItem(
+                value: 'del_selection',
+                child: Row(
+                  children: [
+                    Icon(Icons.delete),
+                    SizedBox(width: 8),
+                    Text('删除选中'),
+                  ],
+                ),
+              ),
             ],
           ),
           IconButton(
@@ -418,6 +435,11 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
       // 导出选中（对应原项目 Line 253-260）
       case 'export_selection':
         await _exportSelection();
+        break;
+
+      // 删除选中（对应原项目 menu_del_selection Line 227）
+      case 'del_selection':
+        await _deleteSelection();
         break;
     }
   }

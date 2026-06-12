@@ -212,6 +212,8 @@ flutter:
     - assets/defaultData/txtTocRule.json
     # 隐私协议
     - assets/privacyPolicy.md
+    # 更新日志
+    - assets/updateLog.md
     # Web UI 静态资源（AssetsWeb 服务）
     - assets/web/
     # 国际化多语言文件（flutter_localization JSON Asset）

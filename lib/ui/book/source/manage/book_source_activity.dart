@@ -1,10 +1,13 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_selector/file_selector.dart'; // 文件选择器
 import 'package:share_plus/share_plus.dart'; // 分享
 import 'package:wakelock_plus/wakelock_plus.dart'; // 保持亮屏
 import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart'; // 导入URL对话框
+import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart'; // TextDialog
+import 'package:legado_flutter/helpers/config/local_config.dart'; // LocalConfig
 import 'book_source_view_model.dart';
 import 'book_source_sort.dart';
 import '../edit/book_source_edit_activity.dart'; // 书源编辑页面
@@ -45,6 +48,12 @@ class _BookSourceManageScreenState
     super.initState();
     // 恢复校验（对应原项目 resumeCheckSource Line 530-537）
     _resumeCheckSource();
+    // 首次帮助提示（对应原项目 Line 154-156: if (!LocalConfig.bookSourcesHelpVersionIsLast) showHelp("SourceMBookHelp")）
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!LocalConfig.bookSourcesHelpVersionIsLast) {
+        _showHelp();
+      }
+    });
   }
 
   @override
@@ -656,8 +665,8 @@ class _BookSourceManageScreenState
         notifier.setShowSourceHost(!ref.read(bookSourceManageProvider).showSourceHost);
         break;
       case 'help':
-        // 帮助（对应原项目 menu_help）
-        // TODO: 帮助页面需实现具体功能
+        // 帮助（对应原项目 menu_help → showHelp("SourceMBookHelp")）
+        _showHelp();
         break;
     }
   }
@@ -1370,6 +1379,30 @@ class _BookSourceManageScreenState
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('已将选中书源从分组 "$groupName" 移除')));
+    }
+  }
+
+  /// 显示帮助对话框（对应原项目 showHelp("SourceMBookHelp") Line 264）
+  Future<void> _showHelp() async {
+    try {
+      // 从 assets 加载 Markdown 文件（对应原项目 assets.open("web/help/md/SourceMBookHelp.md")）
+      final mdText = await rootBundle.loadString(
+        'assets/web/help/md/SourceMBookHelp.md',
+      );
+
+      if (!mounted) return;
+
+      // 显示文本对话框（对应原项目 showDialogFragment(TextDialog(getString(R.string.help), mdText, TextDialog.Mode.MD))）
+      showDialog(
+        context: context,
+        builder: (context) =>
+            TextDialog(title: '帮助', content: mdText, mode: TextDialogMode.md),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
     }
   }
 }

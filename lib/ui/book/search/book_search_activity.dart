@@ -201,9 +201,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       // 3. 设置搜索回调（对应原项目 SearchModel.CallBack）
       searchModel.onSearchSuccess = (results) {
         if (!context.mounted) return;
+        final previousLength = _searchResults.length;
         setState(() {
           _searchResults = results;
         });
+        // 对应原项目 registerAdapterDataObserver：新数据插入到位置0时自动滚动到顶部
+        if (results.length > previousLength && previousLength == 0) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (_scrollController.hasClients) {
+              _scrollController.jumpTo(0);
+            }
+          });
+        }
       };
 
       searchModel.onSearchFinish = (isEmpty, hasMore) {
@@ -384,6 +393,34 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
   }
 
+  /// 搜索历史智能点击逻辑（对应原项目 SearchActivity.searchHistory Line 488-504）
+  ///
+  /// 逻辑：
+  /// - 当前搜索框文字与关键字相同 → 直接搜索（setQuery(key, true)）
+  /// - 书架无同名则搜索（setQuery(key, true)）
+  /// - 书架有同名则仅填充不搜索（setQuery(key, false)）
+  Future<void> _searchHistoryClick(String key) async {
+    final currentQuery = _searchController.text.trim();
+    _searchController.text = key;
+
+    if (currentQuery == key) {
+      // 当前搜索框文字与关键字相同，直接搜索
+      _performSearch(key);
+    } else {
+      // 检查书架中是否有同名书籍
+      final books = await appDb.bookDao.findByName([key]);
+      if (books.isEmpty) {
+        // 书架无同名，直接搜索
+        _performSearch(key);
+      } else {
+        // 书架有同名，仅填充不搜索
+        setState(() {
+          _showHistory = true;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -519,6 +556,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     switch (action) {
       case 'precision_search':
         AppConfig().precisionSearch = !AppConfig().precisionSearch;
+        // 对应原项目 setQuery(it, true)：切换精确搜索后自动重新搜索
+        final query = _searchController.text.trim();
+        if (query.isNotEmpty) {
+          _performSearch(query);
+        }
         setState(() {});
         break;
       case 'source_manage':
@@ -686,8 +728,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               child: ActionChip(
                 label: Text(keyword),
                 onPressed: () {
-                  _searchController.text = keyword;
-                  _performSearch(keyword);
+                  _searchHistoryClick(keyword);
                 },
               ),
             );

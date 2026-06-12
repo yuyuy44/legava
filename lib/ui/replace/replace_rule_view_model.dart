@@ -20,6 +20,12 @@ enum ReplaceRuleQueryMode {
 
   /// 按分组搜索
   groupSearch,
+
+  /// 已启用
+  enabled,
+
+  /// 已禁用
+  disabled,
 }
 
 /// 替换规则状态
@@ -77,6 +83,12 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
         break;
       case ReplaceRuleQueryMode.groupSearch:
         stream = appDb.replaceRuleDao.flowGroupSearch(_groupSearchKey);
+        break;
+      case ReplaceRuleQueryMode.enabled:
+        stream = appDb.replaceRuleDao.flowEnabled();
+        break;
+      case ReplaceRuleQueryMode.disabled:
+        stream = appDb.replaceRuleDao.flowDisabled();
         break;
       case ReplaceRuleQueryMode.all:
         stream = appDb.replaceRuleDao.flowAll();
@@ -337,6 +349,18 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
   /// 获取无分组规则（切换到未分组模式并监听 Stream）
   void loadNoGroupRules() {
     _queryMode = ReplaceRuleQueryMode.noGroup;
+    _subscribeRules();
+  }
+
+  /// 获取已启用规则（对应原项目搜索关键字"已启用"过滤）
+  void loadEnabledRules() {
+    _queryMode = ReplaceRuleQueryMode.enabled;
+    _subscribeRules();
+  }
+
+  /// 获取已禁用规则（对应原项目搜索关键字"已禁用"过滤）
+  void loadDisabledRules() {
+    _queryMode = ReplaceRuleQueryMode.disabled;
     _subscribeRules();
   }
 

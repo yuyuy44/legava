@@ -11,6 +11,7 @@ import 'package:legado_flutter/ui/book/read/open_read_book.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legado_flutter/ui/book/toc/toc_activity_result.dart';
 import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
+import 'package:legado_flutter/ui/widget/dialog/photo_dialog.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
 import 'package:legado_flutter/ui/book/changecover/change_cover_dialog.dart';
@@ -149,9 +150,22 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          // 封面缩略图（对应原项目 ivCover，点击弹出换封面对话框）
+                          // 封面缩略图（对应原项目 ivCover，点击弹出换封面对话框，长按弹出大图预览）
                           GestureDetector(
                             onTap: () => _changeCover(book),
+                            onLongPress: () {
+                              // 长按封面查看大图（对应原项目 ivCover.setOnLongClickListener → PhotoDialog）
+                              final coverUrl = book.getDisplayCover();
+                              if (coverUrl != null && coverUrl.isNotEmpty) {
+                                showDialog(
+                                  context: context,
+                                  builder: (context) => PhotoDialog(
+                                    src: coverUrl,
+                                    sourceOrigin: book.origin,
+                                  ),
+                                );
+                              }
+                            },
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(4),
                               child: SizedBox(
@@ -427,14 +441,20 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
-        Text(
-          book.getDisplayIntro() ?? '暂无简介',
-          style: TextStyle(
-            fontSize: 14,
-            color: Theme.of(
-              context,
-            ).colorScheme.onSurface.withValues(alpha: 0.8),
-            height: 1.6,
+        // 对应原项目 ScrollTextView，使用 SingleChildScrollView + SelectableText 实现可滚动可选中
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 200),
+          child: SingleChildScrollView(
+            child: SelectableText(
+              book.getDisplayIntro() ?? '暂无简介',
+              style: TextStyle(
+                fontSize: 14,
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.8),
+                height: 1.6,
+              ),
+            ),
           ),
         ),
       ],
@@ -456,9 +476,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           child: Column(
             children: [
               // 作者行（对应原项目 tv_author，图标 ic_author，格式"作者：xxx"）
-              _buildInfoRow('作者', book.author),
+              _buildInfoRow('作者', book.author, icon: Icons.person_outline),
               const Divider(height: 1),
-              // 书源名称 + 换源按钮（对应原项目 tvOrigin + tvChangeSource）
+              // 书源名称 + 换源按钮（对应原项目 tvOrigin + tvChangeSource，图标 ic_web_outline）
               InkWell(
                 onTap: () => _editSource(book, bookSource),
                 child: _buildInfoRowWithAction(
@@ -468,13 +488,14 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                   accentColor: accentColor,
                   onAccentColor: onAccentColor,
                   onActionTap: () => _changeSource(book),
+                  icon: Icons.language,
                 ),
               ),
               const Divider(height: 1),
-              // 最新章节（对应原项目 tvLasted，格式"最新：xxx"）
-              _buildInfoRow('最新', book.latestChapterTitle ?? '未知'),
+              // 最新章节（对应原项目 tvLasted，格式"最新：xxx"，图标 ic_book_last）
+              _buildInfoRow('最新', book.latestChapterTitle ?? '未知', icon: Icons.explore),
               const Divider(height: 1),
-              // 分组 + 换组按钮（对应原项目 tvGroup + tvChangeGroup）
+              // 分组 + 换组按钮（对应原项目 tvGroup + tvChangeGroup，图标 ic_groups）
               _buildInfoRowWithAction(
                 label: '分组',
                 value: _getGroupLabel(state),
@@ -482,9 +503,10 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 accentColor: accentColor,
                 onAccentColor: onAccentColor,
                 onActionTap: () => _changeGroup(book),
+                icon: Icons.account_tree_outlined,
               ),
               const Divider(height: 1),
-              // 目录 + 查看目录按钮（对应原项目 tvToc + tvTocView）
+              // 目录 + 查看目录按钮（对应原项目 tvToc + tvTocView，图标 ic_folder_open）
               _buildInfoRowWithAction(
                 label: '目录',
                 value: '共 ${book.totalChapterNum} 章',
@@ -492,6 +514,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 accentColor: accentColor,
                 onAccentColor: onAccentColor,
                 onActionTap: () => _viewToc(),
+                icon: Icons.folder_open,
               ),
             ],
           ),
@@ -522,13 +545,19 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     required Color accentColor,
     required Color onAccentColor,
     required VoidCallback onActionTap,
+    IconData? icon,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
+          // 前导图标（对应原项目 ic_author/ic_web_outline/ic_book_last/ic_groups/ic_folder_open）
+          if (icon != null) ...[
+            Icon(icon, size: 18, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
+            const SizedBox(width: 8),
+          ],
           SizedBox(
-            width: 80,
+            width: 56,
             child: Text(
               label,
               style: TextStyle(
@@ -564,13 +593,18 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     );
   }
 
-  Widget _buildInfoRow(String label, String value) {
+  Widget _buildInfoRow(String label, String value, {IconData? icon}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
+          // 前导图标（对应原项目 ic_author/ic_web_outline/ic_book_last/ic_groups/ic_folder_open）
+          if (icon != null) ...[
+            Icon(icon, size: 18, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
+            const SizedBox(width: 8),
+          ],
           SizedBox(
-            width: 80,
+            width: 56,
             child: Text(
               label,
               style: TextStyle(

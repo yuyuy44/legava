@@ -187,6 +187,24 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
         .map((rows) => rows.map((row) => _mapToReplaceRule(row)).toList());
   }
 
+  /// 流式获取已启用的替换规则（对应原项目 BookSourceDao.flowEnabled 模式）
+  Stream<List<rr.ReplaceRule>> flowEnabled() {
+    return (select(replaceRules)
+          ..where((t) => t.isEnabled.equals(1))
+          ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToReplaceRule(row)).toList());
+  }
+
+  /// 流式获取已禁用的替换规则（对应原项目 BookSourceDao.flowDisabled 模式）
+  Stream<List<rr.ReplaceRule>> flowDisabled() {
+    return (select(replaceRules)
+          ..where((t) => t.isEnabled.equals(0))
+          ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+        .watch()
+        .map((rows) => rows.map((row) => _mapToReplaceRule(row)).toList());
+  }
+
   /// 获取所有未处理的分组列表
   ///对应原项目 ReplaceRuleDao.kt - val allGroupsUnProcessed:List< String >
   Future<List<String>> get allGroupsUnProcessed async {

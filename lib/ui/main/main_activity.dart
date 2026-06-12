@@ -1,14 +1,18 @@
 /// 主界面 - 对应原 Android 项目的 MainActivity.kt
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/app_const.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
+import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/helpers/app_webdav.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/local_config.dart';
+import 'package:legado_flutter/helpers/default_data.dart';
 import 'package:legado_flutter/helpers/storage/backup.dart';
 import 'package:legado_flutter/services/http_read_aloud_service.dart';
 import 'package:legado_flutter/services/base_read_aloud_service.dart' show ReadAloudStatus;
@@ -207,6 +211,12 @@ class _MainActivityState extends ConsumerState<MainActivity>
     // 隐私协议（对应原项目 privacyPolicy）
     if (!await _privacyPolicy()) return;
 
+    // 版本更新日志（对应原项目 upVersion）
+    await _upVersion();
+
+    // 设置本地密码（对应原项目 setLocalPassword）
+    await _setLocalPassword();
+
     // 崩溃日志提示（对应原项目 notifyAppCrash）
     _notifyAppCrash();
 
@@ -219,6 +229,156 @@ class _MainActivityState extends ConsumerState<MainActivity>
         if (!mounted) return;
         ref.read(mainViewModelProvider.notifier).upAllBookToc();
       });
+    }
+
+    // 延迟3秒执行后台任务（对应原项目 viewModel.postLoad()）
+    Future.delayed(const Duration(seconds: 3), () {
+      if (!mounted) return;
+      _postLoad();
+    });
+  }
+
+  /// 版本更新日志（对应原项目 upVersion Line 221-244）
+  ///
+  /// 版本变化时：
+  /// - 首次打开显示帮助
+  /// - 非 DEBUG 模式显示更新日志
+  Future<void> _upVersion() async {
+    final currentVersionCode = await AppConst.versionCode;
+    if (LocalConfig.versionCode == currentVersionCode) return;
+
+    LocalConfig.versionCode = currentVersionCode;
+
+    if (!mounted) return;
+
+    if (LocalConfig.isFirstOpenApp) {
+      // 首次打开应用，显示帮助（对应原项目 appHelp.md）
+      String helpText;
+      try {
+        helpText = await rootBundle.loadString(
+          'assets/web/help/md/appHelp.md',
+        );
+      } catch (e) {
+        helpText = '欢迎使用阅读';
+      }
+      if (!mounted) return;
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('帮助'),
+          content: SizedBox(
+            width: MediaQuery.of(context).size.width * 0.8,
+            child: TextDialog(
+              title: '帮助',
+              content: helpText,
+              mode: TextDialogMode.md,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('关闭'),
+            ),
+          ],
+        ),
+      );
+    } else if (!kDebugMode) {
+      // 非 DEBUG 模式，显示更新日志（对应原项目 updateLog.md）
+      String logText;
+      try {
+        logText = await rootBundle.loadString('assets/updateLog.md');
+      } catch (e) {
+        logText = '暂无更新日志';
+      }
+      if (!mounted) return;
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('更新日志'),
+          content: SizedBox(
+            width: MediaQuery.of(context).size.width * 0.8,
+            child: TextDialog(
+              title: '更新日志',
+              content: logText,
+              mode: TextDialogMode.md,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('关闭'),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  /// 设置本地密码（对应原项目 setLocalPassword Line 249-271）
+  ///
+  /// 首次启动时弹出设置密码对话框
+  Future<void> _setLocalPassword() async {
+    if (LocalConfig.password != null) return;
+    if (!mounted) return;
+
+    final passwordController = TextEditingController();
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: const Text('设置本地密码'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('设置本地密码用于备份加密，可以留空'),
+              const SizedBox(height: 16),
+              TextField(
+                controller: passwordController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  hintText: 'password',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                LocalConfig.password = '';
+                Navigator.of(context).pop();
+              },
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () {
+                LocalConfig.password = passwordController.text;
+                Navigator.of(context).pop();
+              },
+              child: const Text('确定'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    passwordController.dispose();
+  }
+
+  /// 后台加载任务（对应原项目 MainViewModel.postLoad Line 227-235）
+  ///
+  /// 检查默认数据并补充缺失项
+  Future<void> _postLoad() async {
+    try {
+      final count = await appDb.httpTTSDao.count;
+      if (count == 0) {
+        await DefaultData.importDefaultHttpTts();
+      }
+    } catch (e) {
+      debugPrint('postLoad 执行失败: $e');
     }
   }
 
@@ -490,6 +650,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
           children: pages,
         ),
         bottomNavigationBar: NavigationBar(
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
           selectedIndex: _currentIndex,
           onDestinationSelected: _onTabSelected,
           destinations: tabs.map((tab) {
