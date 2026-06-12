@@ -1523,9 +1523,17 @@ class WebService {
   }
 
   /// 获取所有书源（对应原项目 BookSourceController.sources）
+  /// 原项目：源列表为空时返回 isSuccess=false, errorMsg="书源列表为空"
   Future<shelf.Response> _handleGetBookSources() async {
     try {
       final bookSources = await appDb.bookSourceDao.all;
+
+      if (bookSources.isEmpty) {
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': '书源列表为空',
+        });
+      }
 
       return _jsonResponse({
         'isSuccess': true,
@@ -1621,9 +1629,17 @@ class WebService {
   }
 
   /// 获取所有 RSS 源（对应原项目 RssSourceController.sources）
+  /// 原项目：源列表为空时返回 isSuccess=false, errorMsg="源列表为空"
   Future<shelf.Response> _handleGetRssSources() async {
     try {
       final rssSources = await appDb.rssSourceDao.all;
+
+      if (rssSources.isEmpty) {
+        return _jsonResponse({
+          'isSuccess': false,
+          'errorMsg': '源列表为空',
+        });
+      }
 
       return _jsonResponse({
         'isSuccess': true,

@@ -120,10 +120,16 @@ class JsonUtils {
   /// Web API 返回给 Vue 前端时，需要使用 camelCase 格式（与原项目 GSON 默认输出一致）。
   /// Flutter 项目的 toJson() 生成 snake_case 键名，此方法将其转为 camelCase。
   ///
-  /// 例如: {"book_url": "..."} -> {"bookUrl": "..."}
+  /// 对齐原项目 GSON 默认行为：跳过 null 值字段（GSON 默认不序列化 null）。
+  /// Vue 前端的 el-input 组件期望 modelValue 为 string，收到 null 会导致绑定异常。
+  ///
+  /// 例如: {"book_url": "...", "book_group": null} -> {"bookUrl": "..."}
   static Map<String, dynamic> snakeToCamelKeys(Map<String, dynamic> json) {
     final result = <String, dynamic>{};
     for (final entry in json.entries) {
+      // 对齐原项目 GSON 默认行为：跳过 null 值字段
+      if (entry.value == null) continue;
+
       final camelKey = _snakeToCamel(entry.key);
       final value = entry.value;
 

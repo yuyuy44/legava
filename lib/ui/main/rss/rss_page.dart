@@ -211,7 +211,7 @@ class _RssPageState extends ConsumerState<RssPage> {
         padding: const EdgeInsets.all(8),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 4, // 对应原项目 spanCount=4
-          mainAxisExtent: 130, // 固定条目高度：padding(16*2) + icon(50) + gap(16) + text(~32)
+          mainAxisExtent: 120, // 固定条目高度
         ),
         itemCount: _sources.length + 1, // +1 为规则订阅入口
         itemBuilder: (context, index) {
@@ -238,7 +238,7 @@ class _RssPageState extends ConsumerState<RssPage> {
         ).push(MaterialPageRoute(builder: (_) => const RuleSubActivity()));
       },
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -252,14 +252,16 @@ class _RssPageState extends ConsumerState<RssPage> {
               ),
               child: const Icon(Icons.subscriptions, size: 28),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
             // 名称（对应原项目 tvName: 规则订阅）
-            const Text(
-              '规则订阅',
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13),
+            const Flexible(
+              child: Text(
+                '规则订阅',
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13),
+              ),
             ),
           ],
         ),
@@ -277,7 +279,7 @@ class _RssPageState extends ConsumerState<RssPage> {
       onTap: () => _openRss(source, notifier),
       onLongPress: () => _showItemMenu(source, notifier),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -300,16 +302,18 @@ class _RssPageState extends ConsumerState<RssPage> {
                     : const Icon(Icons.rss_feed, size: 28, color: Colors.grey),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
             // 名称（对应原项目 tvName: 居中，最多2行，13sp）
-            Text(
-              source.sourceName,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                color: source.enabled ? null : Colors.grey,
+            Flexible(
+              child: Text(
+                source.sourceName,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: source.enabled ? null : Colors.grey,
+                ),
               ),
             ),
           ],
