@@ -301,142 +301,121 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
 
   @override
   Widget build(BuildContext context) {
+    // 对应原项目 setLayout(1f, MATCH_PARENT) - 全屏对话框
     return Dialog(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 工具栏
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            child: Row(
-              children: [
-                // 标题（可点击编辑）
-                Expanded(
-                  child: GestureDetector(
-                    onTap: _editTitle,
-                    child: Text(
-                      _titleController.text,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onPrimary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+      alignment: Alignment.center,
+      insetPadding: EdgeInsets.zero,
+      child: SizedBox(
+        width: MediaQuery.of(context).size.width,
+        height: MediaQuery.of(context).size.height,
+        child: Column(
+          children: [
+            // 工具栏（对应原项目 toolBar）
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              child: Row(
+                children: [
+                  // 标题（可点击编辑）
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: _editTitle,
+                      child: Text(
+                        _titleController.text,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onPrimary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                ),
-                // 菜单按钮
-                PopupMenuButton<String>(
-                  icon: Icon(
-                    Icons.more_vert,
-                    color: Theme.of(context).colorScheme.onPrimary,
+                  // 保存按钮（对应原项目 menu_save showAsAction="always"，常驻显示在 Toolbar）
+                  IconButton(
+                    icon: Icon(
+                      Icons.save,
+                      color: Theme.of(context).colorScheme.onPrimary,
+                    ),
+                    tooltip: '保存',
+                    onPressed: () {
+                      _save();
+                      Navigator.pop(context);
+                    },
                   ),
-                  onSelected: (value) {
-                    switch (value) {
-                      case 'save':
-                        _save();
-                        Navigator.pop(context);
-                        break;
-                      case 'reset':
-                        _loadContent(reset: true);
-                        break;
-                      case 'copy':
-                        _copyAll();
-                        break;
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(
-                      value: 'save',
-                      child: Row(
-                        children: [
-                          Icon(Icons.save),
-                          SizedBox(width: 8),
-                          Text('保存'),
-                        ],
-                      ),
+                  // 菜单按钮（重置、复制全部）
+                  PopupMenuButton<String>(
+                    icon: Icon(
+                      Icons.more_vert,
+                      color: Theme.of(context).colorScheme.onPrimary,
                     ),
-                    const PopupMenuItem(
-                      value: 'reset',
-                      child: Row(
-                        children: [
-                          Icon(Icons.refresh),
-                          SizedBox(width: 8),
-                          Text('重置'),
-                        ],
+                    onSelected: (value) {
+                      switch (value) {
+                        case 'reset':
+                          _loadContent(reset: true);
+                          break;
+                        case 'copy':
+                          _copyAll();
+                          break;
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: 'reset',
+                        child: Row(
+                          children: [
+                            Icon(Icons.refresh),
+                            SizedBox(width: 8),
+                            Text('重置'),
+                          ],
+                        ),
                       ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'copy',
-                      child: Row(
-                        children: [
-                          Icon(Icons.copy),
-                          SizedBox(width: 8),
-                          Text('复制全部'),
-                        ],
+                      const PopupMenuItem(
+                        value: 'copy',
+                        child: Row(
+                          children: [
+                            Icon(Icons.copy),
+                            SizedBox(width: 8),
+                            Text('复制全部'),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          // 加载指示器
-          if (_isLoading)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: CircularProgressIndicator(),
+                    ],
+                  ),
+                ],
+              ),
             ),
 
-          // 内容编辑区
-          if (!_isLoading)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: SingleChildScrollView(
-                  controller: _scrollController,
-                  child: TextField(
-                    controller: _contentController,
-                    maxLines: null,
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                      hintText: '编辑章节内容...',
+            // 加载指示器
+            if (_isLoading)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: CircularProgressIndicator(),
+              ),
+
+            // 内容编辑区
+            if (!_isLoading)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    child: TextField(
+                      controller: _contentController,
+                      maxLines: null,
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                        hintText: '编辑章节内容...',
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-
-          // 底部按钮
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () {
-                    _save(); // 取消时也保存
-                    Navigator.pop(context);
-                  },
-                  child: const Text('取消'),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: () {
-                    _save();
-                    Navigator.pop(context);
-                  },
-                  child: const Text('保存'),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

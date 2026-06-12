@@ -186,11 +186,12 @@ class _EffectiveReplacesDialogState
 
   @override
   Widget build(BuildContext context) {
+    // 对应原项目 setLayout(0.9f, WRAP_CONTENT) - 宽度 90%，高度自适应
     return Dialog(
       child: SizedBox(
         width: MediaQuery.of(context).size.width * 0.9,
-        height: MediaQuery.of(context).size.height * 0.7,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             // 标题栏
             Container(
@@ -231,17 +232,27 @@ class _EffectiveReplacesDialogState
 
             // 加载指示器或列表
             if (_isLoading)
-              const Expanded(child: Center(child: CircularProgressIndicator()))
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              )
             else if (_effectiveRules.isEmpty)
-              const Expanded(child: Center(child: Text('当前章节没有应用任何替换规则')))
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: Text('当前章节没有应用任何替换规则')),
+              )
             else
-              Expanded(
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.6,
+                ),
                 child: ListView.builder(
+                  shrinkWrap: true,
                   itemCount: _effectiveRules.length,
                   itemBuilder: (context, index) {
                     final rule = _effectiveRules[index];
+                    // 对应原项目 Item1lineTextBinding 仅显示文字，无图标
                     return ListTile(
-                      leading: const Icon(Icons.rule),
                       title: Text(rule.name),
                       onTap: () => _editRule(rule),
                     );

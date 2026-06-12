@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -127,183 +128,225 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
             ),
           ],
         ),
-        body: Column(
+        body: Stack(
           children: [
-            // 封面
-            Expanded(
-              flex: 3,
-              child: Center(
-                child:
-                    audioState.book != null &&
-                        (audioState.book!.coverUrl?.isNotEmpty ?? false)
-                    ? Image.network(
-                        audioState.book!.coverUrl!,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(Icons.music_note, size: 100);
-                        },
-                      )
-                    : const Icon(Icons.music_note, size: 100),
+            // 封面模糊背景（对应原项目 ivBg，使用封面图片 + BackdropFilter 模糊效果）
+            if (audioState.book != null &&
+                (audioState.book!.coverUrl?.isNotEmpty ?? false))
+              Positioned.fill(
+                child: Image.network(
+                  audioState.book!.coverUrl!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) =>
+                      const SizedBox.shrink(),
+                ),
               ),
-            ),
+            // 模糊遮罩层
+            if (audioState.book != null &&
+                (audioState.book!.coverUrl?.isNotEmpty ?? false))
+              Positioned.fill(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
+                  child: Container(
+                    color: Theme.of(context)
+                        .scaffoldBackgroundColor
+                        .withValues(alpha: 0.6),
+                  ),
+                ),
+              ),
+            // 前景内容
+            Column(
+              children: [
+                // 封面
+                Expanded(
+                  flex: 3,
+                  child: Center(
+                    child:
+                        audioState.book != null &&
+                            (audioState.book!.coverUrl?.isNotEmpty ?? false)
+                        ? Image.network(
+                            audioState.book!.coverUrl!,
+                            fit: BoxFit.contain,
+                            errorBuilder: (context, error, stackTrace) {
+                              return const Icon(Icons.music_note, size: 100);
+                            },
+                          )
+                        : const Icon(Icons.music_note, size: 100),
+                  ),
+                ),
 
-            // 播放控制区域
-            Expanded(
-              flex: 2,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    // 章节标题
-                    Text(
-                      audioState.currentChapter?.title ?? '未知章节',
-                      style: Theme.of(context).textTheme.titleLarge,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // 进度条（包含缓冲进度）（对应原项目 Line 293-295）
-                    Stack(
+                // 播放控制区域
+                Expanded(
+                  flex: 2,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Slider(
-                          value: audioState.currentPosition,
-                          max: audioState.duration > 0
-                              ? audioState.duration
-                              : 1.0,
-                          onChanged: (value) {
-                            ref.read(audioPlayProvider.notifier).seekTo(value);
-                          },
+                        // 章节标题
+                        Text(
+                          audioState.currentChapter?.title ?? '未知章节',
+                          style: Theme.of(context).textTheme.titleLarge,
+                          textAlign: TextAlign.center,
                         ),
-                        // 缓冲进度指示器
-                        if (audioState.bufferProgress > 0)
-                          Positioned.fill(
-                            child: LinearProgressIndicator(
-                              value: audioState.bufferProgress / 100.0,
-                              backgroundColor: Colors.transparent,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                Colors.white.withValues(alpha: 0.3),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                        const SizedBox(height: 16),
 
-                    // 时间显示和定时倒计时（对应原项目 Line 301-304）
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(audioState.currentTimeFormatted),
-                        Row(
+                        // 进度条（包含缓冲进度）（对应原项目 Line 293-295）
+                        Stack(
                           children: [
-                            if (audioState.timeMinute > 0)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: Text(
-                                  '${audioState.timeMinute}m',
-                                  style: TextStyle(
-                                    color: Theme.of(context).primaryColor,
+                            Slider(
+                              value: audioState.currentPosition,
+                              max: audioState.duration > 0
+                                  ? audioState.duration
+                                  : 1.0,
+                              onChanged: (value) {
+                                ref.read(audioPlayProvider.notifier).seekTo(value);
+                              },
+                            ),
+                            // 缓冲进度指示器
+                            if (audioState.bufferProgress > 0)
+                              Positioned.fill(
+                                child: LinearProgressIndicator(
+                                  value: audioState.bufferProgress / 100.0,
+                                  backgroundColor: Colors.transparent,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    Colors.white.withValues(alpha: 0.3),
                                   ),
                                 ),
                               ),
-                            Text(audioState.totalTimeFormatted),
+                          ],
+                        ),
+
+                        // 时间显示和定时倒计时（对应原项目 Line 301-304）
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(audioState.currentTimeFormatted),
+                            Row(
+                              children: [
+                                if (audioState.timeMinute > 0)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: Text(
+                                      '${audioState.timeMinute}m',
+                                      style: TextStyle(
+                                        color: Theme.of(context).primaryColor,
+                                      ),
+                                    ),
+                                  ),
+                                Text(audioState.totalTimeFormatted),
+                              ],
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // 播放控制按钮
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            // 上一曲按钮（对应原项目 ivSkipPrevious，根据 durChapterIndex 禁用）
+                            IconButton(
+                              icon: const Icon(Icons.skip_previous),
+                              onPressed: audioState.currentIndex > 0
+                                  ? () {
+                                      ref.read(audioPlayProvider.notifier).prev();
+                                    }
+                                  : null,
+                            ),
+                            // 播放按钮（对应原项目 fabPlayStop，长按停止）
+                            GestureDetector(
+                              onLongPress: () {
+                                ref.read(audioPlayProvider.notifier).stop();
+                              },
+                              child: IconButton(
+                                icon: Icon(
+                                  audioState.isPlaying
+                                      ? Icons.pause_circle_filled
+                                      : Icons.play_circle_filled,
+                                  size: 64,
+                                ),
+                                onPressed: () {
+                                  if (audioState.isPlaying) {
+                                    ref.read(audioPlayProvider.notifier).pause();
+                                  } else {
+                                    ref.read(audioPlayProvider.notifier).play();
+                                  }
+                                },
+                              ),
+                            ),
+                            // 下一曲按钮（对应原项目 ivSkipNext，根据 durChapterIndex 禁用）
+                            IconButton(
+                              icon: const Icon(Icons.skip_next),
+                              onPressed: audioState.currentIndex <
+                                      audioState.simulatedChapterSize - 1
+                                  ? () {
+                                      ref.read(audioPlayProvider.notifier).next();
+                                    }
+                                  : null,
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // 功能按钮（对应原项目 ll_play_menu）
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            // 播放模式切换（对应原项目 ivPlayMode）
+                            IconButton(
+                              icon: Icon(_getPlayModeIcon(audioState.playMode)),
+                              tooltip: audioState.playMode.name,
+                              onPressed: () {
+                                ref.read(audioPlayProvider.notifier).changePlayMode();
+                              },
+                            ),
+                            // 定时关闭（对应原项目 ivTimer）
+                            IconButton(
+                              icon: const Icon(Icons.timer),
+                              tooltip: '定时关闭',
+                              onPressed: () {
+                                _showTimerDialog();
+                              },
+                            ),
+                            // 快退/减速（对应原项目 ivFastRewind）
+                            IconButton(
+                              icon: const Icon(Icons.fast_rewind),
+                              tooltip: '减速',
+                              onPressed: () {
+                                ref.read(audioPlayProvider.notifier).adjustSpeed(-0.1);
+                              },
+                            ),
+                            // 播放速度显示
+                            Text(
+                              '${audioState.speed.toStringAsFixed(1)}X',
+                              style: const TextStyle(fontSize: 14),
+                            ),
+                            // 快进/加速（对应原项目 ivFastForward）
+                            IconButton(
+                              icon: const Icon(Icons.fast_forward),
+                              tooltip: '加速',
+                              onPressed: () {
+                                ref.read(audioPlayProvider.notifier).adjustSpeed(0.1);
+                              },
+                            ),
+                            // 章节导航（对应原项目 ivChapter）
+                            IconButton(
+                              icon: const Icon(Icons.list),
+                              tooltip: '章节列表',
+                              onPressed: () {
+                                _openToc();
+                              },
+                            ),
                           ],
                         ),
                       ],
                     ),
-
-                    const SizedBox(height: 16),
-
-                    // 播放控制按钮
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.skip_previous),
-                          onPressed: () {
-                            ref.read(audioPlayProvider.notifier).prev();
-                          },
-                        ),
-                        IconButton(
-                          icon: Icon(
-                            audioState.isPlaying
-                                ? Icons.pause_circle_filled
-                                : Icons.play_circle_filled,
-                            size: 64,
-                          ),
-                          onPressed: () {
-                            if (audioState.isPlaying) {
-                              ref.read(audioPlayProvider.notifier).pause();
-                            } else {
-                              ref.read(audioPlayProvider.notifier).play();
-                            }
-                          },
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.skip_next),
-                          onPressed: () {
-                            ref.read(audioPlayProvider.notifier).next();
-                          },
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // 功能按钮（对应原项目 ll_play_menu）
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        // 播放模式切换（对应原项目 ivPlayMode）
-                        IconButton(
-                          icon: Icon(_getPlayModeIcon(audioState.playMode)),
-                          tooltip: audioState.playMode.name,
-                          onPressed: () {
-                            ref.read(audioPlayProvider.notifier).changePlayMode();
-                          },
-                        ),
-                        // 定时关闭（对应原项目 ivTimer）
-                        IconButton(
-                          icon: const Icon(Icons.timer),
-                          tooltip: '定时关闭',
-                          onPressed: () {
-                            _showTimerDialog();
-                          },
-                        ),
-                        // 快退/减速（对应原项目 ivFastRewind）
-                        IconButton(
-                          icon: const Icon(Icons.fast_rewind),
-                          tooltip: '减速',
-                          onPressed: () {
-                            ref.read(audioPlayProvider.notifier).adjustSpeed(-0.1);
-                          },
-                        ),
-                        // 播放速度显示
-                        Text(
-                          '${audioState.speed.toStringAsFixed(1)}X',
-                          style: const TextStyle(fontSize: 14),
-                        ),
-                        // 快进/加速（对应原项目 ivFastForward）
-                        IconButton(
-                          icon: const Icon(Icons.fast_forward),
-                          tooltip: '加速',
-                          onPressed: () {
-                            ref.read(audioPlayProvider.notifier).adjustSpeed(0.1);
-                          },
-                        ),
-                        // 章节导航（对应原项目 ivChapter）
-                        IconButton(
-                          icon: const Icon(Icons.list),
-                          tooltip: '章节列表',
-                          onPressed: () {
-                            _openToc();
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ],
         ),

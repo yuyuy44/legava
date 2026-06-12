@@ -66,7 +66,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
 
         // 默认打开上次阅读（对应原项目 XML Line 26-31）
         SwitchListTile(
-          title: const Text('自动跳转最近阅读'),
+          title: const Text('默认打开上次阅读'),
           subtitle: const Text('默认打开书架'),
           value: AppConfig.instance.defaultToRead,
           onChanged: (value) {

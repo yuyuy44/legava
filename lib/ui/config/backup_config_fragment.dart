@@ -469,7 +469,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 // WebDav 密码（对应原项目 XML Line 24-28 EditTextPreference）
                 ListTile(
                   title: const Text('WebDav 密码'),
-                  subtitle: Text(_webDavPassword.isEmpty ? '输入你的 WebDav 授权密码' : '••••••'),
+                  subtitle: Text(_webDavPassword.isEmpty ? '输入你的 WebDav 授权密码' : '*' * _webDavPassword.length),
                   onTap: () => _editWebDavField(
                     title: 'WebDav 密码',
                     currentValue: _webDavPassword,

@@ -36,7 +36,20 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
         children: [
           // ==================== 通用设置（对应原项目 XML Line 5-60）====================
 
-          // 启动界面样式（对应原项目 XML Line 5-18, welcomeStyle）
+          // 更换图标（对应原项目 XML Line 5-13, launcherIcon IconListPreference）
+          // TODO: Flutter 暂不支持动态更换应用图标，需平台原生支持后实现具体功能
+          ListTile(
+            title: const Text('更换图标'),
+            subtitle: const Text('选择应用图标样式'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Flutter 暂不支持动态更换图标')),
+              );
+            },
+          ),
+
+          // 启动界面样式（对应原项目 XML Line 15-28, welcomeStyle）
           ListTile(
             title: const Text('启动界面样式'),
             subtitle: const Text('启动界面图片和是否显示文字等'),

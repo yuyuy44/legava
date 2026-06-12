@@ -193,13 +193,13 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                       ],
                     ),
                   ),
-                  // 阅读进度（对应原项目 tv_read: 13sp, tv_text_summary）
+                  // 阅读进度（对应原项目 tv_read: 13sp, tv_text_summary，图标 ic_history）
                   if (readProgress.isNotEmpty)
-                    _buildInfoRow(Icons.menu_book_outlined, readProgress),
-                  // 最新章节（对应原项目 tv_last: 13sp, tv_text_summary）
+                    _buildInfoRow(Icons.schedule, readProgress),
+                  // 最新章节（对应原项目 tv_last: 13sp, tv_text_summary，图标 ic_book_last）
                   if (latestChapter != null && latestChapter.isNotEmpty)
                     _buildInfoRow(
-                      Icons.new_releases_outlined,
+                      Icons.explore,
                       latestChapter,
                       color: book.hasUpdate
                           ? Theme.of(context).colorScheme.primary
