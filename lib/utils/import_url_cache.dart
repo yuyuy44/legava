@@ -41,7 +41,7 @@ class ImportUrlCache {
   static void addBookSourceUrl(String url) => addUrl(_bookSourceKey, url);
   static void removeBookSourceUrl(String url) => removeUrl(_bookSourceKey, url);
 
-  // RSS 源便捷方法
+  // 订阅源便捷方法
   static List<String> getRssSourceUrls() => getUrls(_rssSourceKey);
   static void addRssSourceUrl(String url) => addUrl(_rssSourceKey, url);
   static void removeRssSourceUrl(String url) => removeUrl(_rssSourceKey, url);

@@ -71,7 +71,7 @@ class AssetsWeb {
         bytes,
         headers: {
           'Content-Type': mimeType,
-          'Cache-Control': 'public, max-age=3600', // 缓存 1 小时
+          'Cache-Control': 'no-cache, no-store, must-revalidate', // 不缓存，确保修改后立即生效
         },
       );
     } catch (e) {
@@ -92,7 +92,7 @@ class AssetsWeb {
         bytes,
         headers: {
           'Content-Type': mimeType,
-          'Cache-Control': 'public, max-age=86400', // 缓存 24 小时（assets 不变）
+          'Cache-Control': 'no-cache, no-store, must-revalidate', // 不缓存，确保修改后立即生效
         },
       );
     } catch (e) {

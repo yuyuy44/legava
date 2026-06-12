@@ -14,7 +14,7 @@ import 'controller/rss_source_controller.dart'; // RssSourceController
 ///
 /// ReaderProvider 是一个 Android ContentProvider，用于向其他 Android 应用暴露阅读数据：
 /// - 书源管理（增删查）
-/// - RSS 源管理（增删查）
+/// - 订阅源管理（增删查）
 /// - 书籍管理（保存、获取书架、刷新目录、获取章节列表/正文/封面）
 /// - 保存阅读进度
 ///
@@ -178,12 +178,12 @@ class ReaderProvider {
     return jsonEncode(result.data);
   }
 
-  // ==================== RSS 源管理 ====================
+  // ==================== 订阅源管理 ====================
 
-  /// 保存单个 RSS 源（对应原项目 Line 90-92: SaveRssSource）
+  /// 保存单个 订阅源（对应原项目 Line 90-92: SaveRssSource）
   ///
   /// **参数**：
-  /// - `jsonData`: JSON 格式的 RSS 源数据
+  /// - `jsonData`: JSON 格式的 订阅源数据
   ///
   /// **返回**：无（成功时无返回值，失败时抛出异常）
   static Future<void> saveRssSource(String jsonData) async {
@@ -193,10 +193,10 @@ class ReaderProvider {
     }
   }
 
-  /// 批量保存 RSS 源（对应原项目 Line 94-96: SaveRssSources）
+  /// 批量保存 订阅源（对应原项目 Line 94-96: SaveRssSources）
   ///
   /// **参数**：
-  /// - `jsonData`: JSON 数组格式的 RSS 源数据列表
+  /// - `jsonData`: JSON 数组格式的 订阅源数据列表
   ///
   /// **返回**：无（成功时无返回值，失败时抛出异常）
   static Future<void> saveRssSources(String jsonData) async {
@@ -206,10 +206,10 @@ class ReaderProvider {
     }
   }
 
-  /// 批量删除 RSS 源（对应原项目 Line 68: DeleteRssSources）
+  /// 批量删除 订阅源（对应原项目 Line 68: DeleteRssSources）
   ///
   /// **参数**：
-  /// - `jsonData`: JSON 数组格式的 RSS 源 URL 列表
+  /// - `jsonData`: JSON 数组格式的 订阅源 URL 列表
   ///
   /// **返回**：无（成功时无返回值，失败时抛出异常）
   static Future<void> deleteRssSources(String jsonData) async {
@@ -219,12 +219,12 @@ class ReaderProvider {
     }
   }
 
-  /// 查询单个 RSS 源（对应原项目 Line 131: GetRssSource）
+  /// 查询单个 订阅源（对应原项目 Line 131: GetRssSource）
   ///
   /// **参数**：
-  /// - `url`: RSS 源 URL（可选）
+  /// - `url`: 订阅源 URL（可选）
   ///
-  /// **返回**：JSON 格式的 RSS 源数据，未找到时返回 null
+  /// **返回**：JSON 格式的 订阅源数据，未找到时返回 null
   static Future<String?> queryRssSource({String? url}) async {
     final parameters = <String, List<String>>{};
     if (url != null && url.isNotEmpty) {
@@ -239,9 +239,9 @@ class ReaderProvider {
     return jsonEncode(result.data);
   }
 
-  /// 查询所有 RSS 源（对应原项目 Line 132: GetRssSources）
+  /// 查询所有 订阅源（对应原项目 Line 132: GetRssSources）
   ///
-  /// **返回**：JSON 数组格式的 RSS 源列表
+  /// **返回**：JSON 数组格式的 订阅源列表
   static Future<String?> queryRssSources() async {
     final result = await RssSourceController.sources;
     if (!result.isSuccess) {

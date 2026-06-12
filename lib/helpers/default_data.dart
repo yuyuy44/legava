@@ -166,7 +166,7 @@ class DefaultData {
     }
   }
 
-  /// 获取默认 RSS 源列表
+  /// 获取默认订阅源列表
   ///
   /// 对应原项目: DefaultData.rssSources L81-87
   /// 原项目使用 getOrDefault(emptyList())，加载失败时返回空列表
@@ -312,9 +312,9 @@ class DefaultData {
           await importDefaultTocRules();
         }
 
-        // 更新 RSS 源
+        // 更新订阅源
         if (LocalConfig.needUpRssSources) {
-          AppLog().put('更新默认 RSS 源...');
+          AppLog().put('更新默认订阅源...');
           await importDefaultRssSources();
         }
 
@@ -398,7 +398,7 @@ class DefaultData {
     }
   }
 
-  /// 导入默认 RSS 源
+  /// 导入默认订阅源
   ///
   /// 对应原项目: DefaultData.importDefaultRssSources() L123-126
   static Future<void> importDefaultRssSources() async {
@@ -412,10 +412,10 @@ class DefaultData {
         await appDb.rssSourceDao.insertRssSource(rssSource: item);
       }
 
-      AppLog().put('已导入 ${data.length} 条默认 RSS 源');
+      AppLog().put('已导入 ${data.length} 条默认订阅源');
     } catch (e, stackTrace) {
-      AppLog().put('导入默认 RSS 源失败', error: e);
-      AppLog().putDebug('导入默认 RSS 源堆栈信息', error: stackTrace);
+      AppLog().put('导入默认订阅源失败', error: e);
+      AppLog().putDebug('导入默认订阅源堆栈信息', error: stackTrace);
       rethrow;
     }
   }

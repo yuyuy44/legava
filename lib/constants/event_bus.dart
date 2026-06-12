@@ -128,7 +128,7 @@ class EventBus {
   /// 导入书源
   static const String importBookSource = 'importBookSource';
 
-  /// 导入 RSS 源
+  /// 导入订阅源
   static const String importRssSource = 'importRssSource';
 
   /// 导入替换规则

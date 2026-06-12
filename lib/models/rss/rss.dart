@@ -16,7 +16,7 @@ import '../analyze_rule/rule_data.dart'; // RuleData
 
 /// RSS状态
 class RssState {
-  /// 当前RSS源
+  /// 当前订阅源
   final RssSource? currentSource;
 
   /// 文章列表
@@ -82,7 +82,7 @@ class RssNotifier extends StateNotifier<RssState> {
   ///
   /// [sortName] 分类名称
   /// [sortUrl] 分类URL
-  /// [rssSource] RSS源
+  /// [rssSource] 订阅源
   /// [page] 页码
   ///
   /// 返回: (文章列表, 下一页URL)
@@ -125,7 +125,7 @@ class RssNotifier extends StateNotifier<RssState> {
   ///
   /// [rssArticle] RSS文章
   /// [ruleContent] 内容规则
-  /// [rssSource] RSS源
+  /// [rssSource] 订阅源
   ///
   /// 返回: 文章内容
   static Future<String> getContentAwait(
@@ -178,7 +178,7 @@ class RssNotifier extends StateNotifier<RssState> {
     }
   }
 
-  /// 设置RSS源
+  /// 设置订阅源
   void setSource(RssSource source) {
     state = state.copyWith(
       currentSource: source,
@@ -191,7 +191,7 @@ class RssNotifier extends StateNotifier<RssState> {
   /// 获取文章列表（对应原项目 Rss.getArticlesAwait）
   Future<void> getArticles({int page = 1, bool loadMore = false}) async {
     if (state.currentSource == null) {
-      state = state.copyWith(error: '未设置RSS源');
+      state = state.copyWith(error: '未设置订阅源');
       return;
     }
 
@@ -261,7 +261,7 @@ class RssNotifier extends StateNotifier<RssState> {
   /// 获取文章内容（对应原项目 Rss.getContentAwait）
   Future<void> getArticleContent(RssArticle article) async {
     if (state.currentSource == null) {
-      state = state.copyWith(error: '未设置RSS源');
+      state = state.copyWith(error: '未设置订阅源');
       return;
     }
 

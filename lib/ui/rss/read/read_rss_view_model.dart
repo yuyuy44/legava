@@ -59,7 +59,7 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
     String? title,
   }) async {
     try {
-      // 获取 RSS 源
+      // 获取订阅源
       rssSource = await appDb.rssSourceDao.getByKey(origin);
 
       // 获取请求头（对应原项目 Line 44: headerMap = rssSource?.getHeaderMap()）

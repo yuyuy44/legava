@@ -34,13 +34,13 @@ class _RssPageState extends ConsumerState<RssPage> {
   /// 分组列表（对应原项目 groups）
   final LinkedHashSet<String> _groups = LinkedHashSet<String>();
 
-  /// RSS 源数据流订阅
+  /// 订阅源数据流订阅
   StreamSubscription<List<RssSource>>? _rssFlowJob;
 
   /// 分组数据流订阅
   StreamSubscription<List<String>>? _groupsFlowJob;
 
-  /// 当前显示的 RSS 源列表
+  /// 当前显示的订阅源列表
   List<RssSource> _sources = [];
 
   /// 搜索控制器
@@ -269,7 +269,7 @@ class _RssPageState extends ConsumerState<RssPage> {
     );
   }
 
-  /// 构建 RSS 源列表项
+  /// 构建订阅源列表项
   ///
   /// 对应原项目 RssAdapter + ItemRssBinding
   /// 纵向布局：图标居中在上（50x50，圆角12dp），名称居中在下（最多2行，13sp）
@@ -394,7 +394,7 @@ class _RssPageState extends ConsumerState<RssPage> {
     }
   }
 
-  /// 打开 RSS 源
+  /// 打开订阅源
   ///
   /// 对应原项目: RssFragment.openRss(rssSource: RssSource)
   Future<void> _openRss(RssSource source, RssViewModel notifier) async {

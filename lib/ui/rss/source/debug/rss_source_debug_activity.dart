@@ -1,4 +1,4 @@
-/// RSS 源调试主页面 - 对应原项目的 RssSourceDebugActivity.kt
+/// 订阅源调试主页面 - 对应原项目的 RssSourceDebugActivity.kt
 library;
 
 import 'package:flutter/material.dart';
@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'rss_source_debug_view_model.dart';
 
-/// RSS 源调试主页面
+/// 订阅源调试主页面
 class RssSourceDebugActivity extends ConsumerStatefulWidget {
   final String? sourceUrl;
 
@@ -41,7 +41,7 @@ class _RssSourceDebugActivityState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('RSS源调试'),
+        title: const Text('订阅源调试'),
         actions: [
           // 列表页源码菜单（对应原项目 Line 54）
           if (state.listSrc != null && state.listSrc!.isNotEmpty)

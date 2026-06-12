@@ -1,9 +1,9 @@
-/// RSS 源调试适配器 - 对应原项目的 RssSourceDebugAdapter.kt
+/// 订阅源调试适配器 - 对应原项目的 RssSourceDebugAdapter.kt
 library;
 
 import 'package:flutter/material.dart';
 
-/// RSS 源调试适配器
+/// 订阅源调试适配器
 class RssSourceDebugAdapter extends StatelessWidget {
   final List<String> logs;
 

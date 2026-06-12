@@ -1,8 +1,8 @@
-/// 导入 RSS 源 Notifier - 对应原项目 ImportRssSourceViewModel
+/// 导入订阅源 Notifier - 对应原项目 ImportRssSourceViewModel
 ///
 /// 功能：
-/// - 从 JSON/URL 导入 RSS 源
-/// - 对比现有 RSS 源（新增/更新）
+/// - 从 JSON/URL 导入订阅源
+/// - 对比现有订阅源（新增/更新）
 /// - 批量选择/取消选择
 /// - 导入到数据库
 library;
@@ -14,7 +14,7 @@ import '../../data/entities/rss_source.dart';
 import '../../helpers/config/app_config.dart';
 import 'association_import_helper.dart';
 
-/// RSS 源项（包含选择状态）
+/// 订阅源项（包含选择状态）
 class RssSourceAdapter {
   final RssSource source;
   final RssSource? existingSource;
@@ -32,7 +32,7 @@ class RssSourceAdapter {
       (existingSource?.lastUpdateTime ?? 0) < source.lastUpdateTime;
 }
 
-/// 导入 RSS 源状态
+/// 导入订阅源状态
 class ImportRssSourceState {
   final List<RssSourceAdapter> sources;
   final String? error;
@@ -71,14 +71,14 @@ class ImportRssSourceState {
   }
 }
 
-/// 导入 RSS 源 Notifier
+/// 导入订阅源 Notifier
 class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
   ImportRssSourceViewModel() : super(const ImportRssSourceState());
 
   String? groupName;
   bool isAddGroup = false;
 
-  /// 导入 RSS 源（从文本/URL/URI）
+  /// 导入订阅源（从文本/URL/URI）
   ///
   /// 对应原项目: ImportRssSourceViewModel.importSource() L106-115
   Future<void> importSource(String text) async {
@@ -104,18 +104,18 @@ class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
       final sources = await _parseJsonToSources(jsonText);
 
       if (sources.isEmpty) {
-        state = state.copyWith(isLoading: false, error: '未找到有效 RSS 源');
+        state = state.copyWith(isLoading: false, error: '未找到有效订阅源');
         return;
       }
 
-      // 对比现有 RSS 源
+      // 对比现有订阅源
       await _comparisonSource(sources);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '导入失败: $e');
     }
   }
 
-  /// 解析 JSON 为 RSS 源列表
+  /// 解析 JSON 为订阅源列表
   ///
   /// 对应原项目: ImportRssSourceViewModel.importSourceAwait() L117-158
   Future<List<RssSource>> _parseJsonToSources(String jsonText) async {
@@ -188,7 +188,7 @@ class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
     }
   }
 
-  /// 对比现有 RSS 源
+  /// 对比现有订阅源
   ///
   /// 对应原项目: ImportRssSourceViewModel.comparisonSource() L182-191
   Future<void> _comparisonSource(List<RssSource> newSources) async {
@@ -246,7 +246,7 @@ class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
     state = state.copyWith(sources: sources);
   }
 
-  /// 更新指定索引的 RSS 源（用于编辑功能）
+  /// 更新指定索引的订阅源（用于编辑功能）
   ///
   /// 对应原项目: ImportRssSourceDialog.onCodeSave() L207-213
   void updateSource(int index, RssSource newSource) {
@@ -265,7 +265,7 @@ class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
     state = state.copyWith(sources: sources);
   }
 
-  /// 导入选中的 RSS 源
+  /// 导入选中的订阅源
   ///
   /// 对应原项目: ImportRssSourceViewModel.importSelect() L63-104
   Future<void> importSelected() async {
@@ -276,7 +276,7 @@ class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
 
       for (final item in state.sources) {
         if (item.isSelected) {
-          // 复制 RSS 源以避免修改原始数据
+          // 复制订阅源以避免修改原始数据
           final source = item.source.copyWith();
 
           // 应用保持选项配置（从 AppConfig 读取）
@@ -320,7 +320,7 @@ class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
       }
 
       if (selectedSources.isEmpty) {
-        state = state.copyWith(isLoading: false, error: '未选择任何 RSS 源');
+        state = state.copyWith(isLoading: false, error: '未选择任何订阅源');
         return;
       }
 

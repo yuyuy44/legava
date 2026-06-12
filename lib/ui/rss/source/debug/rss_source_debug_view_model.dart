@@ -1,4 +1,4 @@
-/// RSS 源调试 ViewModel - 对应原项目的 RssSourceDebugModel.kt
+/// 订阅源调试 ViewModel - 对应原项目的 RssSourceDebugModel.kt
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
@@ -14,7 +14,7 @@ class DebugLogItem {
   const DebugLogItem({required this.state, required this.msg});
 }
 
-/// RSS 源调试状态
+/// 订阅源调试状态
 class RssSourceDebugState {
   final RssSource? rssSource;
   final List<DebugLogItem> logs;
@@ -47,7 +47,7 @@ class RssSourceDebugState {
   }
 }
 
-/// RSS 源调试 ViewModel
+/// 订阅源调试 ViewModel
 class RssSourceDebugViewModel extends StateNotifier<RssSourceDebugState> {
   RssSourceDebugViewModel() : super(const RssSourceDebugState());
 
@@ -58,7 +58,7 @@ class RssSourceDebugViewModel extends StateNotifier<RssSourceDebugState> {
     state = state.copyWith(isLoading: true);
 
     try {
-      // 从数据库获取 RSS 源
+      // 从数据库获取 订阅源
       final rssSource = await appDb.rssSourceDao.getByKey(sourceUrl);
 
       if (rssSource != null) {
@@ -80,7 +80,7 @@ class RssSourceDebugViewModel extends StateNotifier<RssSourceDebugState> {
     // 设置 Debug 回调
     Debug.callback = _DebugCallbackImpl(this);
 
-    // 开始调试 RSS 源
+    // 开始调试 订阅源
     await Debug.startDebugRss(source);
   }
 
@@ -127,7 +127,7 @@ class _DebugCallbackImpl implements Callback {
   }
 }
 
-/// RSS 源调试 ViewModel Provider
+/// 订阅源调试 ViewModel Provider
 final rssSourceDebugViewModelProvider =
     StateNotifierProvider<RssSourceDebugViewModel, RssSourceDebugState>(
       (ref) => RssSourceDebugViewModel(),

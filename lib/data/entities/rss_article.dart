@@ -15,7 +15,7 @@ part 'rss_article.g.dart';
 /// **Flutter 实现**: RssArticle with RuleDataInterface, BaseRssArticle (mixin 组合,模拟多重继承)
 @JsonSerializable()
 class RssArticle with RuleDataInterface, BaseRssArticle {
-  // 来源（RSS源URL）- 复合主键1
+  // 来源（订阅源URL）- 复合主键1
   @override
   @JsonKey(name: 'origin', defaultValue: '')
   String origin;

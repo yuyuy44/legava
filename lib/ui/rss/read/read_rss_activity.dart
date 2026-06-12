@@ -53,7 +53,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   /// 页面加载进度（对应原项目 progressBar，0-100，100时隐藏）
   int _loadingProgress = 0;
 
-  /// 获取 RSS 源（对应原项目 Line 95-97）
+  /// 获取订阅源（对应原项目 Line 95-97）
   RssSource? getSource() {
     return ref.read(readRssViewModelProvider.notifier).rssSource;
   }

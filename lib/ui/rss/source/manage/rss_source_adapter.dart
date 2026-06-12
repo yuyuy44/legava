@@ -1,10 +1,10 @@
-/// RSS 源适配器 - 对应原项目的 RssSourceAdapter.kt
+/// 订阅源适配器 - 对应原项目的 RssSourceAdapter.kt
 library;
 
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
 
-/// RSS 源适配器回调接口
+/// 订阅源适配器回调接口
 /// 对应原项目 RssSourceAdapter.CallBack
 abstract class RssSourceCallback {
   void onEdit(RssSource source);
@@ -14,7 +14,7 @@ abstract class RssSourceCallback {
   void onToBottom(RssSource source);
 }
 
-/// RSS 源适配器
+/// 订阅源适配器
 class RssSourceAdapter extends StatefulWidget {
   final List<RssSource> sources;
   final RssSourceCallback callback;
@@ -39,7 +39,7 @@ class _RssSourceAdapterState extends State<RssSourceAdapter> {
           children: [
             Icon(Icons.rss_feed, size: 64, color: Colors.grey),
             SizedBox(height: 16),
-            Text('暂无RSS源', style: TextStyle(fontSize: 18, color: Colors.grey)),
+            Text('暂无订阅源', style: TextStyle(fontSize: 18, color: Colors.grey)),
           ],
         ),
       );

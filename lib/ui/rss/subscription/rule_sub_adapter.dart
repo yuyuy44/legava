@@ -29,7 +29,7 @@ class RuleSubAdapter extends StatefulWidget {
 }
 
 class _RuleSubAdapterState extends State<RuleSubAdapter> {
-  static const typeArray = ['书源', 'RSS源', '替换规则'];
+  static const typeArray = ['书源', '订阅源', '替换规则'];
 
   @override
   Widget build(BuildContext context) {

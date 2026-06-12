@@ -142,7 +142,7 @@ class AppDb {
   /// 搜索关键词 DAO（对应原项目 searchKeywordDao）
   SearchKeywordDao get searchKeywordDao => SearchKeywordDao(driftDb);
 
-  /// RSS 源 DAO（对应原项目 rssSourceDao）
+  /// 订阅源 DAO（对应原项目 rssSourceDao）
   RssSourceDao get rssSourceDao => RssSourceDao(driftDb);
 
   /// 书签 DAO（对应原项目 bookmarkDao）

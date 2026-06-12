@@ -192,15 +192,15 @@ class HttpServer {
         final result = BookController.saveWebReadConfig(body);
         return _jsonResponse(result.toJson());
       case '/saveRssSource':
-        // 保存单个RSS源（对应原项目 Line 81-84）
+        // 保存单个订阅源（对应原项目 Line 81-84）
         final result = await RssSourceController.saveSource(body);
         return _jsonResponse(result.toJson());
       case '/saveRssSources':
-        // 保存多个RSS源（对应原项目 Line 85-88）
+        // 保存多个订阅源（对应原项目 Line 85-88）
         final result = await RssSourceController.saveSources(body);
         return _jsonResponse(result.toJson());
       case '/deleteRssSources':
-        // 删除RSS源（对应原项目 Line 89-92）
+        // 删除订阅源（对应原项目 Line 89-92）
         final result = await RssSourceController.deleteSources(body);
         return _jsonResponse(result.toJson());
       case '/saveReplaceRule':
@@ -267,11 +267,11 @@ class HttpServer {
         final result = BookController.getWebReadConfig();
         return _jsonResponse(result.toJson());
       case '/getRssSource':
-        // 获取单个RSS源（对应原项目 Line 111-114）
+        // 获取单个订阅源（对应原项目 Line 111-114）
         final result = await RssSourceController.getSource(parameters);
         return _jsonResponse(result.toJson());
       case '/getRssSources':
-        // 获取所有RSS源（对应原项目 Line 115-118）
+        // 获取所有订阅源（对应原项目 Line 115-118）
         final result = await RssSourceController.sources;
         return _jsonResponse(result.toJson());
       case '/getReplaceRules':

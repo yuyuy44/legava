@@ -1,6 +1,6 @@
 /// 调试模块 - 100% 对齐原 Android 项目的 Debug.kt
 ///
-/// 提供书源和 RSS 源的调试功能，包括：
+/// 提供书源和订阅源的调试功能，包括：
 /// - 日志输出（带时间戳）
 /// - 多步骤调试（搜索、发现、详情、目录、正文）
 /// - 任务管理（取消、清理）
@@ -178,7 +178,7 @@ class Debug {
     }
   }
 
-  /// 开始调试 RSS 源（对应原项目 Debug.startDebug Line 110-139）
+  /// 开始调试订阅源（对应原项目 Debug.startDebug Line 110-139）
   static Future<void> startDebugRss(RssSource rssSource) async {
     cancelDebug();
     _resetCancel();

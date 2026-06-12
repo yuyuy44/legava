@@ -112,11 +112,11 @@ class SourceHelp {
     }
   }
 
-  /// 插入 RSS 源（带 18+ 检测）
+  /// 插入订阅源（带 18+ 检测）
   ///
   /// 对应原项目: fun insertRssSource(vararg rssSources: RssSource)
   ///
-  /// [sources] RSS 源列表
+  /// [sources] 订阅源列表
   /// [on18PlusDetected] 检测到 18+ 网站时的回调
   static Future<void> insertRssSources(
     List<RssSource> sources, {
@@ -142,7 +142,7 @@ class SourceHelp {
       }
     }
 
-    // 插入允许的 RSS 源
+    // 插入允许的订阅源
     if (allowedSources.isNotEmpty) {
       // 对应原项目: appDb.rssSourceDao.insert(*sources)
       await appDb.rssSourceDao.insertRssSource(rssSourcesList: allowedSources);
@@ -183,21 +183,21 @@ class SourceHelp {
     SourceConfig.removeSource(key);
   }
 
-  /// 删除 RSS 源
+  /// 删除订阅源
   ///
   /// 对应原项目: fun deleteRssSource(key: String)
   ///
-  /// [key] RSS 源 URL
+  /// [key] 订阅源 URL
   static Future<void> deleteRssSource(String key) async {
     await _deleteRssSourceInternal(key);
     await AppCacheManager.clearSourceVariables();
   }
 
-  /// 批量删除 RSS 源
+  /// 批量删除订阅源
   ///
   /// 对应原项目: fun deleteRssSources(sources: List< RssSource >)
   ///
-  /// [sources] RSS 源列表
+  /// [sources] 订阅源列表
   static Future<void> deleteRssSources(List<RssSource> sources) async {
     for (final source in sources) {
       await _deleteRssSourceInternal(source.sourceUrl);
@@ -205,9 +205,9 @@ class SourceHelp {
     await AppCacheManager.clearSourceVariables();
   }
 
-  /// 内部方法：删除 RSS 源
+  /// 内部方法：删除订阅源
   static Future<void> _deleteRssSourceInternal(String key) async {
-    // 删除 RSS 源（对应原项目: appDb.rssSourceDao.delete(key)）
+    // 删除订阅源（对应原项目: appDb.rssSourceDao.delete(key)）
     await appDb.rssSourceDao.deleteRssSource(url: key);
 
     // 删除 RSS 文章（对应原项目: appDb.rssArticleDao.delete(origin)）
@@ -222,7 +222,7 @@ class SourceHelp {
   /// 对应原项目: fun enableSource(key: String, type: Int, enable: Boolean)
   ///
   /// [key] 源 URL
-  /// [isBookSource] 是否为书源（true=书源，false=RSS源）
+  /// [isBookSource] 是否为书源（true=书源，false=订阅源）
   /// [enable] 是否启用
   static Future<void> enableSource(
     String key, {
@@ -279,7 +279,7 @@ class SourceHelp {
       // 书源
       await deleteBookSource(key);
     } else {
-      // RSS 源
+      // 订阅源
       await deleteRssSource(key);
     }
   }

@@ -5,7 +5,7 @@ import 'base_source.dart'; // BaseSource
 
 part 'rss_source.g.dart';
 
-/// RSS源实体类 - 对应原 Android 项目的 RssSource.kt
+/// 订阅源实体类 - 对应原 Android 项目的 RssSource.kt
 ///
 /// **原项目架构**: RssSource implements BaseSource (interface extends JsExtensions)
 /// **Flutter 实现**: RssSource with JsExtensions, BaseSource (mixin 组合,模拟多重继承)

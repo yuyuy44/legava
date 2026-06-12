@@ -1,4 +1,4 @@
-/// RSS 源调试 WebSocket - 对应原项目 app/web/socket/RssSourceDebugWebSocket.kt
+/// 订阅源调试 WebSocket - 对应原项目 app/web/socket/RssSourceDebugWebSocket.kt
 library;
 
 import 'dart:async';
@@ -16,7 +16,7 @@ class RssSourceDebugWebSocket {
   }
 
   void _init() {
-    print('RSS 源调试 WebSocket 连接建立');
+    print('订阅源调试 WebSocket 连接建立');
 
     _heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
       if (webSocket.readyState == WebSocket.open) {
@@ -54,7 +54,7 @@ class RssSourceDebugWebSocket {
             Debug.debugSource = tag;
             await Debug.startDebugRss(rssSource);
           } else {
-            webSocket.add('RSS 源不存在: $tag');
+            webSocket.add('订阅源不存在: $tag');
             webSocket.close(1000, '调试结束');
           }
         } catch (e) {
@@ -64,11 +64,11 @@ class RssSourceDebugWebSocket {
       },
       onDone: () {
         _cleanup();
-        print('RSS 源调试连接关闭');
+        print('订阅源调试连接关闭');
       },
       onError: (error) {
         _cleanup();
-        print('RSS 源调试错误: $error');
+        print('订阅源调试错误: $error');
       },
     );
   }

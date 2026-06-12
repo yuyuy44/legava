@@ -3,7 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 
-/// RSS 源项数据模型
+/// 订阅源项数据模型
 class RssSourceItem {
   final String sourceUrl;
   final String sourceName;
@@ -22,10 +22,10 @@ class RssSourceItem {
 
 /// RSS 适配器回调接口
 abstract class RssAdapterCallback {
-  /// 点击 RSS 源
+  /// 点击 订阅源
   void clickSource(RssSourceItem source);
 
-  /// 长按 RSS 源（显示菜单）
+  /// 长按 订阅源（显示菜单）
   void longClickSource(RssSourceItem source);
 }
 
@@ -52,7 +52,7 @@ class _RssAdapterState extends State<RssAdapter> {
     );
   }
 
-  /// 构建 RSS 源项
+  /// 构建 订阅源项
   Widget _buildRssItem(RssSourceItem source) {
     return GestureDetector(
       onTap: () => widget.callback.clickSource(source),

@@ -1,6 +1,6 @@
 /// WebSocket 服务器 - 对应原项目 app/web/WebSocketServer.kt
 ///
-/// 提供 WebSocket 连接，支持书源调试、RSS 源调试、书籍搜索
+/// 提供 WebSocket 连接，支持书源调试、订阅源调试、书籍搜索
 library;
 
 import 'dart:io';
@@ -54,7 +54,7 @@ class WebSocketServer {
         BookSourceDebugWebSocket(webSocket);
         break;
       case '/rssSourceDebug':
-        // RSS 源调试 WebSocket（对应原项目 socket/RssSourceDebugWebSocket.kt）
+        // 订阅源调试 WebSocket（对应原项目 socket/RssSourceDebugWebSocket.kt）
         RssSourceDebugWebSocket(webSocket);
         break;
       case '/searchBook':

@@ -22,7 +22,7 @@ class RssState {
 class RssViewModel extends StateNotifier<RssState> {
   RssViewModel() : super(const RssState());
 
-  /// 置顶 RSS 源
+  /// 置顶 订阅源
   ///
   /// 对应原项目: topSource(vararg sources: RssSource)
   Future<void> topSource(List<dynamic> sources) async {
@@ -48,13 +48,13 @@ class RssViewModel extends StateNotifier<RssState> {
       await appDb.rssSourceDao.updateRssSource(rssSourcesList: updatedSources);
     } catch (e) {
       state = state.copyWith(error: e.toString());
-      print('置顶 RSS 源失败: $e');
+      print('置顶 订阅源失败: $e');
     } finally {
       state = state.copyWith(isLoading: false);
     }
   }
 
-  /// 置底 RSS 源
+  /// 置底 订阅源
   ///
   /// 对应原项目: bottomSource(vararg sources: RssSource)
   Future<void> bottomSource(List<dynamic> sources) async {
@@ -80,13 +80,13 @@ class RssViewModel extends StateNotifier<RssState> {
       await appDb.rssSourceDao.updateRssSource(rssSourcesList: updatedSources);
     } catch (e) {
       state = state.copyWith(error: e.toString());
-      print('置底 RSS 源失败: $e');
+      print('置底 订阅源失败: $e');
     } finally {
       state = state.copyWith(isLoading: false);
     }
   }
 
-  /// 删除 RSS 源
+  /// 删除 订阅源
   ///
   /// 对应原项目: del(vararg rssSource: RssSource)
   Future<void> del(List<dynamic> rssSources) async {
@@ -97,13 +97,13 @@ class RssViewModel extends StateNotifier<RssState> {
       await SourceHelp.deleteRssSources(rssSources.cast());
     } catch (e) {
       state = state.copyWith(error: e.toString());
-      print('删除 RSS 源失败: $e');
+      print('删除 订阅源失败: $e');
     } finally {
       state = state.copyWith(isLoading: false);
     }
   }
 
-  /// 禁用 RSS 源
+  /// 禁用 订阅源
   ///
   /// 对应原项目: disable(rssSource: RssSource)
   Future<void> disable(dynamic rssSource) async {
@@ -117,7 +117,7 @@ class RssViewModel extends StateNotifier<RssState> {
       appDb.rssSourceDao.update(rssSource);
     } catch (e) {
       state = state.copyWith(error: e.toString());
-      print('禁用 RSS 源失败: $e');
+      print('禁用 订阅源失败: $e');
     } finally {
       state = state.copyWith(isLoading: false);
     }

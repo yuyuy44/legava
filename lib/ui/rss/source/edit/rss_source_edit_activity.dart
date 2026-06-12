@@ -1,4 +1,4 @@
-/// RSS 源编辑主页面 - 对应原项目的 RssSourceEditActivity.kt
+/// 订阅源编辑主页面 - 对应原项目的 RssSourceEditActivity.kt
 library;
 
 import 'dart:convert';
@@ -23,7 +23,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:legado_flutter/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'rss_source_edit_view_model.dart';
 
-/// RSS 源编辑主页面
+/// 订阅源编辑主页面
 class RssSourceEditActivity extends ConsumerStatefulWidget {
   final String? sourceUrl; // null 表示新建
 
@@ -393,11 +393,11 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       },
       child: Scaffold(
       appBar: AppBar(
-        title: Text(widget.sourceUrl == null ? '新建RSS源' : '编辑RSS源'),
+        title: Text(widget.sourceUrl == null ? '新建订阅源' : '编辑订阅源'),
         actions: [
           // 保存按钮（对应原项目 menu_save，showAsAction="always"，排在调试前面）
           IconButton(
-            icon: const Icon(Icons.check),
+            icon: const Icon(Icons.save),
             tooltip: '保存',
             onPressed: () async {
               // 提前捕获 Navigator，避免跨 async 间隙使用 BuildContext
@@ -488,24 +488,35 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             },
           ),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: const [
-            Tab(text: '基础'),
-            Tab(text: '列表'),
-            Tab(text: 'WEB_VIEW'),
-          ],
-        ),
       ),
       body: Form(
         key: _formKey,
         child: Column(
           children: [
+            // CheckBox区域 - 在Tab外部，对应原项目 HorizontalScrollView 中的 CheckBox
+            // 原项目布局：TitleBar → CheckBox(HorizontalScrollView) → TabLayout → RecyclerView
+            _buildCheckBoxRow(),
+            // TabLayout - 独立于AppBar，对应原项目 TabLayout（有独立背景色和elevation）
+            Material(
+              color: Theme.of(context).colorScheme.surface,
+              elevation: 3,
+              child: TabBar(
+                controller: _tabController,
+                labelColor: Theme.of(context).colorScheme.primary,
+                unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                indicatorColor: Theme.of(context).colorScheme.primary,
+                tabs: const [
+                  Tab(text: '基本'),
+                  Tab(text: '列表'),
+                  Tab(text: 'WEB_VIEW'),
+                ],
+              ),
+            ),
             Expanded(
               child: TabBarView(
                 controller: _tabController,
                 children: [
-                  // 基础 Tab
+                  // 基本 Tab
                   _buildBasicTab(),
                   // 列表 Tab
                   _buildListTab(),
@@ -553,58 +564,60 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     );
   }
 
-  /// 构建基础 Tab（对应原项目 RssSourceEditActivity 基础编辑区域）
+  /// 构建 CheckBox 行 - 在Tab外部，对应原项目 HorizontalScrollView 中的 CheckBox
+  /// 原项目有3个CheckBox：启用(checked=true)、单URL(checked=false)、CookieJar(checked=true)
+  Widget _buildCheckBoxRow() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Row(
+        children: [
+          CheckboxMenuButton(
+            value: _enabled,
+            onChanged: (value) {
+              setState(() {
+                _enabled = value ?? true;
+              });
+            },
+            child: const Text('启用'),
+          ),
+          const SizedBox(width: 8),
+          CheckboxMenuButton(
+            value: _singleUrl,
+            onChanged: (value) {
+              setState(() {
+                _singleUrl = value ?? false;
+              });
+            },
+            child: const Text('单URL'),
+          ),
+          const SizedBox(width: 8),
+          CheckboxMenuButton(
+            value: _enabledCookieJar,
+            onChanged: (value) {
+              setState(() {
+                _enabledCookieJar = value ?? true;
+              });
+            },
+            child: const Text('自动保存Cookie'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 构建基本 Tab（对应原项目 RssSourceEditActivity 基本编辑区域）
+  /// 字段顺序对齐原项目 sourceEntities
   Widget _buildBasicTab() {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // 顶部3个CheckBox水平排列（对应原项目 cbIsEnable + cbSingleUrl + cbIsEnableCookie 水平排列）
-        Row(
-          children: [
-            Expanded(
-              child: CheckboxListTile(
-                controlAffinity: ListTileControlAffinity.leading,
-                title: const Text('启用'),
-                value: _enabled,
-                onChanged: (value) {
-                  setState(() {
-                    _enabled = value ?? true;
-                  });
-                },
-              ),
-            ),
-            Expanded(
-              child: CheckboxListTile(
-                controlAffinity: ListTileControlAffinity.leading,
-                title: const Text('单URL'),
-                value: _singleUrl,
-                onChanged: (value) {
-                  setState(() {
-                    _singleUrl = value ?? false;
-                  });
-                },
-              ),
-            ),
-            Expanded(
-              child: CheckboxListTile(
-                controlAffinity: ListTileControlAffinity.leading,
-                title: const Text('Cookie'),
-                value: _enabledCookieJar,
-                onChanged: (value) {
-                  setState(() {
-                    _enabledCookieJar = value ?? true;
-                  });
-                },
-              ),
-            ),
-          ],
-        ),
         _buildFormField(
           fieldKey: 'sourceName',
           controller: _sourceNameController,
           decoration: const InputDecoration(
             labelText: '源名称',
-            hintText: '输入RSS源名称',
+            hintText: '输入订阅源名称',
             prefixIcon: Icon(Icons.title),
           ),
           validator: (value) {
@@ -620,7 +633,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           controller: _sourceUrlController,
           decoration: const InputDecoration(
             labelText: '源URL',
-            hintText: '输入RSS源URL',
+            hintText: '输入订阅源URL',
             prefixIcon: Icon(Icons.link),
           ),
           validator: (value) {
@@ -716,6 +729,18 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 3,
         ),
         const SizedBox(height: 16),
+        // header 在 variableComment 之前，对齐原项目字段顺序
+        _buildFormField(
+          fieldKey: 'header',
+          controller: _headerController,
+          decoration: const InputDecoration(
+            labelText: '请求头',
+            hintText: '输入JSON格式的请求头（可选）',
+            prefixIcon: Icon(Icons.code),
+          ),
+          maxLines: 5,
+        ),
+        const SizedBox(height: 16),
         _buildFormField(
           fieldKey: 'variableComment',
           controller: _variableCommentController,
@@ -735,17 +760,6 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
             hintText: '输入并发率（可选）',
             prefixIcon: Icon(Icons.speed),
           ),
-        ),
-        const SizedBox(height: 16),
-        _buildFormField(
-          fieldKey: 'header',
-          controller: _headerController,
-          decoration: const InputDecoration(
-            labelText: '请求头',
-            hintText: '输入JSON格式的请求头（可选）',
-            prefixIcon: Icon(Icons.code),
-          ),
-          maxLines: 5,
         ),
         const SizedBox(height: 16),
         _buildFormField(
@@ -853,23 +867,24 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        SwitchListTile(
+        // 对应原项目 item_source_edit_check_box.xml 的 CheckBox
+        CheckboxListTile(
+          controlAffinity: ListTileControlAffinity.leading,
           title: const Text('启用JS'),
-          subtitle: const Text('在WebView中启用JavaScript'),
           value: _enableJs,
           onChanged: (value) {
             setState(() {
-              _enableJs = value;
+              _enableJs = value ?? true;
             });
           },
         ),
-        SwitchListTile(
+        CheckboxListTile(
+          controlAffinity: ListTileControlAffinity.leading,
           title: const Text('使用BaseUrl加载'),
-          subtitle: const Text('使用baseUrl方式加载内容'),
           value: _loadWithBaseUrl,
           onChanged: (value) {
             setState(() {
-              _loadWithBaseUrl = value;
+              _loadWithBaseUrl = value ?? true;
             });
           },
         ),
@@ -1191,7 +1206,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         final source = _getSourceFromUI();
         final jsonStr = jsonEncode(source.toJson());
         await SharePlus.instance.share(
-          ShareParams(text: jsonStr, subject: '分享RSS源: ${source.sourceName}'),
+          ShareParams(text: jsonStr, subject: '分享订阅源: ${source.sourceName}'),
         );
         break;
 
@@ -1209,7 +1224,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('RSS源二维码'),
+            title: const Text('订阅源二维码'),
             content: SizedBox(
               width: 200,
               height: 200,
@@ -1487,7 +1502,7 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   }
 }
 
-/// RSS 源变量设置回调（对应原项目 VariableDialog.Callback）
+/// 订阅源变量设置回调（对应原项目 VariableDialog.Callback）
 class _RssSourceVariableCallback implements VariableDialogCallback {
   final WidgetRef _ref;
 

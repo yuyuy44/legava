@@ -20,7 +20,7 @@ class RssParserByRule {
   /// [sortUrl] 分类URL
   /// [redirectUrl] 重定向URL
   /// [body] 响应内容
-  /// [rssSource] RSS源配置
+  /// [rssSource] 订阅源配置
   /// [ruleData] 规则数据（对应原项目 RuleData，用于变量传递）
   ///
   /// 返回: (文章列表, 下一页URL)

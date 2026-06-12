@@ -10,7 +10,7 @@ part 'rss_star.g.dart';
 /// 使用复合主键：origin + link
 @JsonSerializable()
 class RssStar {
-  // 来源（RSS源URL）- 复合主键1
+  // 来源（订阅源URL）- 复合主键1
   @JsonKey(name: 'origin', defaultValue: '')
   String origin;
 

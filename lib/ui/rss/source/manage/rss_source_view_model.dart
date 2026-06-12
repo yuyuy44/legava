@@ -1,4 +1,4 @@
-/// RSS 源管理 ViewModel - 对应原项目的 RssSourceViewModel.kt
+/// 订阅源管理 ViewModel - 对应原项目的 RssSourceViewModel.kt
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
@@ -7,7 +7,7 @@ import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/helpers/source/source_help.dart';
 import 'package:legado_flutter/models/debug.dart';
 
-/// RSS 源管理 ViewModel
+/// 订阅源管理 ViewModel
 class RssSourceViewModel extends StateNotifier<void> {
   RssSourceViewModel() : super(null);
 
@@ -62,7 +62,7 @@ class RssSourceViewModel extends StateNotifier<void> {
     if (groupName.trim().isEmpty) return;
 
     try {
-      // 获取所有无分组的 RSS 源（对应原项目 appDb.rssSourceDao.noGroup）
+      // 获取所有无分组的订阅源（对应原项目 appDb.rssSourceDao.noGroup）
       final noGroupSources = await appDb.rssSourceDao.noGroup;
 
       // 将这些源的分组设置为指定分组

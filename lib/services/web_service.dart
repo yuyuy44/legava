@@ -411,7 +411,7 @@ class WebService {
       final method = request.method.toUpperCase();
       final startTime = DateTime.now().millisecondsSinceEpoch;
 
-      print('$method - $uri - ${request.url.query} - Start($startTime)');
+      print('HTTP请求: $method $uri (requestedUri=${request.requestedUri.path}, url.path=${request.url.path})');
 
       shelf.Response response;
 
@@ -663,9 +663,9 @@ class WebService {
     );
   }
 
-  /// RSS 源调试 WebSocket（对应原项目 RssSourceDebugWebSocket）
+  /// 订阅源调试 WebSocket（对应原项目 RssSourceDebugWebSocket）
   void _handleRssSourceDebugWebSocket(WebSocket webSocket) {
-    print('RSS 源调试 WebSocket 连接建立');
+    print('订阅源调试 WebSocket 连接建立');
 
     // 心跳机制（对应原项目 Line 26-34）
     final heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
@@ -701,18 +701,18 @@ class WebService {
             return;
           }
 
-          // 获取 RSS 源并开始调试（对应原项目 Line 63-66）
+          // 获取 订阅源并开始调试（对应原项目 Line 63-66）
           final rssSource = await appDb.rssSourceDao.getByKey(tag);
           if (rssSource != null) {
             Debug.callback = _RssSourceDebugCallback(webSocket);
             Debug.debugSource = tag;
             await Debug.startDebugRss(rssSource);
           } else {
-            webSocket.add('RSS 源不存在: $tag');
+            webSocket.add('订阅源不存在: $tag');
             webSocket.close(1000, '调试结束');
           }
         } catch (e) {
-          print('RSS 源调试错误: $e');
+          print('订阅源调试错误: $e');
           webSocket.add('调试错误: $e');
           webSocket.close(1000, '调试结束');
         }
@@ -720,12 +720,12 @@ class WebService {
       onDone: () {
         heartbeatTimer.cancel();
         Debug.cancelDebug(destroy: true);
-        print('RSS 源调试连接关闭');
+        print('订阅源调试连接关闭');
       },
       onError: (error) {
         heartbeatTimer.cancel();
         Debug.cancelDebug(destroy: true);
-        print('RSS 源调试错误: $error');
+        print('订阅源调试错误: $error');
       },
     );
   }
@@ -896,8 +896,23 @@ class WebService {
         normalizedData[entry.key] = entry.value;
       }
     }
+    final convertedData = JsonUtils.snakeToCamelKeys(normalizedData);
+    String jsonStr;
+    try {
+      jsonStr = jsonEncode(convertedData);
+    } catch (e) {
+      print('JSON序列化错误: $e');
+      // 序列化失败时返回简化错误响应
+      jsonStr = jsonEncode({
+        'isSuccess': false,
+        'errorMsg': 'JSON序列化错误: $e',
+      });
+    }
+    print('API响应: isSuccess=${convertedData['isSuccess']}, '
+        'hasData=${convertedData.containsKey('data')}, '
+        'dataType=${convertedData['data']?.runtimeType}');
     return shelf.Response.ok(
-      jsonEncode(JsonUtils.snakeToCamelKeys(normalizedData)),
+      jsonStr,
       headers: {'Content-Type': 'application/json'},
     );
   }
@@ -1527,6 +1542,7 @@ class WebService {
   Future<shelf.Response> _handleGetBookSources() async {
     try {
       final bookSources = await appDb.bookSourceDao.all;
+      print('getBookSources: 查询到 ${bookSources.length} 个书源');
 
       if (bookSources.isEmpty) {
         return _jsonResponse({
@@ -1535,18 +1551,28 @@ class WebService {
         });
       }
 
+      final jsonList = bookSources.map((source) {
+        try {
+          return source.toJson();
+        } catch (e) {
+          print('书源序列化错误: bookSourceUrl=${source.bookSourceUrl}, error=$e');
+          return <String, dynamic>{};
+        }
+      }).toList();
+
       return _jsonResponse({
         'isSuccess': true,
-        'data': bookSources.map((source) => source.toJson()).toList(),
+        'data': jsonList,
       });
-    } catch (e) {
+    } catch (e, stackTrace) {
+      print('getBookSources错误: $e\n$stackTrace');
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }
   }
 
   // ==================== RssSource Controller ====================
 
-  /// 保存 RSS 源（对应原项目 RssSourceController.saveSource）
+  /// 保存 订阅源（对应原项目 RssSourceController.saveSource）
   Future<shelf.Response> _handleSaveRssSource(shelf.Request request) async {
     try {
       final body = await request.readAsString();
@@ -1562,7 +1588,7 @@ class WebService {
     }
   }
 
-  /// 批量保存 RSS 源（对应原项目 RssSourceController.saveSources）
+  /// 批量保存 订阅源（对应原项目 RssSourceController.saveSources）
   /// 原项目返回成功保存的源对象数组
   Future<shelf.Response> _handleSaveRssSources(shelf.Request request) async {
     try {
@@ -1589,7 +1615,7 @@ class WebService {
     }
   }
 
-  /// 批量删除 RSS 源（对应原项目 RssSourceController.deleteSources）
+  /// 批量删除 订阅源（对应原项目 RssSourceController.deleteSources）
   /// 原项目接收 RssSource 对象的 JSON 数组，从中提取 sourceUrl 进行删除
   Future<shelf.Response> _handleDeleteRssSources(shelf.Request request) async {
     try {
@@ -1607,7 +1633,7 @@ class WebService {
     }
   }
 
-  /// 获取 RSS 源（对应原项目 RssSourceController.getSource）
+  /// 获取 订阅源（对应原项目 RssSourceController.getSource）
   Future<shelf.Response> _handleGetRssSource(shelf.Request request) async {
     try {
       final rssSourceUrl = request.url.queryParameters['url'];
@@ -1619,7 +1645,7 @@ class WebService {
       final rssSource = await appDb.rssSourceDao.getByKey(rssSourceUrl);
 
       if (rssSource == null) {
-        return _jsonResponse({'isSuccess': false, 'errorMsg': 'RSS 源不存在'});
+        return _jsonResponse({'isSuccess': false, 'errorMsg': '订阅源不存在'});
       }
 
       return _jsonResponse({'isSuccess': true, 'data': rssSource.toJson()});
@@ -1628,11 +1654,12 @@ class WebService {
     }
   }
 
-  /// 获取所有 RSS 源（对应原项目 RssSourceController.sources）
+  /// 获取所有 订阅源（对应原项目 RssSourceController.sources）
   /// 原项目：源列表为空时返回 isSuccess=false, errorMsg="源列表为空"
   Future<shelf.Response> _handleGetRssSources() async {
     try {
       final rssSources = await appDb.rssSourceDao.all;
+      print('getRssSources: 查询到 ${rssSources.length} 个订阅源');
 
       if (rssSources.isEmpty) {
         return _jsonResponse({
@@ -1641,11 +1668,21 @@ class WebService {
         });
       }
 
+      final jsonList = rssSources.map((source) {
+        try {
+          return source.toJson();
+        } catch (e) {
+          print('订阅源序列化错误: sourceUrl=${source.sourceUrl}, error=$e');
+          return <String, dynamic>{};
+        }
+      }).toList();
+
       return _jsonResponse({
         'isSuccess': true,
-        'data': rssSources.map((source) => source.toJson()).toList(),
+        'data': jsonList,
       });
-    } catch (e) {
+    } catch (e, stackTrace) {
+      print('getRssSources错误: $e\n$stackTrace');
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }
   }
@@ -1854,7 +1891,7 @@ class _BookSourceDebugCallback implements Callback {
   }
 }
 
-/// RSS 源调试回调（对应原项目 RssSourceDebugWebSocket 实现 Debug.Callback）
+/// 订阅源调试回调（对应原项目 RssSourceDebugWebSocket 实现 Debug.Callback）
 class _RssSourceDebugCallback implements Callback {
   final WebSocket webSocket;
 

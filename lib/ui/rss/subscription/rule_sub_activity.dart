@@ -66,7 +66,7 @@ class _RuleSubActivityState extends State<RuleSubActivity>
               decoration: const InputDecoration(labelText: '类型'),
               items: const [
                 DropdownMenuItem(value: 0, child: Text('书源')),
-                DropdownMenuItem(value: 1, child: Text('RSS源')),
+                DropdownMenuItem(value: 1, child: Text('订阅源')),
                 DropdownMenuItem(value: 2, child: Text('替换规则')),
               ],
               onChanged: (value) {
@@ -147,7 +147,7 @@ class _RuleSubActivityState extends State<RuleSubActivity>
         );
         break;
       case 1:
-        // 导入RSS源（对应原项目 Line 85-87）
+        // 导入订阅源（对应原项目 Line 85-87）
         showDialog(
           context: context,
           builder: (context) => ImportRssSourceDialog(source: ruleSub.url),

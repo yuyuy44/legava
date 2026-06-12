@@ -1,4 +1,4 @@
-/// RSS 源扩展方法
+/// 订阅源扩展方法
 ///
 /// 对应原项目: io.legado.app.help.source.RssSourceExtensions.kt
 ///
@@ -11,7 +11,7 @@ import '../../data/entities/rss_source.dart';
 import '../../utils/a_cache.dart';
 import '../../utils/network_utils.dart';
 
-/// RSS 源扩展类
+/// 订阅源扩展类
 class RssSourceExtensions {
   /// 内存缓存：排序 URL（Flutter 额外优化，提高性能）
   static final Map<String, List<MapEntry<String, String>>> _sortUrlsCache = {};
@@ -40,7 +40,7 @@ class RssSourceExtensions {
   ///
   /// 对应原项目: suspend fun RssSource.sortUrls(): List< Pair< String, String > >
   ///
-  /// [source] RSS 源对象
+  /// [source] 订阅源对象
   /// [jsExecutor] JS 执行器（用于执行 JS）
   static Future<List<MapEntry<String, String>>> sortUrls(
     RssSource source, {
@@ -136,7 +136,7 @@ class RssSourceExtensions {
   ///
   /// 对应原项目: suspend fun RssSource.removeSortCache()
   ///
-  /// [source] RSS 源对象
+  /// [source] 订阅源对象
   static Future<void> removeSortCache(RssSource source) async {
     final cacheKey = _getSortUrlsKey(source);
 

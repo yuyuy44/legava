@@ -3,7 +3,7 @@ class SourceType {
   /// 书源
   static const int book = 0;
 
-  /// RSS源
+  /// 订阅源
   static const int rss = 1;
 
   /// 获取源类型名称
@@ -12,7 +12,7 @@ class SourceType {
       case book:
         return '书源';
       case rss:
-        return 'RSS源';
+        return '订阅源';
       default:
         return '未知类型';
     }

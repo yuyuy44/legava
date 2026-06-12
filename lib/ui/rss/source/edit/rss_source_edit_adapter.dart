@@ -1,12 +1,12 @@
-/// RSS 源编辑适配器 - 对应原项目的 RssSourceEditAdapter.kt
+/// 订阅源编辑适配器 - 对应原项目的 RssSourceEditAdapter.kt
 library;
 
 import 'package:flutter/material.dart';
 
-/// RSS 源编辑字段类型
+/// 订阅源编辑字段类型
 enum EditFieldType { text, multiline, toggle }
 
-/// RSS 源编辑字段
+/// 订阅源编辑字段
 class EditField {
   final String label;
   final String key;
@@ -21,12 +21,12 @@ class EditField {
   });
 }
 
-/// RSS 源编辑适配器回调接口
+/// 订阅源编辑适配器回调接口
 abstract class RssSourceEditCallback {
   void onValueChanged(String key, String value);
 }
 
-/// RSS 源编辑适配器
+/// 订阅源编辑适配器
 class RssSourceEditAdapter extends StatefulWidget {
   final List<EditField> fields;
   final RssSourceEditCallback callback;

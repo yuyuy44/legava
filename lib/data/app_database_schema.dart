@@ -237,7 +237,7 @@ class Cookies extends Table {
 
 // ==================== 9. RSS Sources Table ====================
 
-/// RSS 源表
+/// 订阅源表
 @TableIndex(name: 'index_rss_sources_sourceUrl', columns: {#sourceUrl})
 class RssSources extends Table {
   TextColumn get sourceUrl => text()(); // 源 URL（主键）

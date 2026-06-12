@@ -18,7 +18,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 核心查询方法 ====================
 
-  /// 根据 URL 获取 RSS 源（对应原项目 getByKey）
+  /// 根据 URL 获取 订阅源（对应原项目 getByKey）
   Future<rs.RssSource?> getByKey(String key) async {
     // 对应原项目 RssSourceDao.kt Line 21-22
     // select * from rssSources where sourceUrl = :key
@@ -30,7 +30,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     return row != null ? _mapToRssSource(row) : null;
   }
 
-  /// 根据多个 URL 获取 RSS 源列表（对应原项目 getRssSources）
+  /// 根据多个 URL 获取 订阅源列表（对应原项目 getRssSources）
   Future<List<rs.RssSource>> getRssSources(List<String> sourceUrls) async {
     // 对应原项目 RssSourceDao.kt Line 24-25
     // select * from rssSources where sourceUrl in (:sourceUrls)
@@ -40,7 +40,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToRssSource(row)).toList();
   }
 
-  /// 获取 RSS 源数量
+  /// 获取 订阅源数量
   ///对应原项目 RssSourceDao.kt - val size:Int
   Future<int> get size async {
     final result = await (selectOnly(
@@ -49,7 +49,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     return result?.read(rssSources.sourceUrl.count()) ?? 0;
   }
 
-  /// 检查 RSS 源是否存在（对应原项目 has）
+  /// 检查 订阅源是否存在（对应原项目 has）
   Future<bool> has(String key) async {
     // 对应原项目 RssSourceDao.kt Line 125-126
     // select exists(select 1 from rssSources where sourceUrl = :key)
@@ -61,7 +61,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     return result != null;
   }
 
-  /// 搜索 RSS 源（普通查询版本，用于兼容）
+  /// 搜索 订阅源（普通查询版本，用于兼容）
   Future<List<rs.RssSource>> search(String key) async {
     // 对应原项目 RssSourceDao.kt Line 36-44（流式版本的同步版本）
     final rows =
@@ -78,7 +78,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToRssSource(row)).toList();
   }
 
-  /// 根据分组获取 RSS 源（对应原项目 getByGroup）
+  /// 根据分组获取 订阅源（对应原项目 getByGroup）
   Future<List<rs.RssSource>> getByGroup(String group) async {
     // 对应原项目 RssSourceDao.kt Line 122-123
     // select * from rssSources where sourceGroup like '%' || :group || '%'
@@ -88,7 +88,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     return rows.map((row) => _mapToRssSource(row)).toList();
   }
 
-  /// 获取未分组的 RSS 源
+  /// 获取未分组的 订阅源
   ///对应原项目 RssSourceDao.kt - val noGroup:List< RssSource >
   Future<List<rs.RssSource>> get noGroup async {
     final rows = await (select(
@@ -108,7 +108,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   // - upOrderRssSource({sourceUrl?, customOrder?, rssSource?, rssSourcesList?})
   // - upGroupRssSource({sourceUrl?, sourceGroup?, rssSourcesList?})
 
-  /// 删除默认 RSS 源（对应原项目 deleteDefault）
+  /// 删除默认 订阅源（对应原项目 deleteDefault）
   Future<void> deleteDefault() async {
     // 对应原项目 RssSourceDao.kt Line 116-117
     // delete from rssSources where sourceGroup like 'legado'
@@ -117,7 +117,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     )..where((tbl) => tbl.sourceGroup.like('legado'))).go();
   }
 
-  /// 插入 RSS 源（统一接口，支持单个或批量）
+  /// 插入 订阅源（统一接口，支持单个或批量）
   ///
   /// 对应原项目 RssSourceDao.kt Line 104-105
   /// @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -146,7 +146,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
-  /// 删除 RSS 源（统一接口，支持按实体、URL 或批量删除）
+  /// 删除 订阅源（统一接口，支持按实体、URL 或批量删除）
   ///
   /// 对应原项目 RssSourceDao.kt Line 110-114
   Future<void> deleteRssSource({
@@ -180,7 +180,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
-  /// 更新 RSS 源（统一接口，支持单个或批量）
+  /// 更新 订阅源（统一接口，支持单个或批量）
   ///
   /// 对应原项目 RssSourceDao.kt Line 107-108
   Future<void> updateRssSource({
@@ -206,7 +206,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
-  /// 启用/禁用 RSS 源（统一接口，支持单个或批量）
+  /// 启用/禁用 订阅源（统一接口，支持单个或批量）
   ///
   /// 对应原项目 RssSourceDao.kt Line 128-129
   Future<void> enableRssSource({
@@ -327,7 +327,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     return result?.read(rssSources.customOrder.max()) ?? 0;
   }
 
-  /// 获取所有 RSS 源（对应原项目 all）
+  /// 获取所有 订阅源（对应原项目 all）
   ///
   /// 对应原项目 RssSourceDao.kt Line 28:
   /// @get:Query("select * from rssSources order by customOrder asc")
@@ -406,7 +406,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
 
   // ==================== 流式查询方法（使用 Drift watch()）====================
 
-  /// 流式获取所有 RSS 源（对应原项目 flowAll）
+  /// 流式获取所有 订阅源（对应原项目 flowAll）
   Stream<List<rs.RssSource>> flowAll() {
     // 对应原项目 RssSourceDao.kt Line 33-34
     // SELECT * FROM rssSources order by customOrder
@@ -416,7 +416,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
         .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
   }
 
-  /// 流式搜索 RSS 源（对应原项目 flowSearch）
+  /// 流式搜索 订阅源（对应原项目 flowSearch）
   Stream<List<rs.RssSource>> flowSearch(String key) {
     // 对应原项目 RssSourceDao.kt Line 36-44
     return (select(rssSources)
@@ -448,7 +448,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
         .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
   }
 
-  /// 流式获取启用的 RSS 源（对应原项目 flowEnabled）
+  /// 流式获取启用的 订阅源（对应原项目 flowEnabled）
   Stream<List<rs.RssSource>> flowEnabled() {
     // 对应原项目 RssSourceDao.kt Line 56-57
     // SELECT * FROM rssSources where enabled = 1 order by customOrder
@@ -459,7 +459,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
         .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
   }
 
-  /// 流式获取禁用的 RSS 源（对应原项目 flowDisabled）
+  /// 流式获取禁用的 订阅源（对应原项目 flowDisabled）
   Stream<List<rs.RssSource>> flowDisabled() {
     // 对应原项目 RssSourceDao.kt Line 59-60
     // SELECT * FROM rssSources where enabled = 0 order by customOrder
@@ -470,7 +470,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
         .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
   }
 
-  /// 流式获取需要登录的 RSS 源（对应原项目 flowLogin）
+  /// 流式获取需要登录的 订阅源（对应原项目 flowLogin）
   Stream<List<rs.RssSource>> flowLogin() {
     // 对应原项目 RssSourceDao.kt Line 62-63
     // select * from rssSources where loginUrl is not null and loginUrl != ''
@@ -480,7 +480,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
         .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
   }
 
-  /// 流式获取未分组的 RSS 源（对应原项目 flowNoGroup）
+  /// 流式获取未分组的 订阅源（对应原项目 flowNoGroup）
   Stream<List<rs.RssSource>> flowNoGroup() {
     // 对应原项目 RssSourceDao.kt Line 65-66
     // select * from rssSources where sourceGroup is null or sourceGroup = '' or sourceGroup like '%未分组%'
@@ -494,7 +494,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
         .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
   }
 
-  /// 流式搜索启用的 RSS 源（对应原项目 flowEnabled(searchKey)）
+  /// 流式搜索启用的 订阅源（对应原项目 flowEnabled(searchKey)）
   Stream<List<rs.RssSource>> flowEnabledSearch(String searchKey) {
     // 对应原项目 RssSourceDao.kt Line 69-77
     return (select(rssSources)
@@ -511,7 +511,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
         .map((rows) => rows.map((row) => _mapToRssSource(row)).toList());
   }
 
-  /// 流式获取指定分组的启用 RSS 源（对应原项目 flowEnabledByGroup）
+  /// 流式获取指定分组的启用 订阅源（对应原项目 flowEnabledByGroup）
   Stream<List<rs.RssSource>> flowEnabledByGroup(String searchKey) {
     // 对应原项目 RssSourceDao.kt Line 79-87
     return (select(rssSources)
@@ -555,7 +555,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
-  /// 流式获取启用 RSS 源的分组列表（对应原项目 flowEnabledGroupsUnProcessed）
+  /// 流式获取启用 订阅源的分组列表（对应原项目 flowEnabledGroupsUnProcessed）
   Stream<List<String>> flowEnabledGroupsUnProcessed() {
     // 对应原项目 RssSourceDao.kt Line 92-93
     // select distinct sourceGroup from rssSources where trim(sourceGroup) <> '' and enabled = 1

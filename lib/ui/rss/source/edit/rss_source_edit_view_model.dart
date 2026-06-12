@@ -1,4 +1,4 @@
-/// RSS 源编辑 ViewModel - 对应原项目的 RssSourceEditViewModel.kt
+/// 订阅源编辑 ViewModel - 对应原项目的 RssSourceEditViewModel.kt
 library;
 
 import 'dart:convert';
@@ -14,7 +14,7 @@ import 'package:legado_flutter/helpers/source/source_help.dart';
 import 'package:legado_flutter/models/shared_js_scope.dart';
 import 'package:legado_flutter/utils/string_extensions.dart';
 
-/// RSS 源编辑状态
+/// 订阅源编辑状态
 class RssSourceEditState {
   final RssSource? rssSource;
   final bool autoComplete;
@@ -39,7 +39,7 @@ class RssSourceEditState {
   }
 }
 
-/// RSS 源编辑 ViewModel
+/// 订阅源编辑 ViewModel
 class RssSourceEditViewModel extends StateNotifier<RssSourceEditState> {
   RssSourceEditViewModel() : super(const RssSourceEditState());
 

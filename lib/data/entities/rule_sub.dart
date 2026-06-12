@@ -5,7 +5,7 @@ part 'rule_sub.g.dart';
 
 /// 规则订阅实体类 - 对应原 Android 项目的 RuleSub.kt
 /// 
-/// 用于管理书源、RSS源等的订阅规则
+/// 用于管理书源、订阅源等的订阅规则
 @JsonSerializable()
 class RuleSub {
   // 主键ID（时间戳）
@@ -20,7 +20,7 @@ class RuleSub {
   @JsonKey(name: 'url', defaultValue: '')
   String url;
 
-  // 类型（0: 书源, 1: RSS源, 2: 替换规则等）
+  // 类型（0: 书源, 1: 订阅源, 2: 替换规则等）
   @JsonKey(name: 'type', defaultValue: 0)
   int type;
 

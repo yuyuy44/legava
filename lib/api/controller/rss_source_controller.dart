@@ -4,17 +4,17 @@ import '../../helpers/source/source_help.dart'; // SourceHelp
 import '../../utils/json_utils.dart';
 import '../return_data.dart';
 
-/// RSS 源控制器（对应原项目 api/controller/RssSourceController.kt）
+/// 订阅源控制器（对应原项目 api/controller/RssSourceController.kt）
 ///
-/// 提供 RSS 源管理相关的 API 接口：
-/// - 获取所有 RSS 源
-/// - 保存单个/批量 RSS 源
-/// - 获取指定 RSS 源
-/// - 删除 RSS 源
+/// 提供 订阅源管理相关的 API 接口：
+/// - 获取所有 订阅源
+/// - 保存单个/批量 订阅源
+/// - 获取指定 订阅源
+/// - 删除 订阅源
 ///
 /// 原项目位置：io.legado.app.api.controller.RssSourceController (Line 1-78)
 class RssSourceController {
-  /// 获取所有 RSS 源
+  /// 获取所有 订阅源
   ///
   /// 对应原项目 Line 15-22:
   /// ```kotlin
@@ -37,7 +37,7 @@ class RssSourceController {
     return returnData.setData(rssSources);
   }
 
-  /// 保存 RSS 源
+  /// 保存 订阅源
   ///
   /// 对应原项目 Line 24-38:
   /// ```kotlin
@@ -82,7 +82,7 @@ class RssSourceController {
     }
   }
 
-  /// 批量保存 RSS 源
+  /// 批量保存 订阅源
   ///
   /// 对应原项目 Line 40-55:
   /// ```kotlin
@@ -127,7 +127,7 @@ class RssSourceController {
     return ReturnData().setData(okSources);
   }
 
-  /// 获取指定 RSS 源
+  /// 获取指定 订阅源
   ///
   /// 对应原项目 Line 57-66:
   /// ```kotlin
@@ -156,7 +156,7 @@ class RssSourceController {
     return returnData.setData(source);
   }
 
-  /// 删除 RSS 源
+  /// 删除 订阅源
   ///
   /// 对应原项目 Line 68-76:
   /// ```kotlin
@@ -184,7 +184,7 @@ class RssSourceController {
         return ReturnData().setErrorMsg('格式不对');
       }
 
-      // 删除 RSS 源（对应原项目 Line 70: SourceHelp.deleteRssSources(rssSources)）
+      // 删除 订阅源（对应原项目 Line 70: SourceHelp.deleteRssSources(rssSources)）
       await SourceHelp.deleteRssSources(rssSources);
 
       return ReturnData().setData('已执行');

@@ -119,7 +119,7 @@ class Restore {
     await _restoreBookSources(path, incremental);
     onProgress?.call(0.4);
 
-    // Step 8: 恢复 RSS 源
+    // Step 8: 恢复订阅源
     await _restoreRssSources(path);
     onProgress?.call(0.45);
 
@@ -332,7 +332,7 @@ class Restore {
     await appDb.bookSourceDao.insertBookSource(bookSourcesList: sources);
   }
 
-  /// 恢复 RSS 源（对应原项目的 rssSources.json 恢复逻辑）
+  /// 恢复订阅源（对应原项目的 rssSources.json 恢复逻辑）
   static Future<void> _restoreRssSources(String dir) async {
     final sources = await _fileToList(
       dir,

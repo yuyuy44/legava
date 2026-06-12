@@ -1,9 +1,9 @@
-/// 导入 RSS 源对话框 - 对应原项目 ImportRssSourceDialog.kt (266行)
+/// 导入 订阅源对话框 - 对应原项目 ImportRssSourceDialog.kt (266行)
 ///
 /// 功能：
-/// - 显示待导入的 RSS 源列表（带复选框）
+/// - 显示待导入的 订阅源列表（带复选框）
 /// - 支持批量选择/取消选择
-/// - 支持查看和编辑 RSS 源 JSON（CodeDialog）
+/// - 支持查看和编辑 订阅源 JSON（CodeDialog）
 /// - 支持自定义分组（新增/替换）
 /// - 支持保持选项配置（名称/分组/启用状态）
 /// - 确认导入到数据库
@@ -17,7 +17,7 @@ import '../../data/entities/rss_source.dart';
 import '../../helpers/config/app_config.dart';
 import 'import_rss_source_view_model.dart';
 
-/// 导入 RSS 源对话框
+/// 导入 订阅源对话框
 class ImportRssSourceDialog extends ConsumerStatefulWidget {
   /// 待导入的 JSON 字符串或 URL
   final String source;
@@ -89,7 +89,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
         children: [
           Expanded(
             child: Text(
-              '导入 RSS 源',
+              '导入 订阅源',
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 18,
@@ -302,7 +302,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
           return const Center(child: Text('格式错误'));
         }
 
-        // RSS 源列表
+        // 订阅源列表
         return ListView.builder(
           itemCount: state.sources.length,
           itemBuilder: (context, index) {
@@ -380,7 +380,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('编辑 RSS 源'),
+        title: const Text('编辑 订阅源'),
         content: SizedBox(
           width: double.maxFinite,
           child: SingleChildScrollView(

@@ -1,4 +1,4 @@
-/// RSS 源管理主页面 - 对应原项目的 RssSourceActivity.kt
+/// 订阅源管理主页面 - 对应原项目的 RssSourceActivity.kt
 library;
 
 import 'package:flutter/material.dart';
@@ -20,7 +20,7 @@ import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// RSS 源管理主页面
+/// 订阅源管理主页面
 class RssSourceActivity extends ConsumerStatefulWidget {
   const RssSourceActivity({super.key});
 
@@ -104,7 +104,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       },
       child: Scaffold(
       appBar: AppBar(
-        title: const Text('RSS 源管理'),
+        title: const Text('订阅源管理'),
         actions: [
           // 分组按钮（对应原项目 menu_group showAsAction="always"）
           PopupMenuButton<String>(
@@ -167,7 +167,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
-                hintText: '搜索RSS源',
+                hintText: '搜索订阅源',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
@@ -196,7 +196,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
                         Icon(Icons.rss_feed, size: 64, color: Colors.grey),
                         SizedBox(height: 16),
                         Text(
-                          '暂无RSS源',
+                          '暂无订阅源',
                           style: TextStyle(fontSize: 18, color: Colors.grey),
                         ),
                       ],
@@ -956,7 +956,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   Future<void> _importLocalFile() async {
     // 定义允许的文件类型
     const XTypeGroup typeGroup = XTypeGroup(
-      label: 'RSS源文件',
+      label: '订阅源文件',
       extensions: ['txt', 'json'],
     );
 
@@ -1049,7 +1049,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
 
       // 分享文件（对应原项目 share(it)）
       await SharePlus.instance.share(
-        ShareParams(files: [XFile(file.path)], subject: 'RSS源'),
+        ShareParams(files: [XFile(file.path)], subject: '订阅源'),
       );
     } catch (e) {
       if (!mounted) return;

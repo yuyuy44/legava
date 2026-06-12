@@ -95,7 +95,7 @@ class RuleBigDataHelp {
 
   /// 清理无效数据（对应原项目 Line 19-52）
   ///
-  /// 删除不属于任何书籍或 RSS 源的数据文件
+  /// 删除不属于任何书籍或 订阅源的数据文件
   /// **注意**: 原项目中这是 suspend 函数，但为了保持同步性，这里仍使用同步 API
   static Future<void> clearInvalid() async {
     // 先初始化目录
@@ -138,7 +138,7 @@ class RuleBigDataHelp {
           // 没有 origin.txt，删除整个目录
           entry.deleteSync(recursive: true);
         } else {
-          // 检查数据库中是否还有这个 RSS 源
+          // 检查数据库中是否还有这个 订阅源
           final origin = originFile.readAsStringSync();
           final hasRssSource = await appDb.rssSourceDao.has(origin);
           if (!hasRssSource) {
@@ -315,7 +315,7 @@ class RuleBigDataHelp {
 
   /// 保存 RSS 变量（对应原项目 Line 114-133）
   ///
-  /// [origin] RSS 源
+  /// [origin] 订阅源
   /// [link] 链接
   /// [key] 变量键
   /// [value] 变量值（null 表示删除）
@@ -365,7 +365,7 @@ class RuleBigDataHelp {
 
   /// 获取 RSS 变量（对应原项目 Line 135-145）
   ///
-  /// [origin] RSS 源
+  /// [origin] 订阅源
   /// [link] 链接
   /// [key] 变量键
   /// 返回：变量值，不存在返回 null
