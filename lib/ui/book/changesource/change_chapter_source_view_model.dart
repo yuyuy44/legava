@@ -5,6 +5,8 @@ import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
 import 'package:legado_flutter/models/web_book/web_book.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/source/source_help.dart';
 
 /// 章节换源状态（对应原项目 ChangeChapterSourceViewModel）
 class ChangeChapterSourceState {
@@ -17,6 +19,9 @@ class ChangeChapterSourceState {
   final int chapterIndex;
   final String chapterTitle;
   final BookChapter? currentChapter;
+  final List<String> groups;
+  final String selectedGroup;
+  final String screenKey;
 
   const ChangeChapterSourceState({
     this.book,
@@ -28,7 +33,16 @@ class ChangeChapterSourceState {
     this.chapterIndex = 0,
     this.chapterTitle = '',
     this.currentChapter,
+    this.groups = const [],
+    this.selectedGroup = '',
+    this.screenKey = '',
   });
+
+  /// 获取当前源名称
+  String get currentSourceName => book?.originName ?? '';
+
+  /// 获取当前源 URL
+  String? get currentSourceUrl => book?.origin;
 
   ChangeChapterSourceState copyWith({
     Book? book,
@@ -40,6 +54,9 @@ class ChangeChapterSourceState {
     int? chapterIndex,
     String? chapterTitle,
     BookChapter? currentChapter,
+    List<String>? groups,
+    String? selectedGroup,
+    String? screenKey,
   }) {
     return ChangeChapterSourceState(
       book: book ?? this.book,
@@ -51,6 +68,9 @@ class ChangeChapterSourceState {
       chapterIndex: chapterIndex ?? this.chapterIndex,
       chapterTitle: chapterTitle ?? this.chapterTitle,
       currentChapter: currentChapter ?? this.currentChapter,
+      groups: groups ?? this.groups,
+      selectedGroup: selectedGroup ?? this.selectedGroup,
+      screenKey: screenKey ?? this.screenKey,
     );
   }
 }
@@ -61,6 +81,13 @@ class ChangeChapterSourceViewModel
   final bookDao = appDb.bookDao;
   final bookSourceDao = appDb.bookSourceDao;
   final bookChapterDao = appDb.bookChapterDao;
+  final searchBookDao = appDb.searchBookDao;
+
+  /// 是否已停止搜索
+  bool _isStopped = false;
+
+  /// 搜索完成回调（对应原项目 searchFinishCallback）
+  Function(bool isEmpty)? searchFinishCallback;
 
   ChangeChapterSourceViewModel() : super(const ChangeChapterSourceState());
 
@@ -78,11 +105,16 @@ class ChangeChapterSourceViewModel
         chapterIndex,
       );
 
+      // 加载分组列表（对应原项目 initLiveData 中 flowEnabledGroups）
+      final groups = await bookSourceDao.allEnabledGroups();
+
       state = state.copyWith(
         book: book,
         chapterIndex: chapterIndex,
         chapterTitle: chapter?.title ?? '',
         currentChapter: chapter,
+        groups: groups,
+        selectedGroup: AppConfig.instance.searchGroup,
       );
 
       // 开始搜索
@@ -95,11 +127,27 @@ class ChangeChapterSourceViewModel
 
   /// 内部方法：搜索其他书源
   Future<void> _searchOtherSources(Book book) async {
+    _isStopped = false;
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      // 获取所有启用的书源（排除当前书源）
-      final allSources = await bookSourceDao.allEnabled;
+      // 获取书源列表（根据分组筛选，对应原项目 startSearch 中 searchGroup 逻辑）
+      List<dynamic> allSources;
+      final searchGroup = state.selectedGroup;
+
+      if (searchGroup.isEmpty) {
+        allSources = await bookSourceDao.allEnabled;
+      } else {
+        allSources = await bookSourceDao.getEnabledByGroup(searchGroup);
+        if (allSources.isEmpty) {
+          // 分组无书源时回退到全部
+          AppConfig.instance.searchGroup = '';
+          state = state.copyWith(selectedGroup: '');
+          allSources = await bookSourceDao.allEnabled;
+        }
+      }
+
+      // 排除当前书源
       final otherSources = allSources
           .where((s) => s.bookSourceUrl != book.origin)
           .toList();
@@ -111,9 +159,19 @@ class ChangeChapterSourceViewModel
 
       final searchResults = <SearchBook>[];
       var completedCount = 0;
+      final checkAuthor = AppConfig.instance.changeSourceCheckAuthor;
 
-      // 并发搜索所有书源
+      // 逐个搜索书源（对应原项目 flow + mapParallel）
       for (final source in otherSources) {
+        // 检查是否已停止
+        if (_isStopped) {
+          state = state.copyWith(
+            isLoading: false,
+            searchResults: searchResults,
+          );
+          return;
+        }
+
         try {
           // 调用 WebBook 搜索
           final results = await WebBook.searchBookAwait(
@@ -122,17 +180,21 @@ class ChangeChapterSourceViewModel
             shouldBreak: (size) => size > 0,
           ).timeout(const Duration(seconds: 30));
 
-          // 过滤出匹配的作者
-          final matchedResults = results.where((r) {
-            return r.author.contains(book.author);
-          }).toList();
-
-          searchResults.addAll(matchedResults);
+          // 过滤匹配的结果
+          for (final searchBook in results) {
+            if (checkAuthor && book.author.isNotEmpty) {
+              if (_isAuthorMatch(searchBook.author, book.author)) {
+                searchResults.add(searchBook);
+              }
+            } else {
+              searchResults.add(searchBook);
+            }
+          }
 
           completedCount++;
           state = state.copyWith(
             progress: completedCount,
-            progressText: '$completedCount/${otherSources.length}',
+            progressText: '找到${searchResults.length} 已搜索$completedCount/${otherSources.length}',
             searchResults: List.from(searchResults),
           );
         } catch (e) {
@@ -146,10 +208,20 @@ class ChangeChapterSourceViewModel
         searchResults: searchResults,
         progressText: '搜索完成，找到 ${searchResults.length} 个结果',
       );
+
+      // 搜索完成回调（对应原项目 searchFinishCallback）
+      searchFinishCallback?.call(searchResults.isEmpty);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '搜索失败: $e');
       print('ChangeChapterSource: 搜索异常');
     }
+  }
+
+  /// 检查作者是否匹配
+  bool _isAuthorMatch(String? searchAuthor, String currentAuthor) {
+    if (searchAuthor == null || searchAuthor.isEmpty) return false;
+    return searchAuthor.contains(currentAuthor) ||
+        currentAuthor.contains(searchAuthor);
   }
 
   /// 重试搜索
@@ -158,6 +230,70 @@ class ChangeChapterSourceViewModel
     if (book != null) {
       await _searchOtherSources(book);
     }
+  }
+
+  /// 开始或停止搜索（对应原项目 startOrStopSearch）
+  void startOrStopSearch() {
+    if (state.isLoading) {
+      stopSearch();
+    } else {
+      final book = state.book;
+      if (book != null) {
+        _searchOtherSources(book);
+      }
+    }
+  }
+
+  /// 停止搜索（对应原项目 stopSearch）
+  void stopSearch() {
+    _isStopped = true;
+    state = state.copyWith(isLoading: false);
+  }
+
+  /// 刷新搜索（对应原项目 refresh）
+  Future<void> refresh() async {
+    final book = state.book;
+    if (book != null) {
+      await _searchOtherSources(book);
+    }
+  }
+
+  /// 筛选搜索结果（对应原项目 screen）
+  void screen(String? key) {
+    final trimmedKey = key?.trim() ?? '';
+    state = state.copyWith(screenKey: trimmedKey);
+  }
+
+  /// 获取筛选后的搜索结果
+  List<SearchBook> get filteredResults {
+    if (state.screenKey.isEmpty) {
+      return state.searchResults;
+    }
+    return state.searchResults.where((item) {
+      final key = state.screenKey.toLowerCase();
+      return item.originName.toLowerCase().contains(key) ||
+          item.name.toLowerCase().contains(key) ||
+          item.author.toLowerCase().contains(key);
+    }).toList();
+  }
+
+  /// 切换分组（对应原项目 onMenuItemClick 中 source_group 逻辑）
+  Future<void> changeGroup(String group) async {
+    state = state.copyWith(selectedGroup: group);
+    AppConfig.instance.searchGroup = group;
+
+    // 停止当前搜索并重新搜索
+    stopSearch();
+    final book = state.book;
+    if (book != null) {
+      state = state.copyWith(searchResults: []);
+      await _searchOtherSources(book);
+    }
+  }
+
+  /// 切换到全部分组（对应原项目 "全部分组" 逻辑）
+  Future<void> changeToAllGroup() async {
+    await changeGroup('');
   }
 
   /// 置顶书源（对应原项目 ChangeBookSourceViewModel.topSource）
@@ -174,6 +310,38 @@ class ChangeChapterSourceViewModel
     results.remove(searchBook);
     results.add(searchBook);
     state = state.copyWith(searchResults: results);
+  }
+
+  /// 禁用书源（对应原项目 disableSource）
+  Future<void> disableSource(SearchBook searchBook) async {
+    try {
+      final source = await bookSourceDao.getBookSource(searchBook.origin);
+      if (source != null) {
+        source.enabled = false;
+        await bookSourceDao.updateBookSource(source);
+      }
+
+      // 从搜索结果中移除
+      final results = List<SearchBook>.from(state.searchResults);
+      results.removeWhere((s) => s.origin == searchBook.origin);
+      state = state.copyWith(searchResults: results);
+    } catch (e) {
+      print('ChangeChapterSource: 禁用书源失败 - ${searchBook.origin}');
+    }
+  }
+
+  /// 删除书源（对应原项目 del）
+  Future<void> deleteSource(SearchBook searchBook) async {
+    try {
+      await SourceHelp.deleteBookSource(searchBook.origin);
+
+      // 从搜索结果中移除
+      final results = List<SearchBook>.from(state.searchResults);
+      results.removeWhere((s) => s.origin == searchBook.origin);
+      state = state.copyWith(searchResults: results);
+    } catch (e) {
+      print('ChangeChapterSource: 删除书源失败 - ${searchBook.origin}');
+    }
   }
 
   /// 获取章节内容（对应原项目 getContent Line 28-44）

@@ -12,7 +12,6 @@ import 'package:legado_flutter/models/local_book/local_book.dart';
 import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart';
 import 'package:legado_flutter/constants/constants.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/constants/prefer_key.dart';
 
 /// 路径栈条目 - 用于目录导航时保存上下文
 class _PathEntry {
@@ -117,7 +116,8 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
   @override
   void initState() {
     super.initState();
-    _sortMode = AppConfig.instance.prefs.getInt(PreferKey.localBookImportSort) ?? 0;
+    _sortMode =
+        AppConfig.instance.prefs.getInt(PreferKey.localBookImportSort) ?? 0;
   }
 
   @override
@@ -131,8 +131,8 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       body: _isImporting
           ? _buildImportingView()
           : _isEmpty
-              ? _buildEmptyView()
-              : _buildFileListView(),
+          ? _buildEmptyView()
+          : _buildFileListView(),
       bottomNavigationBar: _isEmpty || _isImporting
           ? null
           : _buildSelectActionBar(),
@@ -254,16 +254,15 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
                 _currentPathText,
                 style: TextStyle(
                   fontSize: 13,
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.6),
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
             if (_pathStack.isNotEmpty)
-              TextButton(
-                onPressed: _goBackDir,
-                child: const Text('返回'),
-              ),
+              TextButton(onPressed: _goBackDir, child: const Text('返回')),
           ],
         ),
       ),
@@ -281,19 +280,20 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             Icon(
               Icons.menu_book,
               size: 80,
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.3),
             ),
             const SizedBox(height: 24),
-            const Text(
-              '请选择包含书籍文件的文件夹',
-              style: TextStyle(fontSize: 16),
-            ),
+            const Text('请选择包含书籍文件的文件夹', style: TextStyle(fontSize: 16)),
             const SizedBox(height: 8),
             Text(
               '支持: ${_supportedExtensions.map((e) => e.toUpperCase()).join(', ')}',
               style: TextStyle(
                 fontSize: 14,
-                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.6),
               ),
             ),
             const SizedBox(height: 32),
@@ -303,7 +303,10 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
               icon: const Icon(Icons.folder_open),
               label: const Text('选择文件夹'),
               style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 16,
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -313,7 +316,10 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
               icon: const Icon(Icons.library_books),
               label: const Text('选择多个文件'),
               style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 16,
+                ),
               ),
             ),
           ],
@@ -344,7 +350,9 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         child: Text(
           '没有找到书籍文件',
           style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: 0.6),
           ),
         ),
       );
@@ -393,11 +401,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         child: Row(
           children: [
             // 左侧：图标或复选框
-            SizedBox(
-              width: 48,
-              height: 60,
-              child: _buildItemLeading(item),
-            ),
+            SizedBox(width: 48, height: 60, child: _buildItemLeading(item)),
             // 右侧：文件信息
             Expanded(
               child: Column(
@@ -417,16 +421,23 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
                         children: [
                           // 扩展名标签
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primaryContainer,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.primaryContainer,
                               borderRadius: BorderRadius.circular(2),
                             ),
                             child: Text(
                               item.tag.toUpperCase(),
                               style: TextStyle(
                                 fontSize: 11,
-                                color: Theme.of(context).colorScheme.onPrimaryContainer,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onPrimaryContainer,
                               ),
                             ),
                           ),
@@ -437,7 +448,9 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
                               item.formatSize,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.6),
                               ),
                             ),
                           const SizedBox(width: 12),
@@ -447,7 +460,9 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
                               item.formatDate,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.6),
                               ),
                             ),
                         ],
@@ -489,7 +504,9 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
 
   /// 构建底部选择操作栏 - 对应原项目 SelectActionBar
   Widget _buildSelectActionBar() {
-    final checkableCount = _fileItems.where((item) => !item.isDir && !item.isOnBookShelf).length;
+    final checkableCount = _fileItems
+        .where((item) => !item.isDir && !item.isOnBookShelf)
+        .length;
     final selectedCount = _selectedItems.length;
 
     return Container(
@@ -525,7 +542,9 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
               Text(
                 '$selectedCount/$checkableCount',
                 style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.7),
                 ),
               ),
               const SizedBox(width: 8),
@@ -555,7 +574,9 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             Text(
               '成功: $_successCount, 失败: $_failCount',
               style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.7),
               ),
             ),
         ],
@@ -601,9 +622,9 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('选择文件夹失败: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('选择文件夹失败: $e')));
       }
     }
   }
@@ -652,9 +673,9 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isImporting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('选择文件失败: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('选择文件失败: $e')));
       }
     }
   }
@@ -674,11 +695,9 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         if (name.startsWith('.')) continue;
 
         if (entity is Directory) {
-          items.add(ImportBookItem(
-            name: name,
-            filePath: entity.path,
-            isDir: true,
-          ));
+          items.add(
+            ImportBookItem(name: name, filePath: entity.path, isDir: true),
+          );
         } else if (entity is File) {
           final ext = path.extension(entity.path).toLowerCase().substring(1);
           if (_supportedExtensions.contains(ext)) {
@@ -689,14 +708,16 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             } catch (_) {}
 
             FileStat stat = await entity.stat();
-            items.add(ImportBookItem(
-              name: name,
-              filePath: entity.path,
-              isDir: false,
-              size: stat.size,
-              lastModified: stat.modified.millisecondsSinceEpoch,
-              isOnBookShelf: onShelf,
-            ));
+            items.add(
+              ImportBookItem(
+                name: name,
+                filePath: entity.path,
+                isDir: false,
+                size: stat.size,
+                lastModified: stat.modified.millisecondsSinceEpoch,
+                isOnBookShelf: onShelf,
+              ),
+            );
           }
         }
       }
@@ -709,19 +730,18 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       _sortFileItems();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('加载目录出错: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('加载目录出错: $e')));
       }
     }
   }
 
   /// 进入子目录 - 对应原项目 nextDoc
   Future<void> _enterDir(ImportBookItem item) async {
-    _pathStack.add(_PathEntry(
-      dirPath: _currentDirPath,
-      displayText: _currentPathText,
-    ));
+    _pathStack.add(
+      _PathEntry(dirPath: _currentDirPath, displayText: _currentPathText),
+    );
     _currentDirPath = item.filePath;
     _currentPathText = _currentPathText + item.name + path.separator;
     await _loadDirectory(item.filePath);
@@ -761,7 +781,8 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           _isScanning = false;
           _isEmpty = false;
           // 扫描后更新路径显示
-          _currentPathText = path.basename(scanPath) + path.separator + '(扫描结果)';
+          _currentPathText =
+              '${path.basename(scanPath)}${path.separator}(扫描结果)';
           _pathStack.clear();
         });
 
@@ -770,15 +791,18 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isScanning = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('扫描文件夹出错: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('扫描文件夹出错: $e')));
       }
     }
   }
 
   /// 递归扫描目录 - 对应原项目 ImportBookViewModel.scanDoc
-  Future<void> _scanDirectoryRecursive(String dirPath, List<ImportBookItem> items) async {
+  Future<void> _scanDirectoryRecursive(
+    String dirPath,
+    List<ImportBookItem> items,
+  ) async {
     try {
       final dir = Directory(dirPath);
       if (!await dir.exists()) return;
@@ -802,14 +826,16 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             } catch (_) {}
 
             FileStat stat = await entity.stat();
-            items.add(ImportBookItem(
-              name: name,
-              filePath: entity.path,
-              isDir: false,
-              size: stat.size,
-              lastModified: stat.modified.millisecondsSinceEpoch,
-              isOnBookShelf: onShelf,
-            ));
+            items.add(
+              ImportBookItem(
+                name: name,
+                filePath: entity.path,
+                isDir: false,
+                size: stat.size,
+                lastModified: stat.modified.millisecondsSinceEpoch,
+                isOnBookShelf: onShelf,
+              ),
+            );
           }
         }
       }

@@ -90,8 +90,24 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       appBar: _isFullScreen
           ? null
           : AppBar(
-              title: Text(
-                _pageTitle.isNotEmpty ? _pageTitle : widget.title,
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _pageTitle.isNotEmpty ? _pageTitle : widget.title,
+                    style: const TextStyle(fontSize: 18),
+                  ),
+                  if (widget.sourceName.isNotEmpty)
+                    Text(
+                      widget.sourceName,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.normal,
+                        color: Theme.of(context).hintColor,
+                      ),
+                    ),
+                ],
               ),
               actions: [
                 // 刷新按钮
@@ -296,6 +312,13 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                 return ServerTrustAuthResponse(
                   action: ServerTrustAuthResponseAction.PROCEED,
                 );
+              },
+              // 对应原项目 setOnLongClickListener 检测 IMAGE_TYPE 保存图片功能
+              onLongPressHitTestResult: (controller, hitTestResult) {
+                // TODO: 长按图片保存功能 - 对应原项目 WebViewActivity.initWebView Line 181-202
+                // 原项目检测 hitTestResult.type == IMAGE_TYPE || SRC_IMAGE_ANCHOR_TYPE
+                // 弹出选择对话框（保存图片/选择文件夹），调用 viewModel.saveImage
+                // 需要实现图片保存到本地文件系统的完整逻辑
               },
             ),
           ),

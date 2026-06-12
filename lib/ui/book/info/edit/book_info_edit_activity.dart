@@ -30,6 +30,7 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
   final _coverUrlController = TextEditingController();
   final _introController = TextEditingController();
   int _selectedType = 0; // 0=text, 1=audio, 2=image
+  bool _initialized = false;
 
   @override
   void initState() {
@@ -54,8 +55,9 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
     final state = ref.watch(bookInfoEditProvider);
 
     // 当书籍数据加载完成后，更新表单
-    if (state.book != null) {
+    if (state.book != null && !_initialized) {
       _updateFormFromBook(state.book!);
+      _initialized = true;
     }
 
     return Scaffold(
@@ -81,19 +83,10 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
 
   /// 从书籍数据更新表单
   void _updateFormFromBook(Book book) {
-    // 只在初始化时设置一次，避免用户输入被覆盖
-    if (_nameController.text.isEmpty) {
-      _nameController.text = book.name;
-    }
-    if (_authorController.text.isEmpty) {
-      _authorController.text = book.author;
-    }
-    if (_coverUrlController.text.isEmpty) {
-      _coverUrlController.text = book.getDisplayCover() ?? '';
-    }
-    if (_introController.text.isEmpty) {
-      _introController.text = book.getDisplayIntro() ?? '';
-    }
+    _nameController.text = book.name;
+    _authorController.text = book.author;
+    _coverUrlController.text = book.getDisplayCover() ?? '';
+    _introController.text = book.getDisplayIntro() ?? '';
 
     // 设置书籍类型
     if (book.isImage) {
@@ -105,147 +98,207 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
     }
   }
 
-  /// 构建表单
+  /// 构建表单（对应原项目 activity_book_info_edit.xml）
   Widget _buildForm(Book book) {
     return Form(
       key: _formKey,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(5),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 封面图片
-            Center(
-              child: GestureDetector(
-                onTap: () => _showChangeCoverDialog(book),
-                child: Container(
-                  width: 150,
-                  height: 200,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      book.getDisplayCover() ?? '',
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return const Center(
-                          child: Icon(Icons.broken_image, size: 50),
-                        );
-                      },
+            // 封面与书名/作者水平排列（对应原项目第一个 LinearLayout horizontal）
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 左侧封面 90x130（对应原项目 iv_cover 90dp x 130dp）
+                GestureDetector(
+                  onTap: () => _showChangeCoverDialog(book),
+                  child: Container(
+                    width: 90,
+                    height: 130,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: Image.network(
+                        book.getDisplayCover() ?? '',
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return const Center(
+                            child: Icon(Icons.broken_image, size: 40),
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // 更换封面按钮
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                TextButton.icon(
-                  icon: const Icon(Icons.search),
-                  label: const Text('搜索封面'),
-                  onPressed: () => _showChangeCoverDialog(book),
-                ),
-                const SizedBox(width: 8),
-                TextButton.icon(
-                  icon: const Icon(Icons.image),
-                  label: const Text('选择图片'),
-                  onPressed: () => _selectCoverImage(),
-                ),
-                const SizedBox(width: 8),
-                TextButton.icon(
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('刷新'),
-                  onPressed: () {
-                    setState(() {
-                      book.customCoverUrl = _coverUrlController.text;
-                    });
-                  },
+                // 右侧书名/作者输入框（对应原项目右侧 LinearLayout vertical）
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: Column(
+                      children: [
+                        // 书名输入框（对应原项目 til_book_name，下划线风格）
+                        TextFormField(
+                          controller: _nameController,
+                          decoration: const InputDecoration(
+                            labelText: '书名',
+                            border: UnderlineInputBorder(),
+                            enabledBorder: UnderlineInputBorder(),
+                            focusedBorder: UnderlineInputBorder(),
+                            isDense: true,
+                          ),
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return '请输入书名';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        // 作者输入框（对应原项目 til_book_author，下划线风格）
+                        TextFormField(
+                          controller: _authorController,
+                          decoration: const InputDecoration(
+                            labelText: '作者',
+                            border: UnderlineInputBorder(),
+                            enabledBorder: UnderlineInputBorder(),
+                            focusedBorder: UnderlineInputBorder(),
+                            isDense: true,
+                          ),
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return '请输入作者';
+                            }
+                            return null;
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 24),
 
-            // 书名
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: '书名',
-                border: OutlineInputBorder(),
+            // 书籍类型行（对应原项目 书籍类型 Spinner 行，水平排列：标签 + Spinner）
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(left: 7, right: 3),
+                    child: Text('书籍类型'),
+                  ),
+                  DropdownButton<int>(
+                    value: _selectedType,
+                    underline: Container(
+                      height: 1,
+                      color: Colors.grey,
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 0, child: Text('文本')),
+                      DropdownMenuItem(value: 1, child: Text('音频')),
+                      DropdownMenuItem(value: 2, child: Text('漫画')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() {
+                          _selectedType = value;
+                        });
+                      }
+                    },
+                  ),
+                ],
               ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return '请输入书名';
-                }
-                return null;
-              },
             ),
-            const SizedBox(height: 16),
 
-            // 作者
-            TextFormField(
-              controller: _authorController,
-              decoration: const InputDecoration(
-                labelText: '作者',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return '请输入作者';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // 书籍类型
-            DropdownButtonFormField<int>(
-              initialValue: _selectedType,
-              decoration: const InputDecoration(
-                labelText: '书籍类型',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(value: 0, child: Text('文本')),
-                DropdownMenuItem(value: 1, child: Text('音频')),
-                DropdownMenuItem(value: 2, child: Text('漫画')),
-              ],
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() {
-                    _selectedType = value;
-                  });
-                }
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // 封面 URL
+            // 封面 URL 输入框（对应原项目 til_cover_url，下划线风格）
             TextFormField(
               controller: _coverUrlController,
               decoration: const InputDecoration(
-                labelText: '封面 URL',
-                border: OutlineInputBorder(),
+                labelText: '封面路径',
+                border: UnderlineInputBorder(),
+                enabledBorder: UnderlineInputBorder(),
+                focusedBorder: UnderlineInputBorder(),
+                contentPadding: EdgeInsets.symmetric(vertical: 8),
               ),
             ),
-            const SizedBox(height: 16),
 
-            // 简介
-            TextFormField(
-              controller: _introController,
-              decoration: const InputDecoration(
-                labelText: '简介',
-                border: OutlineInputBorder(),
-                alignLabelWithHint: true,
+            // 封面操作按钮行（对应原项目 StrokeTextView 行：选择本地图片 / 换封面来源 / 刷新封面）
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+              child: Row(
+                children: [
+                  // 选择本地图片（对应原项目 tv_select_cover StrokeTextView）
+                  _buildStrokeTextButton(
+                    text: '选择本地图片',
+                    onTap: () => _selectCoverImage(),
+                  ),
+                  const SizedBox(width: 10),
+                  // 换封面来源（对应原项目 tv_change_cover StrokeTextView）
+                  _buildStrokeTextButton(
+                    text: '换封面来源',
+                    onTap: () => _showChangeCoverDialog(book),
+                  ),
+                  const SizedBox(width: 10),
+                  // 刷新封面（对应原项目 tv_refresh_cover StrokeTextView）
+                  _buildStrokeTextButton(
+                    text: '刷新封面',
+                    onTap: () {
+                      setState(() {
+                        book.customCoverUrl = _coverUrlController.text;
+                      });
+                    },
+                  ),
+                ],
               ),
-              maxLines: 5,
+            ),
+
+            // 简介输入框（对应原项目 til_book_jj，下划线风格）
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: TextFormField(
+                controller: _introController,
+                decoration: const InputDecoration(
+                  labelText: '简介',
+                  border: UnderlineInputBorder(),
+                  enabledBorder: UnderlineInputBorder(),
+                  focusedBorder: UnderlineInputBorder(),
+                  alignLabelWithHint: true,
+                ),
+                maxLines: 5,
+              ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// 构建 StrokeTextView 风格按钮（对应原项目 StrokeTextView：带边框的文字按钮）
+  Widget _buildStrokeTextButton({
+    required String text,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(4),
+      child: Container(
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          border: Border.all(color: Theme.of(context).hintColor),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 13,
+            color: Theme.of(context).textTheme.bodyMedium?.color,
+          ),
         ),
       ),
     );

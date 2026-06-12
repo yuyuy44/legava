@@ -30,7 +30,7 @@ class BookAdapter extends StatelessWidget {
       child: InkWell(
         onTap: () => onSelected?.call(!isSelected),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Row(
             children: [
               // 左侧：复选框
@@ -46,61 +46,63 @@ class BookAdapter extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 书名
-                    GestureDetector(
-                      onTap: onOpenBook,
-                      child: Text(
-                        book.name,
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-
-                    const SizedBox(height: 4),
-
-                    // 作者和书源
+                    // 书名和作者同一行（对应原项目 tv_name 左侧 + tv_author 右侧）
                     Row(
                       children: [
-                        if (book.author.isNotEmpty)
-                          Expanded(
+                        Flexible(
+                          child: GestureDetector(
+                            onTap: onOpenBook,
                             child: Text(
-                              book.author,
-                              style: Theme.of(context).textTheme.bodySmall,
+                              book.name,
+                              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                        const SizedBox(width: 8),
-                        Text(
-                          _getOriginText(),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
                         ),
+                        if (book.author.isNotEmpty) ...[
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              book.author,
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: Theme.of(context).hintColor,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
 
-                    // 分组
-                    if (_getGroupName().isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: GestureDetector(
-                          onTap: onSelectGroup,
-                          child: Text(
-                            _getGroupName(),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.secondary,
-                                ),
+                    const SizedBox(height: 4),
+
+                    // 书源和分组
+                    Row(
+                      children: [
+                        Text(
+                          _getOriginText(),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).hintColor,
                           ),
                         ),
-                      ),
+                        if (_getGroupName().isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          GestureDetector(
+                            onTap: onSelectGroup,
+                            child: Text(
+                              _getGroupName(),
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: Theme.of(context).colorScheme.secondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
               ),

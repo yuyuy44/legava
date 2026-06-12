@@ -217,8 +217,12 @@ class _BookshelfManageActivityState
                 hintText: '搜索书籍',
                 prefixIcon: Icon(Icons.search),
                 isDense: true,
-                border: OutlineInputBorder(),
+                border: UnderlineInputBorder(),
+                enabledBorder: UnderlineInputBorder(),
+                focusedBorder: UnderlineInputBorder(),
               ),
+              onSubmitted: (_) {},
+              textInputAction: TextInputAction.search,
             ),
           ),
         ),
@@ -279,8 +283,9 @@ class _BookshelfManageActivityState
                     itemBuilder: (context, index) =>
                         _buildBookItem(displayBooks[index], index),
                   )
-                : ListView.builder(
+                : ListView.separated(
                     itemCount: displayBooks.length,
+                    separatorBuilder: (context, index) => const Divider(height: 1),
                     itemBuilder: (context, index) =>
                         _buildBookItem(displayBooks[index], index),
                   ),

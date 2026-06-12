@@ -87,6 +87,11 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
     }
   }
 
+  /// 切换替换规则开关（对应原项目 menu_enable_replace）
+  void toggleReplaceEnabled() {
+    state = state.copyWith(replaceEnabled: !state.replaceEnabled);
+  }
+
   /// 取消搜索
   void cancelSearch() {
     _cancelSearch = true;

@@ -1,12 +1,16 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/constants/app_pattern.dart'; // archiveFileRegex
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/helpers/config/local_config.dart'; // LocalConfig
 import 'package:legado_flutter/models/local_book/local_book.dart'; // LocalBookUtils
 import 'package:legado_flutter/models/remote/remote_book.dart';
+import 'package:legado_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
+import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart'; // TextDialog
 import 'package:legado_flutter/utils/archive_utils.dart'; // ArchiveUtils
 import 'package:path/path.dart' as path;
 
@@ -29,6 +33,15 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
   final List<RemoteBook> _dirList = [];
   bool _isLoading = false;
 
+  /// 搜索模式标志（对应原项目 SearchView 嵌入标题栏）
+  bool _isSearching = false;
+
+  /// 搜索文本控制器
+  final TextEditingController _searchController = TextEditingController();
+
+  /// 搜索焦点节点
+  final FocusNode _searchFocusNode = FocusNode();
+
   @override
   void initState() {
     super.initState();
@@ -38,11 +51,22 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
     });
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
+
   /// 初始化数据
   Future<void> _initData() async {
     try {
       await ref.read(remoteBookProvider.notifier).initData();
       _upPath();
+      // 对应原项目 initView 中 showHelp("webDavBookHelp")
+      if (!LocalConfig.webDavBookHelpVersionIsLast) {
+        _showHelp('webDavBookHelp');
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -109,55 +133,60 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('远程书籍'),
+        // 对应原项目 searchView 嵌入标题栏
+        title: _isSearching
+            ? TextField(
+                controller: _searchController,
+                focusNode: _searchFocusNode,
+                decoration: const InputDecoration(
+                  hintText: '筛选 • 远程书籍',
+                  border: InputBorder.none,
+                ),
+                style: Theme.of(context).textTheme.bodyLarge,
+                onChanged: _onSearchTextChanged,
+              )
+            : const Text('远程书籍'),
         actions: [
-          // 刷新按钮
+          // 搜索按钮（对应原项目 SearchView）
+          IconButton(
+            icon: Icon(_isSearching ? Icons.close : Icons.search),
+            tooltip: '搜索',
+            onPressed: _toggleSearch,
+          ),
+          // 刷新按钮（对应原项目 menu_refresh）
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: '刷新',
             onPressed: _isLoading ? null : _upPath,
           ),
-          // 服务器配置按钮
-          IconButton(
-            icon: const Icon(Icons.settings),
-            tooltip: '服务器配置',
-            onPressed: () => _showServersDialog(),
-          ),
-          // 排序菜单
+          // 排序菜单（对应原项目 menu_sort）
           PopupMenuButton<String>(
-            onSelected: (value) => _handleSort(value),
+            onSelected: (value) => _handleMenuSelected(value),
             itemBuilder: (context) => [
-              PopupMenuItem<String>(
-                value: 'name',
-                child: Row(
-                  children: [
-                    RadioGroup<String>(
-                      groupValue: state.sortKey == RemoteBookSort.name
-                          ? 'name'
-                          : 'default',
-                      onChanged: (_) {}, // 由 PopupMenuButton.onSelected 处理
-                      child: const Radio<String>(value: 'name'),
-                    ),
-                    const SizedBox(width: 8),
-                    const Text('按名称排序'),
-                  ],
-                ),
+              // 排序子菜单（对应原项目 menu_sort 的 submenu）
+              const PopupMenuItem<String>(
+                value: 'sort_name',
+                child: Text('按名称排序'),
               ),
-              PopupMenuItem<String>(
-                value: 'default',
-                child: Row(
-                  children: [
-                    RadioGroup<String>(
-                      groupValue: state.sortKey == RemoteBookSort.defaultSort
-                          ? 'default'
-                          : 'name',
-                      onChanged: (_) {}, // 由 PopupMenuButton.onSelected 处理
-                      child: const Radio<String>(value: 'default'),
-                    ),
-                    const SizedBox(width: 8),
-                    const Text('按时间排序'),
-                  ],
-                ),
+              const PopupMenuItem<String>(
+                value: 'sort_time',
+                child: Text('按时间排序'),
+              ),
+              const PopupMenuDivider(),
+              // 服务器配置（对应原项目 menu_server_config）
+              const PopupMenuItem<String>(
+                value: 'server_config',
+                child: Text('服务器配置'),
+              ),
+              // 帮助（对应原项目 menu_help）
+              const PopupMenuItem<String>(
+                value: 'help',
+                child: Text('帮助'),
+              ),
+              // 日志（对应原项目 menu_log）
+              const PopupMenuItem<String>(
+                value: 'log',
+                child: Text('日志'),
               ),
             ],
           ),
@@ -170,25 +199,35 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
 
           // 书籍列表
           Expanded(
-            child: RefreshIndicator(
-              onRefresh: () async => _upPath(),
-              child: ListView.builder(
-                itemCount: state.books.length,
-                itemBuilder: (context, index) {
-                  final book = state.books[index];
-                  final isSelected = state.selectedBooks.contains(book);
+            child: state.books.isEmpty
+                ? Center(
+                    child: Text(
+                      '暂无书籍',
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: Theme.of(context).disabledColor,
+                      ),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: () async => _upPath(),
+                    child: ListView.builder(
+                      itemCount: state.books.length,
+                      itemBuilder: (context, index) {
+                        final book = state.books[index];
+                        final isSelected =
+                            state.selectedBooks.contains(book);
 
-                  return RemoteBookAdapter(
-                    remoteBook: book,
-                    isSelected: isSelected,
-                    onTap: () => _handleBookTap(book),
-                    onLongPress: book.isOnBookShelf
-                        ? () => _confirmAddToBookshelfAgain(book)
-                        : null,
-                  );
-                },
-              ),
-            ),
+                        return RemoteBookAdapter(
+                          remoteBook: book,
+                          isSelected: isSelected,
+                          onTap: () => _handleBookTap(book),
+                          onLongPress: book.isOnBookShelf
+                              ? () => _confirmAddToBookshelfAgain(book)
+                              : null,
+                        );
+                      },
+                    ),
+                  ),
           ),
 
           // 选择操作栏
@@ -196,6 +235,76 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
         ],
       ),
     );
+  }
+
+  /// 切换搜索模式（对应原项目 SearchView 展开/收起）
+  void _toggleSearch() {
+    setState(() {
+      _isSearching = !_isSearching;
+      if (!_isSearching) {
+        _searchController.clear();
+        // 退出搜索时恢复完整列表
+        ref.read(remoteBookProvider.notifier).updateFilter(null);
+      } else {
+        // 进入搜索模式时自动聚焦
+        _searchFocusNode.requestFocus();
+      }
+    });
+  }
+
+  /// 搜索文本变化回调（对应原项目 onSearchTextChange）
+  void _onSearchTextChanged(String newText) {
+    ref.read(remoteBookProvider.notifier).updateFilter(newText);
+  }
+
+  /// 处理菜单选择
+  void _handleMenuSelected(String value) {
+    switch (value) {
+      case 'sort_name':
+        ref.read(remoteBookProvider.notifier).setSortKey(RemoteBookSort.name);
+        _upPath();
+        break;
+      case 'sort_time':
+        ref
+            .read(remoteBookProvider.notifier)
+            .setSortKey(RemoteBookSort.defaultSort);
+        _upPath();
+        break;
+      case 'server_config':
+        _showServersDialog();
+        break;
+      case 'help':
+        // 对应原项目 menu_help -> showHelp("webDavBookHelp")
+        _showHelp('webDavBookHelp');
+        break;
+      case 'log':
+        // 对应原项目 menu_log -> showDialogFragment<AppLogDialog>()
+        showDialog(
+          context: context,
+          builder: (context) => const AppLogDialog(),
+        );
+        break;
+    }
+  }
+
+  /// 显示帮助对话框（对应原项目 showHelp）
+  Future<void> _showHelp(String fileName) async {
+    try {
+      final mdText = await rootBundle.loadString(
+        'assets/web/help/md/$fileName.md',
+      );
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (context) =>
+            TextDialog(title: '帮助', content: mdText, mode: TextDialogMode.md),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
+    }
   }
 
   /// 构建路径导航栏
@@ -352,19 +461,6 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
     if (mounted) {
       _initData();
     }
-  }
-
-  /// 处理排序
-  void _handleSort(String value) {
-    final notifier = ref.read(remoteBookProvider.notifier);
-
-    if (value == 'name') {
-      notifier.setSortKey(RemoteBookSort.name);
-    } else {
-      notifier.setSortKey(RemoteBookSort.defaultSort);
-    }
-
-    _upPath();
   }
 
   /// 开始阅读（对应原项目 startRead Line 227-245）

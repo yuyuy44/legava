@@ -54,6 +54,12 @@ class RemoteBookNotifier extends StateNotifier<RemoteBookState> {
   RemoteBookWebDav? _remoteBookWebDav;
   bool isDefaultWebdav = false;
 
+  /// 未过滤的完整书籍列表（对应原项目 dataFlow 的原始数据）
+  List<RemoteBook> _allBooks = [];
+
+  /// 当前搜索关键词（对应原项目 onSearchTextChange 的 newText）
+  String _searchKey = '';
+
   RemoteBookNotifier() : super(const RemoteBookState());
 
   /// 初始化 WebDAV 配置（对应原项目 initData）
@@ -130,6 +136,10 @@ class RemoteBookNotifier extends StateNotifier<RemoteBookState> {
       final url = path ?? bookWebDav.rootBookUrl;
       final bookList = await bookWebDav.getRemoteBookList(url);
 
+      // 保存未过滤的完整列表
+      _allBooks = List<RemoteBook>.from(bookList);
+      _searchKey = '';
+
       state = state.copyWith(
         books: _sortBooks(bookList),
         currentPath: path,
@@ -174,15 +184,16 @@ class RemoteBookNotifier extends StateNotifier<RemoteBookState> {
     }
   }
 
-  /// 更新过滤
+  /// 更新过滤（对应原项目 updateCallBackFlow，由 onSearchTextChange 触发）
   void updateFilter(String? filterKey) {
-    if (filterKey == null || filterKey.isEmpty) {
-      // 显示所有书籍
-      state = state.copyWith(books: _sortBooks(state.books));
+    _searchKey = filterKey ?? '';
+    if (_searchKey.isEmpty) {
+      // 清除过滤，恢复完整列表
+      state = state.copyWith(books: _sortBooks(_allBooks));
     } else {
-      // 过滤书籍
-      final filteredBooks = state.books
-          .where((book) => book.filename.contains(filterKey))
+      // 从完整列表中过滤书籍
+      final filteredBooks = _allBooks
+          .where((book) => book.filename.contains(_searchKey))
           .toList();
       state = state.copyWith(books: _sortBooks(filteredBooks));
     }

@@ -33,22 +33,22 @@ class _RuleSubAdapterState extends State<RuleSubAdapter> {
 
   @override
   Widget build(BuildContext context) {
+    // 空状态 UI（对应原项目 tvEmptyMsg）
     if (widget.subscriptions.isEmpty) {
-      return const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.rss_feed, size: 64, color: Colors.grey),
-            SizedBox(height: 16),
-            Text('暂无规则订阅', style: TextStyle(fontSize: 18, color: Colors.grey)),
-          ],
+      return Center(
+        child: Text(
+          '暂无规则订阅',
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            color: Theme.of(context).disabledColor,
+          ),
         ),
       );
     }
 
+    // 拖拽排序列表（对应原项目 ItemTouchHelper + isCanDrag=true）
     return ReorderableListView.builder(
       itemCount: widget.subscriptions.length,
-      onReorder: _onReorder,
+      onReorderItem: _onReorderItem,
       itemBuilder: (context, index) {
         return _buildItem(widget.subscriptions[index], index);
       },
@@ -73,6 +73,11 @@ class _RuleSubAdapterState extends State<RuleSubAdapter> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // 拖拽手柄（对应原项目 ItemTouchHelper 拖拽排序）
+            ReorderableDelayedDragStartListener(
+              index: index,
+              child: const Icon(Icons.drag_handle, color: Colors.grey),
+            ),
             IconButton(
               icon: const Icon(Icons.edit),
               onPressed: () => widget.callback.editSubscription(ruleSub),
@@ -110,11 +115,7 @@ class _RuleSubAdapterState extends State<RuleSubAdapter> {
   }
 
   /// 处理拖拽排序（对应原项目 Line 138-146）
-  void _onReorder(int oldIndex, int newIndex) {
-    if (newIndex > oldIndex) {
-      newIndex -= 1;
-    }
-
+  void _onReorderItem(int oldIndex, int newIndex) {
     final item = widget.subscriptions.removeAt(oldIndex);
     widget.subscriptions.insert(newIndex, item);
 

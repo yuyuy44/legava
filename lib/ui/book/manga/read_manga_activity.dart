@@ -58,6 +58,27 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
   // 是否禁用点击翻页（对应原项目 AppConfig.disableClickScroll）
   bool _disableClickScroll = false;
 
+  // 是否启用自动翻页（对应原项目 enableAutoScrollPage）
+  bool _enableAutoPage = false;
+
+  // 是否启用自动滚动（对应原项目 enableAutoScroll）
+  bool _enableAutoScroll = false;
+
+  // 是否禁用横向翻页吸附（对应原项目 AppConfig.disableHorizontalPageSnap）
+  bool _disableHorizontalPageSnap = false;
+
+  // 是否禁用翻页动画（对应原项目 AppConfig.disableMangaPageAnim）
+  bool _disableMangaPageAnim = false;
+
+  // 是否隐藏漫画标题（对应原项目 AppConfig.hideMangaTitle）
+  bool _hideMangaTitle = false;
+
+  // 是否启用电子墨水模式（对应原项目 AppConfig.enableMangaEInk）
+  bool _enableMangaEInk = false;
+
+  // 是否启用灰度模式（对应原项目 AppConfig.enableMangaGray）
+  bool _enableMangaGray = false;
+
   @override
   void initState() {
     super.initState();
@@ -69,6 +90,11 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
     _isHorizontal = AppConfig.instance.enableMangaHorizontalScroll;
     _disableMangaScale = AppConfig.instance.disableMangaScale;
     _disableClickScroll = AppConfig.instance.disableClickScroll;
+    _disableHorizontalPageSnap = AppConfig.instance.disableHorizontalPageSnap;
+    _disableMangaPageAnim = AppConfig.instance.disableMangaPageAnim;
+    _hideMangaTitle = AppConfig.instance.hideMangaTitle;
+    _enableMangaEInk = AppConfig.instance.enableMangaEInk;
+    _enableMangaGray = AppConfig.instance.enableMangaGray;
 
     // 初始化（对应原项目 onPostCreate Line 248-252）
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -693,6 +719,42 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
                           case 'toggle_click_scroll':
                             _toggleClickScroll();
                             break;
+                          case 'pre_manga_number':
+                            _showPreMangaNumberDialog();
+                            break;
+                          case 'toggle_auto_page':
+                            _toggleAutoPage();
+                            break;
+                          case 'toggle_auto_scroll':
+                            _toggleAutoScroll();
+                            break;
+                          case 'manga_auto_page_speed':
+                            _showMangaAutoPageSpeedDialog();
+                            break;
+                          case 'toggle_horizontal_page_snap':
+                            _toggleHorizontalPageSnap();
+                            break;
+                          case 'toggle_manga_page_anim':
+                            _toggleMangaPageAnim();
+                            break;
+                          case 'manga_color_filter':
+                            _showMangaColorFilterDialog();
+                            break;
+                          case 'toggle_hide_manga_title':
+                            _toggleHideMangaTitle();
+                            break;
+                          case 'toggle_epaper_manga':
+                            _toggleEpaperManga();
+                            break;
+                          case 'epaper_manga_setting':
+                            _showEpaperMangaSettingDialog();
+                            break;
+                          case 'toggle_gray_manga':
+                            _toggleGrayManga();
+                            break;
+                          case 'manga_footer_config':
+                            _showMangaSettings();
+                            break;
                         }
                       },
                       itemBuilder: (context) => [
@@ -718,24 +780,23 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
                             ],
                           ),
                         ),
+                        // 预下载数量（对应原项目 menu_pre_manga_number）
                         PopupMenuItem<String>(
-                          value: 'toggle_horizontal',
+                          value: 'pre_manga_number',
                           child: Row(
                             children: [
-                              Icon(
-                                _isHorizontal
-                                    ? Icons.swap_vert
-                                    : Icons.swap_horiz,
-                                color: Colors.white,
-                              ),
+                              const Icon(Icons.download,
+                                  color: Colors.white),
                               const SizedBox(width: 8),
                               Text(
-                                _isHorizontal ? '竖向滚动' : '横向滚动',
-                                style: const TextStyle(color: Colors.white),
+                                '预下载${AppConfig.instance.mangaPreDownloadNum}页',
+                                style:
+                                    const TextStyle(color: Colors.white),
                               ),
                             ],
                           ),
                         ),
+                        // 禁用缩放（对应原项目 menu_disable_manga_scale）
                         PopupMenuItem<String>(
                           value: 'toggle_scale',
                           child: Row(
@@ -754,6 +815,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
                             ],
                           ),
                         ),
+                        // 禁用点击翻页（对应原项目 menu_disable_click_scroll）
                         PopupMenuItem<String>(
                           value: 'toggle_click_scroll',
                           child: Row(
@@ -771,6 +833,134 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
                               ),
                             ],
                           ),
+                        ),
+                        // 自动翻页（对应原项目 menu_enable_auto_page）
+                        CheckedPopupMenuItem<String>(
+                          value: 'toggle_auto_page',
+                          checked: _enableAutoPage,
+                          child: const Text('开启自动翻页',
+                              style: TextStyle(color: Colors.white)),
+                        ),
+                        // 自动滚动（对应原项目 menu_enable_auto_scroll）
+                        CheckedPopupMenuItem<String>(
+                          value: 'toggle_auto_scroll',
+                          checked: _enableAutoScroll,
+                          child: const Text('开启滚动',
+                              style: TextStyle(color: Colors.white)),
+                        ),
+                        // 自动翻页速度（对应原项目 menu_manga_auto_page_speed，仅当自动翻页启用时显示）
+                        if (_enableAutoPage)
+                          PopupMenuItem<String>(
+                            value: 'manga_auto_page_speed',
+                            child: Row(
+                              children: [
+                                const Icon(Icons.speed,
+                                    color: Colors.white),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '翻页速度 ${AppConfig.instance.mangaAutoPageSpeed}',
+                                  style: const TextStyle(
+                                      color: Colors.white),
+                                ),
+                              ],
+                            ),
+                          ),
+                        // 横向滚动（对应原项目 menu_enable_horizontal_scroll）
+                        PopupMenuItem<String>(
+                          value: 'toggle_horizontal',
+                          child: Row(
+                            children: [
+                              Icon(
+                                _isHorizontal
+                                    ? Icons.swap_vert
+                                    : Icons.swap_horiz,
+                                color: Colors.white,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                _isHorizontal ? '竖向滚动' : '横向滚动',
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // 禁用横向翻页吸附（对应原项目 menu_disable_horizontal_page_snap，仅当横向滚动启用且未禁用翻页动画时显示）
+                        if (_isHorizontal && !_disableMangaPageAnim)
+                          CheckedPopupMenuItem<String>(
+                            value: 'toggle_horizontal_page_snap',
+                            checked: _disableHorizontalPageSnap ||
+                                _disableMangaPageAnim,
+                            child: const Text('禁用水平翻页效果',
+                                style: TextStyle(color: Colors.white)),
+                          ),
+                        // 禁用翻页动画（对应原项目 menu_disable_manga_page_anim）
+                        CheckedPopupMenuItem<String>(
+                          value: 'toggle_manga_page_anim',
+                          checked: _disableMangaPageAnim,
+                          child: const Text('禁用翻页动画',
+                              style: TextStyle(color: Colors.white)),
+                        ),
+                        // 漫画底部配置（对应原项目 menu_manga_footer_config）
+                        const PopupMenuItem<String>(
+                          value: 'manga_footer_config',
+                          child: Row(
+                            children: [
+                              Icon(Icons.settings_display,
+                                  color: Colors.white),
+                              SizedBox(width: 8),
+                              Text('底部信息栏设置',
+                                  style: TextStyle(color: Colors.white)),
+                            ],
+                          ),
+                        ),
+                        // 颜色滤镜（对应原项目 menu_manga_color_filter）
+                        const PopupMenuItem<String>(
+                          value: 'manga_color_filter',
+                          child: Row(
+                            children: [
+                              Icon(Icons.color_lens,
+                                  color: Colors.white),
+                              SizedBox(width: 8),
+                              Text('滤镜',
+                                  style: TextStyle(color: Colors.white)),
+                            ],
+                          ),
+                        ),
+                        // 隐藏漫画标题（对应原项目 menu_hide_manga_title）
+                        CheckedPopupMenuItem<String>(
+                          value: 'toggle_hide_manga_title',
+                          checked: _hideMangaTitle,
+                          child: const Text('隐藏漫画列表标题',
+                              style: TextStyle(color: Colors.white)),
+                        ),
+                        // 电子墨水模式（对应原项目 menu_epaper_manga）
+                        CheckedPopupMenuItem<String>(
+                          value: 'toggle_epaper_manga',
+                          checked: _enableMangaEInk,
+                          child: const Text('墨水屏',
+                              style: TextStyle(color: Colors.white)),
+                        ),
+                        // 电子墨水设置（对应原项目 menu_epaper_manga_setting，仅当电子墨水模式启用时显示）
+                        if (_enableMangaEInk)
+                          const PopupMenuItem<String>(
+                            value: 'epaper_manga_setting',
+                            child: Row(
+                              children: [
+                                Icon(Icons.tune,
+                                    color: Colors.white),
+                                SizedBox(width: 8),
+                                Text('墨水屏设置',
+                                    style:
+                                        TextStyle(color: Colors.white)),
+                              ],
+                            ),
+                          ),
+                        // 灰度模式（对应原项目 menu_gray_manga）
+                        CheckedPopupMenuItem<String>(
+                          value: 'toggle_gray_manga',
+                          checked: _enableMangaGray,
+                          child: const Text('开启图片灰色',
+                              style: TextStyle(color: Colors.white)),
                         ),
                         const PopupMenuItem<String>(
                           value: 'remove_from_bookshelf',
@@ -1050,6 +1240,262 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
       _disableClickScroll = !_disableClickScroll;
     });
     AppConfig.instance.disableClickScroll = _disableClickScroll;
+  }
+
+  /// 显示预下载数量对话框（对应原项目 menu_pre_manga_number Line 496-498）
+  void _showPreMangaNumberDialog() {
+    final currentValue = AppConfig.instance.mangaPreDownloadNum;
+    showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('预下载数量'),
+        content: StatefulBuilder(
+          builder: (context, setState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('当前: $currentValue 页'),
+                Slider(
+                  value: currentValue.toDouble(),
+                  min: 0,
+                  max: 30,
+                  divisions: 30,
+                  label: '$currentValue',
+                  onChanged: (value) {
+                    setState(() {});
+                  },
+                  onChangeEnd: (value) {
+                    // 值在 onEnd 时更新
+                  },
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context, currentValue);
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    ).then((value) {
+      if (value != null) {
+        AppConfig.instance.mangaPreDownloadNum = value;
+        if (mounted) setState(() {});
+      }
+    });
+  }
+
+  /// 切换自动翻页（对应原项目 menu_enable_auto_page Line 516-525）
+  void _toggleAutoPage() {
+    setState(() {
+      _enableAutoPage = !_enableAutoPage;
+      // 自动翻页和自动滚动互斥
+      if (_enableAutoPage) {
+        _enableAutoScroll = false;
+      }
+    });
+    // TODO: [自动翻页] 需实现自动翻页定时器逻辑
+  }
+
+  /// 切换自动滚动（对应原项目 menu_enable_auto_scroll Line 558-571）
+  void _toggleAutoScroll() {
+    setState(() {
+      _enableAutoScroll = !_enableAutoScroll;
+      // 自动滚动和自动翻页互斥
+      if (_enableAutoScroll) {
+        _enableAutoPage = false;
+      }
+    });
+    // TODO: [自动滚动] 需实现自动滚动定时器逻辑
+  }
+
+  /// 显示自动翻页速度对话框（对应原项目 menu_manga_auto_page_speed Line 527-539）
+  void _showMangaAutoPageSpeedDialog() {
+    final currentValue = AppConfig.instance.mangaAutoPageSpeed;
+    int tempValue = currentValue;
+    showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('设置自动翻页速度'),
+        content: StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('速度: $tempValue'),
+                Slider(
+                  value: tempValue.toDouble(),
+                  min: 1,
+                  max: 10,
+                  divisions: 9,
+                  label: '$tempValue',
+                  onChanged: (value) {
+                    setDialogState(() {
+                      tempValue = value.toInt();
+                    });
+                  },
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, tempValue),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    ).then((value) {
+      if (value != null) {
+        AppConfig.instance.mangaAutoPageSpeed = value;
+        // TODO: [自动翻页] 需更新自动翻页定时器速度
+        if (mounted) setState(() {});
+      }
+    });
+  }
+
+  /// 切换横向翻页吸附（对应原项目 menu_disable_horizontal_page_snap Line 592-600）
+  void _toggleHorizontalPageSnap() {
+    setState(() {
+      _disableHorizontalPageSnap = !_disableHorizontalPageSnap;
+    });
+    AppConfig.instance.disableHorizontalPageSnap = _disableHorizontalPageSnap;
+    // TODO: [横向翻页吸附] 需实现 PagerSnapHelper 逻辑
+  }
+
+  /// 切换翻页动画（对应原项目 menu_disable_manga_page_anim Line 602-613）
+  void _toggleMangaPageAnim() {
+    setState(() {
+      _disableMangaPageAnim = !_disableMangaPageAnim;
+      // 禁用翻页动画时，自动禁用横向翻页吸附
+      if (_disableMangaPageAnim) {
+        _disableHorizontalPageSnap = true;
+      }
+    });
+    AppConfig.instance.disableMangaPageAnim = _disableMangaPageAnim;
+    // TODO: [翻页动画] 需实现翻页动画控制逻辑
+  }
+
+  /// 显示颜色滤镜对话框（对应原项目 menu_manga_color_filter Line 553-556）
+  void _showMangaColorFilterDialog() {
+    _toggleMenu();
+    // TODO: [颜色滤镜] 需实现 MangaColorFilterDialog
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('滤镜'),
+        content: const Text('颜色滤镜功能待实现'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 切换隐藏漫画标题（对应原项目 menu_hide_manga_title Line 573-577）
+  void _toggleHideMangaTitle() {
+    setState(() {
+      _hideMangaTitle = !_hideMangaTitle;
+    });
+    AppConfig.instance.hideMangaTitle = _hideMangaTitle;
+    // 重新加载内容以应用标题隐藏
+    ref.read(readMangaProvider.notifier).loadContent(
+          ref.read(readMangaProvider).durChapterIndex,
+        );
+  }
+
+  /// 切换电子墨水模式（对应原项目 menu_epaper_manga Line 579-586）
+  void _toggleEpaperManga() {
+    setState(() {
+      _enableMangaEInk = !_enableMangaEInk;
+      // 电子墨水模式和灰度模式互斥
+      if (_enableMangaEInk) {
+        _enableMangaGray = false;
+        AppConfig.instance.enableMangaGray = false;
+      }
+    });
+    AppConfig.instance.enableMangaEInk = _enableMangaEInk;
+    // TODO: [电子墨水模式] 需实现电子墨水渲染逻辑
+  }
+
+  /// 显示电子墨水设置对话框（对应原项目 menu_epaper_manga_setting Line 588-590）
+  void _showEpaperMangaSettingDialog() {
+    final currentValue = AppConfig.instance.mangaEInkThreshold;
+    int tempValue = currentValue;
+    showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('墨水屏设置'),
+        content: StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('阈值: $tempValue'),
+                Slider(
+                  value: tempValue.toDouble(),
+                  min: 0,
+                  max: 255,
+                  divisions: 255,
+                  label: '$tempValue',
+                  onChanged: (value) {
+                    setDialogState(() {
+                      tempValue = value.toInt();
+                    });
+                  },
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, tempValue),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    ).then((value) {
+      if (value != null) {
+        AppConfig.instance.mangaEInkThreshold = value;
+        // TODO: [电子墨水模式] 需更新电子墨水阈值渲染
+        if (mounted) setState(() {});
+      }
+    });
+  }
+
+  /// 切换灰度模式（对应原项目 menu_gray_manga Line 615-622）
+  void _toggleGrayManga() {
+    setState(() {
+      _enableMangaGray = !_enableMangaGray;
+      // 灰度模式和电子墨水模式互斥
+      if (_enableMangaGray) {
+        _enableMangaEInk = false;
+        AppConfig.instance.enableMangaEInk = false;
+      }
+    });
+    AppConfig.instance.enableMangaGray = _enableMangaGray;
+    // TODO: [灰度模式] 需实现灰度渲染逻辑
   }
 
   /// 打开目录页面（对应原项目 menu_catalog）

@@ -16,6 +16,7 @@ class SearchContentScreen extends ConsumerStatefulWidget {
 
 class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
   final _searchController = TextEditingController();
+  final _scrollController = ScrollController();
 
   @override
   void initState() {
@@ -32,6 +33,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -40,7 +42,28 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
     final state = ref.watch(searchContentViewModelProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('全文搜索')),
+      appBar: AppBar(
+        title: const Text('全文搜索'),
+        actions: [
+          // 替换开关菜单项（对应原项目 content_search.xml menu_enable_replace，checkable）
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'enable_replace') {
+                ref
+                    .read(searchContentViewModelProvider.notifier)
+                    .toggleReplaceEnabled();
+              }
+            },
+            itemBuilder: (context) => [
+              CheckedPopupMenuItem<String>(
+                value: 'enable_replace',
+                checked: state.replaceEnabled,
+                child: const Text('替换'),
+              ),
+            ],
+          ),
+        ],
+      ),
       body: Column(
         children: [
           // 搜索框
@@ -54,7 +77,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                 suffixIcon: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // 搜索中显示停止按钮
+                    // 搜索中显示停止按钮（对应原项目 fbStop）
                     if (state.isLoading)
                       IconButton(
                         icon: const Icon(Icons.stop_circle),
@@ -85,7 +108,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
             ),
           ),
 
-          // 搜索进度和结果统计
+          // 搜索进度和结果统计（对应原项目 tvCurrentSearchInfo）
           if (state.isLoading || state.searchResultCounts > 0 || state.searchCancelled)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -155,12 +178,82 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                     ),
                   )
                 : ListView.builder(
+                    controller: _scrollController,
                     itemCount: state.searchResults.length,
                     itemBuilder: (context, index) {
                       final result = state.searchResults[index];
                       return _buildSearchResultItem(result);
                     },
                   ),
+          ),
+
+          // 底部操作栏（对应原项目 llSearchBaseInfo：tvCurrentSearchInfo + ivTop + ivBottom）
+          Container(
+            height: 36,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.1),
+                  offset: const Offset(0, -1),
+                  blurRadius: 3,
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              children: [
+                // 搜索信息文字（对应原项目 tvCurrentSearchInfo）
+                Expanded(
+                  child: Text(
+                    '搜索结果: ${state.searchResultCounts}',
+                    style: const TextStyle(fontSize: 12),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 20),
+                // 跳到顶部按钮（对应原项目 ivSearchContentTop）
+                SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: IconButton(
+                    icon: const Icon(Icons.arrow_drop_up),
+                    tooltip: '跳到顶部',
+                    padding: EdgeInsets.zero,
+                    onPressed: () {
+                      if (_scrollController.hasClients) {
+                        _scrollController.animateTo(
+                          0,
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOut,
+                        );
+                      }
+                    },
+                  ),
+                ),
+                // 跳到底部按钮（对应原项目 ivSearchContentBottom）
+                SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: IconButton(
+                    icon: const Icon(Icons.arrow_drop_down),
+                    tooltip: '跳到底部',
+                    padding: EdgeInsets.zero,
+                    onPressed: () {
+                      if (_scrollController.hasClients) {
+                        final maxScroll = _scrollController.position.maxScrollExtent;
+                        _scrollController.animateTo(
+                          maxScroll,
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOut,
+                        );
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -169,24 +262,21 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
 
   /// 构建搜索结果项
   Widget _buildSearchResultItem(SearchResult result) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: ListTile(
-        title: Text(
-          result.chapterTitle,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Text(
-          result.resultText,
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-        ),
-        onTap: () {
-          // 跳转到对应章节和位置（对应原项目 SearchContentActivity.openSearchResult Line 241-252）
-          // 返回 SearchResult 给调用者（通常是阅读器）
-          Navigator.pop(context, result);
-        },
+    return ListTile(
+      title: Text(
+        result.chapterTitle,
+        style: const TextStyle(fontWeight: FontWeight.bold),
       ),
+      subtitle: Text(
+        result.resultText,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+      ),
+      onTap: () {
+        // 跳转到对应章节和位置（对应原项目 SearchContentActivity.openSearchResult Line 241-252）
+        // 返回 SearchResult 给调用者（通常是阅读器）
+        Navigator.pop(context, result);
+      },
     );
   }
 }

@@ -878,6 +878,30 @@ class AppConfig {
   set disableClickScroll(bool value) =>
       prefs.setBool(PreferKey.disableClickScroll, value);
 
+  /// 漫画预下载数量（对应原项目 AppConfig.mangaPreDownloadNum）
+  int get mangaPreDownloadNum =>
+      prefs.getInt(PreferKey.mangaPreDownloadNum) ?? 10;
+  set mangaPreDownloadNum(int value) =>
+      prefs.setInt(PreferKey.mangaPreDownloadNum, value);
+
+  /// 漫画自动翻页速度（对应原项目 AppConfig.mangaAutoPageSpeed）
+  int get mangaAutoPageSpeed =>
+      prefs.getInt(PreferKey.mangaAutoPageSpeed) ?? 3;
+  set mangaAutoPageSpeed(int value) =>
+      prefs.setInt(PreferKey.mangaAutoPageSpeed, value);
+
+  /// 禁用横向翻页吸附（对应原项目 AppConfig.disableHorizontalPageSnap）
+  bool get disableHorizontalPageSnap =>
+      prefs.getBool(PreferKey.disableHorizontalPageSnap) ?? false;
+  set disableHorizontalPageSnap(bool value) =>
+      prefs.setBool(PreferKey.disableHorizontalPageSnap, value);
+
+  /// 禁用漫画翻页动画（对应原项目 AppConfig.disableMangaPageAnim）
+  bool get disableMangaPageAnim =>
+      prefs.getBool(PreferKey.disableMangaPageAnim) ?? false;
+  set disableMangaPageAnim(bool value) =>
+      prefs.setBool(PreferKey.disableMangaPageAnim, value);
+
   /// 自动换源（对应原项目 AppConfig.autoChangeSource）
   ///
   /// 如果为 true，当书源失效时自动尝试换源

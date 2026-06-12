@@ -5,6 +5,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/models/cache_book.dart';
+import 'package:legado_flutter/services/export_book_service.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'cache_view_model.dart';
 import '../group/group_select_dialog.dart';
@@ -278,8 +279,12 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
           ? const Center(child: Text('没有可管理的缓存书籍'))
           : RefreshIndicator(
               onRefresh: () => notifier.loadBooks(),
-              child: ListView.builder(
+              child: ListView.separated(
                 itemCount: state.bookList.length,
+                separatorBuilder: (context, index) => const Divider(
+                  height: 1,
+                  thickness: 1,
+                ),
                 itemBuilder: (context, index) {
                   final book = state.bookList[index];
                   final cachedCount = notifier.getCachedChapterCount(book);
@@ -293,126 +298,162 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       ? '下载:${cacheTask.onDownloadCount} 等待:${cacheTask.waitCount}'
                       : null;
 
-                  return Card(
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundImage:
-                            book.coverUrl != null && book.coverUrl!.isNotEmpty
-                            ? NetworkImage(book.coverUrl!)
-                            : null,
-                        child: book.coverUrl == null || book.coverUrl!.isEmpty
-                            ? Text(book.name.substring(0, 1))
-                            : null,
-                      ),
-                      title: Text(book.name),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('作者: ${book.author}'),
-                          Text('缓存: $cachedCount / $totalCount 章'),
-                          if (downloadProgress != null)
-                            Text(
-                              downloadProgress,
-                              style: TextStyle(
-                                color: isCaching
-                                    ? Theme.of(context).colorScheme.primary
-                                    : null,
-                              ),
-                            ),
-                          if (totalCount > 0)
-                            LinearProgressIndicator(
-                              value: progress,
-                              minHeight: 4,
-                            ),
-                        ],
-                      ),
-                      trailing: PopupMenuButton<String>(
-                        onSelected: (value) async {
-                          switch (value) {
-                            case 'export_txt':
-                              _showExportDialog(context, book, 'txt');
-                              break;
-                            case 'export_epub':
-                              _showExportDialog(context, book, 'epub');
-                              break;
-                            case 'cache_download':
-                              _startCacheForBook(book, notifier);
-                              break;
-                            case 'delete_cache':
-                              // 提前捕获 ScaffoldMessenger，避免 async 后使用 BuildContext
-                              final messenger = ScaffoldMessenger.of(context);
+                  // 获取导出进度（对应原项目 exportProgress / exportMsg）
+                  final exportTask = ExportBookService().currentTask;
+                  final isExporting = exportTask != null &&
+                      exportTask.book.bookUrl == book.bookUrl &&
+                      exportTask.status == ExportStatus.exporting;
+                  final exportMsg = isExporting
+                      ? '导出中 ${exportTask.currentChapterIndex}/${exportTask.totalChapters}'
+                      : null;
 
-                              final confirmed = await showDialog<bool>(
-                                context: context,
-                                builder: (context) => AlertDialog(
-                                  title: const Text('确认删除'),
-                                  content: Text('确定要删除《${book.name}》的缓存吗？'),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(context, false),
-                                      child: const Text('取消'),
-                                    ),
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(context, true),
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: Colors.red,
-                                      ),
-                                      child: const Text('删除'),
-                                    ),
-                                  ],
-                                ),
-                              );
-
-                              if (confirmed == true) {
-                                try {
-                                  await notifier.deleteBookCache(book);
-                                  if (!mounted) return;
-                                  messenger.showSnackBar(
-                                    const SnackBar(content: Text('缓存已删除')),
-                                  );
-                                } catch (e) {
-                                  if (!mounted) return;
-                                  messenger.showSnackBar(
-                                    SnackBar(content: Text('删除失败: $e')),
-                                  );
-                                }
-                              }
-                              break;
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          const PopupMenuItem<String>(
-                            value: 'cache_download',
-                            child: Text('缓存下载'),
-                          ),
-                          const PopupMenuItem<String>(
-                            value: 'export_txt',
-                            child: Text('导出为 TXT'),
-                          ),
-                          const PopupMenuItem<String>(
-                            value: 'export_epub',
-                            child: Text('导出为 EPUB'),
-                          ),
-                          PopupMenuItem<String>(
-                            value: 'delete_cache',
-                            child: const Text(
-                              '删除缓存',
-                              style: TextStyle(color: Colors.red),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  return _buildCacheItem(
+                    context: context,
+                    book: book,
+                    cachedCount: cachedCount,
+                    totalCount: totalCount,
+                    progress: progress,
+                    isCaching: isCaching,
+                    downloadProgress: downloadProgress,
+                    isExporting: isExporting,
+                    exportMsg: exportMsg,
+                    exportTask: isExporting ? exportTask : null,
+                    notifier: notifier,
                   );
                 },
               ),
             ),
+    );
+  }
+
+  /// 构建缓存列表项（对应原项目 item_download.xml ConstraintLayout）
+  Widget _buildCacheItem({
+    required BuildContext context,
+    required Book book,
+    required int cachedCount,
+    required int totalCount,
+    required double progress,
+    required bool isCaching,
+    required String? downloadProgress,
+    required bool isExporting,
+    required String? exportMsg,
+    required ExportTask? exportTask,
+    required CacheViewModel notifier,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 上半部分：书名 + 下载图标 + 导出按钮（对应原项目 ConstraintLayout 行）
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 左侧文字信息
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 书名（对应原项目 tv_name）
+                    Text(
+                      book.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    // 作者（对应原项目 tv_author）
+                    Text(
+                      '作者: ${book.author}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    // 缓存进度（对应原项目 tv_download）
+                    Text(
+                      '缓存: $cachedCount / $totalCount 章',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).hintColor,
+                      ),
+                    ),
+                    if (downloadProgress != null)
+                      Text(
+                        downloadProgress,
+                        style: TextStyle(
+                          color: isCaching
+                              ? Theme.of(context).colorScheme.primary
+                              : null,
+                          fontSize: 12,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              // 下载按钮（对应原项目 iv_download 36x36 图标）
+              if (!book.isLocal)
+                SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: IconButton(
+                    icon: Icon(
+                      isCaching ? Icons.stop : Icons.play_arrow,
+                      size: 24,
+                    ),
+                    padding: EdgeInsets.zero,
+                    tooltip: isCaching ? '停止缓存' : '开始缓存',
+                    onPressed: () {
+                      if (isCaching) {
+                        // 停止该书籍的缓存
+                        final cacheBookNotifier = ref.read(cacheBookProvider.notifier);
+                        cacheBookNotifier.stop(book.bookUrl);
+                      } else {
+                        _startCacheForBook(book, notifier);
+                      }
+                    },
+                  ),
+                ),
+              // 导出按钮（对应原项目 tv_export）
+              GestureDetector(
+                onTap: () => _showExportDialog(context, book, _getExportType()),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  child: Text(
+                    '导出',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          // 导出进度显示（对应原项目 tv_msg + progress_export）
+          if (isExporting && exportTask != null) ...[
+            const SizedBox(height: 4),
+            if (exportMsg != null)
+              Text(
+                exportMsg,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).hintColor,
+                ),
+              ),
+            if (exportTask.totalChapters > 0)
+              LinearProgressIndicator(
+                value: exportTask.currentChapterIndex / exportTask.totalChapters,
+                minHeight: 4,
+              ),
+          ] else if (progress > 0 && progress < 1.0) ...[
+            const SizedBox(height: 4),
+            LinearProgressIndicator(
+              value: progress,
+              minHeight: 4,
+            ),
+          ],
+        ],
+      ),
     );
   }
 
