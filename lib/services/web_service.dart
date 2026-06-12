@@ -214,8 +214,7 @@ class WebService {
       _status = WebServiceStatus.error;
       _statusController.add(_status);
       print('Web 服务启动失败: $e');
-      // 优雅的错误处理：不 rethrow，设置 error 状态并给出用户友好的错误信息
-      // 调用方可通过 statusStream 监听状态变化
+      rethrow;
     }
   }
 
@@ -288,21 +287,17 @@ class WebService {
     const maxRetries = 10;
     Object? lastError;
 
+    // 绑定地址列表：先尝试 0.0.0.0（局域网访问），失败后回退到 127.0.0.1（仅本机）
+    // 在 Windows 上，0.0.0.0 可能因防火墙/权限/端口保留而失败
+    final addresses = [
+      InternetAddress.anyIPv4,
+      InternetAddress.loopbackIPv4,
+    ];
+
     for (var i = 0; i < maxRetries; i++) {
       final port = _config.httpPort + i;
 
-      // 端口可用性预检
-      if (!_isPortAvailable(port)) {
-        print('端口 $port 已被占用，尝试下一个端口');
-        lastError = Exception('端口 $port 已被占用');
-        continue;
-      }
-
-      // 先尝试 InternetAddress.anyIPv4，失败后回退到 InternetAddress.loopbackIPv4
-      for (final address in [
-        InternetAddress.anyIPv4,
-        InternetAddress.loopbackIPv4,
-      ]) {
+      for (final address in addresses) {
         try {
           _httpServer = await shelf_io.serve(handler, address, port);
           // 更新实际使用的端口到配置
@@ -325,19 +320,6 @@ class WebService {
       'HTTP 服务器启动失败，尝试了端口 ${_config.httpPort}'
       '-${_config.httpPort + maxRetries - 1} 均不可用: $lastError',
     );
-  }
-
-  /// 检测端口是否可用
-  bool _isPortAvailable(int port) {
-    try {
-      final server = ServerSocket.bind(InternetAddress.anyIPv4, port);
-      server.then((s) {
-        s.close();
-      });
-      return true;
-    } catch (e) {
-      return false;
-    }
   }
 
   /// 处理 HTTP 请求（对应原项目 HttpServer.serve Line 25-146）
@@ -513,14 +495,16 @@ class WebService {
     const maxRetries = 10;
     Object? lastError;
 
+    // 绑定地址列表：先尝试 0.0.0.0，失败后回退到 127.0.0.1
+    final addresses = [
+      InternetAddress.anyIPv4,
+      InternetAddress.loopbackIPv4,
+    ];
+
     for (var i = 0; i < maxRetries; i++) {
       final port = _config.webSocketPort + i;
 
-      // 先尝试 InternetAddress.anyIPv4，失败后回退到 InternetAddress.loopbackIPv4
-      for (final address in [
-        InternetAddress.anyIPv4,
-        InternetAddress.loopbackIPv4,
-      ]) {
+      for (final address in addresses) {
         try {
           _webSocketServer = await HttpServer.bind(
             address,
