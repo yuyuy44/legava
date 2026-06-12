@@ -19,11 +19,6 @@ class AssetsWeb {
   Future<shelf.Response> getResponse(String reqPath) async {
     var path1 = reqPath;
 
-    // 处理根路径（对应原项目逻辑）
-    if (path1 == '/' || path1.isEmpty) {
-      path1 = '/index.html';
-    }
-
     // 构建完整路径（对应原项目 Line 24）
     // 原项目：path1 = (rootPath + path1).replace("/+".toRegex(), File.separator)
     path1 = '$rootPath$path1'.replaceAll(RegExp(r'/+'), '/');

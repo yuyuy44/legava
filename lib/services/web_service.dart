@@ -15,7 +15,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:shelf/shelf.dart' as shelf;
-import 'package:shelf/shelf_io.dart' as shelf_io;
+import 'package:shelf/shelf_io.dart' show serveRequests;
 import 'package:shelf_multipart/shelf_multipart.dart'; // multipart/form-data 支持
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../data/app_database.dart' show appDb;
@@ -191,12 +191,6 @@ class WebService {
       // 获取本地 IP 地址（对应原项目 Line 154）
       await _updateHostAddresses();
 
-      if (_hostAddresses.isEmpty) {
-        throw Exception('无法获取本地 IP 地址');
-      }
-
-      _hostAddress = _hostAddresses.first;
-
       // 启动 HTTP 服务器（对应原项目 Line 157）
       await _startHttpServer();
 
@@ -210,6 +204,14 @@ class WebService {
       _addressController.add(_hostAddresses);
 
       print('Web 服务启动成功: $_hostAddress:${_config.httpPort}');
+    } on SocketException catch (e) {
+      _status = WebServiceStatus.error;
+      _statusController.add(_status);
+      final msg = 'Web服务启动失败: ${e.message}'
+          '${e.osError != null ? ' (errno=${e.osError!.errorCode})' : ''}'
+          '\n请检查端口是否被占用或防火墙是否阻止访问';
+      print(msg);
+      throw Exception(msg);
     } catch (e) {
       _status = WebServiceStatus.error;
       _statusController.add(_status);
@@ -283,10 +285,6 @@ class WebService {
         .addMiddleware(_corsMiddleware())
         .addHandler(_handleHttpRequest);
 
-    // 端口冲突重试机制：绑定失败时自动尝试端口 +1，最多重试 10 次
-    const maxRetries = 10;
-    Object? lastError;
-
     // 绑定地址列表：先尝试 0.0.0.0（局域网访问），失败后回退到 127.0.0.1（仅本机）
     // 在 Windows 上，0.0.0.0 可能因防火墙/权限/端口保留而失败
     final addresses = [
@@ -294,31 +292,111 @@ class WebService {
       InternetAddress.loopbackIPv4,
     ];
 
+    _httpServer = await _bindWithRetry(
+      addresses: addresses,
+      basePort: _config.httpPort,
+      onBind: (server) {
+        serveRequests(server, handler);
+      },
+      onPortChanged: (newPort) {
+        _config = _config.copyWith(httpPort: newPort);
+      },
+    );
+  }
+
+  /// 启动 WebSocket 服务器（对应原项目 WebSocketServer Line 7-24）
+  Future<void> _startWebSocketServer() async {
+    // 绑定地址列表：先尝试 0.0.0.0，失败后回退到 127.0.0.1
+    final addresses = [
+      InternetAddress.anyIPv4,
+      InternetAddress.loopbackIPv4,
+    ];
+
+    _webSocketServer = await _bindWithRetry(
+      addresses: addresses,
+      basePort: _config.webSocketPort,
+      onBind: (server) {
+        // 对应原项目 webSocketServer?.start(1000 * 30)，设置 30 秒通信超时
+        server.idleTimeout = const Duration(seconds: 30);
+
+        server.listen((HttpRequest request) async {
+          // 每次请求调用 serveWebService 保持服务活跃（对应原项目 WebService.serve()）
+          serveWebService();
+
+          if (WebSocketTransformer.isUpgradeRequest(request)) {
+            final webSocket = await WebSocketTransformer.upgrade(request);
+            _handleWebSocket(webSocket, request.uri.path);
+          } else {
+            request.response.statusCode = HttpStatus.badRequest;
+            await request.response.close();
+          }
+        });
+      },
+      onPortChanged: (newPort) {
+        _config = _config.copyWith(webSocketPort: newPort);
+      },
+    );
+  }
+
+  /// 带重试的服务器绑定
+  ///
+  /// Windows 上 Hyper-V/WSL2 会动态保留大量端口范围，导致某些端口无法绑定。
+  /// 此方法会自动尝试不同的端口和地址，直到成功绑定或达到最大重试次数。
+  /// 使用递增步进策略：先尝试连续端口，如果连续失败则跳跃到更大的端口。
+  Future<HttpServer> _bindWithRetry({
+    required List<InternetAddress> addresses,
+    required int basePort,
+    required void Function(HttpServer server) onBind,
+    required void Function(int newPort) onPortChanged,
+    int maxRetries = 30,
+  }) async {
+    Object? lastError;
+    int consecutiveFails = 0;
+
     for (var i = 0; i < maxRetries; i++) {
-      final port = _config.httpPort + i;
+      // 使用递增步进策略：连续失败越多，跳跃越大
+      // 这样可以快速跳过被 Hyper-V 保留的大段端口范围
+      int port;
+      if (consecutiveFails < 5) {
+        port = basePort + i;
+      } else if (consecutiveFails < 10) {
+        // 连续失败5次后，跳跃到 2000+ 的端口
+        port = 2000 + i;
+      } else if (consecutiveFails < 15) {
+        // 再失败，尝试 3000+
+        port = 3000 + i;
+      } else {
+        // 最后尝试 4000+
+        port = 4000 + i;
+      }
 
       for (final address in addresses) {
         try {
-          _httpServer = await shelf_io.serve(handler, address, port);
-          // 更新实际使用的端口到配置
-          if (i > 0) {
-            _config = _config.copyWith(httpPort: port);
+          final server = await HttpServer.bind(address, port);
+          onBind(server);
+          if (port != basePort) {
+            onPortChanged(port);
           }
-          print('HTTP 服务器启动: ${address.address}:$port');
-          return;
-        } on SocketException catch (e) {
+          print('服务器启动: ${address.address}:$port');
+          return server;
+        } catch (e) {
           lastError = e;
+          consecutiveFails++;
           print(
-            'HTTP 服务器绑定 ${address.address}:$port 失败: $e，'
-            '${address == InternetAddress.anyIPv4 ? '尝试回退到 127.0.0.1' : '尝试下一个端口'}',
+            '绑定 ${address.address}:$port 失败 (连续第${consecutiveFails}次): $e',
           );
         }
       }
     }
 
     throw Exception(
-      'HTTP 服务器启动失败，尝试了端口 ${_config.httpPort}'
-      '-${_config.httpPort + maxRetries - 1} 均不可用: $lastError',
+      '服务器启动失败，已尝试多个端口范围均不可用。\n'
+      '可能原因：\n'
+      '1. Windows Hyper-V/WSL2 保留了这些端口范围\n'
+      '2. 防火墙阻止了端口绑定\n'
+      '3. 端口被其他程序占用\n'
+      '请尝试更换端口号（建议使用 2000 以上的端口）\n'
+      '原始错误: $lastError',
     );
   }
 
@@ -328,7 +406,7 @@ class WebService {
       // 每次请求调用 serveWebService 保持服务活跃（对应原项目 WebService.serve()）
       serveWebService();
 
-      final uri = request.url.path;
+      final uri = '/${request.url.path}';
       final method = request.method.toUpperCase();
       final startTime = DateTime.now().millisecondsSinceEpoch;
 
@@ -477,76 +555,24 @@ class WebService {
     }
   }
 
-  /// 提供静态资源（对应原项目 AssetsWeb.getResponse）
+  /// 提供静态资源（对应原项目 HttpServer.kt Line 97-100）
   Future<shelf.Response> _serveStaticResource(String uri) async {
     // 创建 AssetsWeb 实例（对应原项目 HttpServer.kt Line 23: AssetsWeb("web")）
     final assetsWeb = AssetsWeb('web');
 
+    // 目录索引处理（对应原项目 HttpServer.kt Line 97-99）
+    // 原项目：if (uri.endsWith("/")) uri += "index.html"
+    if (uri.endsWith('/')) {
+      uri += 'index.html';
+    }
+
     // 调用 getResponse 获取静态资源响应（对应原项目 HttpServer.kt Line 100）
-    // 原项目：assetsWeb.getResponse(uri)
     return await assetsWeb.getResponse(uri);
   }
 
   // ==================== WebSocket 服务器 ====================
 
   /// 启动 WebSocket 服务器（对应原项目 WebSocketServer Line 7-24）
-  Future<void> _startWebSocketServer() async {
-    // 端口冲突重试机制，与 HTTP 服务器一致
-    const maxRetries = 10;
-    Object? lastError;
-
-    // 绑定地址列表：先尝试 0.0.0.0，失败后回退到 127.0.0.1
-    final addresses = [
-      InternetAddress.anyIPv4,
-      InternetAddress.loopbackIPv4,
-    ];
-
-    for (var i = 0; i < maxRetries; i++) {
-      final port = _config.webSocketPort + i;
-
-      for (final address in addresses) {
-        try {
-          _webSocketServer = await HttpServer.bind(
-            address,
-            port,
-          );
-          // 对应原项目 webSocketServer?.start(1000 * 30)，设置 30 秒通信超时
-          _webSocketServer!.idleTimeout = const Duration(seconds: 30);
-          // 更新实际使用的端口到配置
-          if (i > 0) {
-            _config = _config.copyWith(webSocketPort: port);
-          }
-
-          _webSocketServer!.listen((HttpRequest request) async {
-            // 每次请求调用 serveWebService 保持服务活跃（对应原项目 WebService.serve()）
-            serveWebService();
-
-            if (WebSocketTransformer.isUpgradeRequest(request)) {
-              final webSocket = await WebSocketTransformer.upgrade(request);
-              _handleWebSocket(webSocket, request.uri.path);
-            } else {
-              request.response.statusCode = HttpStatus.badRequest;
-              await request.response.close();
-            }
-          });
-
-          print('WebSocket 服务器启动: ${address.address}:$port');
-          return;
-        } on SocketException catch (e) {
-          lastError = e;
-          print(
-            'WebSocket 服务器绑定 ${address.address}:$port 失败: $e，'
-            '${address == InternetAddress.anyIPv4 ? '尝试回退到 127.0.0.1' : '尝试下一个端口'}',
-          );
-        }
-      }
-    }
-
-    throw Exception(
-      'WebSocket 服务器启动失败，尝试了端口 ${_config.webSocketPort}'
-      '-${_config.webSocketPort + maxRetries - 1} 均不可用: $lastError',
-    );
-  }
 
   /// 处理 WebSocket 连接（对应原项目 WebSocketServer.openWebSocket Line 9-23）
   void _handleWebSocket(WebSocket webSocket, String uri) {

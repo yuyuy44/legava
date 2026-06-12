@@ -3,33 +3,45 @@
 /// 对应原项目：io.legado.app.help.config.ThemeConfig
 ///
 /// 功能：
-/// - 根据 ThemeConfig 配置生成 ThemeData
+/// - 根据 AppConfig 配置生成 ThemeData
 /// - 支持亮色/暗色模式
-/// - 支持自定义主色调
+/// - 支持自定义主色调、强调色、背景色、底部背景色
 library;
 
 import 'package:flutter/material.dart';
 import '../helpers/config/app_config.dart'; // AppConfig
-import '../helpers/config/theme_config.dart';
 
 /// 主题适配器
 class ThemeAdapter {
-  /// 根据 ThemeConfig 生成亮色主题
+  /// 根据 AppConfig 生成亮色主题（对应原项目 ThemeConfig.applyTheme 日间模式）
   static ThemeData get lightTheme {
-    final config = ThemeConfig.instance;
-    final primaryColor = Color(config.primaryColor);
+    final config = AppConfig.instance;
+    final primaryColor = Color(config.colorPrimary);
+    final accentColor = Color(config.colorAccent);
+    final backgroundColor = Color(config.colorBackground);
+    final bottomBackground = Color(config.colorBottomBackground);
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
         seedColor: primaryColor,
         brightness: Brightness.light,
+        primary: primaryColor,
+        secondary: accentColor,
+        surface: backgroundColor,
       ),
+      scaffoldBackgroundColor: backgroundColor,
       appBarTheme: AppBarTheme(
         centerTitle: true,
         elevation: 0,
         backgroundColor: primaryColor,
         foregroundColor: Colors.white,
+      ),
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: bottomBackground,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: bottomBackground,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -44,22 +56,35 @@ class ThemeAdapter {
     );
   }
 
-  /// 根据 ThemeConfig 生成暗色主题
+  /// 根据 AppConfig 生成暗色主题（对应原项目 ThemeConfig.applyTheme 夜间模式）
   static ThemeData get darkTheme {
-    final config = ThemeConfig.instance;
-    final primaryColor = Color(config.primaryColor);
+    final config = AppConfig.instance;
+    final primaryColor = Color(config.colorPrimaryNight);
+    final accentColor = Color(config.colorAccentNight);
+    final backgroundColor = Color(config.colorBackgroundNight);
+    final bottomBackground = Color(config.colorBottomBackgroundNight);
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
         seedColor: primaryColor,
         brightness: Brightness.dark,
+        primary: primaryColor,
+        secondary: accentColor,
+        surface: backgroundColor,
       ),
+      scaffoldBackgroundColor: backgroundColor,
       appBarTheme: AppBarTheme(
         centerTitle: true,
         elevation: 0,
         backgroundColor: primaryColor,
         foregroundColor: Colors.white,
+      ),
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: bottomBackground,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: bottomBackground,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(

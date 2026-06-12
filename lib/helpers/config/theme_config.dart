@@ -57,19 +57,19 @@ class ThemeConfig {
 
   // ==================== 主题色 ====================
 
-  /// 主色调
-  int get primaryColor => _prefs.getInt('primaryColor') ?? 0xFF2196F3;
+  /// 主色调（对应原项目 md_brown_500 #795548）
+  int get primaryColor => _prefs.getInt('primaryColor') ?? 0xFF795548;
   set primaryColor(int value) => _prefs.setInt('primaryColor', value);
 
-  /// 强调色
-  int get accentColor => _prefs.getInt('accentColor') ?? 0xFFFF4081;
+  /// 强调色（对应原项目 md_red_600 #E53935）
+  int get accentColor => _prefs.getInt('accentColor') ?? 0xFFE53935;
   set accentColor(int value) => _prefs.setInt('accentColor', value);
 
   // ==================== 浅色主题 ====================
 
-  /// 浅色主题背景色
+  /// 浅色主题背景色（对应原项目 md_grey_100 #F5F5F5）
   int get lightBackgroundColor =>
-      _prefs.getInt('lightBackgroundColor') ?? 0xFFFFFFFF;
+      _prefs.getInt('lightBackgroundColor') ?? 0xFFF5F5F5;
   set lightBackgroundColor(int value) =>
       _prefs.setInt('lightBackgroundColor', value);
 
@@ -85,9 +85,9 @@ class ThemeConfig {
 
   // ==================== 深色主题 ====================
 
-  /// 深色主题背景色
+  /// 深色主题背景色（对应原项目 md_grey_900 #212121）
   int get darkBackgroundColor =>
-      _prefs.getInt('darkBackgroundColor') ?? 0xFF121212;
+      _prefs.getInt('darkBackgroundColor') ?? 0xFF212121;
   set darkBackgroundColor(int value) =>
       _prefs.setInt('darkBackgroundColor', value);
 
@@ -236,15 +236,15 @@ class ThemeConfig {
         );
         print('ThemeConfig.initConfigs - 已加载 ${configList.length} 个主题配置');
       } else {
-        // 使用默认配置
+        // 使用默认配置（对应原项目 themeConfig.json 中的"默认"主题）
         configList.clear();
         configList.add(Config(
           themeName: '默认',
           isNightTheme: false,
-          primaryColor: '#4A6FA5',
-          accentColor: '#FF6B6B',
-          backgroundColor: '#FFFFFF',
-          bottomBackground: '#F5F5F5',
+          primaryColor: '#795548',
+          accentColor: '#E53935',
+          backgroundColor: '#F5F5F5',
+          bottomBackground: '#EEEEEE',
         ));
         print('ThemeConfig.initConfigs - 使用默认主题配置');
       }
@@ -254,10 +254,10 @@ class ThemeConfig {
       configList.add(Config(
         themeName: '默认',
         isNightTheme: false,
-        primaryColor: '#4A6FA5',
-        accentColor: '#FF6B6B',
-        backgroundColor: '#FFFFFF',
-        bottomBackground: '#F5F5F5',
+        primaryColor: '#795548',
+        accentColor: '#E53935',
+        backgroundColor: '#F5F5F5',
+        bottomBackground: '#EEEEEE',
       ));
     }
   }
@@ -548,10 +548,10 @@ class Config {
     return Config(
       themeName: json['themeName'] as String? ?? '',
       isNightTheme: json['isNightTheme'] as bool? ?? false,
-      primaryColor: json['primaryColor'] as String? ?? '#FF2196F3',
-      accentColor: json['accentColor'] as String? ?? '#FFFF4081',
-      backgroundColor: json['backgroundColor'] as String? ?? '#FFFFFFFF',
-      bottomBackground: json['bottomBackground'] as String? ?? '#FFF5F5F5',
+      primaryColor: json['primaryColor'] as String? ?? '#795548',
+      accentColor: json['accentColor'] as String? ?? '#E53935',
+      backgroundColor: json['backgroundColor'] as String? ?? '#F5F5F5',
+      bottomBackground: json['bottomBackground'] as String? ?? '#EEEEEE',
       ptColor: json['ptColor'] as String? ?? '#000000',
       tpColor: json['tpColor'] as String? ?? '#FFFFFF',
       tsColor: json['tsColor'] as String? ?? '#757575',

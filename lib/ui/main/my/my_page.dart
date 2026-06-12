@@ -11,6 +11,7 @@ import 'package:legado_flutter/ui/replace/replace_rule_activity.dart'; // Replac
 import 'package:legado_flutter/ui/dict/rule/dict_rule_activity.dart'; // DictRuleActivity
 import 'package:legado_flutter/ui/book/bookmark/all_bookmark_activity.dart'; // AllBookmarkActivity
 import 'package:legado_flutter/ui/config/config_activity.dart'; // ConfigActivity
+import 'package:legado_flutter/ui/config/config_tag.dart'; // ConfigTag
 import 'package:legado_flutter/ui/file/file_manage_activity.dart'; // FileManageActivity
 import 'package:legado_flutter/ui/about/read_record_activity.dart'; // ReadRecordActivity
 import 'package:legado_flutter/ui/about/about_activity.dart'; // AboutActivity
@@ -165,7 +166,7 @@ class _MyPageState extends ConsumerState<MyPage> {
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => const ConfigActivity(configTag: 'backup'),
+                  builder: (_) => const ConfigActivity(configTag: ConfigTag.backupConfig),
                 ),
               );
             },
@@ -179,7 +180,7 @@ class _MyPageState extends ConsumerState<MyPage> {
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => const ConfigActivity(configTag: 'theme'),
+                  builder: (_) => const ConfigActivity(configTag: ConfigTag.themeConfig),
                 ),
               );
             },
@@ -193,7 +194,7 @@ class _MyPageState extends ConsumerState<MyPage> {
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => const ConfigActivity(configTag: 'other'),
+                  builder: (_) => const ConfigActivity(configTag: ConfigTag.otherConfig),
                 ),
               );
             },

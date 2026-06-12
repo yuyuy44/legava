@@ -324,14 +324,33 @@ class DefaultData {
           await importDefaultDictRules();
         }
 
-        // 更新版本号
-        LocalConfig.versionCode = currentVersion;
-        AppLog().put('版本升级完成');
+        // 注意：原项目 DefaultData.upVersion() 不写 LocalConfig.versionCode
+        // versionCode 由 MainActivity._upVersion() 写入，避免竞态条件
+        AppLog().put('版本升级数据处理完成');
       }
+
+      // 安全网：确保关键默认数据存在（防止竞态条件导致数据丢失）
+      await _ensureDefaultDataExists();
     } catch (e, stackTrace) {
       // 对应原项目: .onError { it.printOnDebug() }
       AppLog().put('DefaultData.upVersion 错误', error: e);
       AppLog().putDebug('DefaultData.upVersion 堆栈信息', error: stackTrace);
+    }
+  }
+
+  /// 确保关键默认数据存在
+  ///
+  /// 防止因竞态条件或异常导致默认数据未被导入
+  static Future<void> _ensureDefaultDataExists() async {
+    try {
+      // 检查字典规则
+      final dictRules = await appDb.dictRuleDao.all;
+      if (dictRules.isEmpty) {
+        AppLog().put('安全网：字典规则为空，强制导入默认数据');
+        await importDefaultDictRules();
+      }
+    } catch (e) {
+      AppLog().put('安全网检查失败', error: e);
     }
   }
 

@@ -242,10 +242,17 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// 版本变化时：
   /// - 首次打开显示帮助
   /// - 非 DEBUG 模式显示更新日志
+  ///
+  /// 注意：必须先等待 DefaultData.upVersion() 完成，再设置 versionCode
+  /// 否则 DefaultData.upVersion() 会因 versionCode 已更新而跳过默认数据导入
   Future<void> _upVersion() async {
     final currentVersionCode = await AppConst.versionCode;
     if (LocalConfig.versionCode == currentVersionCode) return;
 
+    // 先确保默认数据导入完成（对应原项目 App.onCreate 中先调用 DefaultData.upVersion()）
+    await DefaultData.upVersion();
+
+    // 再更新版本号（对应原项目 MainActivity.upVersion() 写入 versionCode）
     LocalConfig.versionCode = currentVersionCode;
 
     if (!mounted) return;
