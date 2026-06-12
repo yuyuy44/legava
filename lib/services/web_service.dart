@@ -208,7 +208,8 @@ class WebService {
     } on SocketException catch (e) {
       _status = WebServiceStatus.error;
       _statusController.add(_status);
-      final msg = 'Web服务启动失败: ${e.message}'
+      final msg =
+          'Web服务启动失败: ${e.message}'
           '${e.osError != null ? ' (errno=${e.osError!.errorCode})' : ''}'
           '\n请检查端口是否被占用或防火墙是否阻止访问';
       print(msg);
@@ -288,10 +289,7 @@ class WebService {
 
     // 绑定地址列表：先尝试 0.0.0.0（局域网访问），失败后回退到 127.0.0.1（仅本机）
     // 在 Windows 上，0.0.0.0 可能因防火墙/权限/端口保留而失败
-    final addresses = [
-      InternetAddress.anyIPv4,
-      InternetAddress.loopbackIPv4,
-    ];
+    final addresses = [InternetAddress.anyIPv4, InternetAddress.loopbackIPv4];
 
     _httpServer = await _bindWithRetry(
       addresses: addresses,
@@ -308,10 +306,7 @@ class WebService {
   /// 启动 WebSocket 服务器（对应原项目 WebSocketServer Line 7-24）
   Future<void> _startWebSocketServer() async {
     // 绑定地址列表：先尝试 0.0.0.0，失败后回退到 127.0.0.1
-    final addresses = [
-      InternetAddress.anyIPv4,
-      InternetAddress.loopbackIPv4,
-    ];
+    final addresses = [InternetAddress.anyIPv4, InternetAddress.loopbackIPv4];
 
     _webSocketServer = await _bindWithRetry(
       addresses: addresses,
@@ -383,9 +378,7 @@ class WebService {
         } catch (e) {
           lastError = e;
           consecutiveFails++;
-          print(
-            '绑定 ${address.address}:$port 失败 (连续第${consecutiveFails}次): $e',
-          );
+          print('绑定 ${address.address}:$port 失败 (连续第$consecutiveFails次): $e');
         }
       }
     }
@@ -411,7 +404,9 @@ class WebService {
       final method = request.method.toUpperCase();
       final startTime = DateTime.now().millisecondsSinceEpoch;
 
-      print('HTTP请求: $method $uri (requestedUri=${request.requestedUri.path}, url.path=${request.url.path})');
+      print(
+        'HTTP请求: $method $uri (requestedUri=${request.requestedUri.path}, url.path=${request.url.path})',
+      );
 
       shelf.Response response;
 
@@ -903,14 +898,13 @@ class WebService {
     } catch (e) {
       print('JSON序列化错误: $e');
       // 序列化失败时返回简化错误响应
-      jsonStr = jsonEncode({
-        'isSuccess': false,
-        'errorMsg': 'JSON序列化错误: $e',
-      });
+      jsonStr = jsonEncode({'isSuccess': false, 'errorMsg': 'JSON序列化错误: $e'});
     }
-    print('API响应: isSuccess=${convertedData['isSuccess']}, '
-        'hasData=${convertedData.containsKey('data')}, '
-        'dataType=${convertedData['data']?.runtimeType}');
+    print(
+      'API响应: isSuccess=${convertedData['isSuccess']}, '
+      'hasData=${convertedData.containsKey('data')}, '
+      'dataType=${convertedData['data']?.runtimeType}',
+    );
     return shelf.Response.ok(
       jsonStr,
       headers: {'Content-Type': 'application/json'},
@@ -1329,10 +1323,7 @@ class WebService {
       if (file.existsSync()) {
         final bytes = await file.readAsBytes();
         final contentType = _guessImageContentType(bytes);
-        return shelf.Response.ok(
-          bytes,
-          headers: {'Content-Type': contentType},
-        );
+        return shelf.Response.ok(bytes, headers: {'Content-Type': contentType});
       }
 
       // 本地文件不存在，尝试通过网络下载封面图片
@@ -1347,7 +1338,10 @@ class WebService {
         }
       }
 
-      return _jsonResponse({'isSuccess': false, 'errorMsg': '封面文件不存在: $coverPath'});
+      return _jsonResponse({
+        'isSuccess': false,
+        'errorMsg': '封面文件不存在: $coverPath',
+      });
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }
@@ -1375,10 +1369,7 @@ class WebService {
       if (file.existsSync()) {
         final bytes = await file.readAsBytes();
         final contentType = _guessImageContentType(bytes);
-        return shelf.Response.ok(
-          bytes,
-          headers: {'Content-Type': contentType},
-        );
+        return shelf.Response.ok(bytes, headers: {'Content-Type': contentType});
       }
 
       // 本地文件不存在，尝试通过网络下载图片
@@ -1428,7 +1419,10 @@ class WebService {
   String _guessImageContentType(List<int> bytes) {
     if (bytes.length < 4) return 'image/png';
     // PNG: 89 50 4E 47
-    if (bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47) {
+    if (bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
       return 'image/png';
     }
     // JPEG: FF D8 FF
@@ -1436,11 +1430,17 @@ class WebService {
       return 'image/jpeg';
     }
     // GIF: 47 49 46 38
-    if (bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46 && bytes[3] == 0x38) {
+    if (bytes[0] == 0x47 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x38) {
       return 'image/gif';
     }
     // WebP: 52 49 46 46
-    if (bytes[0] == 0x52 && bytes[1] == 0x49 && bytes[2] == 0x46 && bytes[3] == 0x46) {
+    if (bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46) {
       return 'image/webp';
     }
     // 默认返回 PNG（对应原项目默认使用 Bitmap.CompressFormat.PNG）
@@ -1545,10 +1545,7 @@ class WebService {
       print('getBookSources: 查询到 ${bookSources.length} 个书源');
 
       if (bookSources.isEmpty) {
-        return _jsonResponse({
-          'isSuccess': false,
-          'errorMsg': '书源列表为空',
-        });
+        return _jsonResponse({'isSuccess': false, 'errorMsg': '书源列表为空'});
       }
 
       final jsonList = bookSources.map((source) {
@@ -1560,10 +1557,7 @@ class WebService {
         }
       }).toList();
 
-      return _jsonResponse({
-        'isSuccess': true,
-        'data': jsonList,
-      });
+      return _jsonResponse({'isSuccess': true, 'data': jsonList});
     } catch (e, stackTrace) {
       print('getBookSources错误: $e\n$stackTrace');
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
@@ -1598,8 +1592,7 @@ class WebService {
 
       for (final data in dataList) {
         final rssSource = RssSource.fromJson(data as Map<String, dynamic>);
-        if (rssSource.sourceName.isNotEmpty &&
-            rssSource.sourceUrl.isNotEmpty) {
+        if (rssSource.sourceName.isNotEmpty && rssSource.sourceUrl.isNotEmpty) {
           await appDb.rssSourceDao.insertRssSource(rssSource: rssSource);
           okSources.add(rssSource);
         }
@@ -1662,10 +1655,7 @@ class WebService {
       print('getRssSources: 查询到 ${rssSources.length} 个订阅源');
 
       if (rssSources.isEmpty) {
-        return _jsonResponse({
-          'isSuccess': false,
-          'errorMsg': '源列表为空',
-        });
+        return _jsonResponse({'isSuccess': false, 'errorMsg': '源列表为空'});
       }
 
       final jsonList = rssSources.map((source) {
@@ -1677,10 +1667,7 @@ class WebService {
         }
       }).toList();
 
-      return _jsonResponse({
-        'isSuccess': true,
-        'data': jsonList,
-      });
+      return _jsonResponse({'isSuccess': true, 'data': jsonList});
     } catch (e, stackTrace) {
       print('getRssSources错误: $e\n$stackTrace');
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
