@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/read_record_show.dart';
 import '../../helpers/config/app_config.dart';
+import '../../helpers/config/local_config.dart';
 import '../../utils/string_extensions.dart';
 
 /// 阅读记录页面
@@ -26,7 +27,9 @@ class ReadRecordActivity extends StatefulWidget {
 class _ReadRecordActivityState extends State<ReadRecordActivity> {
   List<ReadRecordShow> _records = [];
   bool _isLoading = true;
-  int _sortMode = 0; // 0: 按名称, 1: 按阅读时长, 2: 按阅读时间
+  // 排序模式：0-按名称, 1-按阅读时长, 2-按阅读时间
+  // 对应原项目 sortMode get/set 使用 LocalConfig.putInt("readRecordSort", value)
+  int _sortMode = LocalConfig.prefs.getInt('readRecordSort') ?? 0;
   String _searchKeyword = '';
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
@@ -44,13 +47,20 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     super.dispose();
   }
 
-  /// 加载阅读记录
+  /// 加载阅读记录（对应原项目 initData(searchKey)）
+  /// 搜索时从数据库重新查询（对应原项目 appDb.readRecordDao.search(newText)）
   Future<void> _loadRecords() async {
     setState(() => _isLoading = true);
 
     try {
-      // 从数据库加载阅读记录
-      final records = await appDb.readRecordDao.allShow;
+      List<ReadRecordShow> records;
+      if (_searchKeyword.isNotEmpty) {
+        // 对应原项目 initData(newText): appDb.readRecordDao.search(searchKey)
+        records = await appDb.readRecordDao.search(_searchKeyword);
+      } else {
+        // 对应原项目 initData(): appDb.readRecordDao.search("")
+        records = await appDb.readRecordDao.allShow;
+      }
 
       setState(() {
         _records = _sortRecords(records);
@@ -79,14 +89,6 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
         // 按名称升序（中文拼音排序，对应原项目 Collator.getInstance(Locale.CHINA).compare）
         return records..sort((a, b) => a.bookName.cnCompare(b.bookName));
     }
-  }
-
-  /// 过滤记录
-  List<ReadRecordShow> get _filteredRecords {
-    if (_searchKeyword.isEmpty) return _records;
-    return _records.where((record) {
-      return record.bookName.contains(_searchKeyword);
-    }).toList();
   }
 
   @override
@@ -118,7 +120,8 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
                   ? GestureDetector(
                       onTap: () {
                         _searchController.clear();
-                        setState(() => _searchKeyword = '');
+                        _searchKeyword = '';
+                        _loadRecords();
                       },
                       child: const Icon(Icons.clear, size: 16),
                     )
@@ -144,9 +147,10 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
             ),
             style: const TextStyle(fontSize: 14),
             textInputAction: TextInputAction.search,
-            // 对应原项目 onQueryTextChange: 实时过滤
+            // 对应原项目 onQueryTextChange: 从数据库重新查询（对应原项目 initData(newText)）
             onChanged: (value) {
-              setState(() => _searchKeyword = value);
+              _searchKeyword = value;
+              _loadRecords();
             },
             // 对应原项目 onQueryTextSubmit: 清除焦点
             onSubmitted: (value) {
@@ -160,10 +164,12 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
             icon: const Icon(Icons.sort),
             tooltip: '排序',
             onSelected: (value) {
+              // 对应原项目 sortMode = value + LocalConfig.putInt("readRecordSort", value)
+              LocalConfig.prefs.setInt('readRecordSort', value);
               setState(() {
                 _sortMode = value;
-                _records = _sortRecords(_records);
               });
+              _loadRecords();
             },
             itemBuilder: (context) => [
               // 对应原项目 menu_group_sort: checkableBehavior="single"
@@ -255,12 +261,12 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
-                : _filteredRecords.isEmpty
+                : _records.isEmpty
                 ? const Center(child: Text('暂无阅读记录'))
                 : ListView.builder(
-                    itemCount: _filteredRecords.length,
+                    itemCount: _records.length,
                     itemBuilder: (context, index) {
-                      final record = _filteredRecords[index];
+                      final record = _records[index];
                       return Dismissible(
                         key: Key(record.bookName),
                         direction: DismissDirection.endToStart,
@@ -375,7 +381,8 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     }
   }
 
-  /// 格式化时长（秒 -> 可读格式，支持天）
+  /// 格式化时长（对应原项目 formatDuring）
+  /// 原项目始终显示秒，不因天数而省略
   String _formatDuration(int seconds) {
     if (seconds <= 0) return '0秒';
 
@@ -395,8 +402,8 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
     if (minutes > 0) {
       parts.add('$minutes分钟');
     }
-    if (secs > 0 && days == 0) {
-      // 仅在不超过1天时显示秒
+    if (secs > 0) {
+      // 对应原项目 formatDuring: 始终显示秒（移除 days==0 条件）
       parts.add('$secs秒');
     }
 

@@ -33,7 +33,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   final _searchController = TextEditingController();
   List<RssSource> _sources = [];
   Set<String> _selectedSourceUrls = {}; // 选中的源URL集合（使用sourceUrl作为唯一标识）
-  bool _isSelectionMode = false; // 是否在选择模式
+  bool _isSelectionMode = true; // 是否在选择模式（对应原项目 dragSelectTouchHelper.activeSlideSelect()，默认进入选择模式）
   StreamSubscription<List<RssSource>>? _sourcesSubscription;
   String _currentSearchKey = '';
   bool _isSearching = false; // 搜索框是否展开
@@ -64,13 +64,13 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     Stream<List<RssSource>> stream;
     if (_currentSearchKey.isEmpty) {
       stream = appDb.rssSourceDao.flowAll();
-    } else if (_currentSearchKey == 'enabled') {
+    } else if (_currentSearchKey == '已启用') {
       stream = appDb.rssSourceDao.flowEnabled();
-    } else if (_currentSearchKey == 'disabled') {
+    } else if (_currentSearchKey == '已禁用') {
       stream = appDb.rssSourceDao.flowDisabled();
-    } else if (_currentSearchKey == 'need_login') {
+    } else if (_currentSearchKey == '需要登录') {
       stream = appDb.rssSourceDao.flowLogin();
-    } else if (_currentSearchKey == 'no_group') {
+    } else if (_currentSearchKey == '无分组') {
       stream = appDb.rssSourceDao.flowNoGroup();
     } else if (_currentSearchKey.startsWith('group:')) {
       final group = _currentSearchKey.substring(6);
@@ -468,20 +468,20 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         );
       case 'filter_enabled':
         // 已启用（对应原项目 menu_enabled_group）
-        _searchController.text = 'enabled';
-        _listenSourcesStream(searchKey: 'enabled');
+        _searchController.text = '已启用';
+        _listenSourcesStream(searchKey: '已启用');
       case 'filter_disabled':
         // 已禁用（对应原项目 menu_disabled_group）
-        _searchController.text = 'disabled';
-        _listenSourcesStream(searchKey: 'disabled');
+        _searchController.text = '已禁用';
+        _listenSourcesStream(searchKey: '已禁用');
       case 'filter_need_login':
         // 需要登录（对应原项目 menu_group_login）
-        _searchController.text = 'need_login';
-        _listenSourcesStream(searchKey: 'need_login');
+        _searchController.text = '需要登录';
+        _listenSourcesStream(searchKey: '需要登录');
       case 'filter_no_group':
         // 无分组（对应原项目 menu_group_null）
-        _searchController.text = 'no_group';
-        _listenSourcesStream(searchKey: 'no_group');
+        _searchController.text = '无分组';
+        _listenSourcesStream(searchKey: '无分组');
       default:
         // 动态分组（对应原项目 source_group）
         if (action.startsWith('filter_group:')) {

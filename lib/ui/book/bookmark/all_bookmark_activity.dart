@@ -37,11 +37,11 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
             itemBuilder: (context) => [
               const PopupMenuItem(
                 value: 'json',
-                child: Text('导出为JSON'),
+                child: Text('导出'),
               ),
               const PopupMenuItem(
                 value: 'md',
-                child: Text('导出为Markdown'),
+                child: Text('导出MD'),
               ),
             ],
           ),

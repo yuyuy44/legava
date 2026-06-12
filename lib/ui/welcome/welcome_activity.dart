@@ -39,17 +39,21 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
 
   /// 初始化欢迎页
   Future<void> _initWelcomePage() async {
+    // TODO: FLAG_ACTIVITY_BROUGHT_TO_FRONT 处理 - 对应原项目检查 intent flags，
+    // 从桌面重启时直接 finish，避免重复实例化入口类 activity。
+    // Flutter 中需要通过平台通道获取 Activity 的 intent flags 来判断。
+
     // 加载自定义背景图片配置
     await _loadBackgroundConfig();
 
-    // 延迟600ms后跳转
+    // 延迟600ms后跳转（对应原项目 postDelayed(600)）
     _timer = Timer(const Duration(milliseconds: 600), () {
       if (!mounted) return;
       _startMainActivity();
     });
   }
 
-  /// 加载背景图片配置
+  /// 加载背景图片配置（对应原项目 upBackgroundImage）
   Future<void> _loadBackgroundConfig() async {
     final prefs = AppConfig.instance.prefs;
     final customWelcome = prefs.getBool(PreferKey.customWelcome) ?? false;
@@ -62,7 +66,6 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
       bool showIcon;
 
       if (isNight) {
-        // Dark theme
         imagePath = prefs.getString(PreferKey.welcomeImageDark);
         showText = prefs.getBool('welcomeShowTextDark') ?? true;
         showIcon = prefs.getBool('welcomeShowIconDark') ?? true;
@@ -84,9 +87,8 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
     }
   }
 
-  /// 跳转到主页面
+  /// 跳转到主页面（对应原项目 startMainActivity）
   Future<void> _startMainActivity() async {
-    // 导航到主页面
     Navigator.of(
       context,
     ).pushReplacement(MaterialPageRoute(builder: (_) => const MainActivity()));
@@ -97,7 +99,6 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
     if (defaultToRead) {
       final lastBook = await appDb.bookDao.getLastReadBook();
       if (lastBook != null && mounted) {
-        // 跳转到阅读页面（对应原项目 Line 82-84）
         await openReadBook(context, book: lastBook);
       }
     }
@@ -105,6 +106,8 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
 
   @override
   Widget build(BuildContext context) {
+    final accentColor = Theme.of(context).colorScheme.primary;
+
     return Scaffold(
       body: Container(
         decoration:
@@ -117,42 +120,116 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                 ),
               )
             : null,
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Logo 图标
-              if (_showIcon)
-                Icon(
-                  Icons.menu_book,
-                  size: 80,
-                  color: Theme.of(context).colorScheme.primary,
+        // 对应原项目 activity_welcome.xml: ConstraintLayout 竖直排列
+        child: Column(
+          children: [
+            // 上方弹性空间（对应原项目 vertical_bias="0.4"）
+            const Spacer(flex: 4),
+            // 标题区域：竖线 + 竖排"阅读" + 竖排"享受美好时光"
+            // 对应原项目 activity_welcome.xml: ConstraintLayout(tv_legado)
+            // 原项目使用 android:ems="1" 实现竖排文字
+            if (_showText)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 左侧竖线装饰（对应原项目 vw_title_line: 6dp宽，accent颜色）
+                    Container(
+                      width: 6,
+                      constraints: BoxConstraints(
+                        // 与标题文字高度对齐（49sp * 2行 + 行间距）
+                        minHeight: 49 * 2.2,
+                      ),
+                      color: accentColor,
+                    ),
+                    const SizedBox(width: 6),
+                    // 竖排标题"阅读"（对应原项目 tv_title: 49sp, ems="1"）
+                    // ems="1" 表示每行只显示一个字符，实现竖排效果
+                    Text(
+                      '阅\n读',
+                      style: TextStyle(
+                        fontSize: 49,
+                        fontWeight: FontWeight.bold,
+                        color: accentColor,
+                        height: 1.1,
+                        letterSpacing: 0,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(width: 6),
+                    // 竖排副标题"享受美好时光"（对应原项目 tv_sub_title: 16sp, marginTop=60dp, ems="1"）
+                    Padding(
+                      padding: const EdgeInsets.only(top: 60),
+                      child: Text(
+                        '享\n受\n美\n好\n时\n光',
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: accentColor,
+                          height: 1.1,
+                          letterSpacing: 0,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
                 ),
-              const SizedBox(height: 16),
-              // 标题文字
-              if (_showText)
-                Text(
-                  'Legado',
-                  style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+              ),
+            // 中间弹性空间
+            const Spacer(flex: 1),
+            // 图标（对应原项目 iv_book: 120dp, icon_read_book, accent颜色滤镜）
+            if (_showIcon)
+              Icon(
+                Icons.auto_stories,
+                size: 120,
+                color: accentColor,
+              ),
+            const Spacer(flex: 1),
+            // 底部公众号信息（对应原项目 tv_gzh: AccentTextView, marginBottom=32dp）
+            // 原项目文本: "关注公众号[开源阅读]\n看文章点广告支持作者"
+            if (_showText)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 32),
+                child: Column(
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '关注公众号',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurface.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          TextSpan(
+                            text: '开源阅读',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: accentColor,
+                            ),
+                            // TODO: 点击"开源阅读"跳转公众号（对应原项目 AccentTextView 可点击）
+                          ),
+                        ],
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    Text(
+                      '看文章点广告支持作者',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                 ),
-              const SizedBox(height: 8),
-              // 副标题
-              if (_showText)
-                Text(
-                  '开源阅读',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
-                ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );

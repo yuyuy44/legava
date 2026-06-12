@@ -170,8 +170,13 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
             Expanded(
               child: viewModel.isLoading
                   ? const Center(child: CircularProgressIndicator())
-                  : ListView.builder(
+                  : ListView.separated(
                       itemCount: _filteredFiles.length,
+                      separatorBuilder: (context, index) => const VerticalDivider(
+                        width: 1,
+                        indent: 16,
+                        endIndent: 16,
+                      ),
                       itemBuilder: (context, index) {
                         final file = _filteredFiles[index];
                         return _buildFileItem(file);
@@ -271,31 +276,44 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
       onLongPress: isLastDir
           ? null
           : () {
-              _showFileMenu(file);
+              _showFileItemMenu(file);
             },
     );
   }
 
-  /// 显示文件菜单
-  void _showFileMenu(FileSystemEntity file) {
-    showModalBottomSheet(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.delete),
-              title: Text('delete'.getString(context)),
-              onTap: () {
-                Navigator.pop(context);
-                _deleteFile(file);
-              },
-            ),
-          ],
-        ),
-      ),
+  /// 显示文件项弹出菜单（对应原项目 PopupMenu）
+  void _showFileItemMenu(FileSystemEntity file) {
+    // 获取长按项的位置用于定位 PopupMenu
+    final renderBox = context.findRenderObject() as RenderBox;
+    final size = renderBox.size;
+    final offset = renderBox.localToGlobal(Offset.zero);
+    final position = RelativeRect.fromLTRB(
+      offset.dx,
+      offset.dy + size.height,
+      offset.dx + size.width,
+      offset.dy + size.height,
     );
+
+    showMenu<String>(
+      context: context,
+      position: position,
+      items: [
+        PopupMenuItem(
+          value: 'delete',
+          child: Row(
+            children: [
+              const Icon(Icons.delete, size: 20),
+              const SizedBox(width: 8),
+              Text('delete'.getString(context)),
+            ],
+          ),
+        ),
+      ],
+    ).then((value) {
+      if (value == 'delete') {
+        _deleteFile(file);
+      }
+    });
   }
 
   /// 删除文件

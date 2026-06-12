@@ -434,6 +434,11 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                     value: 'login',
                     child: Text('登录'),
                   ), // menu_login
+                // 搜索菜单（对应原项目 menu_search）
+                const PopupMenuItem(
+                  value: 'search',
+                  child: Text('搜索'),
+                ),
                 // 清除Cookie（对应原项目 menu_clear_cookie）
                 const PopupMenuItem(
                   value: 'clear_cookie',
@@ -553,15 +558,46 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // 启用开关（对应原项目 RssSourceEditActivity 顶部 checkbox）
-        SwitchListTile(
-          title: const Text('启用'),
-          value: _enabled,
-          onChanged: (value) {
-            setState(() {
-              _enabled = value;
-            });
-          },
+        // 顶部3个CheckBox水平排列（对应原项目 cbIsEnable + cbSingleUrl + cbIsEnableCookie 水平排列）
+        Row(
+          children: [
+            Expanded(
+              child: CheckboxListTile(
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text('启用'),
+                value: _enabled,
+                onChanged: (value) {
+                  setState(() {
+                    _enabled = value ?? true;
+                  });
+                },
+              ),
+            ),
+            Expanded(
+              child: CheckboxListTile(
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text('单URL'),
+                value: _singleUrl,
+                onChanged: (value) {
+                  setState(() {
+                    _singleUrl = value ?? false;
+                  });
+                },
+              ),
+            ),
+            Expanded(
+              child: CheckboxListTile(
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text('Cookie'),
+                value: _enabledCookieJar,
+                onChanged: (value) {
+                  setState(() {
+                    _enabledCookieJar = value ?? true;
+                  });
+                },
+              ),
+            ),
+          ],
         ),
         _buildFormField(
           fieldKey: 'sourceName',
@@ -723,27 +759,6 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
           maxLines: 5,
         ),
         const SizedBox(height: 16),
-        // 布尔开关
-        SwitchListTile(
-          title: const Text('启用CookieJar'),
-          subtitle: const Text('自动保存每次请求的Cookie'),
-          value: _enabledCookieJar,
-          onChanged: (value) {
-            setState(() {
-              _enabledCookieJar = value;
-            });
-          },
-        ),
-        SwitchListTile(
-          title: const Text('单URL源'),
-          subtitle: const Text('标记为单URL源'),
-          value: _singleUrl,
-          onChanged: (value) {
-            setState(() {
-              _singleUrl = value;
-            });
-          },
-        ),
       ],
     );
   }
@@ -928,9 +943,105 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     );
   }
 
+  /// 显示搜索对话框（对应原项目 menu_search）
+  void _showSearchDialog() {
+    final searchController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('搜索'),
+        content: TextField(
+          controller: searchController,
+          decoration: const InputDecoration(
+            hintText: '输入搜索关键词',
+            prefixIcon: Icon(Icons.search),
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('取消'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final keyword = searchController.text.trim();
+              Navigator.of(dialogContext).pop();
+              if (keyword.isNotEmpty) {
+                _searchAndFocusField(keyword);
+              }
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 搜索并聚焦到匹配的字段（对应原项目搜索功能）
+  void _searchAndFocusField(String keyword) {
+    final lowerKeyword = keyword.toLowerCase();
+    final fieldMap = <String, TextEditingController>{
+      'sourceName': _sourceNameController,
+      'sourceUrl': _sourceUrlController,
+      'sourceIcon': _sourceIconController,
+      'sourceGroup': _sourceGroupController,
+      'sourceComment': _sourceCommentController,
+      'sortUrl': _sortUrlController,
+      'loginUrl': _loginUrlController,
+      'header': _headerController,
+      'loginUi': _loginUiController,
+      'loginCheckJs': _loginCheckJsController,
+      'coverDecodeJs': _coverDecodeJsController,
+      'variableComment': _variableCommentController,
+      'concurrentRate': _concurrentRateController,
+      'jsLib': _jsLibController,
+      'ruleArticles': _ruleArticlesController,
+      'ruleNextPage': _ruleNextPageController,
+      'ruleTitle': _ruleTitleController,
+      'rulePubDate': _rulePubDateController,
+      'ruleDescription': _ruleDescriptionController,
+      'ruleImage': _ruleImageController,
+      'ruleLink': _ruleLinkController,
+      'ruleContent': _ruleContentController,
+      'style': _styleController,
+      'injectJs': _injectJsController,
+      'contentWhitelist': _contentWhitelistController,
+      'contentBlacklist': _contentBlacklistController,
+      'shouldOverrideUrlLoading': _shouldOverrideUrlLoadingController,
+    };
+
+    for (final entry in fieldMap.entries) {
+      if (entry.value.text.toLowerCase().contains(lowerKeyword)) {
+        _activeFieldKey = entry.key;
+        _currentFocusNode.requestFocus();
+        // 选中匹配的文本
+        final index = entry.value.text.toLowerCase().indexOf(lowerKeyword);
+        if (index >= 0) {
+          entry.value.selection = TextSelection(
+            baseOffset: index,
+            extentOffset: index + keyword.length,
+          );
+        }
+        return;
+      }
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('未找到匹配内容')),
+      );
+    }
+  }
+
   /// 菜单选择处理（对应原项目 Line 126-162）
   Future<void> _onMenuSelected(String value) async {
     switch (value) {
+      case 'search':
+        // 搜索（对应原项目 menu_search，打开搜索对话框）
+        _showSearchDialog();
+        break;
+
       case 'login':
         // 登录（对应原项目 Line 139-144）
         // 使用 SourceLoginDialog 替代 SourceLoginActivity，对齐原项目弹窗登录方式
