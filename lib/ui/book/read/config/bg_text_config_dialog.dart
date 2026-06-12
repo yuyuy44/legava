@@ -439,6 +439,21 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
             );
           }).toList(),
         ),
+        const SizedBox(height: 8),
+        // 自定义颜色按钮（对应原项目 ColorPickerDialog）
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.color_lens, size: 16),
+            label: const Text('自定义颜色'),
+            onPressed: () => _showCustomColorPicker(curColor, _setTextColor),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: textColor,
+              side: BorderSide(color: textColor.withValues(alpha: 0.3)),
+              padding: const EdgeInsets.symmetric(vertical: 6),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -493,6 +508,21 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
               ),
             );
           }).toList(),
+        ),
+        const SizedBox(height: 8),
+        // 自定义颜色按钮（对应原项目 ColorPickerDialog）
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.color_lens, size: 16),
+            label: const Text('自定义颜色'),
+            onPressed: () => _showCustomColorPicker(curColor, _setBgColor),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: textColor,
+              side: BorderSide(color: textColor.withValues(alpha: 0.3)),
+              padding: const EdgeInsets.symmetric(vertical: 6),
+            ),
+          ),
         ),
       ],
     );
@@ -633,51 +663,50 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
 
   /// 恢复预设（对应原项目 tvRestore.setOnClickListener）
   ///
+  /// 弹出选择器让用户选择预设布局（对应原项目 selector 弹窗）
   /// 从 DefaultData.readConfigs 恢复当前索引的预设配置
   Future<void> _restorePreset() async {
     final presetConfigs = await DefaultData.readConfigs;
-    final index = widget.configIndex;
-    if (index < presetConfigs.length) {
-      final preset = presetConfigs[index];
-      // 保留 name 不变，恢复其他属性
-      final name = _config.name;
-      _config.bgStr = preset.bgStr;
-      _config.bgStrNight = preset.bgStrNight;
-      _config.bgStrEInk = preset.bgStrEInk;
-      _config.bgType = preset.bgType;
-      _config.bgTypeNight = preset.bgTypeNight;
-      _config.bgTypeEInk = preset.bgTypeEInk;
-      _config.textColor = preset.textColor;
-      _config.textColorNight = preset.textColorNight;
-      _config.textColorEInk = preset.textColorEInk;
-      _config.darkStatusIcon = preset.darkStatusIcon;
-      _config.darkStatusIconNight = preset.darkStatusIconNight;
-      _config.darkStatusIconEInk = preset.darkStatusIconEInk;
-      _config.bgAlpha = preset.bgAlpha;
-      _config.underline = preset.underline;
-      _config.name = name;
-      _notifyConfigChanged([0, 1, 2, 5]);
-    } else {
-      // 超出预设范围，使用默认值
-      final name = _config.name;
-      final newConfig = Config();
-      _config.bgStr = newConfig.bgStr;
-      _config.bgStrNight = newConfig.bgStrNight;
-      _config.bgStrEInk = newConfig.bgStrEInk;
-      _config.bgType = newConfig.bgType;
-      _config.bgTypeNight = newConfig.bgTypeNight;
-      _config.bgTypeEInk = newConfig.bgTypeEInk;
-      _config.textColor = newConfig.textColor;
-      _config.textColorNight = newConfig.textColorNight;
-      _config.textColorEInk = newConfig.textColorEInk;
-      _config.darkStatusIcon = newConfig.darkStatusIcon;
-      _config.darkStatusIconNight = newConfig.darkStatusIconNight;
-      _config.darkStatusIconEInk = newConfig.darkStatusIconEInk;
-      _config.bgAlpha = newConfig.bgAlpha;
-      _config.underline = newConfig.underline;
-      _config.name = name;
-      _notifyConfigChanged([0, 1, 2, 5]);
-    }
+    final layoutNames = presetConfigs.map((e) => e.name).toList();
+
+    if (!mounted) return;
+
+    // 对应原项目: context?.selector("选择预设布局", layoutNames)
+    final selectedIndex = await showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('选择预设布局'),
+        children: layoutNames.asMap().entries.map((entry) {
+          return SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, entry.key),
+            child: Text(entry.value),
+          );
+        }).toList(),
+      ),
+    );
+
+    if (selectedIndex == null || !mounted) return;
+    if (selectedIndex < 0 || selectedIndex >= presetConfigs.length) return;
+
+    final preset = presetConfigs[selectedIndex];
+    // 保留 name 不变，恢复其他属性
+    final name = _config.name;
+    _config.bgStr = preset.bgStr;
+    _config.bgStrNight = preset.bgStrNight;
+    _config.bgStrEInk = preset.bgStrEInk;
+    _config.bgType = preset.bgType;
+    _config.bgTypeNight = preset.bgTypeNight;
+    _config.bgTypeEInk = preset.bgTypeEInk;
+    _config.textColor = preset.textColor;
+    _config.textColorNight = preset.textColorNight;
+    _config.textColorEInk = preset.textColorEInk;
+    _config.darkStatusIcon = preset.darkStatusIcon;
+    _config.darkStatusIconNight = preset.darkStatusIconNight;
+    _config.darkStatusIconEInk = preset.darkStatusIconEInk;
+    _config.bgAlpha = preset.bgAlpha;
+    _config.underline = preset.underline;
+    _config.name = name;
+    _notifyConfigChanged([0, 1, 2, 5]);
   }
 
   /// 设置文字颜色
@@ -1107,5 +1136,124 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     final b = color.toARGB32() & 0xFF;
     final luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
     return luminance > 0.5;
+  }
+
+  /// 显示自定义颜色选择器对话框（对应原项目 ColorPickerDialog）
+  void _showCustomColorPicker(
+    Color currentColor,
+    ValueChanged<Color> onColorSelected,
+  ) {
+    final controller = TextEditingController(
+      text: '#${currentColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
+    );
+    Color selectedColor = currentColor;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('自定义颜色'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 颜色预览
+              Container(
+                width: double.infinity,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: selectedColor,
+                  border: Border.all(color: Colors.grey),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const SizedBox(height: 12),
+              // 颜色输入框
+              TextField(
+                controller: controller,
+                decoration: const InputDecoration(
+                  labelText: '颜色值 (如 #FF4444)',
+                  hintText: '#RRGGBB',
+                  isDense: true,
+                ),
+                onChanged: (value) {
+                  final color = _parseColor(value);
+                  if (color != null) {
+                    setDialogState(() => selectedColor = color);
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              // 预设色板
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  const Color(0xFF000000),
+                  const Color(0xFF444444),
+                  const Color(0xFF888888),
+                  const Color(0xFFCCCCCC),
+                  const Color(0xFFFFFFFF),
+                  const Color(0xFFFF4444),
+                  const Color(0xFF44AA44),
+                  const Color(0xFF4444FF),
+                  const Color(0xFFFFFF44),
+                  const Color(0xFFAA44AA),
+                  const Color(0xFF44AAAA),
+                  const Color(0xFFFFAA44),
+                  const Color(0xFF8B4513),
+                  const Color(0xFFFF6B6B),
+                  const Color(0xFF4ECDC4),
+                  const Color(0xFF45B7D1),
+                ].map((color) {
+                  return GestureDetector(
+                    onTap: () {
+                      final hex = '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
+                      controller.text = hex;
+                      setDialogState(() => selectedColor = color);
+                    },
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: color,
+                        border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('取消'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                onColorSelected(selectedColor);
+              },
+              child: const Text('确定'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 解析颜色字符串
+  Color? _parseColor(String text) {
+    try {
+      var hex = text.trim();
+      if (hex.startsWith('#')) hex = hex.substring(1);
+      if (hex.length == 6) {
+        return Color(0xFF000000 | int.parse(hex, radix: 16));
+      } else if (hex.length == 8) {
+        return Color(int.parse(hex, radix: 16));
+      }
+    } catch (_) {}
+    return null;
   }
 }

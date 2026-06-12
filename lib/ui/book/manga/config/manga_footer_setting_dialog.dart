@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/constants/event_bus.dart' as event_bus; // EventBus, postEvent
 import 'dart:convert'; // jsonDecode, jsonEncode
 import 'manga_footer_config.dart';
 
@@ -58,6 +59,8 @@ class _MangaFooterSettingDialogState
                 setState(() {
                   config.hideChapterLabel = value;
                 });
+                // 对应原项目 postEvent(EventBus.UP_MANGA_CONFIG, config)
+                event_bus.postEvent(event_bus.EventBus.upMangaConfig, config);
               },
             ),
             // 章节号（对应原项目 hideChapter）
@@ -68,6 +71,7 @@ class _MangaFooterSettingDialogState
                 setState(() {
                   config.hideChapter = value;
                 });
+                event_bus.postEvent(event_bus.EventBus.upMangaConfig, config);
               },
             ),
             // 章节名称
@@ -78,6 +82,7 @@ class _MangaFooterSettingDialogState
                 setState(() {
                   config.hideChapterName = value;
                 });
+                event_bus.postEvent(event_bus.EventBus.upMangaConfig, config);
               },
             ),
             // 页码标签
@@ -88,6 +93,7 @@ class _MangaFooterSettingDialogState
                 setState(() {
                   config.hidePageNumberLabel = value;
                 });
+                event_bus.postEvent(event_bus.EventBus.upMangaConfig, config);
               },
             ),
             // 页码
@@ -98,6 +104,7 @@ class _MangaFooterSettingDialogState
                 setState(() {
                   config.hidePageNumber = value;
                 });
+                event_bus.postEvent(event_bus.EventBus.upMangaConfig, config);
               },
             ),
             // 进度比例标签
@@ -108,6 +115,7 @@ class _MangaFooterSettingDialogState
                 setState(() {
                   config.hideProgressRatioLabel = value;
                 });
+                event_bus.postEvent(event_bus.EventBus.upMangaConfig, config);
               },
             ),
             // 进度比例
@@ -118,6 +126,7 @@ class _MangaFooterSettingDialogState
                 setState(() {
                   config.hideProgressRatio = value;
                 });
+                event_bus.postEvent(event_bus.EventBus.upMangaConfig, config);
               },
             ),
             const Divider(),
@@ -129,6 +138,7 @@ class _MangaFooterSettingDialogState
                   setState(() {
                     config.footerOrientation = value!;
                   });
+                  event_bus.postEvent(event_bus.EventBus.upMangaConfig, config);
                 },
                 child: Row(
                   children: [
@@ -167,6 +177,7 @@ class _MangaFooterSettingDialogState
                   setState(() {
                     config.hideFooter = value!;
                   });
+                  event_bus.postEvent(event_bus.EventBus.upMangaConfig, config);
                 },
                 child: Row(
                   children: [

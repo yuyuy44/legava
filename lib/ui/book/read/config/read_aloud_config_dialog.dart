@@ -1,5 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'speak_engine_dialog.dart'; // SpeakEngineDialog
 
 /// 朗读配置对话框 - 对应原 Android 项目的 ReadAloudConfigDialog.kt
 ///
@@ -38,6 +41,58 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
     _mediaButtonPerNext = AppConfig.instance.mediaButtonPerNext;
     _readAloudByPage = AppConfig.instance.readAloudByPage;
     _streamReadAloudAudio = AppConfig.instance.streamReadAloudAudio;
+  }
+
+  /// 获取 TTS 引擎摘要（对应原项目 speakEngineSummary）
+  String get _speakEngineSummary {
+    final ttsEngine = AppConfig.instance.ttsEngine;
+    if (ttsEngine.isEmpty || ttsEngine == 'system') {
+      return '系统TTS';
+    }
+    // 如果是纯数字，则为 HTTP TTS 的 ID
+    final id = int.tryParse(ttsEngine);
+    if (id != null) {
+      // 异步获取名称，先返回 ID
+      return 'HTTP TTS #$id';
+    }
+    return ttsEngine;
+  }
+
+  /// 打开朗读引擎选择对话框（对应原项目 PreferKey.ttsEngine -> SpeakEngineDialog）
+  void _openSpeakEngineDialog() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => const SpeakEngineDialog(),
+    ).then((_) {
+      // 返回后刷新摘要
+      if (mounted) setState(() {});
+    });
+  }
+
+  /// 打开系统 TTS 设置（对应原项目 sysTtsConfig -> IntentHelp.openTTSSetting）
+  Future<void> _openSystemTtsSettings() async {
+    if (Platform.isAndroid) {
+      // 对应原项目 android.settings.TTS_SETTINGS
+      // TODO: [url_launcher] 需实现通过 url_launcher 打开 android.settings.TTS_SETTINGS
+      try {
+        const platform = MethodChannel('android_intent');
+        await platform.invokeMethod('openTtsSettings');
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('无法打开系统TTS设置: $e')),
+          );
+        }
+      }
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('当前平台不支持系统TTS设置')),
+        );
+      }
+    }
   }
 
   @override
@@ -117,6 +172,18 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
                   setState(() => _streamReadAloudAudio = value);
                   AppConfig.instance.streamReadAloudAudio = value;
                 },
+              ),
+              // TTS 引擎选择（对应原项目 pref_config_aloud.xml 中 appTtsEngine Preference）
+              ListTile(
+                title: const Text('朗读引擎'),
+                subtitle: Text(_speakEngineSummary),
+                onTap: _openSpeakEngineDialog,
+              ),
+              // 系统 TTS 设置（对应原项目 pref_config_aloud.xml 中 sysTtsConfig Preference）
+              ListTile(
+                title: const Text('系统TTS设置'),
+                subtitle: const Text('打开系统文字转语音设置'),
+                onTap: _openSystemTtsSettings,
               ),
             ],
           ),

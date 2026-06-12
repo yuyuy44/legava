@@ -561,55 +561,196 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     Color textColor,
     ValueChanged<int> onChanged,
   ) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: presets.map((preset) {
-        final isSelected = preset.value == currentValue;
-        final isSpecial = preset.value <= 0; // 特殊选项（跟随文字/跟随背景）
-        return GestureDetector(
-          onTap: () => onChanged(preset.value),
-          child: Column(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: presets.map((preset) {
+            final isSelected = preset.value == currentValue;
+            final isSpecial = preset.value <= 0; // 特殊选项（跟随文字/跟随背景）
+            return GestureDetector(
+              onTap: () => onChanged(preset.value),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: isSpecial ? null : Color(preset.value),
+                      border: Border.all(
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : textColor.withValues(alpha: 0.3),
+                        width: isSelected ? 2.5 : 1,
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: isSpecial
+                        ? Center(
+                            child: Text(
+                              preset.key.substring(0, 2),
+                              style: TextStyle(
+                                color: textColor,
+                                fontSize: 8,
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    preset.key,
+                    style: TextStyle(
+                      color: textColor.withValues(alpha: 0.7),
+                      fontSize: 9,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 8),
+        // 自定义颜色按钮（对应原项目 ColorPickerDialog）
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.color_lens, size: 16),
+            label: const Text('自定义颜色'),
+            onPressed: () => _showCustomColorPicker(currentValue, onChanged),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: textColor,
+              side: BorderSide(color: textColor.withValues(alpha: 0.3)),
+              padding: const EdgeInsets.symmetric(vertical: 6),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 显示自定义颜色选择器对话框（对应原项目 ColorPickerDialog）
+  void _showCustomColorPicker(
+    int currentValue,
+    ValueChanged<int> onChanged,
+  ) {
+    // 初始颜色：如果是特殊值则默认黑色，否则使用当前颜色
+    final initialColor = currentValue > 0 ? Color(currentValue) : const Color(0xFF000000);
+    final controller = TextEditingController(
+      text: '#${initialColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
+    );
+    Color selectedColor = initialColor;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('自定义颜色'),
+          content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // 颜色预览
               Container(
-                width: 28,
-                height: 28,
+                width: double.infinity,
+                height: 48,
                 decoration: BoxDecoration(
-                  color: isSpecial ? null : Color(preset.value),
-                  border: Border.all(
-                    color: isSelected
-                        ? Theme.of(context).colorScheme.primary
-                        : textColor.withValues(alpha: 0.3),
-                    width: isSelected ? 2.5 : 1,
-                  ),
-                  borderRadius: BorderRadius.circular(14),
+                  color: selectedColor,
+                  border: Border.all(color: Colors.grey),
+                  borderRadius: BorderRadius.circular(4),
                 ),
-                child: isSpecial
-                    ? Center(
-                        child: Text(
-                          preset.key.substring(0, 2),
-                          style: TextStyle(
-                            color: textColor,
-                            fontSize: 8,
-                          ),
-                        ),
-                      )
-                    : null,
               ),
-              const SizedBox(height: 2),
-              Text(
-                preset.key,
-                style: TextStyle(
-                  color: textColor.withValues(alpha: 0.7),
-                  fontSize: 9,
+              const SizedBox(height: 12),
+              // 颜色输入框
+              TextField(
+                controller: controller,
+                decoration: const InputDecoration(
+                  labelText: '颜色值 (如 #FF4444)',
+                  hintText: '#RRGGBB',
+                  isDense: true,
                 ),
+                onChanged: (value) {
+                  final color = _parseColor(value);
+                  if (color != null) {
+                    setDialogState(() => selectedColor = color);
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              // 预设色板
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  const Color(0xFF000000),
+                  const Color(0xFF444444),
+                  const Color(0xFF888888),
+                  const Color(0xFFCCCCCC),
+                  const Color(0xFFFFFFFF),
+                  const Color(0xFFFF4444),
+                  const Color(0xFF44AA44),
+                  const Color(0xFF4444FF),
+                  const Color(0xFFFFFF44),
+                  const Color(0xFFAA44AA),
+                  const Color(0xFF44AAAA),
+                  const Color(0xFFFFAA44),
+                  const Color(0xFF8B4513),
+                  const Color(0xFFFF6B6B),
+                  const Color(0xFF4ECDC4),
+                  const Color(0xFF45B7D1),
+                ].map((color) {
+                  return GestureDetector(
+                    onTap: () {
+                      final hex = '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
+                      controller.text = hex;
+                      setDialogState(() => selectedColor = color);
+                    },
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: color,
+                        border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  );
+                }).toList(),
               ),
             ],
           ),
-        );
-      }).toList(),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('取消'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                onChanged(selectedColor.toARGB32());
+              },
+              child: const Text('确定'),
+            ),
+          ],
+        ),
+      ),
     );
+  }
+
+  /// 解析颜色字符串
+  Color? _parseColor(String text) {
+    try {
+      var hex = text.trim();
+      if (hex.startsWith('#')) hex = hex.substring(1);
+      if (hex.length == 6) {
+        return Color(0xFF000000 | int.parse(hex, radix: 16));
+      } else if (hex.length == 8) {
+        return Color(int.parse(hex, radix: 16));
+      }
+    } catch (_) {}
+    return null;
   }
 
   // ==================== 操作方法 ====================
@@ -618,6 +759,8 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
   /// position: 0=左侧, 1=中间, 2=右侧
   void _setHeaderTip(int position, int value) {
     setState(() {
+      // 先清除跨区域重复内容（对应原项目 clearRepeat 逻辑）
+      _clearRepeat(value);
       switch (position) {
         case 0:
           _tipHeaderLeft = value;
@@ -629,8 +772,6 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
           _tipHeaderRight = value;
           ReadBookConfig.durConfig.tipHeaderRight = value;
       }
-      // 清除同区域重复内容（对应原项目 clearRepeat 逻辑）
-      _clearRepeat('header', position, value);
     });
     _saveConfig();
   }
@@ -639,6 +780,8 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
   /// position: 0=左侧, 1=中间, 2=右侧
   void _setFooterTip(int position, int value) {
     setState(() {
+      // 先清除跨区域重复内容（对应原项目 clearRepeat 逻辑）
+      _clearRepeat(value);
       switch (position) {
         case 0:
           _tipFooterLeft = value;
@@ -650,45 +793,41 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
           _tipFooterRight = value;
           ReadBookConfig.durConfig.tipFooterRight = value;
       }
-      // 清除同区域重复内容（对应原项目 clearRepeat 逻辑）
-      _clearRepeat('footer', position, value);
     });
     _saveConfig();
   }
 
-  /// 清除同区域重复内容（对应原项目 clearRepeat 逻辑）
+  /// 清除跨区域重复内容（对应原项目 clearRepeat 逻辑）
   ///
-  /// 同一区域（页眉或页脚）内，同一位置不能有重复内容
+  /// 原项目同时检查页眉和页脚6个位置的重复
   /// 当选择某个内容时，如果其他位置已有相同内容，则将其重置为"无"
-  void _clearRepeat(String section, int position, int value) {
+  void _clearRepeat(int value) {
     if (value == ReadTipConfig.none) return; // "无"可以重复
 
-    if (section == 'header') {
-      if (position != 0 && _tipHeaderLeft == value) {
-        _tipHeaderLeft = ReadTipConfig.none;
-        ReadBookConfig.durConfig.tipHeaderLeft = ReadTipConfig.none;
-      }
-      if (position != 1 && _tipHeaderMiddle == value) {
-        _tipHeaderMiddle = ReadTipConfig.none;
-        ReadBookConfig.durConfig.tipHeaderMiddle = ReadTipConfig.none;
-      }
-      if (position != 2 && _tipHeaderRight == value) {
-        _tipHeaderRight = ReadTipConfig.none;
-        ReadBookConfig.durConfig.tipHeaderRight = ReadTipConfig.none;
-      }
-    } else if (section == 'footer') {
-      if (position != 0 && _tipFooterLeft == value) {
-        _tipFooterLeft = ReadTipConfig.none;
-        ReadBookConfig.durConfig.tipFooterLeft = ReadTipConfig.none;
-      }
-      if (position != 1 && _tipFooterMiddle == value) {
-        _tipFooterMiddle = ReadTipConfig.none;
-        ReadBookConfig.durConfig.tipFooterMiddle = ReadTipConfig.none;
-      }
-      if (position != 2 && _tipFooterRight == value) {
-        _tipFooterRight = ReadTipConfig.none;
-        ReadBookConfig.durConfig.tipFooterRight = ReadTipConfig.none;
-      }
+    // 同时检查页眉和页脚6个位置（对应原项目 clearRepeat）
+    if (_tipHeaderLeft == value) {
+      _tipHeaderLeft = ReadTipConfig.none;
+      ReadBookConfig.durConfig.tipHeaderLeft = ReadTipConfig.none;
+    }
+    if (_tipHeaderMiddle == value) {
+      _tipHeaderMiddle = ReadTipConfig.none;
+      ReadBookConfig.durConfig.tipHeaderMiddle = ReadTipConfig.none;
+    }
+    if (_tipHeaderRight == value) {
+      _tipHeaderRight = ReadTipConfig.none;
+      ReadBookConfig.durConfig.tipHeaderRight = ReadTipConfig.none;
+    }
+    if (_tipFooterLeft == value) {
+      _tipFooterLeft = ReadTipConfig.none;
+      ReadBookConfig.durConfig.tipFooterLeft = ReadTipConfig.none;
+    }
+    if (_tipFooterMiddle == value) {
+      _tipFooterMiddle = ReadTipConfig.none;
+      ReadBookConfig.durConfig.tipFooterMiddle = ReadTipConfig.none;
+    }
+    if (_tipFooterRight == value) {
+      _tipFooterRight = ReadTipConfig.none;
+      ReadBookConfig.durConfig.tipFooterRight = ReadTipConfig.none;
     }
   }
 

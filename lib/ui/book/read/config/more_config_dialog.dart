@@ -157,6 +157,10 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.readBodyToLh = value;
+                          // 对应原项目 PreferKey.readBodyToLh -> activity?.recreate()
+                          // 全屏布局变更需要重建页面
+                          // TODO: [readBodyToLh] 需实现页面重建逻辑，对应原项目 activity?.recreate()
+                          postEvent(EventBus.upConfig, [0, 2]);
                           setState(() {});
                         },
                       ),

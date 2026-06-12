@@ -125,7 +125,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
         switch (rowUi.type) {
           case RowUiType.text:
-            // 文本输入框（对应原项目 Line 62-71）
+            // 文本输入框（对应原项目 Line 62-71，ItemSourceEditBinding / TextInputLayout 下划线风格）
             final controller = TextEditingController(
               text: loginInfo?[rowUi.name] ?? '',
             );
@@ -138,7 +138,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
                   controller: controller,
                   decoration: InputDecoration(
                     labelText: rowUi.name,
-                    border: const OutlineInputBorder(),
+                    border: const UnderlineInputBorder(),
                   ),
                 ),
               ),
@@ -146,7 +146,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
             break;
 
           case RowUiType.password:
-            // 密码输入框（对应原项目 Line 73-84）
+            // 密码输入框（对应原项目 Line 73-84，ItemSourceEditBinding / TextInputLayout 下划线风格）
             final controller = TextEditingController(
               text: loginInfo?[rowUi.name] ?? '',
             );
@@ -160,7 +160,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
                   obscureText: true,
                   decoration: InputDecoration(
                     labelText: rowUi.name,
-                    border: const OutlineInputBorder(),
+                    border: const UnderlineInputBorder(),
                   ),
                 ),
               ),
@@ -168,13 +168,16 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
             break;
 
           case RowUiType.button:
-            // 按钮（对应原项目 Line 86-99）
+            // 按钮（对应原项目 Line 86-99，ItemFilletTextBinding 圆角按钮风格）
             widgets.add(
               Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
                 child: ElevatedButton(
                   onPressed: () => _handleButtonClick(rowUi, loginUi),
                   style: ElevatedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 12,

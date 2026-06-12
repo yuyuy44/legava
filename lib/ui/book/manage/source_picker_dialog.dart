@@ -202,12 +202,7 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
                       itemBuilder: (context, index) {
                         final source = _sources[index];
                         return ListTile(
-                          title: Text(source.bookSourceName),
-                          subtitle:
-                              source.bookSourceGroup != null &&
-                                  source.bookSourceGroup!.isNotEmpty
-                              ? Text('分组: ${source.bookSourceGroup}')
-                              : null,
+                          title: Text(source.getDisPlayNameGroup()),
                           onTap: () {
                             widget.onSourceSelected?.call(source);
                             Navigator.pop(context);

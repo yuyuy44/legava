@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/http_tts.dart'; // HttpTTS
+import 'package:legado_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legado_flutter/ui/login/source_login_dialog.dart'; // SourceLoginDialog
 
 /// HTTP TTS 编辑对话框 - 对应原 Android 项目的 HttpTtsEditDialog.kt
@@ -239,6 +240,46 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     }
   }
 
+  /// 显示日志（对应原项目 R.id.menu_log -> showDialogFragment<AppLogDialog>()）
+  void _showLog() {
+    showDialog(
+      context: context,
+      builder: (context) => const AppLogDialog(),
+    );
+  }
+
+  /// 显示帮助（对应原项目 R.id.menu_help -> showHelp("httpTTSHelp")）
+  void _showHelp() {
+    try {
+      rootBundle
+          .loadString('assets/web/help/md/httpTTSHelp.md')
+          .then((mdText) {
+        if (!mounted) return;
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('帮助'),
+            content: SingleChildScrollView(
+              child: Text(mdText, style: const TextStyle(fontSize: 14)),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('确定'),
+              ),
+            ],
+          ),
+        );
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('无法加载帮助文件: $e')),
+        );
+      }
+    }
+  }
+
   /// 显示菜单（对应原项目 initMenu + onMenuItemClick）
   void _showMenu() {
     final RenderBox button = context.findRenderObject() as RenderBox;
@@ -272,6 +313,10 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
         const PopupMenuItem(value: 'copy_source', child: Text('复制规则')),
         // 粘贴规则（对应原项目 R.id.menu_paste_source）
         const PopupMenuItem(value: 'paste_source', child: Text('粘贴规则')),
+        // 日志（对应原项目 R.id.menu_log -> AppLogDialog）
+        const PopupMenuItem(value: 'log', child: Text('日志')),
+        // 帮助（对应原项目 R.id.menu_help -> showHelp("httpTTSHelp")）
+        const PopupMenuItem(value: 'help', child: Text('帮助')),
       ],
     ).then((value) {
       if (value == null || !mounted) return;
@@ -293,6 +338,12 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
           break;
         case 'paste_source':
           _pasteSource();
+          break;
+        case 'log':
+          _showLog();
+          break;
+        case 'help':
+          _showHelp();
           break;
       }
     });

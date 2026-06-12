@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 
 /// 翻页按键配置对话框 - 对应原 Android 项目的 PageKeyDialog.kt
@@ -16,6 +17,14 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
   late bool _mouseWheelPage;
   late bool _backKeyExit;
 
+  // 自定义按键码（对应原项目 etPrev / etNext）
+  late TextEditingController _prevKeysController;
+  late TextEditingController _nextKeysController;
+
+  // 当前焦点（用于按键码捕获）
+  FocusNode? _prevFocusNode;
+  FocusNode? _nextFocusNode;
+
   @override
   void initState() {
     super.initState();
@@ -25,6 +34,68 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
     _keyPageOnLongPress = config.keyPageOnLongPress;
     _mouseWheelPage = config.mouseWheelPage;
     _backKeyExit = config.backKeyExit;
+
+    // 初始化按键码输入框（对应原项目 Line 30-31）
+    _prevKeysController = TextEditingController(
+      text: config.prevKeys ?? '',
+    );
+    _nextKeysController = TextEditingController(
+      text: config.nextKeys ?? '',
+    );
+
+    // 初始化焦点节点
+    _prevFocusNode = FocusNode();
+    _nextFocusNode = FocusNode();
+
+    // 监听硬件按键（对应原项目 onKeyDown Line 44-65）
+    // TODO: [按键码捕获] Flutter 中需要通过 RawKeyboardListener 或 HardwareKeyboard 实现
+    // 当前使用 HardwareKeyboard.instance 捕获按键事件
+    HardwareKeyboard.instance.addHandler(_onKeyEvent);
+  }
+
+  /// 处理硬件按键事件（对应原项目 onKeyDown Line 44-65）
+  bool _onKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+
+    final keyCode = event.logicalKey.keyId;
+
+    // 排除返回键和删除键（对应原项目 keyCode != KEYCODE_BACK && keyCode != KEYCODE_DEL）
+    if (keyCode == LogicalKeyboardKey.backspace.keyId ||
+        keyCode == LogicalKeyboardKey.escape.keyId) {
+      return false;
+    }
+
+    if (_prevFocusNode?.hasFocus == true) {
+      // 上一页按键输入框有焦点（对应原项目 etPrev.hasFocus()）
+      final text = _prevKeysController.text;
+      if (text.isEmpty || text.endsWith(',')) {
+        _prevKeysController.text = '$text$keyCode';
+      } else {
+        _prevKeysController.text = '$text,$keyCode';
+      }
+      return true;
+    } else if (_nextFocusNode?.hasFocus == true) {
+      // 下一页按键输入框有焦点（对应原项目 etNext.hasFocus()）
+      final text = _nextKeysController.text;
+      if (text.isEmpty || text.endsWith(',')) {
+        _nextKeysController.text = '$text$keyCode';
+      } else {
+        _nextKeysController.text = '$text,$keyCode';
+      }
+      return true;
+    }
+
+    return false;
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKeyEvent);
+    _prevKeysController.dispose();
+    _nextKeysController.dispose();
+    _prevFocusNode?.dispose();
+    _nextFocusNode?.dispose();
+    super.dispose();
   }
 
   @override
@@ -117,6 +188,71 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                           setState(() => _backKeyExit = value);
                           AppConfig.instance.backKeyExit = value;
                         },
+                      ),
+                      const Divider(),
+                      // 上一页按键输入框（对应原项目 etPrev Line 30）
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        child: TextField(
+                          controller: _prevKeysController,
+                          focusNode: _prevFocusNode,
+                          decoration: const InputDecoration(
+                            labelText: '上一页按键',
+                            hintText: '点击输入框后按下按键捕获按键码',
+                            border: UnderlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      // 下一页按键输入框（对应原项目 etNext Line 31）
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        child: TextField(
+                          controller: _nextKeysController,
+                          focusNode: _nextFocusNode,
+                          decoration: const InputDecoration(
+                            labelText: '下一页按键',
+                            hintText: '点击输入框后按下按键捕获按键码',
+                            border: UnderlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      // 重置和确定按钮（对应原项目 tvReset / tvOk Line 32-38）
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            TextButton(
+                              onPressed: () {
+                                // 重置按键码（对应原项目 tvReset.onClick Line 32-35）
+                                _prevKeysController.clear();
+                                _nextKeysController.clear();
+                              },
+                              child: const Text('重置'),
+                            ),
+                            const SizedBox(width: 8),
+                            TextButton(
+                              onPressed: () {
+                                // 保存按键码并关闭（对应原项目 tvOk.setOnClickListener Line 36-39）
+                                AppConfig.instance.prevKeys =
+                                    _prevKeysController.text;
+                                AppConfig.instance.nextKeys =
+                                    _nextKeysController.text;
+                                Navigator.pop(context);
+                              },
+                              child: const Text('确定'),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

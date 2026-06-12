@@ -10,6 +10,9 @@ import 'package:legado_flutter/utils/event_bus_extensions.dart'; // eventBus
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'config/manga_footer_setting_dialog.dart'; // MangaFooterSettingDialog
 import 'config/manga_footer_config.dart'; // MangaFooterConfig
+import 'config/manga_color_filter_dialog.dart'; // MangaColorFilterDialog
+import 'config/manga_color_filter_config.dart'; // MangaColorFilterConfig
+import 'config/manga_epaper_dialog.dart'; // MangaEpaperDialog
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
 import '../toc/toc_activity.dart'; // TocScreen
 import '../toc/toc_activity_result.dart'; // TocActivityResult
@@ -1392,18 +1395,18 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
   /// 显示颜色滤镜对话框（对应原项目 menu_manga_color_filter Line 553-556）
   void _showMangaColorFilterDialog() {
     _toggleMenu();
-    // TODO: [颜色滤镜] 需实现 MangaColorFilterDialog
+    final configJson = AppConfig.instance.mangaColorFilter;
+    final initialConfig = configJson.isNotEmpty
+        ? MangaColorFilterConfig.fromJson(configJson)
+        : MangaColorFilterConfig();
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('滤镜'),
-        content: const Text('颜色滤镜功能待实现'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('确定'),
-          ),
-        ],
+      builder: (context) => MangaColorFilterDialog(
+        initialConfig: initialConfig,
+        onConfigChanged: (config) {
+          // 实时更新颜色滤镜（对应原项目 Callback.updateColorFilter）
+          if (mounted) setState(() {});
+        },
       ),
     );
   }
@@ -1436,52 +1439,16 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
 
   /// 显示电子墨水设置对话框（对应原项目 menu_epaper_manga_setting Line 588-590）
   void _showEpaperMangaSettingDialog() {
-    final currentValue = AppConfig.instance.mangaEInkThreshold;
-    int tempValue = currentValue;
-    showDialog<int>(
+    _toggleMenu();
+    showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('墨水屏设置'),
-        content: StatefulBuilder(
-          builder: (context, setDialogState) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('阈值: $tempValue'),
-                Slider(
-                  value: tempValue.toDouble(),
-                  min: 0,
-                  max: 255,
-                  divisions: 255,
-                  label: '$tempValue',
-                  onChanged: (value) {
-                    setDialogState(() {
-                      tempValue = value.toInt();
-                    });
-                  },
-                ),
-              ],
-            );
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, tempValue),
-            child: const Text('确定'),
-          ),
-        ],
+      builder: (context) => MangaEpaperDialog(
+        onThresholdChanged: (value) {
+          // 实时更新电子墨水阈值（对应原项目 Callback.updateEepaper）
+          if (mounted) setState(() {});
+        },
       ),
-    ).then((value) {
-      if (value != null) {
-        AppConfig.instance.mangaEInkThreshold = value;
-        // TODO: [电子墨水模式] 需更新电子墨水阈值渲染
-        if (mounted) setState(() {});
-      }
-    });
+    );
   }
 
   /// 切换灰度模式（对应原项目 menu_gray_manga Line 615-622）

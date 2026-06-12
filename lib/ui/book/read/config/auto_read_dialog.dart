@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legado_flutter/models/read_aloud.dart'; // readAloudProvider
+import 'read_style_dialog.dart'; // ReadStyleDialog
 
 /// 自动阅读对话框回调（对应原项目 AutoReadDialog.CallBack）
 class AutoReadDialogCallBack {
@@ -15,16 +18,16 @@ class AutoReadDialogCallBack {
 }
 
 /// 自动阅读对话框 - 对应原 Android 项目的 AutoReadDialog.kt
-class AutoReadDialog extends StatefulWidget {
+class AutoReadDialog extends ConsumerStatefulWidget {
   final AutoReadDialogCallBack? callBack;
 
   const AutoReadDialog({super.key, this.callBack});
 
   @override
-  State<AutoReadDialog> createState() => _AutoReadDialogState();
+  ConsumerState<AutoReadDialog> createState() => _AutoReadDialogState();
 }
 
-class _AutoReadDialogState extends State<AutoReadDialog> {
+class _AutoReadDialogState extends ConsumerState<AutoReadDialog> {
   late int _autoReadSpeed;
 
   @override
@@ -91,6 +94,10 @@ class _AutoReadDialogState extends State<AutoReadDialog> {
                           ReadBookConfig.instance.autoReadSpeed =
                               _autoReadSpeed;
                         },
+                        onChangeEnd: (value) {
+                          // 对应原项目 onStopTrackingTouch -> upTtsSpeechRate()
+                          _upTtsSpeechRate();
+                        },
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -110,6 +117,11 @@ class _AutoReadDialogState extends State<AutoReadDialog> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
+                            // 设置按钮（对应原项目 llSetting，点击打开翻页动画配置 ReadStyleDialog）
+                            TextButton(
+                              onPressed: _openReadStyleDialog,
+                              child: const Text('设置'),
+                            ),
                             if (widget.callBack?.openChapterList != null)
                               TextButton(
                                 onPressed:
@@ -156,6 +168,24 @@ class _AutoReadDialogState extends State<AutoReadDialog> {
           ),
         ),
       ),
+    );
+  }
+
+  /// 同步 TTS 语速（对应原项目 upTtsSpeechRate）
+  ///
+  /// 原项目逻辑：ReadAloud.upTtsSpeechRate(context)
+  /// 如果正在朗读则暂停再恢复
+  void _upTtsSpeechRate() {
+    ref.read(readAloudProvider.notifier).upTtsSpeechRate();
+  }
+
+  /// 打开翻页动画配置（对应原项目 llSetting -> showPageAnimConfig）
+  void _openReadStyleDialog() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => const ReadStyleDialog(),
     );
   }
 }
