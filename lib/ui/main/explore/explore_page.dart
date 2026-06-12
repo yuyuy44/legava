@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_source_part.dart';
 import 'package:legado_flutter/data/entities/rule/explore_kind.dart';
@@ -28,12 +29,47 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
 
+  /// EventBus 取消订阅函数列表
+  final List<void Function()> _eventUnsubscribes = [];
+
+  @override
+  void initState() {
+    super.initState();
+    // 监听发现页折叠事件（对应原项目 ExploreFragment.compressExplore 双击 Tab 调用）
+    _eventUnsubscribes.add(
+      observeEvent(EventBus.exploreCompress, (_) {
+        compressExplore();
+      }),
+    );
+  }
+
   @override
   void dispose() {
+    for (final unsubscribe in _eventUnsubscribes) {
+      unsubscribe();
+    }
     _scrollController.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
+  }
+
+  /// 折叠已展开项并滚动到顶部（对应原项目 ExploreFragment.compressExplore()）
+  ///
+  /// 先尝试折叠已展开项，如果没有已展开项则滚动到顶部
+  void compressExplore() {
+    final viewModel = ref.read(exploreViewModelProvider.notifier);
+    final compressed = viewModel.compressExplore();
+    if (!compressed) {
+      // 没有已展开项，滚动到顶部（对应原项目 rvFind.smoothScrollToPosition(0)）
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    }
   }
 
   @override

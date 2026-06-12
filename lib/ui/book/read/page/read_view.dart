@@ -67,6 +67,9 @@ abstract class ReadViewCallBack {
   /// 显示正文编辑对话框（对应原项目 ReadView 点击动作 8）
   void Function()? get showContentEditDialog;
 
+  /// 图片长按回调（对应原项目 ReadBookActivity.onImageLongPress）
+  void onImageLongPress(double x, double y, String src);
+
   // ========== ReadBookNotifier 相关方法 ==========
 
   /// 是否有前一章（对应原项目 ReadBook.hasPrevChapter）
@@ -174,6 +177,7 @@ class _ReadViewState extends ConsumerState<ReadView>
     isScroll: isScroll,
     onSelectedStartChanged: _onSelectedStartChanged,
     onSelectedEndChanged: _onSelectedEndChanged,
+    onImageLongPress: _onImageLongPress,
   );
 
   legado_page.PageView get nextPageWidget => legado_page.PageView(
@@ -825,6 +829,11 @@ class _ReadViewState extends ConsumerState<ReadView>
     setState(() {
       selectionEndHandlePos = pos;
     });
+  }
+
+  /// 图片长按回调（对应原项目 ReadBookActivity.onImageLongPress）
+  void _onImageLongPress(double x, double y, String src) {
+    widget.callBack.onImageLongPress(x, y, src);
   }
 
   bool _hitTestStartHandle(double x, double y) {

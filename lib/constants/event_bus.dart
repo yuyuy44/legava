@@ -24,6 +24,9 @@ class EventBus {
   /// 书架回到顶部（对应原项目 BaseBookshelfFragment.gotoTop）
   static const String bookshelfGotoTop = 'bookshelfGotoTop';
 
+  /// 发现页折叠分组并滚动到顶部（对应原项目 ExploreFragment.compressExplore）
+  static const String exploreCompress = 'exploreCompress';
+
   /// 朗读状态
   static const String aloudState = 'aloud_state';
 

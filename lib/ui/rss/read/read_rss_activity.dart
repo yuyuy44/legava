@@ -23,6 +23,7 @@ import 'package:legado_flutter/ui/rss/read/visible_web_view.dart';
 import 'package:legado_flutter/ui/rss/read/read_rss_view_model.dart';
 import 'package:legado_flutter/ui/rss/favorites/rss_favorites_dialog.dart';
 import 'package:legado_flutter/ui/association/on_line_import_activity.dart';
+import 'package:legado_flutter/ui/login/source_login_activity.dart';
 
 /// RSS 阅读主页面
 class ReadRssActivity extends ConsumerStatefulWidget {
@@ -48,6 +49,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
 
   /// 页面标题（对应原项目 onPageFinished 中更新标题）
   String? _pageTitle;
+
+  /// 页面加载进度（对应原项目 progressBar，0-100，100时隐藏）
+  int _loadingProgress = 0;
 
   /// 获取 RSS 源（对应原项目 Line 95-97）
   RssSource? getSource() {
@@ -225,16 +229,18 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                     }
                     break;
                   case 'login':
-                    // 登录（对应原项目 Line 178-180）
-                    final loginUrl = getSource()?.loginUrl;
-                    if (loginUrl != null && loginUrl.isNotEmpty) {
-                      final uri = Uri.tryParse(loginUrl);
-                      if (uri != null) {
-                        await launchUrl(
-                          uri,
-                          mode: LaunchMode.externalApplication,
-                        );
-                      }
+                    // 登录（对应原项目 Line 177-179: startActivity<SourceLoginActivity>）
+                    final rssSource = getSource();
+                    if (rssSource != null && rssSource.sourceUrl.isNotEmpty) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => SourceLoginActivity(
+                            sourceType: 'rssSource',
+                            sourceKey: rssSource.sourceUrl,
+                          ),
+                        ),
+                      );
                     }
                     break;
                 }
@@ -266,6 +272,20 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             else
               // 加载中
               const Center(child: CircularProgressIndicator()),
+            // 页面加载进度条（对应原项目 progressBar，accentColor 着色，加载完成时隐藏）
+            if (_loadingProgress > 0 && _loadingProgress < 100)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: LinearProgressIndicator(
+                  value: _loadingProgress / 100.0,
+                  backgroundColor: Colors.transparent,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ),
           ],
         ),
         // 原项目无 FAB，全屏退出通过系统返回键处理
@@ -764,6 +784,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         useWideViewPort: false,
         // 修复5: 夜间模式暗化
         forceDark: isNightTheme ? ForceDark.ON : ForceDark.OFF,
+        // 下载监听（对应原项目 setDownloadListener Line 255-261）
+        useOnDownloadStart: true,
       ),
       onWebViewCreated: (controller) {
         _webViewController = controller;
@@ -795,6 +817,12 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           action: ServerTrustAuthResponseAction.PROCEED,
         );
       },
+      // 页面加载进度（对应原项目 CustomWebChromeClient.onProgressChanged Line 370-374）
+      onProgressChanged: (controller, progress) {
+        setState(() {
+          _loadingProgress = progress;
+        });
+      },
       onLoadStop: (controller, url) async {
         // 修复6: 页面标题同步（对应原项目 onPageFinished Line 449-462）
         await _updatePageTitle();
@@ -807,6 +835,29 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         if (injectJs != null && injectJs.isNotEmpty) {
           await controller.evaluateJavascript(source: injectJs);
         }
+      },
+      // 下载监听（对应原项目 setDownloadListener Line 255-261）
+      onDownloadStart: (controller, url) async {
+        final urlStr = url.toString();
+        // 对应原项目 URLUtil.guessFileName + URLDecoder.decode
+        var fileName = Uri.tryParse(urlStr)?.pathSegments.lastOrNull ?? urlStr;
+        try {
+          fileName = Uri.decodeComponent(fileName);
+        } catch (_) {
+          // 解码失败使用原始文件名
+        }
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(fileName),
+            action: SnackBarAction(
+              label: '下载',
+              onPressed: () {
+                // TODO: Download 模块需实现具体功能
+              },
+            ),
+          ),
+        );
       },
     );
   }

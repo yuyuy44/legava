@@ -30,6 +30,8 @@ class PageView extends ConsumerStatefulWidget {
   final VoidCallback? onSizeChanged;
   final void Function(double x, double y, double top)? onSelectedStartChanged;
   final void Function(double x, double y)? onSelectedEndChanged;
+  /// 图片长按回调（对应原项目 ReadBookActivity.onImageLongPress）
+  final void Function(double x, double y, String src)? onImageLongPress;
 
   const PageView({
     super.key,
@@ -38,6 +40,7 @@ class PageView extends ConsumerStatefulWidget {
     this.onSizeChanged,
     this.onSelectedStartChanged,
     this.onSelectedEndChanged,
+    this.onImageLongPress,
   });
 
   @override
@@ -647,6 +650,7 @@ class PageViewState extends ConsumerState<PageView> {
     final cb = _PageViewCallBack(this, pageFactory: pageFactory);
     cb.onSelectedStartChanged = widget.onSelectedStartChanged;
     cb.onSelectedEndChanged = widget.onSelectedEndChanged;
+    cb.onImageLongPressCallback = widget.onImageLongPress;
     return cb;
   }
 }
@@ -658,6 +662,7 @@ class _PageViewCallBack implements CallBack {
 
   void Function(double x, double y, double top)? onSelectedStartChanged;
   void Function(double x, double y)? onSelectedEndChanged;
+  void Function(double x, double y, String src)? onImageLongPressCallback;
 
   _PageViewCallBack(this.pageViewState, {required TextPageFactory pageFactory})
     : _pageFactory = pageFactory;
@@ -716,7 +721,9 @@ class _PageViewCallBack implements CallBack {
   }
 
   @override
-  void onImageLongPress(double x, double y, String src) {}
+  void onImageLongPress(double x, double y, String src) {
+    onImageLongPressCallback?.call(x, y, src);
+  }
 
   @override
   void onTextLongPress(TextPos textPos) {

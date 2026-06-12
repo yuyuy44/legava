@@ -591,6 +591,17 @@ class BookHelp {
     return File(imagePath);
   }
 
+  /// 删除图片缓存（对应原项目 ReadBookViewModel.refreshImage 中的 vFile.delete()）
+  ///
+  /// [book] 书籍对象
+  /// [src] 图片URL
+  static Future<void> deleteImageCache(Book book, String src) async {
+    final imageFile = await getImage(book, src);
+    if (await imageFile.exists()) {
+      await imageFile.delete();
+    }
+  }
+
   /// 写入图片文件（对应原项目 writeImage）
   ///
   /// [book] 书籍对象

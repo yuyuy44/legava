@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -47,7 +50,10 @@ import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dar
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
 import 'package:legado_flutter/ui/dict/dict_dialog.dart';
 import 'package:legado_flutter/ui/replace/replace_rule_activity.dart';
+import 'package:legado_flutter/ui/replace/edit/replace_edit_activity.dart';
 import 'package:legado_flutter/utils/debounce.dart';
+import 'package:legado_flutter/helpers/storage/backup.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../toc/toc_activity.dart';
 import '../toc/toc_activity_result.dart';
@@ -70,6 +76,7 @@ class ReadBookActivity extends BaseReadBookActivity {
 }
 
 class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
+    with WidgetsBindingObserver
     implements ReadViewCallBack {
   bool _showMenu = false;
   bool _initStarted = false;
@@ -127,6 +134,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _readNotifier = ref.read(readBookProvider.notifier);
     _nextPageDebounce = LeadingTrailingDebounce(
       wait: 300,
@@ -275,6 +283,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     _nextPageDebounce.dispose();
     _prevPageDebounce.dispose();
@@ -290,7 +299,22 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _simulatedReadingTimer?.cancel();
     autoPageStop();
     _readNotifier.saveProgress();
+    // 对应原项目 onDestroy Line 1625-1627: Backup.autoBack(this)
+    Backup.autoBackup();
     super.dispose();
+  }
+
+  /// 监听 App 生命周期变化（对应原项目 onPause/onResume）
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.paused) {
+      // 对应原项目 onPause Line 362-381
+      autoPageStop();
+      _readNotifier.saveProgress();
+      // 对应原项目 onPause Line 377-379: if (!BuildConfig.DEBUG) { Backup.autoBack(this) }
+      Backup.autoBackup();
+    }
   }
 
   @override
@@ -1063,7 +1087,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         }
         break;
       case TextAction.replace:
-        _showEffectiveReplacesDialog();
+        _openReplaceEditWithSelectedText();
         break;
       case TextAction.bookmark:
         addBookmark();
@@ -1100,6 +1124,41 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     showDialog(
       context: context,
       builder: (_) => const EffectiveReplacesDialog(),
+    );
+  }
+
+  /// 打开替换规则编辑页面并预填选中文字（对应原项目 ReadBookActivity Line 866-883 menu_replace）
+  ///
+  /// 原项目逻辑：
+  /// 1. 构建 scopes 列表（书名 + 书源URL）
+  /// 2. 将选中文字按行 trim 后拼接为 pattern
+  /// 3. 启动 ReplaceEditActivity 并传入 pattern 和 scope
+  void _openReplaceEditWithSelectedText() {
+    final selectedText = _readViewSelectedText();
+    if (selectedText.isEmpty) return;
+
+    // 对应原项目：val text = selectedText.lineSequence().map { it.trim() }.joinToString("\n")
+    final text = selectedText.split('\n').map((line) => line.trim()).join('\n');
+
+    // 对应原项目：构建 scopes 列表
+    final scopes = <String>[];
+    final bookName = _readState.book?.name;
+    if (bookName != null) {
+      scopes.add(bookName);
+    }
+    final sourceUrl = _readState.bookSource?.bookSourceUrl;
+    if (sourceUrl != null) {
+      scopes.add(sourceUrl);
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ReplaceEditActivity(
+          pattern: text,
+          scope: scopes.join(';'),
+        ),
+      ),
     );
   }
 
@@ -1344,6 +1403,131 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   @override
   void Function()? get showContentEditDialog => _showContentEditDialog;
+
+  /// 图片长按弹出操作菜单（对应原项目 ReadBookActivity.onImageLongPress Line 1386-1424）
+  ///
+  /// 原项目使用 PopupAction 显示菜单项：查看、刷新、保存、菜单、选择文件夹
+  @override
+  void onImageLongPress(double x, double y, String src) {
+    // 对应原项目 PopupAction.setItems
+    final items = <_ImageActionItem>[
+      _ImageActionItem('查看', 'show'),
+      _ImageActionItem('刷新', 'refresh'),
+      _ImageActionItem('保存', 'save'),
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: items.map((item) {
+            return ListTile(
+              title: Text(item.label),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _handleImageAction(item.action, src);
+              },
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  /// 处理图片操作（对应原项目 popupAction.onActionClick）
+  void _handleImageAction(String action, String src) {
+    switch (action) {
+      case 'show':
+        // 对应原项目: showDialogFragment(PhotoDialog(src))
+        _showPhotoDialog(src);
+        break;
+      case 'refresh':
+        // 对应原项目: viewModel.refreshImage(src)
+        _readNotifier.refreshImage(src);
+        break;
+      case 'save':
+        // 对应原项目: viewModel.saveImage(src, uri)
+        _saveImage(src);
+        break;
+    }
+  }
+
+  /// 显示图片查看对话框（对应原项目 PhotoDialog）
+  void _showPhotoDialog(String src) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 图片显示
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(ctx).size.height * 0.7,
+              ),
+              child: src.startsWith('http')
+                  ? Image.network(src, fit: BoxFit.contain)
+                  : src.startsWith('data:')
+                      ? Image.memory(
+                          _decodeBase64Image(src),
+                          fit: BoxFit.contain,
+                        )
+                      : Image.file(File(src), fit: BoxFit.contain),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('关闭'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 解码 Base64 图片数据
+  Uint8List _decodeBase64Image(String dataUrl) {
+    try {
+      final base64Data = dataUrl.split(',').last;
+      return base64Decode(base64Data);
+    } catch (e) {
+      return Uint8List(0);
+    }
+  }
+
+  /// 保存图片（对应原项目 viewModel.saveImage）
+  Future<void> _saveImage(String src) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final directory = await getDownloadsDirectory();
+      if (directory == null) {
+        if (!mounted) return;
+        messenger.showSnackBar(const SnackBar(content: Text('无法获取下载目录')));
+        return;
+      }
+
+      final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final filePath = '${directory.path}${Platform.pathSeparator}$fileName';
+
+      if (src.startsWith('http')) {
+        await Dio().download(src, filePath);
+      } else if (src.startsWith('data:')) {
+        final bytes = _decodeBase64Image(src);
+        final file = File(filePath);
+        await file.writeAsBytes(bytes);
+      } else {
+        if (!mounted) return;
+        messenger.showSnackBar(const SnackBar(content: Text('不支持的图片格式')));
+        return;
+      }
+
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text('保存成功: $fileName')));
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text('保存图片失败: $e')));
+    }
+  }
 
   // ========== 按键/鼠标滚轮/音量键翻页（对应原项目 ReadBookActivity.onKeyDown/onKeyUp/onGenericMotionEvent） ==========
 
@@ -2017,4 +2201,12 @@ class _TextActionMenuCallback implements TextActionMenuCallback {
 
   @override
   void onMenuActionFinally() {}
+}
+
+/// 图片操作菜单项（对应原项目 PopupAction SelectItem）
+class _ImageActionItem {
+  final String label;
+  final String action;
+
+  const _ImageActionItem(this.label, this.action);
 }

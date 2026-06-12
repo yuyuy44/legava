@@ -2007,6 +2007,26 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     );
   }
 
+  /// 刷新图片（对应原项目 ReadBookViewModel.refreshImage Line 499-509）
+  ///
+  /// 删除图片缓存后重新加载内容
+  Future<void> refreshImage(String src) async {
+    final book = state.book;
+    if (book == null) return;
+    try {
+      // 对应原项目: BookHelp.getImage(book, src) -> 删除缓存文件
+      await BookHelp.deleteImageCache(book, src);
+    } catch (e) {
+      // 删除缓存失败，继续重新加载
+    }
+    // 对应原项目: ReadBook.loadContent(false)
+    await loadContentAwait(
+      state.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+
   /// 移除重复标题（对应原项目 ReadBookViewModel.reverseRemoveSameTitle）
   Future<void> reverseRemoveSameTitle() async {
     final textChapter = state.curTextChapter;

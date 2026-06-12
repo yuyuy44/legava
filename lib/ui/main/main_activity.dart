@@ -22,7 +22,6 @@ import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'main_view_model.dart';
 import 'bookshelf/base_bookshelf_fragment.dart';
 import 'explore/explore_page.dart';
-import 'explore/explore_view_model.dart';
 import 'rss/rss_page.dart';
 import 'my/my_page.dart';
 
@@ -619,8 +618,8 @@ class _MainActivityState extends ConsumerState<MainActivity>
             now.difference(_exploreReselected!) > _reselectInterval) {
           _exploreReselected = now;
         } else {
-          // 双击：折叠分组
-          ref.read(exploreViewModelProvider.notifier).compressExplore();
+          // 双击：折叠分组并滚动到顶部（通过 EventBus 通知发现页面）
+          postEvent(EventBus.exploreCompress, null);
         }
       default:
         break;

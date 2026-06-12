@@ -14,6 +14,7 @@ import 'package:legado_flutter/ui/rss/article/rss_articles_adapter2.dart';
 import 'package:legado_flutter/ui/rss/article/rss_articles_view_model.dart';
 import 'package:legado_flutter/ui/rss/article/rss_sort_view_model.dart';
 import 'package:legado_flutter/ui/rss/read/read_rss_activity.dart';
+import 'package:legado_flutter/ui/widget/recycler/load_more_view.dart';
 
 /// RSS 文章列表页面
 class RssArticlesScreen extends ConsumerStatefulWidget {
@@ -40,6 +41,10 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
   List<RssArticle> _articles = [];
   StreamSubscription<List<RssArticle>>? _articlesSubscription;
 
+  /// LoadMoreView 状态（对应原项目 loadMoreView）
+  LoadMoreState _loadMoreState = LoadMoreState.loading;
+  String? _loadMoreErrorMsg;
+
   @override
   void initState() {
     super.initState();
@@ -51,7 +56,7 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
       _loadArticles();
     });
 
-    // 监听滚动
+    // 监听滚动（对应原项目 recyclerView.addOnScrollListener）
     _scrollController.addListener(_onScroll);
   }
 
@@ -79,11 +84,11 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
     });
   }
 
-  /// 监听滚动，实现加载更多
+  /// 监听滚动，实现加载更多（对应原项目 onScrolled 判断 canScrollVertically(1)）
   void _onScroll() {
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 200) {
-      _loadMore();
+      _scrollToBottom();
     }
   }
 
@@ -100,19 +105,47 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
         .loadArticles(rssSource);
   }
 
-  /// 加载更多
+  /// 滚动到底部加载更多（对应原项目 scrollToBottom）
+  void _scrollToBottom({bool forceLoad = false}) {
+    final state = ref.read(rssArticlesViewModelProvider);
+    if (state.isLoading) return;
+
+    if ((_loadMoreState == LoadMoreState.loading && _articles.isNotEmpty) ||
+        forceLoad) {
+      // hasMore() 状态：显示加载中并加载更多
+      setState(() {
+        _loadMoreState = LoadMoreState.loading;
+        _loadMoreErrorMsg = null;
+      });
+      final rssSource = widget.rssSource;
+      if (rssSource != null) {
+        ref.read(rssArticlesViewModelProvider.notifier).loadMore(rssSource);
+      }
+    }
+  }
+
+  /// 加载更多（点击 LoadMoreView 重试时调用，对应原项目 loadMoreView.setOnClickListener）
   Future<void> _loadMore() async {
     final state = ref.read(rssArticlesViewModelProvider);
-    if (state.isLoading || !state.hasMore) return;
+    if (state.isLoading) return;
 
     final rssSource = widget.rssSource;
     if (rssSource == null) return;
+
+    setState(() {
+      _loadMoreState = LoadMoreState.loading;
+      _loadMoreErrorMsg = null;
+    });
 
     await ref.read(rssArticlesViewModelProvider.notifier).loadMore(rssSource);
   }
 
   /// 下拉刷新
   Future<void> _onRefresh() async {
+    setState(() {
+      _loadMoreState = LoadMoreState.loading;
+      _loadMoreErrorMsg = null;
+    });
     await _loadArticles();
   }
 
@@ -122,18 +155,76 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
 
     switch (articleStyle) {
       case 1:
-        return RssArticlesAdapter1(articles: _articles, callback: this);
+        return RssArticlesAdapter1(
+          articles: _articles,
+          callback: this,
+          scrollController: _scrollController,
+          loadMoreState: _loadMoreState,
+          loadMoreErrorMsg: _loadMoreErrorMsg,
+          onLoadMoreTap: _loadMore,
+        );
       case 2:
-        return RssArticlesAdapter2(articles: _articles, callback: this);
+        return RssArticlesAdapter2(
+          articles: _articles,
+          callback: this,
+          scrollController: _scrollController,
+          loadMoreState: _loadMoreState,
+          loadMoreErrorMsg: _loadMoreErrorMsg,
+          onLoadMoreTap: _loadMore,
+        );
       case 0:
       default:
-        return RssArticlesAdapter(articles: _articles, callback: this);
+        return RssArticlesAdapter(
+          articles: _articles,
+          callback: this,
+          scrollController: _scrollController,
+          loadMoreState: _loadMoreState,
+          loadMoreErrorMsg: _loadMoreErrorMsg,
+          onLoadMoreTap: _loadMore,
+        );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(rssArticlesViewModelProvider);
+
+    // 监听 ViewModel 状态变化，更新 LoadMoreView 状态
+    // 对应原项目 observeLiveBus 中 loadErrorLiveData 和 loadFinallyLiveData
+    if (state.error != null && _loadMoreState != LoadMoreState.error) {
+      // 加载失败（对应原项目 loadMoreView.error(it)）
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() {
+            _loadMoreState = LoadMoreState.error;
+            _loadMoreErrorMsg = state.error;
+          });
+        }
+      });
+    } else if (!state.isLoading &&
+        !state.hasMore &&
+        _loadMoreState != LoadMoreState.noMore &&
+        _loadMoreState != LoadMoreState.error) {
+      // 没有更多（对应原项目 loadMoreView.noMore()）
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() {
+            _loadMoreState = LoadMoreState.noMore;
+          });
+        }
+      });
+    } else if (state.hasMore &&
+        !state.isLoading &&
+        _loadMoreState == LoadMoreState.noMore) {
+      // 有更多数据但状态还是 noMore，重置为 loading（对应原项目 loadMoreView.hasMore()）
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() {
+            _loadMoreState = LoadMoreState.loading;
+          });
+        }
+      });
+    }
 
     return RefreshIndicator(
       onRefresh: _onRefresh,
