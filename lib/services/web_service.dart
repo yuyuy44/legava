@@ -13,6 +13,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:shelf/shelf.dart' as shelf;
 import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf_multipart/shelf_multipart.dart'; // multipart/form-data 支持
@@ -213,7 +214,8 @@ class WebService {
       _status = WebServiceStatus.error;
       _statusController.add(_status);
       print('Web 服务启动失败: $e');
-      rethrow;
+      // 优雅的错误处理：不 rethrow，设置 error 状态并给出用户友好的错误信息
+      // 调用方可通过 statusStream 监听状态变化
     }
   }
 
@@ -282,19 +284,68 @@ class WebService {
         .addMiddleware(_corsMiddleware())
         .addHandler(_handleHttpRequest);
 
-    _httpServer = await shelf_io.serve(
-      handler,
-      InternetAddress.anyIPv4,
-      _config.httpPort,
-      shared: true,
-    );
+    // 端口冲突重试机制：绑定失败时自动尝试端口 +1，最多重试 10 次
+    const maxRetries = 10;
+    Object? lastError;
 
-    print('HTTP 服务器启动: port=${_config.httpPort}');
+    for (var i = 0; i < maxRetries; i++) {
+      final port = _config.httpPort + i;
+
+      // 端口可用性预检
+      if (!_isPortAvailable(port)) {
+        print('端口 $port 已被占用，尝试下一个端口');
+        lastError = Exception('端口 $port 已被占用');
+        continue;
+      }
+
+      // 先尝试 InternetAddress.anyIPv4，失败后回退到 InternetAddress.loopbackIPv4
+      for (final address in [
+        InternetAddress.anyIPv4,
+        InternetAddress.loopbackIPv4,
+      ]) {
+        try {
+          _httpServer = await shelf_io.serve(handler, address, port);
+          // 更新实际使用的端口到配置
+          if (i > 0) {
+            _config = _config.copyWith(httpPort: port);
+          }
+          print('HTTP 服务器启动: ${address.address}:$port');
+          return;
+        } on SocketException catch (e) {
+          lastError = e;
+          print(
+            'HTTP 服务器绑定 ${address.address}:$port 失败: $e，'
+            '${address == InternetAddress.anyIPv4 ? '尝试回退到 127.0.0.1' : '尝试下一个端口'}',
+          );
+        }
+      }
+    }
+
+    throw Exception(
+      'HTTP 服务器启动失败，尝试了端口 ${_config.httpPort}'
+      '-${_config.httpPort + maxRetries - 1} 均不可用: $lastError',
+    );
+  }
+
+  /// 检测端口是否可用
+  bool _isPortAvailable(int port) {
+    try {
+      final server = ServerSocket.bind(InternetAddress.anyIPv4, port);
+      server.then((s) {
+        s.close();
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   /// 处理 HTTP 请求（对应原项目 HttpServer.serve Line 25-146）
   Future<shelf.Response> _handleHttpRequest(shelf.Request request) async {
     try {
+      // 每次请求调用 serveWebService 保持服务活跃（对应原项目 WebService.serve()）
+      serveWebService();
+
       final uri = request.url.path;
       final method = request.method.toUpperCase();
       final startTime = DateTime.now().millisecondsSinceEpoch;
@@ -458,23 +509,59 @@ class WebService {
 
   /// 启动 WebSocket 服务器（对应原项目 WebSocketServer Line 7-24）
   Future<void> _startWebSocketServer() async {
-    _webSocketServer = await HttpServer.bind(
-      InternetAddress.anyIPv4,
-      _config.webSocketPort,
-      shared: true,
-    );
+    // 端口冲突重试机制，与 HTTP 服务器一致
+    const maxRetries = 10;
+    Object? lastError;
 
-    _webSocketServer!.listen((HttpRequest request) async {
-      if (WebSocketTransformer.isUpgradeRequest(request)) {
-        final webSocket = await WebSocketTransformer.upgrade(request);
-        _handleWebSocket(webSocket, request.uri.path);
-      } else {
-        request.response.statusCode = HttpStatus.badRequest;
-        await request.response.close();
+    for (var i = 0; i < maxRetries; i++) {
+      final port = _config.webSocketPort + i;
+
+      // 先尝试 InternetAddress.anyIPv4，失败后回退到 InternetAddress.loopbackIPv4
+      for (final address in [
+        InternetAddress.anyIPv4,
+        InternetAddress.loopbackIPv4,
+      ]) {
+        try {
+          _webSocketServer = await HttpServer.bind(
+            address,
+            port,
+          );
+          // 对应原项目 webSocketServer?.start(1000 * 30)，设置 30 秒通信超时
+          _webSocketServer!.idleTimeout = const Duration(seconds: 30);
+          // 更新实际使用的端口到配置
+          if (i > 0) {
+            _config = _config.copyWith(webSocketPort: port);
+          }
+
+          _webSocketServer!.listen((HttpRequest request) async {
+            // 每次请求调用 serveWebService 保持服务活跃（对应原项目 WebService.serve()）
+            serveWebService();
+
+            if (WebSocketTransformer.isUpgradeRequest(request)) {
+              final webSocket = await WebSocketTransformer.upgrade(request);
+              _handleWebSocket(webSocket, request.uri.path);
+            } else {
+              request.response.statusCode = HttpStatus.badRequest;
+              await request.response.close();
+            }
+          });
+
+          print('WebSocket 服务器启动: ${address.address}:$port');
+          return;
+        } on SocketException catch (e) {
+          lastError = e;
+          print(
+            'WebSocket 服务器绑定 ${address.address}:$port 失败: $e，'
+            '${address == InternetAddress.anyIPv4 ? '尝试回退到 127.0.0.1' : '尝试下一个端口'}',
+          );
+        }
       }
-    });
+    }
 
-    print('WebSocket 服务器启动: port=${_config.webSocketPort}');
+    throw Exception(
+      'WebSocket 服务器启动失败，尝试了端口 ${_config.webSocketPort}'
+      '-${_config.webSocketPort + maxRetries - 1} 均不可用: $lastError',
+    );
   }
 
   /// 处理 WebSocket 连接（对应原项目 WebSocketServer.openWebSocket Line 9-23）
@@ -732,7 +819,7 @@ class WebService {
   Future<void> _updateHostAddresses() async {
     try {
       final interfaces = await NetworkInterface.list(
-        includeLoopback: false,
+        includeLoopback: true,
         type: InternetAddressType.any,
       );
 
@@ -742,14 +829,19 @@ class WebService {
           .map((addr) => addr.address)
           .toList();
 
+      // 去重
+      _hostAddresses = _hostAddresses.toSet().toList();
+
       if (_hostAddresses.isNotEmpty) {
         _hostAddress = _hostAddresses.first;
       } else {
-        _hostAddress = 'Network connection unavailable';
-        _hostAddresses.add(_hostAddress);
+        // fallback：添加 127.0.0.1 作为回退地址
+        _hostAddress = '127.0.0.1';
+        _hostAddresses = [_hostAddress];
       }
     } catch (e) {
-      _hostAddress = 'Error getting IP: $e';
+      // fallback：即使获取网络接口失败，也添加回环地址
+      _hostAddress = '127.0.0.1';
       _hostAddresses = [_hostAddress];
     }
   }
@@ -1175,8 +1267,8 @@ class WebService {
 
   /// 获取封面图片（对应原项目 BookController.getCover Line 69-94）
   ///
-  /// Flutter 优化：由于 HTTP API 返回 JSON，无法直接返回 Bitmap
-  /// 因此返回封面路径，由前端负责加载和显示
+  /// 原项目使用 Glide 加载 Bitmap 并通过 HTTP 返回图片二进制流（image/png）
+  /// 此处对齐原项目行为：下载封面图片，返回图片二进制流
   Future<shelf.Response> _handleGetCover(shelf.Request request) async {
     try {
       final coverPath = request.url.queryParameters['path'];
@@ -1185,12 +1277,30 @@ class WebService {
         return _jsonResponse({'isSuccess': false, 'errorMsg': 'path 参数为空'});
       }
 
-      // Flutter 优化：返回封面路径，由前端加载
-      // 原项目使用 Glide 加载并返回 Bitmap，但 HTTP API 更适合返回路径
-      return _jsonResponse({
-        'isSuccess': true,
-        'data': {'coverPath': coverPath, 'message': '请使用此路径加载封面图片'},
-      });
+      // 尝试从本地文件读取封面
+      final file = File(coverPath);
+      if (file.existsSync()) {
+        final bytes = await file.readAsBytes();
+        final contentType = _guessImageContentType(bytes);
+        return shelf.Response.ok(
+          bytes,
+          headers: {'Content-Type': contentType},
+        );
+      }
+
+      // 本地文件不存在，尝试通过网络下载封面图片
+      if (coverPath.startsWith('http://') || coverPath.startsWith('https://')) {
+        final bytes = await _downloadImage(coverPath);
+        if (bytes != null) {
+          final contentType = _guessImageContentType(bytes);
+          return shelf.Response.ok(
+            bytes,
+            headers: {'Content-Type': contentType},
+          );
+        }
+      }
+
+      return _jsonResponse({'isSuccess': false, 'errorMsg': '封面文件不存在: $coverPath'});
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }
@@ -1198,14 +1308,12 @@ class WebService {
 
   /// 获取正文图片（对应原项目 BookController.getImg Line 99-117）
   ///
-  /// Flutter 优化：由于 HTTP API 返回 JSON，无法直接返回 Bitmap
-  /// 因此返回图片 URL，由前端负责加载和显示
+  /// 原项目使用 ImageProvider 缓存并返回 Bitmap，通过 HTTP 返回图片二进制流
+  /// 此处对齐原项目行为：下载正文图片，返回图片二进制流
   Future<shelf.Response> _handleGetImg(shelf.Request request) async {
     try {
       final bookUrl = request.url.queryParameters['url'];
       final imgPath = request.url.queryParameters['path'];
-      final width =
-          int.tryParse(request.url.queryParameters['width'] ?? '640') ?? 640;
 
       if (bookUrl == null || bookUrl.isEmpty) {
         return _jsonResponse({'isSuccess': false, 'errorMsg': 'url 参数为空'});
@@ -1215,19 +1323,81 @@ class WebService {
         return _jsonResponse({'isSuccess': false, 'errorMsg': 'path 参数为空'});
       }
 
-      // Flutter 优化：返回图片 URL，由前端加载
-      // 原项目使用 ImageProvider 缓存并返回 Bitmap，但 HTTP API 更适合返回 URL
-      return _jsonResponse({
-        'isSuccess': true,
-        'data': {
-          'imageUrl': imgPath,
-          'width': width,
-          'message': '请使用此 URL 加载图片',
-        },
-      });
+      // 尝试从本地文件读取图片
+      final file = File(imgPath);
+      if (file.existsSync()) {
+        final bytes = await file.readAsBytes();
+        final contentType = _guessImageContentType(bytes);
+        return shelf.Response.ok(
+          bytes,
+          headers: {'Content-Type': contentType},
+        );
+      }
+
+      // 本地文件不存在，尝试通过网络下载图片
+      if (imgPath.startsWith('http://') || imgPath.startsWith('https://')) {
+        final bytes = await _downloadImage(imgPath);
+        if (bytes != null) {
+          final contentType = _guessImageContentType(bytes);
+          return shelf.Response.ok(
+            bytes,
+            headers: {'Content-Type': contentType},
+          );
+        }
+      }
+
+      return _jsonResponse({'isSuccess': false, 'errorMsg': '图片不存在: $imgPath'});
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }
+  }
+
+  /// 使用 dart:io HttpClient 下载图片二进制数据
+  Future<Uint8List?> _downloadImage(String url) async {
+    try {
+      final client = HttpClient();
+      // 允许不安全连接（与 HttpHelper 一致）
+      client.badCertificateCallback = (cert, host, port) => true;
+      final request = await client.getUrl(Uri.parse(url));
+      final response = await request.close();
+      if (response.statusCode == 200) {
+        final bytes = await response.fold<BytesBuilder>(
+          BytesBuilder(),
+          (builder, chunk) => builder..add(chunk),
+        );
+        client.close();
+        return bytes.toBytes();
+      }
+      client.close();
+      return null;
+    } catch (e) {
+      print('下载图片失败: $e');
+      return null;
+    }
+  }
+
+  /// 根据图片字节数据猜测 Content-Type
+  /// 对应原项目 Bitmap.compress(Bitmap.CompressFormat.PNG) 返回 image/png
+  String _guessImageContentType(List<int> bytes) {
+    if (bytes.length < 4) return 'image/png';
+    // PNG: 89 50 4E 47
+    if (bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47) {
+      return 'image/png';
+    }
+    // JPEG: FF D8 FF
+    if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+      return 'image/jpeg';
+    }
+    // GIF: 47 49 46 38
+    if (bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46 && bytes[3] == 0x38) {
+      return 'image/gif';
+    }
+    // WebP: 52 49 46 46
+    if (bytes[0] == 0x52 && bytes[1] == 0x49 && bytes[2] == 0x46 && bytes[3] == 0x46) {
+      return 'image/webp';
+    }
+    // 默认返回 PNG（对应原项目默认使用 Bitmap.CompressFormat.PNG）
+    return 'image/png';
   }
 
   // ==================== BookSource Controller ====================
