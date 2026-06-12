@@ -215,6 +215,21 @@ flutter:
     # 更新日志
     - assets/updateLog.md
     # Web UI 静态资源（AssetsWeb 服务）
+    # Flutter 目录声明只包含直接子文件，需显式声明每个子目录
     - assets/web/
+    - assets/web/assets/
+    - assets/web/assets/css/
+    - assets/web/assets/js/
+    - assets/web/vue/
+    - assets/web/vue/assets/
+    - assets/web/uploadBook/
+    - assets/web/uploadBook/js/
+    - assets/web/uploadBook/img/
+    - assets/web/uploadBook/css/
+    - assets/web/help/
+    - assets/web/help/js/
+    - assets/web/help/css/
+    - assets/web/help/md/
+    - assets/web/images/
     # 国际化多语言文件（flutter_localization JSON Asset）
     - assets/i18n/

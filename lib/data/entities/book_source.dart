@@ -187,7 +187,16 @@ class BookSource with JsExtensions, BaseSource {
   /// 从 JSON 反序列化，兼容 camelCase（原项目格式）和 snake_case（数据库格式）
   factory BookSource.fromJson(Map<String, dynamic> json) =>
       _$BookSourceFromJson(JsonUtils.camelToSnakeKeys(json));
-  Map<String, dynamic> toJson() => _$BookSourceToJson(this);
+
+  /// 序列化为 JSON，排除 JsExtensions.source 字段
+  ///
+  /// source 字段来自 JsExtensions mixin，是运行时 JS 执行上下文属性，
+  /// 不是数据字段，原项目 GSON 不会序列化它。
+  Map<String, dynamic> toJson() {
+    final json = _$BookSourceToJson(this);
+    json.remove('source'); // 排除 JsExtensions.source 字段
+    return json;
+  }
 
   /// 获取搜索规则
   SearchRule getSearchRule() {

@@ -334,113 +334,114 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
             },
             itemBuilder: (context) => [
               // 对应原项目 main_bookshelf.xml 菜单顺序
-              const PopupMenuItem(
+              // 原项目图标颜色统一为 #595757 灰色
+              PopupMenuItem(
                 value: 'update_toc',
                 child: Row(
                   children: [
-                    Icon(Icons.refresh),
-                    SizedBox(width: 8),
-                    Text('更新目录'),
+                    Icon(Icons.refresh, color: const Color(0xFF595757)),
+                    const SizedBox(width: 8),
+                    const Text('更新目录'),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'add_local',
                 child: Row(
                   children: [
-                    Icon(Icons.add),
-                    SizedBox(width: 8),
-                    Text('本地导入'),
+                    Icon(Icons.add, color: const Color(0xFF595757)),
+                    const SizedBox(width: 8),
+                    const Text('本地导入'),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'remote',
                 child: Row(
                   children: [
-                    Icon(Icons.cloud_download),
-                    SizedBox(width: 8),
-                    Text('远程书籍'),
+                    Icon(Icons.cloud_download, color: const Color(0xFF595757)),
+                    const SizedBox(width: 8),
+                    const Text('远程书籍'),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'add_url',
                 child: Row(
                   children: [
-                    Icon(Icons.link),
-                    SizedBox(width: 8),
-                    Text('网址导入'),
+                    Icon(Icons.link, color: const Color(0xFF595757)),
+                    const SizedBox(width: 8),
+                    const Text('网址导入'),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'manage',
                 child: Row(
                   children: [
-                    Icon(Icons.manage_search),
-                    SizedBox(width: 8),
-                    Text('书架管理'),
+                    Icon(Icons.manage_search, color: const Color(0xFF595757)),
+                    const SizedBox(width: 8),
+                    const Text('书架管理'),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'download',
                 child: Row(
                   children: [
-                    Icon(Icons.download),
-                    SizedBox(width: 8),
-                    Text('缓存导出'),
+                    Icon(Icons.download, color: const Color(0xFF595757)),
+                    const SizedBox(width: 8),
+                    const Text('缓存导出'),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'group_manage',
                 child: Row(
                   children: [
-                    Icon(Icons.groups),
-                    SizedBox(width: 8),
-                    Text('分组管理'),
+                    Icon(Icons.groups, color: const Color(0xFF595757)),
+                    const SizedBox(width: 8),
+                    const Text('分组管理'),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'layout',
                 child: Row(
                   children: [
-                    Icon(Icons.view_quilt),
-                    SizedBox(width: 8),
-                    Text('书架布局'),
+                    Icon(Icons.view_quilt, color: const Color(0xFF595757)),
+                    const SizedBox(width: 8),
+                    const Text('书架布局'),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'export',
                 child: Row(
                   children: [
-                    Icon(Icons.upload),
-                    SizedBox(width: 8),
-                    Text('导出书架'),
+                    Icon(Icons.upload, color: const Color(0xFF595757)),
+                    const SizedBox(width: 8),
+                    const Text('导出书架'),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'import',
                 child: Row(
                   children: [
-                    Icon(Icons.download_for_offline),
-                    SizedBox(width: 8),
-                    Text('导入书架'),
+                    Icon(Icons.download_for_offline, color: const Color(0xFF595757)),
+                    const SizedBox(width: 8),
+                    const Text('导入书架'),
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'log',
                 child: Row(
                   children: [
-                    Icon(Icons.info),
-                    SizedBox(width: 8),
-                    Text('日志查看'),
+                    Icon(Icons.info, color: const Color(0xFF595757)),
+                    const SizedBox(width: 8),
+                    const Text('日志查看'),
                   ],
                 ),
               ),

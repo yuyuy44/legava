@@ -44,6 +44,10 @@ class _MyPageState extends ConsumerState<MyPage> {
   @override
   void initState() {
     super.initState();
+    // 对应原项目 MyFragment.kt Line 81: putPrefBoolean(PreferKey.webService, WebService.isRun)
+    // 每次页面创建时，将持久化值同步为服务的实际运行状态
+    AppConfig.instance.webServiceEnable = webService.isRunning;
+
     // 监听 Web 服务状态事件（对应原项目 observeEventSticky(EventBus.WEB_SERVICE)）
     _cancelWebServiceListener = observeEvent(EventBus.webService, (_) {
       if (mounted) {

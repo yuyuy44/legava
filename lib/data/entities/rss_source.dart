@@ -205,7 +205,16 @@ class RssSource with JsExtensions, BaseSource {
   factory RssSource.fromJson(Map<String, dynamic> json) =>
       _$RssSourceFromJson(JsonUtils.camelToSnakeKeys(json));
 
-  Map<String, dynamic> toJson() => _$RssSourceToJson(this);
+  /// 序列化为 JSON，排除 JsExtensions.source 字段
+  ///
+  /// source 字段来自 JsExtensions mixin，是运行时 JS 执行上下文属性，
+  /// 不是数据字段，原项目 GSON 不会序列化它。
+  /// 如果 source 被设置为非序列化对象，jsonEncode 会因循环引用而崩溃。
+  Map<String, dynamic> toJson() {
+    final json = _$RssSourceToJson(this);
+    json.remove('source'); // 排除 JsExtensions.source 字段
+    return json;
+  }
 
   /// 获取标签（名称）
   @override

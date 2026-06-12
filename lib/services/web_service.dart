@@ -35,6 +35,7 @@ import '../models/web_book/search_model.dart'; // SearchModel
 import '../constants/book_type.dart'; // BookType
 import '../web/utils/assets_web.dart'; // AssetsWeb
 import '../api/controller/book_controller.dart'; // BookController
+import '../utils/json_utils.dart'; // JsonUtils
 
 /// Web服务状态
 enum WebServiceStatus {
@@ -873,9 +874,30 @@ class WebService {
   }
 
   /// JSON 响应
+  ///
+  /// 对应原项目 ReturnData 类：
+  /// - isSuccess: Boolean = false
+  /// - errorMsg: String = "未知错误,请联系开发者!"
+  /// - data: Any? = null
+  ///
+  /// Vue 前端拦截器要求响应中必须包含 isSuccess、errorMsg、data 三个字段
+  /// 将 snake_case 键名转换为 camelCase 后返回（与原项目 GSON 默认输出一致）
   shelf.Response _jsonResponse(Map<String, dynamic> data) {
+    // 确保返回数据始终包含 isSuccess、errorMsg、data 三个字段
+    // 对应原项目 ReturnData 的默认值
+    final normalizedData = <String, dynamic>{
+      'isSuccess': data['isSuccess'] ?? false,
+      'errorMsg': data['errorMsg'] ?? '',
+      'data': data['data'],
+    };
+    // 合并其他字段（如果有）
+    for (final entry in data.entries) {
+      if (!normalizedData.containsKey(entry.key)) {
+        normalizedData[entry.key] = entry.value;
+      }
+    }
     return shelf.Response.ok(
-      jsonEncode(data),
+      jsonEncode(JsonUtils.snakeToCamelKeys(normalizedData)),
       headers: {'Content-Type': 'application/json'},
     );
   }
@@ -1421,28 +1443,34 @@ class WebService {
 
       await appDb.bookSourceDao.insertBookSource(bookSource: bookSource);
 
-      return _jsonResponse({'isSuccess': true, 'data': bookSource.toJson()});
+      // 对应原项目 returnData.setData("")
+      return _jsonResponse({'isSuccess': true, 'data': ''});
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }
   }
 
   /// 批量保存书源（对应原项目 BookSourceController.saveSources）
+  /// 原项目返回成功保存的源对象数组
   Future<shelf.Response> _handleSaveBookSources(shelf.Request request) async {
     try {
       final body = await request.readAsString();
       final dataList = jsonDecode(body) as List;
-      final bookSources = dataList
-          .map((data) => BookSource.fromJson(data))
-          .toList();
+      final okSources = <BookSource>[];
 
-      for (final bookSource in bookSources) {
-        await appDb.bookSourceDao.insertBookSource(bookSource: bookSource);
+      for (final data in dataList) {
+        final bookSource = BookSource.fromJson(data as Map<String, dynamic>);
+        if (bookSource.bookSourceName.isNotEmpty &&
+            bookSource.bookSourceUrl.isNotEmpty) {
+          await appDb.bookSourceDao.insertBookSource(bookSource: bookSource);
+          okSources.add(bookSource);
+        }
       }
 
+      // 对应原项目 returnData.setData(okSources)
       return _jsonResponse({
         'isSuccess': true,
-        'data': {'count': bookSources.length},
+        'data': okSources.map((s) => s.toJson()).toList(),
       });
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
@@ -1450,20 +1478,16 @@ class WebService {
   }
 
   /// 批量删除书源（对应原项目 BookSourceController.deleteSources）
+  /// 原项目接收 BookSource 对象的 JSON 数组，从中提取进行删除
   Future<shelf.Response> _handleDeleteBookSources(shelf.Request request) async {
     try {
       final body = await request.readAsString();
-      final data = jsonDecode(body);
-      final bookSourceUrls =
-          (data['bookSourceUrls'] as List?)?.cast<String>() ?? [];
+      final dataList = jsonDecode(body) as List;
 
-      // 获取完整的 BookSource 列表（对应原项目 Line 72: GSON.fromJsonArray<BookSource>(postData)）
       final bookSources = <BookSource>[];
-      for (final url in bookSourceUrls) {
-        final bookSource = await appDb.bookSourceDao.getBookSource(url);
-        if (bookSource != null) {
-          bookSources.add(bookSource);
-        }
+      for (final data in dataList) {
+        final bookSource = BookSource.fromJson(data as Map<String, dynamic>);
+        bookSources.add(bookSource);
       }
 
       // 使用 SourceHelp.deleteBookSources 统一删除（对应原项目 Line 73: SourceHelp.deleteBookSources(it)）
@@ -1471,10 +1495,7 @@ class WebService {
         await SourceHelp.deleteBookSources(bookSources);
       }
 
-      return _jsonResponse({
-        'isSuccess': true,
-        'data': {'deleted': bookSources.length},
-      });
+      return _jsonResponse({'isSuccess': true, 'data': '已执行'});
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }
@@ -1526,28 +1547,34 @@ class WebService {
 
       await appDb.rssSourceDao.insertRssSource(rssSource: rssSource);
 
-      return _jsonResponse({'isSuccess': true, 'data': rssSource.toJson()});
+      // 对应原项目 returnData.setData("")
+      return _jsonResponse({'isSuccess': true, 'data': ''});
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }
   }
 
   /// 批量保存 RSS 源（对应原项目 RssSourceController.saveSources）
+  /// 原项目返回成功保存的源对象数组
   Future<shelf.Response> _handleSaveRssSources(shelf.Request request) async {
     try {
       final body = await request.readAsString();
       final dataList = jsonDecode(body) as List;
-      final rssSources = dataList
-          .map((data) => RssSource.fromJson(data))
-          .toList();
+      final okSources = <RssSource>[];
 
-      for (final rssSource in rssSources) {
-        await appDb.rssSourceDao.insertRssSource(rssSource: rssSource);
+      for (final data in dataList) {
+        final rssSource = RssSource.fromJson(data as Map<String, dynamic>);
+        if (rssSource.sourceName.isNotEmpty &&
+            rssSource.sourceUrl.isNotEmpty) {
+          await appDb.rssSourceDao.insertRssSource(rssSource: rssSource);
+          okSources.add(rssSource);
+        }
       }
 
+      // 对应原项目 returnData.setData(okSources)
       return _jsonResponse({
         'isSuccess': true,
-        'data': {'count': rssSources.length},
+        'data': okSources.map((s) => s.toJson()).toList(),
       });
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
@@ -1555,26 +1582,18 @@ class WebService {
   }
 
   /// 批量删除 RSS 源（对应原项目 RssSourceController.deleteSources）
+  /// 原项目接收 RssSource 对象的 JSON 数组，从中提取 sourceUrl 进行删除
   Future<shelf.Response> _handleDeleteRssSources(shelf.Request request) async {
     try {
       final body = await request.readAsString();
-      final data = jsonDecode(body);
-      final rssSourceUrls =
-          (data['rssSourceUrls'] as List?)?.cast<String>() ?? [];
+      final dataList = jsonDecode(body) as List;
 
-      var deletedCount = 0;
-      for (final url in rssSourceUrls) {
-        final rssSource = await appDb.rssSourceDao.getByKey(url);
-        if (rssSource != null) {
-          await appDb.rssSourceDao.deleteRssSource(rssSource: rssSource);
-          deletedCount++;
-        }
+      for (final data in dataList) {
+        final rssSource = RssSource.fromJson(data as Map<String, dynamic>);
+        await appDb.rssSourceDao.deleteRssSource(rssSource: rssSource);
       }
 
-      return _jsonResponse({
-        'isSuccess': true,
-        'data': {'deleted': deletedCount},
-      });
+      return _jsonResponse({'isSuccess': true, 'data': '已执行'});
     } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }

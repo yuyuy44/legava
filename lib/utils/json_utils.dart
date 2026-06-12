@@ -114,4 +114,57 @@ class JsonUtils {
     }
     return buffer.toString();
   }
+
+  /// 将 JSON Map 的 snake_case 键名转换为 camelCase（递归处理嵌套 Map）
+  ///
+  /// Web API 返回给 Vue 前端时，需要使用 camelCase 格式（与原项目 GSON 默认输出一致）。
+  /// Flutter 项目的 toJson() 生成 snake_case 键名，此方法将其转为 camelCase。
+  ///
+  /// 例如: {"book_url": "..."} -> {"bookUrl": "..."}
+  static Map<String, dynamic> snakeToCamelKeys(Map<String, dynamic> json) {
+    final result = <String, dynamic>{};
+    for (final entry in json.entries) {
+      final camelKey = _snakeToCamel(entry.key);
+      final value = entry.value;
+
+      // 递归处理嵌套 Map
+      dynamic convertedValue;
+      if (value is Map<String, dynamic>) {
+        convertedValue = snakeToCamelKeys(value);
+      } else if (value is List) {
+        convertedValue = value.map((item) {
+          if (item is Map<String, dynamic>) {
+            return snakeToCamelKeys(item);
+          }
+          return item;
+        }).toList();
+      } else {
+        convertedValue = value;
+      }
+
+      result[camelKey] = convertedValue;
+    }
+    return result;
+  }
+
+  /// 将 snake_case 字符串转换为 camelCase
+  ///
+  /// 例如: "book_url" -> "bookUrl", "dur_chapter_title" -> "durChapterTitle"
+  static String _snakeToCamel(String input) {
+    if (input.isEmpty) return input;
+    final buffer = StringBuffer();
+    bool nextUpper = false;
+    for (var i = 0; i < input.length; i++) {
+      final char = input[i];
+      if (char == '_') {
+        nextUpper = true;
+      } else if (nextUpper) {
+        buffer.write(char.toUpperCase());
+        nextUpper = false;
+      } else {
+        buffer.write(char);
+      }
+    }
+    return buffer.toString();
+  }
 }

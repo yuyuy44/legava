@@ -23,6 +23,7 @@ import 'models/shared_js_scope.dart'; // 共享 JS 作用域
 import 'receivers/media_button_receiver.dart'; // 媒体按钮监听器
 import 'services/audio_service_handler.dart'; // 音频服务处理器（物理媒体按钮支持）
 import 'services/http_read_aloud_service.dart'; // HTTP朗读服务
+import 'services/web_service.dart'; // WebService, WebServiceConfig
 import 'models/read_aloud.dart'; // 朗读服务
 import 'models/audio_play.dart'; // 音频播放
 import 'models/read_book.dart'; // 阅读器核心
@@ -367,6 +368,24 @@ void _initAsyncTasks() {
       // 15. AppWebDav.downloadAllBookProgress() - 同步阅读记录（如果启用）（对应原项目 App.kt Line 124-126）
       if (AppConfig.instance.syncBookProgress) {
         await AppWebDav.downloadAllBookProgress();
+      }
+
+      // 16. 恢复 Web 服务（如果之前开启过）
+      // 对应原项目：Android Service 可通过 START_STICKY 恢复
+      // Flutter 没有等价机制，需手动恢复
+      if (AppConfig.instance.webServiceEnable) {
+        try {
+          final config = WebServiceConfig(
+            httpPort: AppConfig.instance.webPort,
+            enabled: true,
+          );
+          await webService.start(config);
+          AppLog().put('Web服务自动恢复成功');
+        } catch (e) {
+          // 启动失败时，将配置标记为关闭（对应原项目 WebService.onDestroy 后 isRun=false）
+          AppConfig.instance.webServiceEnable = false;
+          AppLog().put('Web服务自动恢复失败: $e');
+        }
       }
 
       AppLog().put('异步初始化任务完成');

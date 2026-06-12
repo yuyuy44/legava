@@ -207,7 +207,12 @@ class _RssPageState extends ConsumerState<RssPage> {
           ),
         ],
       ),
-      body: ListView.builder(
+      body: GridView.builder(
+        padding: const EdgeInsets.all(8),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 4, // 对应原项目 spanCount=4
+          mainAxisExtent: 130, // 固定条目高度：padding(16*2) + icon(50) + gap(16) + text(~32)
+        ),
         itemCount: _sources.length + 1, // +1 为规则订阅入口
         itemBuilder: (context, index) {
           // 规则订阅入口（对应原项目 initRecyclerView 中的 addHeaderView Line 129-137）
@@ -224,59 +229,87 @@ class _RssPageState extends ConsumerState<RssPage> {
 
   /// 构建规则订阅入口（对应原项目 addHeaderView Line 129-137）
   /// 原项目使用 ItemRssBinding 布局：图标(image_legado) + 名称(规则订阅)
+  /// 纵向布局：图标居中在上，名称居中在下
   Widget _buildRuleSubEntry() {
-    return ListTile(
-      leading: const Icon(Icons.subscriptions, color: Colors.blue),
-      title: const Text('规则订阅'),
-      trailing: const Icon(Icons.chevron_right),
+    return InkWell(
       onTap: () {
         Navigator.of(
           context,
         ).push(MaterialPageRoute(builder: (_) => const RuleSubActivity()));
       },
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // 图标（对应原项目 ivIcon: image_legado）
+            Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+              ),
+              child: const Icon(Icons.subscriptions, size: 28),
+            ),
+            const SizedBox(height: 16),
+            // 名称（对应原项目 tvName: 规则订阅）
+            const Text(
+              '规则订阅',
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   /// 构建 RSS 源列表项
   ///
   /// 对应原项目 RssAdapter + ItemRssBinding
-  /// 布局：图标(ivIcon) + 名称(tvName)
+  /// 纵向布局：图标居中在上（50x50，圆角12dp），名称居中在下（最多2行，13sp）
   /// 长按弹出菜单（对应原项目 rss_main_item.xml: 置顶/编辑/禁用/删除）
   Widget _buildRssSourceItem(RssSource source, RssViewModel notifier) {
     return InkWell(
       onTap: () => _openRss(source, notifier),
       onLongPress: () => _showItemMenu(source, notifier),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // 图标（对应原项目 ivIcon: 加载 sourceIcon，默认 image_rss）
+            // 图标（对应原项目 ivIcon: 50x50dp，圆角12dp，加载 sourceIcon，默认 image_rss）
             ClipRRect(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(12),
               child: SizedBox(
-                width: 40,
-                height: 40,
+                width: 50,
+                height: 50,
                 child: source.sourceIcon.isNotEmpty
                     ? Image.network(
                         source.sourceIcon,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => const Icon(
                           Icons.rss_feed,
-                          size: 24,
+                          size: 28,
                           color: Colors.grey,
                         ),
                       )
-                    : const Icon(Icons.rss_feed, size: 24, color: Colors.grey),
+                    : const Icon(Icons.rss_feed, size: 28, color: Colors.grey),
               ),
             ),
-            const SizedBox(width: 12),
-            // 名称（对应原项目 tvName）
-            Expanded(
-              child: Text(
-                source.sourceName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: source.enabled ? null : Colors.grey),
+            const SizedBox(height: 16),
+            // 名称（对应原项目 tvName: 居中，最多2行，13sp）
+            Text(
+              source.sourceName,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                color: source.enabled ? null : Colors.grey,
               ),
             ),
           ],
