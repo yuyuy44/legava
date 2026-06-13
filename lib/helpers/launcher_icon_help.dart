@@ -7,15 +7,29 @@
 /// **平台差异说明**：
 /// - **Android**: 完整功能（需要 Android 8.0+）
 /// - **iOS**: 完整功能（需要 iOS 10.3+，首次切换需用户确认）
-/// - **Windows**: ❌ 不支持（Windows 应用图标在编译时确定）
+/// - **Windows**: 不支持（Windows 应用图标在编译时确定）
 ///
 /// **技术实现**：
-/// - 使用 `dynamic_launcher_icon: ^1.0.0` 库实现跨平台动态换图标
-/// - 底层通过 MethodChannel 调用原生 API
+/// - 使用 `dynamic_app_icon_flutter_plus` 库实现跨平台动态换图标
+/// - Android 通过 AndroidManifest.xml 中的 activity-alias 启用/禁用实现
+/// - iOS 通过 Info.plist 中的 CFBundleAlternateIcons 实现
 library;
 
 import 'dart:io' show Platform;
 import 'package:dynamic_app_icon_flutter_plus/dynamic_app_icon_flutter_plus.dart';
+
+/// 图标信息模型
+class IconInfo {
+  final String key;
+  final String name;
+  final String assetPath;
+
+  const IconInfo({
+    required this.key,
+    required this.name,
+    required this.assetPath,
+  });
+}
 
 /// 启动器图标帮助器（单例）
 ///
@@ -28,19 +42,24 @@ class LauncherIconHelp {
 
   LauncherIconHelp._internal();
 
-  /// 标签（对齐原项目命名风格）
+  /// 标签
   static const String TAG = 'LauncherIconHelp';
 
-  /// 可用的图标列表（对应原项目 Launcher1-6）
+  /// 默认图标键名（对应原项目 ic_launcher）
+  static const String defaultIconKey = 'ic_launcher';
+
+  /// 可用的图标列表（对应原项目 arrays.xml icon_names / icons）
   ///
-  /// 图标名称需要在 AndroidManifest.xml 和 Info.plist 中预先配置
-  static const List<String> availableIcons = [
-    'default', // 默认图标
-    'launcher_2', // 备选图标 2
-    'launcher_3', // 备选图标 3
-    'launcher_4', // 备选图标 4
-    'launcher_5', // 备选图标 5
-    'launcher_6', // 备选图标 6
+  /// key 对应 AndroidManifest.xml 中 activity-alias 的 android:name
+  /// key 对应 Info.plist 中 CFBundleAlternateIcons 的键名
+  static const List<IconInfo> availableIcons = [
+    IconInfo(key: 'ic_launcher', name: '默认', assetPath: 'assets/icons/ic_launcher.png'),
+    IconInfo(key: 'Launcher1', name: '图标一', assetPath: 'assets/icons/ic_launcher.png'),
+    IconInfo(key: 'Launcher2', name: '图标二', assetPath: 'assets/icons/ic_launcher.png'),
+    IconInfo(key: 'Launcher3', name: '图标三', assetPath: 'assets/icons/ic_launcher.png'),
+    IconInfo(key: 'Launcher4', name: '图标四', assetPath: 'assets/icons/ic_launcher.png'),
+    IconInfo(key: 'Launcher5', name: '图标五', assetPath: 'assets/icons/ic_launcher.png'),
+    IconInfo(key: 'Launcher6', name: '图标六', assetPath: 'assets/icons/ic_launcher.png'),
   ];
 
   /// 更换启动器图标
@@ -48,57 +67,31 @@ class LauncherIconHelp {
   /// 对应原项目: fun changeIcon(icon: String?)
   ///
   /// **参数**:
-  /// - `icon`: 图标名称（default/launcher_2-launcher_6），null 或空字符串表示恢复默认
+  /// - `icon`: 图标键名（ic_launcher/Launcher1-Launcher6），null 或 ic_launcher 表示恢复默认
   ///
   /// **返回值**:
   /// - `true`: 成功
   /// - `false`: 失败或不支持
-  ///
-  /// **示例**:
-  /// ```dart
-  /// // 更换为图标 2
-  /// await LauncherIconHelp().changeIcon('launcher_2');
-  ///
-  /// // 恢复默认图标
-  /// await LauncherIconHelp().changeIcon(null);
-  /// ```
   Future<bool> changeIcon(String? icon) async {
-    // 检查参数
-    if (icon == null || icon.isEmpty) {
-      print('$TAG: 恢复默认图标');
-      icon = 'default';
+    // 检查参数，null 或空字符串或 ic_launcher 表示恢复默认
+    if (icon == null || icon.isEmpty || icon == defaultIconKey) {
+      return _restoreDefault();
     }
 
-    // 检查图标是否有效
-    if (!availableIcons.contains(icon)) {
-      print('$TAG: 无效的图标名称: $icon');
-      return false;
-    }
-
-    // 平台检查（Android 和 iOS 都支持）
+    // 平台检查
     if (!Platform.isAndroid && !Platform.isIOS) {
-      print('$TAG: 当前平台 (${Platform.operatingSystem}) 不支持动态更换图标');
       return false;
     }
 
     try {
-      // 检查是否支持动态换图标
-      final isSupported =
-          await DynamicAppIconFlutterPlus.supportsAlternateIcons;
-
+      final isSupported = await DynamicAppIconFlutterPlus.supportsAlternateIcons;
       if (!isSupported) {
-        print('$TAG: 当前设备不支持动态更换图标');
         return false;
       }
 
       // 使用 dynamic_app_icon_flutter_plus 库更换图标
-      if (icon == 'default') {
-        await DynamicAppIconFlutterPlus.setAlternateIconName(null);
-        print('$TAG: 已恢复默认图标');
-      } else {
-        await DynamicAppIconFlutterPlus.setAlternateIconName(icon);
-        print('$TAG: 图标更换成功: $icon');
-      }
+      // 传入的 icon 名称需与 AndroidManifest.xml 中 activity-alias 的 android:name 一致
+      await DynamicAppIconFlutterPlus.setAlternateIconName(icon);
       return true;
     } catch (e) {
       print('$TAG: 图标更换异常: $e');
@@ -106,23 +99,38 @@ class LauncherIconHelp {
     }
   }
 
+  /// 恢复默认图标
+  Future<bool> _restoreDefault() async {
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      return false;
+    }
+
+    try {
+      final isSupported = await DynamicAppIconFlutterPlus.supportsAlternateIcons;
+      if (!isSupported) {
+        return false;
+      }
+
+      await DynamicAppIconFlutterPlus.setAlternateIconName(null);
+      return true;
+    } catch (e) {
+      print('$TAG: 恢复默认图标异常: $e');
+      return false;
+    }
+  }
+
   /// 获取当前图标名称
   ///
-  /// **扩展功能**: 原项目没有此方法，但 Flutter 中可能需要查询当前图标
-  ///
   /// **返回值**:
-  /// - 当前图标名称（default/launcher_2-launcher_6）
-  /// - null: 获取失败或使用默认图标
+  /// - 当前图标键名（Launcher1-Launcher6）
+  /// - null: 使用默认图标或获取失败
   Future<String?> getCurrentIcon() async {
     if (!Platform.isAndroid && !Platform.isIOS) {
       return null;
     }
 
     try {
-      final currentIcon =
-          await DynamicAppIconFlutterPlus.getAlternateIconName();
-      print('$TAG: 当前图标: $currentIcon');
-      return currentIcon;
+      return await DynamicAppIconFlutterPlus.getAlternateIconName();
     } catch (e) {
       print('$TAG: 获取当前图标失败: $e');
       return null;
@@ -130,18 +138,11 @@ class LauncherIconHelp {
   }
 
   /// 检查平台是否支持动态更换图标
-  ///
-  /// **返回值**:
-  /// - `true`: 支持（Android 8.0+ 或 iOS 10.3+）
-  /// - `false`: 不支持
   bool isSupported() {
     return Platform.isAndroid || Platform.isIOS;
   }
 
   /// 获取不支持的原因
-  ///
-  /// **返回值**:
-  /// - 不支持的原因说明
   String getUnsupportedReason() {
     if (Platform.isWindows) {
       return 'Windows 应用图标在编译时确定，无法动态更换';

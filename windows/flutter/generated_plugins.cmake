@@ -23,7 +23,6 @@ list(APPEND FLUTTER_FFI_PLUGIN_LIST
   code_forge
   flutter_local_notifications_windows
   jni
-  pdfium_flutter
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

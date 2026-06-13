@@ -66,5 +66,76 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!-- Deep Link URL Scheme（对应原项目 legado:// 和 yuedu://）-->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>io.legado.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>legado</string>
+				<string>yuedu</string>
+			</array>
+		</dict>
+	</array>
+	<!-- 备选图标配置（对应原项目 Launcher1~Launcher6）-->
+	<key>CFBundleIcons</key>
+	<dict>
+		<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconFiles</key>
+			<array>
+				<string>AppIcon</string>
+			</array>
+		</dict>
+		<key>CFBundleAlternateIcons</key>
+		<dict>
+			<key>Launcher1</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>Launcher1</string>
+				</array>
+			</dict>
+			<key>Launcher2</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>Launcher2</string>
+				</array>
+			</dict>
+			<key>Launcher3</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>Launcher3</string>
+				</array>
+			</dict>
+			<key>Launcher4</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>Launcher4</string>
+				</array>
+			</dict>
+			<key>Launcher5</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>Launcher5</string>
+				</array>
+			</dict>
+			<key>Launcher6</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>Launcher6</string>
+				</array>
+			</dict>
+		</dict>
+	</dict>
 </dict>
 </plist>

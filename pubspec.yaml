@@ -26,10 +26,10 @@ dependencies:
 
   # ==================== 数据库 ====================
   # Drift - 类型安全的 SQLite ORM（跨平台支持更好）
-  drift: ^2.33.0                       # 类型安全的数据库层
+  drift: ^2.34.0                       # 类型安全的数据库层
   drift_flutter: ^0.3.0
   sqlite3_flutter_libs: ^0.6.0+eol     # SQLite 原生库（移动端）
-  sqlite3: ^3.0.0                     # SQLite FFI（桌面端）
+  sqlite3: ^3.3.3                     # SQLite FFI（桌面端）
 
   # ==================== 网络请求 ====================
   shelf: ^1.4.2
@@ -115,7 +115,7 @@ dependencies:
   connectivity_plus: ^7.1.1            # 网络连接状态监听
   battery_plus: ^7.0.0                 # 电池状态监听
   wakelock_plus: ^1.6.1                # 保持屏幕常亮（防止自动锁屏）
-  app_links: ^7.0.0                    # App Links / Deep Links（系统级分享）
+  app_links: ^7.1.2                    # App Links / Deep Links（系统级分享）
   screen_brightness: ^2.1.7            # 屏幕亮度调节（跨平台）
   
   # ==================== 日志与异常监控 ====================
@@ -151,7 +151,7 @@ dependencies:
   
   # 电子书格式
   epub_plus: ^5.1.0                    # EPUB解析（活跃维护，替代epubx）
-  pdfrx: ^2.2.24                       # PDF渲染（跨平台，基于PDFium）
+  pdfrx: ^2.4.3                       # PDF渲染（跨平台，基于PDFium）
   
   # ==================== JS引擎（书源规则）====================
   flutter_js: ^0.8.7                   # JavaScript引擎（支持Flutter）
@@ -185,7 +185,7 @@ dev_dependencies:
   build_runner: ^2.14.1                # 代码生成器
   json_serializable: ^6.14.0           # JSON序列化生成
   riverpod_generator: ^4.0.4-dev.3     # Riverpod代码生成
-  drift_dev: ^2.33.0                   # Drift 代码生成器
+  drift_dev: ^2.34.0                   # Drift 代码生成器
 
 flutter:
   uses-material-design: true

@@ -74,6 +74,16 @@ class AppConfig {
   /// 是否使用墨水屏模式
   bool get isEInkMode => themeMode == '3';
 
+  /// 启动器图标（对应原项目 PreferKey.launcherIcon / LauncherIconHelp）
+  String? get launcherIcon => prefs.getString(PreferKey.launcherIcon);
+  set launcherIcon(String? value) {
+    if (value == null || value.isEmpty || value == 'ic_launcher') {
+      prefs.remove(PreferKey.launcherIcon);
+    } else {
+      prefs.setString(PreferKey.launcherIcon, value);
+    }
+  }
+
   // ==================== 界面显示设置 ====================
 
   /// 透明状态栏（对应原项目 AppConfig.transparentStatusBar）

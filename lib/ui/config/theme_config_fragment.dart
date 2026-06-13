@@ -11,6 +11,7 @@ import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/theme_config.dart'
     as theme_config_helper;
+import 'package:legado_flutter/helpers/launcher_icon_help.dart';
 import 'package:legado_flutter/utils/md5_utils.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -37,16 +38,12 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
           // ==================== 通用设置（对应原项目 XML Line 5-60）====================
 
           // 更换图标（对应原项目 XML Line 5-13, launcherIcon IconListPreference）
-          // TODO: Flutter 暂不支持动态更换应用图标，需平台原生支持后实现具体功能
+          // 使用 dynamic_app_icon_flutter_plus 实现，对应原项目 LauncherIconHelp.changeIcon()
           ListTile(
             title: const Text('更换图标'),
-            subtitle: const Text('选择应用图标样式'),
+            subtitle: Text(_getLauncherIconSummary()),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Flutter 暂不支持动态更换图标')),
-              );
-            },
+            onTap: () => _showLauncherIconDialog(),
           ),
 
           // 启动界面样式（对应原项目 XML Line 15-28, welcomeStyle）
@@ -794,6 +791,138 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               Navigator.pop(context);
             },
             child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 获取当前图标描述
+  String _getLauncherIconSummary() {
+    final launcherIcon = AppConfig.instance.launcherIcon;
+    if (launcherIcon == null || launcherIcon.isEmpty || launcherIcon == 'ic_launcher') {
+      return '默认';
+    }
+    final iconInfo = LauncherIconHelp.availableIcons.firstWhere(
+      (e) => e.key == launcherIcon,
+      orElse: () => const IconInfo(key: '', name: '未知', assetPath: ''),
+    );
+    return iconInfo.name;
+  }
+
+  /// 显示图标选择对话框（对应原项目 IconListPreference）
+  void _showLauncherIconDialog() {
+    final launcherIconHelp = LauncherIconHelp();
+
+    // 平台不支持时显示提示
+    if (!launcherIconHelp.isSupported()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(launcherIconHelp.getUnsupportedReason())),
+      );
+      return;
+    }
+
+    final currentIcon = AppConfig.instance.launcherIcon ?? 'ic_launcher';
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('更换图标'),
+        content: SizedBox(
+          width: 300,
+          child: GridView.builder(
+            shrinkWrap: true,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 4,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+            ),
+            itemCount: LauncherIconHelp.availableIcons.length,
+            itemBuilder: (context, index) {
+              final iconInfo = LauncherIconHelp.availableIcons[index];
+              final isSelected = iconInfo.key == currentIcon;
+              return InkWell(
+                onTap: () async {
+                  // 对应原项目 LauncherIconHelp.changeIcon(icon)
+                  final success = await launcherIconHelp.changeIcon(iconInfo.key);
+                  if (!mounted) return;
+                  if (success) {
+                    // 保存选择到配置（对应原项目 PreferKey.launcherIcon）
+                    AppConfig.instance.launcherIcon = iconInfo.key;
+                    Navigator.pop(context);
+                    setState(() {});
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('图标已更换为${iconInfo.name}')),
+                    );
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('图标更换失败，请检查设备是否支持')),
+                    );
+                  }
+                },
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: isSelected
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.transparent,
+                      width: 2,
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // 图标预览
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          color: iconInfo.key == 'ic_launcher'
+                              ? const Color(0xFF4D4D4D)
+                              : iconInfo.key == 'Launcher1'
+                                  ? const Color(0xFFFDD835)
+                              : iconInfo.key == 'Launcher2'
+                                  ? const Color(0xFFFAFAFA)
+                              : iconInfo.key == 'Launcher3'
+                                  ? const Color(0xFFFFFFFF)
+                              : iconInfo.key == 'Launcher4'
+                                  ? const Color(0xFF495867)
+                              : iconInfo.key == 'Launcher5'
+                                  ? const Color(0xFFFAFAFA)
+                                  : const Color(0xFFEFEFEF),
+                        ),
+                        child: const Icon(
+                          Icons.menu_book_rounded,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        iconInfo.name,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isSelected
+                              ? Theme.of(context).colorScheme.primary
+                              : null,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
           ),
         ],
       ),
