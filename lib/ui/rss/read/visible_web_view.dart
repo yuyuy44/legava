@@ -297,8 +297,13 @@ class _VisibleWebViewState extends State<VisibleWebView> {
         headers: widget.headers,
       ),
       initialSettings: InAppWebViewSettings(
-        javaScriptEnabled: widget.rssSource?.enableJs ?? true,
+        // 对应原项目：enableJs == true 时才启用，默认不启用
+        javaScriptEnabled: widget.rssSource?.enableJs ?? false,
         useShouldOverrideUrlLoading: true,
+        // 对应原项目：builtInZoomControls = true, displayZoomControls = false
+        supportZoom: true,
+        builtInZoomControls: true,
+        displayZoomControls: false,
         // 修复5: 夜间模式暗化
         forceDark: isNightTheme ? ForceDark.ON : ForceDark.OFF,
       ),

@@ -402,11 +402,6 @@ class WebService {
 
       final uri = '/${request.url.path}';
       final method = request.method.toUpperCase();
-      final startTime = DateTime.now().millisecondsSinceEpoch;
-
-      print(
-        'HTTP请求: $method $uri (requestedUri=${request.requestedUri.path}, url.path=${request.url.path})',
-      );
 
       shelf.Response response;
 
@@ -443,14 +438,8 @@ class WebService {
         },
       );
 
-      final endTime = DateTime.now().millisecondsSinceEpoch;
-      print(
-        '$method - $uri - ${request.url.query} - End($startTime) [${endTime - startTime}ms]',
-      );
-
       return response;
     } catch (e) {
-      print('HTTP 请求处理错误: $e');
       return shelf.Response.internalServerError(body: e.toString());
     }
   }
@@ -896,15 +885,8 @@ class WebService {
     try {
       jsonStr = jsonEncode(convertedData);
     } catch (e) {
-      print('JSON序列化错误: $e');
-      // 序列化失败时返回简化错误响应
       jsonStr = jsonEncode({'isSuccess': false, 'errorMsg': 'JSON序列化错误: $e'});
     }
-    print(
-      'API响应: isSuccess=${convertedData['isSuccess']}, '
-      'hasData=${convertedData.containsKey('data')}, '
-      'dataType=${convertedData['data']?.runtimeType}',
-    );
     return shelf.Response.ok(
       jsonStr,
       headers: {'Content-Type': 'application/json'},
@@ -1542,7 +1524,6 @@ class WebService {
   Future<shelf.Response> _handleGetBookSources() async {
     try {
       final bookSources = await appDb.bookSourceDao.all;
-      print('getBookSources: 查询到 ${bookSources.length} 个书源');
 
       if (bookSources.isEmpty) {
         return _jsonResponse({'isSuccess': false, 'errorMsg': '书源列表为空'});
@@ -1552,14 +1533,12 @@ class WebService {
         try {
           return source.toJson();
         } catch (e) {
-          print('书源序列化错误: bookSourceUrl=${source.bookSourceUrl}, error=$e');
           return <String, dynamic>{};
         }
       }).toList();
 
       return _jsonResponse({'isSuccess': true, 'data': jsonList});
-    } catch (e, stackTrace) {
-      print('getBookSources错误: $e\n$stackTrace');
+    } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }
   }
@@ -1652,7 +1631,6 @@ class WebService {
   Future<shelf.Response> _handleGetRssSources() async {
     try {
       final rssSources = await appDb.rssSourceDao.all;
-      print('getRssSources: 查询到 ${rssSources.length} 个订阅源');
 
       if (rssSources.isEmpty) {
         return _jsonResponse({'isSuccess': false, 'errorMsg': '源列表为空'});
@@ -1662,14 +1640,12 @@ class WebService {
         try {
           return source.toJson();
         } catch (e) {
-          print('订阅源序列化错误: sourceUrl=${source.sourceUrl}, error=$e');
           return <String, dynamic>{};
         }
       }).toList();
 
       return _jsonResponse({'isSuccess': true, 'data': jsonList});
-    } catch (e, stackTrace) {
-      print('getRssSources错误: $e\n$stackTrace');
+    } catch (e) {
       return _jsonResponse({'isSuccess': false, 'errorMsg': e.toString()});
     }
   }

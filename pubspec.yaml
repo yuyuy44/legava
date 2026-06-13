@@ -233,3 +233,14 @@ flutter:
     - assets/web/images/
     # 国际化多语言文件（flutter_localization JSON Asset）
     - assets/i18n/
+    # 应用图标资源
+    - assets/icons/
+
+# flutter_launcher_icons 配置（运行 dart run flutter_launcher_icons 生成图标）
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icons/ic_launcher.png"
+  adaptive_icon_background: "#4d4d4d"
+  adaptive_icon_foreground: "assets/icons/ic_launcher.png"
+  remove_alpha_ios: true

@@ -111,10 +111,10 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
                     value: 'login',
                     child: Text('登录'),
                   ),
-                // 测试书源（对应原项目 menu_search，原项目在登录后面）
+                // 搜索（对应原项目 menu_search）
                 const PopupMenuItem<String>(
                   value: 'search',
-                  child: Text('测试书源'),
+                  child: Text('搜索'),
                 ),
                 // 清除Cookie（对应原项目 menu_clear_cookie）
                 const PopupMenuItem<String>(
@@ -163,17 +163,26 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
               ],
             ),
           ],
-          bottom: TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: _tabLabels.map((label) => Tab(text: label)).toList(),
-          ),
         ),
         body: Column(
           children: [
             // 顶部控件（对应原项目 binding 中的 cbIsEnable/cbIsEnableExplore/cbIsEnableCookie/spType）
+            // 原项目布局：TitleBar → HorizontalScrollView(CheckBox+Spinner) → TabLayout → RecyclerView
             _buildTopControls(context, state, notifier),
+            // TabLayout - 独立于AppBar，对应原项目 TabLayout（有独立背景色和elevation）
+            Material(
+              color: Theme.of(context).colorScheme.surface,
+              elevation: 3,
+              child: TabBar(
+                controller: _tabController,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                labelColor: Theme.of(context).colorScheme.primary,
+                unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                indicatorColor: Theme.of(context).colorScheme.primary,
+                tabs: _tabLabels.map((label) => Tab(text: label)).toList(),
+              ),
+            ),
             // Tab 内容
             Expanded(
               child: TabBarView(
@@ -270,7 +279,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     );
   }
 
-  /// 构建开关项
+  /// 构建开关项 - 对应原项目 ThemeCheckBox
   Widget _buildSwitchItem({
     required String label,
     required bool value,
@@ -279,12 +288,12 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13)),
-        Switch(
+        Checkbox(
           value: value,
-          onChanged: onChanged,
+          onChanged: (v) => onChanged(v ?? false),
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
+        Text(label, style: const TextStyle(fontSize: 13)),
       ],
     );
   }
@@ -295,7 +304,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     BookSourceEditState state,
     BookSourceEditViewModel notifier,
   ) {
-    const typeLabels = ['默认', '音频', '图片', '文件'];
+    const typeLabels = ['文本', '音频', '图片', '文件'];
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

@@ -144,9 +144,17 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
           title: Text(_pageTitle ?? widget.title ?? 'RSS 阅读'),
           actions: [
             // 刷新按钮（对应原项目 menu_rss_refresh, showAsAction="always"）
+            // 原项目逻辑：refresh { webView.reload() }，即使有内容也会 reload WebView
             IconButton(
               icon: const Icon(Icons.refresh),
-              onPressed: () => notifier.refresh(),
+              onPressed: () async {
+                // 对应原项目 viewModel.refresh { binding.webView.reload() }
+                // 有内容时直接 reload WebView，无内容时先加载内容再 reload
+                if (_webViewController != null) {
+                  _webViewController!.reload();
+                }
+                notifier.refresh();
+              },
               tooltip: '刷新',
             ),
             // 收藏按钮（对应原项目 menu_rss_star, showAsAction="always"）
@@ -161,12 +169,20 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
               tooltip: state.isStarred ? '收藏配置' : '收藏',
             ),
             // 分享按钮（对应原项目 menu_share_it, showAsAction="ifRoom"）
+            // 原项目逻辑：优先取 binding.webView.url，再取 rssArticle?.link
             IconButton(
               icon: const Icon(Icons.share),
               onPressed: () async {
-                // 分享（对应原项目 Line 168-174）
-                final shareState = ref.read(readRssViewModelProvider);
-                final url = shareState.url ?? notifier.rssArticle?.link;
+                // 对应原项目 Line 168-174：优先取 WebView 当前 URL
+                String? url;
+                if (_webViewController != null) {
+                  try {
+                    final currentUrl = await _webViewController!.getUrl();
+                    url = currentUrl?.toString();
+                  } catch (_) {}
+                }
+                url ??= notifier.rssArticle?.link ?? state.url;
+
                 if (url != null && url.isNotEmpty) {
                   await SharePlus.instance.share(
                     ShareParams(
@@ -206,10 +222,18 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                 switch (value) {
                   case 'open_in_browser':
                     // 浏览器打开（对应原项目 Line 164-167）
-                    final url = notifier.rssArticle?.link ?? state.url;
+                    // 原项目逻辑：优先取 binding.webView.url
+                    String? openUrl;
+                    if (_webViewController != null) {
+                      try {
+                        final currentUrl = await _webViewController!.getUrl();
+                        openUrl = currentUrl?.toString();
+                      } catch (_) {}
+                    }
+                    openUrl ??= notifier.rssArticle?.link ?? state.url;
                     final messenger = ScaffoldMessenger.of(context);
-                    if (url != null && url.isNotEmpty) {
-                      final uri = Uri.tryParse(url);
+                    if (openUrl != null && openUrl.isNotEmpty) {
+                      final uri = Uri.tryParse(openUrl);
                       if (uri != null && await canLaunchUrl(uri)) {
                         await launchUrl(
                           uri,
@@ -778,9 +802,13 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         baseUrl: loadWithBaseUrl && baseUrl.isNotEmpty ? WebUri(baseUrl) : null,
       ),
       initialSettings: InAppWebViewSettings(
-        javaScriptEnabled: source?.enableJs ?? true,
+        // 对应原项目：enableJs == true 时才启用，默认不启用
+        javaScriptEnabled: source?.enableJs ?? false,
         useShouldOverrideUrlLoading: true,
-        supportZoom: false,
+        // 对应原项目：builtInZoomControls = true, displayZoomControls = false
+        supportZoom: true,
+        builtInZoomControls: true,
+        displayZoomControls: false,
         useWideViewPort: false,
         // 修复5: 夜间模式暗化
         forceDark: isNightTheme ? ForceDark.ON : ForceDark.OFF,
@@ -837,10 +865,10 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         }
       },
       // 下载监听（对应原项目 setDownloadListener Line 255-261）
-      onDownloadStart: (controller, url) async {
-        final urlStr = url.toString();
+      onDownloadStartRequest: (controller, request) async {
+        final urlStr = request.url.toString();
         // 对应原项目 URLUtil.guessFileName + URLDecoder.decode
-        var fileName = Uri.tryParse(urlStr)?.pathSegments.lastOrNull ?? urlStr;
+        var fileName = request.suggestedFilename ?? Uri.tryParse(urlStr)?.pathSegments.lastOrNull ?? urlStr;
         try {
           fileName = Uri.decodeComponent(fileName);
         } catch (_) {

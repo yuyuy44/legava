@@ -110,12 +110,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                 ],
               ),
               actions: [
-                // 刷新按钮
-                IconButton(
-                  icon: const Icon(Icons.refresh),
-                  onPressed: () => _controller?.reload(),
-                ),
-                // 完成按钮（对应原项目 menu_ok，自动保存验证结果或直接关闭）
+                // 完成按钮（对应原项目 menu_ok，showAsAction="always"，自动保存验证结果或直接关闭）
                 IconButton(icon: const Icon(Icons.check), onPressed: _onOkPressed),
                 // 更多菜单（对应原项目 web_view.xml）
                 PopupMenuButton<String>(
@@ -199,6 +194,10 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                 mediaPlaybackRequiresUserGesture: false,
                 // 对应原项目 initWebView Line 176-178: headerMap[AppConst.UA_NAME]?.let { userAgentString = it }
                 userAgent: widget.headerMap['User-Agent'],
+                // 对应原项目：builtInZoomControls = true, displayZoomControls = false
+                supportZoom: true,
+                builtInZoomControls: true,
+                displayZoomControls: false,
               ),
               onWebViewCreated: (controller) {
                 _controller = controller;
