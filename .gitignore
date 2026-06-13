@@ -38,6 +38,7 @@ docs/
 
 # Development scripts (automation tools)
 scripts/
+tool/
 
 # Symbolication related
 app.*.symbols
