@@ -270,6 +270,12 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                 }
               },
             ),
+            // 关闭按钮：直接退出界面返回订阅源页
+            IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () => Navigator.pop(context),
+              tooltip: '关闭',
+            ),
           ],
         ),
         body: Stack(
