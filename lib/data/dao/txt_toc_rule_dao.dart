@@ -94,7 +94,7 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
   ///对应原项目 TxtTocRuleDao.kt - val minOrder:Int
   Future<int> get minOrder async {
     final result = await customSelect(
-      'SELECT IFNULL(MIN(serialNumber), 0) as minOrder FROM txtTocRules',
+      'SELECT IFNULL(MIN(serial_number), 0) as minOrder FROM txt_toc_rules',
       readsFrom: {txtTocRules},
     ).getSingle();
 

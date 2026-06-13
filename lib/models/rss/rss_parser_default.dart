@@ -52,15 +52,14 @@ class RssParserDefault {
           }
         }
 
-        // 获取图片（media:thumbnail 或 thumbnail）
-        // 原项目使用 isNamespaceAware=false，所以 media:thumbnail 作为完整标签名匹配
-        var thumbnail = item.findElements('thumbnail').firstOrNull;
-        // 尝试带命名空间查找
+        // 获取图片（media:thumbnail）
+        // 对齐原项目：原项目使用 isNamespaceAware=false，直接用标签名匹配
+        // xml 包中带命名空间的元素需要用 prefix:localName 或 localName+namespaceUri 查找
+        var thumbnail = item.findElements('media:thumbnail').firstOrNull;
+        // 备选：使用 localName + namespaceUri 查找
         thumbnail ??= item
-            .findAllElements('thumbnail')
-            .where((e) =>
-                e.name.local == 'thumbnail' &&
-                (e.name.namespaceUri?.contains('media') ?? false))
+            .findElements('thumbnail',
+                namespace: 'http://search.yahoo.com/mrss/')
             .firstOrNull;
         if (thumbnail != null) {
           currentArticle.image = thumbnail.getAttribute('url');
@@ -88,14 +87,21 @@ class RssParserDefault {
 
         // 获取内容（对应原项目 Line 84-89: content:encoded 和 content）
         // 原项目先检查 content:encoded（RSS），再检查 content（Atom）
+        // xml 包中 content:encoded 的 localName 是 "encoded"，prefix 是 "content"
         final contentEncoded = item
-            .findElements('content',
-                namespace: 'http://purl.org/rss/1.0/modules/content/')
+            .findElements('content:encoded')
             .firstOrNull
             ?.innerText;
+        // 备选：使用 localName + namespaceUri 查找
+        final contentEncodedAlt = contentEncoded ??
+            item
+                .findElements('encoded',
+                    namespace: 'http://purl.org/rss/1.0/modules/content/')
+                .firstOrNull
+                ?.innerText;
         final contentAtom =
             item.findElements('content').firstOrNull?.innerText;
-        final content = contentEncoded ?? contentAtom;
+        final content = contentEncodedAlt ?? contentAtom;
         if (content != null) {
           // 对应原项目: currentArticle.content = content（之前缺失！）
           currentArticle.content = content.trim();

@@ -183,7 +183,7 @@ void main() {
       ''';
 
       final analyzer = AnalyzeByJSoup(html);
-      final title = analyzer.getString('div.books h2.title');
+      final title = analyzer.getString('@css:div.books h2.title');
 
       expect(title, '三体');
     });
@@ -194,7 +194,7 @@ void main() {
       ''';
 
       final analyzer = AnalyzeByJSoup(html);
-      final href = analyzer.getAttr('a.link', 'href');
+      final href = analyzer.getAttr('@css:a.link', 'href');
 
       expect(href, '/book/123');
     });
@@ -208,7 +208,7 @@ void main() {
       ''';
 
       final analyzer = AnalyzeByJSoup(html);
-      final contentHtml = analyzer.getHtml('div.content');
+      final contentHtml = analyzer.getHtml('@css:div.content');
 
       expect(contentHtml, contains('<p>Paragraph 1</p>'));
       expect(contentHtml, contains('<p>Paragraph 2</p>'));
@@ -223,7 +223,7 @@ void main() {
       ''';
 
       final analyzer = AnalyzeByJSoup(html);
-      final result = analyzer.getString('h1 && span.author');
+      final result = analyzer.getString('h1 && span.author', cssMode: true);
 
       expect(result, 'Title\nAuthor');
     });
@@ -251,7 +251,7 @@ void main() {
 
     test('POST request with body', () {
       final analyzeUrl = AnalyzeUrl(
-        mUrl: '@POST:https://api.example.com/login,{"username":"admin"}',
+        mUrl: 'https://api.example.com/login,{"method":"POST","body":"{\\"username\\":\\"admin\\"}"}',
       );
 
       expect(analyzeUrl.method, 'POST');
@@ -323,7 +323,7 @@ void main() {
 
       // Parse chapters
       final jsoupAnalyzer = AnalyzeByJSoup(detailHtml);
-      final chapters = jsoupAnalyzer.getElements('ul.chapters li a');
+      final chapters = jsoupAnalyzer.getElements('@css:ul.chapters li a');
 
       expect(chapters?.length, 2);
     });

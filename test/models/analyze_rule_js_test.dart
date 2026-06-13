@@ -108,11 +108,12 @@ void main() {
     test('JavaScript error handling', () {
       analyzeRule.setContent('test'); // 同步方法
 
-      // 执行会出错的JS代码
+      // 执行会出错的JS代码，_evalJS 会捕获异常并返回 null
+      // getString 将 null 转换为空字符串
       final result = analyzeRule.getString('@js:nonExistentFunction()');
 
-      // 应该返回空字符串或错误信息
-      expect(result.isEmpty || result.contains('错误'), isTrue);
+      // 应该返回空字符串（_evalJS 捕获异常后返回 null，getString 转为 ''）
+      expect(result, equals(''));
     });
 
     test('JavaScript with complex expression', () {

@@ -43,7 +43,7 @@ class FlexChildStyle {
   static const defaultStyle = FlexChildStyle();
   
   factory FlexChildStyle.fromJson(Map<String, dynamic> json) =>
-      _$FlexChildStyleFromJson(JsonUtils.camelToSnakeKeys(json));
+      _$FlexChildStyleFromJson(json);
   
   Map<String, dynamic> toJson() => _$FlexChildStyleToJson(this);
   

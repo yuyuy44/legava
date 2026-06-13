@@ -126,12 +126,16 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
       if (star != null) {
-        await update(rssStars).write(_rssStarToCompanion(star));
+        await (update(rssStars)
+              ..where((t) => t.origin.equals(star.origin) & t.link.equals(star.link)))
+            .write(_rssStarToCompanion(star));
       }
 
       if (starList != null && starList.isNotEmpty) {
         for (final item in starList) {
-          await update(rssStars).write(_rssStarToCompanion(item));
+          await (update(rssStars)
+                ..where((t) => t.origin.equals(item.origin) & t.link.equals(item.link)))
+              .write(_rssStarToCompanion(item));
         }
       }
     });

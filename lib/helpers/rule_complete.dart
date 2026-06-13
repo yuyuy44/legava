@@ -18,7 +18,7 @@ class RuleComplete {
   );
 
   // 不能补全的规则（存在 js/json/{{xx}} 等复杂情况）
-  static final _notComplete = RegExp(r'^:|^##|\{\{|@js:|<js>|@Json:\|\$\.');
+  static final _notComplete = RegExp(r'^:|^##|\{\{|@js:|<js>|@Json:|\$\.');
 
   // 修正从图片获取信息
   static final _fixImgInfo = RegExp(

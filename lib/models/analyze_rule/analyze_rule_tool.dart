@@ -783,9 +783,9 @@ class AnalyzeRule {
       default: // AnalyzeMode.Default
         // 对齐原项目：isUrl 时使用 getString0 只取第一个结果
         if (isUrl) {
-          return _getAnalyzeByJSoup(content).getString0(rule);
+          return _getAnalyzeByJSoup(content).getString0(rule, cssMode: true);
         }
-        return _getAnalyzeByJSoup(content).getString(rule);
+        return _getAnalyzeByJSoup(content).getString(rule, cssMode: true);
     }
   }
 
@@ -807,7 +807,7 @@ class AnalyzeRule {
         // JS模式不返回元素列表
         return _evalJS(rule, content);
       default: // AnalyzeMode.Default
-        return _getAnalyzeByJSoup(content).getElements(rule);
+        return _getAnalyzeByJSoup(content).getElements(rule, cssMode: true);
     }
   }
 
@@ -825,9 +825,9 @@ class AnalyzeRule {
       default: // AnalyzeMode.Default
         // 对齐原项目：isUrl 时使用 getString0 只取第一个结果
         if (isUrl) {
-          return _getAnalyzeByJSoup(content).getString0(rule);
+          return _getAnalyzeByJSoup(content).getString0(rule, cssMode: true);
         }
-        return _getAnalyzeByJSoup(content).getString(rule);
+        return _getAnalyzeByJSoup(content).getString(rule, cssMode: true);
     }
   }
 
@@ -849,7 +849,7 @@ class AnalyzeRule {
         // JS模式不返回元素列表
         return await evalJSAsync(rule, result: content);
       default: // AnalyzeMode.Default
-        return _getAnalyzeByJSoup(content).getElements(rule);
+        return _getAnalyzeByJSoup(content).getElements(rule, cssMode: true);
     }
   }
 
@@ -935,6 +935,12 @@ class AnalyzeRule {
       final jsResult = _jsRuntime!.evaluate(wrappedScript);
 
       // 获取返回值
+      // flutter_js 的 evaluate 不会抛出异常，而是通过 isError 标记错误
+      // 对齐原项目：JS 执行错误时返回 null
+      if (jsResult.isError) {
+        print('JS执行错误: ${jsResult.stringResult}');
+        return null;
+      }
       return jsResult.stringResult;
     } catch (e) {
       print('JS执行错误: $e');

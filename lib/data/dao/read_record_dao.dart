@@ -45,9 +45,9 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
 
     return result.map((row) {
       return rrs.ReadRecordShow(
-        bookName: row.data['bookName'] as String,
-        readTime: row.data['readTime'] as int? ?? 0,
-        lastRead: row.data['lastRead'] as int? ?? 0,
+        bookName: row.data['book_name'] as String,
+        readTime: row.data['read_time'] as int? ?? 0,
+        lastRead: row.data['last_read'] as int? ?? 0,
       );
     }).toList();
   }
@@ -56,7 +56,7 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
   ///对应原项目 ReadRecordDao.kt - val allTime:Long
   Future<int> get allTime async {
     final result = await customSelect(
-      'SELECT COALESCE(SUM(readTime), 0) as totalTime FROM readRecords',
+      'SELECT COALESCE(SUM(read_time), 0) as totalTime FROM read_records',
       readsFrom: {readRecords},
     ).getSingle();
 
@@ -85,9 +85,9 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
 
     return result.map((row) {
       return rrs.ReadRecordShow(
-        bookName: row.data['bookName'] as String,
-        readTime: row.data['readTime'] as int? ?? 0,
-        lastRead: row.data['lastRead'] as int? ?? 0,
+        bookName: row.data['book_name'] as String,
+        readTime: row.data['read_time'] as int? ?? 0,
+        lastRead: row.data['last_read'] as int? ?? 0,
       );
     }).toList();
   }
@@ -176,12 +176,26 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
     // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
       if (record != null) {
-        await update(readRecords).write(_readRecordToCompanion(record));
+        await (update(readRecords)
+              ..where((t) =>
+                  t.deviceId.equals(record.deviceId) &
+                  t.bookName.equals(record.bookName)))
+            .write(ReadRecordsCompanion(
+          readTime: Value(record.readTime),
+          lastRead: Value(record.lastRead),
+        ));
       }
 
       if (recordList != null && recordList.isNotEmpty) {
         for (final item in recordList) {
-          await update(readRecords).write(_readRecordToCompanion(item));
+          await (update(readRecords)
+                ..where((t) =>
+                    t.deviceId.equals(item.deviceId) &
+                    t.bookName.equals(item.bookName)))
+              .write(ReadRecordsCompanion(
+            readTime: Value(item.readTime),
+            lastRead: Value(item.lastRead),
+          ));
         }
       }
     });

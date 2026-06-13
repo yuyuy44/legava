@@ -290,6 +290,17 @@ class AnalyzeUrl {
       for (final match in matches.reversed) {
         final content = match.group(1)?.trim() ?? '';
 
+        // 优先尝试简单变量替换（不依赖 JS 引擎）
+        // 对应原项目 evalJS(it)，当 JS 引擎不可用时作为降级方案
+        final simpleResult = _trySimpleVarReplace(content);
+        if (simpleResult != null) {
+          ruleUrl =
+              ruleUrl.substring(0, match.start) +
+              simpleResult +
+              ruleUrl.substring(match.end);
+          continue;
+        }
+
         // 将所有内容都作为 JS 代码执行（对应原项目的 evalJS(it)）
         // 这样 {{key}}、{{page}}、{{js:code}} 都能正确处理
         final jsResult = _evalJsSync(content);
@@ -326,6 +337,26 @@ class AnalyzeUrl {
     }
   }
 
+  /// 简单变量替换（不依赖 JS 引擎）
+  /// 对应原项目 evalJS(it)，当内容为已知变量名时直接返回值
+  /// 返回 null 表示不是简单变量，需要走 JS 引擎
+  String? _trySimpleVarReplace(String content) {
+    switch (content) {
+      case 'key':
+        return key ?? '';
+      case 'page':
+        return page?.toString() ?? '';
+      case 'speakText':
+        return speakText ?? '';
+      case 'speakSpeed':
+        return speakSpeed?.toString() ?? '';
+      case 'baseUrl':
+        return baseUrl;
+      default:
+        return null;
+    }
+  }
+
   /// 解析 URL
   void _analyzeUrl() {
     // 查找 URL 选项（使用静态常量 paramPattern）
@@ -349,7 +380,7 @@ class AnalyzeUrl {
 
     // 解析 URL 选项
     if (urlNoOption.length != ruleUrl.length && match != null) {
-      final urlOptionStr = ruleUrl.substring(match.start + 1); // 跳过 ','
+      final urlOptionStr = ruleUrl.substring(match.end);
 
       try {
         // 使用 JsonExtensions.parseJson()
@@ -450,10 +481,21 @@ class AnalyzeUrl {
       }
     } else if (method == 'POST') {
       if (body != null && body!.isNotEmpty) {
-        // 检查是否是 JSON 或 XML
-        if (!_isJson(body!) &&
+        // 自动设置 Content-Type（当未指定时）
+        if (headerMap['Content-Type'] == null ||
+            headerMap['Content-Type']!.isEmpty) {
+          if (_isJson(body!)) {
+            headerMap['Content-Type'] = 'application/json';
+          } else if (_isXml(body!)) {
+            headerMap['Content-Type'] = 'application/xml';
+          } else {
+            // 非 JSON/XML 的 body，进行表单编码
+            _analyzeFields(body!);
+            headerMap['Content-Type'] = 'application/x-www-form-urlencoded';
+          }
+        } else if (!_isJson(body!) &&
             !_isXml(body!) &&
-            !headerMap.containsKey('Content-Type')) {
+            headerMap['Content-Type']!.contains('x-www-form-urlencoded')) {
           _analyzeFields(body!);
         }
       }

@@ -43,7 +43,7 @@ void main() {
 
     test('POST request with JSON body', () {
       final analyzer = AnalyzeUrl(
-        mUrl: '@POST:https://example.com/api/search,{"query":"test"}',
+        mUrl: 'https://example.com/api/search,{"method":"POST","body":"{\\"query\\":\\"test\\"}"}',
       );
 
       expect(analyzer.method, equals('POST'));
@@ -81,7 +81,7 @@ void main() {
 
     test('Form data parsing', () {
       final analyzer = AnalyzeUrl(
-        mUrl: '@POST:https://example.com/login,username=admin&password=123456',
+        mUrl: 'https://example.com/login,{"method":"POST","body":"username=admin&password=123456"}',
       );
 
       expect(analyzer.method, equals('POST'));

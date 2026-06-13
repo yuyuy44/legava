@@ -254,7 +254,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
   ///对应原项目 ReplaceRuleDao.kt - val maxOrder:Int
   Future<int?> get maxOrder async {
     final result = await customSelect(
-      'SELECT MAX(sortOrder) as result FROM replace_rules',
+      'SELECT MAX(sort_order) as result FROM replace_rules',
       readsFrom: {replaceRules},
     ).getSingleOrNull();
 
@@ -428,7 +428,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
       excludeScope: row.excludeScope as String?,
       isEnabled: (row.isEnabled as int) == 1,
       isRegex: (row.isRegex as int) == 1,
-      timeoutMillisecond: row.timeoutMs as int? ?? 3000,
+      timeoutMillisecond: row.timeoutMillisecond as int? ?? 3000,
       order: row.sortOrder as int,
       scopeTitle: (row.scopeTitle as int?) == 1,
       scopeContent: (row.scopeContent as int?) == 1,

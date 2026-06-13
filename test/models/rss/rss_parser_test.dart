@@ -382,9 +382,9 @@ void main() {
       final rssSource = RssSource(
         sourceUrl: 'https://example.com',
         sourceName: '测试源',
-        ruleArticles: '-div.item',
-        ruleTitle: 'h2',
-        ruleLink: 'a@href',
+        ruleArticles: '-@css:div.item',
+        ruleTitle: '@css:h2',
+        ruleLink: '@css:a@href',
       );
 
       final (articles, _) = RssParserByRule.parseXML(
@@ -413,9 +413,9 @@ void main() {
       final rssSource = RssSource(
         sourceUrl: 'https://example.com',
         sourceName: '测试源',
-        ruleArticles: 'div.item',
-        ruleTitle: 'h2',
-        ruleLink: 'a@href',
+        ruleArticles: '@css:div.item',
+        ruleTitle: '@css:h2',
+        ruleLink: '@css:a@href',
         ruleNextPage: 'PAGE',
       );
 
@@ -442,9 +442,9 @@ void main() {
       final rssSource = RssSource(
         sourceUrl: 'https://example.com',
         sourceName: '测试源',
-        ruleArticles: 'div.item',
-        ruleTitle: 'h2',
-        ruleLink: 'a@href',
+        ruleArticles: '@css:div.item',
+        ruleTitle: '@css:h2',
+        ruleLink: '@css:a@href',
       );
 
       // 创建 RuleData 并设置变量
@@ -479,9 +479,9 @@ void main() {
       final rssSource = RssSource(
         sourceUrl: 'https://example.com',
         sourceName: '测试源',
-        ruleArticles: 'div.item',
-        ruleTitle: 'h2',
-        ruleLink: 'a@href',
+        ruleArticles: '@css:div.item',
+        ruleTitle: '@css:h2',
+        ruleLink: '@css:a@href',
         // ruleDescription 为空
       );
 
@@ -510,9 +510,9 @@ void main() {
       final rssSource = RssSource(
         sourceUrl: 'https://example.com',
         sourceName: '测试源',
-        ruleArticles: 'div.item',
-        ruleTitle: 'h2',
-        ruleLink: 'a@href',
+        ruleArticles: '@css:div.item',
+        ruleTitle: '@css:h2',
+        ruleLink: '@css:a@href',
       );
 
       final (articles, _) = RssParserByRule.parseXML(
@@ -541,10 +541,10 @@ void main() {
       final rssSource = RssSource(
         sourceUrl: 'https://example.com',
         sourceName: '测试源',
-        ruleArticles: 'div.item',
-        ruleTitle: 'h2',
-        ruleLink: 'a@href',
-        ruleNextPage: 'a.next@href',
+        ruleArticles: '@css:div.item',
+        ruleTitle: '@css:h2',
+        ruleLink: '@css:a@href',
+        ruleNextPage: '@css:a.next@href',
       );
 
       final (_, nextUrl) = RssParserByRule.parseXML(

@@ -44,7 +44,7 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
   ///对应原项目 HttpTTSDao.kt - val count:Int
   Future<int> get count async {
     final result = await customSelect(
-      'SELECT COUNT(*) as count FROM httpTTS',
+      'SELECT COUNT(*) as count FROM http_t_t_s',
       readsFrom: {httpTTS},
     ).getSingleOrNull();
 

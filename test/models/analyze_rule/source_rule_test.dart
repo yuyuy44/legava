@@ -136,34 +136,37 @@ void main() {
   });
 
   group('AnalyzeRule Tests', () {
-    test('splitSourceRule splits by && operator', () {
+    test('splitSourceRule splits by @js: prefix', () {
       final mockAnalyzer = MockAnalyzeRule();
       final analyzer = AnalyzeRule(ruleData: null);
 
-      final rules = analyzer.splitSourceRule('@css:.title&&@css:.author');
+      // splitSourceRule 按 JS 嵌入模式分割，不是按 &&/||/%% 分割
+      // 对齐原项目 AnalyzeRule.splitSourceRule()：使用 JS_PATTERN 分离嵌入的 JS 代码
+      final rules = analyzer.splitSourceRule('@css:.title@js:result.toUpperCase()');
 
       expect(rules.length, equals(2));
-      // @css: 前缀会被移除
-      expect(rules[0].rule, equals('.title'));
-      expect(rules[1].rule, equals('.author'));
+      expect(rules[0].mode, equals(AnalyzeMode.Default));
+      expect(rules[1].mode, equals(AnalyzeMode.Js));
     });
 
-    test('splitSourceRule splits by || operator', () {
+    test('splitSourceRule handles && as part of single rule', () {
       final mockAnalyzer = MockAnalyzeRule();
       final analyzer = AnalyzeRule(ruleData: null);
 
+      // &&/||/%% 不是 splitSourceRule 的分割符，它们由 RuleAnalyzer.splitRule 处理
+      // 对齐原项目：splitSourceRule 只分离 JS 代码，&&/||/%% 在 SourceRule 内部处理
       final rules = analyzer.splitSourceRule('@css:.title||@css:h1');
 
-      expect(rules.length, equals(2));
+      expect(rules.length, equals(1));
     });
 
-    test('splitSourceRule splits by %% operator', () {
+    test('splitSourceRule handles %% as part of single rule', () {
       final mockAnalyzer = MockAnalyzeRule();
       final analyzer = AnalyzeRule(ruleData: null);
 
       final rules = analyzer.splitSourceRule('@css:.title%%@css:.content');
 
-      expect(rules.length, equals(2));
+      expect(rules.length, equals(1));
     });
 
     test('splitSourceRule caches results', () {

@@ -509,12 +509,12 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   /// fun has(name: String, author: String): Boolean
   Future<bool> hasByNameAuthor(String name, String author) async {
     final query = customSelect(
-      'SELECT EXISTS(SELECT 1 FROM books WHERE name = ? AND author = ?) as exists',
+      'SELECT EXISTS(SELECT 1 FROM books WHERE name = ? AND author = ?) as has_result',
       variables: [Variable.withString(name), Variable.withString(author)],
       readsFrom: {books},
     );
     final result = await query.getSingleOrNull();
-    return result?.data['exists'] == 1;
+    return result?.data['has_result'] == 1;
   }
 
   ///对应原项目 BookDao.kt - Line 128 - val minOrder:Int
@@ -730,7 +730,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
         SELECT 1 FROM books 
         WHERE type & ? > 0 
         AND (origin_name = ? OR (origin != ? AND origin LIKE ?))
-      ) as exists
+      ) as has_result
       ''',
       variables: [
         Variable.withInt(BookType.local),
@@ -742,7 +742,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     );
 
     final result = await query.getSingleOrNull();
-    return (result?.read<int>('exists') ?? 0) == 1;
+    return (result?.read<int>('has_result') ?? 0) == 1;
   }
 
   /// 更新阅读进度（对应原项目 upProgress）

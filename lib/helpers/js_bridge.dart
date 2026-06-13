@@ -316,7 +316,25 @@ class JsBridge {
   // ==================== 类型转换辅助 ====================
 
   String _getString(dynamic value) {
-    if (value is String) return value;
+    // flutter_js 的 onMessage 回调传递的是 jsonDecode(message) 的结果
+    // 当 JS 端调用 sendMessage(name, JSON.stringify(args)) 时，
+    // 回调接收的是已解析的 Dart List，例如 ["Hello"]
+    if (value is List && value.isNotEmpty) {
+      return value[0]?.toString() ?? '';
+    }
+    if (value is String) {
+      // 兼容非 flutter_js 引擎（可能传递原始 JSON 字符串）
+      try {
+        final decoded = _jsonDecode(value);
+        if (decoded is List && decoded.isNotEmpty) {
+          return decoded[0]?.toString() ?? '';
+        }
+        if (decoded is String) return decoded;
+      } catch (_) {
+        // 不是 JSON，直接返回
+      }
+      return value;
+    }
     if (value is Map && value.containsKey('message')) {
       return value['message'].toString();
     }
@@ -335,7 +353,23 @@ class JsBridge {
   }
 
   String _toString(dynamic value) {
-    if (value is String) return value;
+    // flutter_js 的 onMessage 回调传递的是 jsonDecode(message) 的结果
+    if (value is List && value.isNotEmpty) {
+      return value[0]?.toString() ?? '';
+    }
+    if (value is String) {
+      // 兼容非 flutter_js 引擎（可能传递原始 JSON 字符串）
+      try {
+        final decoded = _jsonDecode(value);
+        if (decoded is List && decoded.isNotEmpty) {
+          return decoded[0]?.toString() ?? '';
+        }
+        if (decoded is String) return decoded;
+      } catch (_) {
+        // 不是 JSON，直接返回
+      }
+      return value;
+    }
     if (value is Map && value.containsKey('message')) {
       return value['message'].toString();
     }

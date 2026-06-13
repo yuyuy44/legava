@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
+import 'package:legado_flutter/models/analyze_rule/source_rule.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/helpers/rule_big_data_help.dart';
 
@@ -206,19 +207,28 @@ void main() {
 
     // ==================== splitSourceRule 测试 ====================
 
-    test('splitSourceRule splits by &&', () {
+    test('splitSourceRule splits by @js: prefix', () {
+      // splitSourceRule 按 JS 嵌入模式分割，不是按 &&/||/%% 分割
+      // 对齐原项目 AnalyzeRule.splitSourceRule()：使用 JS_PATTERN 分离嵌入的 JS 代码
+      final rules = analyzer.splitSourceRule('@css:.a@js:result.toUpperCase()');
+      expect(rules.length, equals(2));
+      expect(rules[0].mode, equals(AnalyzeMode.Default));
+      expect(rules[1].mode, equals(AnalyzeMode.Js));
+    });
+
+    test('splitSourceRule splits by <js>...</js> tag', () {
+      final rules = analyzer.splitSourceRule('@css:.a<js>result.name</js>@css:.b');
+      expect(rules.length, equals(3));
+      expect(rules[0].mode, equals(AnalyzeMode.Default));
+      expect(rules[1].mode, equals(AnalyzeMode.Js));
+      expect(rules[2].mode, equals(AnalyzeMode.Default));
+    });
+
+    test('splitSourceRule handles rule without JS as single rule', () {
+      // &&/||/%% 不是 splitSourceRule 的分割符，它们由 RuleAnalyzer.splitRule 处理
+      // 对齐原项目：splitSourceRule 只分离 JS 代码，&&/||/%% 在 SourceRule 内部处理
       final rules = analyzer.splitSourceRule('@css:.a&&@css:.b');
-      expect(rules.length, equals(2));
-    });
-
-    test('splitSourceRule splits by ||', () {
-      final rules = analyzer.splitSourceRule('@css:.a||@css:.b');
-      expect(rules.length, equals(2));
-    });
-
-    test('splitSourceRule splits by %% (for non-elements)', () {
-      final rules = analyzer.splitSourceRule('@css:.a%%@css:.b');
-      expect(rules.length, equals(2));
+      expect(rules.length, equals(1));
     });
 
     test('splitSourceRule handles single rule', () {

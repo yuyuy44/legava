@@ -160,7 +160,10 @@ class AnalyzeByJSoup {
   /// 对齐原项目 AnalyzeByJSoup.getElements()：
   /// - CSS模式：直接使用CSS选择器
   /// - 非CSS模式：使用@分割规则，递归调用getElements实现多级选择器
-  List<html.Element>? getElements(String selector) {
+  ///
+  /// [cssMode] 当从 AnalyzeRule 的 Default 模式调用时为 true，
+  /// 表示规则应作为 CSS 选择器处理（对齐原项目 JSoup.select() 行为）
+  List<html.Element>? getElements(String selector, {bool cssMode = false}) {
     if (selector.isEmpty) return null;
 
     final sourceRule = SourceRule(selector);
@@ -169,7 +172,7 @@ class AnalyzeByJSoup {
 
     final elementsList = <List<html.Element>>[];
 
-    if (sourceRule.isCss) {
+    if (sourceRule.isCss || cssMode) {
       // CSS模式：直接使用CSS选择器
       for (final ruleStr in rules) {
         final temp = _getResult(ruleStr);
@@ -325,7 +328,9 @@ class AnalyzeByJSoup {
   /// 对齐原项目 AnalyzeByJSoup.getStringList()：
   /// - CSS模式：使用CSS选择器 + @属性名
   /// - 非CSS模式：使用@分割规则，逐级选择元素，最后提取属性
-  List<String> getStringList(String selector) {
+  ///
+  /// [cssMode] 当从 AnalyzeRule 的 Default 模式调用时为 true
+  List<String> getStringList(String selector, {bool cssMode = false}) {
     final result = <String>[];
     final sourceRule = SourceRule(selector);
     final ruleAnalyzer = RuleAnalyzer(sourceRule.elementsRule);
@@ -336,7 +341,7 @@ class AnalyzeByJSoup {
     for (final ruleStr in rules) {
       List<String>? temp;
 
-      if (sourceRule.isCss) {
+      if (sourceRule.isCss || cssMode) {
         // CSS模式：使用CSS选择器 + @属性名
         final lastIndex = ruleStr.lastIndexOf('@');
         if (lastIndex > 0) {
@@ -417,7 +422,7 @@ class AnalyzeByJSoup {
   /// 根据最后一个规则获取内容（对应原项目 getResultLast）
   List<String> _getResultLast(List<html.Element> elements, String lastRule) {
     final textS = <String>[];
-    switch (lastRule) {
+    switch (lastRule.toLowerCase()) {
       case 'text':
         for (final element in elements) {
           final text = element.text.trim();
@@ -426,7 +431,7 @@ class AnalyzeByJSoup {
           }
         }
 
-      case 'textNodes':
+      case 'textnodes':
         for (final element in elements) {
           final tn = <String>[];
           for (final node in element.nodes) {
@@ -442,7 +447,7 @@ class AnalyzeByJSoup {
           }
         }
 
-      case 'ownText':
+      case 'owntext':
         for (final element in elements) {
           final directTexts = element.nodes
               .whereType<html.Text>()
@@ -483,9 +488,9 @@ class AnalyzeByJSoup {
   ///
   /// 对齐原项目 AnalyzeByJSoup.getString()：
   /// 直接调用 getStringList 并合并结果
-  String? getString(String rule) {
+  String? getString(String rule, {bool cssMode = false}) {
     if (rule.isEmpty) return null;
-    final list = getStringList(rule);
+    final list = getStringList(rule, cssMode: cssMode);
     if (list.isEmpty) return null;
     if (list.length == 1) return list.first;
     return list.join('\n');
@@ -494,36 +499,36 @@ class AnalyzeByJSoup {
   /// 获取一个字符串（只取第一个结果）
   /// 对齐原项目 AnalyzeByJSoup.getString0()
   /// 在 isUrl 模式下使用，避免多结果拼接导致URL错误
-  String getString0(String rule) {
-    final list = getStringList(rule);
+  String getString0(String rule, {bool cssMode = false}) {
+    final list = getStringList(rule, cssMode: cssMode);
     if (list.isEmpty) return '';
     return list[0];
   }
   
   /// 获取属性值
   String? getAttr(String selector, String attr) {
-    final elements = getElements(selector);
+    final elements = getElements(selector, cssMode: true);
     if (elements == null || elements.isEmpty) return null;
     return elements.first.attributes[attr];
   }
-  
+
   /// 获取HTML内容
   String? getHtml(String selector) {
-    final elements = getElements(selector);
+    final elements = getElements(selector, cssMode: true);
     if (elements == null || elements.isEmpty) return null;
     return elements.map((e) => e.outerHtml).join('\n');
   }
-  
+
   /// 获取内部HTML
   String? getInnerHtml(String selector) {
-    final elements = getElements(selector);
+    final elements = getElements(selector, cssMode: true);
     if (elements == null || elements.isEmpty) return null;
     return elements.map((e) => e.innerHtml).join('\n');
   }
 
   /// 获取文本节点内容
   String? getTextNodes(String selector) {
-    final elements = getElements(selector);
+    final elements = getElements(selector, cssMode: true);
     if (elements == null || elements.isEmpty) return null;
     
     final textNodes = <String>[];
@@ -543,7 +548,7 @@ class AnalyzeByJSoup {
 
   /// 获取直属文本内容（不含子元素）
   String? getOwnText(String selector) {
-    final elements = getElements(selector);
+    final elements = getElements(selector, cssMode: true);
     if (elements == null || elements.isEmpty) return null;
     
     final ownTexts = <String>[];
@@ -564,7 +569,7 @@ class AnalyzeByJSoup {
 
   /// 获取清理后的HTML（移除script和style标签）
   String? getCleanHtml(String selector) {
-    final elements = getElements(selector);
+    final elements = getElements(selector, cssMode: true);
     if (elements == null || elements.isEmpty) return null;
     
     // 克隆元素以避免修改原始DOM

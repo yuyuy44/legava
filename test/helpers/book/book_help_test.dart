@@ -44,7 +44,7 @@ void main() {
 
       // 清理
       await BookHelp.clearCacheByBook(book);
-    });
+    }, skip: '需要真实文件系统（path_provider），CI 中不可用');
   });
 
   group('BookHelp - 缓存管理', () {
@@ -75,7 +75,7 @@ void main() {
 
       // 验证缓存已清除
       expect(await BookHelp.hasContent(book, chapter), isFalse);
-    });
+    }, skip: '需要真实文件系统（path_provider），CI 中不可用');
 
     test('updateCacheFolder - 更新缓存文件夹名称', () async {
       final oldBook = Book(
@@ -122,7 +122,7 @@ void main() {
 
       // 清理
       await BookHelp.clearCacheByBook(newBook);
-    });
+    }, skip: '需要真实文件系统（path_provider），CI 中不可用');
   });
 
   group('BookHelp - 章节检测', () {
@@ -156,7 +156,7 @@ void main() {
 
       // 清理
       await BookHelp.clearCacheByBook(book);
-    });
+    }, skip: '需要真实文件系统（path_provider），CI 中不可用');
 
     test('getChapterFiles - 获取章节文件列表', () async {
       final book = Book(
@@ -186,7 +186,7 @@ void main() {
 
       // 清理
       await BookHelp.clearCacheByBook(book);
-    });
+    }, skip: '需要真实文件系统（path_provider），CI 中不可用');
 
     test('hasContent - TXT本地书直接返回true', () async {
       final book = Book(
@@ -383,7 +383,7 @@ void main() {
 
       // 清理
       await tempDir.delete(recursive: true);
-    });
+    }, skip: '需要真实文件系统（path_provider），CI 中不可用');
 
     test('getEpubFile - 非EPUB文件', () async {
       final book = Book(
@@ -398,7 +398,7 @@ void main() {
       final result = await BookHelp.getEpubFile(book);
 
       expect(result, isNull);
-    });
+    }, skip: '需要真实文件系统（path_provider），CI 中不可用');
   });
 
   group('BookHelp - 本地文件访问', () {
@@ -424,7 +424,7 @@ void main() {
 
       // 清理
       await tempDir.delete(recursive: true);
-    });
+    }, skip: '需要真实文件系统（path_provider），CI 中不可用');
 
     test('getBookFilePath - 非本地书籍', () async {
       final book = Book(
@@ -439,7 +439,7 @@ void main() {
       final filePath = await BookHelp.getBookFilePath(book);
 
       expect(filePath, isNull);
-    });
+    }, skip: '需要真实文件系统（path_provider），CI 中不可用');
 
     test('getBookFilePath - 文件不存在', () async {
       final book = Book(
@@ -454,6 +454,6 @@ void main() {
       final filePath = await BookHelp.getBookFilePath(book);
 
       expect(filePath, isNull);
-    });
+    }, skip: '需要真实文件系统（path_provider），CI 中不可用');
   });
 }
