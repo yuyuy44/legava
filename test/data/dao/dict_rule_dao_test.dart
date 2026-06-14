@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legado_flutter/data/app_database_schema.dart' hide DictRule;
@@ -117,11 +116,13 @@ void main() {
     });
 
     test('all returns rules ordered by sortNumber', () async {
-      await dao.insertDictRule(dictRuleList: <DictRule>[
-        createRule(name: 'C', sortNumber: 30),
-        createRule(name: 'A', sortNumber: 10),
-        createRule(name: 'B', sortNumber: 20),
-      ]);
+      await dao.insertDictRule(
+        dictRuleList: <DictRule>[
+          createRule(name: 'C', sortNumber: 30),
+          createRule(name: 'A', sortNumber: 10),
+          createRule(name: 'B', sortNumber: 20),
+        ],
+      );
 
       final all = await dao.all;
       expect(all[0].name, equals('A'));
@@ -130,11 +131,13 @@ void main() {
     });
 
     test('enabled returns only enabled rules', () async {
-      await dao.insertDictRule(dictRuleList: <DictRule>[
-        createRule(name: 'Enabled1', enabled: true),
-        createRule(name: 'Disabled1', enabled: false),
-        createRule(name: 'Enabled2', enabled: true),
-      ]);
+      await dao.insertDictRule(
+        dictRuleList: <DictRule>[
+          createRule(name: 'Enabled1', enabled: true),
+          createRule(name: 'Disabled1', enabled: false),
+          createRule(name: 'Enabled2', enabled: true),
+        ],
+      );
 
       final enabled = await dao.enabled;
       expect(enabled.length, equals(2));
@@ -142,21 +145,25 @@ void main() {
     });
 
     test('enabled returns empty when all rules are disabled', () async {
-      await dao.insertDictRule(dictRuleList: <DictRule>[
-        createRule(name: 'D1', enabled: false),
-        createRule(name: 'D2', enabled: false),
-      ]);
+      await dao.insertDictRule(
+        dictRuleList: <DictRule>[
+          createRule(name: 'D1', enabled: false),
+          createRule(name: 'D2', enabled: false),
+        ],
+      );
 
       final enabled = await dao.enabled;
       expect(enabled, isEmpty);
     });
 
     test('enabled returns rules ordered by sortNumber', () async {
-      await dao.insertDictRule(dictRuleList: <DictRule>[
-        createRule(name: 'E2', enabled: true, sortNumber: 20),
-        createRule(name: 'E1', enabled: true, sortNumber: 10),
-        createRule(name: 'D1', enabled: false, sortNumber: 5),
-      ]);
+      await dao.insertDictRule(
+        dictRuleList: <DictRule>[
+          createRule(name: 'E2', enabled: true, sortNumber: 20),
+          createRule(name: 'E1', enabled: true, sortNumber: 10),
+          createRule(name: 'D1', enabled: false, sortNumber: 5),
+        ],
+      );
 
       final enabled = await dao.enabled;
       expect(enabled.length, equals(2));
@@ -202,15 +209,19 @@ void main() {
     });
 
     test('update multiple rules via list', () async {
-      await dao.insertDictRule(dictRuleList: <DictRule>[
-        createRule(name: 'R1', urlRule: 'old1'),
-        createRule(name: 'R2', urlRule: 'old2'),
-      ]);
+      await dao.insertDictRule(
+        dictRuleList: <DictRule>[
+          createRule(name: 'R1', urlRule: 'old1'),
+          createRule(name: 'R2', urlRule: 'old2'),
+        ],
+      );
 
-      await dao.updateDictRule(dictRuleList: <DictRule>[
-        createRule(name: 'R1', urlRule: 'new1'),
-        createRule(name: 'R2', urlRule: 'new2'),
-      ]);
+      await dao.updateDictRule(
+        dictRuleList: <DictRule>[
+          createRule(name: 'R1', urlRule: 'new1'),
+          createRule(name: 'R2', urlRule: 'new2'),
+        ],
+      );
 
       final found1 = await dao.getByName('R1');
       final found2 = await dao.getByName('R2');
@@ -219,11 +230,13 @@ void main() {
     });
 
     test('update with both single and list updates all', () async {
-      await dao.insertDictRule(dictRuleList: <DictRule>[
-        createRule(name: 'R1', urlRule: 'old1'),
-        createRule(name: 'R2', urlRule: 'old2'),
-        createRule(name: 'R3', urlRule: 'old3'),
-      ]);
+      await dao.insertDictRule(
+        dictRuleList: <DictRule>[
+          createRule(name: 'R1', urlRule: 'old1'),
+          createRule(name: 'R2', urlRule: 'old2'),
+          createRule(name: 'R3', urlRule: 'old3'),
+        ],
+      );
 
       await dao.updateDictRule(
         dictRule: createRule(name: 'R1', urlRule: 'new1'),
@@ -270,15 +283,19 @@ void main() {
     });
 
     test('delete multiple rules via list', () async {
-      await dao.insertDictRule(dictRuleList: <DictRule>[
-        createRule(name: 'R1'),
-        createRule(name: 'R2'),
-        createRule(name: 'R3'),
-      ]);
-      await dao.deleteDictRule(dictRuleList: <DictRule>[
-        createRule(name: 'R1'),
-        createRule(name: 'R3'),
-      ]);
+      await dao.insertDictRule(
+        dictRuleList: <DictRule>[
+          createRule(name: 'R1'),
+          createRule(name: 'R2'),
+          createRule(name: 'R3'),
+        ],
+      );
+      await dao.deleteDictRule(
+        dictRuleList: <DictRule>[
+          createRule(name: 'R1'),
+          createRule(name: 'R3'),
+        ],
+      );
 
       final all = await dao.all;
       expect(all.length, equals(1));
@@ -286,11 +303,13 @@ void main() {
     });
 
     test('delete with both single and list deletes all specified', () async {
-      await dao.insertDictRule(dictRuleList: <DictRule>[
-        createRule(name: 'R1'),
-        createRule(name: 'R2'),
-        createRule(name: 'R3'),
-      ]);
+      await dao.insertDictRule(
+        dictRuleList: <DictRule>[
+          createRule(name: 'R1'),
+          createRule(name: 'R2'),
+          createRule(name: 'R3'),
+        ],
+      );
       await dao.deleteDictRule(
         dictRule: createRule(name: 'R1'),
         dictRuleList: <DictRule>[createRule(name: 'R2')],
@@ -322,10 +341,12 @@ void main() {
     test('flowAll emits list of rules ordered by sortNumber', () async {
       final stream = dao.flowAll();
 
-      await dao.insertDictRule(dictRuleList: <DictRule>[
-        createRule(name: 'B', sortNumber: 2),
-        createRule(name: 'A', sortNumber: 1),
-      ]);
+      await dao.insertDictRule(
+        dictRuleList: <DictRule>[
+          createRule(name: 'B', sortNumber: 2),
+          createRule(name: 'A', sortNumber: 1),
+        ],
+      );
 
       final emitted = await stream.first;
       expect(emitted.length, equals(2));

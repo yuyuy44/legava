@@ -1,12 +1,10 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database.dart' hide isNull, isNotNull;
 import 'package:legado_flutter/data/app_database_schema.dart'
     hide isNull, isNotNull, ReadRecord;
-import 'package:legado_flutter/data/dao/read_record_dao.dart' hide isNull, isNotNull;
+import 'package:legado_flutter/data/dao/read_record_dao.dart'
+    hide isNull, isNotNull;
 import 'package:legado_flutter/data/entities/read_record.dart';
-import 'package:legado_flutter/data/entities/read_record_show.dart';
 
 AppDatabase createTestDb() {
   return AppDatabase(NativeDatabase.memory());
@@ -29,11 +27,28 @@ void main() {
   // Helper: insert sample records for reuse
   // =========================================================================
   Future<void> insertSampleRecords() async {
-    await readRecordDao.insertReadRecord(recordList: <ReadRecord>[
-      ReadRecord(deviceId: 'dev1', bookName: 'BookA', readTime: 100, lastRead: 1000),
-      ReadRecord(deviceId: 'dev2', bookName: 'BookA', readTime: 200, lastRead: 2000),
-      ReadRecord(deviceId: 'dev1', bookName: 'BookB', readTime: 300, lastRead: 3000),
-    ]);
+    await readRecordDao.insertReadRecord(
+      recordList: <ReadRecord>[
+        ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+          readTime: 100,
+          lastRead: 1000,
+        ),
+        ReadRecord(
+          deviceId: 'dev2',
+          bookName: 'BookA',
+          readTime: 200,
+          lastRead: 2000,
+        ),
+        ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookB',
+          readTime: 300,
+          lastRead: 3000,
+        ),
+      ],
+    );
   }
 
   // =========================================================================
@@ -41,7 +56,12 @@ void main() {
   // =========================================================================
   group('insertReadRecord', () {
     test('insert a single read record', () async {
-      final record = ReadRecord(deviceId: 'dev1', bookName: 'BookA', readTime: 50, lastRead: 1000);
+      final record = ReadRecord(
+        deviceId: 'dev1',
+        bookName: 'BookA',
+        readTime: 50,
+        lastRead: 1000,
+      );
       await readRecordDao.insertReadRecord(record: record);
 
       final all = await readRecordDao.all;
@@ -54,8 +74,18 @@ void main() {
 
     test('insert multiple read records via recordList', () async {
       final records = <ReadRecord>[
-        ReadRecord(deviceId: 'dev1', bookName: 'BookA', readTime: 10, lastRead: 100),
-        ReadRecord(deviceId: 'dev2', bookName: 'BookB', readTime: 20, lastRead: 200),
+        ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+          readTime: 10,
+          lastRead: 100,
+        ),
+        ReadRecord(
+          deviceId: 'dev2',
+          bookName: 'BookB',
+          readTime: 20,
+          lastRead: 200,
+        ),
       ];
       await readRecordDao.insertReadRecord(recordList: records);
 
@@ -64,10 +94,25 @@ void main() {
     });
 
     test('insert both single record and recordList at the same time', () async {
-      final single = ReadRecord(deviceId: 'dev1', bookName: 'BookA', readTime: 10, lastRead: 100);
+      final single = ReadRecord(
+        deviceId: 'dev1',
+        bookName: 'BookA',
+        readTime: 10,
+        lastRead: 100,
+      );
       final list = <ReadRecord>[
-        ReadRecord(deviceId: 'dev2', bookName: 'BookB', readTime: 20, lastRead: 200),
-        ReadRecord(deviceId: 'dev3', bookName: 'BookC', readTime: 30, lastRead: 300),
+        ReadRecord(
+          deviceId: 'dev2',
+          bookName: 'BookB',
+          readTime: 20,
+          lastRead: 200,
+        ),
+        ReadRecord(
+          deviceId: 'dev3',
+          bookName: 'BookC',
+          readTime: 30,
+          lastRead: 300,
+        ),
       ];
       await readRecordDao.insertReadRecord(record: single, recordList: list);
 
@@ -88,10 +133,20 @@ void main() {
     });
 
     test('insert replaces existing record with same composite key', () async {
-      final r1 = ReadRecord(deviceId: 'dev1', bookName: 'BookA', readTime: 50, lastRead: 1000);
+      final r1 = ReadRecord(
+        deviceId: 'dev1',
+        bookName: 'BookA',
+        readTime: 50,
+        lastRead: 1000,
+      );
       await readRecordDao.insertReadRecord(record: r1);
 
-      final r2 = ReadRecord(deviceId: 'dev1', bookName: 'BookA', readTime: 99, lastRead: 2000);
+      final r2 = ReadRecord(
+        deviceId: 'dev1',
+        bookName: 'BookA',
+        readTime: 99,
+        lastRead: 2000,
+      );
       await readRecordDao.insertReadRecord(record: r2);
 
       final all = await readRecordDao.all;
@@ -126,28 +181,43 @@ void main() {
       expect(shows, isEmpty);
     });
 
-    test('groups records by bookName with summed readTime and max lastRead', () async {
-      await insertSampleRecords();
-      final shows = await readRecordDao.allShow;
+    test(
+      'groups records by bookName with summed readTime and max lastRead',
+      () async {
+        await insertSampleRecords();
+        final shows = await readRecordDao.allShow;
 
-      // BookA: readTime = 100+200 = 300, lastRead = max(1000,2000) = 2000
-      // BookB: readTime = 300, lastRead = 3000
-      expect(shows.length, 2);
+        // BookA: readTime = 100+200 = 300, lastRead = max(1000,2000) = 2000
+        // BookB: readTime = 300, lastRead = 3000
+        expect(shows.length, 2);
 
-      final bookA = shows.firstWhere((s) => s.bookName == 'BookA');
-      expect(bookA.readTime, 300);
-      expect(bookA.lastRead, 2000);
+        final bookA = shows.firstWhere((s) => s.bookName == 'BookA');
+        expect(bookA.readTime, 300);
+        expect(bookA.lastRead, 2000);
 
-      final bookB = shows.firstWhere((s) => s.bookName == 'BookB');
-      expect(bookB.readTime, 300);
-      expect(bookB.lastRead, 3000);
-    });
+        final bookB = shows.firstWhere((s) => s.bookName == 'BookB');
+        expect(bookB.readTime, 300);
+        expect(bookB.lastRead, 3000);
+      },
+    );
 
     test('results are ordered by bookName case-insensitively', () async {
-      await readRecordDao.insertReadRecord(recordList: <ReadRecord>[
-        ReadRecord(deviceId: 'dev1', bookName: 'beta', readTime: 10, lastRead: 100),
-        ReadRecord(deviceId: 'dev1', bookName: 'Alpha', readTime: 20, lastRead: 200),
-      ]);
+      await readRecordDao.insertReadRecord(
+        recordList: <ReadRecord>[
+          ReadRecord(
+            deviceId: 'dev1',
+            bookName: 'beta',
+            readTime: 10,
+            lastRead: 100,
+          ),
+          ReadRecord(
+            deviceId: 'dev1',
+            bookName: 'Alpha',
+            readTime: 20,
+            lastRead: 200,
+          ),
+        ],
+      );
       final shows = await readRecordDao.allShow;
       expect(shows.first.bookName, 'Alpha');
       expect(shows.last.bookName, 'beta');
@@ -212,17 +282,29 @@ void main() {
       expect(total, isNull);
     });
 
-    test('dual param mode returns readTime for specific device and bookName', () async {
-      await insertSampleRecords();
-      final time = await readRecordDao.getReadTime(deviceId: 'dev1', bookName: 'BookA');
-      expect(time, 100);
-    });
+    test(
+      'dual param mode returns readTime for specific device and bookName',
+      () async {
+        await insertSampleRecords();
+        final time = await readRecordDao.getReadTime(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+        );
+        expect(time, 100);
+      },
+    );
 
-    test('dual param mode returns null for non-existent composite key', () async {
-      await insertSampleRecords();
-      final time = await readRecordDao.getReadTime(deviceId: 'dev99', bookName: 'BookA');
-      expect(time, isNull);
-    });
+    test(
+      'dual param mode returns null for non-existent composite key',
+      () async {
+        await insertSampleRecords();
+        final time = await readRecordDao.getReadTime(
+          deviceId: 'dev99',
+          bookName: 'BookA',
+        );
+        expect(time, isNull);
+      },
+    );
   });
 
   // =========================================================================
@@ -230,10 +312,20 @@ void main() {
   // =========================================================================
   group('updateReadRecord', () {
     test('update a single read record', () async {
-      final record = ReadRecord(deviceId: 'dev1', bookName: 'BookA', readTime: 50, lastRead: 1000);
+      final record = ReadRecord(
+        deviceId: 'dev1',
+        bookName: 'BookA',
+        readTime: 50,
+        lastRead: 1000,
+      );
       await readRecordDao.insertReadRecord(record: record);
 
-      final updated = ReadRecord(deviceId: 'dev1', bookName: 'BookA', readTime: 99, lastRead: 2000);
+      final updated = ReadRecord(
+        deviceId: 'dev1',
+        bookName: 'BookA',
+        readTime: 99,
+        lastRead: 2000,
+      );
       await readRecordDao.updateReadRecord(record: updated);
 
       final all = await readRecordDao.all;
@@ -243,7 +335,12 @@ void main() {
     });
 
     test('update non-existent record does not insert it', () async {
-      final record = ReadRecord(deviceId: 'dev1', bookName: 'BookA', readTime: 50, lastRead: 1000);
+      final record = ReadRecord(
+        deviceId: 'dev1',
+        bookName: 'BookA',
+        readTime: 50,
+        lastRead: 1000,
+      );
       await readRecordDao.updateReadRecord(record: record);
 
       final all = await readRecordDao.all;
@@ -251,15 +348,39 @@ void main() {
     });
 
     test('update multiple records via recordList', () async {
-      await readRecordDao.insertReadRecord(recordList: <ReadRecord>[
-        ReadRecord(deviceId: 'dev1', bookName: 'BookA', readTime: 10, lastRead: 100),
-        ReadRecord(deviceId: 'dev2', bookName: 'BookB', readTime: 20, lastRead: 200),
-      ]);
+      await readRecordDao.insertReadRecord(
+        recordList: <ReadRecord>[
+          ReadRecord(
+            deviceId: 'dev1',
+            bookName: 'BookA',
+            readTime: 10,
+            lastRead: 100,
+          ),
+          ReadRecord(
+            deviceId: 'dev2',
+            bookName: 'BookB',
+            readTime: 20,
+            lastRead: 200,
+          ),
+        ],
+      );
 
-      await readRecordDao.updateReadRecord(recordList: <ReadRecord>[
-        ReadRecord(deviceId: 'dev1', bookName: 'BookA', readTime: 55, lastRead: 500),
-        ReadRecord(deviceId: 'dev2', bookName: 'BookB', readTime: 66, lastRead: 600),
-      ]);
+      await readRecordDao.updateReadRecord(
+        recordList: <ReadRecord>[
+          ReadRecord(
+            deviceId: 'dev1',
+            bookName: 'BookA',
+            readTime: 55,
+            lastRead: 500,
+          ),
+          ReadRecord(
+            deviceId: 'dev2',
+            bookName: 'BookB',
+            readTime: 66,
+            lastRead: 600,
+          ),
+        ],
+      );
 
       final all = await readRecordDao.all;
       final a = all.firstWhere((r) => r.bookName == 'BookA');
@@ -269,7 +390,12 @@ void main() {
     });
 
     test('update with null record and null recordList does nothing', () async {
-      final record = ReadRecord(deviceId: 'dev1', bookName: 'BookA', readTime: 50, lastRead: 1000);
+      final record = ReadRecord(
+        deviceId: 'dev1',
+        bookName: 'BookA',
+        readTime: 50,
+        lastRead: 1000,
+      );
       await readRecordDao.insertReadRecord(record: record);
 
       await readRecordDao.updateReadRecord();
@@ -284,7 +410,12 @@ void main() {
   // =========================================================================
   group('deleteReadRecord', () {
     test('delete a single read record', () async {
-      final record = ReadRecord(deviceId: 'dev1', bookName: 'BookA', readTime: 50, lastRead: 1000);
+      final record = ReadRecord(
+        deviceId: 'dev1',
+        bookName: 'BookA',
+        readTime: 50,
+        lastRead: 1000,
+      );
       await readRecordDao.insertReadRecord(record: record);
 
       await readRecordDao.deleteReadRecord(record: record);
@@ -295,16 +426,30 @@ void main() {
 
     test('delete multiple records via recordList', () async {
       final records = <ReadRecord>[
-        ReadRecord(deviceId: 'dev1', bookName: 'BookA', readTime: 10, lastRead: 100),
-        ReadRecord(deviceId: 'dev2', bookName: 'BookB', readTime: 20, lastRead: 200),
-        ReadRecord(deviceId: 'dev3', bookName: 'BookC', readTime: 30, lastRead: 300),
+        ReadRecord(
+          deviceId: 'dev1',
+          bookName: 'BookA',
+          readTime: 10,
+          lastRead: 100,
+        ),
+        ReadRecord(
+          deviceId: 'dev2',
+          bookName: 'BookB',
+          readTime: 20,
+          lastRead: 200,
+        ),
+        ReadRecord(
+          deviceId: 'dev3',
+          bookName: 'BookC',
+          readTime: 30,
+          lastRead: 300,
+        ),
       ];
       await readRecordDao.insertReadRecord(recordList: records);
 
-      await readRecordDao.deleteReadRecord(recordList: <ReadRecord>[
-        records[0],
-        records[2],
-      ]);
+      await readRecordDao.deleteReadRecord(
+        recordList: <ReadRecord>[records[0], records[2]],
+      );
 
       final all = await readRecordDao.all;
       expect(all.length, 1);
@@ -312,7 +457,12 @@ void main() {
     });
 
     test('delete with null record and null recordList does nothing', () async {
-      final record = ReadRecord(deviceId: 'dev1', bookName: 'BookA', readTime: 50, lastRead: 1000);
+      final record = ReadRecord(
+        deviceId: 'dev1',
+        bookName: 'BookA',
+        readTime: 50,
+        lastRead: 1000,
+      );
       await readRecordDao.insertReadRecord(record: record);
 
       await readRecordDao.deleteReadRecord();

@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:test/test.dart';
 import 'package:legado_flutter/helpers/replace_analyzer.dart';
-import 'package:legado_flutter/data/entities/replace_rule.dart';
 
 void main() {
   group('ReplaceAnalyzer', () {

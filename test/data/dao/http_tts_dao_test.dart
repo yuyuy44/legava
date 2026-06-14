@@ -1,9 +1,9 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database.dart' hide isNull, isNotNull;
-import 'package:legado_flutter/data/app_database_schema.dart' hide isNull, isNotNull;
-import 'package:legado_flutter/data/dao/http_tts_dao.dart' hide isNull, isNotNull;
+import 'package:legado_flutter/data/app_database_schema.dart'
+    hide isNull, isNotNull;
+import 'package:legado_flutter/data/dao/http_tts_dao.dart'
+    hide isNull, isNotNull;
 import 'package:legado_flutter/data/entities/http_tts.dart' as ht;
 
 AppDatabase createTestDb() {
@@ -109,12 +109,8 @@ void main() {
     });
 
     test('insert replaces existing HttpTTS with same id', () async {
-      await httpTTSDao.insertHttpTTS(
-        tts: createTestTTS(id: 1, name: 'Old'),
-      );
-      await httpTTSDao.insertHttpTTS(
-        tts: createTestTTS(id: 1, name: 'New'),
-      );
+      await httpTTSDao.insertHttpTTS(tts: createTestTTS(id: 1, name: 'Old'));
+      await httpTTSDao.insertHttpTTS(tts: createTestTTS(id: 1, name: 'New'));
 
       final result = await httpTTSDao.get(1);
       expect(result!.name, 'New');
@@ -131,11 +127,13 @@ void main() {
     });
 
     test('returns all items ordered by name', () async {
-      await httpTTSDao.insertHttpTTS(ttsList: <ht.HttpTTS>[
-        createTestTTS(id: 1, name: 'Charlie'),
-        createTestTTS(id: 2, name: 'Alpha'),
-        createTestTTS(id: 3, name: 'Bravo'),
-      ]);
+      await httpTTSDao.insertHttpTTS(
+        ttsList: <ht.HttpTTS>[
+          createTestTTS(id: 1, name: 'Charlie'),
+          createTestTTS(id: 2, name: 'Alpha'),
+          createTestTTS(id: 3, name: 'Bravo'),
+        ],
+      );
 
       final all = await httpTTSDao.all;
       expect(all.length, 3);
@@ -177,11 +175,13 @@ void main() {
     });
 
     test('returns correct count after inserts', () async {
-      await httpTTSDao.insertHttpTTS(ttsList: <ht.HttpTTS>[
-        createTestTTS(id: 1, name: 'A'),
-        createTestTTS(id: 2, name: 'B'),
-        createTestTTS(id: 3, name: 'C'),
-      ]);
+      await httpTTSDao.insertHttpTTS(
+        ttsList: <ht.HttpTTS>[
+          createTestTTS(id: 1, name: 'A'),
+          createTestTTS(id: 2, name: 'B'),
+          createTestTTS(id: 3, name: 'C'),
+        ],
+      );
 
       final count = await httpTTSDao.count;
       expect(count, 3);
@@ -198,9 +198,7 @@ void main() {
     });
 
     test('returns correct HttpTTS by id', () async {
-      await httpTTSDao.insertHttpTTS(
-        tts: createTestTTS(id: 42, name: 'Found'),
-      );
+      await httpTTSDao.insertHttpTTS(tts: createTestTTS(id: 42, name: 'Found'));
 
       final result = await httpTTSDao.get(42);
       expect(result, isNotNull);
@@ -266,12 +264,8 @@ void main() {
   // =========================================================================
   group('updateHttpTTS', () {
     test('update a single HttpTTS', () async {
-      await httpTTSDao.insertHttpTTS(
-        tts: createTestTTS(id: 1, name: 'Before'),
-      );
-      await httpTTSDao.updateHttpTTS(
-        tts: createTestTTS(id: 1, name: 'After'),
-      );
+      await httpTTSDao.insertHttpTTS(tts: createTestTTS(id: 1, name: 'Before'));
+      await httpTTSDao.updateHttpTTS(tts: createTestTTS(id: 1, name: 'After'));
 
       final result = await httpTTSDao.get(1);
       expect(result!.name, 'After');
@@ -287,14 +281,18 @@ void main() {
     });
 
     test('update multiple HttpTTS via ttsList', () async {
-      await httpTTSDao.insertHttpTTS(ttsList: <ht.HttpTTS>[
-        createTestTTS(id: 1, name: 'Old1'),
-        createTestTTS(id: 2, name: 'Old2'),
-      ]);
-      await httpTTSDao.updateHttpTTS(ttsList: <ht.HttpTTS>[
-        createTestTTS(id: 1, name: 'New1'),
-        createTestTTS(id: 2, name: 'New2'),
-      ]);
+      await httpTTSDao.insertHttpTTS(
+        ttsList: <ht.HttpTTS>[
+          createTestTTS(id: 1, name: 'Old1'),
+          createTestTTS(id: 2, name: 'Old2'),
+        ],
+      );
+      await httpTTSDao.updateHttpTTS(
+        ttsList: <ht.HttpTTS>[
+          createTestTTS(id: 1, name: 'New1'),
+          createTestTTS(id: 2, name: 'New2'),
+        ],
+      );
 
       expect((await httpTTSDao.get(1))!.name, 'New1');
       expect((await httpTTSDao.get(2))!.name, 'New2');
@@ -338,9 +336,7 @@ void main() {
     });
 
     test('delete with null tts and null ttsList does nothing', () async {
-      await httpTTSDao.insertHttpTTS(
-        tts: createTestTTS(id: 1, name: 'Keep'),
-      );
+      await httpTTSDao.insertHttpTTS(tts: createTestTTS(id: 1, name: 'Keep'));
       await httpTTSDao.deleteHttpTTS();
 
       expect((await httpTTSDao.get(1))!.name, 'Keep');
@@ -352,12 +348,14 @@ void main() {
   // =========================================================================
   group('deleteDefault', () {
     test('deletes only HttpTTS with id < 0', () async {
-      await httpTTSDao.insertHttpTTS(ttsList: <ht.HttpTTS>[
-        createTestTTS(id: -1, name: 'Default1'),
-        createTestTTS(id: -2, name: 'Default2'),
-        createTestTTS(id: 1, name: 'User1'),
-        createTestTTS(id: 2, name: 'User2'),
-      ]);
+      await httpTTSDao.insertHttpTTS(
+        ttsList: <ht.HttpTTS>[
+          createTestTTS(id: -1, name: 'Default1'),
+          createTestTTS(id: -2, name: 'Default2'),
+          createTestTTS(id: 1, name: 'User1'),
+          createTestTTS(id: 2, name: 'User2'),
+        ],
+      );
 
       await httpTTSDao.deleteDefault();
 
@@ -379,11 +377,13 @@ void main() {
     });
 
     test('deletes all entries with negative ids', () async {
-      await httpTTSDao.insertHttpTTS(ttsList: <ht.HttpTTS>[
-        createTestTTS(id: -10, name: 'Neg1'),
-        createTestTTS(id: -5, name: 'Neg2'),
-        createTestTTS(id: -1, name: 'Neg3'),
-      ]);
+      await httpTTSDao.insertHttpTTS(
+        ttsList: <ht.HttpTTS>[
+          createTestTTS(id: -10, name: 'Neg1'),
+          createTestTTS(id: -5, name: 'Neg2'),
+          createTestTTS(id: -1, name: 'Neg3'),
+        ],
+      );
 
       await httpTTSDao.deleteDefault();
 

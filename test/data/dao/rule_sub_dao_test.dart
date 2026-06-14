@@ -1,7 +1,5 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/app_database_schema.dart';
 import 'package:legado_flutter/data/dao/rule_sub_dao.dart';
 import 'package:legado_flutter/data/entities/rule_sub.dart' as rs;
@@ -110,23 +108,28 @@ void main() {
       expect(result, 0);
     });
 
-    test('returns the first customOrder value (ORDER BY custom_order ASC LIMIT 1)',
-        () async {
-      await ruleSubDao.insertRuleSub(ruleSubList: [
-        makeRuleSub(id: 1, customOrder: 3),
-        makeRuleSub(id: 2, customOrder: 7),
-        makeRuleSub(id: 3, customOrder: 5),
-      ]);
+    test(
+      'returns the first customOrder value (ORDER BY custom_order ASC LIMIT 1)',
+      () async {
+        await ruleSubDao.insertRuleSub(
+          ruleSubList: [
+            makeRuleSub(id: 1, customOrder: 3),
+            makeRuleSub(id: 2, customOrder: 7),
+            makeRuleSub(id: 3, customOrder: 5),
+          ],
+        );
 
-      // The SQL is: SELECT custom_order FROM rule_subs ORDER BY custom_order LIMIT 1
-      // This returns the smallest customOrder (ASC order, first row)
-      final result = await ruleSubDao.maxOrder;
-      expect(result, 3);
-    });
+        // The SQL is: SELECT custom_order FROM rule_subs ORDER BY custom_order LIMIT 1
+        // This returns the smallest customOrder (ASC order, first row)
+        final result = await ruleSubDao.maxOrder;
+        expect(result, 3);
+      },
+    );
 
     test('returns single entry customOrder', () async {
       await ruleSubDao.insertRuleSub(
-          ruleSub: makeRuleSub(id: 1, customOrder: 42));
+        ruleSub: makeRuleSub(id: 1, customOrder: 42),
+      );
 
       final result = await ruleSubDao.maxOrder;
       expect(result, 42);
@@ -192,7 +195,10 @@ void main() {
     test('inserts both single and list when both provided', () async {
       await ruleSubDao.insertRuleSub(
         ruleSub: makeRuleSub(id: 1, name: 'single'),
-        ruleSubList: [makeRuleSub(id: 2, name: 'batch1'), makeRuleSub(id: 3, name: 'batch2')],
+        ruleSubList: [
+          makeRuleSub(id: 2, name: 'batch1'),
+          makeRuleSub(id: 3, name: 'batch2'),
+        ],
       );
 
       final all = await ruleSubDao.all;
@@ -203,7 +209,11 @@ void main() {
       final rs1 = makeRuleSub(id: 1, name: 'original', url: 'http://a.com');
       await ruleSubDao.insertRuleSub(ruleSub: rs1);
 
-      final rs1Updated = makeRuleSub(id: 1, name: 'updated', url: 'http://a.com');
+      final rs1Updated = makeRuleSub(
+        id: 1,
+        name: 'updated',
+        url: 'http://a.com',
+      );
       await ruleSubDao.insertRuleSub(ruleSub: rs1Updated);
 
       final all = await ruleSubDao.all;
@@ -295,10 +305,12 @@ void main() {
       final rs2 = makeRuleSub(id: 2, name: 'b', url: 'http://b.com');
       await ruleSubDao.insertRuleSub(ruleSubList: [rs1, rs2]);
 
-      await ruleSubDao.updateRuleSub(ruleSubList: [
-        rs1.copyWith(name: 'a_updated'),
-        rs2.copyWith(name: 'b_updated'),
-      ]);
+      await ruleSubDao.updateRuleSub(
+        ruleSubList: [
+          rs1.copyWith(name: 'a_updated'),
+          rs2.copyWith(name: 'b_updated'),
+        ],
+      );
 
       final all = await ruleSubDao.all;
       expect(all.length, 2);
@@ -322,7 +334,12 @@ void main() {
     });
 
     test('preserves autoUpdate field after update', () async {
-      final rs1 = makeRuleSub(id: 1, name: 'auto', url: 'http://auto.com', autoUpdate: true);
+      final rs1 = makeRuleSub(
+        id: 1,
+        name: 'auto',
+        url: 'http://auto.com',
+        autoUpdate: true,
+      );
       await ruleSubDao.insertRuleSub(ruleSub: rs1);
 
       final updated = rs1.copyWith(name: 'auto_updated');

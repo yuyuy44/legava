@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:test/test.dart';
 import 'package:legado_flutter/utils/json_utils.dart';
 
@@ -94,7 +93,9 @@ void main() {
 
       test('converts List of Maps', () {
         final result = JsonUtils.camelToSnakeKeys({
-          'items': [{'bookUrl': 'url1'}],
+          'items': [
+            {'bookUrl': 'url1'},
+          ],
         });
         final items = result['items'] as List;
         final firstItem = items[0] as Map<String, dynamic>;
@@ -102,9 +103,7 @@ void main() {
       });
 
       test('preserves already snake_case keys', () {
-        final result = JsonUtils.camelToSnakeKeys({
-          'book_url': 'url',
-        });
+        final result = JsonUtils.camelToSnakeKeys({'book_url': 'url'});
         expect(result.containsKey('book_url'), true);
       });
 
@@ -154,7 +153,9 @@ void main() {
 
       test('converts List of Maps', () {
         final result = JsonUtils.snakeToCamelKeys({
-          'items': [{'book_url': 'url1'}],
+          'items': [
+            {'book_url': 'url1'},
+          ],
         });
         final items = result['items'] as List;
         final firstItem = items[0] as Map<String, dynamic>;

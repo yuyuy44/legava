@@ -71,10 +71,7 @@ void main() {
 
       test('handles Chinese content in HTML', () {
         // Adjacent block elements concatenate without spaces
-        expect(
-          HtmlFormatter.format('<p>你好世界</p><div>测试内容</div>'),
-          '你好世界测试内容',
-        );
+        expect(HtmlFormatter.format('<p>你好世界</p><div>测试内容</div>'), '你好世界测试内容');
       });
 
       test('handles mixed Chinese and English content', () {
@@ -87,10 +84,7 @@ void main() {
 
       test('handles self-closing tags', () {
         // <br/> in html_parser doesn't produce whitespace in .text
-        expect(
-          HtmlFormatter.format('<p>Line1<br/>Line2</p>'),
-          'Line1Line2',
-        );
+        expect(HtmlFormatter.format('<p>Line1<br/>Line2</p>'), 'Line1Line2');
       });
 
       test('handles HTML with attributes', () {
@@ -153,10 +147,7 @@ void main() {
       });
 
       test('handles Chinese content', () {
-        expect(
-          HtmlFormatter.stripTags('<p>你好</p><span>世界</span>'),
-          '你好世界',
-        );
+        expect(HtmlFormatter.stripTags('<p>你好</p><span>世界</span>'), '你好世界');
       });
 
       test('preserves whitespace between tags (unlike format)', () {
@@ -166,13 +157,16 @@ void main() {
         expect(result.contains('World'), isTrue);
       });
 
-      test('handles HTML with script tags — script content included in text', () {
-        // Unlike format(), stripTags does NOT remove script/style tags
-        final result = HtmlFormatter.stripTags(
-          '<p>Hello</p><script>var x=1;</script>',
-        );
-        expect(result.contains('Hello'), isTrue);
-      });
+      test(
+        'handles HTML with script tags — script content included in text',
+        () {
+          // Unlike format(), stripTags does NOT remove script/style tags
+          final result = HtmlFormatter.stripTags(
+            '<p>Hello</p><script>var x=1;</script>',
+          );
+          expect(result.contains('Hello'), isTrue);
+        },
+      );
 
       test('falls back to regex on parse error', () {
         // If the parser throws, it falls back to regex tag removal
@@ -260,8 +254,7 @@ void main() {
 
       test('handles img with param pattern (comma + curly brace)', () {
         // The regex extracts src up to the comma, then appends the param after
-        final html =
-            '<img src="https://example.com/img.jpg,{\"width\":200}">';
+        final html = '<img src="https://example.com/img.jpg,{"width":200}">';
         final result = HtmlFormatter.formatKeepImg(html);
         // The URL part should be extracted and resolved
         expect(result, contains('https://example.com/img.jpg'));
@@ -327,10 +320,7 @@ void main() {
       });
 
       test('format handles mixed content with Chinese punctuation', () {
-        expect(
-          HtmlFormatter.format('<p>你好，世界！这是测试。</p>'),
-          '你好，世界！这是测试。',
-        );
+        expect(HtmlFormatter.format('<p>你好，世界！这是测试。</p>'), '你好，世界！这是测试。');
       });
 
       test('format handles empty tags', () {
@@ -362,9 +352,7 @@ void main() {
 
       test('format handles large whitespace between tags', () {
         expect(
-          HtmlFormatter.format(
-            '<p>A</p>     \n\n\n\t\t   <p>B</p>',
-          ),
+          HtmlFormatter.format('<p>A</p>     \n\n\n\t\t   <p>B</p>'),
           'A B',
         );
       });

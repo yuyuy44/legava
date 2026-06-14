@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legado_flutter/data/app_database_schema.dart';
@@ -72,11 +71,13 @@ void main() {
     });
 
     test('returns all inserted sources ordered by customOrder', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', customOrder: 2),
-        createTestSource(url: 'b', name: 'B', customOrder: 1),
-        createTestSource(url: 'c', name: 'C', customOrder: 3),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', customOrder: 2),
+          createTestSource(url: 'b', name: 'B', customOrder: 1),
+          createTestSource(url: 'c', name: 'C', customOrder: 3),
+        ],
+      );
       final all = await dao.all;
       expect(all.length, 3);
       expect(all[0].bookSourceUrl, 'b');
@@ -91,21 +92,25 @@ void main() {
 
   group('allEnabled and allDisabled', () {
     test('allEnabled returns only enabled sources', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', enabled: true),
-        createTestSource(url: 'b', name: 'B', enabled: false),
-        createTestSource(url: 'c', name: 'C', enabled: true),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', enabled: true),
+          createTestSource(url: 'b', name: 'B', enabled: false),
+          createTestSource(url: 'c', name: 'C', enabled: true),
+        ],
+      );
       final enabled = await dao.allEnabled;
       expect(enabled.length, 2);
       expect(enabled.every((s) => s.enabled), isTrue);
     });
 
     test('allDisabled returns only disabled sources', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', enabled: true),
-        createTestSource(url: 'b', name: 'B', enabled: false),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', enabled: true),
+          createTestSource(url: 'b', name: 'B', enabled: false),
+        ],
+      );
       final disabled = await dao.allDisabled;
       expect(disabled.length, 1);
       expect(disabled.every((s) => !s.enabled), isTrue);
@@ -174,30 +179,44 @@ void main() {
 
   group('search', () {
     test('searches by name', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'Alpha'),
-        createTestSource(url: 'b', name: 'Beta'),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'Alpha'),
+          createTestSource(url: 'b', name: 'Beta'),
+        ],
+      );
       final results = await dao.search('Alpha');
       expect(results.length, 1);
       expect(results.first.bookSourceName, 'Alpha');
     });
 
     test('searches by group', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', group: 'Fantasy'),
-        createTestSource(url: 'b', name: 'B', group: 'SciFi'),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', group: 'Fantasy'),
+          createTestSource(url: 'b', name: 'B', group: 'SciFi'),
+        ],
+      );
       final results = await dao.search('Fantasy');
       expect(results.length, 1);
       expect(results.first.bookSourceGroup, 'Fantasy');
     });
 
     test('searches by comment', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', bookSourceComment: 'A good source'),
-        createTestSource(url: 'b', name: 'B', bookSourceComment: 'Another one'),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(
+            url: 'a',
+            name: 'A',
+            bookSourceComment: 'A good source',
+          ),
+          createTestSource(
+            url: 'b',
+            name: 'B',
+            bookSourceComment: 'Another one',
+          ),
+        ],
+      );
       final results = await dao.search('good');
       expect(results.length, 1);
     });
@@ -207,40 +226,60 @@ void main() {
 
   group('getByGroup and getEnabledByGroup', () {
     test('getByGroup returns sources matching group substring', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', group: 'Fantasy,SciFi'),
-        createTestSource(url: 'b', name: 'B', group: 'SciFi'),
-        createTestSource(url: 'c', name: 'C', group: 'Horror'),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', group: 'Fantasy,SciFi'),
+          createTestSource(url: 'b', name: 'B', group: 'SciFi'),
+          createTestSource(url: 'c', name: 'C', group: 'Horror'),
+        ],
+      );
       final results = await dao.getByGroup('SciFi');
       expect(results.length, 2);
     });
 
-    test('getEnabledByGroup returns only enabled sources in exact group match',
-        () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(
-            url: 'a', name: 'A', group: 'Fantasy', enabled: true),
-        createTestSource(
-            url: 'b', name: 'B', group: 'Fantasy', enabled: false),
-        createTestSource(
-            url: 'c', name: 'C', group: 'Fantasy,Other', enabled: true),
-      ]);
-      final results = await dao.getEnabledByGroup('Fantasy');
-      expect(results.length, 2);
-      expect(results.every((s) => s.enabled), isTrue);
-    });
+    test(
+      'getEnabledByGroup returns only enabled sources in exact group match',
+      () async {
+        await dao.insertBookSource(
+          bookSourcesList: [
+            createTestSource(
+              url: 'a',
+              name: 'A',
+              group: 'Fantasy',
+              enabled: true,
+            ),
+            createTestSource(
+              url: 'b',
+              name: 'B',
+              group: 'Fantasy',
+              enabled: false,
+            ),
+            createTestSource(
+              url: 'c',
+              name: 'C',
+              group: 'Fantasy,Other',
+              enabled: true,
+            ),
+          ],
+        );
+        final results = await dao.getEnabledByGroup('Fantasy');
+        expect(results.length, 2);
+        expect(results.every((s) => s.enabled), isTrue);
+      },
+    );
   });
 
   group('groupSearch', () {
     test('matches exact group and prefix pattern', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', group: 'Fantasy'),
-        createTestSource(url: 'b', name: 'B', group: 'Fantasy,SciFi'),
-        createTestSource(url: 'c', name: 'C', group: 'SciFi,Fantasy'),
-        createTestSource(url: 'd', name: 'D', group: 'SciFi,Fantasy,Horror'),
-        createTestSource(url: 'e', name: 'E', group: 'Horror'),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', group: 'Fantasy'),
+          createTestSource(url: 'b', name: 'B', group: 'Fantasy,SciFi'),
+          createTestSource(url: 'c', name: 'C', group: 'SciFi,Fantasy'),
+          createTestSource(url: 'd', name: 'D', group: 'SciFi,Fantasy,Horror'),
+          createTestSource(url: 'e', name: 'E', group: 'Horror'),
+        ],
+      );
       final results = await dao.groupSearch('Fantasy');
       // Exact match and prefix (group at start) always work
       final urls = results.map((s) => s.bookSourceUrl).toSet();
@@ -262,10 +301,12 @@ void main() {
     });
 
     test('insert multiple sources', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A'),
-        createTestSource(url: 'b', name: 'B'),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A'),
+          createTestSource(url: 'b', name: 'B'),
+        ],
+      );
       final all = await dao.all;
       expect(all.length, 2);
     });
@@ -287,9 +328,7 @@ void main() {
       await dao.insertBookSource(
         bookSource: createTestSource(url: 'a', name: 'Before'),
       );
-      await dao.updateBookSource(
-        createTestSource(url: 'a', name: 'After'),
-      );
+      await dao.updateBookSource(createTestSource(url: 'a', name: 'After'));
       final source = await dao.getBookSource('a');
       expect(source!.bookSourceName, 'After');
     });
@@ -308,25 +347,31 @@ void main() {
 
   group('deleteByUrl', () {
     test('deletes by single URL', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A'),
-        createTestSource(url: 'b', name: 'B'),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A'),
+          createTestSource(url: 'b', name: 'B'),
+        ],
+      );
       await dao.deleteByUrl(key: 'a');
       expect(await dao.has('a'), isFalse);
       expect(await dao.has('b'), isTrue);
     });
 
     test('deletes by list of sources', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A'),
-        createTestSource(url: 'b', name: 'B'),
-        createTestSource(url: 'c', name: 'C'),
-      ]);
-      await dao.deleteByUrl(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A'),
-        createTestSource(url: 'b', name: 'B'),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A'),
+          createTestSource(url: 'b', name: 'B'),
+          createTestSource(url: 'c', name: 'C'),
+        ],
+      );
+      await dao.deleteByUrl(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A'),
+          createTestSource(url: 'b', name: 'B'),
+        ],
+      );
       final all = await dao.all;
       expect(all.length, 1);
       expect(all.first.bookSourceUrl, 'c');
@@ -335,10 +380,12 @@ void main() {
 
   group('deleteBookSources', () {
     test('deletes list of BookSourcePart', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A'),
-        createTestSource(url: 'b', name: 'B'),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A'),
+          createTestSource(url: 'b', name: 'B'),
+        ],
+      );
       await dao.deleteBookSources([
         BookSourcePart(bookSourceUrl: 'a', bookSourceName: 'A'),
         BookSourcePart(bookSourceUrl: 'b', bookSourceName: 'B'),
@@ -370,10 +417,12 @@ void main() {
     });
 
     test('batch enable sources', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', enabled: false),
-        createTestSource(url: 'b', name: 'B', enabled: false),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', enabled: false),
+          createTestSource(url: 'b', name: 'B', enabled: false),
+        ],
+      );
       await dao.enable(
         enable: true,
         bookSourcesList: [
@@ -389,7 +438,11 @@ void main() {
   group('enableExplore', () {
     test('enables explore for a source by URL', () async {
       await dao.insertBookSource(
-        bookSource: createTestSource(url: 'a', name: 'A', enabledExplore: false),
+        bookSource: createTestSource(
+          url: 'a',
+          name: 'A',
+          enabledExplore: false,
+        ),
       );
       await dao.enableExplore(bookSourceUrl: 'a', enable: true);
       final source = await dao.getBookSource('a');
@@ -430,14 +483,18 @@ void main() {
     });
 
     test('updates order by list of sources', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', customOrder: 0),
-        createTestSource(url: 'b', name: 'B', customOrder: 0),
-      ]);
-      await dao.upOrder(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', customOrder: 10),
-        createTestSource(url: 'b', name: 'B', customOrder: 20),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', customOrder: 0),
+          createTestSource(url: 'b', name: 'B', customOrder: 0),
+        ],
+      );
+      await dao.upOrder(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', customOrder: 10),
+          createTestSource(url: 'b', name: 'B', customOrder: 20),
+        ],
+      );
       final sourceA = await dao.getBookSource('a');
       final sourceB = await dao.getBookSource('b');
       expect(sourceA!.customOrder, 10);
@@ -456,14 +513,18 @@ void main() {
     });
 
     test('updates group by list of sources', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', group: 'Old'),
-        createTestSource(url: 'b', name: 'B', group: 'Old'),
-      ]);
-      await dao.upGroup(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', group: 'UpdatedA'),
-        createTestSource(url: 'b', name: 'B', group: 'UpdatedB'),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', group: 'Old'),
+          createTestSource(url: 'b', name: 'B', group: 'Old'),
+        ],
+      );
+      await dao.upGroup(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', group: 'UpdatedA'),
+          createTestSource(url: 'b', name: 'B', group: 'UpdatedB'),
+        ],
+      );
       final sourceA = await dao.getBookSource('a');
       final sourceB = await dao.getBookSource('b');
       expect(sourceA!.bookSourceGroup, 'UpdatedA');
@@ -480,11 +541,13 @@ void main() {
     });
 
     test('returns correct min and max order values', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', customOrder: 5),
-        createTestSource(url: 'b', name: 'B', customOrder: 1),
-        createTestSource(url: 'c', name: 'C', customOrder: 10),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', customOrder: 5),
+          createTestSource(url: 'b', name: 'B', customOrder: 1),
+          createTestSource(url: 'c', name: 'C', customOrder: 10),
+        ],
+      );
       expect(await dao.minOrder, 1);
       expect(await dao.maxOrder, 10);
     });
@@ -496,18 +559,22 @@ void main() {
     });
 
     test('returns false when all orders are unique', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', customOrder: 1),
-        createTestSource(url: 'b', name: 'B', customOrder: 2),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', customOrder: 1),
+          createTestSource(url: 'b', name: 'B', customOrder: 2),
+        ],
+      );
       expect(await dao.hasDuplicateOrder(), isFalse);
     });
 
     test('returns true when duplicate orders exist', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', customOrder: 1),
-        createTestSource(url: 'b', name: 'B', customOrder: 1),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', customOrder: 1),
+          createTestSource(url: 'b', name: 'B', customOrder: 1),
+        ],
+      );
       expect(await dao.hasDuplicateOrder(), isTrue);
     });
   });
@@ -516,16 +583,38 @@ void main() {
 
   group('getEnabledByType', () {
     test('returns sources of given type with non-NONE bookUrlPattern', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(
-            url: 'a', name: 'A', type: 0, enabled: true, bookUrlPattern: 'https://'),
-        createTestSource(
-            url: 'b', name: 'B', type: 0, enabled: true, bookUrlPattern: 'NONE'),
-        createTestSource(
-            url: 'c', name: 'C', type: 1, enabled: true, bookUrlPattern: 'https://'),
-        createTestSource(
-            url: 'd', name: 'D', type: 0, enabled: false, bookUrlPattern: 'https://'),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(
+            url: 'a',
+            name: 'A',
+            type: 0,
+            enabled: true,
+            bookUrlPattern: 'https://',
+          ),
+          createTestSource(
+            url: 'b',
+            name: 'B',
+            type: 0,
+            enabled: true,
+            bookUrlPattern: 'NONE',
+          ),
+          createTestSource(
+            url: 'c',
+            name: 'C',
+            type: 1,
+            enabled: true,
+            bookUrlPattern: 'https://',
+          ),
+          createTestSource(
+            url: 'd',
+            name: 'D',
+            type: 0,
+            enabled: false,
+            bookUrlPattern: 'https://',
+          ),
+        ],
+      );
       final results = await dao.getEnabledByType(0);
       // getEnabledByType filters by type and bookUrlPattern (not NONE),
       // but does NOT filter by enabled flag (matches original Android project)
@@ -558,21 +647,25 @@ void main() {
 
   group('noGroup and allNoGroup', () {
     test('noGroup returns sources with null or empty group', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', group: null),
-        createTestSource(url: 'b', name: 'B', group: ''),
-        createTestSource(url: 'c', name: 'C', group: 'Fantasy'),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', group: null),
+          createTestSource(url: 'b', name: 'B', group: ''),
+          createTestSource(url: 'c', name: 'C', group: 'Fantasy'),
+        ],
+      );
       final noGroup = await dao.noGroup;
       expect(noGroup.length, 2);
     });
 
     test('allNoGroup also includes sources with 未分组 in group', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', group: null),
-        createTestSource(url: 'b', name: 'B', group: '未分组'),
-        createTestSource(url: 'c', name: 'C', group: 'Fantasy'),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', group: null),
+          createTestSource(url: 'b', name: 'B', group: '未分组'),
+          createTestSource(url: 'c', name: 'C', group: 'Fantasy'),
+        ],
+      );
       final allNoGroup = await dao.allNoGroup;
       expect(allNoGroup.length, 2);
     });
@@ -581,35 +674,46 @@ void main() {
   // ==================== allEnabledExplore / allDisabledExplore / allLogin ====================
 
   group('allEnabledExplore and allDisabledExplore', () {
-    test('allEnabledExplore returns sources with enabledExplore=true', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', enabledExplore: true),
-        createTestSource(url: 'b', name: 'B', enabledExplore: false),
-      ]);
-      final enabled = await dao.allEnabledExplore;
-      expect(enabled.length, 1);
-      expect(enabled.first.enabledExplore, isTrue);
-    });
+    test(
+      'allEnabledExplore returns sources with enabledExplore=true',
+      () async {
+        await dao.insertBookSource(
+          bookSourcesList: [
+            createTestSource(url: 'a', name: 'A', enabledExplore: true),
+            createTestSource(url: 'b', name: 'B', enabledExplore: false),
+          ],
+        );
+        final enabled = await dao.allEnabledExplore;
+        expect(enabled.length, 1);
+        expect(enabled.first.enabledExplore, isTrue);
+      },
+    );
 
-    test('allDisabledExplore returns sources with enabledExplore=false',
-        () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', enabledExplore: true),
-        createTestSource(url: 'b', name: 'B', enabledExplore: false),
-      ]);
-      final disabled = await dao.allDisabledExplore;
-      expect(disabled.length, 1);
-      expect(disabled.first.enabledExplore, isFalse);
-    });
+    test(
+      'allDisabledExplore returns sources with enabledExplore=false',
+      () async {
+        await dao.insertBookSource(
+          bookSourcesList: [
+            createTestSource(url: 'a', name: 'A', enabledExplore: true),
+            createTestSource(url: 'b', name: 'B', enabledExplore: false),
+          ],
+        );
+        final disabled = await dao.allDisabledExplore;
+        expect(disabled.length, 1);
+        expect(disabled.first.enabledExplore, isFalse);
+      },
+    );
   });
 
   group('allLogin', () {
     test('returns sources with non-empty loginUrl', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', loginUrl: 'https://login.com'),
-        createTestSource(url: 'b', name: 'B', loginUrl: null),
-        createTestSource(url: 'c', name: 'C', loginUrl: ''),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', loginUrl: 'https://login.com'),
+          createTestSource(url: 'b', name: 'B', loginUrl: null),
+          createTestSource(url: 'c', name: 'C', loginUrl: ''),
+        ],
+      );
       final login = await dao.allLogin;
       expect(login.length, 1);
       expect(login.first.bookSourceUrl, 'a');
@@ -620,21 +724,33 @@ void main() {
 
   group('allGroups and allEnabledGroups', () {
     test('allGroups returns distinct groups split and sorted', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', group: 'Fantasy,SciFi'),
-        createTestSource(url: 'b', name: 'B', group: 'SciFi,Horror'),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A', group: 'Fantasy,SciFi'),
+          createTestSource(url: 'b', name: 'B', group: 'SciFi,Horror'),
+        ],
+      );
       final groups = await dao.allGroups();
       expect(groups, containsAll(['Fantasy', 'SciFi', 'Horror']));
     });
 
     test('allEnabledGroups returns groups from enabled sources only', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(
-            url: 'a', name: 'A', group: 'Fantasy', enabled: true),
-        createTestSource(
-            url: 'b', name: 'B', group: 'Horror', enabled: false),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(
+            url: 'a',
+            name: 'A',
+            group: 'Fantasy',
+            enabled: true,
+          ),
+          createTestSource(
+            url: 'b',
+            name: 'B',
+            group: 'Horror',
+            enabled: false,
+          ),
+        ],
+      );
       final groups = await dao.allEnabledGroups();
       expect(groups, ['Fantasy']);
     });
@@ -644,24 +760,30 @@ void main() {
 
   group('allPart and allEnabledPart', () {
     test('allPart returns all sources as BookSourcePart', () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A'),
-        createTestSource(url: 'b', name: 'B'),
-      ]);
+      await dao.insertBookSource(
+        bookSourcesList: [
+          createTestSource(url: 'a', name: 'A'),
+          createTestSource(url: 'b', name: 'B'),
+        ],
+      );
       final parts = await dao.allPart;
       expect(parts.length, 2);
       expect(parts.every((p) => p is BookSourcePart), isTrue);
     });
 
-    test('allEnabledPart returns only enabled sources as BookSourcePart',
-        () async {
-      await dao.insertBookSource(bookSourcesList: [
-        createTestSource(url: 'a', name: 'A', enabled: true),
-        createTestSource(url: 'b', name: 'B', enabled: false),
-      ]);
-      final parts = await dao.allEnabledPart;
-      expect(parts.length, 1);
-      expect(parts.first.enabled, isTrue);
-    });
+    test(
+      'allEnabledPart returns only enabled sources as BookSourcePart',
+      () async {
+        await dao.insertBookSource(
+          bookSourcesList: [
+            createTestSource(url: 'a', name: 'A', enabled: true),
+            createTestSource(url: 'b', name: 'B', enabled: false),
+          ],
+        );
+        final parts = await dao.allEnabledPart;
+        expect(parts.length, 1);
+        expect(parts.first.enabled, isTrue);
+      },
+    );
   });
 }

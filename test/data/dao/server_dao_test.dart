@@ -1,7 +1,5 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/app_database_schema.dart';
 import 'package:legado_flutter/data/dao/server_dao.dart';
 import 'package:legado_flutter/data/entities/server.dart' as s;
@@ -108,11 +106,13 @@ void main() {
     });
 
     test('returns all servers sorted by sortNumber', () async {
-      await dao.insertServer(serverList: [
-        createServer(id: 6001, name: 'C', sortNumber: 3),
-        createServer(id: 6002, name: 'A', sortNumber: 1),
-        createServer(id: 6003, name: 'B', sortNumber: 2),
-      ]);
+      await dao.insertServer(
+        serverList: [
+          createServer(id: 6001, name: 'C', sortNumber: 3),
+          createServer(id: 6002, name: 'A', sortNumber: 1),
+          createServer(id: 6003, name: 'B', sortNumber: 2),
+        ],
+      );
 
       final all = await dao.all;
       expect(all.length, equals(3));
@@ -131,7 +131,9 @@ void main() {
       expect(first, isEmpty);
 
       // Insert a server and check next emission
-      await dao.insertServer(server: createServer(id: 7001, name: 'StreamTest'));
+      await dao.insertServer(
+        server: createServer(id: 7001, name: 'StreamTest'),
+      );
 
       final second = await stream.first;
       expect(second.length, equals(1));
@@ -141,7 +143,12 @@ void main() {
 
   group('ServerDao - get', () {
     test('returns server by id', () async {
-      final server = createServer(id: 8001, name: 'FindMe', type: 0, config: '{"url":"http://example.com"}');
+      final server = createServer(
+        id: 8001,
+        name: 'FindMe',
+        type: 0,
+        config: '{"url":"http://example.com"}',
+      );
       await dao.insertServer(server: server);
 
       final result = await dao.get(8001);
@@ -260,11 +267,13 @@ void main() {
     });
 
     test('delete multiple default servers', () async {
-      await dao.insertServer(serverList: [
-        createServer(id: -1, name: 'Default1'),
-        createServer(id: -2, name: 'Default2'),
-        createServer(id: 17001, name: 'Normal1'),
-      ]);
+      await dao.insertServer(
+        serverList: [
+          createServer(id: -1, name: 'Default1'),
+          createServer(id: -2, name: 'Default2'),
+          createServer(id: 17001, name: 'Normal1'),
+        ],
+      );
 
       await dao.deleteDefault();
 
@@ -285,7 +294,11 @@ void main() {
     });
 
     test('config field stores and retrieves nullable string', () async {
-      final withConfig = createServer(id: 19001, name: 'WithConfig', config: '{"url":"https://dav.example.com"}');
+      final withConfig = createServer(
+        id: 19001,
+        name: 'WithConfig',
+        config: '{"url":"https://dav.example.com"}',
+      );
       await dao.insertServer(server: withConfig);
 
       final result = await dao.get(19001);

@@ -1,12 +1,13 @@
 import 'package:test/test.dart';
-import 'package:html/dom.dart' as dom;
 import 'package:legado_flutter/utils/html_extensions.dart';
 
 void main() {
   group('HtmlExtensions', () {
     group('parseHtml', () {
       test('parses valid HTML', () {
-        final doc = HtmlExtensions.parseHtml('<html><body><h1>Hello</h1></body></html>');
+        final doc = HtmlExtensions.parseHtml(
+          '<html><body><h1>Hello</h1></body></html>',
+        );
         expect(doc, isNotNull);
       });
 
@@ -30,7 +31,9 @@ void main() {
 
     group('selectOne', () {
       test('selects element by CSS selector', () {
-        final doc = HtmlExtensions.parseHtml('<div class="content"><p>Hello</p></div>');
+        final doc = HtmlExtensions.parseHtml(
+          '<div class="content"><p>Hello</p></div>',
+        );
         final element = HtmlExtensions.selectOne(doc!, 'p');
         expect(element, isNotNull);
         expect(element!.text, 'Hello');
@@ -45,7 +48,9 @@ void main() {
 
     group('selectAll', () {
       test('selects multiple elements', () {
-        final doc = HtmlExtensions.parseHtml('<ul><li>A</li><li>B</li><li>C</li></ul>');
+        final doc = HtmlExtensions.parseHtml(
+          '<ul><li>A</li><li>B</li><li>C</li></ul>',
+        );
         final elements = HtmlExtensions.selectAll(doc!, 'li');
         expect(elements.length, 3);
       });
@@ -72,21 +77,31 @@ void main() {
 
     group('getAttribute', () {
       test('gets attribute value', () {
-        final doc = HtmlExtensions.parseHtml('<a href="https://example.com">Link</a>');
+        final doc = HtmlExtensions.parseHtml(
+          '<a href="https://example.com">Link</a>',
+        );
         final element = doc!.querySelector('a');
-        expect(HtmlExtensions.getAttribute(element, 'href'), 'https://example.com');
+        expect(
+          HtmlExtensions.getAttribute(element, 'href'),
+          'https://example.com',
+        );
       });
 
       test('returns default for missing attribute', () {
         final doc = HtmlExtensions.parseHtml('<a>Link</a>');
         final element = doc!.querySelector('a');
-        expect(HtmlExtensions.getAttribute(element, 'href', defaultValue: ''), '');
+        expect(
+          HtmlExtensions.getAttribute(element, 'href', defaultValue: ''),
+          '',
+        );
       });
     });
 
     group('getLinkHref', () {
       test('gets href from link', () {
-        final doc = HtmlExtensions.parseHtml('<a href="https://example.com">Link</a>');
+        final doc = HtmlExtensions.parseHtml(
+          '<a href="https://example.com">Link</a>',
+        );
         final element = doc!.querySelector('a');
         expect(HtmlExtensions.getLinkHref(element), 'https://example.com');
       });
@@ -126,7 +141,10 @@ void main() {
 
     group('removeTags', () {
       test('removes HTML tags', () {
-        expect(HtmlExtensions.removeTags('<p>Hello <b>World</b></p>'), 'Hello World');
+        expect(
+          HtmlExtensions.removeTags('<p>Hello <b>World</b></p>'),
+          'Hello World',
+        );
       });
 
       test('returns original for empty input', () {
@@ -136,13 +154,17 @@ void main() {
 
     group('cleanHtml', () {
       test('removes script tags', () {
-        final result = HtmlExtensions.cleanHtml('<p>Hello</p><script>alert("xss")</script>');
+        final result = HtmlExtensions.cleanHtml(
+          '<p>Hello</p><script>alert("xss")</script>',
+        );
         expect(result, isNot(contains('script')));
         expect(result, contains('Hello'));
       });
 
       test('removes style tags', () {
-        final result = HtmlExtensions.cleanHtml('<p>Hello</p><style>body{color:red}</style>');
+        final result = HtmlExtensions.cleanHtml(
+          '<p>Hello</p><style>body{color:red}</style>',
+        );
         expect(result, isNot(contains('style')));
       });
     });
@@ -150,27 +172,39 @@ void main() {
     group('toAbsoluteUrl', () {
       test('absolute URL returned as-is', () {
         expect(
-          HtmlExtensions.toAbsoluteUrl('https://example.com', 'https://other.com/page'),
+          HtmlExtensions.toAbsoluteUrl(
+            'https://example.com',
+            'https://other.com/page',
+          ),
           'https://other.com/page',
         );
       });
 
       test('protocol-relative URL', () {
         expect(
-          HtmlExtensions.toAbsoluteUrl('https://example.com', '//cdn.example.com/img.jpg'),
+          HtmlExtensions.toAbsoluteUrl(
+            'https://example.com',
+            '//cdn.example.com/img.jpg',
+          ),
           'https://cdn.example.com/img.jpg',
         );
       });
 
       test('root-relative URL', () {
         expect(
-          HtmlExtensions.toAbsoluteUrl('https://example.com/base/', '/page.html'),
+          HtmlExtensions.toAbsoluteUrl(
+            'https://example.com/base/',
+            '/page.html',
+          ),
           'https://example.com/page.html',
         );
       });
 
       test('relative URL', () {
-        final result = HtmlExtensions.toAbsoluteUrl('https://example.com/base/', 'page.html');
+        final result = HtmlExtensions.toAbsoluteUrl(
+          'https://example.com/base/',
+          'page.html',
+        );
         expect(result, 'https://example.com/base/page.html');
       });
 
@@ -184,12 +218,16 @@ void main() {
 
     group('extractTitle', () {
       test('extracts h1 title', () {
-        final doc = HtmlExtensions.parseHtml('<html><body><h1>My Title</h1></body></html>');
+        final doc = HtmlExtensions.parseHtml(
+          '<html><body><h1>My Title</h1></body></html>',
+        );
         expect(HtmlExtensions.extractTitle(doc!), 'My Title');
       });
 
       test('extracts title tag', () {
-        final doc = HtmlExtensions.parseHtml('<html><head><title>Page Title</title></head><body></body></html>');
+        final doc = HtmlExtensions.parseHtml(
+          '<html><head><title>Page Title</title></head><body></body></html>',
+        );
         expect(HtmlExtensions.extractTitle(doc!), 'Page Title');
       });
     });

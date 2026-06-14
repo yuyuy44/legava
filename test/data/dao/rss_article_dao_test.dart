@@ -1,10 +1,9 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database.dart' hide isNull, isNotNull;
 import 'package:legado_flutter/data/app_database_schema.dart'
     hide isNull, isNotNull;
-import 'package:legado_flutter/data/dao/rss_article_dao.dart' hide isNull, isNotNull;
+import 'package:legado_flutter/data/dao/rss_article_dao.dart'
+    hide isNull, isNotNull;
 import 'package:legado_flutter/data/dao/rss_read_record_dao.dart'
     hide isNull, isNotNull;
 import 'package:legado_flutter/data/entities/rss_article.dart' as ra;
@@ -123,8 +122,7 @@ void main() {
   // flowByOriginSort
   // =========================================================================
   group('flowByOriginSort', () {
-    test('returns empty list when no articles match origin and sort',
-        () async {
+    test('returns empty list when no articles match origin and sort', () async {
       final article = _createRssArticle(
         origin: 'https://rss1.com',
         sort: 'tech',
@@ -137,41 +135,43 @@ void main() {
       expect(result, isEmpty);
     });
 
-    test('returns articles matching origin and sort ordered by order desc',
-        () async {
-      final articles = [
-        _createRssArticle(
-          origin: 'https://rss1.com',
-          sort: 'tech',
-          link: 'https://a.com/1',
-          title: 'Low Order',
-          order: 1,
-        ),
-        _createRssArticle(
-          origin: 'https://rss1.com',
-          sort: 'tech',
-          link: 'https://a.com/2',
-          title: 'High Order',
-          order: 10,
-        ),
-        _createRssArticle(
-          origin: 'https://rss1.com',
-          sort: 'tech',
-          link: 'https://a.com/3',
-          title: 'Mid Order',
-          order: 5,
-        ),
-      ];
-      await rssArticleDao.insertRssArticle(articleList: articles);
+    test(
+      'returns articles matching origin and sort ordered by order desc',
+      () async {
+        final articles = [
+          _createRssArticle(
+            origin: 'https://rss1.com',
+            sort: 'tech',
+            link: 'https://a.com/1',
+            title: 'Low Order',
+            order: 1,
+          ),
+          _createRssArticle(
+            origin: 'https://rss1.com',
+            sort: 'tech',
+            link: 'https://a.com/2',
+            title: 'High Order',
+            order: 10,
+          ),
+          _createRssArticle(
+            origin: 'https://rss1.com',
+            sort: 'tech',
+            link: 'https://a.com/3',
+            title: 'Mid Order',
+            order: 5,
+          ),
+        ];
+        await rssArticleDao.insertRssArticle(articleList: articles);
 
-      final result = await rssArticleDao
-          .flowByOriginSort('https://rss1.com', 'tech')
-          .first;
-      expect(result.length, 3);
-      expect(result[0].title, 'High Order');
-      expect(result[1].title, 'Mid Order');
-      expect(result[2].title, 'Low Order');
-    });
+        final result = await rssArticleDao
+            .flowByOriginSort('https://rss1.com', 'tech')
+            .first;
+        expect(result.length, 3);
+        expect(result[0].title, 'High Order');
+        expect(result[1].title, 'Mid Order');
+        expect(result[2].title, 'Low Order');
+      },
+    );
 
     test('joins with rssReadRecords to reflect read status', () async {
       final article = _createRssArticle(
@@ -184,10 +184,7 @@ void main() {
 
       // Mark as read via read record
       await rssReadRecordDao.insertRecord(
-        record: rrr.RssReadRecord(
-          record: 'https://a.com/1',
-          read: true,
-        ),
+        record: rrr.RssReadRecord(record: 'https://a.com/1', read: true),
       );
 
       final result = await rssArticleDao
@@ -259,28 +256,31 @@ void main() {
       );
     });
 
-    test('insert replaces existing article with same origin and link', () async {
-      await rssArticleDao.insertRssArticle(
-        article: _createRssArticle(
-          origin: 'https://rss1.com',
-          link: 'https://a.com/1',
-          title: 'Old Title',
-        ),
-      );
-      await rssArticleDao.insertRssArticle(
-        article: _createRssArticle(
-          origin: 'https://rss1.com',
-          link: 'https://a.com/1',
-          title: 'New Title',
-        ),
-      );
+    test(
+      'insert replaces existing article with same origin and link',
+      () async {
+        await rssArticleDao.insertRssArticle(
+          article: _createRssArticle(
+            origin: 'https://rss1.com',
+            link: 'https://a.com/1',
+            title: 'Old Title',
+          ),
+        );
+        await rssArticleDao.insertRssArticle(
+          article: _createRssArticle(
+            origin: 'https://rss1.com',
+            link: 'https://a.com/1',
+            title: 'New Title',
+          ),
+        );
 
-      final result = await rssArticleDao.get(
-        'https://rss1.com',
-        'https://a.com/1',
-      );
-      expect(result!.title, 'New Title');
-    });
+        final result = await rssArticleDao.get(
+          'https://rss1.com',
+          'https://a.com/1',
+        );
+        expect(result!.title, 'New Title');
+      },
+    );
 
     test('insert both single and list when both provided', () async {
       await rssArticleDao.insertRssArticle(
@@ -299,13 +299,11 @@ void main() {
       );
 
       expect(
-        (await rssArticleDao.get('https://rss1.com', 'https://a.com/1'))!
-            .title,
+        (await rssArticleDao.get('https://rss1.com', 'https://a.com/1'))!.title,
         'Single',
       );
       expect(
-        (await rssArticleDao.get('https://rss1.com', 'https://a.com/2'))!
-            .title,
+        (await rssArticleDao.get('https://rss1.com', 'https://a.com/2'))!.title,
         'List1',
       );
     });
@@ -629,14 +627,8 @@ void main() {
     test('deletes all articles with the specified origin', () async {
       await rssArticleDao.insertRssArticle(
         articleList: [
-          _createRssArticle(
-            origin: 'https://del.com',
-            link: 'https://a.com/1',
-          ),
-          _createRssArticle(
-            origin: 'https://del.com',
-            link: 'https://a.com/2',
-          ),
+          _createRssArticle(origin: 'https://del.com', link: 'https://a.com/1'),
+          _createRssArticle(origin: 'https://del.com', link: 'https://a.com/2'),
           _createRssArticle(
             origin: 'https://keep.com',
             link: 'https://a.com/3',

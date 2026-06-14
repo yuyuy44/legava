@@ -2,7 +2,6 @@
 library;
 
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
@@ -61,10 +60,16 @@ String getImageSuffix(String imageUrl) {
     final urlWithoutQuery = imageUrl.split('?').first;
     final lastDotIndex = urlWithoutQuery.lastIndexOf('.');
     if (lastDotIndex != -1 && lastDotIndex < urlWithoutQuery.length - 1) {
-      final suffix =
-          urlWithoutQuery.substring(lastDotIndex + 1).toLowerCase();
-      if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg']
-          .contains(suffix)) {
+      final suffix = urlWithoutQuery.substring(lastDotIndex + 1).toLowerCase();
+      if ([
+        'jpg',
+        'jpeg',
+        'png',
+        'gif',
+        'webp',
+        'bmp',
+        'svg',
+      ].contains(suffix)) {
         return suffix;
       }
     }
@@ -104,11 +109,14 @@ void main() {
       expect(checkImage(bytes), isTrue);
     });
 
-    test('returns true for JPEG-like bytes with only 2 bytes (unrecognised → valid)', () {
-      // Only 2 bytes, not enough for JPEG check, falls through to "assume valid"
-      final bytes = [0xFF, 0xD8];
-      expect(checkImage(bytes), isTrue);
-    });
+    test(
+      'returns true for JPEG-like bytes with only 2 bytes (unrecognised → valid)',
+      () {
+        // Only 2 bytes, not enough for JPEG check, falls through to "assume valid"
+        final bytes = [0xFF, 0xD8];
+        expect(checkImage(bytes), isTrue);
+      },
+    );
 
     test('returns true for PNG magic bytes 89 50 4E 47', () {
       final bytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
@@ -120,11 +128,14 @@ void main() {
       expect(checkImage(bytes), isTrue);
     });
 
-    test('returns true for PNG-like bytes with only 3 bytes (unrecognised → valid)', () {
-      // Only 3 bytes, not enough for PNG check, falls through to "assume valid"
-      final bytes = [0x89, 0x50, 0x4E];
-      expect(checkImage(bytes), isTrue);
-    });
+    test(
+      'returns true for PNG-like bytes with only 3 bytes (unrecognised → valid)',
+      () {
+        // Only 3 bytes, not enough for PNG check, falls through to "assume valid"
+        final bytes = [0x89, 0x50, 0x4E];
+        expect(checkImage(bytes), isTrue);
+      },
+    );
 
     test('returns true for GIF magic bytes 47 49 46 38', () {
       final bytes = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61];
@@ -155,15 +166,18 @@ void main() {
       expect(checkImage(bytes), isTrue);
     });
 
-    test('returns true for WebP-like bytes with only 11 bytes (unrecognised → valid)', () {
-      // Only 11 bytes, not enough for WebP check, falls through to "assume valid"
-      final bytes = [
-        0x52, 0x49, 0x46, 0x46,
-        0x00, 0x00, 0x00, 0x00,
-        0x57, 0x45, 0x42, // missing final 0x50
-      ];
-      expect(checkImage(bytes), isTrue);
-    });
+    test(
+      'returns true for WebP-like bytes with only 11 bytes (unrecognised → valid)',
+      () {
+        // Only 11 bytes, not enough for WebP check, falls through to "assume valid"
+        final bytes = [
+          0x52, 0x49, 0x46, 0x46,
+          0x00, 0x00, 0x00, 0x00,
+          0x57, 0x45, 0x42, // missing final 0x50
+        ];
+        expect(checkImage(bytes), isTrue);
+      },
+    );
 
     test('returns true for unknown bytes (unrecognised format)', () {
       final bytes = [0x00, 0x01, 0x02, 0x03];
@@ -294,12 +308,7 @@ void main() {
     });
 
     test('handles empty string fields', () {
-      final book = Book(
-        name: '',
-        author: '',
-        origin: '',
-        bookUrl: '',
-      );
+      final book = Book(name: '', author: '', origin: '', bookUrl: '');
       final result = bookToJson(book);
       final decoded = jsonDecode(result) as Map<String, dynamic>;
 
@@ -338,12 +347,15 @@ void main() {
     test('returns 0.0 at the start (currentIndex=0)', () {
       final item = CacheTaskItem(
         book: Book(name: 'test', author: 'a', bookUrl: 'url'),
-        chapters: List.generate(10, (i) => BookChapter(
-          bookUrl: 'url',
-          url: 'ch$i',
-          title: 'Chapter $i',
-          index: i,
-        )),
+        chapters: List.generate(
+          10,
+          (i) => BookChapter(
+            bookUrl: 'url',
+            url: 'ch$i',
+            title: 'Chapter $i',
+            index: i,
+          ),
+        ),
         currentIndex: 0,
       );
       expect(item.progressPercent, 0.0);
@@ -352,12 +364,15 @@ void main() {
     test('returns 50.0 at halfway point', () {
       final item = CacheTaskItem(
         book: Book(name: 'test', author: 'a', bookUrl: 'url'),
-        chapters: List.generate(10, (i) => BookChapter(
-          bookUrl: 'url',
-          url: 'ch$i',
-          title: 'Chapter $i',
-          index: i,
-        )),
+        chapters: List.generate(
+          10,
+          (i) => BookChapter(
+            bookUrl: 'url',
+            url: 'ch$i',
+            title: 'Chapter $i',
+            index: i,
+          ),
+        ),
         currentIndex: 5,
       );
       expect(item.progressPercent, 50.0);
@@ -366,12 +381,15 @@ void main() {
     test('returns 100.0 when currentIndex equals chapters length', () {
       final item = CacheTaskItem(
         book: Book(name: 'test', author: 'a', bookUrl: 'url'),
-        chapters: List.generate(10, (i) => BookChapter(
-          bookUrl: 'url',
-          url: 'ch$i',
-          title: 'Chapter $i',
-          index: i,
-        )),
+        chapters: List.generate(
+          10,
+          (i) => BookChapter(
+            bookUrl: 'url',
+            url: 'ch$i',
+            title: 'Chapter $i',
+            index: i,
+          ),
+        ),
         currentIndex: 10,
       );
       expect(item.progressPercent, 100.0);
@@ -380,7 +398,9 @@ void main() {
     test('returns correct percent for single chapter at index 1', () {
       final item = CacheTaskItem(
         book: Book(name: 'test', author: 'a', bookUrl: 'url'),
-        chapters: [BookChapter(bookUrl: 'url', url: 'ch0', title: 'Ch', index: 0)],
+        chapters: [
+          BookChapter(bookUrl: 'url', url: 'ch0', title: 'Ch', index: 0),
+        ],
         currentIndex: 1,
       );
       expect(item.progressPercent, 100.0);
@@ -389,12 +409,15 @@ void main() {
     test('returns correct percent for 3 of 20 chapters', () {
       final item = CacheTaskItem(
         book: Book(name: 'test', author: 'a', bookUrl: 'url'),
-        chapters: List.generate(20, (i) => BookChapter(
-          bookUrl: 'url',
-          url: 'ch$i',
-          title: 'Chapter $i',
-          index: i,
-        )),
+        chapters: List.generate(
+          20,
+          (i) => BookChapter(
+            bookUrl: 'url',
+            url: 'ch$i',
+            title: 'Chapter $i',
+            index: i,
+          ),
+        ),
         currentIndex: 3,
       );
       expect(item.progressPercent, closeTo(15.0, 0.001));
@@ -408,12 +431,15 @@ void main() {
     test('returns 0.0 when currentIndex is 0', () {
       final item = CacheTaskItem(
         book: Book(name: 'test', author: 'a', bookUrl: 'url'),
-        chapters: List.generate(5, (i) => BookChapter(
-          bookUrl: 'url',
-          url: 'ch$i',
-          title: 'Chapter $i',
-          index: i,
-        )),
+        chapters: List.generate(
+          5,
+          (i) => BookChapter(
+            bookUrl: 'url',
+            url: 'ch$i',
+            title: 'Chapter $i',
+            index: i,
+          ),
+        ),
         currentIndex: 0,
         successCount: 0,
       );
@@ -423,12 +449,15 @@ void main() {
     test('returns 100.0 when all chapters succeeded', () {
       final item = CacheTaskItem(
         book: Book(name: 'test', author: 'a', bookUrl: 'url'),
-        chapters: List.generate(10, (i) => BookChapter(
-          bookUrl: 'url',
-          url: 'ch$i',
-          title: 'Chapter $i',
-          index: i,
-        )),
+        chapters: List.generate(
+          10,
+          (i) => BookChapter(
+            bookUrl: 'url',
+            url: 'ch$i',
+            title: 'Chapter $i',
+            index: i,
+          ),
+        ),
         currentIndex: 10,
         successCount: 10,
       );
@@ -438,12 +467,15 @@ void main() {
     test('returns 50.0 when half succeeded', () {
       final item = CacheTaskItem(
         book: Book(name: 'test', author: 'a', bookUrl: 'url'),
-        chapters: List.generate(10, (i) => BookChapter(
-          bookUrl: 'url',
-          url: 'ch$i',
-          title: 'Chapter $i',
-          index: i,
-        )),
+        chapters: List.generate(
+          10,
+          (i) => BookChapter(
+            bookUrl: 'url',
+            url: 'ch$i',
+            title: 'Chapter $i',
+            index: i,
+          ),
+        ),
         currentIndex: 10,
         successCount: 5,
       );
@@ -453,12 +485,15 @@ void main() {
     test('returns 0.0 when all failed', () {
       final item = CacheTaskItem(
         book: Book(name: 'test', author: 'a', bookUrl: 'url'),
-        chapters: List.generate(10, (i) => BookChapter(
-          bookUrl: 'url',
-          url: 'ch$i',
-          title: 'Chapter $i',
-          index: i,
-        )),
+        chapters: List.generate(
+          10,
+          (i) => BookChapter(
+            bookUrl: 'url',
+            url: 'ch$i',
+            title: 'Chapter $i',
+            index: i,
+          ),
+        ),
         currentIndex: 10,
         successCount: 0,
       );
@@ -468,12 +503,15 @@ void main() {
     test('calculates correct rate for partial progress', () {
       final item = CacheTaskItem(
         book: Book(name: 'test', author: 'a', bookUrl: 'url'),
-        chapters: List.generate(20, (i) => BookChapter(
-          bookUrl: 'url',
-          url: 'ch$i',
-          title: 'Chapter $i',
-          index: i,
-        )),
+        chapters: List.generate(
+          20,
+          (i) => BookChapter(
+            bookUrl: 'url',
+            url: 'ch$i',
+            title: 'Chapter $i',
+            index: i,
+          ),
+        ),
         currentIndex: 8,
         successCount: 6,
       );
@@ -484,12 +522,15 @@ void main() {
     test('calculates correct rate with single processed chapter', () {
       final item = CacheTaskItem(
         book: Book(name: 'test', author: 'a', bookUrl: 'url'),
-        chapters: List.generate(5, (i) => BookChapter(
-          bookUrl: 'url',
-          url: 'ch$i',
-          title: 'Chapter $i',
-          index: i,
-        )),
+        chapters: List.generate(
+          5,
+          (i) => BookChapter(
+            bookUrl: 'url',
+            url: 'ch$i',
+            title: 'Chapter $i',
+            index: i,
+          ),
+        ),
         currentIndex: 1,
         successCount: 1,
       );

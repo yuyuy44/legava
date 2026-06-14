@@ -1,6 +1,5 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/app_database_schema.dart' hide ReplaceRule;
 import 'package:legado_flutter/data/dao/replace_rule_dao.dart';
 import 'package:legado_flutter/data/entities/replace_rule.dart';
@@ -95,10 +94,7 @@ void main() {
         createRule(id: 2, name: 'List1'),
         createRule(id: 3, name: 'List2'),
       ];
-      await dao.insertReplaceRule(
-        replaceRule: single,
-        replaceRulesList: list,
-      );
+      await dao.insertReplaceRule(replaceRule: single, replaceRulesList: list);
 
       final all = await dao.all;
       expect(all.length, equals(3));
@@ -107,11 +103,13 @@ void main() {
 
   group('ReplaceRuleDao - Query Methods', () {
     test('allEnabled returns only enabled rules', () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, name: 'Enabled1', isEnabled: true),
-        createRule(id: 2, name: 'Disabled1', isEnabled: false),
-        createRule(id: 3, name: 'Enabled2', isEnabled: true),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1, name: 'Enabled1', isEnabled: true),
+          createRule(id: 2, name: 'Disabled1', isEnabled: false),
+          createRule(id: 3, name: 'Enabled2', isEnabled: true),
+        ],
+      );
 
       final enabled = await dao.allEnabled;
       expect(enabled.length, equals(2));
@@ -119,11 +117,13 @@ void main() {
     });
 
     test('findByIds returns matching rules', () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, name: 'Rule1'),
-        createRule(id: 2, name: 'Rule2'),
-        createRule(id: 3, name: 'Rule3'),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1, name: 'Rule1'),
+          createRule(id: 2, name: 'Rule2'),
+          createRule(id: 3, name: 'Rule3'),
+        ],
+      );
 
       final found = await dao.findByIds([1, 3]);
       expect(found.length, equals(2));
@@ -138,11 +138,13 @@ void main() {
     });
 
     test('getByGroup returns rules matching group', () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, name: 'R1', group: 'GroupA'),
-        createRule(id: 2, name: 'R2', group: 'GroupB'),
-        createRule(id: 3, name: 'R3', group: 'GroupA_Sub'),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1, name: 'R1', group: 'GroupA'),
+          createRule(id: 2, name: 'R2', group: 'GroupB'),
+          createRule(id: 3, name: 'R3', group: 'GroupA_Sub'),
+        ],
+      );
 
       final result = await dao.getByGroup('GroupA');
       expect(result.length, equals(2));
@@ -151,11 +153,13 @@ void main() {
     });
 
     test('noGroup returns rules with null or empty group', () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, name: 'R1', group: null),
-        createRule(id: 2, name: 'R2', group: ''),
-        createRule(id: 3, name: 'R3', group: 'GroupA'),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1, name: 'R1', group: null),
+          createRule(id: 2, name: 'R2', group: ''),
+          createRule(id: 3, name: 'R3', group: 'GroupA'),
+        ],
+      );
 
       final result = await dao.noGroup;
       expect(result.length, equals(2));
@@ -163,95 +167,107 @@ void main() {
       expect(result.any((r) => r.name == 'R2'), isTrue);
     });
 
-    test('findEnabledByContentScope returns matching enabled content rules',
-        () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(
-          id: 1,
-          name: 'ContentMatch',
-          isEnabled: true,
-          scopeContent: true,
-          scope: 'myBook',
-        ),
-        createRule(
-          id: 2,
-          name: 'DisabledRule',
-          isEnabled: false,
-          scopeContent: true,
-          scope: 'myBook',
-        ),
-        createRule(
-          id: 3,
-          name: 'NoScopeContent',
-          isEnabled: true,
-          scopeContent: false,
-          scope: 'myBook',
-        ),
-        createRule(
-          id: 4,
-          name: 'ContentNoScope',
-          isEnabled: true,
-          scopeContent: true,
-          scope: null,
-        ),
-      ]);
+    test(
+      'findEnabledByContentScope returns matching enabled content rules',
+      () async {
+        await dao.insertReplaceRule(
+          replaceRulesList: <ReplaceRule>[
+            createRule(
+              id: 1,
+              name: 'ContentMatch',
+              isEnabled: true,
+              scopeContent: true,
+              scope: 'myBook',
+            ),
+            createRule(
+              id: 2,
+              name: 'DisabledRule',
+              isEnabled: false,
+              scopeContent: true,
+              scope: 'myBook',
+            ),
+            createRule(
+              id: 3,
+              name: 'NoScopeContent',
+              isEnabled: true,
+              scopeContent: false,
+              scope: 'myBook',
+            ),
+            createRule(
+              id: 4,
+              name: 'ContentNoScope',
+              isEnabled: true,
+              scopeContent: true,
+              scope: null,
+            ),
+          ],
+        );
 
-      final result = await dao.findEnabledByContentScope('myBook', 'origin1');
-      expect(result.length, equals(2));
-      expect(result.any((r) => r.name == 'ContentMatch'), isTrue);
-      expect(result.any((r) => r.name == 'ContentNoScope'), isTrue);
-    });
+        final result = await dao.findEnabledByContentScope('myBook', 'origin1');
+        expect(result.length, equals(2));
+        expect(result.any((r) => r.name == 'ContentMatch'), isTrue);
+        expect(result.any((r) => r.name == 'ContentNoScope'), isTrue);
+      },
+    );
 
-    test('findEnabledByContentScope excludes rules with matching excludeScope',
-        () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(
-          id: 1,
-          name: 'Excluded',
-          isEnabled: true,
-          scopeContent: true,
-          scope: null,
-          excludeScope: 'myBook',
-        ),
-        createRule(
-          id: 2,
-          name: 'NotExcluded',
-          isEnabled: true,
-          scopeContent: true,
-          scope: null,
-          excludeScope: 'otherBook',
-        ),
-      ]);
+    test(
+      'findEnabledByContentScope excludes rules with matching excludeScope',
+      () async {
+        await dao.insertReplaceRule(
+          replaceRulesList: <ReplaceRule>[
+            createRule(
+              id: 1,
+              name: 'Excluded',
+              isEnabled: true,
+              scopeContent: true,
+              scope: null,
+              excludeScope: 'myBook',
+            ),
+            createRule(
+              id: 2,
+              name: 'NotExcluded',
+              isEnabled: true,
+              scopeContent: true,
+              scope: null,
+              excludeScope: 'otherBook',
+            ),
+          ],
+        );
 
-      final result = await dao.findEnabledByContentScope('myBook', 'origin1');
-      expect(result.length, equals(1));
-      expect(result.first.name, equals('NotExcluded'));
-    });
+        final result = await dao.findEnabledByContentScope('myBook', 'origin1');
+        expect(result.length, equals(1));
+        expect(result.first.name, equals('NotExcluded'));
+      },
+    );
 
-    test('findEnabledByTitleScope returns matching enabled title rules',
-        () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(
-          id: 1,
-          name: 'TitleMatch',
-          isEnabled: true,
-          scopeTitle: true,
-          scope: 'myBook',
-        ),
-        createRule(
-          id: 2,
-          name: 'ContentOnly',
-          isEnabled: true,
-          scopeTitle: false,
-          scopeContent: true,
-          scope: 'myBook',
-        ),
-      ]);
+    test(
+      'findEnabledByTitleScope returns matching enabled title rules',
+      () async {
+        await dao.insertReplaceRule(
+          replaceRulesList: <ReplaceRule>[
+            createRule(
+              id: 1,
+              name: 'TitleMatch',
+              isEnabled: true,
+              scopeTitle: true,
+              scope: 'myBook',
+            ),
+            createRule(
+              id: 2,
+              name: 'ContentOnly',
+              isEnabled: true,
+              scopeTitle: false,
+              scopeContent: true,
+              scope: 'myBook',
+            ),
+          ],
+        );
 
-      final result = await dao.findEnabledByTitleScope('myBook', 'origin1');
-      expect(result.length, equals(1));
-      expect(result.first.name, equals('TitleMatch'));
-    });
+        final result = await dao.findEnabledByTitleScope('myBook', 'origin1');
+        expect(result.length, equals(1));
+        expect(result.first.name, equals('TitleMatch'));
+      },
+    );
   });
 
   group('ReplaceRuleDao - Update', () {
@@ -287,11 +303,13 @@ void main() {
     });
 
     test('update with both single and list updates all', () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, name: 'R1'),
-        createRule(id: 2, name: 'R2'),
-        createRule(id: 3, name: 'R3'),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1, name: 'R1'),
+          createRule(id: 2, name: 'R2'),
+          createRule(id: 3, name: 'R3'),
+        ],
+      );
 
       await dao.updateReplaceRule(
         replaceRule: createRule(id: 1, name: 'U1'),
@@ -317,16 +335,15 @@ void main() {
     });
 
     test('delete multiple rules', () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1),
-        createRule(id: 2),
-        createRule(id: 3),
-      ]);
-      await dao.deleteReplaceRule(
+      await dao.insertReplaceRule(
         replaceRulesList: <ReplaceRule>[
           createRule(id: 1),
+          createRule(id: 2),
           createRule(id: 3),
         ],
+      );
+      await dao.deleteReplaceRule(
+        replaceRulesList: <ReplaceRule>[createRule(id: 1), createRule(id: 3)],
       );
 
       final all = await dao.all;
@@ -335,11 +352,13 @@ void main() {
     });
 
     test('delete with both single and list deletes all', () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1),
-        createRule(id: 2),
-        createRule(id: 3),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1),
+          createRule(id: 2),
+          createRule(id: 3),
+        ],
+      );
       await dao.deleteReplaceRule(
         replaceRule: createRule(id: 1),
         replaceRulesList: <ReplaceRule>[createRule(id: 2)],
@@ -353,10 +372,12 @@ void main() {
 
   group('ReplaceRuleDao - Enable All', () {
     test('enableAll(true) enables all rules', () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, isEnabled: false),
-        createRule(id: 2, isEnabled: false),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1, isEnabled: false),
+          createRule(id: 2, isEnabled: false),
+        ],
+      );
       await dao.enableAll(true);
 
       final enabled = await dao.allEnabled;
@@ -364,10 +385,12 @@ void main() {
     });
 
     test('enableAll(false) disables all rules', () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, isEnabled: true),
-        createRule(id: 2, isEnabled: true),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1, isEnabled: true),
+          createRule(id: 2, isEnabled: true),
+        ],
+      );
       await dao.enableAll(false);
 
       final enabled = await dao.allEnabled;
@@ -377,11 +400,13 @@ void main() {
 
   group('ReplaceRuleDao - Aggregate Properties', () {
     test('minOrder returns minimum sortOrder', () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, order: 5),
-        createRule(id: 2, order: -3),
-        createRule(id: 3, order: 10),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1, order: 5),
+          createRule(id: 2, order: -3),
+          createRule(id: 3, order: 10),
+        ],
+      );
       final min = await dao.minOrder;
       expect(min, equals(-3));
     });
@@ -392,11 +417,13 @@ void main() {
     });
 
     test('summary returns count of disabled rules', () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, isEnabled: true),
-        createRule(id: 2, isEnabled: false),
-        createRule(id: 3, isEnabled: false),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1, isEnabled: true),
+          createRule(id: 2, isEnabled: false),
+          createRule(id: 3, isEnabled: false),
+        ],
+      );
       final sum = await dao.summary;
       expect(sum, equals(2));
     });
@@ -409,11 +436,13 @@ void main() {
 
   group('ReplaceRuleDao - Groups', () {
     test('getAllGroups returns deduplicated and split groups', () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, group: 'GroupA,GroupB'),
-        createRule(id: 2, group: 'GroupB；GroupC'),
-        createRule(id: 3, group: 'GroupA'),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1, group: 'GroupA,GroupB'),
+          createRule(id: 2, group: 'GroupB；GroupC'),
+          createRule(id: 3, group: 'GroupA'),
+        ],
+      );
       final groups = await dao.getAllGroups();
       // Groups should be deduplicated and sorted
       expect(groups, containsAll(['GroupA', 'GroupB', 'GroupC']));
@@ -421,11 +450,13 @@ void main() {
     });
 
     test('allGroupsUnProcessed returns raw group strings', () async {
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, group: 'GroupA,GroupB'),
-        createRule(id: 2, group: null),
-        createRule(id: 3, group: ''),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1, group: 'GroupA,GroupB'),
+          createRule(id: 2, group: null),
+          createRule(id: 3, group: ''),
+        ],
+      );
       final groups = await dao.allGroupsUnProcessed;
       // Should contain the raw group strings (non-null, non-empty)
       expect(groups.length, equals(1));
@@ -437,10 +468,12 @@ void main() {
     test('flowAll emits list of rules ordered by sortOrder', () async {
       final stream = dao.flowAll();
 
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, name: 'R1', order: 2),
-        createRule(id: 2, name: 'R2', order: 1),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1, name: 'R1', order: 2),
+          createRule(id: 2, name: 'R2', order: 1),
+        ],
+      );
 
       final emitted = await stream.first;
       expect(emitted.length, equals(2));
@@ -451,11 +484,13 @@ void main() {
     test('flowSearch filters by group and name', () async {
       final stream = dao.flowSearch('Alpha');
 
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, name: 'AlphaRule', group: 'GroupX'),
-        createRule(id: 2, name: 'BetaRule', group: 'AlphaGroup'),
-        createRule(id: 3, name: 'GammaRule', group: 'GroupZ'),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1, name: 'AlphaRule', group: 'GroupX'),
+          createRule(id: 2, name: 'BetaRule', group: 'AlphaGroup'),
+          createRule(id: 3, name: 'GammaRule', group: 'GroupZ'),
+        ],
+      );
 
       final emitted = await stream.first;
       expect(emitted.length, equals(2));
@@ -466,10 +501,12 @@ void main() {
     test('flowEnabled emits only enabled rules', () async {
       final stream = dao.flowEnabled();
 
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, name: 'Enabled', isEnabled: true),
-        createRule(id: 2, name: 'Disabled', isEnabled: false),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1, name: 'Enabled', isEnabled: true),
+          createRule(id: 2, name: 'Disabled', isEnabled: false),
+        ],
+      );
 
       final emitted = await stream.first;
       expect(emitted.length, equals(1));
@@ -479,32 +516,38 @@ void main() {
     test('flowDisabled emits only disabled rules', () async {
       final stream = dao.flowDisabled();
 
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, name: 'Enabled', isEnabled: true),
-        createRule(id: 2, name: 'Disabled', isEnabled: false),
-      ]);
+      await dao.insertReplaceRule(
+        replaceRulesList: <ReplaceRule>[
+          createRule(id: 1, name: 'Enabled', isEnabled: true),
+          createRule(id: 2, name: 'Disabled', isEnabled: false),
+        ],
+      );
 
       final emitted = await stream.first;
       expect(emitted.length, equals(1));
       expect(emitted.first.name, equals('Disabled'));
     });
 
-    test('flowNoGroup emits rules with null, empty, or ungrouped group',
-        () async {
-      final stream = dao.flowNoGroup();
+    test(
+      'flowNoGroup emits rules with null, empty, or ungrouped group',
+      () async {
+        final stream = dao.flowNoGroup();
 
-      await dao.insertReplaceRule(replaceRulesList: <ReplaceRule>[
-        createRule(id: 1, name: 'NoGroup1', group: null),
-        createRule(id: 2, name: 'NoGroup2', group: ''),
-        createRule(id: 3, name: 'Ungrouped', group: '未分组'),
-        createRule(id: 4, name: 'HasGroup', group: 'GroupA'),
-      ]);
+        await dao.insertReplaceRule(
+          replaceRulesList: <ReplaceRule>[
+            createRule(id: 1, name: 'NoGroup1', group: null),
+            createRule(id: 2, name: 'NoGroup2', group: ''),
+            createRule(id: 3, name: 'Ungrouped', group: '未分组'),
+            createRule(id: 4, name: 'HasGroup', group: 'GroupA'),
+          ],
+        );
 
-      final emitted = await stream.first;
-      expect(emitted.length, equals(3));
-      expect(emitted.any((r) => r.name == 'NoGroup1'), isTrue);
-      expect(emitted.any((r) => r.name == 'NoGroup2'), isTrue);
-      expect(emitted.any((r) => r.name == 'Ungrouped'), isTrue);
-    });
+        final emitted = await stream.first;
+        expect(emitted.length, equals(3));
+        expect(emitted.any((r) => r.name == 'NoGroup1'), isTrue);
+        expect(emitted.any((r) => r.name == 'NoGroup2'), isTrue);
+        expect(emitted.any((r) => r.name == 'Ungrouped'), isTrue);
+      },
+    );
   });
 }

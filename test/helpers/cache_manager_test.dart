@@ -36,7 +36,7 @@ class _ThrowingJsBridge {
 
 void main() {
   // Track keys used in tests so we can clean up the global memory cache.
-  final _usedKeys = <String>{};
+  final usedKeys = <String>{};
 
   /// Fill the QueryTTF cache with 4 dummy entries to evict any stale data
   /// from previous tests.  The cache max size is 4, so this guarantees a
@@ -48,10 +48,10 @@ void main() {
   }
 
   tearDown(() {
-    for (final key in _usedKeys.toList()) {
+    for (final key in usedKeys.toList()) {
       cacheDeleteMemory(key);
     }
-    _usedKeys.clear();
+    usedKeys.clear();
   });
 
   // =========================================================================
@@ -60,42 +60,42 @@ void main() {
   group('cachePutMemory / cacheGetFromMemory', () {
     test('basic set and get with string value', () {
       const key = 'mem_str_key';
-      _usedKeys.add(key);
+      usedKeys.add(key);
       cachePutMemory(key, 'hello');
       expect(cacheGetFromMemory(key), 'hello');
     });
 
     test('basic set and get with int value', () {
       const key = 'mem_int_key';
-      _usedKeys.add(key);
+      usedKeys.add(key);
       cachePutMemory(key, 42);
       expect(cacheGetFromMemory(key), 42);
     });
 
     test('basic set and get with list value', () {
       const key = 'mem_list_key';
-      _usedKeys.add(key);
+      usedKeys.add(key);
       cachePutMemory(key, [1, 2, 3]);
       expect(cacheGetFromMemory(key), [1, 2, 3]);
     });
 
     test('basic set and get with map value', () {
       const key = 'mem_map_key';
-      _usedKeys.add(key);
+      usedKeys.add(key);
       cachePutMemory(key, {'a': 1, 'b': 2});
       expect(cacheGetFromMemory(key), {'a': 1, 'b': 2});
     });
 
     test('basic set and get with bool value', () {
       const key = 'mem_bool_key';
-      _usedKeys.add(key);
+      usedKeys.add(key);
       cachePutMemory(key, true);
       expect(cacheGetFromMemory(key), true);
     });
 
     test('overwrites existing value', () {
       const key = 'mem_overwrite_key';
-      _usedKeys.add(key);
+      usedKeys.add(key);
       cachePutMemory(key, 'first');
       cachePutMemory(key, 'second');
       expect(cacheGetFromMemory(key), 'second');
@@ -104,7 +104,6 @@ void main() {
     test('returns null for non-existent key', () {
       expect(cacheGetFromMemory('non_existent_key_xyz'), isNull);
     });
-
   });
 
   // =========================================================================
@@ -113,7 +112,7 @@ void main() {
   group('cacheDeleteMemory', () {
     test('removes entry', () {
       const key = 'mem_del_key';
-      _usedKeys.add(key);
+      usedKeys.add(key);
       cachePutMemory(key, 'value');
       expect(cacheGetFromMemory(key), 'value');
       cacheDeleteMemory(key);
@@ -121,12 +120,8 @@ void main() {
     });
 
     test('for non-existent key does not throw', () {
-      expect(
-        () => cacheDeleteMemory('non_existent_key_abc'),
-        returnsNormally,
-      );
+      expect(() => cacheDeleteMemory('non_existent_key_abc'), returnsNormally);
     });
-
   });
 
   // =========================================================================
@@ -207,7 +202,7 @@ void main() {
     test('put without JS bridge saves to memory', () {
       final manager = CacheManager();
       const key = 'cm_put_key';
-      _usedKeys.add(key);
+      usedKeys.add(key);
       manager.put(key, 'test_value');
       expect(cacheGetFromMemory(key), 'test_value');
     });
@@ -240,7 +235,7 @@ void main() {
     test('delete removes from memory', () {
       final manager = CacheManager();
       const key = 'cm_del_key';
-      _usedKeys.add(key);
+      usedKeys.add(key);
       manager.put(key, 'value');
       expect(cacheGetFromMemory(key), 'value');
       manager.delete(key);
@@ -250,7 +245,7 @@ void main() {
     test('putMemory delegates to cachePutMemory', () {
       final manager = CacheManager();
       const key = 'cm_putmem_key';
-      _usedKeys.add(key);
+      usedKeys.add(key);
       manager.putMemory(key, 'mem_value');
       expect(cacheGetFromMemory(key), 'mem_value');
     });
@@ -258,7 +253,7 @@ void main() {
     test('getFromMemory delegates to cacheGetFromMemory', () {
       final manager = CacheManager();
       const key = 'cm_getmem_key';
-      _usedKeys.add(key);
+      usedKeys.add(key);
       cachePutMemory(key, 'direct_value');
       expect(manager.getFromMemory(key), 'direct_value');
     });
@@ -266,7 +261,7 @@ void main() {
     test('deleteMemory delegates to cacheDeleteMemory', () {
       final manager = CacheManager();
       const key = 'cm_delmem_key';
-      _usedKeys.add(key);
+      usedKeys.add(key);
       cachePutMemory(key, 'value');
       manager.deleteMemory(key);
       expect(cacheGetFromMemory(key), isNull);
@@ -299,7 +294,7 @@ void main() {
       final bridge = _MockJsBridge();
       manager.setJsBridge(bridge);
       const key = 'cm_bridge_nofallback_key';
-      _usedKeys.add(key);
+      usedKeys.add(key);
       manager.put(key, 'only_bridge');
       // When JS bridge is set, put returns early after bridge call;
       // it does NOT fall through to cachePutMemory.
@@ -354,7 +349,6 @@ void main() {
       bridge.storage['float_test'] = '2.718';
       expect(manager.getFloat('float_test'), 2.718);
     });
-
   });
 
   // =========================================================================
@@ -365,7 +359,7 @@ void main() {
       final manager = CacheManager();
       manager.setJsBridge(_ThrowingJsBridge());
       const key = 'cm_bridge_err_put';
-      _usedKeys.add(key);
+      usedKeys.add(key);
       expect(() => manager.put(key, 'fallback'), returnsNormally);
       expect(cacheGetFromMemory(key), 'fallback');
     });
@@ -380,7 +374,7 @@ void main() {
     test('delete with failing bridge still removes from memory', () {
       final manager = CacheManager();
       const key = 'cm_bridge_err_del';
-      _usedKeys.add(key);
+      usedKeys.add(key);
       cachePutMemory(key, 'value');
       manager.setJsBridge(_ThrowingJsBridge());
       expect(() => manager.delete(key), returnsNormally);
@@ -395,7 +389,7 @@ void main() {
     test('Clears entries starting with "v_"', () {
       cachePutMemory('v_token', 'abc123');
       cachePutMemory('v_session', 'xyz789');
-      _usedKeys.addAll(['v_token', 'v_session']);
+      usedKeys.addAll(['v_token', 'v_session']);
       appCacheClearSourceVariables();
       expect(cacheGetFromMemory('v_token'), isNull);
       expect(cacheGetFromMemory('v_session'), isNull);
@@ -404,7 +398,7 @@ void main() {
     test('Clears entries starting with "userInfo_"', () {
       cachePutMemory('userInfo_name', 'John');
       cachePutMemory('userInfo_age', '30');
-      _usedKeys.addAll(['userInfo_name', 'userInfo_age']);
+      usedKeys.addAll(['userInfo_name', 'userInfo_age']);
       appCacheClearSourceVariables();
       expect(cacheGetFromMemory('userInfo_name'), isNull);
       expect(cacheGetFromMemory('userInfo_age'), isNull);
@@ -413,7 +407,7 @@ void main() {
     test('Clears entries starting with "loginHeader_"', () {
       cachePutMemory('loginHeader_auth', 'Bearer xyz');
       cachePutMemory('loginHeader_cookie', 'session=abc');
-      _usedKeys.addAll(['loginHeader_auth', 'loginHeader_cookie']);
+      usedKeys.addAll(['loginHeader_auth', 'loginHeader_cookie']);
       appCacheClearSourceVariables();
       expect(cacheGetFromMemory('loginHeader_auth'), isNull);
       expect(cacheGetFromMemory('loginHeader_cookie'), isNull);
@@ -422,7 +416,7 @@ void main() {
     test('Clears entries starting with "sourceVariable_"', () {
       cachePutMemory('sourceVariable_book1', 'var1');
       cachePutMemory('sourceVariable_book2', 'var2');
-      _usedKeys.addAll(['sourceVariable_book1', 'sourceVariable_book2']);
+      usedKeys.addAll(['sourceVariable_book1', 'sourceVariable_book2']);
       appCacheClearSourceVariables();
       expect(cacheGetFromMemory('sourceVariable_book1'), isNull);
       expect(cacheGetFromMemory('sourceVariable_book2'), isNull);
@@ -432,7 +426,7 @@ void main() {
       cachePutMemory('normal_key', 'normal_value');
       cachePutMemory('other_data', 'kept');
       cachePutMemory('v_clearable', 'gone');
-      _usedKeys.addAll(['normal_key', 'other_data', 'v_clearable']);
+      usedKeys.addAll(['normal_key', 'other_data', 'v_clearable']);
       appCacheClearSourceVariables();
       expect(cacheGetFromMemory('normal_key'), 'normal_value');
       expect(cacheGetFromMemory('other_data'), 'kept');
@@ -445,7 +439,7 @@ void main() {
       cachePutMemory('loginHeader_three', '3');
       cachePutMemory('sourceVariable_four', '4');
       cachePutMemory('keep_me', '5');
-      _usedKeys.addAll([
+      usedKeys.addAll([
         'v_one',
         'userInfo_two',
         'loginHeader_three',
@@ -463,7 +457,7 @@ void main() {
     test('No-op when no matching entries exist', () {
       cachePutMemory('safe_key1', 'value1');
       cachePutMemory('safe_key2', 'value2');
-      _usedKeys.addAll(['safe_key1', 'safe_key2']);
+      usedKeys.addAll(['safe_key1', 'safe_key2']);
       appCacheClearSourceVariables();
       expect(cacheGetFromMemory('safe_key1'), 'value1');
       expect(cacheGetFromMemory('safe_key2'), 'value2');
@@ -474,7 +468,7 @@ void main() {
       cachePutMemory('v', 'keep');
       cachePutMemory('vx', 'keep');
       cachePutMemory('v_', 'gone');
-      _usedKeys.addAll(['v', 'vx', 'v_']);
+      usedKeys.addAll(['v', 'vx', 'v_']);
       appCacheClearSourceVariables();
       expect(cacheGetFromMemory('v'), 'keep');
       expect(cacheGetFromMemory('vx'), 'keep');

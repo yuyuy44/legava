@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legado_flutter/data/app_database_schema.dart' hide RssStar;
@@ -57,20 +56,22 @@ void main() {
       expect(result, isEmpty);
     });
 
-    test('all returns all inserted stars ordered by starTime descending',
-        () async {
-      final star1 = makeStar(link: 'link1', starTime: 100);
-      final star2 = makeStar(link: 'link2', starTime: 300);
-      final star3 = makeStar(link: 'link3', starTime: 200);
+    test(
+      'all returns all inserted stars ordered by starTime descending',
+      () async {
+        final star1 = makeStar(link: 'link1', starTime: 100);
+        final star2 = makeStar(link: 'link2', starTime: 300);
+        final star3 = makeStar(link: 'link3', starTime: 200);
 
-      await dao.insertRssStar(starList: [star1, star2, star3]);
+        await dao.insertRssStar(starList: [star1, star2, star3]);
 
-      final result = await dao.all;
-      expect(result.length, 3);
-      expect(result[0].link, 'link2'); // starTime 300
-      expect(result[1].link, 'link3'); // starTime 200
-      expect(result[2].link, 'link1'); // starTime 100
-    });
+        final result = await dao.all;
+        expect(result.length, 3);
+        expect(result[0].link, 'link2'); // starTime 300
+        expect(result[1].link, 'link3'); // starTime 200
+        expect(result[2].link, 'link1'); // starTime 100
+      },
+    );
 
     // ==================== get ====================
 
@@ -87,7 +88,10 @@ void main() {
       );
       await dao.insertRssStar(star: star);
 
-      final result = await dao.get('https://source.com', 'https://source.com/article1');
+      final result = await dao.get(
+        'https://source.com',
+        'https://source.com/article1',
+      );
       expect(result, isNotNull);
       expect(result!.title, 'Found Article');
       expect(result.origin, 'https://source.com');
@@ -107,8 +111,14 @@ void main() {
       );
       await dao.insertRssStar(starList: [star1, star2]);
 
-      final resultA = await dao.get('https://source-a.com', 'https://shared/article');
-      final resultB = await dao.get('https://source-b.com', 'https://shared/article');
+      final resultA = await dao.get(
+        'https://source-a.com',
+        'https://shared/article',
+      );
+      final resultB = await dao.get(
+        'https://source-b.com',
+        'https://shared/article',
+      );
       expect(resultA!.title, 'From A');
       expect(resultB!.title, 'From B');
     });
@@ -135,18 +145,20 @@ void main() {
       expect(result.length, 2);
     });
 
-    test('insertRssStar inserts both star and starList when both provided',
-        () async {
-      final singleStar = makeStar(link: 'single', title: 'Single');
-      final List<RssStar> starList = [
-        makeStar(link: 'list1', title: 'List 1'),
-        makeStar(link: 'list2', title: 'List 2'),
-      ];
-      await dao.insertRssStar(star: singleStar, starList: starList);
+    test(
+      'insertRssStar inserts both star and starList when both provided',
+      () async {
+        final singleStar = makeStar(link: 'single', title: 'Single');
+        final List<RssStar> starList = [
+          makeStar(link: 'list1', title: 'List 1'),
+          makeStar(link: 'list2', title: 'List 2'),
+        ];
+        await dao.insertRssStar(star: singleStar, starList: starList);
 
-      final result = await dao.all;
-      expect(result.length, 3);
-    });
+        final result = await dao.all;
+        expect(result.length, 3);
+      },
+    );
 
     test('insertRssStar replaces on conflict (same origin + link)', () async {
       final star = makeStar(
@@ -218,47 +230,49 @@ void main() {
     // ==================== updateOrigin ====================
 
     test('updateOrigin changes origin for all stars with oldOrigin', () async {
-      final star1 = makeStar(
-        origin: 'https://old-source.com',
-        link: 'link1',
-      );
-      final star2 = makeStar(
-        origin: 'https://old-source.com',
-        link: 'link2',
-      );
-      final star3 = makeStar(
-        origin: 'https://other-source.com',
-        link: 'link3',
-      );
+      final star1 = makeStar(origin: 'https://old-source.com', link: 'link1');
+      final star2 = makeStar(origin: 'https://old-source.com', link: 'link2');
+      final star3 = makeStar(origin: 'https://other-source.com', link: 'link3');
       await dao.insertRssStar(starList: [star1, star2, star3]);
 
-      await dao.updateOrigin('https://new-source.com', 'https://old-source.com');
+      await dao.updateOrigin(
+        'https://new-source.com',
+        'https://old-source.com',
+      );
 
       final allStars = await dao.all;
       expect(allStars.length, 3);
-      final updatedOrigins =
-          allStars.where((s) => s.origin == 'https://new-source.com').toList();
+      final updatedOrigins = allStars
+          .where((s) => s.origin == 'https://new-source.com')
+          .toList();
       expect(updatedOrigins.length, 2);
 
-      final unchanged =
-          allStars.where((s) => s.origin == 'https://other-source.com').toList();
+      final unchanged = allStars
+          .where((s) => s.origin == 'https://other-source.com')
+          .toList();
       expect(unchanged.length, 1);
     });
 
     // ==================== deleteRssStar ====================
 
-    test('deleteRssStar by origin deletes all stars with that origin', () async {
-      final star1 = makeStar(origin: 'https://del-source.com', link: 'link1');
-      final star2 = makeStar(origin: 'https://del-source.com', link: 'link2');
-      final star3 = makeStar(origin: 'https://keep-source.com', link: 'link3');
-      await dao.insertRssStar(starList: [star1, star2, star3]);
+    test(
+      'deleteRssStar by origin deletes all stars with that origin',
+      () async {
+        final star1 = makeStar(origin: 'https://del-source.com', link: 'link1');
+        final star2 = makeStar(origin: 'https://del-source.com', link: 'link2');
+        final star3 = makeStar(
+          origin: 'https://keep-source.com',
+          link: 'link3',
+        );
+        await dao.insertRssStar(starList: [star1, star2, star3]);
 
-      await dao.deleteRssStar(origin: 'https://del-source.com');
+        await dao.deleteRssStar(origin: 'https://del-source.com');
 
-      final result = await dao.all;
-      expect(result.length, 1);
-      expect(result.first.origin, 'https://keep-source.com');
-    });
+        final result = await dao.all;
+        expect(result.length, 1);
+        expect(result.first.origin, 'https://keep-source.com');
+      },
+    );
 
     test('deleteRssStar by origin and link deletes specific star', () async {
       final star1 = makeStar(
@@ -297,11 +311,13 @@ void main() {
     // ==================== deleteAll ====================
 
     test('deleteAll removes all stars', () async {
-      await dao.insertRssStar(starList: [
-        makeStar(link: 'link1'),
-        makeStar(link: 'link2'),
-        makeStar(link: 'link3'),
-      ]);
+      await dao.insertRssStar(
+        starList: [
+          makeStar(link: 'link1'),
+          makeStar(link: 'link2'),
+          makeStar(link: 'link3'),
+        ],
+      );
 
       await dao.deleteAll();
 
@@ -338,32 +354,36 @@ void main() {
 
     // ==================== flowByGroup ====================
 
-    test('flowByGroup returns stars in specified group ordered by starTime desc',
-        () async {
-      final star1 = makeStar(link: 'link1', group: 'Tech', starTime: 100);
-      final star2 = makeStar(link: 'link2', group: 'Tech', starTime: 300);
-      final star3 = makeStar(link: 'link3', group: 'News', starTime: 200);
-      await dao.insertRssStar(starList: [star1, star2, star3]);
+    test(
+      'flowByGroup returns stars in specified group ordered by starTime desc',
+      () async {
+        final star1 = makeStar(link: 'link1', group: 'Tech', starTime: 100);
+        final star2 = makeStar(link: 'link2', group: 'Tech', starTime: 300);
+        final star3 = makeStar(link: 'link3', group: 'News', starTime: 200);
+        await dao.insertRssStar(starList: [star1, star2, star3]);
 
-      final techStars = await dao.flowByGroup('Tech').first;
-      expect(techStars.length, 2);
-      expect(techStars[0].link, 'link2'); // starTime 300
-      expect(techStars[1].link, 'link1'); // starTime 100
-    });
+        final techStars = await dao.flowByGroup('Tech').first;
+        expect(techStars.length, 2);
+        expect(techStars[0].link, 'link2'); // starTime 300
+        expect(techStars[1].link, 'link1'); // starTime 100
+      },
+    );
 
     // ==================== liveAll ====================
 
-    test('liveAll returns stream of all stars ordered by starTime descending',
-        () async {
-      final star1 = makeStar(link: 'link1', starTime: 100);
-      final star2 = makeStar(link: 'link2', starTime: 300);
-      await dao.insertRssStar(starList: [star1, star2]);
+    test(
+      'liveAll returns stream of all stars ordered by starTime descending',
+      () async {
+        final star1 = makeStar(link: 'link1', starTime: 100);
+        final star2 = makeStar(link: 'link2', starTime: 300);
+        await dao.insertRssStar(starList: [star1, star2]);
 
-      final allStars = await dao.liveAll().first;
-      expect(allStars.length, 2);
-      expect(allStars[0].link, 'link2'); // starTime 300
-      expect(allStars[1].link, 'link1'); // starTime 100
-    });
+        final allStars = await dao.liveAll().first;
+        expect(allStars.length, 2);
+        expect(allStars[0].link, 'link2'); // starTime 300
+        expect(allStars[1].link, 'link1'); // starTime 100
+      },
+    );
 
     // ==================== Nullable fields ====================
 
@@ -388,21 +408,23 @@ void main() {
       expect(result.variable, '{"key":"value"}');
     });
 
-    test('inserted star with null optional fields returns null for those fields',
-        () async {
-      final star = makeStar(
-        origin: 'https://src.com',
-        link: 'https://src.com/art',
-      );
-      await dao.insertRssStar(star: star);
+    test(
+      'inserted star with null optional fields returns null for those fields',
+      () async {
+        final star = makeStar(
+          origin: 'https://src.com',
+          link: 'https://src.com/art',
+        );
+        await dao.insertRssStar(star: star);
 
-      final result = await dao.get('https://src.com', 'https://src.com/art');
-      expect(result, isNotNull);
-      expect(result!.pubDate, isNull);
-      expect(result.description, isNull);
-      expect(result.content, isNull);
-      expect(result.image, isNull);
-      expect(result.variable, isNull);
-    });
+        final result = await dao.get('https://src.com', 'https://src.com/art');
+        expect(result, isNotNull);
+        expect(result!.pubDate, isNull);
+        expect(result.description, isNull);
+        expect(result.content, isNull);
+        expect(result.image, isNull);
+        expect(result.variable, isNull);
+      },
+    );
   });
 }

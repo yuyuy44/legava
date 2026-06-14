@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legado_flutter/data/app_database_schema.dart';
@@ -103,29 +102,31 @@ void main() {
     expect(result.length, equals(3));
   });
 
-  test('insertChapter replaces existing chapter with same url and bookUrl',
-      () async {
-    const bookUrl = 'https://example.com/mybook';
-    const chapterUrl = 'https://example.com/ch1';
-    final original = _createChapter(
-      url: chapterUrl,
-      bookUrl: bookUrl,
-      title: 'Original',
-      index: 0,
-    );
-    await dao.insertChapter(chapter: original);
+  test(
+    'insertChapter replaces existing chapter with same url and bookUrl',
+    () async {
+      const bookUrl = 'https://example.com/mybook';
+      const chapterUrl = 'https://example.com/ch1';
+      final original = _createChapter(
+        url: chapterUrl,
+        bookUrl: bookUrl,
+        title: 'Original',
+        index: 0,
+      );
+      await dao.insertChapter(chapter: original);
 
-    final updated = _createChapter(
-      url: chapterUrl,
-      bookUrl: bookUrl,
-      title: 'Updated',
-      index: 0,
-    );
-    await dao.insertChapter(chapter: updated);
+      final updated = _createChapter(
+        url: chapterUrl,
+        bookUrl: bookUrl,
+        title: 'Updated',
+        index: 0,
+      );
+      await dao.insertChapter(chapter: updated);
 
-    final result = await dao.getChapterByIndex(bookUrl, 0);
-    expect(result!.title, equals('Updated'));
-  });
+      final result = await dao.getChapterByIndex(bookUrl, 0);
+      expect(result!.title, equals('Updated'));
+    },
+  );
 
   // ==================== Get Chapter List Tests ====================
 
@@ -165,16 +166,18 @@ void main() {
     expect(result[2].index, equals(3));
   });
 
-  test('getChapterListWithRange returns empty when no chapters in range',
-      () async {
-    const bookUrl = 'https://example.com/mybook';
-    await dao.insertChapter(
-      chapter: _createChapter(bookUrl: bookUrl, title: 'Ch0', index: 0),
-    );
+  test(
+    'getChapterListWithRange returns empty when no chapters in range',
+    () async {
+      const bookUrl = 'https://example.com/mybook';
+      await dao.insertChapter(
+        chapter: _createChapter(bookUrl: bookUrl, title: 'Ch0', index: 0),
+      );
 
-    final result = await dao.getChapterListWithRange(bookUrl, 5, 10);
-    expect(result, isEmpty);
-  });
+      final result = await dao.getChapterListWithRange(bookUrl, 5, 10);
+      expect(result, isEmpty);
+    },
+  );
 
   // ==================== Get Chapter By Index / Title Tests ====================
 
@@ -255,34 +258,24 @@ void main() {
     expect(result, isEmpty);
   });
 
-  test('searchWithRange returns chapters matching keyword within index range',
-      () async {
-    const bookUrl = 'https://example.com/mybook';
-    await dao.insertChapter(
-      chaptersList: [
-        _createChapter(
-          bookUrl: bookUrl,
-          title: 'Intro Chapter',
-          index: 0,
-        ),
-        _createChapter(
-          bookUrl: bookUrl,
-          title: 'Main Intro',
-          index: 1,
-        ),
-        _createChapter(
-          bookUrl: bookUrl,
-          title: 'Intro Summary',
-          index: 5,
-        ),
-      ],
-    );
+  test(
+    'searchWithRange returns chapters matching keyword within index range',
+    () async {
+      const bookUrl = 'https://example.com/mybook';
+      await dao.insertChapter(
+        chaptersList: [
+          _createChapter(bookUrl: bookUrl, title: 'Intro Chapter', index: 0),
+          _createChapter(bookUrl: bookUrl, title: 'Main Intro', index: 1),
+          _createChapter(bookUrl: bookUrl, title: 'Intro Summary', index: 5),
+        ],
+      );
 
-    final result = await dao.searchWithRange(bookUrl, 'Intro', 0, 2);
-    expect(result.length, equals(2));
-    expect(result[0].index, equals(0));
-    expect(result[1].index, equals(1));
-  });
+      final result = await dao.searchWithRange(bookUrl, 'Intro', 0, 2);
+      expect(result.length, equals(2));
+      expect(result[0].index, equals(0));
+      expect(result[1].index, equals(1));
+    },
+  );
 
   // ==================== Count Tests ====================
 
@@ -300,7 +293,10 @@ void main() {
   });
 
   test('getChapterCount returns 0 for non-existent book', () async {
-    expect(await dao.getChapterCount('https://example.com/nonexistent'), equals(0));
+    expect(
+      await dao.getChapterCount('https://example.com/nonexistent'),
+      equals(0),
+    );
   });
 
   // ==================== Update Tests ====================

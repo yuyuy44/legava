@@ -1,7 +1,5 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/app_database_schema.dart' hide TxtTocRule;
 import 'package:legado_flutter/data/dao/txt_toc_rule_dao.dart';
 import 'package:legado_flutter/data/entities/txt_toc_rule.dart';
@@ -102,11 +100,13 @@ void main() {
 
   group('TxtTocRuleDao - Query Methods', () {
     test('all returns rules ordered by serialNumber', () async {
-      await dao.insertTxtTocRule(ruleList: <TxtTocRule>[
-        createRule(id: 1, name: 'R1', serialNumber: 10),
-        createRule(id: 2, name: 'R2', serialNumber: 5),
-        createRule(id: 3, name: 'R3', serialNumber: 15),
-      ]);
+      await dao.insertTxtTocRule(
+        ruleList: <TxtTocRule>[
+          createRule(id: 1, name: 'R1', serialNumber: 10),
+          createRule(id: 2, name: 'R2', serialNumber: 5),
+          createRule(id: 3, name: 'R3', serialNumber: 15),
+        ],
+      );
 
       final all = await dao.all;
       expect(all.length, equals(3));
@@ -116,11 +116,13 @@ void main() {
     });
 
     test('enabled returns only enabled rules', () async {
-      await dao.insertTxtTocRule(ruleList: <TxtTocRule>[
-        createRule(id: 1, name: 'Enabled1', enable: true),
-        createRule(id: 2, name: 'Disabled1', enable: false),
-        createRule(id: 3, name: 'Enabled2', enable: true),
-      ]);
+      await dao.insertTxtTocRule(
+        ruleList: <TxtTocRule>[
+          createRule(id: 1, name: 'Enabled1', enable: true),
+          createRule(id: 2, name: 'Disabled1', enable: false),
+          createRule(id: 3, name: 'Enabled2', enable: true),
+        ],
+      );
 
       final enabled = await dao.enabled;
       expect(enabled.length, equals(2));
@@ -128,11 +130,13 @@ void main() {
     });
 
     test('disabled returns only disabled rules', () async {
-      await dao.insertTxtTocRule(ruleList: <TxtTocRule>[
-        createRule(id: 1, name: 'Enabled1', enable: true),
-        createRule(id: 2, name: 'Disabled1', enable: false),
-        createRule(id: 3, name: 'Disabled2', enable: false),
-      ]);
+      await dao.insertTxtTocRule(
+        ruleList: <TxtTocRule>[
+          createRule(id: 1, name: 'Enabled1', enable: true),
+          createRule(id: 2, name: 'Disabled1', enable: false),
+          createRule(id: 3, name: 'Disabled2', enable: false),
+        ],
+      );
 
       final disabled = await dao.disabled;
       expect(disabled.length, equals(2));
@@ -142,21 +146,25 @@ void main() {
     test('count returns total number of rules', () async {
       expect(await dao.count, equals(0));
 
-      await dao.insertTxtTocRule(ruleList: <TxtTocRule>[
-        createRule(id: 1),
-        createRule(id: 2),
-        createRule(id: 3),
-      ]);
+      await dao.insertTxtTocRule(
+        ruleList: <TxtTocRule>[
+          createRule(id: 1),
+          createRule(id: 2),
+          createRule(id: 3),
+        ],
+      );
 
       expect(await dao.count, equals(3));
     });
 
     test('minOrder returns minimum serialNumber', () async {
-      await dao.insertTxtTocRule(ruleList: <TxtTocRule>[
-        createRule(id: 1, serialNumber: 5),
-        createRule(id: 2, serialNumber: -3),
-        createRule(id: 3, serialNumber: 10),
-      ]);
+      await dao.insertTxtTocRule(
+        ruleList: <TxtTocRule>[
+          createRule(id: 1, serialNumber: 5),
+          createRule(id: 2, serialNumber: -3),
+          createRule(id: 3, serialNumber: 10),
+        ],
+      );
       final min = await dao.minOrder;
       expect(min, equals(-3));
     });
@@ -167,11 +175,13 @@ void main() {
     });
 
     test('maxOrder returns maximum serialNumber', () async {
-      await dao.insertTxtTocRule(ruleList: <TxtTocRule>[
-        createRule(id: 1, serialNumber: 5),
-        createRule(id: 2, serialNumber: -3),
-        createRule(id: 3, serialNumber: 10),
-      ]);
+      await dao.insertTxtTocRule(
+        ruleList: <TxtTocRule>[
+          createRule(id: 1, serialNumber: 5),
+          createRule(id: 2, serialNumber: -3),
+          createRule(id: 3, serialNumber: 10),
+        ],
+      );
       final max = await dao.maxOrder;
       expect(max, equals(10));
     });
@@ -215,11 +225,13 @@ void main() {
     });
 
     test('update with both single and list updates all', () async {
-      await dao.insertTxtTocRule(ruleList: <TxtTocRule>[
-        createRule(id: 1, name: 'R1'),
-        createRule(id: 2, name: 'R2'),
-        createRule(id: 3, name: 'R3'),
-      ]);
+      await dao.insertTxtTocRule(
+        ruleList: <TxtTocRule>[
+          createRule(id: 1, name: 'R1'),
+          createRule(id: 2, name: 'R2'),
+          createRule(id: 3, name: 'R3'),
+        ],
+      );
 
       await dao.updateTxtTocRule(
         rule: createRule(id: 1, name: 'U1'),
@@ -246,11 +258,13 @@ void main() {
     });
 
     test('delete multiple rules via list', () async {
-      await dao.insertTxtTocRule(ruleList: <TxtTocRule>[
-        createRule(id: 1),
-        createRule(id: 2),
-        createRule(id: 3),
-      ]);
+      await dao.insertTxtTocRule(
+        ruleList: <TxtTocRule>[
+          createRule(id: 1),
+          createRule(id: 2),
+          createRule(id: 3),
+        ],
+      );
       await dao.deleteTxtTocRule(
         ruleList: <TxtTocRule>[createRule(id: 1), createRule(id: 3)],
       );
@@ -261,11 +275,13 @@ void main() {
     });
 
     test('delete with both single and list deletes all specified', () async {
-      await dao.insertTxtTocRule(ruleList: <TxtTocRule>[
-        createRule(id: 1),
-        createRule(id: 2),
-        createRule(id: 3),
-      ]);
+      await dao.insertTxtTocRule(
+        ruleList: <TxtTocRule>[
+          createRule(id: 1),
+          createRule(id: 2),
+          createRule(id: 3),
+        ],
+      );
       await dao.deleteTxtTocRule(
         rule: createRule(id: 1),
         ruleList: <TxtTocRule>[createRule(id: 2)],
@@ -277,11 +293,13 @@ void main() {
     });
 
     test('deleteDefault removes rules with id < 0', () async {
-      await dao.insertTxtTocRule(ruleList: <TxtTocRule>[
-        createRule(id: -1, name: 'Default1'),
-        createRule(id: -2, name: 'Default2'),
-        createRule(id: 1, name: 'Custom1'),
-      ]);
+      await dao.insertTxtTocRule(
+        ruleList: <TxtTocRule>[
+          createRule(id: -1, name: 'Default1'),
+          createRule(id: -2, name: 'Default2'),
+          createRule(id: 1, name: 'Custom1'),
+        ],
+      );
       await dao.deleteDefault();
 
       final all = await dao.all;
@@ -291,10 +309,12 @@ void main() {
     });
 
     test('deleteDefault does nothing when no default rules exist', () async {
-      await dao.insertTxtTocRule(ruleList: <TxtTocRule>[
-        createRule(id: 1, name: 'Rule1'),
-        createRule(id: 2, name: 'Rule2'),
-      ]);
+      await dao.insertTxtTocRule(
+        ruleList: <TxtTocRule>[
+          createRule(id: 1, name: 'Rule1'),
+          createRule(id: 2, name: 'Rule2'),
+        ],
+      );
       await dao.deleteDefault();
 
       final all = await dao.all;
@@ -306,10 +326,12 @@ void main() {
     test('observeAll emits rules ordered by serialNumber', () async {
       final stream = dao.observeAll();
 
-      await dao.insertTxtTocRule(ruleList: <TxtTocRule>[
-        createRule(id: 1, name: 'R1', serialNumber: 2),
-        createRule(id: 2, name: 'R2', serialNumber: 1),
-      ]);
+      await dao.insertTxtTocRule(
+        ruleList: <TxtTocRule>[
+          createRule(id: 1, name: 'R1', serialNumber: 2),
+          createRule(id: 2, name: 'R2', serialNumber: 1),
+        ],
+      );
 
       final emitted = await stream.first;
       expect(emitted.length, equals(2));

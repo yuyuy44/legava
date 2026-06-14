@@ -1,10 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
-import 'package:legado_flutter/data/entities/rule/search_rule.dart';
-import 'package:legado_flutter/data/entities/rule/explore_rule.dart';
-import 'package:legado_flutter/data/entities/rule/book_info_rule.dart';
 import 'package:legado_flutter/data/entities/rule/toc_rule.dart';
-import 'package:legado_flutter/data/entities/rule/content_rule.dart';
 import 'package:legado_flutter/helpers/rule_big_data_help.dart';
 
 void main() {
@@ -60,18 +56,12 @@ void main() {
     });
 
     test('getDisPlayNameGroup with group', () {
-      final source = BookSource(
-        bookSourceName: '测试源',
-        bookSourceGroup: '默认',
-      );
+      final source = BookSource(bookSourceName: '测试源', bookSourceGroup: '默认');
       expect(source.getDisPlayNameGroup(), '测试源 (默认)');
     });
 
     test('getDisPlayNameGroup with empty group', () {
-      final source = BookSource(
-        bookSourceName: '测试源',
-        bookSourceGroup: '',
-      );
+      final source = BookSource(bookSourceName: '测试源', bookSourceGroup: '');
       expect(source.getDisPlayNameGroup(), '测试源');
     });
 
@@ -216,7 +206,8 @@ void main() {
 
     test('getExploreKinds with JSON array format', () {
       final source = BookSource(
-        exploreUrl: '[{"title":"玄幻","url":"xuanhuan"},{"title":"武侠","url":"wuxia"}]',
+        exploreUrl:
+            '[{"title":"玄幻","url":"xuanhuan"},{"title":"武侠","url":"wuxia"}]',
       );
       final kinds = source.getExploreKinds();
       expect(kinds.length, 2);
@@ -236,7 +227,10 @@ void main() {
 
     test('equality based on bookSourceUrl', () {
       final source1 = BookSource(bookSourceUrl: 'https://example.com');
-      final source2 = BookSource(bookSourceUrl: 'https://example.com', bookSourceName: 'different');
+      final source2 = BookSource(
+        bookSourceUrl: 'https://example.com',
+        bookSourceName: 'different',
+      );
       final source3 = BookSource(bookSourceUrl: 'https://other.com');
       expect(source1 == source2, true);
       expect(source1 == source3, false);

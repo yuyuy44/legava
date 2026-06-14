@@ -1,10 +1,9 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database.dart' hide isNull, isNotNull;
 import 'package:legado_flutter/data/app_database_schema.dart'
     hide isNull, isNotNull, RssSource;
-import 'package:legado_flutter/data/dao/rss_source_dao.dart' hide isNull, isNotNull;
+import 'package:legado_flutter/data/dao/rss_source_dao.dart'
+    hide isNull, isNotNull;
 import 'package:legado_flutter/data/entities/rss_source.dart' as rs;
 
 AppDatabase createTestDb() {
@@ -260,18 +259,12 @@ void main() {
     test('returns sources matching the group', () async {
       await rssSourceDao.insertRssSource(
         rssSourcesList: <rs.RssSource>[
-          _createRssSource(
-            sourceUrl: 'https://a.com',
-            sourceGroup: 'tech',
-          ),
+          _createRssSource(sourceUrl: 'https://a.com', sourceGroup: 'tech'),
           _createRssSource(
             sourceUrl: 'https://b.com',
             sourceGroup: 'tech,sports',
           ),
-          _createRssSource(
-            sourceUrl: 'https://c.com',
-            sourceGroup: 'sports',
-          ),
+          _createRssSource(sourceUrl: 'https://c.com', sourceGroup: 'sports'),
         ],
       );
       final result = await rssSourceDao.getByGroup('tech');
@@ -294,8 +287,7 @@ void main() {
       final result = await rssSourceDao.noGroup;
       expect(result.length, 2);
       expect(
-        result.every(
-            (s) => s.sourceGroup == null || s.sourceGroup!.isEmpty),
+        result.every((s) => s.sourceGroup == null || s.sourceGroup!.isEmpty),
         isTrue,
       );
     });
@@ -430,8 +422,7 @@ void main() {
           sourceName: 'Ghost',
         ),
       );
-      expect(
-          await rssSourceDao.getByKey('https://nonexistent.com'), isNull);
+      expect(await rssSourceDao.getByKey('https://nonexistent.com'), isNull);
     });
   });
 
@@ -475,18 +466,9 @@ void main() {
         _createRssSource(sourceUrl: 'https://b.com', enabled: false),
       ];
       await rssSourceDao.insertRssSource(rssSourcesList: sources);
-      await rssSourceDao.enableRssSource(
-        rssSourcesList: sources,
-        enable: true,
-      );
-      expect(
-        (await rssSourceDao.getByKey('https://a.com'))!.enabled,
-        isTrue,
-      );
-      expect(
-        (await rssSourceDao.getByKey('https://b.com'))!.enabled,
-        isTrue,
-      );
+      await rssSourceDao.enableRssSource(rssSourcesList: sources, enable: true);
+      expect((await rssSourceDao.getByKey('https://a.com'))!.enabled, isTrue);
+      expect((await rssSourceDao.getByKey('https://b.com'))!.enabled, isTrue);
     });
 
     test('throws ArgumentError when enable is null', () async {
@@ -533,29 +515,25 @@ void main() {
       expect(result!.customOrder, 10);
     });
 
-    test('update customOrder for multiple sources via rssSourcesList',
-        () async {
-      await rssSourceDao.insertRssSource(
-        rssSourcesList: <rs.RssSource>[
-          _createRssSource(sourceUrl: 'https://a.com', customOrder: 0),
-          _createRssSource(sourceUrl: 'https://b.com', customOrder: 0),
-        ],
-      );
-      await rssSourceDao.upOrderRssSource(
-        rssSourcesList: <rs.RssSource>[
-          _createRssSource(sourceUrl: 'https://a.com', customOrder: 3),
-          _createRssSource(sourceUrl: 'https://b.com', customOrder: 7),
-        ],
-      );
-      expect(
-        (await rssSourceDao.getByKey('https://a.com'))!.customOrder,
-        3,
-      );
-      expect(
-        (await rssSourceDao.getByKey('https://b.com'))!.customOrder,
-        7,
-      );
-    });
+    test(
+      'update customOrder for multiple sources via rssSourcesList',
+      () async {
+        await rssSourceDao.insertRssSource(
+          rssSourcesList: <rs.RssSource>[
+            _createRssSource(sourceUrl: 'https://a.com', customOrder: 0),
+            _createRssSource(sourceUrl: 'https://b.com', customOrder: 0),
+          ],
+        );
+        await rssSourceDao.upOrderRssSource(
+          rssSourcesList: <rs.RssSource>[
+            _createRssSource(sourceUrl: 'https://a.com', customOrder: 3),
+            _createRssSource(sourceUrl: 'https://b.com', customOrder: 7),
+          ],
+        );
+        expect((await rssSourceDao.getByKey('https://a.com'))!.customOrder, 3);
+        expect((await rssSourceDao.getByKey('https://b.com'))!.customOrder, 7);
+      },
+    );
   });
 
   // =========================================================================
@@ -577,30 +555,31 @@ void main() {
       expect(result!.sourceGroup, 'new');
     });
 
-    test('update sourceGroup for multiple sources via rssSourcesList',
-        () async {
-      await rssSourceDao.insertRssSource(
-        rssSourcesList: <rs.RssSource>[
-          _createRssSource(sourceUrl: 'https://a.com', sourceGroup: 'old'),
-          _createRssSource(sourceUrl: 'https://b.com', sourceGroup: 'old'),
-        ],
-      );
-      await rssSourceDao.upGroupRssSource(
-        rssSourcesList: <rs.RssSource>[
-          _createRssSource(sourceUrl: 'https://a.com', sourceGroup: 'tech'),
-          _createRssSource(
-              sourceUrl: 'https://b.com', sourceGroup: 'sports'),
-        ],
-      );
-      expect(
-        (await rssSourceDao.getByKey('https://a.com'))!.sourceGroup,
-        'tech',
-      );
-      expect(
-        (await rssSourceDao.getByKey('https://b.com'))!.sourceGroup,
-        'sports',
-      );
-    });
+    test(
+      'update sourceGroup for multiple sources via rssSourcesList',
+      () async {
+        await rssSourceDao.insertRssSource(
+          rssSourcesList: <rs.RssSource>[
+            _createRssSource(sourceUrl: 'https://a.com', sourceGroup: 'old'),
+            _createRssSource(sourceUrl: 'https://b.com', sourceGroup: 'old'),
+          ],
+        );
+        await rssSourceDao.upGroupRssSource(
+          rssSourcesList: <rs.RssSource>[
+            _createRssSource(sourceUrl: 'https://a.com', sourceGroup: 'tech'),
+            _createRssSource(sourceUrl: 'https://b.com', sourceGroup: 'sports'),
+          ],
+        );
+        expect(
+          (await rssSourceDao.getByKey('https://a.com'))!.sourceGroup,
+          'tech',
+        );
+        expect(
+          (await rssSourceDao.getByKey('https://b.com'))!.sourceGroup,
+          'sports',
+        );
+      },
+    );
   });
 
   // =========================================================================
@@ -610,8 +589,7 @@ void main() {
     test('deletes sources with sourceGroup exactly like legado', () async {
       await rssSourceDao.insertRssSource(
         rssSourcesList: <rs.RssSource>[
-          _createRssSource(
-              sourceUrl: 'https://a.com', sourceGroup: 'legado'),
+          _createRssSource(sourceUrl: 'https://a.com', sourceGroup: 'legado'),
           _createRssSource(sourceUrl: 'https://c.com', sourceGroup: 'tech'),
         ],
       );
@@ -691,11 +669,11 @@ void main() {
       await rssSourceDao.insertRssSource(
         rssSourcesList: <rs.RssSource>[
           _createRssSource(
-              sourceUrl: 'https://a.com', sourceGroup: 'tech,sports'),
-          _createRssSource(
-              sourceUrl: 'https://b.com', sourceGroup: 'sports'),
-          _createRssSource(
-              sourceUrl: 'https://c.com', sourceGroup: 'news'),
+            sourceUrl: 'https://a.com',
+            sourceGroup: 'tech,sports',
+          ),
+          _createRssSource(sourceUrl: 'https://b.com', sourceGroup: 'sports'),
+          _createRssSource(sourceUrl: 'https://c.com', sourceGroup: 'news'),
         ],
       );
       final groups = await rssSourceDao.allGroups();
@@ -722,9 +700,10 @@ void main() {
       await rssSourceDao.insertRssSource(
         rssSourcesList: <rs.RssSource>[
           _createRssSource(
-              sourceUrl: 'https://a.com', sourceGroup: 'tech,sports'),
-          _createRssSource(
-              sourceUrl: 'https://b.com', sourceGroup: 'tech'),
+            sourceUrl: 'https://a.com',
+            sourceGroup: 'tech,sports',
+          ),
+          _createRssSource(sourceUrl: 'https://b.com', sourceGroup: 'tech'),
         ],
       );
       final groups = await rssSourceDao.allGroupsUnProcessed;
@@ -752,19 +731,21 @@ void main() {
       expect(result.singleUrl, isTrue);
     });
 
-    test('disabled and non-singleUrl are correctly mapped on round-trip',
-        () async {
-      final source = _createRssSource(
-        sourceUrl: 'https://roundtrip2.com',
-        sourceName: 'RoundTrip2',
-        enabled: false,
-        singleUrl: false,
-      );
-      await rssSourceDao.insertRssSource(rssSource: source);
-      final result = await rssSourceDao.getByKey('https://roundtrip2.com');
-      expect(result, isNotNull);
-      expect(result!.enabled, isFalse);
-      expect(result.singleUrl, isFalse);
-    });
+    test(
+      'disabled and non-singleUrl are correctly mapped on round-trip',
+      () async {
+        final source = _createRssSource(
+          sourceUrl: 'https://roundtrip2.com',
+          sourceName: 'RoundTrip2',
+          enabled: false,
+          singleUrl: false,
+        );
+        await rssSourceDao.insertRssSource(rssSource: source);
+        final result = await rssSourceDao.getByKey('https://roundtrip2.com');
+        expect(result, isNotNull);
+        expect(result!.enabled, isFalse);
+        expect(result.singleUrl, isFalse);
+      },
+    );
   });
 }

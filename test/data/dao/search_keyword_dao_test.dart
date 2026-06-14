@@ -1,10 +1,9 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database.dart' hide isNull, isNotNull;
 import 'package:legado_flutter/data/app_database_schema.dart'
     hide isNull, isNotNull, SearchKeyword;
-import 'package:legado_flutter/data/dao/search_keyword_dao.dart' hide isNull, isNotNull;
+import 'package:legado_flutter/data/dao/search_keyword_dao.dart'
+    hide isNull, isNotNull;
 import 'package:legado_flutter/data/entities/search_keyword.dart';
 
 AppDatabase createTestDb() {
@@ -247,16 +246,19 @@ void main() {
       expect(r2!.usage, 20);
     });
 
-    test('update with null keyword and null keywordList does nothing', () async {
-      final k1 = mkKeyword(word: 'dart', usage: 1, lastUseTime: 100);
-      await dao.insertKeyword(keyword: k1);
+    test(
+      'update with null keyword and null keywordList does nothing',
+      () async {
+        final k1 = mkKeyword(word: 'dart', usage: 1, lastUseTime: 100);
+        await dao.insertKeyword(keyword: k1);
 
-      await dao.updateKeyword();
+        await dao.updateKeyword();
 
-      final result = await dao.get('dart');
-      expect(result, isNotNull);
-      expect(result!.usage, 1);
-    });
+        final result = await dao.get('dart');
+        expect(result, isNotNull);
+        expect(result!.usage, 1);
+      },
+    );
   });
 
   // =========================================================================

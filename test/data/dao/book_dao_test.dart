@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legado_flutter/constants/book_type.dart';
@@ -50,8 +49,7 @@ b.Book _createBook({
   _bookCounter++;
   final effectiveName = name ?? 'Book_$_bookCounter';
   final effectiveAuthor = author ?? 'Author_$_bookCounter';
-  final effectiveBookUrl =
-      bookUrl ?? 'https://example.com/book_$_bookCounter';
+  final effectiveBookUrl = bookUrl ?? 'https://example.com/book_$_bookCounter';
   return b.Book(
     bookUrl: effectiveBookUrl,
     name: effectiveName,
@@ -127,10 +125,7 @@ void main() {
 
   test('insertBook with both single and list inserts all', () async {
     final single = _createBook(name: 'Single');
-    final list = [
-      _createBook(name: 'List 1'),
-      _createBook(name: 'List 2'),
-    ];
+    final list = [_createBook(name: 'List 1'), _createBook(name: 'List 2')];
     await bookDao.insertBook(book: single, booksList: list);
 
     final allBooks = await bookDao.all;
@@ -255,10 +250,7 @@ void main() {
   });
 
   test('getBookByOrigin finds book by name and origin', () async {
-    final book = _createBook(
-      name: 'OriginBook',
-      origin: 'https://src.com',
-    );
+    final book = _createBook(name: 'OriginBook', origin: 'https://src.com');
     await bookDao.insertBook(book: book);
 
     final result = await bookDao.getBookByOrigin(
@@ -301,26 +293,29 @@ void main() {
 
   // ==================== Type-based Query Tests ====================
 
-  test('getLastReadBook returns the text book with highest durChapterTime', () async {
-    await bookDao.insertBook(
-      booksList: [
-        _createBook(
-          name: 'OldRead',
-          type: BookType.text,
-          durChapterTime: 100,
-        ),
-        _createBook(
-          name: 'RecentRead',
-          type: BookType.text,
-          durChapterTime: 500,
-        ),
-      ],
-    );
+  test(
+    'getLastReadBook returns the text book with highest durChapterTime',
+    () async {
+      await bookDao.insertBook(
+        booksList: [
+          _createBook(
+            name: 'OldRead',
+            type: BookType.text,
+            durChapterTime: 100,
+          ),
+          _createBook(
+            name: 'RecentRead',
+            type: BookType.text,
+            durChapterTime: 500,
+          ),
+        ],
+      );
 
-    final result = await bookDao.getLastReadBook();
-    expect(result, isNotNull);
-    expect(result!.name, equals('RecentRead'));
-  });
+      final result = await bookDao.getLastReadBook();
+      expect(result, isNotNull);
+      expect(result!.name, equals('RecentRead'));
+    },
+  );
 
   test('getLastReadBook returns null when no text books exist', () async {
     await bookDao.insertBook(book: _createBook(type: BookType.audio));
@@ -333,10 +328,7 @@ void main() {
     await bookDao.insertBook(
       booksList: [
         _createBook(name: 'WebBook', type: BookType.text),
-        _createBook(
-          name: 'LocalBook',
-          type: BookType.text | BookType.local,
-        ),
+        _createBook(name: 'LocalBook', type: BookType.text | BookType.local),
       ],
     );
 
@@ -348,11 +340,7 @@ void main() {
   test('hasUpdateBooks returns non-local books with canUpdate true', () async {
     await bookDao.insertBook(
       booksList: [
-        _createBook(
-          name: 'Updatable',
-          type: BookType.text,
-          canUpdate: true,
-        ),
+        _createBook(name: 'Updatable', type: BookType.text, canUpdate: true),
         _createBook(
           name: 'NotUpdatable',
           type: BookType.text,
@@ -371,26 +359,29 @@ void main() {
     expect(result.first.name, equals('Updatable'));
   });
 
-  test('lastReadBook returns text type book with highest durChapterTime', () async {
-    await bookDao.insertBook(
-      booksList: [
-        _createBook(
-          name: 'AudioBook',
-          type: BookType.audio,
-          durChapterTime: 999,
-        ),
-        _createBook(
-          name: 'TextBook',
-          type: BookType.text,
-          durChapterTime: 300,
-        ),
-      ],
-    );
+  test(
+    'lastReadBook returns text type book with highest durChapterTime',
+    () async {
+      await bookDao.insertBook(
+        booksList: [
+          _createBook(
+            name: 'AudioBook',
+            type: BookType.audio,
+            durChapterTime: 999,
+          ),
+          _createBook(
+            name: 'TextBook',
+            type: BookType.text,
+            durChapterTime: 300,
+          ),
+        ],
+      );
 
-    final result = await bookDao.lastReadBook;
-    expect(result, isNotNull);
-    expect(result!.name, equals('TextBook'));
-  });
+      final result = await bookDao.lastReadBook;
+      expect(result, isNotNull);
+      expect(result!.name, equals('TextBook'));
+    },
+  );
 
   // ==================== Order Tests ====================
 
@@ -504,10 +495,7 @@ void main() {
     await bookDao.insertBook(
       booksList: [
         _createBook(name: 'OnlineAudio', type: BookType.audio),
-        _createBook(
-          name: 'LocalAudio',
-          type: BookType.audio | BookType.local,
-        ),
+        _createBook(name: 'LocalAudio', type: BookType.audio | BookType.local),
         _createBook(name: 'OnlineText', type: BookType.text),
       ],
     );
@@ -535,11 +523,7 @@ void main() {
   test('getHasUpdateBooks returns non-local updatable books', () async {
     await bookDao.insertBook(
       booksList: [
-        _createBook(
-          name: 'CanUpdate',
-          type: BookType.text,
-          canUpdate: true,
-        ),
+        _createBook(name: 'CanUpdate', type: BookType.text, canUpdate: true),
         _createBook(
           name: 'CannotUpdate',
           type: BookType.text,

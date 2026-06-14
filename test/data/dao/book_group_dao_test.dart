@@ -1,6 +1,5 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/app_database_schema.dart' hide BookGroup;
 import 'package:legado_flutter/data/dao/book_group_dao.dart';
 import 'package:legado_flutter/data/entities/book_group.dart';
@@ -96,11 +95,7 @@ void main() {
     });
 
     test('returns inserted group by ID', () async {
-      final testGroup = BookGroup(
-        groupId: 1,
-        groupName: 'TestGroup',
-        order: 0,
-      );
+      final testGroup = BookGroup(groupId: 1, groupName: 'TestGroup', order: 0);
       await dao.insertBookGroup(bookGroup: testGroup);
       final group = await dao.getByID(1);
       expect(group, isNotNull);
@@ -124,11 +119,7 @@ void main() {
     });
 
     test('returns inserted group by name', () async {
-      final testGroup = BookGroup(
-        groupId: 2,
-        groupName: 'MyGroup',
-        order: 1,
-      );
+      final testGroup = BookGroup(groupId: 2, groupName: 'MyGroup', order: 1);
       await dao.insertBookGroup(bookGroup: testGroup);
       final group = await dao.getByName('MyGroup');
       expect(group, isNotNull);
@@ -140,10 +131,12 @@ void main() {
 
   group('all', () {
     test('returns default groups plus inserted groups', () async {
-      await dao.insertBookGroup(bookGroupList: [
-        BookGroup(groupId: 1, groupName: 'Group1', order: 0),
-        BookGroup(groupId: 2, groupName: 'Group2', order: 1),
-      ]);
+      await dao.insertBookGroup(
+        bookGroupList: [
+          BookGroup(groupId: 1, groupName: 'Group1', order: 0),
+          BookGroup(groupId: 2, groupName: 'Group2', order: 1),
+        ],
+      );
       final all = await dao.all;
       expect(all.length, 8); // 6 default + 2 inserted
     });
@@ -165,11 +158,13 @@ void main() {
     });
 
     test('returns sum of non-negative group IDs', () async {
-      await dao.insertBookGroup(bookGroupList: [
-        BookGroup(groupId: 1, groupName: 'G1', order: 0),
-        BookGroup(groupId: 2, groupName: 'G2', order: 1),
-        BookGroup(groupId: 4, groupName: 'G4', order: 2),
-      ]);
+      await dao.insertBookGroup(
+        bookGroupList: [
+          BookGroup(groupId: 1, groupName: 'G1', order: 0),
+          BookGroup(groupId: 2, groupName: 'G2', order: 1),
+          BookGroup(groupId: 4, groupName: 'G4', order: 2),
+        ],
+      );
       final sum = await dao.idsSum;
       expect(sum, 1 + 2 + 4); // 7
     });
@@ -178,18 +173,22 @@ void main() {
   // ==================== maxOrder ====================
 
   group('maxOrder', () {
-    test('returns null when only default groups exist (all negative IDs)',
-        () async {
-      final max = await dao.maxOrder;
-      expect(max, isNull);
-    });
+    test(
+      'returns null when only default groups exist (all negative IDs)',
+      () async {
+        final max = await dao.maxOrder;
+        expect(max, isNull);
+      },
+    );
 
     test('returns max order among non-negative groups', () async {
-      await dao.insertBookGroup(bookGroupList: [
-        BookGroup(groupId: 1, groupName: 'G1', order: 5),
-        BookGroup(groupId: 2, groupName: 'G2', order: 10),
-        BookGroup(groupId: 4, groupName: 'G4', order: 3),
-      ]);
+      await dao.insertBookGroup(
+        bookGroupList: [
+          BookGroup(groupId: 1, groupName: 'G1', order: 5),
+          BookGroup(groupId: 2, groupName: 'G2', order: 10),
+          BookGroup(groupId: 4, groupName: 'G4', order: 3),
+        ],
+      );
       final max = await dao.maxOrder;
       expect(max, 10);
     });
@@ -246,11 +245,13 @@ void main() {
     });
 
     test('returns names of groups whose IDs match the bitmask', () async {
-      await dao.insertBookGroup(bookGroupList: [
-        BookGroup(groupId: 1, groupName: 'GroupA', order: 0),
-        BookGroup(groupId: 2, groupName: 'GroupB', order: 1),
-        BookGroup(groupId: 4, groupName: 'GroupC', order: 2),
-      ]);
+      await dao.insertBookGroup(
+        bookGroupList: [
+          BookGroup(groupId: 1, groupName: 'GroupA', order: 0),
+          BookGroup(groupId: 2, groupName: 'GroupB', order: 1),
+          BookGroup(groupId: 4, groupName: 'GroupC', order: 2),
+        ],
+      );
       // id=3 (binary 011) matches groupId 1 and 2
       final names = await dao.getGroupNames(3);
       expect(names, containsAll(['GroupA', 'GroupB']));
@@ -259,9 +260,9 @@ void main() {
 
     test('returns only groups with groupId > 0', () async {
       // id=-1 (all bits set) should only match groups with groupId > 0
-      await dao.insertBookGroup(bookGroupList: [
-        BookGroup(groupId: 1, groupName: 'GroupA', order: 0),
-      ]);
+      await dao.insertBookGroup(
+        bookGroupList: [BookGroup(groupId: 1, groupName: 'GroupA', order: 0)],
+      );
       final names = await dao.getGroupNames(-1);
       expect(names, contains('GroupA'));
     });
@@ -283,10 +284,12 @@ void main() {
     });
 
     test('insert multiple book groups', () async {
-      await dao.insertBookGroup(bookGroupList: [
-        BookGroup(groupId: 16, groupName: 'Batch1', order: 0),
-        BookGroup(groupId: 32, groupName: 'Batch2', order: 1),
-      ]);
+      await dao.insertBookGroup(
+        bookGroupList: [
+          BookGroup(groupId: 16, groupName: 'Batch1', order: 0),
+          BookGroup(groupId: 32, groupName: 'Batch2', order: 1),
+        ],
+      );
       final g1 = await dao.getByID(16);
       final g2 = await dao.getByID(32);
       expect(g1, isNotNull);
@@ -298,9 +301,7 @@ void main() {
     test('insert with both single and list parameters', () async {
       await dao.insertBookGroup(
         bookGroup: BookGroup(groupId: 64, groupName: 'Single', order: 0),
-        bookGroupList: [
-          BookGroup(groupId: 128, groupName: 'List1', order: 1),
-        ],
+        bookGroupList: [BookGroup(groupId: 128, groupName: 'List1', order: 1)],
       );
       final g1 = await dao.getByID(64);
       final g2 = await dao.getByID(128);
@@ -336,14 +337,18 @@ void main() {
     });
 
     test('update multiple book groups', () async {
-      await dao.insertBookGroup(bookGroupList: [
-        BookGroup(groupId: 1, groupName: 'A', order: 0),
-        BookGroup(groupId: 2, groupName: 'B', order: 1),
-      ]);
-      await dao.updateBookGroup(bookGroupList: [
-        BookGroup(groupId: 1, groupName: 'A_Updated', order: 10),
-        BookGroup(groupId: 2, groupName: 'B_Updated', order: 20),
-      ]);
+      await dao.insertBookGroup(
+        bookGroupList: [
+          BookGroup(groupId: 1, groupName: 'A', order: 0),
+          BookGroup(groupId: 2, groupName: 'B', order: 1),
+        ],
+      );
+      await dao.updateBookGroup(
+        bookGroupList: [
+          BookGroup(groupId: 1, groupName: 'A_Updated', order: 10),
+          BookGroup(groupId: 2, groupName: 'B_Updated', order: 20),
+        ],
+      );
       final g1 = await dao.getByID(1);
       final g2 = await dao.getByID(2);
       expect(g1!.groupName, 'A_Updated');
@@ -367,23 +372,29 @@ void main() {
     });
 
     test('delete multiple book groups', () async {
-      await dao.insertBookGroup(bookGroupList: [
-        BookGroup(groupId: 1, groupName: 'A', order: 0),
-        BookGroup(groupId: 2, groupName: 'B', order: 1),
-      ]);
-      await dao.deleteBookGroup(bookGroupList: [
-        BookGroup(groupId: 1, groupName: 'A', order: 0),
-        BookGroup(groupId: 2, groupName: 'B', order: 1),
-      ]);
+      await dao.insertBookGroup(
+        bookGroupList: [
+          BookGroup(groupId: 1, groupName: 'A', order: 0),
+          BookGroup(groupId: 2, groupName: 'B', order: 1),
+        ],
+      );
+      await dao.deleteBookGroup(
+        bookGroupList: [
+          BookGroup(groupId: 1, groupName: 'A', order: 0),
+          BookGroup(groupId: 2, groupName: 'B', order: 1),
+        ],
+      );
       expect(await dao.getByID(1), isNull);
       expect(await dao.getByID(2), isNull);
     });
 
     test('delete does not affect other groups', () async {
-      await dao.insertBookGroup(bookGroupList: [
-        BookGroup(groupId: 1, groupName: 'Keep', order: 0),
-        BookGroup(groupId: 2, groupName: 'Remove', order: 1),
-      ]);
+      await dao.insertBookGroup(
+        bookGroupList: [
+          BookGroup(groupId: 1, groupName: 'Keep', order: 0),
+          BookGroup(groupId: 2, groupName: 'Remove', order: 1),
+        ],
+      );
       await dao.deleteBookGroup(
         bookGroup: BookGroup(groupId: 2, groupName: 'Remove', order: 1),
       );
@@ -409,19 +420,23 @@ void main() {
     });
 
     test('skips IDs already in use', () async {
-      await dao.insertBookGroup(bookGroupList: [
-        BookGroup(groupId: 1, groupName: 'G1', order: 0),
-        BookGroup(groupId: 2, groupName: 'G2', order: 1),
-      ]);
+      await dao.insertBookGroup(
+        bookGroupList: [
+          BookGroup(groupId: 1, groupName: 'G1', order: 0),
+          BookGroup(groupId: 2, groupName: 'G2', order: 1),
+        ],
+      );
       final id = await dao.getUnusedId();
       expect(id, 4);
     });
 
     test('finds unused ID when gaps exist', () async {
-      await dao.insertBookGroup(bookGroupList: [
-        BookGroup(groupId: 1, groupName: 'G1', order: 0),
-        BookGroup(groupId: 4, groupName: 'G4', order: 1),
-      ]);
+      await dao.insertBookGroup(
+        bookGroupList: [
+          BookGroup(groupId: 1, groupName: 'G1', order: 0),
+          BookGroup(groupId: 4, groupName: 'G4', order: 1),
+        ],
+      );
       // idsSum = 1 + 4 = 5 (binary 101)
       // id=1: 1 & 5 = 1 != 0 -> shift
       // id=2: 2 & 5 = 0 -> return 2

@@ -1,7 +1,7 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database_schema.dart' hide RssReadRecord;
+import 'package:legado_flutter/data/app_database_schema.dart'
+    hide RssReadRecord;
 import 'package:legado_flutter/data/dao/rss_read_record_dao.dart';
 import 'package:legado_flutter/data/entities/rss_read_record.dart';
 
@@ -43,20 +43,22 @@ void main() {
       expect(result, isEmpty);
     });
 
-    test('getRecords returns all records ordered by readTime descending',
-        () async {
-      final r1 = makeRecord(record: 'rec1', readTime: 100);
-      final r2 = makeRecord(record: 'rec2', readTime: 300);
-      final r3 = makeRecord(record: 'rec3', readTime: 200);
+    test(
+      'getRecords returns all records ordered by readTime descending',
+      () async {
+        final r1 = makeRecord(record: 'rec1', readTime: 100);
+        final r2 = makeRecord(record: 'rec2', readTime: 300);
+        final r3 = makeRecord(record: 'rec3', readTime: 200);
 
-      await dao.insertRecord(recordList: [r1, r2, r3]);
+        await dao.insertRecord(recordList: [r1, r2, r3]);
 
-      final result = await dao.getRecords();
-      expect(result.length, 3);
-      expect(result[0].record, 'rec2'); // readTime 300
-      expect(result[1].record, 'rec3'); // readTime 200
-      expect(result[2].record, 'rec1'); // readTime 100
-    });
+        final result = await dao.getRecords();
+        expect(result.length, 3);
+        expect(result[0].record, 'rec2'); // readTime 300
+        expect(result[1].record, 'rec3'); // readTime 200
+        expect(result[2].record, 'rec1'); // readTime 100
+      },
+    );
 
     test('getRecords returns records with null readTime', () async {
       final r1 = makeRecord(record: 'rec1', readTime: 100);
@@ -76,21 +78,25 @@ void main() {
     });
 
     test('countRecords returns correct count after inserts', () async {
-      await dao.insertRecord(recordList: [
-        makeRecord(record: 'rec1'),
-        makeRecord(record: 'rec2'),
-        makeRecord(record: 'rec3'),
-      ]);
+      await dao.insertRecord(
+        recordList: [
+          makeRecord(record: 'rec1'),
+          makeRecord(record: 'rec2'),
+          makeRecord(record: 'rec3'),
+        ],
+      );
 
       final count = await dao.countRecords;
       expect(count, 3);
     });
 
     test('countRecords reflects deletions', () async {
-      await dao.insertRecord(recordList: [
-        makeRecord(record: 'rec1'),
-        makeRecord(record: 'rec2'),
-      ]);
+      await dao.insertRecord(
+        recordList: [
+          makeRecord(record: 'rec1'),
+          makeRecord(record: 'rec2'),
+        ],
+      );
 
       expect(await dao.countRecords, 2);
 
@@ -129,18 +135,20 @@ void main() {
       expect(result.length, 2);
     });
 
-    test('insertRecord inserts both record and recordList when both provided',
-        () async {
-      final singleRecord = makeRecord(record: 'single', title: 'Single');
-      final List<RssReadRecord> recordList = [
-        makeRecord(record: 'list1', title: 'List 1'),
-        makeRecord(record: 'list2', title: 'List 2'),
-      ];
-      await dao.insertRecord(record: singleRecord, recordList: recordList);
+    test(
+      'insertRecord inserts both record and recordList when both provided',
+      () async {
+        final singleRecord = makeRecord(record: 'single', title: 'Single');
+        final List<RssReadRecord> recordList = [
+          makeRecord(record: 'list1', title: 'List 1'),
+          makeRecord(record: 'list2', title: 'List 2'),
+        ];
+        await dao.insertRecord(record: singleRecord, recordList: recordList);
 
-      final result = await dao.getRecords();
-      expect(result.length, 3);
-    });
+        final result = await dao.getRecords();
+        expect(result.length, 3);
+      },
+    );
 
     test('insertRecord ignores duplicate record (same primary key)', () async {
       final record = makeRecord(
@@ -171,22 +179,26 @@ void main() {
       expect(result, isEmpty);
     });
 
-    test('insertRecord with null record and null recordList does nothing',
-        () async {
-      await dao.insertRecord();
+    test(
+      'insertRecord with null record and null recordList does nothing',
+      () async {
+        await dao.insertRecord();
 
-      final result = await dao.getRecords();
-      expect(result, isEmpty);
-    });
+        final result = await dao.getRecords();
+        expect(result, isEmpty);
+      },
+    );
 
     // ==================== deleteAllRecord ====================
 
     test('deleteAllRecord removes all records', () async {
-      await dao.insertRecord(recordList: [
-        makeRecord(record: 'rec1'),
-        makeRecord(record: 'rec2'),
-        makeRecord(record: 'rec3'),
-      ]);
+      await dao.insertRecord(
+        recordList: [
+          makeRecord(record: 'rec1'),
+          makeRecord(record: 'rec2'),
+          makeRecord(record: 'rec3'),
+        ],
+      );
 
       await dao.deleteAllRecord();
 
@@ -220,22 +232,24 @@ void main() {
       expect(result.first.read, false);
     });
 
-    test('inserted record with null optional fields returns null for those fields',
-        () async {
-      final record = makeRecord(
-        record: 'minimal-rec',
-        title: null,
-        readTime: null,
-        read: true,
-      );
-      await dao.insertRecord(record: record);
+    test(
+      'inserted record with null optional fields returns null for those fields',
+      () async {
+        final record = makeRecord(
+          record: 'minimal-rec',
+          title: null,
+          readTime: null,
+          read: true,
+        );
+        await dao.insertRecord(record: record);
 
-      final result = await dao.getRecords();
-      expect(result.length, 1);
-      expect(result.first.record, 'minimal-rec');
-      expect(result.first.title, isNull);
-      expect(result.first.readTime, isNull);
-      expect(result.first.read, true);
-    });
+        final result = await dao.getRecords();
+        expect(result.length, 1);
+        expect(result.first.record, 'minimal-rec');
+        expect(result.first.title, isNull);
+        expect(result.first.readTime, isNull);
+        expect(result.first.read, true);
+      },
+    );
   });
 }

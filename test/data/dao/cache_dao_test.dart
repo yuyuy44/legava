@@ -1,7 +1,6 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/app_database_schema.dart';
 import 'package:legado_flutter/data/dao/cache_dao.dart';
 
@@ -245,20 +244,23 @@ void main() {
       expect(result, isNull);
     });
 
-    test('returns value when deadline equals now (boundary: deadline > now is required)', () async {
-      // deadline == now means deadline is NOT bigger than now, and deadline != 0
-      // So the condition (deadline == 0 | deadline > now) is false
-      await cacheDao.insert(
-        cache: CachesCompanion(
-          key: Value('exact_boundary'),
-          value: Value('boundary_value'),
-          deadline: Value(5000),
-        ),
-      );
+    test(
+      'returns value when deadline equals now (boundary: deadline > now is required)',
+      () async {
+        // deadline == now means deadline is NOT bigger than now, and deadline != 0
+        // So the condition (deadline == 0 | deadline > now) is false
+        await cacheDao.insert(
+          cache: CachesCompanion(
+            key: Value('exact_boundary'),
+            value: Value('boundary_value'),
+            deadline: Value(5000),
+          ),
+        );
 
-      final result = await cacheDao.getWithDeadline('exact_boundary', 5000);
-      expect(result, isNull);
-    });
+        final result = await cacheDao.getWithDeadline('exact_boundary', 5000);
+        expect(result, isNull);
+      },
+    );
 
     test('returns value when deadline is exactly one more than now', () async {
       await cacheDao.insert(
