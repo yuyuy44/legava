@@ -205,7 +205,7 @@ class Download {
     task.cancelToken?.cancel('用户暂停');
     task.status = DownloadStatus.waiting;
 
-    print('⚠️ 暂停下载: ${task.fileName}, 已下载: ${task.downloadedBytes} bytes');
+    // 暂停下载: ${task.fileName}, 已下载: ${task.downloadedBytes} bytes
   }
 
   /// 恢复下载（对应原项目 DownloadService 的恢复功能，支持断点续传）
@@ -251,7 +251,6 @@ class Download {
       if (file.existsSync()) {
         startBytes = await file.length();
         task.downloadedBytes = startBytes;
-        print('⚠️ 断点续传: ${task.fileName}, 从 $startBytes bytes 开始');
       }
 
       // 执行下载（使用 Dio，支持断点续传）
@@ -286,7 +285,6 @@ class Download {
       // 如果是取消异常，不标记为失败
       if (e is DioException && e.type == DioExceptionType.cancel) {
         task.status = DownloadStatus.waiting;
-        print('⚠️ 下载已暂停: ${task.fileName}');
       } else {
         // 更新状态为失败
         task.status = DownloadStatus.failed;

@@ -16,87 +16,87 @@ class ContentHelp {
   // ==================== 常量定义（严格对齐原项目第 608-625 行）====================
 
   /// 句子结尾的标点。因为引号可能存在误判，不包含引号。（原项目第 609-610 行）
-  static const String MARK_SENTENCES_END = '？。！?!~';
-  static const String MARK_SENTENCES_END_P = '.？。！?!~';
+  static const String markSentencesEnd = '？。！?!~';
+  static const String markSentencesEndP = '.？。！?!~';
 
   /// 句中标点，由于某些网站常把"，"写为"."，故英文句点按照句中标点判断（原项目第 613 行）
-  static const String MARK_SENTENCES_MID = '.，、,—…';
-  static const String MARK_SENTENCES_SAY = '问说喊唱叫骂道着答';
+  static const String markSentencesMid = '.，、,—…';
+  static const String markSentencesSay = '问说喊唱叫骂道着答';
 
   /// xxx说：""的冒号（原项目第 617 行）
-  static const String MARK_QUOTATION_BEFORE = '，：,:';
+  static const String markQuotationBefore = '，：,:';
 
   /// 引号（原项目第 620-621 行）
   /// 注意：Dart 中使用双引号字符串，需要转义
-  static const String MARK_QUOTATION = '"\u201c\u201d'; // " ""
-  static const String MARK_QUOTATION_RIGHT = '"\u201d'; // " "
+  static const String markQuotation = '"\u201c\u201d'; // " ""
+  static const String markQuotationRight = '"\u201d'; // " "
 
   /// 段落对话正则（原项目第 622 行）
   /// 匹配以引号开头和结尾的段落
-  static final RegExp PARAGRAPH_DIALOG = RegExp(
+  static final RegExp paragraphDialog = RegExp(
     r'^["\u201c\u201d][^"\u201c\u201d]+["\u201c\u201d]$',
   );
 
   /// 限制字典的长度（原项目第 625 行）
-  static const int WORD_MAX_LENGTH = 16;
+  static const int wordMaxLength = 16;
 
   // ==================== 性能优化：缓存常用正则表达式 ====================
 
   /// 缓存：HTML 实体 &quot;
-  static final RegExp _REGEX_HTML_QUOT = RegExp(r'&quot;');
+  static final RegExp _regexHtmlQuot = RegExp(r'&quot;');
 
   /// 缓存：冒号后跟引号
-  static final RegExp _REGEX_COLON_QUOTE = RegExp(
+  static final RegExp _regexColonQuote = RegExp(
     "[:：]['\"'\\u2018\\u2019\\u201c\\u201d]+",
   );
 
   /// 缓存：连续引号
-  static final RegExp _REGEX_CONTINUOUS_QUOTES = RegExp(
+  static final RegExp _regexContinuousQuotes = RegExp(
     '["\\u201d\\u201c]+\\s*["\\u201c][\\s"\\u201d\\u201c]*',
   );
 
   /// 缓存：换行符和空白
-  static final RegExp _REGEX_NEWLINE_SPACE = RegExp(r'\n(\s*)');
+  static final RegExp _regexNewlineSpace = RegExp(r'\n(\s*)');
 
   /// 缓存：单个 Unicode 3000 空格
-  static final RegExp _REGEX_SINGLE_UNICODE_SPACE = RegExp(r'[\u3000\s]');
+  static final RegExp _regexSingleUnicodeSpace = RegExp(r'[\u3000\s]');
 
   /// 缓存：预分段 - 连续引号
-  static final RegExp _REGEX_PRESEG_QUOTES = RegExp(
+  static final RegExp _regexPresegQuotes = RegExp(
     '["\\u201d\\u201c]+\\s*["\\u201d\\u201c]+',
   );
 
   /// 缓存：预分段 - 引号+句末标点+引号
-  static final RegExp _REGEX_PRESEG_QUOTE_END = RegExp(
+  static final RegExp _regexPresegQuoteEnd = RegExp(
     '["\\u201d\\u201c]+([？。！?!~])["\\u201d\\u201c]+',
   );
 
   /// 缓存：预分段 - 引号+句末标点+非引号
-  static final RegExp _REGEX_PRESEG_QUOTE_END_CHAR = RegExp(
+  static final RegExp _regexPresegQuoteEndChar = RegExp(
     '["\\u201d\\u201c]+([？。！?!~])([^"\\u201d\\u201c])',
   );
 
   /// 缓存：预分段 - 说话动词+句号
-  static final RegExp _REGEX_SPEAK_PERIOD = RegExp('([问说喊唱叫骂道着答])[\\\\.]。]');
+  static final RegExp _regexSpeakPeriod = RegExp('([问说喊唱叫骂道着答])[\\\\.]。]');
 
   /// 缓存：后处理 - 头部空格
-  static final RegExp _REGEX_LEADING_SPACE = RegExp(r'^\s+');
+  static final RegExp _regexLeadingSpace = RegExp(r'^\s+');
 
   /// 缓存：后处理 - 连续引号和空白
-  static final RegExp _REGEX_POST_QUOTES = RegExp(
+  static final RegExp _regexPostQuotes = RegExp(
     '\\s*["\\u201d\\u201c]+\\s*["\\u201c][\\s"\\u201d\\u201c]*',
   );
 
   /// 缓存：后处理 - 冒号+引号+空白
-  static final RegExp _REGEX_POST_COLON = RegExp(r'[:：][”“"\s]+');
+  static final RegExp _regexPostColon = RegExp(r'[:：][”“"\s]+');
 
   /// 缓存：后处理 - 换行+引号+内容+标点+引号+内容
-  static final RegExp _REGEX_POST_NEWLINE_QUOTE = RegExp(
+  static final RegExp _regexPostNewlineQuote = RegExp(
     '\\n["\\u201c\\u201d]([^\\n"\\u201c\\u201d]+)([,:，：]["\\u201d\\u201c])([^\\n"\\u201c\\u201d]+)',
   );
 
   /// 缓存：后处理 - 换行+空白
-  static final RegExp _REGEX_POST_NEWLINE = RegExp(r'\n(\s*)');
+  static final RegExp _regexPostNewline = RegExp(r'\n(\s*)');
 
   // ==================== 公共方法（原项目第 17-73 行）====================
 
@@ -112,10 +112,10 @@ class ContentHelp {
 
     // 预处理：替换 HTML 实体、统一引号格式（使用缓存的正则表达式）
     var p = content1
-        .replaceAll(_REGEX_HTML_QUOT, '\u201c')
-        .replaceAll(_REGEX_COLON_QUOTE, ':\u201c')
-        .replaceAll(_REGEX_CONTINUOUS_QUOTES, '\u201d\n\u201c')
-        .split(_REGEX_NEWLINE_SPACE);
+        .replaceAll(_regexHtmlQuot, '\u201c')
+        .replaceAll(_regexColonQuote, ':\u201c')
+        .replaceAll(_regexContinuousQuotes, '\u201d\n\u201c')
+        .split(_regexNewlineSpace);
 
     // 初始化 StringBuffer 的长度，在原 content 的长度基础上做冗余
     var buffer = StringBuffer();
@@ -135,14 +135,14 @@ class ContentHelp {
           ? ''
           : buffer.toString()[buffer.toString().length - 2];
 
-      if (_match(MARK_SENTENCES_END, lastChar) ||
-          (_match(MARK_QUOTATION_RIGHT, lastChar) &&
-              _match(MARK_SENTENCES_END, secondLastChar))) {
+      if (_match(markSentencesEnd, lastChar) ||
+          (_match(markQuotationRight, lastChar) &&
+              _match(markSentencesEnd, secondLastChar))) {
         buffer.write('\n');
       }
       // 段落开头以外的地方不应该有空格
       // 去除段落内空格。unicode 3000 象形字间隔（中日韩符号和标点），不包含在\s内
-      buffer.write(p[i].replaceAll(_REGEX_SINGLE_UNICODE_SPACE, ''));
+      buffer.write(p[i].replaceAll(_regexSingleUnicodeSpace, ''));
     }
 
     // 预分段预处理（使用缓存的正则表达式）
@@ -151,10 +151,10 @@ class ContentHelp {
     // ”。xxx处理为 ”。\n xxx
     final p2 = buffer
         .toString()
-        .replaceAll(_REGEX_PRESEG_QUOTES, '\u201d\n\u201c')
-        .replaceAll(_REGEX_PRESEG_QUOTE_END, '\u201d\$1\n\u201c')
-        .replaceAll(_REGEX_PRESEG_QUOTE_END_CHAR, '\u201d\$1\n\$2')
-        .replaceAll(_REGEX_SPEAK_PERIOD, '\$1。\n')
+        .replaceAll(_regexPresegQuotes, '\u201d\n\u201c')
+        .replaceAll(_regexPresegQuoteEnd, '\u201d\$1\n\u201c')
+        .replaceAll(_regexPresegQuoteEndChar, '\u201d\$1\n\$2')
+        .replaceAll(_regexSpeakPeriod, '\$1。\n')
         .split('\n');
 
     buffer = StringBuffer();
@@ -168,11 +168,11 @@ class ContentHelp {
     content1 = buffer
         .toString()
         // 处理章节头部空格和换行（使用缓存的正则表达式）
-        .replaceFirst(_REGEX_LEADING_SPACE, '')
-        .replaceAll(_REGEX_POST_QUOTES, '\u201d\n\u201c')
-        .replaceAll(_REGEX_POST_COLON, ':\u201c')
-        .replaceAll(_REGEX_POST_NEWLINE_QUOTE, '\n\$1:\u201c\$3')
-        .replaceAll(_REGEX_POST_NEWLINE, '\n');
+        .replaceFirst(_regexLeadingSpace, '')
+        .replaceAll(_regexPostQuotes, '\u201d\n\u201c')
+        .replaceAll(_regexPostColon, ':\u201c')
+        .replaceAll(_regexPostNewlineQuote, '\n\$1:\u201c\$3')
+        .replaceAll(_regexPostNewline, '\n');
 
     return content1;
   }
@@ -189,7 +189,7 @@ class ContentHelp {
     final b = List<bool>.filled(l, false);
 
     for (var i = 0; i < l; i++) {
-      b[i] = PARAGRAPH_DIALOG.hasMatch(p[i]);
+      b[i] = paragraphDialog.hasMatch(p[i]);
     }
 
     var dialogue = 0;
@@ -226,18 +226,18 @@ class ContentHelp {
     final length = str.length;
     if (length < 3) return str;
 
-    if (_match(MARK_QUOTATION, str[0])) {
-      final i = _seekIndex(str, MARK_QUOTATION, 1, length - 2, true) + 1;
+    if (_match(markQuotation, str[0])) {
+      final i = _seekIndex(str, markQuotation, 1, length - 2, true) + 1;
       if (i > 1) {
-        if (!_match(MARK_QUOTATION_BEFORE, str[i - 1])) {
+        if (!_match(markQuotationBefore, str[i - 1])) {
           return '${str.substring(0, i)}\n${str.substring(i)}';
         }
       }
-    } else if (_match(MARK_QUOTATION, str[length - 1])) {
+    } else if (_match(markQuotation, str[length - 1])) {
       final i =
-          length - 1 - _seekIndex(str, MARK_QUOTATION, 1, length - 2, false);
+          length - 1 - _seekIndex(str, markQuotation, 1, length - 2, false);
       if (i > 1) {
-        if (!_match(MARK_QUOTATION_BEFORE, str[i - 1])) {
+        if (!_match(markQuotationBefore, str[i - 1])) {
           return '${str.substring(0, i)}\n${str.substring(i)}';
         }
       }
@@ -262,14 +262,14 @@ class ContentHelp {
     final result = <int>[];
     final arrayEnd = _seekIndexes(
       str,
-      MARK_SENTENCES_END_P,
+      markSentencesEndP,
       0,
       str.length - 2,
       true,
     );
     final arrayMid = _seekIndexes(
       str,
-      MARK_SENTENCES_MID,
+      markSentencesMid,
       0,
       str.length - 2,
       true,
@@ -320,7 +320,7 @@ class ContentHelp {
 
     for (var i = 0; i < chars.length; i++) {
       final c = chars[i];
-      if (_match(MARK_QUOTATION, c)) {
+      if (_match(markQuotation, c)) {
         final size = arrayQuote.length;
 
         // 把"xxx"、"yy"合并为"xxx_yy"进行处理
@@ -371,7 +371,7 @@ class ContentHelp {
           // 上次发言的正引号的前一个字符
           var charB2 = '';
 
-          if (_match(MARK_QUOTATION_BEFORE, charB1)) {
+          if (_match(markQuotationBefore, charB1)) {
             // 如果不是第一处引号，寻找上一处断句，进行分段
             if (arrayQuote.length > 1) {
               final lastQuote = arrayQuote[arrayQuote.length - 2];
@@ -387,17 +387,12 @@ class ContentHelp {
               }
 
               if (_match(
-                MARK_SENTENCES_END_P,
+                markSentencesEndP,
                 charB2.isNotEmpty ? charB2[0] : '',
               )) {
                 insN.add(p - 1);
               } else if (!_match('的', charB2.isNotEmpty ? charB2[0] : '')) {
-                final lastEnd = _seekLast(
-                  str,
-                  MARK_SENTENCES_END,
-                  i,
-                  lastQuote,
-                );
+                final lastEnd = _seekLast(str, markSentencesEnd, i, lastQuote);
                 if (lastEnd > 0) {
                   insN.add(lastEnd);
                 } else {
@@ -453,7 +448,7 @@ class ContentHelp {
           if (size > 1) mod[size - 2] = 4;
           // 0<=i<size,故无需判断size>=1
           mod[size - 1] = -4;
-        } else if (!_match(MARK_SENTENCES_SAY, chars[chars.length - 2])) {
+        } else if (!_match(markSentencesSay, chars[chars.length - 2])) {
           chars.add('\u201d');
         }
       }
@@ -472,7 +467,7 @@ class ContentHelp {
         j = arrayQuote[i] - 1;
         final loop2Mod2 = mod[i];
         if (loop2Mod1 < 0 && loop2Mod2 > 0) {
-          if (_match(MARK_SENTENCES_END, chars[j])) {
+          if (_match(markSentencesEnd, chars[j])) {
             insN.add(j);
           }
         }
@@ -495,7 +490,7 @@ class ContentHelp {
           str,
           '\' "\u201d\u201c',
           i - 1,
-          i - WORD_MAX_LENGTH,
+          i - wordMaxLength,
         );
         if (start > 0) {
           final word = str.substring(start + 1, i);

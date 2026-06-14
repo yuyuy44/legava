@@ -81,7 +81,6 @@ class UmdFile implements BaseLocalBookParse {
       book.author = umdData.header.author ?? '';
       book.kind = umdData.header.bookType ?? '';
     } catch (e) {
-      print('更新 UMD 书籍信息失败: $e');
       book.intro = '书籍导入异常';
     }
   }
@@ -106,7 +105,7 @@ class UmdFile implements BaseLocalBookParse {
         await FileUtils.writeBytes(coverPath, coverData);
       }
     } catch (e) {
-      print('更新 UMD 封面失败: $e');
+      // 更新 UMD 封面失败
     }
   }
 

@@ -130,7 +130,7 @@ class BackupConfig {
         });
       }
     } catch (e) {
-      print('BackupConfig._loadIgnoreConfig 失败: $e');
+      // 加载忽略配置失败
     }
   }
 
@@ -141,7 +141,7 @@ class BackupConfig {
       final json = jsonEncode(ignoreConfig);
       await file.writeAsString(json);
     } catch (e) {
-      print('BackupConfig.saveIgnoreConfig 失败: $e');
+      // 保存忽略配置失败
     }
   }
 

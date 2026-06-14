@@ -39,7 +39,6 @@ class QRCodeUtils {
         await controller.dispose();
       }
     } catch (e) {
-      print('从图片文件解析二维码失败: $e');
       return null;
     }
   }
@@ -91,7 +90,6 @@ class QRCodeUtils {
       // 将 ByteData 转换为 Uint8List
       return byteData.buffer.asUint8List();
     } catch (e) {
-      print('生成二维码失败: $e');
       return null;
     }
   }

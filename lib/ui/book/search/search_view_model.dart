@@ -102,7 +102,7 @@ class SearchViewModel extends StateNotifier<SearchState> {
 
       state = state.copyWith(bookshelf: bookshelf);
     } catch (e) {
-      print('Search: 加载书架数据失败');
+      AppLog().put('Search: 加载书架数据失败', error: e);
     }
   }
 
@@ -149,7 +149,7 @@ class SearchViewModel extends StateNotifier<SearchState> {
       await _saveSearchKey(key);
     } catch (e) {
       state = state.copyWith(isSearching: false, error: '搜索失败: $e');
-      print('Search: 搜索失败');
+      AppLog().put('Search: 搜索失败\n${e.toString()}', error: e);
     }
   }
 
@@ -191,7 +191,7 @@ class SearchViewModel extends StateNotifier<SearchState> {
       // 重新加载搜索历史
       await _loadSearchHistory();
     } catch (e) {
-      print('Search: 保存搜索关键字失败');
+      // 保存搜索关键字失败
     }
   }
 
@@ -211,7 +211,7 @@ class SearchViewModel extends StateNotifier<SearchState> {
       await _searchKeywordDao.deleteKeyword(keyword: keyword);
       await _loadSearchHistory();
     } catch (e) {
-      print('Search: 删除搜索历史失败');
+      // 删除搜索历史失败
     }
   }
 }

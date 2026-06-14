@@ -780,13 +780,9 @@ class _ReadViewState extends ConsumerState<ReadView>
         // 对应原项目 Line 382-383: curPage.selectStartMoveIndex(startPos) / selectEndMoveIndex(endPos)
         curPage?.selectStartMoveIndex(startPos);
         curPage?.selectEndMoveIndex(endPos);
-
-        print(
-          '文本选择开始: lineIndex=${textPos.lineIndex}, columnIndex=${textPos.columnIndex}',
-        );
       });
-    } catch (e) {
-      print('长按处理失败: $e');
+    } catch (_) {
+      // 忽略长按处理错误
     }
   }
 

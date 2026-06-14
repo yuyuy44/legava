@@ -310,13 +310,12 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
 
       // 成功回调（对应原项目 Line 89-94）
       if (successCount > 0) {
-        print('添加成功: $successCount 本');
+        // 添加成功
       } else {
-        print('添加网址失败');
+        // 添加网址失败
       }
     } catch (e) {
       // 错误回调（对应原项目 Line 95-96）
-      print('添加网址出错\n$e');
       updateAddBookProgress(-1);
       addBookJob = null;
     }
@@ -419,7 +418,6 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
         updateAddBookProgress(successCount);
       } catch (e) {
         // 获取书籍信息失败，忽略
-        print('获取书籍信息失败 ($bookUrl): $e');
       }
     }
 
@@ -520,8 +518,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
             await foundBook.save();
           }
         } catch (e) {
-          // 搜索失败，打印错误（对应原项目 Line 176-178）
-          print('导入书籍失败 ($name): $e');
+          // 搜索失败，忽略（对应原项目 Line 176-178）
         } finally {
           // 释放信号量
           semaphore.release();

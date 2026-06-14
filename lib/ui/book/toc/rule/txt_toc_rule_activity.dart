@@ -88,11 +88,8 @@ class TxtTocRuleActivity extends ConsumerWidget {
 
     return ReorderableListView.builder(
       itemCount: state.rules.length,
-      onReorder: (oldIndex, newIndex) async {
+      onReorderItem: (oldIndex, newIndex) async {
         // 实现拖拽排序
-        if (oldIndex < newIndex) {
-          newIndex -= 1;
-        }
         final rule = state.rules.removeAt(oldIndex);
         state.rules.insert(newIndex, rule);
         await notifier.reorder();

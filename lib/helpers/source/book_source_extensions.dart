@@ -112,8 +112,7 @@ extension BookSourceExtensions on BookSource {
 
       return kinds;
     } catch (e) {
-      print('解析发现页分类失败: $e');
-      // 添加错误分类（对应原项目 Line 82）
+      // 解析发现页分类失败
       final errorKinds = [ExploreKind(title: 'ERROR:$e', url: e.toString())];
       _exploreKindsCache[exploreKindsKey] = errorKinds;
       return errorKinds;
@@ -159,8 +158,6 @@ extension BookSourceExtensions on BookSource {
 
     // 2. 清除内存缓存（对应原项目 Line 103）
     _exploreKindsCache.remove(exploreKindsKey);
-
-    print('已清除发现页分类缓存: $bookSourceUrl');
   }
 
   /// 判断字符串是否为 JSON 数组

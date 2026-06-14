@@ -4,6 +4,7 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/source_config.dart';
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'change_chapter_source_view_model.dart';
 import 'change_source_adapter.dart';
@@ -783,7 +784,7 @@ class _ChangeChapterSourceDialogState
       }
       return null;
     } catch (e) {
-      print('ChangeChapterSource: 获取下一章失败');
+      AppLog().put('ChangeChapterSource: 获取下一章失败', error: e);
       return null;
     }
   }

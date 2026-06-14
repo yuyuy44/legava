@@ -24,10 +24,9 @@ import 'source_rule.dart';
 
 /// JsExtensions 的包装类，用于实例化
 class _JsExtensionsWrapper with JsExtensions {
-  @override
-  dynamic source;
-
-  _JsExtensionsWrapper({this.source});
+  _JsExtensionsWrapper({dynamic source}) {
+    this.source = source;
+  }
 }
 
 /// 创建带 source 的 JsExtensions 实例
@@ -132,7 +131,7 @@ class AnalyzeRule {
     try {
       _redirectUrl = url;
     } catch (e) {
-      print('URL($url) error: $e');
+      // URL处理异常，返回原URL
     }
 
     return _redirectUrl;
@@ -690,17 +689,17 @@ class AnalyzeRule {
     }
 
     final ruleList = <SourceRule>[];
-    var mMode = AnalyzeMode.Default;
+    var mMode = AnalyzeMode.defaultMode;
     var start = 0;
 
     // 仅首字符为:时为AllInOne（Regex模式）
     // 对齐原项目: if (allInOne && ruleStr.startsWith(":"))
     if (getElements && ruleStr.startsWith(':')) {
-      mMode = AnalyzeMode.Regex;
+      mMode = AnalyzeMode.regex;
       _isRegex = true;
       start = 1;
     } else if (_isRegex) {
-      mMode = AnalyzeMode.Regex;
+      mMode = AnalyzeMode.regex;
     }
 
     // 使用 JS_PATTERN 分离嵌入的 JS 代码（对齐原项目核心逻辑）
@@ -719,7 +718,7 @@ class AnalyzeRule {
       // group(2): @js:... 中的内容
       // group(3): @js(...) 中的内容
       final jsCode = match.group(2) ?? match.group(1) ?? match.group(3) ?? '';
-      ruleList.add(SourceRule(this, jsCode, mode: AnalyzeMode.Js));
+      ruleList.add(SourceRule(this, jsCode, mode: AnalyzeMode.js));
 
       start = match.end;
     }
@@ -772,15 +771,15 @@ class AnalyzeRule {
   /// 执行规则
   dynamic _executeRule(SourceRule sourceRule, String rule, dynamic content, {bool isUrl = false}) {
     switch (sourceRule.mode) {
-      case AnalyzeMode.Js:
+      case AnalyzeMode.js:
         return _evalJS(rule, content);
-      case AnalyzeMode.Json:
+      case AnalyzeMode.json:
         return _getAnalyzeByJSonPath(content).getString(rule);
-      case AnalyzeMode.XPath:
+      case AnalyzeMode.xpath:
         return _getAnalyzeByXPath(content).getString(rule);
-      case AnalyzeMode.Regex:
+      case AnalyzeMode.regex:
         return _getAnalyzeByRegex(content.toString(), rule);
-      default: // AnalyzeMode.Default
+      default: // AnalyzeMode.defaultMode
         // 对齐原项目：isUrl 时使用 getString0 只取第一个结果
         if (isUrl) {
           return _getAnalyzeByJSoup(content).getString0(rule, cssMode: true);
@@ -796,17 +795,17 @@ class AnalyzeRule {
     dynamic content,
   ) {
     switch (sourceRule.mode) {
-      case AnalyzeMode.Regex:
+      case AnalyzeMode.regex:
         final patterns = rule.split('&&').map((p) => p.trim()).toList();
         return AnalyzeByRegex.getElements(content.toString(), patterns);
-      case AnalyzeMode.Json:
+      case AnalyzeMode.json:
         return _getAnalyzeByJSonPath(content).getElements(rule);
-      case AnalyzeMode.XPath:
+      case AnalyzeMode.xpath:
         return _getAnalyzeByXPath(content).getElements(rule);
-      case AnalyzeMode.Js:
+      case AnalyzeMode.js:
         // JS模式不返回元素列表
         return _evalJS(rule, content);
-      default: // AnalyzeMode.Default
+      default: // AnalyzeMode.defaultMode
         return _getAnalyzeByJSoup(content).getElements(rule, cssMode: true);
     }
   }
@@ -814,15 +813,15 @@ class AnalyzeRule {
   /// 执行规则（异步版本 - 支持ajax/webView等异步操作）
   Future<dynamic> _executeRuleAsync(SourceRule sourceRule, String rule, dynamic content, {bool isUrl = false}) async {
     switch (sourceRule.mode) {
-      case AnalyzeMode.Js:
+      case AnalyzeMode.js:
         return await evalJSAsync(rule, result: content);
-      case AnalyzeMode.Json:
+      case AnalyzeMode.json:
         return _getAnalyzeByJSonPath(content).getString(rule);
-      case AnalyzeMode.XPath:
+      case AnalyzeMode.xpath:
         return _getAnalyzeByXPath(content).getString(rule);
-      case AnalyzeMode.Regex:
+      case AnalyzeMode.regex:
         return _getAnalyzeByRegex(content.toString(), rule);
-      default: // AnalyzeMode.Default
+      default: // AnalyzeMode.defaultMode
         // 对齐原项目：isUrl 时使用 getString0 只取第一个结果
         if (isUrl) {
           return _getAnalyzeByJSoup(content).getString0(rule, cssMode: true);
@@ -838,17 +837,17 @@ class AnalyzeRule {
     dynamic content,
   ) async {
     switch (sourceRule.mode) {
-      case AnalyzeMode.Regex:
+      case AnalyzeMode.regex:
         final patterns = rule.split('&&').map((p) => p.trim()).toList();
         return AnalyzeByRegex.getElements(content.toString(), patterns);
-      case AnalyzeMode.Json:
+      case AnalyzeMode.json:
         return _getAnalyzeByJSonPath(content).getElements(rule);
-      case AnalyzeMode.XPath:
+      case AnalyzeMode.xpath:
         return _getAnalyzeByXPath(content).getElements(rule);
-      case AnalyzeMode.Js:
+      case AnalyzeMode.js:
         // JS模式不返回元素列表
         return await evalJSAsync(rule, result: content);
-      default: // AnalyzeMode.Default
+      default: // AnalyzeMode.defaultMode
         return _getAnalyzeByJSoup(content).getElements(rule, cssMode: true);
     }
   }
@@ -938,12 +937,10 @@ class AnalyzeRule {
       // flutter_js 的 evaluate 不会抛出异常，而是通过 isError 标记错误
       // 对齐原项目：JS 执行错误时返回 null
       if (jsResult.isError) {
-        print('JS执行错误: ${jsResult.stringResult}');
         return null;
       }
       return jsResult.stringResult;
     } catch (e) {
-      print('JS执行错误: $e');
       return null;
     }
   }
@@ -1016,7 +1013,6 @@ class AnalyzeRule {
         return jsResult.stringResult;
       }
     } catch (e) {
-      print('JS异步执行错误: $e');
       return null;
     }
   }
@@ -1369,7 +1365,7 @@ class AnalyzeRule {
   /// 返回：保存的值
   String put(String key, String value) {
     if (key == 'bookName' || key == 'title') {
-      print('≡变量 $key 在特定情况下会被覆盖，建议使用其他键名');
+      // 变量在特定情况下会被覆盖
     }
 
     // 尝试保存到各个对象

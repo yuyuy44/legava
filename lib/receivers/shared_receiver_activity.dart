@@ -9,6 +9,7 @@ library;
 import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
+import '../constants/app_log.dart'; // AppLog
 import '../constants/event_bus.dart' as event_constants;
 import '../utils/event_bus_extensions.dart'; // EventBus class + eventBus instance
 import '../ui/app_router.dart'; // navigatorKey, appRouter
@@ -38,11 +39,9 @@ class SharedReceiverActivity {
 
     if (result.isNotEmpty) {
       // 有 URL，导航到在线导入页面（对应原项目 Line 55: startActivity<MainActivity>）
-      print('检测到 ${result.length} 个 URL');
       _navigateToOnLineImport(result.first);
     } else {
       // 没有 URL，导航到搜索页（对应原项目 Line 57: startActivity<SearchActivity>）
-      print('搜索文本: $text');
       _navigateToSearch(text);
     }
   }
@@ -50,7 +49,6 @@ class SharedReceiverActivity {
   /// 处理朗读请求（对应原项目 initIntent Line 38-40）
   static Future<void> handleReadAloudRequest() async {
     // 触发朗读功能（对应原项目 MediaButtonReceiver.readAloud(appCtx, false)）
-    print('触发朗读功能');
 
     // 发送事件通知 ReadAloud 服务启动朗读
     // ReadAloud 模型已监听此事件，无需修改
@@ -72,20 +70,16 @@ class SharedReceiverActivity {
     // 监听所有传入的 links（对应原项目 onCreate + initIntent）
     _linkSubscription = _appLinks!.uriLinkStream.listen(
       (uri) {
-        print('收到 Deep Link: $uri');
-
         // 处理 link
         _handleDeepLink(uri);
       },
       onError: (err) {
-        print('处理 Deep Link 失败: $err');
+        AppLog().put('处理 Deep Link 失败', error: err);
       },
     );
 
     // 检查初始 link（应用从后台唤醒时）
     _checkInitialLink();
-
-    print('SharedReceiverActivity 已注册');
   }
 
   /// 取消注册共享接收器
@@ -93,8 +87,6 @@ class SharedReceiverActivity {
     _linkSubscription?.cancel();
     _linkSubscription = null;
     _appLinks = null;
-
-    print('SharedReceiverActivity 已取消注册');
   }
 
   /// 检查初始 link
@@ -102,11 +94,10 @@ class SharedReceiverActivity {
     try {
       final initialLink = await _appLinks?.getInitialLink();
       if (initialLink != null) {
-        print('检测到初始 Deep Link: $initialLink');
         _handleDeepLink(initialLink);
       }
     } catch (e) {
-      print('检查初始 link 失败: $e');
+      AppLog().put('检查初始 link 失败', error: e);
     }
   }
 
@@ -115,8 +106,6 @@ class SharedReceiverActivity {
   /// 不再通过事件总线发送事件，而是直接导航到对应页面执行操作
   static void _handleDeepLink(Uri uri) {
     final scheme = uri.scheme;
-
-    print('Scheme: $scheme, Host: ${uri.host}, Path: ${uri.path}');
 
     // 根据不同的 link 类型处理
     if (scheme == 'legado' || scheme == 'yuedu') {
@@ -138,7 +127,7 @@ class SharedReceiverActivity {
   static void _navigateToOnLineImport(String url) {
     final context = navigatorKey.currentContext;
     if (context == null) {
-      print('错误: Navigator context 不可用，无法导航到在线导入页面');
+      AppLog().put('Navigator context 不可用，无法导航到在线导入页面');
       return;
     }
 
@@ -155,7 +144,7 @@ class SharedReceiverActivity {
   static void _navigateToSearch(String keyword) {
     final context = navigatorKey.currentContext;
     if (context == null) {
-      print('错误: Navigator context 不可用，无法导航到搜索页');
+      AppLog().put('Navigator context 不可用，无法导航到搜索页');
       return;
     }
 

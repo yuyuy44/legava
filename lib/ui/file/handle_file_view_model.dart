@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/utils/json_utils.dart';
 import 'package:legado_flutter/helpers/direct_link_upload.dart'; // DirectLinkUpload
 
@@ -94,7 +95,7 @@ class HandleFileViewModel extends StateNotifier<HandleFileState> {
       return targetFile.path;
     } catch (e) {
       state = state.copyWith(isSaving: false, error: e.toString());
-      print('保存文件失败: $e');
+      AppLog().put('上传文件失败', error: e);
       return null;
     }
   }

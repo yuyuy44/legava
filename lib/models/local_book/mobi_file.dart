@@ -13,6 +13,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:path_provider/path_provider.dart';
 import 'package:html/parser.dart' as html_parser;
+import 'package:legado_flutter/constants/app_log.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import 'base_local_book_parse.dart';
@@ -74,7 +75,7 @@ class MobiFile implements BaseLocalBookParse {
 
       return _mobiBook;
     } catch (e) {
-      print('读取 MOBI 文件失败: $e');
+      AppLog().put('读取Mobi文件失败', error: e);
       return null;
     }
   }
@@ -109,7 +110,6 @@ class MobiFile implements BaseLocalBookParse {
       book.name = metadata.title ?? '';
       book.author = metadata.language ?? '未知作者';
     } catch (e) {
-      print('更新 MOBI 书籍信息失败: $e');
       book.intro = '书籍导入异常';
     }
   }
@@ -134,7 +134,7 @@ class MobiFile implements BaseLocalBookParse {
         await FileUtils.writeBytes(coverPath, coverBytes);
       }
     } catch (e) {
-      print('更新 MOBI 封面失败: $e');
+      AppLog().put('加载书籍封面失败', error: e);
     }
   }
 
@@ -442,7 +442,7 @@ class MobiFile implements BaseLocalBookParse {
       final coverRecord = mobiData.pdbFile.getRecordData(coverOffset);
       return Uint8List.fromList(coverRecord);
     } catch (e) {
-      print('提取 MOBI 封面失败: $e');
+      // 提取 MOBI 封面失败
       return null;
     }
   }

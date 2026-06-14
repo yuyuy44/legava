@@ -6,6 +6,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import '../constants/app_log.dart';
 import '../data/entities/book.dart';
 import '../data/entities/book_source.dart';
 import 'js_engine/js_engine_manager.dart'; // JsEngineManager
@@ -81,7 +82,7 @@ class ImageUtils {
           final decodedBytes = base64Decode(result);
           return Uint8List.fromList(decodedBytes);
         } catch (e) {
-          print('$src 解密结果不是有效的base64: $e');
+          AppLog().putDebug('$src 解密结果不是有效的base64', error: e);
           return null;
         }
       }
@@ -89,7 +90,7 @@ class ImageUtils {
       // 如果返回类型不正确，返回null表示解密失败
       return null;
     } catch (e) {
-      print('$src 解密错误: $e');
+      AppLog().putDebug('$src 解密错误', error: e);
       return null; // 解密失败返回null
     }
   }
@@ -121,7 +122,7 @@ class ImageUtils {
       // 调用异步版本的 decodeAsync
       return await decodeAsync(src, bytes, isCover, source, book: book);
     } catch (e) {
-      print('$src 解密错误: $e');
+      AppLog().putDebug('$src 解密错误', error: e);
       return null; // 解密失败返回null
     }
   }

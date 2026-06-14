@@ -7,6 +7,7 @@ import 'dart:async'; // StreamSubscription
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // Ref
 import 'package:flutter_riverpod/legacy.dart'; // StateNotifier
 import 'package:legado_flutter/data/app_database.dart';
+import '../constants/app_log.dart';
 import '../helpers/config/app_config.dart';
 // TtsManager
 import '../services/tts_read_aloud_service.dart'; // TtsReadAloudService
@@ -98,12 +99,6 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
         final paragraphIndex = data['paragraphIndex'] as int? ?? 0;
         final textContent = data['textContent'] as String?; // 获取文本内容
 
-        print('ReadAloudNotifier - 收到 readAloudPlay 事件');
-        print('  - play: $play');
-        print('  - chapterIndex: $chapterIndex');
-        print('  - paragraphIndex: $paragraphIndex');
-        print('  - textContent length: ${textContent?.length ?? 0}');
-
         // 启动或停止朗读（对应原项目 newReadAloud Line 231-265）
         if (play) {
           // 使用传入的文本内容启动朗读
@@ -177,12 +172,10 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
         startPos: 0,
       );
 
-      print('ReadAloudNotifier.start - 开始朗读');
-
       event_bus.postEvent(event_bus.EventBus.aloudState, 1);
     } catch (e) {
       state = state.copyWith(isSpeaking: false, error: '开始朗读失败: $e');
-      print('ReadAloudNotifier.start - 失败: $e');
+      AppLog().put('启动朗读服务出错\n$e', error: e);
     }
   }
 
@@ -206,28 +199,17 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
       // - 从 ReadBookNotifier 获取 chapterContent
       // - 返回整个章节内容，由 start() 中按段落分割后传给 TTS
 
-      print(
-        'ReadAloudNotifier._getCurrentParagraphText - '
-        '从 ReadBook 获取章节 $chapterIndex 的内容',
-      );
-
       // 通过 ref 引用读取当前 ReadBook Provider 的状态
       final readBookState = _ref.read(readBookProvider);
 
       if (readBookState.chapterContent == null ||
           readBookState.chapterContent!.isEmpty) {
-        print('ReadAloudNotifier._getCurrentParagraphText - 章节内容为空');
         return '';
       }
 
       // 返回整个章节内容（对应原项目 getNeedReadAloud 返回全部内容）
-      print(
-        'ReadAloudNotifier._getCurrentParagraphText - '
-        '获取到章节内容，长度: ${readBookState.chapterContent!.length}',
-      );
       return readBookState.chapterContent!;
     } catch (e) {
-      print('ReadAloudNotifier._getCurrentParagraphText - 错误: $e');
       return '';
     }
   }
@@ -245,12 +227,9 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       state = state.copyWith(isSpeaking: false);
 
-      print('ReadAloudNotifier.stop - 停止朗读');
-
       event_bus.postEvent(event_bus.EventBus.aloudState, 0);
     } catch (e) {
       state = state.copyWith(error: '停止朗读失败: $e');
-      print('ReadAloudNotifier.stop - 失败: $e');
     }
   }
 
@@ -268,27 +247,19 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
   /// }
   /// ```
   Future<void> upReadAloudClass() async {
-    print('ReadAloudNotifier.upReadAloudClass - 开始更新朗读引擎');
-
     try {
       // 1. 停止当前朗读服务
       if (state.isSpeaking) {
         await stop();
-        print('ReadAloudNotifier.upReadAloudClass - 已停止当前朗读');
       }
 
       // 2. 根据配置重新选择朗读引擎
       final config = AppConfig();
       final selectedEngine = await _getReadAloudEngine(config);
 
-      print('ReadAloudNotifier.upReadAloudClass - 选择朗读引擎: $selectedEngine');
-
       // 3. 更新状态中的引擎类型
       state = state.copyWith(ttsEngine: selectedEngine, isSpeaking: false);
-
-      print('ReadAloudNotifier.upReadAloudClass - 更新完成');
     } catch (e) {
-      print('ReadAloudNotifier.upReadAloudClass - 失败: $e');
       state = state.copyWith(error: '更新朗读引擎失败: $e');
     }
   }
@@ -311,27 +282,14 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
           final httpTTS = await appDb.httpTTSDao.get(httpTTSId);
 
           if (httpTTS != null) {
-            print(
-              'ReadAloudNotifier._getReadAloudEngine - 使用 HTTP TTS: ${httpTTS.name} (ID: $httpTTSId)',
-            );
             return 'http_tts_$httpTTSId';
-          } else {
-            print(
-              'ReadAloudNotifier._getReadAloudEngine - HTTP TTS 不存在，回退到系统 TTS',
-            );
           }
-        } else {
-          print(
-            'ReadAloudNotifier._getReadAloudEngine - HTTP TTS ID 无效，回退到系统 TTS',
-          );
         }
       }
 
       // 4. 默认使用系统 TTS
-      print('ReadAloudNotifier._getReadAloudEngine - 使用系统 TTS');
       return 'system_tts';
     } catch (e) {
-      print('ReadAloudNotifier._getReadAloudEngine - 错误: $e，回退到系统 TTS');
       return 'system_tts';
     }
   }
@@ -349,12 +307,9 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       state = state.copyWith(isSpeaking: false);
 
-      print('ReadAloudNotifier.pause - 暂停朗读');
-
       event_bus.postEvent(event_bus.EventBus.aloudState, 0);
     } catch (e) {
       state = state.copyWith(error: '暂停朗读失败: $e');
-      print('ReadAloudNotifier.pause - 失败: $e');
     }
   }
 
@@ -371,12 +326,9 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       state = state.copyWith(isSpeaking: true);
 
-      print('ReadAloudNotifier.resume - 恢复朗读');
-
       event_bus.postEvent(event_bus.EventBus.aloudState, 1);
     } catch (e) {
       state = state.copyWith(error: '恢复朗读失败: $e');
-      print('ReadAloudNotifier.resume - 失败: $e');
     }
   }
 
@@ -392,7 +344,6 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
   /// 下一段落（对应原项目 ReadAloud.nextParagraph Line 112-118）
   Future<void> nextParagraph() async {
     if (!state.isSpeaking) {
-      print('ReadAloudNotifier.nextParagraph - 当前不在播放状态');
       return;
     }
 
@@ -406,25 +357,20 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
       // 更新段落索引（+1）
       state = state.copyWith(paragraphIndex: state.paragraphIndex + 1);
 
-      print('ReadAloudNotifier.nextParagraph - 下一段落: ${state.paragraphIndex}');
-
       // 发送事件总线通知
       // EventBus.emit(EventBus.nextParagraph);
     } catch (e) {
       state = state.copyWith(error: '下一段落失败: $e');
-      print('ReadAloudNotifier.nextParagraph - 失败: $e');
     }
   }
 
   /// 上一段落（对应原项目 ReadAloud.prevParagraph Line 104-110）
   Future<void> prevParagraph() async {
     if (!state.isSpeaking) {
-      print('ReadAloudNotifier.prevParagraph - 当前不在播放状态');
       return;
     }
 
     if (state.paragraphIndex <= 0) {
-      print('ReadAloudNotifier.prevParagraph - 已在第一段');
       return;
     }
 
@@ -438,13 +384,10 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
       // 更新段落索引（-1）
       state = state.copyWith(paragraphIndex: state.paragraphIndex - 1);
 
-      print('ReadAloudNotifier.prevParagraph - 上一段落: ${state.paragraphIndex}');
-
       // 发送事件总线通知
       // EventBus.emit(EventBus.prevParagraph);
     } catch (e) {
       state = state.copyWith(error: '上一段落失败: $e');
-      print('ReadAloudNotifier.prevParagraph - 失败: $e');
     }
   }
 
@@ -490,11 +433,8 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       // 更新音调
       ttsService.setPitch(pitch);
-
-      print('ReadAloudNotifier.adjustPitch - 音调: $pitch');
     } catch (e) {
       state = state.copyWith(error: '调整音调失败: $e');
-      print('ReadAloudNotifier.adjustPitch - 失败: $e');
     }
   }
 
@@ -511,7 +451,6 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
   /// [minute] 定时关闭时间（分钟），0 表示取消定时
   void setTimer(int minute) {
     if (!state.isSpeaking) {
-      print('ReadAloudNotifier.setTimer - 当前不在播放状态，忽略定时设置');
       return;
     }
 
@@ -521,11 +460,8 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
       // 设置定时器
       ttsService.setTimer(minute);
-
-      print('ReadAloudNotifier.setTimer - 设置定时关闭: $minute 分钟');
     } catch (e) {
       state = state.copyWith(error: '设置定时关闭失败: $e');
-      print('ReadAloudNotifier.setTimer - 失败: $e');
     }
   }
 

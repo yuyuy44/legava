@@ -8,6 +8,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 
 /// 基础关联 Notifier
 abstract class BaseAssociationViewModel<T> extends StateNotifier<T> {
@@ -101,7 +102,7 @@ abstract class BaseAssociationViewModel<T> extends StateNotifier<T> {
   ///
   /// [error] 错误信息
   Future<void> onImportError(String error) async {
-    // 默认实现：打印错误
-    print('导入失败: $error');
+    // 默认实现：记录错误日志
+    AppLog().put('ImportError:$error');
   }
 }

@@ -48,7 +48,6 @@ class RssViewModel extends StateNotifier<RssState> {
       await appDb.rssSourceDao.updateRssSource(rssSourcesList: updatedSources);
     } catch (e) {
       state = state.copyWith(error: e.toString());
-      print('置顶 订阅源失败: $e');
     } finally {
       state = state.copyWith(isLoading: false);
     }
@@ -80,7 +79,6 @@ class RssViewModel extends StateNotifier<RssState> {
       await appDb.rssSourceDao.updateRssSource(rssSourcesList: updatedSources);
     } catch (e) {
       state = state.copyWith(error: e.toString());
-      print('置底 订阅源失败: $e');
     } finally {
       state = state.copyWith(isLoading: false);
     }
@@ -97,7 +95,6 @@ class RssViewModel extends StateNotifier<RssState> {
       await SourceHelp.deleteRssSources(rssSources.cast());
     } catch (e) {
       state = state.copyWith(error: e.toString());
-      print('删除 订阅源失败: $e');
     } finally {
       state = state.copyWith(isLoading: false);
     }
@@ -117,7 +114,6 @@ class RssViewModel extends StateNotifier<RssState> {
       appDb.rssSourceDao.update(rssSource);
     } catch (e) {
       state = state.copyWith(error: e.toString());
-      print('禁用 订阅源失败: $e');
     } finally {
       state = state.copyWith(isLoading: false);
     }
@@ -144,8 +140,8 @@ class RssViewModel extends StateNotifier<RssState> {
             if (result != null && result.isNotEmpty) {
               sortUrl = result;
             }
-          } catch (e) {
-            print('执行 JS 代码失败: $e');
+          } catch (_) {
+            // 忽略 JS 执行错误（对应原项目 RssViewModel.getSingleUrl 中 JS 执行失败不处理）
           }
         }
 
@@ -161,7 +157,6 @@ class RssViewModel extends StateNotifier<RssState> {
       return rssSource.sourceUrl;
     } catch (e) {
       state = state.copyWith(error: e.toString());
-      print('获取单个 URL 失败: $e');
       return null;
     }
   }

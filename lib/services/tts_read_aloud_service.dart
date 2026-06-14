@@ -12,6 +12,7 @@ library;
 
 import 'dart:async';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 import '../../constants/app_pattern.dart';
 import '../../constants/event_bus.dart'
     as event_constants; // EventBus constants
@@ -179,12 +180,10 @@ class TtsReadAloudService {
 
       _ttsInitFinish = true;
       _isInitializing = false;
-
-      print('TTS 引擎初始化成功');
     } catch (e) {
       _isInitializing = false;
       _ttsInitFinish = false;
-      print('TTS 引擎初始化失败: $e');
+      AppLog().put('TTS初始化失败', error: e, toast: true);
       rethrow;
     }
   }
@@ -195,7 +194,6 @@ class TtsReadAloudService {
     _flutterTts.setStartHandler(() {
       _status = TtsStatus.speaking;
       _statusController.add(_status);
-      print('TTS 开始朗读: index=$_currentIndex');
     });
 
     // 完成朗读
@@ -207,28 +205,25 @@ class TtsReadAloudService {
     _flutterTts.setErrorHandler((msg) {
       _status = TtsStatus.error;
       _statusController.add(_status);
-      print('TTS 错误: $msg');
+      AppLog().put('tts出错', error: msg, toast: true);
     });
 
     // 取消朗读
     _flutterTts.setCancelHandler(() {
       _status = TtsStatus.idle;
       _statusController.add(_status);
-      print('TTS 取消朗读');
     });
 
     // 暂停朗读
     _flutterTts.setPauseHandler(() {
       _status = TtsStatus.paused;
       _statusController.add(_status);
-      print('TTS 暂停朗读');
     });
 
     // 继续朗读
     _flutterTts.setContinueHandler(() {
       _status = TtsStatus.speaking;
       _statusController.add(_status);
-      print('TTS 继续朗读');
     });
   }
 
@@ -263,7 +258,7 @@ class TtsReadAloudService {
     }
 
     if (contentList.isEmpty) {
-      print('朗读列表为空');
+      AppLog().putDebug('朗读列表为空');
       return;
     }
 
@@ -285,7 +280,6 @@ class TtsReadAloudService {
       // 所有内容朗读完毕
       _status = TtsStatus.idle;
       _statusController.add(_status);
-      print('所有章节朗读完毕');
       return;
     }
 
@@ -301,7 +295,6 @@ class TtsReadAloudService {
 
     if (speakText.isEmpty) {
       // 跳过空文本或纯标点段落（对应原项目 Line 109-111）
-      print('跳过空文本或纯标点段落: $_currentIndex');
       _nextParagraph();
       await _speakNextParagraph();
       return;
@@ -314,7 +307,6 @@ class TtsReadAloudService {
       if (result == 1) {
         _status = TtsStatus.speaking;
         _statusController.add(_status);
-        print('开始朗读段落 $_currentIndex: ${speakText.length} 字符');
       } else {
         throw Exception('朗读失败');
       }
@@ -345,12 +337,9 @@ class TtsReadAloudService {
 
   /// 加载下一章（对应原项目 BaseReadAloudService.nextChapter）
   Future<void> _loadNextChapter() async {
-    print('TTS 朗读完毕，尝试加载下一章');
-
     try {
       // 调用外部设置的回调函数
       if (onLoadNextChapter == null) {
-        print('未设置 onLoadNextChapter 回调，停止朗读');
         _status = TtsStatus.idle;
         _statusController.add(_status);
         return;
@@ -367,11 +356,9 @@ class TtsReadAloudService {
         // 继续朗读
         await _speakNextParagraph();
       } else {
-        print('没有下一章或内容为空，停止朗读');
         _status = TtsStatus.idle;
       }
     } catch (e) {
-      print('加载下一章失败: $e');
       _status = TtsStatus.error;
       _statusController.add(_status);
     }
@@ -402,12 +389,9 @@ class TtsReadAloudService {
 
   /// 加载上一章（对应原项目 BaseReadAloudService.prevChapter）
   Future<void> _loadPrevChapter() async {
-    print('TTS 需要加载上一章');
-
     try {
       // 调用外部设置的回调函数
       if (onLoadPrevChapter == null) {
-        print('未设置 onLoadPrevChapter 回调，保持在第一章');
         _currentIndex = 0;
         _paragraphStartPos = 0;
         return;
@@ -416,8 +400,6 @@ class TtsReadAloudService {
       final newContentList = await onLoadPrevChapter!();
 
       if (newContentList != null && newContentList.isNotEmpty) {
-        print('成功加载上一章，共 ${newContentList.length} 段');
-
         // 更新朗读列表
         _contentList = newContentList;
         _currentIndex = newContentList.length - 1; // 定位到最后一段
@@ -426,12 +408,10 @@ class TtsReadAloudService {
         // 继续朗读
         await _speakNextParagraph();
       } else {
-        print('没有上一章或内容为空，保持在第一章');
         _currentIndex = 0;
         _paragraphStartPos = 0;
       }
     } catch (e) {
-      print('加载上一章失败: $e');
       _status = TtsStatus.error;
       _statusController.add(_status);
     }
@@ -439,8 +419,6 @@ class TtsReadAloudService {
 
   /// Utterance 完成回调（对应原项目 onDone）
   void _onUtteranceCompleted() {
-    print('段落朗读完成: $_currentIndex');
-
     // 移动到下一段
     _nextParagraph();
 
@@ -499,7 +477,6 @@ class TtsReadAloudService {
   /// 公开方法，供外部调用
   Future<void> nextParagraph() async {
     if (_status != TtsStatus.speaking && _status != TtsStatus.paused) {
-      print('TtsReadAloudService.nextParagraph - 当前不在播放状态');
       return;
     }
 
@@ -511,8 +488,6 @@ class TtsReadAloudService {
 
     // 开始朗读下一段
     await _speakNextParagraph();
-
-    print('TtsReadAloudService.nextParagraph - 已移动到下一段: $_currentIndex');
   }
 
   /// 上一段落（对应原项目 ReadAloud.prevParagraph）
@@ -520,7 +495,6 @@ class TtsReadAloudService {
   /// 公开方法，供外部调用
   Future<void> prevParagraph() async {
     if (_status != TtsStatus.speaking && _status != TtsStatus.paused) {
-      print('TtsReadAloudService.prevParagraph - 当前不在播放状态');
       return;
     }
 
@@ -532,8 +506,6 @@ class TtsReadAloudService {
 
     // 开始朗读上一段
     await _speakNextParagraph();
-
-    print('TtsReadAloudService.prevParagraph - 已移动到上一段: $_currentIndex');
   }
 
   // ==================== 参数调整 ====================

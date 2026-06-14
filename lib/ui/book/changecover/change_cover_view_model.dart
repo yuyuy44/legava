@@ -69,7 +69,6 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
       }
     } catch (e) {
       state = state.copyWith(error: '初始化失败: $e');
-      print('ChangeCover: 初始化异常');
     }
   }
 
@@ -100,7 +99,7 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
         await _parallelSearch(sources, newResults);
       } catch (e) {
         if (e is Exception && e.toString().contains('Cancelled')) {
-          print('ChangeCover: 搜索已取消');
+          // 搜索已取消
         } else {
           rethrow;
         }
@@ -110,7 +109,6 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
       }
     } catch (e) {
       state = state.copyWith(isSearching: false, error: '搜索失败: $e');
-      print('ChangeCover: 搜索异常');
     }
   }
 
@@ -217,7 +215,7 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
       if (e.toString().contains('Cancelled')) {
         rethrow; // 重新抛出取消异常
       }
-      print('ChangeCover: 搜索书源失败 - ${source.bookSourceName}');
+      // 搜索书源失败
     }
   }
 
@@ -225,7 +223,6 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
   void selectCover(String coverUrl) {
     // 这里不直接更新书籍，而是通过回调通知父组件
     // 父组件会负责更新书籍的 customCoverUrl
-    print('ChangeCover: 选择封面 - $coverUrl');
   }
 
   /// 获取默认封面选项

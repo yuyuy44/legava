@@ -12,7 +12,7 @@
 /// **屏幕状态监听说明**：
 /// - 原项目: 使用 Android BroadcastReceiver 监听 ACTION_SCREEN_ON/OFF
 /// - Flutter: 使用 WidgetsBindingObserver 监听应用前后台切换（didChangeAppLifecycleState）
-/// - 区别: Flutter 方案监听的是“应用可见性”，而非精确的“屏幕开关”
+/// - 区别: Flutter 方案监听的是"应用可见性"，而非精确的"屏幕开关"
 ///   - paused: 应用进入后台（可能是锁屏、按 Home 键、切换到其他应用）
 ///   - resumed: 应用回到前台（可能是解锁、从后台恢复）
 library;
@@ -37,8 +37,8 @@ class AppFreezeMonitor with WidgetsBindingObserver {
 
   AppFreezeMonitor._internal();
 
-  /// 标签（对齐原项目 TAG，使用 UPPER_CASE）
-  static const String TAG = 'AppFreezeMonitor';
+  /// 标签（对齐原项目 TAG）
+  static const String tag = 'AppFreezeMonitor';
 
   /// 检测间隔（毫秒）- 对齐原项目 3000ms
   static const int checkIntervalMs = 3000;
@@ -68,13 +68,11 @@ class AppFreezeMonitor with WidgetsBindingObserver {
   /// **注意**: Flutter 中不需要 Context 参数，直接调用即可
   void init() {
     if (_isInitialized) {
-      print('$TAG: 已经初始化，跳过');
       return;
     }
 
     // 检查是否启用日志记录
     if (!AppConfig.instance.recordLog) {
-      print('$TAG: 日志记录未启用，跳过初始化');
       _unregisterReceiver();
       return;
     }
@@ -87,8 +85,6 @@ class AppFreezeMonitor with WidgetsBindingObserver {
 
     // 启动定时检测
     _startMonitoring();
-
-    print('$TAG: 初始化完成（平台: ${_getPlatformName()}）');
   }
 
   /// 停止监控
@@ -101,7 +97,6 @@ class AppFreezeMonitor with WidgetsBindingObserver {
 
     _unregisterReceiver();
     _isInitialized = false;
-    print('$TAG: 已停止监控');
   }
 
   /// 启动定时检测
@@ -128,7 +123,7 @@ class AppFreezeMonitor with WidgetsBindingObserver {
     final extra = elapsed - checkIntervalMs;
 
     if (extra > extraThresholdMs) {
-      print('$TAG: 检测到应用被系统冻结，时长：$extra 毫秒');
+      // 检测到应用被系统冻结
     }
 
     _previousTimeMs = currentTimeMs;
@@ -151,24 +146,14 @@ class AppFreezeMonitor with WidgetsBindingObserver {
 
     switch (state) {
       case AppLifecycleState.paused:
-        // 应用进入后台（对应原项目的 SCREEN_OFF）
-        print('$TAG: 应用进入后台（可能锁屏或切换到其他应用）');
         break;
       case AppLifecycleState.resumed:
-        // 应用回到前台（对应原项目的 SCREEN_ON）
-        print('$TAG: 应用回到前台（可能解锁或从后台恢复）');
         break;
       case AppLifecycleState.inactive:
-        // 应用处于非活动状态（如来电、分屏）
-        print('$TAG: 应用处于非活动状态');
         break;
       case AppLifecycleState.detached:
-        // 应用即将退出
-        print('$TAG: 应用即将退出');
         break;
       case AppLifecycleState.hidden:
-        // 应用隐藏（Flutter 3.19+）
-        print('$TAG: 应用隐藏');
         break;
     }
   }
@@ -202,10 +187,6 @@ class AppFreezeMonitor with WidgetsBindingObserver {
 class ScreenStatusReceiver {
   /// 处理屏幕状态变化
   void onScreenStateChanged(bool isScreenOn) {
-    if (isScreenOn) {
-      print('${AppFreezeMonitor.TAG}: SCREEN_ON');
-    } else {
-      print('${AppFreezeMonitor.TAG}: SCREEN_OFF');
-    }
+    // 屏幕状态变化处理
   }
 }

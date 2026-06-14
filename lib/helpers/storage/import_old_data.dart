@@ -28,9 +28,6 @@ class ImportOldData {
     required String oldDataPath,
     void Function(double progress)? onProgress,
   }) async {
-    print('ImportOldData - 开始导入旧版本数据');
-    print('  - oldDataPath: $oldDataPath');
-
     final dir = Directory(oldDataPath);
     if (!await dir.exists()) {
       throw FileSystemException('旧数据目录不存在', oldDataPath);
@@ -41,11 +38,10 @@ class ImportOldData {
       final shelfFile = File('$oldDataPath/myBookShelf.json');
       if (await shelfFile.exists()) {
         final json = await shelfFile.readAsString();
-        final count = await importOldBookshelf(json);
-        print('成功导入书架: $count 本');
+        await importOldBookshelf(json);
       }
     } catch (e) {
-      print('导入书架失败: $e');
+      // 原项目无对应日志，忽略
     }
     onProgress?.call(0.33);
 
@@ -54,11 +50,10 @@ class ImportOldData {
       final sourceFile = File('$oldDataPath/myBookSource.json');
       if (await sourceFile.exists()) {
         final json = await sourceFile.readAsString();
-        final count = await importOldSource(json);
-        print('成功导入书源: $count 个');
+        await importOldSource(json);
       }
     } catch (e) {
-      print('导入书源失败: $e');
+      // 原项目无对应日志，忽略
     }
     onProgress?.call(0.66);
 
@@ -67,15 +62,12 @@ class ImportOldData {
       final ruleFile = File('$oldDataPath/myBookReplaceRule.json');
       if (await ruleFile.exists()) {
         final json = await ruleFile.readAsString();
-        final count = await importOldReplaceRule(json);
-        print('成功导入替换规则: $count 个');
+        await importOldReplaceRule(json);
       }
     } catch (e) {
-      print('导入替换规则失败: $e');
+      // 原项目无对应日志，忽略
     }
     onProgress?.call(1.0);
-
-    print('ImportOldData - 旧数据导入完成');
   }
 
   /// 导入旧版本书架
@@ -89,7 +81,6 @@ class ImportOldData {
       await appDb.bookDao.insertBook(booksList: books);
       return books.length;
     } catch (e) {
-      print('ImportOldData.importOldBookshelf - 失败: $e');
       return 0;
     }
   }
@@ -105,7 +96,6 @@ class ImportOldData {
       await appDb.bookSourceDao.insertBookSource(bookSourcesList: sources);
       return sources.length;
     } catch (e) {
-      print('ImportOldData.importOldSource - 失败: $e');
       return 0;
     }
   }
@@ -118,7 +108,6 @@ class ImportOldData {
       final result = ReplaceAnalyzer.jsonToReplaceRules(json);
 
       if (!result.isSuccess) {
-        print('ImportOldData.importOldReplaceRule - 解析失败: ${result.error}');
         return 0;
       }
 
@@ -131,7 +120,6 @@ class ImportOldData {
       }
       return rules.length;
     } catch (e) {
-      print('ImportOldData.importOldReplaceRule - 失败: $e');
       return 0;
     }
   }
@@ -182,7 +170,7 @@ class ImportOldData {
         books.add(book);
       }
     } catch (e) {
-      print('ImportOldData._fromOldBooks - 解析失败: $e');
+      // 原项目无对应日志，忽略
     }
 
     return books;
@@ -205,11 +193,11 @@ class ImportOldData {
           final source = BookSource.fromJson(jsonItem);
           sources.add(source);
         } catch (e) {
-          print('ImportOldData._fromOldBookSources - 解析单个书源失败: $e');
+          // 原项目无对应日志，忽略
         }
       }
     } catch (e) {
-      print('ImportOldData._fromOldBookSources - 解析失败: $e');
+      // 原项目无对应日志，忽略
     }
 
     return sources;

@@ -7,6 +7,7 @@ import 'package:legado_flutter/models/web_book/web_book.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/source/source_help.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 
 /// 章节换源状态（对应原项目 ChangeChapterSourceViewModel）
 class ChangeChapterSourceState {
@@ -121,7 +122,7 @@ class ChangeChapterSourceViewModel
       await _searchOtherSources(book);
     } catch (e) {
       state = state.copyWith(error: '初始化失败: $e');
-      print('ChangeChapterSource: 初始化失败');
+      AppLog().put('ChangeChapterSource: 初始化失败', error: e);
     }
   }
 
@@ -198,7 +199,7 @@ class ChangeChapterSourceViewModel
             searchResults: List.from(searchResults),
           );
         } catch (e) {
-          print('ChangeChapterSource: 搜索书源失败 - ${source.bookSourceName} - $e');
+          AppLog().put('ChangeChapterSource: 搜索书源失败 - ${source.bookSourceName}', error: e);
           completedCount++;
         }
       }
@@ -213,7 +214,7 @@ class ChangeChapterSourceViewModel
       searchFinishCallback?.call(searchResults.isEmpty);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '搜索失败: $e');
-      print('ChangeChapterSource: 搜索异常');
+      AppLog().put('ChangeChapterSource: 搜索异常', error: e);
     }
   }
 
@@ -326,7 +327,7 @@ class ChangeChapterSourceViewModel
       results.removeWhere((s) => s.origin == searchBook.origin);
       state = state.copyWith(searchResults: results);
     } catch (e) {
-      print('ChangeChapterSource: 禁用书源失败 - ${searchBook.origin}');
+      AppLog().put('ChangeChapterSource: 禁用书源失败 - ${searchBook.origin}', error: e);
     }
   }
 
@@ -340,7 +341,7 @@ class ChangeChapterSourceViewModel
       results.removeWhere((s) => s.origin == searchBook.origin);
       state = state.copyWith(searchResults: results);
     } catch (e) {
-      print('ChangeChapterSource: 删除书源失败 - ${searchBook.origin}');
+      AppLog().put('ChangeChapterSource: 删除书源失败 - ${searchBook.origin}', error: e);
     }
   }
 
@@ -367,7 +368,7 @@ class ChangeChapterSourceViewModel
 
       return content;
     } catch (e) {
-      print('ChangeChapterSource: 获取章节内容失败');
+      AppLog().put('ChangeChapterSource: 获取章节内容失败', error: e);
       rethrow;
     }
   }
@@ -399,11 +400,9 @@ class ChangeChapterSourceViewModel
       await BookHelp.saveContent(bookSource, book, updatedChapter, newContent);
 
       state = state.copyWith(isLoading: false, error: null);
-
-      print('ChangeChapterSource: 章节内容替换成功');
     } catch (e) {
       state = state.copyWith(error: '替换内容失败: $e');
-      print('ChangeChapterSource: 替换内容失败');
+      AppLog().put('ChangeChapterSource: 替换内容失败', error: e);
     }
   }
 }

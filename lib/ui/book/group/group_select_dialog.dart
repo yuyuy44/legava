@@ -43,11 +43,8 @@ class _GroupSelectDialogState extends ConsumerState<GroupSelectDialog> {
             : ReorderableListView.builder(
                 shrinkWrap: true,
                 itemCount: _groups.length,
-                onReorder: (oldIndex, newIndex) {
+                onReorderItem: (oldIndex, newIndex) {
                   setState(() {
-                    if (newIndex > oldIndex) {
-                      newIndex -= 1;
-                    }
                     final item = _groups.removeAt(oldIndex);
                     _groups.insert(newIndex, item);
                   });

@@ -101,7 +101,6 @@ class RemoteBookWebDav implements RemoteBookManager {
 
       return remoteBooks;
     } catch (e) {
-      print('获取远程书籍列表失败: $e');
       rethrow;
     }
   }
@@ -164,7 +163,6 @@ class RemoteBookWebDav implements RemoteBookManager {
 
       return remoteBook;
     } catch (e) {
-      print('获取远程书籍信息失败: $e');
       return null;
     }
   }
@@ -189,20 +187,13 @@ class RemoteBookWebDav implements RemoteBookManager {
       final saveDir = await _getSaveDir();
       final saveFilePath = path.join(saveDir, remoteBook.filename);
 
-      // 使用 readFile 方法下载到指定路径
       await _client.readFile(
         remoteBook.path,
         saveFilePath,
-        onProgress: (count, total) {
-          if (total > 0) {
-            print('下载进度: ${(count / total * 100).toStringAsFixed(2)}%');
-          }
-        },
       );
 
       return saveFilePath;
     } catch (e) {
-      print('下载远程书籍失败: $e');
       rethrow;
     }
   }
@@ -253,10 +244,7 @@ class RemoteBookWebDav implements RemoteBookManager {
 
       // 更新数据库
       await appDb.bookDao.updateBook(book: book);
-
-      print('书籍上传成功: ${book.name}');
     } catch (e) {
-      print('上传书籍失败: $e');
       rethrow;
     }
   }
@@ -275,9 +263,7 @@ class RemoteBookWebDav implements RemoteBookManager {
           ? remoteBookUrl
           : '$remoteBookUrl/';
       await _client.remove(deleteUrl);
-      print('远程书籍删除成功: $remoteBookUrl');
     } catch (e) {
-      print('删除远程书籍失败: $e');
       rethrow;
     }
   }

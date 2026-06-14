@@ -7,6 +7,7 @@ library;
 
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/cookie.dart' as cookie_entity;
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/utils/network_utils.dart';
 
 /// Cookie存储器（单例）
@@ -35,7 +36,7 @@ class CookieStore {
         _lastUpdateMap[cookie.url] = 0;
       }
     } catch (e) {
-      print('CookieStore.initFromDb - 加载Cookie失败: $e');
+      // 初始化加载Cookie失败（原项目无日志）
     }
   }
 
@@ -61,7 +62,8 @@ class CookieStore {
         cookie: cookie_entity.Cookie(url: domain, cookie: cookie),
       );
     } catch (e) {
-      print('CookieStore._persistCookie - 保存Cookie到数据库失败: $e');
+      // 对应原项目 AppLog.put("保存Cookie失败\n$e", e)
+      AppLog().put('保存Cookie失败\n$e', error: e);
     }
   }
 
@@ -145,7 +147,7 @@ class CookieStore {
     try {
       await appDb.cookieDao.deleteByUrl(domain);
     } catch (e) {
-      print('CookieStore._deleteCookieFromDb - 删除Cookie失败: $e');
+      // 删除Cookie失败（原项目无日志）
     }
   }
 
@@ -165,7 +167,7 @@ class CookieStore {
     try {
       await appDb.cookieDao.deleteOkHttp();
     } catch (e) {
-      print('CookieStore._clearDb - 清空数据库Cookie失败: $e');
+      // 清空数据库Cookie失败（原项目无日志）
     }
   }
 

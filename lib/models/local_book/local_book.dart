@@ -43,7 +43,6 @@ class LocalBookUtils {
       }
       return null;
     } catch (e) {
-      print('获取文件修改时间失败: $e');
       return null;
     }
   }
@@ -56,7 +55,6 @@ class LocalBookUtils {
     try {
       return await appDb.bookDao.hasFile(fileName);
     } catch (e) {
-      print('检查书籍是否在书架上失败: $e');
       return false;
     }
   }
@@ -156,7 +154,6 @@ class LocalBookUtils {
 
       return chapters;
     } catch (e) {
-      print('LocalBookUtils.getChapterList - 获取章节列表失败: $e');
       rethrow;
     }
   }
@@ -199,7 +196,7 @@ class LocalBookUtils {
 
       return content;
     } catch (e) {
-      print('LocalBookUtils.getContent - 获取章节内容失败: $e');
+      AppLog().put('获取本地书籍内容失败', error: e);
       return null;
     }
   }
@@ -248,10 +245,8 @@ class LocalBookUtils {
       await sink.addStream(fileStream);
       await sink.close();
 
-      print('书籍文件已保存: $finalFilePath');
       return finalFilePath;
     } catch (e) {
-      print('LocalBookUtils.saveBookFile - 保存文件失败: $e');
       rethrow;
     }
   }
@@ -327,7 +322,7 @@ class LocalBookUtils {
 
       return book;
     } catch (e) {
-      print('LocalBookUtils.importFile - 导入文件失败: $e');
+      AppLog().put('ImportFile Error', error: e);
       rethrow;
     }
   }
@@ -375,7 +370,7 @@ class LocalBookUtils {
         // 释放 JS 引擎
         await manager.dispose();
       } catch (e) {
-        print('执行导入文件名规则出错: $e');
+        AppLog().put('执行导入文件名规则出错', error: e);
         // 脚本执行失败，继续尝试正则匹配
         name = '';
         author = '';
@@ -473,7 +468,7 @@ class LocalBookUtils {
           break;
       }
     } catch (e) {
-      print('LocalBookUtils._upBookInfo - 更新书籍信息失败: $e');
+      // 更新书籍信息失败
     }
   }
 
@@ -489,7 +484,7 @@ class LocalBookUtils {
     try {
       await BookHelp.clearCacheByBook(book);
     } catch (e) {
-      print('LocalBookUtils._deleteBook - 清除缓存失败: $e');
+      // 清除缓存失败
     }
 
     // 4. 删除文件（如果指定）（对应原项目 Line 217）
@@ -500,7 +495,7 @@ class LocalBookUtils {
           await file.delete();
         }
       } catch (e) {
-        print('LocalBookUtils._deleteBook - 删除文件失败: $e');
+        // 删除文件失败
       }
     }
   }
@@ -840,15 +835,12 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
       state = state.copyWith(importingFiles: [fileName], error: null);
 
       // 解压文件
-      print('开始解压: $archivePath');
       final extractedFiles = await _extractArchive(archiveFile, tempDir.path);
 
       if (extractedFiles.isEmpty) {
         state = state.copyWith(importingFiles: [], error: '压缩包中没有找到电子书文件');
         return [];
       }
-
-      print('解压完成，找到 ${extractedFiles.length} 个电子书文件');
 
       // 导入所有电子书文件
       final books = <Book>[];
@@ -859,7 +851,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
             books.add(book);
           }
         } catch (e) {
-          print('导入文件失败: $filePath, 错误: $e');
+          // 导入单个文件失败，继续处理其他文件
         }
       }
 
@@ -870,11 +862,9 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
         error: null,
       );
 
-      print('成功导入 ${books.length} 本书籍');
       return books;
     } catch (e) {
       state = state.copyWith(importingFiles: [], error: '从压缩包导入失败: $e');
-      print('从压缩包导入失败: $e');
       return [];
     }
   }
@@ -938,13 +928,10 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
         archive = TarDecoder().decodeBytes(bytes);
       } else {
         // ❌ RAR/7Z等格式暂不支持（pub.dev上没有成熟的解码库）
-        print('暂不支持该压缩格式: $fileName');
-        print('提示：请转换为ZIP或TAR.GZ格式');
         return [];
       }
 
       if (archive.isEmpty) {
-        print('压缩包为空或格式错误');
         return [];
       }
 
@@ -972,7 +959,6 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
 
       return extractedFiles;
     } catch (e) {
-      print('解压失败: $e');
       rethrow;
     }
   }
@@ -1005,14 +991,10 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
       }).cast<Directory>();
 
       if (legadoDirs.isEmpty) {
-        print('没有需要清理的临时目录');
         return;
       }
 
-      print('找到 ${legadoDirs.length} 个临时目录，开始清理...');
-
       final now = DateTime.now();
-      int cleanedCount = 0;
 
       for (final dir in legadoDirs) {
         try {
@@ -1029,19 +1011,13 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
 
           if (isOld || isEmpty) {
             await dir.delete(recursive: true);
-            cleanedCount++;
-            print(
-              '已清理: ${path.basename(dir.path)} (年龄: ${age.inHours}小时, 空: $isEmpty)',
-            );
           }
         } catch (e) {
-          print('清理目录失败: ${path.basename(dir.path)}, 错误: $e');
+          // 清理单个目录失败，继续处理其他目录
         }
       }
-
-      print('清理完成，共清理 $cleanedCount 个目录');
     } catch (e) {
-      print('清理临时目录失败: $e');
+      // 清理临时目录失败
     }
   }
 
@@ -1071,25 +1047,18 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
       }).cast<Directory>();
 
       if (legadoDirs.isEmpty) {
-        print('没有需要清理的临时目录');
         return;
       }
 
-      print('警告：即将清理所有 ${legadoDirs.length} 个临时目录');
-
-      int cleanedCount = 0;
       for (final dir in legadoDirs) {
         try {
           await dir.delete(recursive: true);
-          cleanedCount++;
         } catch (e) {
-          print('清理目录失败: ${path.basename(dir.path)}, 错误: $e');
+          // 清理单个目录失败
         }
       }
-
-      print('清理完成，共清理 $cleanedCount 个目录');
     } catch (e) {
-      print('清理所有临时目录失败: $e');
+      // 清理所有临时目录失败
     }
   }
 
@@ -1143,7 +1112,6 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
         'totalSizeMB': (totalSize / (1024 * 1024)).toStringAsFixed(2),
       };
     } catch (e) {
-      print('获取统计信息失败: $e');
       return {
         'totalCount': 0,
         'emptyCount': 0,

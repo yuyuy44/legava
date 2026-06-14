@@ -22,8 +22,6 @@ class WindowsUpdateHelper {
       final filePath = await _downloadInstaller(url, fileName);
 
       // 步骤 2: 提示用户手动安装
-      print('安装包已下载: $filePath');
-      print('请双击文件进行安装');
 
       // 可选：自动打开文件所在目录
       await _openFolder(filePath);
@@ -51,13 +49,12 @@ class WindowsUpdateHelper {
         filePath,
         onReceiveProgress: (received, total) {
           if (total != -1) {
-            final progress = (received / total * 100).toStringAsFixed(0);
-            print('下载进度: $progress%');
+            // 下载进度: ${(received / total * 100).toStringAsFixed(0)}%
           }
         },
       );
 
-      print('安装包下载完成: $filePath');
+      // 安装包下载完成
       return filePath;
     } catch (e) {
       throw Exception('安装包下载失败: $e');
@@ -71,7 +68,7 @@ class WindowsUpdateHelper {
       final folderPath = filePath.substring(0, filePath.lastIndexOf('\\'));
       await Process.run('explorer', [folderPath]);
     } catch (e) {
-      print('无法打开文件夹: $e');
+      // 无法打开文件夹
     }
   }
 }

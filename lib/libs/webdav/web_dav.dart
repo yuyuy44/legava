@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:webdav_client_plus/webdav_client_plus.dart';
 
+import 'package:legado_flutter/constants/app_log.dart';
 import '../../models/analyze_rule/analyze_url.dart';
 import 'authorization.dart';
 import 'web_dav_exception.dart';
@@ -181,7 +182,7 @@ class WebDav {
       return true;
     } catch (e) {
       // 创建失败
-      print('WebDav.makeAsDir - 创建目录失败: $e');
+      AppLog().put('创建目录失败', error: e);
       return false;
     }
   }
@@ -320,7 +321,7 @@ class WebDav {
       return true;
     } catch (e) {
       // 删除失败
-      print('WebDav.delete - 删除失败: $e');
+      AppLog().put('删除失败', error: e);
       return false;
     }
   }
@@ -380,7 +381,7 @@ class WebDav {
         lastModify: lastModify,
       );
     } catch (e) {
-      print('WebDav._convertToWebDavFile - 转换失败: $e');
+      // 转换失败
       return null;
     }
   }

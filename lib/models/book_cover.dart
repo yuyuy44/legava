@@ -153,7 +153,7 @@ class BookCover {
           if (_defaultCoverPath!.isEmpty) _defaultCoverPath = null;
         }
       } catch (e) {
-        print('❌ 加载封面配置失败: $e');
+        // 原项目无 AppLog 调用
       }
     }
   }
@@ -184,7 +184,6 @@ class BookCover {
     try {
       final config = JsonExtensions.parseJson(json);
       if (config == null) {
-        print('BookCover.saveCoverRule - 解析配置失败');
         return;
       }
 
@@ -207,10 +206,8 @@ class BookCover {
 
       // 保存到缓存
       await saveConfig();
-
-      print('BookCover.saveCoverRule - 封面规则已保存');
     } catch (e) {
-      print('BookCover.saveCoverRule - 保存封面规则出错: $e');
+      // 原项目无 AppLog 调用
     }
   }
 
@@ -299,9 +296,8 @@ class BookCover {
     try {
       // 清除 cached_network_image 的磁盘缓存
       await DefaultCacheManager().emptyCache();
-      print('BookCover.clearCache - 图片缓存已清除');
     } catch (e) {
-      print('BookCover.clearCache - 清除缓存失败: $e');
+      // 原项目无 AppLog 调用
     }
   }
 
@@ -320,15 +316,13 @@ class BookCover {
         if (context != null) {
           // 使用 precacheImage 预加载到内存缓存
           await precacheImage(imageProvider, context);
-          print('BookCover.preloadCover - 封面已预加载: $path');
         } else {
           // 没有 context 时，直接访问以触发缓存
           await imageProvider.evict();
-          print('BookCover.preloadCover - 封面缓存已触发: $path');
         }
       }
     } catch (e) {
-      print('BookCover.preloadCover - 预加载失败: $e');
+      // 原项目无 AppLog 调用
     }
   }
 
@@ -345,7 +339,6 @@ class BookCover {
       if (!config.enable ||
           config.searchUrl.isEmpty ||
           config.coverRule.isEmpty) {
-        print('BookCover.searchCover - 封面规则未启用或配置不完整');
         return null;
       }
 
@@ -366,14 +359,12 @@ class BookCover {
       final coverUrl = analyzeRule.getString(config.coverRule, isUrl: true);
 
       if (coverUrl.isNotEmpty) {
-        print('BookCover.searchCover - 找到封面: $coverUrl');
         return coverUrl;
       }
 
-      print('BookCover.searchCover - 未找到封面');
       return null;
     } catch (e) {
-      print('BookCover.searchCover - 搜索封面失败: $e');
+      // 原项目无 AppLog 调用
       return null;
     }
   }
@@ -408,7 +399,7 @@ class BookCover {
       final jsonMap = jsonDecode(jsonStr) as Map<String, dynamic>;
       return CoverRule.fromJson(jsonMap);
     } catch (e) {
-      print('BookCover.getCoverRuleConfig - 获取配置失败: $e');
+      // 原项目无 AppLog 调用
       return null;
     }
   }
@@ -426,6 +417,5 @@ class BookCover {
   static Future<void> delCoverRule() async {
     // 从 CacheManager 删除（对应原项目 CacheManager.delete(coverRuleConfigKey)）
     await cacheDelete(coverRuleConfigKey);
-    print('BookCover.delCoverRule - 封面规则已删除');
   }
 }

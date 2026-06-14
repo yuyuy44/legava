@@ -84,7 +84,7 @@ class ACache {
         await file.writeAsString(dataWithTime);
       }
     } catch (e) {
-      print('ACache.put 失败: $e');
+      // 原项目无 AppLog 调用
     }
   }
 
@@ -106,7 +106,7 @@ class ACache {
         await file.writeAsBytes(allBytes);
       }
     } catch (e) {
-      print('ACache.putBytes 失败: $e');
+      // 原项目无 AppLog 调用
     }
   }
 
@@ -133,7 +133,7 @@ class ACache {
       // 清除时间信息
       return _clearDateInfo(content);
     } catch (e) {
-      print('ACache.getAsString 失败: $e');
+      // 原项目无 AppLog 调用
       return null;
     }
   }
@@ -160,7 +160,7 @@ class ACache {
       // 清除时间信息
       return _clearDateInfoBytes(bytes);
     } catch (e) {
-      print('ACache.getAsBytes 失败: $e');
+      // 原项目无 AppLog 调用
       return null;
     }
   }
@@ -178,7 +178,7 @@ class ACache {
       }
       return false;
     } catch (e) {
-      print('ACache.remove 失败: $e');
+      // 原项目无 AppLog 调用
       return false;
     }
   }
@@ -191,7 +191,7 @@ class ACache {
         await _cacheDir.create(recursive: true);
       }
     } catch (e) {
-      print('ACache.clear 失败: $e');
+      // 原项目无 AppLog 调用
     }
   }
 
@@ -207,7 +207,7 @@ class ACache {
       }
       return null;
     } catch (e) {
-      print('ACache.getFile 失败: $e');
+      // 原项目无 AppLog 调用
       return null;
     }
   }

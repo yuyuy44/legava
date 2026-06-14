@@ -240,7 +240,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
     }
   }
 
-  /// 显示日志（对应原项目 R.id.menu_log -> showDialogFragment<AppLogDialog>()）
+  /// 显示日志（对应原项目 R.id.menu_log -> `showDialogFragment<AppLogDialog>()`）
   void _showLog() {
     showDialog(
       context: context,

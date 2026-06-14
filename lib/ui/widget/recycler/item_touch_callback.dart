@@ -77,11 +77,8 @@ class _DraggableSwipeableListState extends State<DraggableSwipeableList> {
         children: _children.asMap().entries.map((entry) {
           return ListTile(key: ValueKey(entry.key), title: entry.value);
         }).toList(),
-        onReorder: (oldIndex, newIndex) {
+        onReorderItem: (oldIndex, newIndex) {
           setState(() {
-            if (oldIndex < newIndex) {
-              newIndex -= 1;
-            }
             final item = _children.removeAt(oldIndex);
             _children.insert(newIndex, item);
 

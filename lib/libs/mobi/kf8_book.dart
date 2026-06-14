@@ -109,7 +109,6 @@ class KF8Book extends MobiBook {
       }
     } catch (e) {
       // 忽略FDST解析错误
-      print('KF8Book - FDST解析失败: $e');
     }
   }
 

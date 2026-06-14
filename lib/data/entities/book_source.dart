@@ -467,7 +467,6 @@ class BookSource with JsExtensions, BaseSource {
         return kinds;
       }
     } catch (e) {
-      print('BookSource.getExploreKinds - 解析失败: $e');
       // 返回错误分类
       return [ExploreKind(title: 'ERROR:$e', url: e.toString())];
     }

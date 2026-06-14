@@ -39,7 +39,6 @@ class FontLoaderService {
       // 检查文件是否存在
       final file = File(fontPath);
       if (!await file.exists()) {
-        print('[FontLoader] 字体文件不存在: $fontPath');
         return null;
       }
 
@@ -60,10 +59,8 @@ class FontLoaderService {
       // 缓存字体家族名称
       _fontCache[fontPath] = fontFamily;
 
-      print('[FontLoader] 成功加载字体: $fontPath -> $fontFamily');
       return fontFamily;
     } catch (e) {
-      print('[FontLoader] 加载字体失败: $fontPath, 错误: $e');
       return null;
     }
   }
@@ -80,7 +77,6 @@ class FontLoaderService {
   /// 清除字体缓存
   void clearCache() {
     _fontCache.clear();
-    print('[FontLoader] 字体缓存已清除');
   }
 
   /// 获取缓存的字体数量

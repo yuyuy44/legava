@@ -40,7 +40,7 @@ void main() {
 
       // @css: 前缀会被移除
       expect(rule.rule, equals('.title'));
-      expect(rule.mode, equals(AnalyzeMode.Default));
+      expect(rule.mode, equals(AnalyzeMode.defaultMode));
       expect(rule.replaceRegex, isEmpty);
       expect(rule.replacement, isEmpty);
       expect(rule.replaceFirst, isFalse);
@@ -50,7 +50,7 @@ void main() {
       final mockAnalyzer = MockAnalyzeRule();
       final rule = SourceRule(mockAnalyzer as dynamic, '@js:result.name');
 
-      expect(rule.mode, equals(AnalyzeMode.Js));
+      expect(rule.mode, equals(AnalyzeMode.js));
       expect(rule.rule, equals('result.name'));
     });
 
@@ -58,7 +58,7 @@ void main() {
       final mockAnalyzer = MockAnalyzeRule();
       final rule = SourceRule(mockAnalyzer as dynamic, r'@json:$.title');
 
-      expect(rule.mode, equals(AnalyzeMode.Json));
+      expect(rule.mode, equals(AnalyzeMode.json));
       expect(rule.rule, equals(r'$.title'));
     });
 
@@ -66,7 +66,7 @@ void main() {
       final mockAnalyzer = MockAnalyzeRule();
       final rule = SourceRule(mockAnalyzer as dynamic, '@xpath://div/title');
 
-      expect(rule.mode, equals(AnalyzeMode.XPath));
+      expect(rule.mode, equals(AnalyzeMode.xpath));
       expect(rule.rule, equals('//div/title'));
     });
 
@@ -137,7 +137,6 @@ void main() {
 
   group('AnalyzeRule Tests', () {
     test('splitSourceRule splits by @js: prefix', () {
-      final mockAnalyzer = MockAnalyzeRule();
       final analyzer = AnalyzeRule(ruleData: null);
 
       // splitSourceRule 按 JS 嵌入模式分割，不是按 &&/||/%% 分割
@@ -145,12 +144,11 @@ void main() {
       final rules = analyzer.splitSourceRule('@css:.title@js:result.toUpperCase()');
 
       expect(rules.length, equals(2));
-      expect(rules[0].mode, equals(AnalyzeMode.Default));
-      expect(rules[1].mode, equals(AnalyzeMode.Js));
+      expect(rules[0].mode, equals(AnalyzeMode.defaultMode));
+      expect(rules[1].mode, equals(AnalyzeMode.js));
     });
 
     test('splitSourceRule handles && as part of single rule', () {
-      final mockAnalyzer = MockAnalyzeRule();
       final analyzer = AnalyzeRule(ruleData: null);
 
       // &&/||/%% 不是 splitSourceRule 的分割符，它们由 RuleAnalyzer.splitRule 处理
@@ -161,7 +159,6 @@ void main() {
     });
 
     test('splitSourceRule handles %% as part of single rule', () {
-      final mockAnalyzer = MockAnalyzeRule();
       final analyzer = AnalyzeRule(ruleData: null);
 
       final rules = analyzer.splitSourceRule('@css:.title%%@css:.content');
@@ -170,7 +167,6 @@ void main() {
     });
 
     test('splitSourceRule caches results', () {
-      final mockAnalyzer = MockAnalyzeRule();
       final analyzer = AnalyzeRule(ruleData: null);
 
       final rules1 = analyzer.splitSourceRule('@css:.title');
@@ -181,7 +177,6 @@ void main() {
     });
 
     test('splitSourceRule handles null input', () {
-      final mockAnalyzer = MockAnalyzeRule();
       final analyzer = AnalyzeRule(ruleData: null);
 
       final rules = analyzer.splitSourceRule(null);
@@ -190,7 +185,6 @@ void main() {
     });
 
     test('splitSourceRule handles empty input', () {
-      final mockAnalyzer = MockAnalyzeRule();
       final analyzer = AnalyzeRule(ruleData: null);
 
       final rules = analyzer.splitSourceRule('');
@@ -199,7 +193,6 @@ void main() {
     });
 
     test('clearCache removes all cached rules', () {
-      final mockAnalyzer = MockAnalyzeRule();
       final analyzer = AnalyzeRule(ruleData: null);
 
       analyzer.splitSourceRule('@css:.title');

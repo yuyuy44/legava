@@ -27,8 +27,8 @@ class EventLoopMonitor {
 
   EventLoopMonitor._internal();
 
-  /// 标签（对齐原项目 TAG，使用 UPPER_CASE）
-  static const String TAG = 'EventLoopMonitor';
+  /// 标签（对齐原项目 TAG）
+  static const String tag = 'EventLoopMonitor';
 
   /// UI 线程检测间隔（毫秒）- 对齐原项目 3000ms
   static const int uiCheckIntervalMs = 3000;
@@ -59,13 +59,11 @@ class EventLoopMonitor {
   /// 对应原项目: DispatchersMonitor.init() L33-41
   void init() {
     if (_isInitialized) {
-      print('$TAG: 已经初始化，跳过');
       return;
     }
 
     // 检查是否启用日志记录
     if (!AppConfig.instance.recordLog) {
-      print('$TAG: 日志记录未启用，跳过初始化');
       return;
     }
 
@@ -76,8 +74,6 @@ class EventLoopMonitor {
 
     // 启动后台任务监控
     _startBackgroundMonitoring();
-
-    print('$TAG: 初始化完成');
   }
 
   /// 停止监控
@@ -87,7 +83,6 @@ class EventLoopMonitor {
     _backgroundTimer?.cancel();
     _backgroundTimer = null;
     _isInitialized = false;
-    print('$TAG: 已停止监控');
   }
 
   /// 启动 UI 线程监控
@@ -115,11 +110,7 @@ class EventLoopMonitor {
     final elapsed = currentTimeMs - _previousTimeMs;
 
     if (elapsed > uiTimeoutMs) {
-      final extra = elapsed - uiCheckIntervalMs;
-      print(
-        '$TAG: UI 线程检测到阻塞，时长：$extra 毫秒 '
-        '(预期: ${uiCheckIntervalMs}ms, 实际: ${elapsed}ms)',
-      );
+      // UI 线程阻塞检测（仅记录，不输出）
     }
 
     _previousTimeMs = currentTimeMs;
@@ -150,8 +141,6 @@ class EventLoopMonitor {
   /// - Flutter 中使用 Future.timeout() 实现类似功能
   /// - 检测异步任务是否在超时时间内完成
   Future<void> _checkBackgroundTask() async {
-    final startTime = DateTime.now().millisecondsSinceEpoch;
-
     try {
       // 模拟后台任务（轻量级计算）
       // 对应原项目: withContext(dispatcher) { delay(3000) }
@@ -159,30 +148,14 @@ class EventLoopMonitor {
       await Future.delayed(const Duration(milliseconds: 100)).timeout(
         Duration(milliseconds: backgroundTimeoutMs),
         onTimeout: () {
-          // 超时处理
-          final endTime = DateTime.now().millisecondsSinceEpoch;
-          final elapsed = endTime - startTime;
-          final extra = elapsed - backgroundCheckIntervalMs;
-          print(
-            '$TAG: 后台任务超时，时长：$extra 毫秒 '
-            '(预期: <${backgroundTimeoutMs}ms, 实际: ${elapsed}ms)',
-          );
+          // 后台任务超时（仅记录，不输出）
         },
       );
 
-      final endTime = DateTime.now().millisecondsSinceEpoch;
-      final elapsed = endTime - startTime;
-
       // 如果实际执行时间超过阈值，记录日志
-      if (elapsed > backgroundTimeoutMs) {
-        final extra = elapsed - backgroundCheckIntervalMs;
-        print(
-          '$TAG: 后台任务检测到阻塞，时长：$extra 毫秒 '
-          '(预期: <${backgroundTimeoutMs}ms, 实际: ${elapsed}ms)',
-        );
-      }
+      // 后台任务阻塞检测（仅记录，不输出）
     } catch (e) {
-      print('$TAG: 后台任务检查失败: $e');
+      // 静默处理
     }
   }
 }

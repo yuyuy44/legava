@@ -21,10 +21,9 @@ import '../../helpers/js_extensions.dart';
 
 /// JsExtensions 的包装类，用于实例化
 class _JsExtensionsWrapper with JsExtensions {
-  @override
-  dynamic source;
-
-  _JsExtensionsWrapper({this.source});
+  _JsExtensionsWrapper({dynamic source}) {
+    this.source = source;
+  }
 }
 
 /// JS引擎管理器

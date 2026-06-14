@@ -11,6 +11,7 @@ import 'package:path/path.dart' as path;
 import 'package:pdfrx/pdfrx.dart'; // PDF渲染库（基于PDFium，跨平台）
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
+import '../../constants/app_log.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../local_book/base_local_book_parse.dart';
@@ -43,7 +44,8 @@ class PdfFile implements BaseLocalBookParse {
         book.name = path.basenameWithoutExtension(book.bookUrl);
       }
     } catch (e) {
-      print('更新PDF书籍信息失败: $e');
+      // 对应原项目 AppLog.put("加载书籍封面失败\n${e.localizedMessage}", e)
+      AppLog().put('更新PDF书籍信息失败', error: e);
       book.intro = '书籍导入异常'; // 与原项目一致
     }
   }
@@ -75,10 +77,9 @@ class PdfFile implements BaseLocalBookParse {
       // 关闭文档
       pdfDoc.dispose();
 
-      print('PDF章节列表解析成功: 共${chapters.length}章 ($pageCount页)');
       return chapters;
     } catch (e) {
-      print('解析PDF章节列表失败: $e');
+      AppLog().put('解析PDF章节列表失败', error: e);
       return [];
     }
   }
@@ -111,7 +112,7 @@ class PdfFile implements BaseLocalBookParse {
 
       return buffer.toString();
     } catch (e) {
-      print('获取PDF章节内容失败: $e');
+      AppLog().put('获取PDF章节内容失败', error: e);
       return null;
     }
   }
@@ -160,7 +161,7 @@ class PdfFile implements BaseLocalBookParse {
 
       return jpegBytes;
     } catch (e) {
-      print('获取PDF图片失败: $e');
+      AppLog().put('获取PDF图片失败', error: e);
       return null;
     }
   }
@@ -204,15 +205,14 @@ class PdfFile implements BaseLocalBookParse {
           await coverFile.writeAsBytes(
             Uint8List.fromList(img.encodeJpg(image, quality: 90)),
           );
-
-          print('PDF封面保存成功: ${_book.coverUrl}');
         }
       }
 
       // 关闭文档
       pdfDoc.dispose();
     } catch (e) {
-      print('更新PDF封面失败: $e');
+      // 对应原项目 AppLog.put("加载书籍封面失败\n${e.localizedMessage}", e)
+      AppLog().put('更新PDF封面失败', error: e);
     }
   }
 

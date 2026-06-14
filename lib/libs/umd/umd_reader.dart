@@ -2,13 +2,14 @@
 library;
 
 import 'dart:io';
-import 'stream_reader.dart';
+
 import 'domain/umd_book.dart';
-import 'domain/umd_header.dart';
 import 'domain/umd_cover.dart';
+import 'domain/umd_header.dart';
+import 'stream_reader.dart';
 import 'utils/umd_utils.dart';
 
-// short 类型已在 stream_reader.dart 中定义
+// ShortType 类型已在 stream_reader.dart 中定义
 
 /// UMD 格式解析器 - 对应原项目 me.ag2s.umdlib.umd.UmdReader
 ///
@@ -21,7 +22,6 @@ class UmdReader {
     try {
       final file = File(filePath);
       if (!file.existsSync()) {
-        print('UMD 文件不存在: $filePath');
         return null;
       }
 
@@ -41,7 +41,7 @@ class UmdReader {
       final umdHeader = UmdHeader();
       book.header = umdHeader;
 
-      short segType = -1;
+      ShortType segType = -1;
       int byteValue = reader.readByte();
 
       // 主循环：读取所有段（Line 41-63）
@@ -50,8 +50,6 @@ class UmdReader {
         segType = reader.readShortLe();
         final segFlag = reader.readByte();
         final len = reader.readUint8() - 5; // 段长度减去头部5字节
-
-        print('块标识: $segType');
 
         // 读取段数据
         _readSection(segType, segFlag, len, reader, umdHeader, book);
@@ -65,7 +63,6 @@ class UmdReader {
         byteValue = reader.readByte();
         while (byteValue == 36) {
           // '$' 字符表示附加段
-          print(byteValue);
           final additionalCheckNumber = reader.readIntLe();
           final length2 = reader.readIntLe() - 9;
           _readAdditionalSegment(
@@ -79,18 +76,16 @@ class UmdReader {
         }
       }
 
-      print(book.header.toString());
       inputStream.closeSync();
       return book;
     } catch (e) {
-      print('读取 UMD 文件失败: $e');
       return null;
     }
   }
 
   /// 读取段数据（对应原项目 UmdReader.readSection Line 121-213）
   static void _readSection(
-    short segType,
+    ShortType segType,
     int segFlag,
     int length,
     StreamReader reader,
@@ -101,68 +96,57 @@ class UmdReader {
       case 1: // UMD文件头 DCTS_CMD_ID_VERSION
         header.umdType = reader.readByte();
         reader.readBytes(2); // Random 2
-        print('UMD文件类型: ${header.umdType}');
         break;
 
       case 2: // 文件标题 DCTS_CMD_ID_TITLE
         header.title = UmdUtils.unicodeBytesToString(reader.readBytes(length));
-        print('文件标题: ${header.title}');
         break;
 
       case 3: // 作者
         header.author = UmdUtils.unicodeBytesToString(reader.readBytes(length));
-        print('作者: ${header.author}');
         break;
 
       case 4: // 年
         header.year = UmdUtils.unicodeBytesToString(reader.readBytes(length));
-        print('年: ${header.year}');
         break;
 
       case 5: // 月
         header.month = UmdUtils.unicodeBytesToString(reader.readBytes(length));
-        print('月: ${header.month}');
         break;
 
       case 6: // 日
         header.day = UmdUtils.unicodeBytesToString(reader.readBytes(length));
-        print('日: ${header.day}');
         break;
 
       case 7: // 小说类型
         header.bookType = UmdUtils.unicodeBytesToString(
           reader.readBytes(length),
         );
-        print('小说类型: ${header.bookType}');
         break;
 
       case 8: // 出版商
         header.bookMan = UmdUtils.unicodeBytesToString(
           reader.readBytes(length),
         );
-        print('出版商: ${header.bookMan}');
         break;
 
       case 9: // 零售商
         header.shopKeeper = UmdUtils.unicodeBytesToString(
           reader.readBytes(length),
         );
-        print('零售商: ${header.shopKeeper}');
         break;
 
       case 10: // CONTENT ID
-        print('CONTENT ID: ${UmdUtils.toHex(reader.readBytes(length))}');
+        reader.readBytes(length);
         break;
 
       case 11: // 内容长度 DCTS_CMD_ID_FILE_LENGTH
         final totalContentLen = reader.readIntLe();
         book.chapters.totalContentLen = totalContentLen;
-        print('内容长度: $totalContentLen');
         break;
 
       case 12: // UMD文件结束
-        final num2 = reader.readIntLe();
-        print('整个文件长度: $num2');
+        reader.readIntLe();
         break;
 
       case 13:
@@ -179,12 +163,10 @@ class UmdReader {
       case 129: // 正文
       case 131: // 章节偏移
         book.additionalCheckNumber = reader.readIntLe();
-        print('章节偏移: ${book.additionalCheckNumber}');
         break;
 
       case 132: // 章节标题，正文
         book.additionalCheckNumber = reader.readIntLe();
-        print('章节标题，正文: ${book.additionalCheckNumber}');
         break;
 
       case 130: // 封面（jpg）
@@ -202,7 +184,7 @@ class UmdReader {
         break;
 
       case 241: // 许可证(LICENCE KEY)
-        print('许可证(LICENCE KEY): ${UmdUtils.toHex(reader.readBytes(16))}');
+        reader.readBytes(16);
         break;
 
       default:
@@ -215,7 +197,7 @@ class UmdReader {
 
   /// 读取附加段数据（对应原项目 UmdReader.readAdditionalSection Line 69-119）
   static void _readAdditionalSegment(
-    short segType,
+    ShortType segType,
     int additionalCheckNumber,
     int length,
     StreamReader reader,
@@ -242,7 +224,6 @@ class UmdReader {
         break;
 
       case 131: // 章节内容长度数组
-        print(length ~/ 4);
         book.num = length ~/ 4;
         for (int i = 0; i < length ~/ 4; i++) {
           book.chapters.addContentLength(reader.readIntLe());
@@ -250,12 +231,8 @@ class UmdReader {
         break;
 
       case 132: // 章节标题和正文内容
-        print(book.additionalCheckNumber);
-        print(additionalCheckNumber);
-
         if (book.additionalCheckNumber != additionalCheckNumber) {
           // 解压并写入正文内容
-          print(length);
           final compressedData = reader.readBytes(length);
           if (compressedData != null) {
             final decompressedData = UmdUtils.decompress(compressedData);

@@ -45,10 +45,6 @@ class UmdChapters {
         ? contentLengths[index + 1]
         : totalContentLen;
 
-    print('总长度: ${contents.length}');
-    print('起始值: $st');
-    print('结束值: $end');
-
     final bAr = Uint8List(end - st);
     for (int i = 0; i < bAr.length; i++) {
       bAr[i] = contents[st + i];

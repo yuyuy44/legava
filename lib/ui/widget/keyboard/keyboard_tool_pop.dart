@@ -12,9 +12,9 @@ library;
 import 'dart:async'; // StreamSubscription
 
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/keyboard_assist.dart'; // KeyboardAssist
-// AppLog
 
 import 'keyboard_assists_config.dart';
 
@@ -109,7 +109,7 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
             },
             onError: (e) {
               // 对齐原项目 Line 109: AppLog.put("键盘帮助浮窗获取数据失败\n${it.localizedMessage}", it)
-              print('键盘帮助浮窗获取数据失败\n$e');
+              AppLog().put('键盘帮助浮窗获取数据失败\n$e', error: e);
 
               if (!mounted) return;
 
@@ -120,7 +120,7 @@ class _KeyboardToolPopState extends State<KeyboardToolPop> {
           );
     } catch (e) {
       // 对齐原项目 Line 109: AppLog.put("键盘帮助浮窗获取数据失败\n${it.localizedMessage}", it)
-      print('键盘帮助浮窗获取数据失败\n$e');
+      AppLog().put('键盘帮助浮窗获取数据失败\n$e', error: e);
 
       if (!mounted) return;
 

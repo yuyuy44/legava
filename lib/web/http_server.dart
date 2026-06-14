@@ -44,8 +44,6 @@ class HttpServer {
     );
 
     _isRunning = true;
-
-    print('HTTP 服务器启动: port=$port');
   }
 
   /// 停止 HTTP 服务器
@@ -56,8 +54,6 @@ class HttpServer {
     await _server?.close(force: true);
     _server = null;
     _isRunning = false;
-
-    print('HTTP 服务器已停止');
   }
 
   /// 是否正在运行
@@ -67,9 +63,6 @@ class HttpServer {
   Future<shelf.Response> _handleRequest(shelf.Request request) async {
     final uri = request.url.path;
     final method = request.method;
-
-    final startAt = DateTime.now().millisecondsSinceEpoch;
-    print('$method - $uri - ${request.url.query} - Start($startAt)');
 
     try {
       shelf.Response response;
@@ -94,10 +87,8 @@ class HttpServer {
         response = shelf.Response.notFound('Method not allowed');
       }
 
-      print('$method - $uri - ${request.url.query} - End($startAt)');
       return response;
     } catch (e) {
-      print('$method - $uri - ${request.url.query} - Error End($startAt)\n$e');
       return shelf.Response.internalServerError(body: e.toString());
     }
   }

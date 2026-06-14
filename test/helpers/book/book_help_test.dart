@@ -108,14 +108,6 @@ void main() {
       // 更新缓存文件夹
       await BookHelp.updateCacheFolder(oldBook, newBook);
 
-      // 验证新书籍可以访问缓存
-      final newChapter = BookChapter(
-        bookUrl: newBook.bookUrl,
-        url: 'https://example.com/chapter1',
-        title: '第一章',
-        index: 0,
-      );
-
       // 注意：由于bookUrl不同，hasContent会返回false
       // 这里主要测试文件夹重命名功能不抛出异常
       expect(true, isTrue);

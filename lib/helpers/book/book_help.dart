@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:crypto/crypto.dart';
 import 'package:archive/archive_io.dart'; // ZIP解压支持
 import 'dart:convert';
+import 'package:legado_flutter/constants/app_log.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart';
@@ -60,13 +61,8 @@ class BookHelp {
 
       if (await cacheDir.exists()) {
         await cacheDir.delete(recursive: true);
-        print('BookHelp.clearCache - 缓存已清除');
-      } else {
-        print('BookHelp.clearCache - 缓存目录不存在');
       }
-    } catch (e) {
-      print('BookHelp.clearCache - 清除缓存失败: $e');
-    }
+    } catch (_) {}
   }
 
   /// 清除指定书籍的缓存（对应原项目 BookHelp.clearCache(book) Line 71-74）
@@ -84,13 +80,8 @@ class BookHelp {
 
       if (await bookCacheDir.exists()) {
         await bookCacheDir.delete(recursive: true);
-        print('BookHelp.clearBookCache - 书籍缓存已清除: ${book.name}');
-      } else {
-        print('BookHelp.clearBookCache - 书籍缓存目录不存在: ${book.name}');
       }
-    } catch (e) {
-      print('BookHelp.clearBookCache - 清除书籍缓存失败: $e');
-    }
+    } catch (_) {}
   }
 
   // ==================== 内容保存 ====================
@@ -113,10 +104,8 @@ class BookHelp {
 
       // 2. 发送事件总线通知（对应原项目 Line 169: postEvent(EventBus.SAVE_CONTENT, Pair(book, bookChapter))）
       postEvent(EventBus.saveContent, {'book': book, 'chapter': bookChapter});
-
-      print('章节内容已保存: ${book.name} - ${bookChapter.title}');
     } catch (e) {
-      print('保存正文失败: ${book.name} ${bookChapter.title} - $e');
+      AppLog().put('保存正文失败', error: e);
     }
   }
 
@@ -164,11 +153,7 @@ class BookHelp {
           wordCount,
         );
       }
-
-      print('文本已保存: ${bookChapter.title}');
-    } catch (e) {
-      print('保存文本失败: $e');
-    }
+    } catch (_) {}
   }
 
   // ==================== 缓存管理 ====================
@@ -190,11 +175,8 @@ class BookHelp {
 
       if (await bookCacheDir.exists()) {
         await bookCacheDir.delete(recursive: true);
-        print('${book.name} 缓存已清除');
       }
-    } catch (e) {
-      print('清除${book.name}缓存失败: $e');
-    }
+    } catch (_) {}
   }
 
   /// 更新缓存文件夹名称（对应原项目 updateCacheFolder）
@@ -223,11 +205,8 @@ class BookHelp {
       if (await oldDir.exists()) {
         // 移动文件夹
         await oldDir.rename(newDir.path);
-        print('缓存文件夹已更新: $oldFolderName -> $newFolderName');
       }
-    } catch (e) {
-      print('更新缓存文件夹失败: $e');
-    }
+    } catch (_) {}
   }
 
   /// 获取章节文件列表（对应原项目 getChapterFiles）
@@ -262,8 +241,7 @@ class BookHelp {
           }
         }
       }
-    } catch (e) {
-      print('获取章节文件列表失败: $e');
+    } catch (_) {
     }
 
     return fileNames;
@@ -296,8 +274,7 @@ class BookHelp {
       );
 
       return await chapterFile.exists();
-    } catch (e) {
-      print('检测章节内容失败: $e');
+    } catch (_) {
       return false;
     }
   }
@@ -383,8 +360,7 @@ class BookHelp {
 
       // 3. 网络书籍且缓存不存在，返回 null
       return null;
-    } catch (e) {
-      print('读取章节内容失败: ${book.name} - ${bookChapter.title} - $e');
+    } catch (_) {
       return null;
     }
   }
@@ -415,13 +391,10 @@ class BookHelp {
           if (file is File &&
               !imageNames.contains(file.uri.pathSegments.last)) {
             await file.delete();
-            print('删除无效图片: ${file.uri.pathSegments.last}');
           }
         }
       }
-    } catch (e) {
-      print('清理无效图片失败: $e');
-    }
+    } catch (_) {}
   }
 
   // ==================== 图片提取 ====================
@@ -476,8 +449,6 @@ class BookHelp {
       return;
     }
 
-    print('开始下载图片，共${imageUrls.length}张，并发数: $concurrency');
-
     // 2. 分批处理，每批concurrency个（对应原项目 onEachParallel）
     for (var i = 0; i < imageUrls.length; i += concurrency) {
       final batch = imageUrls.skip(i).take(concurrency);
@@ -485,8 +456,6 @@ class BookHelp {
         batch.map((imageUrl) => saveImage(bookSource, book, imageUrl, chapter)),
       );
     }
-
-    print('图片下载完成');
   }
 
   /// 保存单张图片（对应原项目 saveImage）
@@ -549,16 +518,14 @@ class BookHelp {
 
       // 6. 验证图片有效性
       if (!_checkImage(bytes)) {
-        print('${book.name} ${chapter?.title} 图片 $src 下载错误: 数据异常');
+        AppLog().put('图片下载错误 数据异常');
         // 即使数据异常也要写入文件，避免每次都重新下载
       }
 
       // 7. 写入文件
       await writeImage(book, src, bytes);
-
-      print('${book.name} ${chapter?.title} 图片下载成功: $src');
     } catch (e) {
-      print('${book.name} ${chapter?.title} 图片 $src 下载失败: $e');
+      AppLog().put('图片下载错误', error: e);
     } finally {
       // 8. 移除下载标记
       synchronized(() {
@@ -896,7 +863,6 @@ class BookHelp {
   static Future<Archive?> getEpubFile(Book book) async {
     try {
       if (!book.isEpub) {
-        print('不是EPUB文件');
         return null;
       }
 
@@ -921,10 +887,8 @@ class BookHelp {
       final bytes = await epubFile.readAsBytes();
       final archive = ZipDecoder().decodeBytes(bytes);
 
-      print('EPUB文件已加载: ${book.name}');
       return archive;
-    } catch (e) {
-      print('获取EPUB文件失败: $e');
+    } catch (_) {
       return null;
     }
   }
@@ -939,7 +903,6 @@ class BookHelp {
   static Future<String?> getBookFilePath(Book book) async {
     try {
       if (!book.isLocal) {
-        print('不是本地书籍');
         return null;
       }
 
@@ -947,14 +910,11 @@ class BookHelp {
 
       // 检查文件是否存在
       if (await file.exists()) {
-        print('书籍文件路径: ${file.path}');
         return file.path;
       }
 
-      print('书籍文件不存在: ${book.bookUrl}');
       return null;
-    } catch (e) {
-      print('获取书籍文件路径失败: $e');
+    } catch (_) {
       return null;
     }
   }
@@ -1037,7 +997,6 @@ class BookHelp {
           if (bookFile is Directory &&
               !bookFolderNames.contains(bookFile.uri.pathSegments.last)) {
             await bookFile.delete(recursive: true);
-            print('删除无效书籍缓存: ${bookFile.uri.pathSegments.last}');
           }
         }
       }
@@ -1054,7 +1013,6 @@ class BookHelp {
           if (epubFile is File &&
               !epubOriginNames.contains(epubFile.uri.pathSegments.last)) {
             await epubFile.delete();
-            print('删除无效 EPUB 缓存: ${epubFile.uri.pathSegments.last}');
           }
         }
       }
@@ -1071,11 +1029,7 @@ class BookHelp {
         File(path.join(filesDir.path, 'shareRssSource.json')),
       );
       await _deleteIfExists(File(path.join(filesDir.path, 'books.json')));
-
-      print('无效缓存已清除');
-    } catch (e) {
-      print('清除无效缓存失败: $e');
-    }
+    } catch (_) {}
   }
 
   /// 清除漫画缓存（对应原项目 clearComicCache Line 126-158）
@@ -1141,9 +1095,7 @@ class BookHelp {
           }
         }
       }
-    } catch (e) {
-      print('清除${book.name}漫画缓存失败: $e');
-    }
+    } catch (_) {}
   }
 
   /// 辅助方法：如果文件存在则删除
@@ -1180,11 +1132,7 @@ class BookHelp {
       // 3. 删除文件
       final cacheFile = File(cachePath);
       await _deleteIfExists(cacheFile);
-
-      print('已删除章节缓存: ${bookChapter.title}');
-    } catch (e) {
-      print('BookHelp.delContent - 删除章节缓存失败: $e');
-    }
+    } catch (_) {}
   }
 
   /// 设置是否禁用正文的去除重复标题（对应原项目 setRemoveSameTitle Line 438-459）
@@ -1222,9 +1170,7 @@ class BookHelp {
           await nrFile.writeAsString('');
         }
       }
-    } catch (e) {
-      print('BookHelp.setRemoveSameTitle - 设置失败: $e');
-    }
+    } catch (_) {}
   }
 
   /// 获取是否去除重复标题（对应原项目 removeSameTitle Line 464-472）
@@ -1245,8 +1191,7 @@ class BookHelp {
       );
       // 标记文件不存在时，表示需要去除重复标题
       return !await File(nrFilePath).exists();
-    } catch (e) {
-      print('BookHelp.removeSameTitle - 获取失败: $e');
+    } catch (_) {
       return true;
     }
   }

@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/base_source.dart'; // BaseSource
 
@@ -82,7 +83,7 @@ class SourceLoginViewModel extends StateNotifier<SourceLoginState> {
       );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
-      print('登录 UI 初始化失败: $e');
+      AppLog().put('登录 UI 初始化失败\n$e', error: e, toast: true);
     }
   }
 }

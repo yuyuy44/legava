@@ -8,6 +8,7 @@ import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/models/cache_book.dart';
 import 'package:legado_flutter/utils/string_extensions.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 
 /// 缓存管理状态
 class CacheState {
@@ -106,7 +107,7 @@ class CacheViewModel extends StateNotifier<CacheState> {
       await loadCacheFiles(books);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载失败: $e');
-      print('Cache: 加载书籍异常');
+      AppLog().put('Cache: 加载书籍异常', error: e);
     }
   }
 
@@ -146,7 +147,7 @@ class CacheViewModel extends StateNotifier<CacheState> {
           cacheChapters[book.bookUrl] = {};
         }
       } catch (e) {
-        print('Cache: 加载缓存文件失败 - ${book.name}');
+        AppLog().put('Cache: 加载缓存文件失败 - ${book.name}', error: e);
         cacheChapters[book.bookUrl] = {};
       }
     }
@@ -238,10 +239,8 @@ class CacheViewModel extends StateNotifier<CacheState> {
       cacheChapters.remove(book.bookUrl);
 
       state = state.copyWith(cacheChapters: cacheChapters);
-
-      print('Cache: 已删除书籍缓存 - ${book.name}');
     } catch (e) {
-      print('Cache: 删除缓存失败 - ${book.name}');
+      AppLog().put('Cache: 删除缓存失败 - ${book.name}', error: e);
       rethrow;
     }
   }
@@ -256,10 +255,8 @@ class CacheViewModel extends StateNotifier<CacheState> {
 
       // 清空缓存映射
       state = state.copyWith(cacheChapters: {});
-
-      print('Cache: 已删除所有缓存');
     } catch (e) {
-      print('Cache: 删除所有缓存失败');
+      AppLog().put('Cache: 删除所有缓存失败', error: e);
       rethrow;
     }
   }
@@ -271,8 +268,6 @@ class CacheViewModel extends StateNotifier<CacheState> {
     String exportType,
   ) async {
     try {
-      print('Cache: 开始导出书籍 - ${book.name} ($exportType)');
-
       // 确定导出格式
       final format = exportType.toLowerCase() == 'epub'
           ? ExportFormat.epub
@@ -282,10 +277,9 @@ class CacheViewModel extends StateNotifier<CacheState> {
       final service = ExportBookService();
       final outputPath = await service.exportBook(book, format, exportPath);
 
-      print('Cache: 书籍导出成功 - $outputPath');
       return outputPath;
     } catch (e) {
-      print('Cache: 导出书籍失败 - ${book.name}');
+      AppLog().put('Cache: 导出书籍失败 - ${book.name}', error: e);
       return null;
     }
   }

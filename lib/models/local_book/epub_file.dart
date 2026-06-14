@@ -6,6 +6,7 @@ library;
 
 import 'dart:io';
 import 'package:epub_plus/epub_plus.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:html/dom.dart' as dom;
 import 'package:image/image.dart' as img; // 图片处理库
@@ -101,7 +102,7 @@ class EpubFile implements BaseLocalBookParse {
 
       return epubBook;
     } catch (e) {
-      print('读取EPUB文件失败: $e');
+      AppLog().put('读取Epub文件失败', error: e);
       return null;
     }
   }
@@ -143,7 +144,6 @@ class EpubFile implements BaseLocalBookParse {
 
       return chapters;
     } catch (e) {
-      print('解析EPUB章节列表失败: $e');
       return [];
     }
   }
@@ -366,7 +366,6 @@ class EpubFile implements BaseLocalBookParse {
       final html = elements.map((e) => e.outerHtml).join('');
       return HtmlFormatter.formatKeepImg(html);
     } catch (e) {
-      print('获取EPUB章节内容失败: $e');
       return null;
     }
   }
@@ -475,7 +474,6 @@ class EpubFile implements BaseLocalBookParse {
       // epub_plus中，EpubByteContentFile的content字段是Uint8List
       return image.content;
     } catch (e) {
-      print('获取EPUB图片失败: $e');
       return null;
     }
   }
@@ -507,7 +505,7 @@ class EpubFile implements BaseLocalBookParse {
       // 更新封面
       _upBookCover(false);
     } catch (e) {
-      print('更新EPUB书籍信息失败: $e');
+      // 更新书籍信息失败
     }
   }
 
@@ -544,11 +542,9 @@ class EpubFile implements BaseLocalBookParse {
       final coverFile = File(_book.coverUrl!);
       await coverFile.writeAsBytes(jpegBytes);
 
-      print('EPUB封面保存成功: ${_book.coverUrl}');
-
       _coverInitialized = true;
     } catch (e) {
-      print('更新EPUB封面失败: $e');
+      AppLog().put('加载书籍封面失败', error: e);
     }
   }
 

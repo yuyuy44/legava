@@ -73,13 +73,13 @@ class MediaHelp {
           iOS: iosSettings,
         ),
         onDidReceiveNotificationResponse: (response) {
-          print('MediaHelp - 收到通知响应: ${response.payload}');
+          // 收到通知响应
         },
       );
 
-      print('MediaHelp.init - 媒体会话初始化完成');
+      // 媒体会话初始化完成
     } catch (e) {
-      print('MediaHelp.init - 初始化失败: $e');
+      // 初始化失败
     }
   }
 
@@ -91,10 +91,8 @@ class MediaHelp {
 
       // 清理资源
       _audioSession = null;
-
-      print('MediaHelp.dispose - 媒体会话已销毁');
     } catch (e) {
-      print('MediaHelp.dispose - 销毁失败: $e');
+      // 销毁失败
     }
   }
 
@@ -111,14 +109,11 @@ class MediaHelp {
       final activated = await _audioSession!.setActive(true);
 
       if (activated) {
-        print('MediaHelp.requestAudioFocus - 音频焦点获取成功');
         return true;
       } else {
-        print('MediaHelp.requestAudioFocus - 音频焦点获取失败');
         return false;
       }
     } catch (e) {
-      print('MediaHelp.requestAudioFocus - 获取焦点异常: $e');
       return false;
     }
   }
@@ -128,10 +123,8 @@ class MediaHelp {
     try {
       // 停用音频会话
       _audioSession?.setActive(false);
-
-      print('MediaHelp.abandonAudioFocus - 音频焦点已放弃');
     } catch (e) {
-      print('MediaHelp.abandonAudioFocus - 放弃焦点异常: $e');
+      // 放弃焦点异常
     }
   }
 
@@ -182,9 +175,9 @@ class MediaHelp {
         notificationDetails: notificationDetails,
       );
 
-      print('MediaHelp.showNotification - 通知已显示: $title');
+      // 通知已显示
     } catch (e) {
-      print('MediaHelp.showNotification - 显示通知失败: $e');
+      // 显示通知失败
     }
   }
 
@@ -192,9 +185,8 @@ class MediaHelp {
   Future<void> hideNotification() async {
     try {
       await _notificationsPlugin.cancel(id: 1);
-      print('MediaHelp.hideNotification - 通知已隐藏');
     } catch (e) {
-      print('MediaHelp.hideNotification - 隐藏通知失败: $e');
+      // 隐藏通知失败
     }
   }
 
@@ -211,9 +203,9 @@ class MediaHelp {
     try {
       // 重新显示通知以更新状态
       // 注意：实际项目中可能需要更复杂的逻辑来更新播放按钮图标
-      print('MediaHelp.updateNotification - 通知状态已更新');
+      // 通知状态已更新
     } catch (e) {
-      print('MediaHelp.updateNotification - 更新通知失败: $e');
+      // 更新通知失败
     }
   }
 }

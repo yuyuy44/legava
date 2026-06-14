@@ -72,8 +72,6 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
         _error = '加载书源失败: $e';
         _isLoading = false;
       });
-
-      print('SourcePicker: 加载书源失败');
     }
   }
 

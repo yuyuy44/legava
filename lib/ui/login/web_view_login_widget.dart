@@ -213,8 +213,8 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
 
       // 保存到 CookieStore（使用 replaceCookie 合并新旧 Cookie）
       cookieStore.replaceCookie(source.getKey(), cookieString);
-    } catch (e) {
-      print('获取 Cookie 失败: $e');
+    } catch (_) {
+      // 忽略 Cookie 获取错误
     }
   }
 

@@ -49,11 +49,8 @@ void main() async {
     );
   } catch (e) {
     // Windows 平台可能需要额外的 native 库配置
-    print('⚠️ VideoPlayerMediaKit 初始化失败: $e');
-    print('提示：');
-    print('  1. 请确保已安装 Microsoft Visual C++ Redistributable');
-    print('     下载链接: https://aka.ms/vs/17/release/vc_redist.x64.exe');
-    print('  2. 视频播放功能在 Windows 平台可能不可用，但不影响其他功能');
+    AppLog().put('VideoPlayerMediaKit 初始化失败', error: e);
+    AppLog().put('提示：请确保已安装 Microsoft Visual C++ Redistributable（https://aka.ms/vs/17/release/vc_redist.x64.exe），视频播放功能在 Windows 平台可能不可用，但不影响其他功能');
   }
 
   // 注意：AppLocalizationsConfig.init() 已移至 _LegadoAppState.initState() 中调用
@@ -268,9 +265,6 @@ Future<void> _initAudioService() async {
     final audioHandler = await LegadoAudioHandler.init();
 
     AppLog().put('音频服务初始化成功');
-    print('  - 支持物理媒体按钮（耳机按键、蓝牙设备等）');
-    print('  - 支持系统通知栏控件');
-    print('  - 支持后台音频播放');
 
     // 设置全局 audioHandler 引用
     ReadBookNotifier.setAudioHandler(audioHandler);
@@ -357,9 +351,9 @@ void _initAsyncTasks() {
       final converterType = AppConfig.instance.chineseConverterType;
       if (converterType == 1) {
         ChineseUtils.fixT2sDict();
-        await ChineseUtils.preLoad(true, [TransType.TRADITIONAL_TO_SIMPLE]);
+        await ChineseUtils.preLoad(true, [TransType.traditionalToSimple]);
       } else if (converterType == 2) {
-        await ChineseUtils.preLoad(true, [TransType.SIMPLE_TO_TRADITIONAL]);
+        await ChineseUtils.preLoad(true, [TransType.simpleToTraditional]);
       }
 
       // 14. SourceHelp.adjustSortNumber() - 调整书源排序序号（对应原项目 App.kt Line 122）
@@ -403,20 +397,13 @@ void _cleanupTempDirsOnStartup() {
       // 创建 LocalBookNotifier 实例
       final localBook = LocalBookNotifier();
 
-      // 获取统计信息
-      final stats = await localBook.getTempDirStats();
-      print('临时目录统计:');
-      print('  - 总数: ${stats['totalCount']}');
-      print('  - 空目录: ${stats['emptyCount']}');
-      print('  - 超过24小时: ${stats['oldCount']}');
-      print('  - 总大小: ${stats['totalSizeMB']} MB');
-
       // 执行清理（只清理过期和空目录）
+      final stats = await localBook.getTempDirStats();
       if (stats['totalCount'] > 0) {
         await localBook.cleanupTempDirs();
       }
     } catch (e) {
-      print('启动时清理临时目录失败: $e');
+      AppLog().put('启动时清理临时目录失败', error: e);
     }
   });
 }

@@ -43,7 +43,7 @@ class LauncherIconHelp {
   LauncherIconHelp._internal();
 
   /// 标签
-  static const String TAG = 'LauncherIconHelp';
+  static const String tag = 'LauncherIconHelp';
 
   /// 默认图标键名（对应原项目 ic_launcher）
   static const String defaultIconKey = 'ic_launcher';
@@ -94,7 +94,6 @@ class LauncherIconHelp {
       await DynamicAppIconFlutterPlus.setAlternateIconName(icon);
       return true;
     } catch (e) {
-      print('$TAG: 图标更换异常: $e');
       return false;
     }
   }
@@ -114,7 +113,6 @@ class LauncherIconHelp {
       await DynamicAppIconFlutterPlus.setAlternateIconName(null);
       return true;
     } catch (e) {
-      print('$TAG: 恢复默认图标异常: $e');
       return false;
     }
   }
@@ -132,7 +130,6 @@ class LauncherIconHelp {
     try {
       return await DynamicAppIconFlutterPlus.getAlternateIconName();
     } catch (e) {
-      print('$TAG: 获取当前图标失败: $e');
       return null;
     }
   }

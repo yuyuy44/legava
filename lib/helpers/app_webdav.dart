@@ -17,6 +17,7 @@ import 'dart:typed_data'; // Uint8List
 import 'package:flutter/widgets.dart'; // VoidCallback
 import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
 
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/data/app_database.dart';
 
 import '../data/entities/book.dart';
@@ -166,9 +167,7 @@ class AppWebDav {
 
         _authorization = auth;
       }
-    } catch (e) {
-      print('AppWebDav.upConfig 失败');
-    }
+    } catch (_) {}
   }
 
   /// 检查是否已配置WebDav
@@ -226,7 +225,7 @@ class AppWebDav {
       return true;
     } catch (e) {
       // 记录日志（对应原项目 AppLog.put）
-      print('上传进度失败\n$e');
+      AppLog().put('上传进度失败', error: e);
       return false;
     }
   }
@@ -253,12 +252,10 @@ class AppWebDav {
       try {
         final progressMap = jsonDecode(json) as Map<String, dynamic>;
         return BookProgress.fromJson(progressMap);
-      } catch (e) {
-        print('JSON解析失败: $e');
-      }
+      } catch (_) {}
     } catch (e) {
       // 记录日志（对应原项目 AppLog.put）
-      print('获取书籍进度失败\n$e');
+      AppLog().put('获取书籍进度失败', error: e);
     }
 
     return null;
@@ -297,7 +294,7 @@ class AppWebDav {
       await WebDav(putUrl, auth).uploadFile(bytes, contentType: 'text/plain');
     } catch (e) {
       // 记录日志（对应原项目 AppLog.put）
-      print('WebDav导出失败\n$e');
+      AppLog().put('WebDav 导出失败', error: e);
     }
   }
 
@@ -314,7 +311,6 @@ class AppWebDav {
     try {
       final file = File(filePath);
       if (!await file.exists()) {
-        print('文件不存在: $filePath');
         return;
       }
 
@@ -328,7 +324,7 @@ class AppWebDav {
       await WebDav(putUrl, auth).uploadFile(bytes, contentType: 'text/plain');
     } catch (e) {
       // 记录日志（对应原项目 AppLog.put）
-      print('WebDav导出失败\n$e');
+      AppLog().put('WebDav 导出失败', error: e);
     }
   }
 
@@ -352,10 +348,7 @@ class AppWebDav {
       // 保存到本地
       final file = File(savePath);
       await file.writeAsBytes(bytes);
-    } catch (e) {
-      // 记录日志
-      print('下载导出文件失败\n$e');
-    }
+    } catch (_) {}
   }
 
   /// 检查备份文件是否存在（对应原项目的 hasBackUp）
@@ -370,8 +363,7 @@ class AppWebDav {
     try {
       final url = '${_instance._rootWebDavUrl}$backUpName';
       return await WebDav(url, auth).exists();
-    } catch (e) {
-      print('检查备份文件失败: $e');
+    } catch (_) {
       return false;
     }
   }
@@ -400,7 +392,6 @@ class AppWebDav {
       }
 
       if (lastBackupFile != null) {
-        print('AppWebDav.lastBackUp - 找到最新备份: ${lastBackupFile.displayName}');
         return {
           'name': lastBackupFile.displayName,
           'size': lastBackupFile.size,
@@ -408,10 +399,8 @@ class AppWebDav {
         };
       }
 
-      print('AppWebDav.lastBackUp - 未找到备份文件');
       return null;
-    } catch (e) {
-      print('获取最新备份文件失败\n$e');
+    } catch (_) {
       return null;
     }
   }
@@ -433,17 +422,11 @@ class AppWebDav {
           fileName ?? Backup.getNowZipFileName();
 
       // 调用Backup.backup()创建ZIP备份文件
-      print('AppWebDav.backup - 开始创建备份...');
       await Backup.backup();
 
       // 上传到WebDav
       await backUpWebDav(backupFileName);
-
-      print('AppWebDav.backup - 备份成功: $backupFileName');
-    } catch (e) {
-      // 记录日志
-      print('备份失败\n$e');
-    }
+    } catch (_) {}
   }
 
   /// 仅上传已有ZIP备份文件到WebDav
@@ -472,15 +455,8 @@ class AppWebDav {
           putUrl,
           auth,
         ).uploadFile(bytes, contentType: 'application/zip');
-
-        print('AppWebDav.backUpWebDav - 上传成功: $fileName');
-      } else {
-        print('备份文件不存在: $zipFilePath');
       }
-    } catch (e) {
-      // 记录日志
-      print('WebDav上传失败\n$e');
-    }
+    } catch (_) {}
   }
 
   /// 获取WebDav上的备份文件列表
@@ -523,7 +499,6 @@ class AppWebDav {
     try {
       // 从WebDav下载ZIP文件（对应原项目 L122-130）
       final url = '$_rootWebDavUrl$name';
-      print('AppWebDav.restore - 开始下载备份: $name');
 
       final bytes = await WebDav(url, auth).download();
 
@@ -533,14 +508,8 @@ class AppWebDav {
       await tempFile.writeAsBytes(bytes);
 
       // 调用Restore.restore()恢复数据
-      print('AppWebDav.restore - 开始恢复数据...');
       await Restore.restore(backupFile: zipFilePath);
-
-      print('AppWebDav.restore - 恢复成功');
-    } catch (e) {
-      // 记录日志
-      print('恢复失败\n$e');
-    }
+    } catch (_) {}
   }
 
   /// 列出WebDav上的文件
@@ -577,10 +546,7 @@ class AppWebDav {
 
       // 删除文件
       await WebDav(url, auth).delete();
-    } catch (e) {
-      // 记录日志
-      print('删除文件失败\n$e');
-    }
+    } catch (_) {}
   }
 
   /// 上传背景图片到 WebDAV（对应原项目的 upBgs）
@@ -606,7 +572,6 @@ class AppWebDav {
 
         // 检查文件是否已存在
         if (existingFileNames.contains(fileName)) {
-          print('AppWebDav.upBgs - 跳过已存在的图片: $fileName');
           continue;
         }
 
@@ -614,14 +579,8 @@ class AppWebDav {
         final uploadUrl = '$bgWebDavUrl$fileName';
         final bytes = await file.readAsBytes();
         await WebDav(uploadUrl, auth).uploadFile(bytes, contentType: 'image/*');
-
-        print('AppWebDav.upBgs - 上传背景图片成功: $fileName');
       }
-
-      print('AppWebDav.upBgs - 背景图片上传完成');
-    } catch (e) {
-      print('上传背景图片失败\n$e');
-    }
+    } catch (_) {}
   }
 
   /// 下载背景图片（对应原项目的 downBgs）
@@ -661,7 +620,6 @@ class AppWebDav {
       // 下载本地不存在的背景图片
       for (final cloudFileName in cloudFileNames) {
         if (localFileNames.contains(cloudFileName)) {
-          print('AppWebDav.downBgs - 跳过已存在的图片: $cloudFileName');
           continue;
         }
 
@@ -672,14 +630,8 @@ class AppWebDav {
         // 保存到本地
         final localFile = File('${bgDir.path}/$cloudFileName');
         await localFile.writeAsBytes(bytes);
-
-        print('AppWebDav.downBgs - 下载背景图片成功: $cloudFileName');
       }
-
-      print('AppWebDav.downBgs - 背景图片下载完成');
-    } catch (e) {
-      print('下载背景图片失败\n$e');
-    }
+    } catch (_) {}
   }
 
   /// 下载所有书籍进度（对应原项目 Line 306-336: downloadAllBookProgress）
@@ -739,9 +691,7 @@ class AppWebDav {
           await appDb.bookDao.updateBook(book: book);
         }
       }
-    } catch (e) {
-      print('AppWebDav: 下载所有进度失败: $e');
-    }
+    } catch (_) {}
   }
 
   /// 上传书籍进度带回调（对应原项目 uploadBookProgressWithCallback）
@@ -786,11 +736,7 @@ class AppWebDav {
 
       // 调用成功回调
       onSuccess?.call();
-
-      print('AppWebDav: 上传进度成功: ${bookProgress.name}');
-    } catch (e) {
-      print('AppWebDav: 上传进度失败: $e');
-    }
+    } catch (_) {}
   }
 
   /// 下载书籍进度（内部方法）
@@ -818,8 +764,7 @@ class AppWebDav {
       final bookProgress = BookProgress.fromJson(json);
 
       return bookProgress;
-    } catch (e) {
-      print('AppWebDav: 下载进度失败: $e');
+    } catch (_) {
       return null;
     }
   }

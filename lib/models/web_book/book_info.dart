@@ -9,6 +9,7 @@ import '../analyze_rule/analyze_rule_tool.dart';
 import '../../helpers/html_formatter.dart';
 import '../../utils/network_utils.dart';
 import '../../utils/string_utils.dart';
+import '../debug.dart'; // Debug
 
 /// 书籍信息解析器
 class BookInfoParser {
@@ -64,7 +65,7 @@ class BookInfoParser {
 
     // 执行初始化规则
     if (infoRule.init != null && infoRule.init!.isNotEmpty) {
-      print('≡执行详情页初始化规则');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '≡执行详情页初始化规则');
       final initContent = analyzeRule.getElement(infoRule.init!);
       analyzeRule.setContent(initContent);
     }
@@ -72,38 +73,38 @@ class BookInfoParser {
     final mCanReName = canReName && (infoRule.canReName?.isNotEmpty ?? false);
 
     // 获取书名
-    print('┌获取书名');
+    Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌获取书名');
     final name = _formatBookName(analyzeRule.getString(infoRule.name ?? ''));
     if (name.isNotEmpty && (mCanReName || book.name.isEmpty)) {
       book.name = name;
     }
-    print('└$name');
+    Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└$name');
 
     // 获取作者
-    print('┌获取作者');
+    Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌获取作者');
     final author = _formatBookAuthor(
       analyzeRule.getString(infoRule.author ?? ''),
     );
     if (author.isNotEmpty && (mCanReName || book.author.isEmpty)) {
       book.author = author;
     }
-    print('└$author');
+    Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└$author');
 
     // 获取分类
-    print('┌获取分类');
+    Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌获取分类');
     try {
       final kinds = analyzeRule.getStringList(infoRule.kind ?? '');
       final kindStr = kinds?.join(',');
       if (kindStr != null && kindStr.isNotEmpty) {
         book.kind = kindStr;
       }
-      print('└${kindStr ?? ""}');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└${kindStr ?? ""}');
     } catch (e) {
-      print('└$e');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└$e');
     }
 
     // 获取字数
-    print('┌获取字数');
+    Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌获取字数');
     try {
       final wordCountStr = analyzeRule.getString(infoRule.wordCount ?? '');
       final formattedWordCount = StringUtils.wordCountFormatFromString(
@@ -112,51 +113,51 @@ class BookInfoParser {
       if (formattedWordCount.isNotEmpty) {
         book.wordCount = formattedWordCount;
       }
-      print('└$formattedWordCount');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└$formattedWordCount');
     } catch (e) {
-      print('└$e');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└$e');
     }
 
     // 获取最新章节
-    print('┌获取最新章节');
+    Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌获取最新章节');
     try {
       final lastChapter = analyzeRule.getString(infoRule.lastChapter ?? '');
       if (lastChapter.isNotEmpty) {
         book.latestChapterTitle = lastChapter;
       }
-      print('└$lastChapter');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└$lastChapter');
     } catch (e) {
-      print('└$e');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└$e');
     }
 
     // 获取简介
-    print('┌获取简介');
+    Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌获取简介');
     try {
       final intro = analyzeRule.getString(infoRule.intro ?? '');
       final formattedIntro = HtmlFormatter.format(intro);
       if (formattedIntro.isNotEmpty) {
         book.intro = formattedIntro;
       }
-      print('└$formattedIntro');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└$formattedIntro');
     } catch (e) {
-      print('└$e');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└$e');
     }
 
     // 获取封面链接
-    print('┌获取封面链接');
+    Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌获取封面链接');
     try {
       final coverUrl = analyzeRule.getString(infoRule.coverUrl ?? '');
       if (coverUrl.isNotEmpty) {
         book.coverUrl = NetworkUtils.getAbsoluteURL(redirectUrl, coverUrl);
       }
-      print('└${book.coverUrl ?? ""}');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└${book.coverUrl ?? ""}');
     } catch (e) {
-      print('└$e');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└$e');
     }
 
     // 获取目录链接（如果不是web文件）
     if (!book.isWebFile) {
-      print('┌获取目录链接');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌获取目录链接');
       book.tocUrl = analyzeRule.getString(infoRule.tocUrl ?? '', isUrl: true);
       if (book.tocUrl.isEmpty) {
         book.tocUrl = baseUrl;
@@ -165,19 +166,19 @@ class BookInfoParser {
         // 保存tocHtml
         book.tocHtml = body;
       }
-      print('└${book.tocUrl}');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└${book.tocUrl}');
     } else {
       // Web文件，获取下载链接
-      print('┌获取文件下载链接');
+      Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌获取文件下载链接');
       final downloadUrls = analyzeRule.getStringList(
         infoRule.downloadUrls ?? '',
         isUrl: true,
       );
       if (downloadUrls == null || downloadUrls.isEmpty) {
-        print('└');
+        Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└');
         throw Exception('下载链接为空');
       } else {
-        print('└${downloadUrls.join("，\n")}');
+        Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└${downloadUrls.join("，\n")}');
         // 保存downloadUrls到book
         book.downloadUrls = downloadUrls;
       }

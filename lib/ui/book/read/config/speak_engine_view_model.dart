@@ -24,7 +24,6 @@ class SpeakEngineViewModel extends StateNotifier<void> {
       final engines = await flutterTts.getEngines;
       return engines.cast<String>();
     } catch (e) {
-      print('SpeakEngineViewModel.getSysEngines - 错误: $e');
       return ['系统默认'];
     }
   }

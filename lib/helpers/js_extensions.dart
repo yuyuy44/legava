@@ -20,6 +20,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
 
+import 'package:legado_flutter/constants/app_log.dart';
 import '../models/analyze_rule/analyze_url.dart';
 import '../models/analyze_rule/query_ttf.dart';
 import '../ui/app_router.dart';
@@ -1160,7 +1161,7 @@ mixin JsExtensions {
   /// 对应原项目: JsExtensions.log() L954-961
   dynamic log(dynamic msg) {
     final message = msg?.toString() ?? 'null';
-    print('[JS Debug] $message');
+    AppLog().putDebug(message);
     return msg;
   }
 
@@ -1756,9 +1757,6 @@ mixin JsExtensions {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(message), duration: duration));
-    } else {
-      // 降级方案：打印日志
-      print('[Toast] $message');
     }
   }
 

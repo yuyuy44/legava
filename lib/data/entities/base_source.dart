@@ -15,6 +15,7 @@ library;
 
 import 'dart:convert';
 import 'dart:typed_data';
+import '../../constants/app_log.dart';
 import '../../helpers/js_extensions.dart';
 import '../../helpers/cache_manager.dart'; // cacheGet, cachePut, cacheDelete
 import '../../helpers/http/cookie_store.dart'; // cookieStore
@@ -70,7 +71,6 @@ mixin BaseSource on JsExtensions {
     try {
       final decoded = jsonDecode(loginUi!);
       if (decoded is! List) {
-        print('BaseSource.parseLoginUi: 解码结果不是 List');
         return null;
       }
 
@@ -79,7 +79,8 @@ mixin BaseSource on JsExtensions {
           .map((e) => RowUi.fromJson(e))
           .toList();
     } catch (e) {
-      print('BaseSource.parseLoginUi 解析失败: $e');
+      // 对应原项目 it.printOnDebug()
+      AppLog().putDebug('BaseSource.parseLoginUi 解析失败', error: e);
       return null;
     }
   }
@@ -131,7 +132,7 @@ if(typeof login=='function'){
       // 对应原项目 Line 97: evalJS(js)
       evalJS(js);
     } catch (e) {
-      print('BaseSource.login 执行失败: $e');
+      // login 失败不记录日志（原项目无日志）
     }
   }
 
@@ -163,7 +164,8 @@ if(typeof login=='function'){
         final jsonMap = jsonDecode(jsonStr) as Map<String, dynamic>;
         headers.addAll(jsonMap.map((k, v) => MapEntry(k, v.toString())));
       } catch (e) {
-        print('BaseSource.getHeaderMap 执行请求头规则出错: $e');
+        // 对应原项目 AppLog.put("执行请求头规则出错\n$e", e)
+        AppLog().put('执行请求头规则出错\n$e', error: e);
       }
     }
 
@@ -217,7 +219,7 @@ if(typeof login=='function'){
       final jsonMap = jsonDecode(cache) as Map<String, dynamic>;
       return jsonMap.map((k, v) => MapEntry(k, v.toString()));
     } catch (e) {
-      print('BaseSource.getLoginHeaderMap 解析失败: $e');
+      // getLoginHeaderMap 解析失败不记录日志（原项目无日志）
       return null;
     }
   }
@@ -238,7 +240,7 @@ if(typeof login=='function'){
       // 对应原项目 Line 156: CacheManager.put("loginHeader_${getKey()}", header)
       cachePut("loginHeader_${getKey()}", header);
     } catch (e) {
-      print('BaseSource.putLoginHeader 失败: $e');
+      // putLoginHeader 失败不记录日志（原项目无日志）
     }
   }
 
@@ -273,7 +275,8 @@ if(typeof login=='function'){
       final crypto = SymmetricCrypto('AES/ECB/PKCS7', key);
       return crypto.decrypt(cache.toString());
     } catch (e) {
-      print('BaseSource.getLoginInfo 失败: $e');
+      // 对应原项目 AppLog.put("获取登陆信息出错", e)
+      AppLog().put('获取登陆信息出错', error: e);
       return null;
     }
   }
@@ -318,7 +321,8 @@ if(typeof login=='function'){
       cachePut("userInfo_${getKey()}", encodeStr);
       return true;
     } catch (e) {
-      print('BaseSource.putLoginInfo 失败: $e');
+      // 对应原项目 AppLog.put("保存登陆信息出错", e)
+      AppLog().put('保存登陆信息出错', error: e);
       return false;
     }
   }
@@ -385,7 +389,7 @@ if(typeof login=='function'){
       // 返回结果（可能是字符串、数字、对象等）
       return result.stringResult;
     } catch (e) {
-      print('BaseSource.evalJS 执行失败: $e');
+      // evalJS 执行失败，rethrow（原项目无日志，直接抛出）
       rethrow;
     }
   }
@@ -400,7 +404,7 @@ if(typeof login=='function'){
       final analyzeRule = AnalyzeRule(source: this);
       return await analyzeRule.evalJSAsync(jsStr);
     } catch (e) {
-      print('BaseSource.evalJSAsync 执行失败: $e');
+      // evalJSAsync 执行失败（原项目无日志）
       return null;
     }
   }

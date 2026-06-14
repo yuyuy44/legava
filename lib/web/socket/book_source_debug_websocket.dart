@@ -20,8 +20,6 @@ class BookSourceDebugWebSocket {
 
   /// 初始化（对应原项目 onOpen/onMessage/onClose）
   void _init() {
-    print('书源调试 WebSocket 连接建立');
-
     // 心跳机制（对应原项目 Line 26-34）
     _heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
       if (webSocket.readyState == WebSocket.open) {
@@ -70,18 +68,15 @@ class BookSourceDebugWebSocket {
             webSocket.close(1000, '调试结束');
           }
         } catch (e) {
-          print('书源调试错误: $e');
           webSocket.add('调试错误: $e');
           webSocket.close(1000, '调试结束');
         }
       },
       onDone: () {
         _cleanup();
-        print('书源调试连接关闭');
       },
       onError: (error) {
         _cleanup();
-        print('书源调试错误: $error');
       },
     );
   }
@@ -128,7 +123,7 @@ class _DebugCallback implements Callback {
         }
       }
     } catch (e) {
-      print('发送调试日志失败: $e');
+      // 原项目无 AppLog 调用
     }
   }
 }

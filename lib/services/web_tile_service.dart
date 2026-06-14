@@ -70,8 +70,6 @@ class WebTileService {
 
     // 3. 初始化通知
     await _initializeNotifications();
-
-    print('WebTileService.initialize - 快捷方式、小部件和通知已初始化');
   }
 
   /// 初始化主屏幕快捷方式
@@ -93,10 +91,8 @@ class WebTileService {
           icon: 'ic_web', // 需要在 Android/iOS 中添加图标资源
         ),
       ]);
-
-      print('WebTileService._initializeQuickActions - 快捷方式已注册');
     } catch (e) {
-      print('WebTileService._initializeQuickActions - 失败: $e');
+      // 快捷方式注册失败，静默处理
     }
   }
 
@@ -112,10 +108,8 @@ class WebTileService {
         iOSName: 'WebTileWidget',
         qualifiedAndroidName: 'com.legado.app.WebTileWidget',
       );
-
-      print('WebTileService._initializeHomeWidget - 小部件已初始化');
     } catch (e) {
-      print('WebTileService._initializeHomeWidget - 失败: $e');
+      // 小部件初始化失败，静默处理
     }
   }
 
@@ -175,7 +169,7 @@ class WebTileService {
     } on MissingPluginException {
       // Platform Channel 未实现，静默处理
     } catch (e) {
-      print('WebTileService._updateNativeTile - 更新失败: $e');
+      // 更新原生Tile失败，静默处理
     }
   }
 
@@ -196,7 +190,7 @@ class WebTileService {
         qualifiedAndroidName: 'com.legado.app.WebTileWidget',
       );
     } catch (e) {
-      print('WebTileService._updateHomeWidget - 更新失败: $e');
+      // 更新小部件失败，静默处理
     }
   }
 
@@ -240,10 +234,8 @@ class WebTileService {
           }
         },
       );
-
-      print('WebTileService._initializeNotifications - 通知插件已初始化');
     } catch (e) {
-      print('WebTileService._initializeNotifications - 失败: $e');
+      // 通知插件初始化失败，静默处理
     }
   }
 
@@ -262,7 +254,7 @@ class WebTileService {
         toggle();
         break;
       default:
-        print('WebTileService._handleNotificationAction - 未知动作: $action');
+        break;
     }
   }
 
@@ -327,12 +319,8 @@ class WebTileService {
         notificationDetails: notificationDetails,
         payload: 'web_service_status',
       );
-
-      print(
-        'WebTileService._updateNotification - 通知已更新: ${isActive ? "运行中" : "已停止"}',
-      );
     } catch (e) {
-      print('WebTileService._updateNotification - 更新失败: $e');
+      // 更新通知失败，静默处理
     }
   }
 
@@ -340,9 +328,8 @@ class WebTileService {
   static Future<void> _hideNotification() async {
     try {
       await _notificationsPlugin.cancel(id: 2);
-      print('WebTileService._hideNotification - 通知已隐藏');
     } catch (e) {
-      print('WebTileService._hideNotification - 隐藏失败: $e');
+      // 隐藏通知失败，静默处理
     }
   }
 }

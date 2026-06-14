@@ -14,6 +14,7 @@
 library;
 
 import 'dart:async';
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/constants/app_pattern.dart';
 import 'package:legado_flutter/constants/event_bus.dart' as event_bus;
 import 'package:legado_flutter/helpers/config/app_config.dart';
@@ -181,7 +182,7 @@ abstract class BaseReadAloudController {
       }
     } catch (e) {
       // 对应原项目 AppLog.put("启动朗读出错\n${it.localizedMessage}", it, true)
-      print('BaseReadAloudController.newReadAloud - 启动朗读出错: $e');
+      AppLog().put('启动朗读出错\n${e.toString()}', error: e, toast: true);
     }
   }
 
@@ -278,7 +279,8 @@ abstract class BaseReadAloudController {
   /// 下一章（对应原项目 BaseReadAloudService.nextChapter Line 688-695）
   Future<void> nextChapter() async {
     upReadTime();
-    print('${textChapter?.title} 朗读结束跳转下一章并朗读');
+    // 对应原项目 AppLog.putDebug("${ReadBook.curTextChapter?.chapter?.title} 朗读结束跳转下一章并朗读")
+    AppLog().putDebug('${textChapter?.title} 朗读结束跳转下一章并朗读');
     _resumeReadAloudInternal();
     final success = await moveToNextChapter();
     if (!success) {

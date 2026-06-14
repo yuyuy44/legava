@@ -31,8 +31,6 @@ class BookSearchWebSocket {
   }
 
   void _init() {
-    print('书籍搜索 WebSocket 连接建立');
-
     _heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
       if (webSocket.readyState == WebSocket.open) {
         webSocket.add('ping');
@@ -71,11 +69,9 @@ class BookSearchWebSocket {
       },
       onDone: () {
         _cleanup();
-        print('书籍搜索连接关闭');
       },
       onError: (error) {
         _cleanup();
-        print('书籍搜索错误: $error');
       },
     );
   }

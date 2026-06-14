@@ -37,6 +37,7 @@ import '../../helpers/direct_link_upload.dart';
 import '../../helpers/app_webdav.dart'; // AppWebDav
 import '../../models/book_cover.dart';
 import '../../utils/a_cache.dart'; // ACache
+import '../../constants/app_log.dart';
 import '../../constants/prefer_key.dart';
 import '../../helpers/config/app_config.dart';
 
@@ -65,14 +66,9 @@ class Restore {
     _isRestoring = true;
 
     try {
-      print('Restore - 开始从备份恢复: $backupFile');
-      print('  - 增量恢复: $incremental');
-
       await _performRestore(backupFile, incremental, onProgress);
-
-      print('Restore - 恢复完成');
     } catch (e) {
-      print('Restore - 恢复失败: $e');
+      AppLog().put('恢复备份出错\n$e', error: e);
       rethrow;
     } finally {
       _isRestoring = false;
@@ -93,9 +89,8 @@ class Restore {
     // Step 2: 解压 ZIP 文件
     try {
       await _extractZip(backupFile, path);
-      print('Restore - 解压完成');
     } catch (e) {
-      print('Restore - 解压失败: $e');
+      AppLog().put('复制解压文件出错\n$e', error: e);
       rethrow;
     }
     onProgress?.call(0.1);
@@ -194,8 +189,6 @@ class Restore {
     // Step 26: 清理临时目录
     await _deleteDirectory(path);
     onProgress?.call(1.0);
-
-    print('Restore._performRestore - 恢复完成');
   }
 
   /// 解压 ZIP 文件（对应原项目的 ZipUtils.unZipToPath）
@@ -232,13 +225,8 @@ class Restore {
     try {
       final file = File('$path/$fileName');
       if (!await file.exists()) {
-        print('Restore._fileToList - $fileName 文件不存在');
         return null;
       }
-
-      print(
-        'Restore._fileToList - 阅读恢复备份 $fileName 文件大小 ${await file.length()}',
-      );
 
       final json = await file.readAsString();
       final list = jsonDecode(json) as List;
@@ -246,10 +234,9 @@ class Restore {
           .map((item) => fromJson(item as Map<String, dynamic>))
           .toList();
 
-      print('Restore._fileToList - 阅读恢复备份 $fileName 列表大小 ${result.length}');
       return result;
     } catch (e) {
-      print('Restore._fileToList - $fileName 读取解析出错: $e');
+      AppLog().put('$fileName\n读取解析出错\n$e', error: e);
       return null;
     }
   }
@@ -323,8 +310,7 @@ class Restore {
       final file = File('$dir/bookSource.json');
       if (await file.exists()) {
         final json = await file.readAsString();
-        final count = await ImportOldData.importOldSource(json);
-        print('Restore._restoreBookSources - 从旧格式导入书源: $count 个');
+        await ImportOldData.importOldSource(json);
       }
       return;
     }
@@ -501,7 +487,7 @@ class Restore {
         await appDb.serverDao.insertServer(server: server);
       }
     } catch (e) {
-      print('Restore._restoreServers - 恢复服务器配置出错: $e');
+      AppLog().put('恢复服务器配置出错\n$e', error: e);
     }
   }
 
@@ -519,10 +505,8 @@ class Restore {
         inCacheDir: false, // filesDir
       );
       await aCache.put(DirectLinkUpload.ruleFileName, json);
-
-      print('Restore._restoreDirectLinkUpload - 恢复直链上传规则完成');
     } catch (e) {
-      print('Restore._restoreDirectLinkUpload - 恢复直链上传出错: $e');
+      AppLog().put('恢复直链上传出错\n$e', error: e);
     }
   }
 
@@ -550,10 +534,8 @@ class Restore {
 
       // 更新配置（对应原项目 ThemeConfig.upConfig）
       await ThemeConfig.upConfig();
-
-      print('Restore._restoreThemeConfig - 恢复主题配置完成');
     } catch (e) {
-      print('Restore._restoreThemeConfig - 恢复主题出错: $e');
+      AppLog().put('恢复主题出错\n$e', error: e);
     }
   }
 
@@ -567,10 +549,8 @@ class Restore {
 
       // 保存封面规则到缓存（对应原项目 BookCover.saveCoverRule）
       await BookCover.saveCoverRule(json);
-
-      print('Restore._restoreCoverConfig - 恢复封面规则完成');
     } catch (e) {
-      print('Restore._restoreCoverConfig - 恢复封面规则出错: $e');
+      AppLog().put('恢复封面规则出错\n$e', error: e);
     }
   }
 
@@ -597,11 +577,9 @@ class Restore {
 
         // 初始化配置
         await ReadBookConfig.initConfigs();
-
-        print('Restore._restoreReadConfig - 恢复阅读界面配置完成');
       }
     } catch (e) {
-      print('Restore._restoreReadConfig - 恢复阅读界面出错: $e');
+      AppLog().put('恢复阅读界面出错\n$e', error: e);
     }
 
     // 恢复共享配置
@@ -625,11 +603,9 @@ class Restore {
 
         // 初始化共享配置
         await ReadBookConfig.initShareConfig();
-
-        print('Restore._restoreReadConfig - 恢复共享阅读配置完成');
       }
     } catch (e) {
-      print('Restore._restoreReadConfig - 恢复共享阅读配置出错: $e');
+      AppLog().put('恢复阅读界面出错\n$e', error: e);
     }
   }
 
@@ -706,10 +682,8 @@ class Restore {
           }
         }
       }
-
-      print('Restore._restoreSharedPreferences - 恢复配置完成');
     } catch (e) {
-      print('Restore._restoreSharedPreferences - 恢复配置出错: $e');
+      // 原项目此处无 AppLog.put，忽略
     }
   }
 
@@ -730,7 +704,6 @@ class Restore {
 
       return deviceId;
     } catch (e) {
-      print('Restore._getDeviceId - 获取设备 ID 失败: $e');
       return 'unknown';
     }
   }

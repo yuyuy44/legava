@@ -279,7 +279,7 @@ class _BookshelfManageActivityState
             child: _canDrag
                 ? ReorderableListView.builder(
                     itemCount: displayBooks.length,
-                    onReorder: _onReorder,
+                    onReorderItem: _onReorderItem,
                     itemBuilder: (context, index) =>
                         _buildBookItem(displayBooks[index], index),
                   )
@@ -334,8 +334,7 @@ class _BookshelfManageActivityState
     );
   }
 
-  Future<void> _onReorder(int oldIndex, int newIndex) async {
-    if (newIndex > oldIndex) newIndex -= 1;
+  Future<void> _onReorderItem(int oldIndex, int newIndex) async {
     final books = List<Book>.from(_displayBooks);
     final item = books.removeAt(oldIndex);
     books.insert(newIndex, item);

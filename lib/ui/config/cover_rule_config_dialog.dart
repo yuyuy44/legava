@@ -47,7 +47,6 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
         _coverRuleController.text = rule.coverRule;
       });
     } catch (e) {
-      print('加载封面规则失败: $e');
       if (!mounted) return;
 
       // 加载失败时使用默认值

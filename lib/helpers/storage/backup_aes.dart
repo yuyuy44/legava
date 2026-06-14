@@ -49,7 +49,6 @@ class BackupAES {
       final encrypted = _encrypt(dataBytes);
       return base64Encode(encrypted);
     } catch (e) {
-      print('BackupAES.encryptBase64 失败: $e');
       return data; // 加密失败时返回原文
     }
   }
@@ -61,7 +60,6 @@ class BackupAES {
       final decrypted = _decrypt(encryptedBytes);
       return utf8.decode(decrypted);
     } catch (e) {
-      print('BackupAES.decryptBase64 失败: $e');
       return encryptedData; // 解密失败时返回原文
     }
   }

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
@@ -63,7 +64,6 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
       );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '初始化失败: $e');
-      print('AudioPlay: 初始化失败');
     }
   }
 
@@ -76,7 +76,6 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
         AudioPlayNotifier.instance.setBookSource(bookSource);
       }
     } catch (e) {
-      print('AudioPlay: 更新书源失败');
     }
   }
 
@@ -110,7 +109,6 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
         await _bookChapterDao.insertChapter(chapter: chapter);
       }
     } catch (e) {
-      print('AudioPlay: 换源失败');
     }
   }
 
@@ -122,7 +120,6 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
         await _bookDao.deleteBook(book: book);
       }
     } catch (e) {
-      print('AudioPlay: 从书架移除失败');
     }
   }
 
@@ -135,7 +132,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
       await WebBook.getBookInfoAwait(bookSource, book);
       return true;
     } catch (e) {
-      print('AudioPlay: 加载书籍信息失败');
+      AppLog().put('详情页出错', error: e, toast: true);
       return false;
     }
   }
@@ -180,7 +177,6 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
 
       return true;
     } catch (e) {
-      print('AudioPlay: 加载章节列表失败');
       return false;
     }
   }

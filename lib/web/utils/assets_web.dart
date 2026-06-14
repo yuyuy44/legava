@@ -75,7 +75,6 @@ class AssetsWeb {
         },
       );
     } catch (e) {
-      print('从文件系统加载资源失败: $assetPath - $e');
       return null;
     }
   }
@@ -96,7 +95,6 @@ class AssetsWeb {
         },
       );
     } catch (e) {
-      print('从 Flutter assets 加载资源失败: $assetPath - $e');
       return null;
     }
   }

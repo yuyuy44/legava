@@ -1,9 +1,7 @@
-import 'package:drift/native.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database_schema.dart'
-    hide isNull, isNotNull;
-import 'package:legado_flutter/data/dao/http_tts_dao.dart'
-    hide isNull, isNotNull;
+import 'package:legado_flutter/data/app_database_schema.dart';
+import 'package:legado_flutter/data/dao/http_tts_dao.dart';
 import 'package:legado_flutter/data/entities/http_tts.dart' as ht;
 
 AppDatabase createTestDb() {

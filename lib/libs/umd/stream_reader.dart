@@ -4,8 +4,8 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
-/// Dart 中的 short 类型别名（16位有符号整数）
-typedef short = int;
+/// Dart 中的 ShortType 类型别名（16位有符号整数）
+typedef ShortType = int;
 
 /// 流读取器 - 对应原项目 me.ag2s.umdlib.tool.StreamReader
 class StreamReader {
@@ -46,7 +46,7 @@ class StreamReader {
   }
 
   /// 读取小端序 16 位整数
-  short readShortLe() {
+  ShortType readShortLe() {
     final buffer = Uint8List(2);
     _file.readIntoSync(buffer);
     _incCount(2);
@@ -54,7 +54,7 @@ class StreamReader {
   }
 
   /// 读取大端序 16 位整数
-  short readShort() {
+  ShortType readShort() {
     final buffer = Uint8List(2);
     _file.readIntoSync(buffer);
     _incCount(2);

@@ -217,7 +217,6 @@ class DownloadService {
 
     // 检查是否已在下载列表（对应原项目 L97-100）
     if (_tasks.values.any((task) => task.url == url)) {
-      print('⚠️ 已在下载列表: $url');
       throw Exception('已在下载列表');
     }
 
@@ -261,10 +260,6 @@ class DownloadService {
 
       return downloadId;
     } catch (e) {
-      final msg = e is FileSystemException
-          ? '下载出错: 没有存储权限' // 对应原项目 SecurityException
-          : '下载出错: ${e.toString()}';
-      print('❌ $msg');
       rethrow;
     }
   }
@@ -296,15 +291,11 @@ class DownloadService {
         // 取消下载
         task.status = DownloadStatus.cancelled;
         task.endTime = DateTime.now();
-        print('ℹ️ 下载已取消: ${task.fileName}');
       } else {
         // 下载失败
         task.status = DownloadStatus.failed;
         task.error = e.toString();
         task.endTime = DateTime.now();
-
-        final msg = '下载失败: ${task.fileName}, 错误: ${e.toString()}';
-        print('❌ $msg');
       }
     }
   }
@@ -377,7 +368,6 @@ class DownloadService {
       final file = File(task.savePath);
 
       if (!file.existsSync()) {
-        print('❌ 文件不存在: ${task.savePath}');
         return;
       }
 
@@ -385,25 +375,19 @@ class DownloadService {
       if (Platform.isWindows) {
         // Windows: 使用explorer打开
         await Process.run('explorer', [task.savePath]);
-        print('✅ 已打开文件: $fileName');
       } else if (Platform.isMacOS) {
         // macOS: 使用open命令
         await Process.run('open', [task.savePath]);
-        print('✅ 已打开文件: $fileName');
       } else if (Platform.isLinux) {
         // Linux: 使用xdg-open
         await Process.run('xdg-open', [task.savePath]);
-        print('✅ 已打开文件: $fileName');
       } else if (Platform.isAndroid || Platform.isIOS) {
         // 移动端：需要url_launcher或其他插件
-        print('⚠️ 移动端需要添加url_launcher依赖来打开文件');
-        print('ℹ️ 文件位置: ${task.savePath}');
       } else {
-        print('⚠️ 不支持的平台，请手动打开文件');
-        print('ℹ️ 文件位置: ${task.savePath}');
+        // 不支持的平台，请手动打开文件
       }
     } catch (e) {
-      print('❌ 打开文件失败: $e');
+      // 打开文件失败
     }
   }
 
@@ -434,7 +418,6 @@ class DownloadService {
   /// 如果未完成则抛出异常
   void openDownload(int downloadId) {
     if (!_completeDownloads.contains(downloadId)) {
-      print('⚠️ 未完成，下载的文件夹Download');
       throw Exception('下载未完成，文件位于下载文件夹');
     }
 

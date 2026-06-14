@@ -453,188 +453,138 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                         children: [
                           // 左侧：布局选项（对应原项目 rgLayout）
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'view'.getString(context), // "视图"
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
+                            child: RadioGroup<int>(
+                              groupValue: bookshelfLayout,
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setState(() => bookshelfLayout = value);
+                                }
+                              },
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'view'.getString(context), // "视图"
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 8),
-                                // bookshelfLayout: 0=列表, 1=网格3列, 2=网格4列, 3=网格5列, 4=网格6列
-                                RadioListTile<int>(
-                                  value: 0,
-                                  groupValue: bookshelfLayout,
-                                  title: Text('layout_list'.getString(context)),
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      setState(() => bookshelfLayout = value);
-                                    }
-                                  },
-                                ),
-                                RadioListTile<int>(
-                                  value: 1,
-                                  groupValue: bookshelfLayout,
-                                  title: Text(
-                                    'layout_grid3'.getString(context),
+                                  const SizedBox(height: 8),
+                                  // bookshelfLayout: 0=列表, 1=网格3列, 2=网格4列, 3=网格5列, 4=网格6列
+                                  RadioListTile<int>(
+                                    value: 0,
+                                    title: Text('layout_list'.getString(context)),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      setState(() => bookshelfLayout = value);
-                                    }
-                                  },
-                                ),
-                                RadioListTile<int>(
-                                  value: 2,
-                                  groupValue: bookshelfLayout,
-                                  title: Text(
-                                    'layout_grid4'.getString(context),
+                                  RadioListTile<int>(
+                                    value: 1,
+                                    title: Text(
+                                      'layout_grid3'.getString(context),
+                                    ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      setState(() => bookshelfLayout = value);
-                                    }
-                                  },
-                                ),
-                                RadioListTile<int>(
-                                  value: 3,
-                                  groupValue: bookshelfLayout,
-                                  title: Text(
-                                    'layout_grid5'.getString(context),
+                                  RadioListTile<int>(
+                                    value: 2,
+                                    title: Text(
+                                      'layout_grid4'.getString(context),
+                                    ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      setState(() => bookshelfLayout = value);
-                                    }
-                                  },
-                                ),
-                                RadioListTile<int>(
-                                  value: 4,
-                                  groupValue: bookshelfLayout,
-                                  title: Text(
-                                    'layout_grid6'.getString(context),
+                                  RadioListTile<int>(
+                                    value: 3,
+                                    title: Text(
+                                      'layout_grid5'.getString(context),
+                                    ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      setState(() => bookshelfLayout = value);
-                                    }
-                                  },
-                                ),
-                              ],
+                                  RadioListTile<int>(
+                                    value: 4,
+                                    title: Text(
+                                      'layout_grid6'.getString(context),
+                                    ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           const VerticalDivider(),
                           // 右侧：排序选项（对应原项目 rgSort）
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'sort'.getString(context), // "排序"
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
+                            child: RadioGroup<int>(
+                              groupValue: bookshelfSort,
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setState(() => bookshelfSort = value);
+                                }
+                              },
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'sort'.getString(context), // "排序"
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 8),
-                                RadioListTile<int>(
-                                  value: 0,
-                                  groupValue: bookshelfSort,
-                                  title: Text(
-                                    'bookshelf_px_0'.getString(context),
+                                  const SizedBox(height: 8),
+                                  RadioListTile<int>(
+                                    value: 0,
+                                    title: Text(
+                                      'bookshelf_px_0'.getString(context),
+                                    ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      setState(() => bookshelfSort = value);
-                                    }
-                                  },
-                                ),
-                                RadioListTile<int>(
-                                  value: 1,
-                                  groupValue: bookshelfSort,
-                                  title: Text(
-                                    'bookshelf_px_1'.getString(context),
+                                  RadioListTile<int>(
+                                    value: 1,
+                                    title: Text(
+                                      'bookshelf_px_1'.getString(context),
+                                    ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      setState(() => bookshelfSort = value);
-                                    }
-                                  },
-                                ),
-                                RadioListTile<int>(
-                                  value: 2,
-                                  groupValue: bookshelfSort,
-                                  title: Text(
-                                    'bookshelf_px_2'.getString(context),
+                                  RadioListTile<int>(
+                                    value: 2,
+                                    title: Text(
+                                      'bookshelf_px_2'.getString(context),
+                                    ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      setState(() => bookshelfSort = value);
-                                    }
-                                  },
-                                ),
-                                RadioListTile<int>(
-                                  value: 3,
-                                  groupValue: bookshelfSort,
-                                  title: Text(
-                                    'bookshelf_px_3'.getString(context),
+                                  RadioListTile<int>(
+                                    value: 3,
+                                    title: Text(
+                                      'bookshelf_px_3'.getString(context),
+                                    ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      setState(() => bookshelfSort = value);
-                                    }
-                                  },
-                                ),
-                                RadioListTile<int>(
-                                  value: 4,
-                                  groupValue: bookshelfSort,
-                                  title: Text(
-                                    'bookshelf_px_4'.getString(context),
+                                  RadioListTile<int>(
+                                    value: 4,
+                                    title: Text(
+                                      'bookshelf_px_4'.getString(context),
+                                    ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      setState(() => bookshelfSort = value);
-                                    }
-                                  },
-                                ),
-                                RadioListTile<int>(
-                                  value: 5,
-                                  groupValue: bookshelfSort,
-                                  title: Text(
-                                    'bookshelf_px_5'.getString(context),
+                                  RadioListTile<int>(
+                                    value: 5,
+                                    title: Text(
+                                      'bookshelf_px_5'.getString(context),
+                                    ),
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      setState(() => bookshelfSort = value);
-                                    }
-                                  },
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ],

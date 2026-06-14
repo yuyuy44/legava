@@ -33,21 +33,16 @@ class WebSocketServer {
         await request.response.close();
       }
     });
-
-    print('WebSocket 服务器启动: port=$port');
   }
 
   /// 停止 WebSocket 服务器
   Future<void> stop() async {
     await _server?.close();
     _server = null;
-    print('WebSocket 服务器已停止');
   }
 
   /// 处理 WebSocket 连接（对应原项目 openWebSocket Line 9-23）
   void _handleWebSocket(WebSocket webSocket, String uri) {
-    print('WebSocket 连接: $uri');
-
     switch (uri) {
       case '/bookSourceDebug':
         // 书源调试 WebSocket（对应原项目 socket/BookSourceDebugWebSocket.kt）

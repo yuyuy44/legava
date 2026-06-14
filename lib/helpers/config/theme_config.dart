@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/models/book_cover.dart';
 import 'app_config.dart';
@@ -234,7 +235,6 @@ class ThemeConfig {
         configList.addAll(
           list.map((item) => Config.fromJson(item as Map<String, dynamic>)),
         );
-        print('ThemeConfig.initConfigs - 已加载 ${configList.length} 个主题配置');
       } else {
         // 使用默认配置（对应原项目 themeConfig.json 中的"默认"主题）
         configList.clear();
@@ -246,10 +246,8 @@ class ThemeConfig {
           backgroundColor: '#F5F5F5',
           bottomBackground: '#EEEEEE',
         ));
-        print('ThemeConfig.initConfigs - 使用默认主题配置');
       }
-    } catch (e) {
-      print('ThemeConfig.initConfigs - 读取配置出错: $e');
+    } catch (_) {
       configList.clear();
       configList.add(Config(
         themeName: '默认',
@@ -278,14 +276,8 @@ class ThemeConfig {
           final config = Config.fromJson(item as Map<String, dynamic>);
           addConfig(config);
         }
-
-        print('ThemeConfig.upConfig - 已加载 ${configList.length} 个主题配置');
-      } else {
-        print('ThemeConfig.upConfig - 配置文件不存在');
-      }
-    } catch (e) {
-      print('ThemeConfig.upConfig - 加载配置出错: $e');
-    }
+      } else {}
+    } catch (_) {}
   }
 
   /// 添加配置（对应原项目的 fun addConfig(newConfig: Config)）
@@ -320,7 +312,6 @@ class ThemeConfig {
         for (final bgFile in bgFiles) {
           if (bgFile is File && bgFile.path != bgImagePath) {
             await bgFile.delete();
-            print('ThemeConfig.clearBg - 删除未使用日间背景: ${bgFile.path}');
           }
         }
       }
@@ -334,15 +325,10 @@ class ThemeConfig {
         for (final bgFile in bgFiles) {
           if (bgFile is File && bgFile.path != bgImageNPath) {
             await bgFile.delete();
-            print('ThemeConfig.clearBg - 删除未使用夜间背景: ${bgFile.path}');
           }
         }
       }
-
-      print('ThemeConfig.clearBg - 清理完成');
-    } catch (e) {
-      print('ThemeConfig.clearBg - 清理失败: $e');
-    }
+    } catch (_) {}
   }
 
   // ==================== 主题应用（对应原项目的 applyDayNight）====================
@@ -372,16 +358,12 @@ class ThemeConfig {
   static void initNightMode() {
     // Flutter 中通过设置系统 UI 样式来实现夜间模式
     // 这里主要是更新 AppConfig.isNightTheme 的值
-    print(
-      'ThemeConfig.initNightMode - 夜间模式: ${AppConfig.instance.isNightTheme}',
-    );
   }
 
   /// 应用主题配置（对应原项目 ThemeConfig.applyTheme Line 242-268）
   static void applyTheme(BuildContext context) {
     // Flutter 中通过 SystemChrome 设置系统 UI 样式
     // 这里主要是根据 AppConfig 的配置来更新主题
-    print('ThemeConfig.applyTheme - 应用主题配置');
   }
 
   // ==================== 配置文件管理（对应原项目的 save/delConfig/applyConfig）====================
@@ -408,11 +390,7 @@ class ThemeConfig {
         configList.map((config) => config.toJson()).toList(),
       );
       await configFile.writeAsString(json);
-
-      print('ThemeConfig.save - 已保存 ${configList.length} 个主题配置');
-    } catch (e) {
-      print('ThemeConfig.save - 保存配置出错: $e');
-    }
+    } catch (_) {}
   }
 
   /// 删除配置（对应原项目 ThemeConfig.delConfig Line 114-117）
@@ -420,7 +398,6 @@ class ThemeConfig {
     if (index >= 0 && index < configList.length) {
       configList.removeAt(index);
       save();
-      print('ThemeConfig.delConfig - 已删除索引 $index 的配置');
     }
   }
 
@@ -435,9 +412,7 @@ class ThemeConfig {
         addConfig(config);
         return true;
       }
-    } catch (e) {
-      print('ThemeConfig.addConfigFromJson - 解析失败: $e');
-    }
+    } catch (_) {}
     return false;
   }
 
@@ -453,8 +428,7 @@ class ThemeConfig {
       int.parse(config.tpColor.replaceAll('#', '0x'));
       int.parse(config.tsColor.replaceAll('#', '0x'));
       return true;
-    } catch (e) {
-      print('ThemeConfig.validateConfig - 验证失败: $e');
+    } catch (_) {
       return false;
     }
   }
@@ -491,10 +465,8 @@ class ThemeConfig {
 
       // 应用主题变更
       applyDayNight(context);
-
-      print('ThemeConfig.applyConfig - 已应用主题: ${config.themeName}');
     } catch (e) {
-      print('ThemeConfig.applyConfig - 应用主题出错: $e');
+      AppLog().put('设置主题出错', error: e, toast: true);
     }
   }
 }

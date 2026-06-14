@@ -157,7 +157,7 @@ class ImageProviderManager {
 
       return Size(width.toDouble(), height.toDouble());
     } catch (e) {
-      print('❌ 获取图片尺寸失败: $e');
+      // 获取图片尺寸失败
 
       // 返回默认错误图片尺寸
       return const Size(100, 100);
@@ -182,8 +182,6 @@ class ImageProviderManager {
     // 检查是否需要替换规则（对应原项目 Line 186-189）
     if (book.getUseReplaceRule() && src.isEmpty) {
       book.setUseReplaceRule(false);
-      // Flutter 中没有 toastOnUi，使用 print 代替
-      print('❌ 错误: 图片 URL 为空');
     }
 
     // 获取文件路径（对应原项目 Line 190）
@@ -246,7 +244,7 @@ class ImageProviderManager {
       final provider = loadImage(path);
       await precacheImage(provider, context);
     } catch (e) {
-      print('❌ 预加载图片失败: $e');
+      // 预加载图片失败
     }
   }
 

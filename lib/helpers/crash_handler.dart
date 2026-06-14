@@ -28,6 +28,7 @@ import 'package:talker_flutter/talker_flutter.dart'; // Talker 日志系统
 import 'package:device_info_plus/device_info_plus.dart'; // 设备信息
 import 'package:flutter_inappwebview/flutter_inappwebview.dart'; // WebView User Agent
 import '../constants/app_const.dart';
+import '../constants/app_log.dart';
 import 'config/app_config.dart';
 import 'config/local_config.dart';
 
@@ -42,8 +43,8 @@ class CrashHandler {
 
   CrashHandler._internal();
 
-  /// 标签（对齐原项目 TAG，使用 UPPER_CASE）
-  static const String TAG = 'CrashHandler';
+  /// 标签（对齐原项目 TAG）
+  static const String tag = 'CrashHandler';
 
   /// 日志保留天数
   static const int logRetentionDays = 7;
@@ -65,8 +66,6 @@ class CrashHandler {
   /// 对应原项目: CrashHandler constructor L42-45
   void init() {
     if (_isInitialized) {
-      // 对齐原项目：无日志记录
-      print('$TAG: 已经初始化，跳过');
       return;
     }
 
@@ -97,7 +96,7 @@ class CrashHandler {
       return true; // 阻止默认处理
     };
 
-    talker.info('$TAG: 初始化完成');
+    // 对齐原项目：无额外日志
   }
 
   /// 处理 Flutter 错误
@@ -109,9 +108,8 @@ class CrashHandler {
 
     // 检查是否应该吸收异常
     if (_shouldAbsorb(exception)) {
-      // 对齐原项目 Line 52：只记录一次 AppLog
-      talker.warning('$TAG: 发生未捕获的异常\n$exception');
-      print('发生未捕获的异常\n$exception');
+      // 对齐原项目 Line 52：AppLog.put("发生未捕获的异常\n${ex.localizedMessage}", ex)
+      AppLog().put("发生未捕获的异常\n$exception", error: exception);
       // 继续事件循环（不崩溃）
       return;
     }
@@ -129,9 +127,8 @@ class CrashHandler {
   void _handlePlatformError(Object error, StackTrace stackTrace) {
     // 检查是否应该吸收异常
     if (_shouldAbsorb(error)) {
-      // 对齐原项目 Line 52：只记录一次 AppLog
-      talker.warning('$TAG: 发生未捕获的异常\n$error');
-      print('发生未捕获的异常\n$error');
+      // 对齐原项目 Line 52：AppLog.put("发生未捕获的异常\n${ex.localizedMessage}", ex)
+      AppLog().put("发生未捕获的异常\n$error", error: error);
       return;
     }
 
@@ -210,15 +207,12 @@ class CrashHandler {
 
       // 显示错误提示（简化版，原项目使用 longToastOnUiLegacy）
       // 对齐原项目 Line 84：longToastOnUiLegacy 没有 AppLog
-      talker.error('$TAG: 崩溃信息:\n$exception\n${stackTrace ?? ""}');
-      print('$TAG: 崩溃信息:\n$exception\n${stackTrace ?? ""}');
+      talker.error('$tag: 崩溃信息:\n$exception\n${stackTrace ?? ""}');
 
       // 等待 3 秒（原项目 Thread.sleep(3000)）
       await Future.delayed(const Duration(seconds: 3));
     } catch (e) {
       // 对齐原项目：handleException 没有 try-catch，所以这里也不应该有 AppLog
-      talker.error('$TAG: 处理异常时出错', e);
-      print('$TAG: 处理异常时出错: $e');
     }
   }
 
@@ -259,7 +253,6 @@ class CrashHandler {
       await _cleanupOldLogs();
     } catch (e) {
       // 对齐原项目 Line 154-155, 156-167：静默失败，无 AppLog
-      print('$TAG: 保存崩溃日志失败: $e');
     }
   }
 
@@ -330,7 +323,7 @@ class CrashHandler {
       }
     } catch (e) {
       map['error'] = '收集设备信息失败: $e';
-      talker.error('$TAG: 收集设备信息失败', e);
+      talker.error('$tag: 收集设备信息失败', e);
     }
 
     return map;
@@ -411,7 +404,6 @@ class CrashHandler {
       await _writeCrashLog(rootPath, crashLog, fileName);
     } catch (e) {
       // 对齐原项目 Line 156-167：runCatching，静默失败
-      print('$TAG: 保存到缓存目录失败: $e');
     }
   }
 
@@ -430,8 +422,6 @@ class CrashHandler {
     await file.writeAsString(crashLog);
 
     // 对齐原项目：saveCrashInfo2File 没有 AppLog
-    talker.info('$TAG: 崩溃日志已保存: ${file.path}');
-    print('$TAG: 崩溃日志已保存: ${file.path}');
   }
 
   /// 清理旧日志
@@ -462,14 +452,11 @@ class CrashHandler {
           if (stat.modified.millisecondsSinceEpoch < exceedTimeMillis) {
             await entity.delete();
             // 对齐原项目 Line 158-163：清理旧日志没有 AppLog
-            talker.info('$TAG: 已删除旧日志: ${entity.path}');
-            print('$TAG: 已删除旧日志: ${entity.path}');
           }
         }
       }
     } catch (e) {
       // 对齐原项目 Line 156-167：runCatching，静默失败
-      print('$TAG: 清理旧日志失败: $e');
     }
   }
 
@@ -478,8 +465,6 @@ class CrashHandler {
   /// 对应原项目: doHeapDump() L173-186
   static Future<void> doHeapDump({bool manually = false}) async {
     if (!Platform.isAndroid) {
-      // 对齐原项目 Line 173-186：doHeapDump 没有 AppLog
-      print('$TAG: 堆转储仅支持 Android 平台');
       return;
     }
 
@@ -487,7 +472,6 @@ class CrashHandler {
       // 对齐原项目: heapDir = appCtx.externalCache.getFile("heapDump")
       final cacheDirs = await getExternalCacheDirectories();
       if (cacheDirs == null || cacheDirs.isEmpty) {
-        print('$TAG: 无法获取外部缓存目录，堆转储失败');
         return;
       }
 
@@ -511,12 +495,10 @@ class CrashHandler {
       });
 
       // 对齐原项目 Line 173-186：doHeapDump 没有 AppLog
-      print('$TAG: 堆转储已保存: $heapDumpName');
-    } on PlatformException catch (e) {
+    } on PlatformException {
       // MethodChannel 未注册或原生代码未实现
-      print('$TAG: 堆转储失败（原生插件未实现）: ${e.message}');
-    } catch (e) {
-      print('$TAG: 堆转储失败: $e');
+    } catch (_) {
+      // 静默失败
     }
   }
 

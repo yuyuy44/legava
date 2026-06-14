@@ -42,8 +42,7 @@ class OnLineImportViewModel
   /// 对应原项目: BaseAssociationViewModel.successLive
   @override
   Future<void> onImportSuccess(String type, String json) async {
-    // 在线导入不需要处理此回调，由其他模块处理
-    print('在线导入成功: $type');
+    // 在线导入成功，由其他模块处理
   }
 
   /// 从 URL 获取文本内容

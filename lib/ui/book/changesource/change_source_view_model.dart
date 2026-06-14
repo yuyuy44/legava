@@ -10,6 +10,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/source_config.dart';
 import 'package:legado_flutter/helpers/source/source_help.dart';
 import 'package:legado_flutter/models/web_book/web_book.dart';
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 
 /// 换源状态
 class ChangeSourceState {
@@ -279,7 +280,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       results.removeWhere((s) => s.origin == searchBook.origin);
       state = state.copyWith(searchResults: results);
     } catch (e) {
-      print('ChangeSource: 禁用书源失败 - ${searchBook.origin}');
+      AppLog().put('ChangeSource: 禁用书源失败 - ${searchBook.origin}', error: e);
     }
   }
 
@@ -293,7 +294,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       results.removeWhere((s) => s.origin == searchBook.origin);
       state = state.copyWith(searchResults: results);
     } catch (e) {
-      print('ChangeSource: 删除书源失败 - ${searchBook.origin}');
+      AppLog().put('ChangeSource: 删除书源失败 - ${searchBook.origin}', error: e);
     }
   }
 
@@ -394,7 +395,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       results.insert(0, searchBook);
       state = state.copyWith(searchResults: results);
     } catch (e) {
-      print('ChangeSource: 置顶失败 - $e');
+      AppLog().put('ChangeSource: 置顶失败', error: e);
     }
   }
 
@@ -421,7 +422,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       results.add(searchBook);
       state = state.copyWith(searchResults: results);
     } catch (e) {
-      print('ChangeSource: 置底失败 - $e');
+      AppLog().put('ChangeSource: 置底失败', error: e);
     }
   }
 

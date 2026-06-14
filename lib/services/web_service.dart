@@ -36,6 +36,7 @@ import '../constants/book_type.dart'; // BookType
 import '../web/utils/assets_web.dart'; // AssetsWeb
 import '../api/controller/book_controller.dart'; // BookController
 import '../utils/json_utils.dart'; // JsonUtils
+import '../constants/app_log.dart';
 
 /// Web服务状态
 enum WebServiceStatus {
@@ -203,8 +204,6 @@ class WebService {
 
       // 发送地址更新事件（对应原项目 Line 172）
       _addressController.add(_hostAddresses);
-
-      print('Web 服务启动成功: $_hostAddress:${_config.httpPort}');
     } on SocketException catch (e) {
       _status = WebServiceStatus.error;
       _statusController.add(_status);
@@ -212,12 +211,12 @@ class WebService {
           'Web服务启动失败: ${e.message}'
           '${e.osError != null ? ' (errno=${e.osError!.errorCode})' : ''}'
           '\n请检查端口是否被占用或防火墙是否阻止访问';
-      print(msg);
+      AppLog().put('Web 服务启动失败', error: e);
       throw Exception(msg);
     } catch (e) {
       _status = WebServiceStatus.error;
       _statusController.add(_status);
-      print('Web 服务启动失败: $e');
+      AppLog().put('Web 服务启动失败', error: e);
       rethrow;
     }
   }
@@ -235,7 +234,7 @@ class WebService {
         try {
           await WakelockPlus.disable();
         } catch (e) {
-          print('释放唤醒锁失败: $e');
+          AppLog().put('释放唤醒锁失败', error: e);
         }
       }
 
@@ -254,12 +253,10 @@ class WebService {
       _hostAddresses.clear();
       _hostAddress = '';
       _addressController.add(_hostAddresses);
-
-      print('Web 服务已停止');
     } catch (e) {
       _status = WebServiceStatus.error;
       _statusController.add(_status);
-      print('Web 服务停止失败: $e');
+      AppLog().put('Web 服务停止失败', error: e);
     }
   }
 
@@ -373,12 +370,11 @@ class WebService {
           if (port != basePort) {
             onPortChanged(port);
           }
-          print('服务器启动: ${address.address}:$port');
           return server;
         } catch (e) {
           lastError = e;
           consecutiveFails++;
-          print('绑定 ${address.address}:$port 失败 (连续第$consecutiveFails次): $e');
+          AppLog().put('绑定失败', error: e);
         }
       }
     }
@@ -561,8 +557,6 @@ class WebService {
 
   /// 处理 WebSocket 连接（对应原项目 WebSocketServer.openWebSocket Line 9-23）
   void _handleWebSocket(WebSocket webSocket, String uri) {
-    print('WebSocket 连接: $uri');
-
     switch (uri) {
       case '/bookSourceDebug':
         _handleBookSourceDebugWebSocket(webSocket);
@@ -581,8 +575,6 @@ class WebService {
 
   /// 书源调试 WebSocket（对应原项目 BookSourceDebugWebSocket）
   void _handleBookSourceDebugWebSocket(WebSocket webSocket) {
-    print('书源调试 WebSocket 连接建立');
-
     // 心跳机制（对应原项目 Line 26-34）
     final heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
       if (webSocket.readyState == WebSocket.open) {
@@ -629,7 +621,7 @@ class WebService {
             webSocket.close(1000, '调试结束');
           }
         } catch (e) {
-          print('书源调试错误: $e');
+          AppLog().put('书源调试错误', error: e);
           webSocket.add('调试错误: $e');
           webSocket.close(1000, '调试结束');
         }
@@ -637,20 +629,17 @@ class WebService {
       onDone: () {
         heartbeatTimer.cancel();
         Debug.cancelDebug(destroy: true);
-        print('书源调试连接关闭');
       },
       onError: (error) {
         heartbeatTimer.cancel();
         Debug.cancelDebug(destroy: true);
-        print('书源调试错误: $error');
+        AppLog().put('书源调试错误', error: error);
       },
     );
   }
 
   /// 订阅源调试 WebSocket（对应原项目 RssSourceDebugWebSocket）
   void _handleRssSourceDebugWebSocket(WebSocket webSocket) {
-    print('订阅源调试 WebSocket 连接建立');
-
     // 心跳机制（对应原项目 Line 26-34）
     final heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
       if (webSocket.readyState == WebSocket.open) {
@@ -696,7 +685,7 @@ class WebService {
             webSocket.close(1000, '调试结束');
           }
         } catch (e) {
-          print('订阅源调试错误: $e');
+          AppLog().put('订阅源调试错误', error: e);
           webSocket.add('调试错误: $e');
           webSocket.close(1000, '调试结束');
         }
@@ -704,12 +693,11 @@ class WebService {
       onDone: () {
         heartbeatTimer.cancel();
         Debug.cancelDebug(destroy: true);
-        print('订阅源调试连接关闭');
       },
       onError: (error) {
         heartbeatTimer.cancel();
         Debug.cancelDebug(destroy: true);
-        print('订阅源调试错误: $error');
+        AppLog().put('订阅源调试错误', error: error);
       },
     );
   }
@@ -793,17 +781,16 @@ class WebService {
           // 搜索完成（对应原项目 Line 70）
           webSocket.close(1000, 'Search finish');
         } catch (e) {
-          print('书籍搜索错误: $e');
+          AppLog().put('书籍搜索错误', error: e);
           webSocket.close(1000, 'Search finish');
         }
       },
       onDone: () {
         heartbeatTimer.cancel();
-        print('书籍搜索连接关闭');
       },
       onError: (error) {
         heartbeatTimer.cancel();
-        print('书籍搜索错误: $error');
+        AppLog().put('书籍搜索错误', error: error);
       },
     );
   }
@@ -1068,8 +1055,6 @@ class WebService {
           'errorMsg': '缺少 fileData 参数或文件为空',
         });
       }
-
-      print('接收到文件上传: $fileName (${fileBytes.length} bytes)');
 
       // 4. 调用 BookController.addLocalBook
       // 注意：当前实现将字节数组转换为字符串传递（临时方案）
@@ -1391,7 +1376,7 @@ class WebService {
       client.close();
       return null;
     } catch (e) {
-      print('下载图片失败: $e');
+      AppLog().put('下载图片失败', error: e);
       return null;
     }
   }
@@ -1806,7 +1791,7 @@ Future<void> serveWebService() async {
       try {
         await WakelockPlus.enable();
       } catch (e) {
-        print('获取唤醒锁失败: $e');
+        AppLog().put('获取唤醒锁失败', error: e);
       }
     }
   }
@@ -1849,7 +1834,7 @@ class _BookSourceDebugCallback implements Callback {
         }
       }
     } catch (e) {
-      print('发送调试日志失败: $e');
+      AppLog().put('发送调试日志失败', error: e);
     }
   }
 }
@@ -1879,7 +1864,7 @@ class _RssSourceDebugCallback implements Callback {
         }
       }
     } catch (e) {
-      print('发送调试日志失败: $e');
+      AppLog().put('发送调试日志失败', error: e);
     }
   }
 }

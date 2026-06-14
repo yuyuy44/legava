@@ -575,7 +575,7 @@ p {
           ArchiveFile('OEBPS/Text/chapter_$i.html', htmlData.length, htmlData),
         );
       } catch (e) {
-        print('ExportBookService._generateChapters - 处理章节失败: $e');
+        AppLog().put('导出书籍出错', error: e);
       }
     }
   }

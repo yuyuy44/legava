@@ -22,7 +22,7 @@ enum MediaButtonType {
 
 /// 媒体按钮监听器
 class MediaButtonReceiver {
-  static const String TAG = 'MediaButtonReceiver';
+  static const String tag = 'MediaButtonReceiver';
 
   /// 媒体按钮事件回调
   static Function(MediaButtonType)? onMediaButtonPressed;
@@ -86,8 +86,6 @@ class MediaButtonReceiver {
 
   /// 处理媒体按钮事件（对应原项目 handleIntent Line 39-71）
   static Future<bool> handleMediaButton(MediaButtonType type) async {
-    print('$TAG: Receive mediaButton event, type: $type');
-
     switch (type) {
       case MediaButtonType.previous:
         await _handlePreviousButton();
@@ -155,7 +153,6 @@ class MediaButtonReceiver {
 
     // 4. 如果是媒体键且配置不允许通过媒体键触发朗读，则退出
     if (isMediaKey && !config.readAloudByMediaButton) {
-      print('$TAG: 媒体键触发朗读被禁用');
       return;
     }
 
@@ -166,14 +163,12 @@ class MediaButtonReceiver {
     if (hasAnyActivity) {
       // 6. 如果有界面存在，发送事件通知
       eventBus.emit(constants.EventBus.mediaButton, true);
-      print('$TAG: 发送 MEDIA_BUTTON 事件通知');
       return;
     }
 
     // 7. 检查是否允许在退出时响应媒体键
     final activitySize = LifecycleHelp().routeSize;
     if (!config.mediaButtonOnExit && activitySize == 0 && isMediaKey) {
-      print('$TAG: 退出时不响应媒体键');
       return;
     }
 
@@ -185,11 +180,9 @@ class MediaButtonReceiver {
   static Future<void> _pauseAll() async {
     if (onReadAloudPause != null) {
       await onReadAloudPause!();
-      print('$TAG: ReadAloud.pause()');
     }
     if (onAudioPlayPause != null) {
       await onAudioPlayPause!();
-      print('$TAG: AudioPlay.pause()');
     }
   }
 
@@ -197,11 +190,9 @@ class MediaButtonReceiver {
   static Future<void> _resumeAll() async {
     if (onReadAloudResume != null) {
       await onReadAloudResume!();
-      print('$TAG: ReadAloud.resume()');
     }
     if (onAudioPlayResume != null) {
       await onAudioPlayResume!();
-      print('$TAG: AudioPlay.resume()');
     }
   }
 
@@ -210,9 +201,6 @@ class MediaButtonReceiver {
     // 更新朗读引擎类
     if (onReadAloudUpReadAloudClass != null) {
       await onReadAloudUpReadAloudClass!();
-      print('$TAG: ReadAloud.upReadAloudClass()');
-    } else {
-      print('$TAG: 警告: 未注入 onReadAloudUpReadAloudClass 回调');
     }
 
     // 检查是否有当前书籍
@@ -222,9 +210,6 @@ class MediaButtonReceiver {
       // 10. 如果有书籍，直接朗读
       if (onReadBookReadAloud != null) {
         await onReadBookReadAloud!();
-        print('$TAG: ReadBook.readAloud()');
-      } else {
-        print('$TAG: 警告: 未注入 onReadBookReadAloud 回调');
       }
     } else {
       // 11. 如果没有书籍，加载最后阅读的书籍
@@ -232,18 +217,14 @@ class MediaButtonReceiver {
         final lastReadBook = await onGetLastReadBook!();
 
         if (lastReadBook != null) {
-          print('$TAG: 加载最后阅读的书籍: $lastReadBook');
-
           // 重置数据
           if (onReadBookResetData != null) {
             await onReadBookResetData!(lastReadBook);
-            print('$TAG: ReadBook.resetData()');
           }
 
           // 清除文本章节
           if (onReadBookClearTextChapter != null) {
             await onReadBookClearTextChapter!();
-            print('$TAG: ReadBook.clearTextChapter()');
           }
 
           // 加载内容并开始朗读
@@ -252,16 +233,10 @@ class MediaButtonReceiver {
               // 加载完成后开始朗读
               if (onReadBookReadAloud != null) {
                 onReadBookReadAloud!();
-                print('$TAG: ReadBook.readAloud()');
               }
             });
-            print('$TAG: ReadBook.loadContent(false)');
           }
-        } else {
-          print('$TAG: 没有最后阅读的书籍');
         }
-      } else {
-        print('$TAG: 警告: 未注入 onGetLastReadBook 回调');
       }
     }
   }

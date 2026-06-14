@@ -498,46 +498,45 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
     showModalBottomSheet(
       context: context,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 全部书源（对应原项目 R.string.all_source）
-            ListTile(
-              leading: Radio<String>(
-                value: '',
-                groupValue: state.selectedGroup,
-                onChanged: (value) {
-                  Navigator.pop(context);
-                  if (value != null) {
-                    notifier.changeToAllGroup();
-                  }
-                },
-              ),
-              title: const Text('全部书源'),
-              onTap: () {
-                Navigator.pop(context);
+        child: RadioGroup<String>(
+          groupValue: state.selectedGroup,
+          onChanged: (value) {
+            Navigator.pop(context);
+            if (value != null) {
+              if (value.isEmpty) {
                 notifier.changeToAllGroup();
-              },
-            ),
-            // 分组列表（对应原项目 groups.forEach）
-            ...state.groups.map((group) => ListTile(
-              leading: Radio<String>(
-                value: group,
-                groupValue: state.selectedGroup,
-                onChanged: (value) {
+              } else {
+                notifier.changeGroup(value);
+              }
+            }
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 全部书源（对应原项目 R.string.all_source）
+              ListTile(
+                leading: Radio<String>(
+                  value: '',
+                ),
+                title: const Text('全部书源'),
+                onTap: () {
                   Navigator.pop(context);
-                  if (value != null) {
-                    notifier.changeGroup(group);
-                  }
+                  notifier.changeToAllGroup();
                 },
               ),
-              title: Text(group),
-              onTap: () {
-                Navigator.pop(context);
-                notifier.changeGroup(group);
-              },
-            )),
-          ],
+              // 分组列表（对应原项目 groups.forEach）
+              ...state.groups.map((group) => ListTile(
+                leading: Radio<String>(
+                  value: group,
+                ),
+                title: Text(group),
+                onTap: () {
+                  Navigator.pop(context);
+                  notifier.changeGroup(group);
+                },
+              )),
+            ],
+          ),
         ),
       ),
     );

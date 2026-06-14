@@ -838,7 +838,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               crossAxisSpacing: 12,
             ),
             itemCount: LauncherIconHelp.availableIcons.length,
-            itemBuilder: (context, index) {
+            itemBuilder: (_, index) {
               final iconInfo = LauncherIconHelp.availableIcons[index];
               final isSelected = iconInfo.key == currentIcon;
               return InkWell(
@@ -849,14 +849,13 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                   if (success) {
                     // 保存选择到配置（对应原项目 PreferKey.launcherIcon）
                     AppConfig.instance.launcherIcon = iconInfo.key;
-                    Navigator.pop(context);
+                    Navigator.pop(this.context);
                     setState(() {});
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    ScaffoldMessenger.of(this.context).showSnackBar(
                       SnackBar(content: Text('图标已更换为${iconInfo.name}')),
                     );
                   } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    ScaffoldMessenger.of(this.context).showSnackBar(
                       const SnackBar(content: Text('图标更换失败，请检查设备是否支持')),
                     );
                   }

@@ -337,7 +337,7 @@ class RemoteNotifier extends StateNotifier<RemoteState> {
           final progress = totalCount > 0 ? completedCount / totalCount : 1.0;
           state = state.copyWith(syncProgress: progress);
         } catch (e) {
-          print('下载书籍 ${remoteBook.filename} 失败: $e');
+          // 下载书籍失败
         }
       }
 
@@ -356,13 +356,11 @@ class RemoteNotifier extends StateNotifier<RemoteState> {
           final progress = totalOps > 0 ? completedOps / totalOps : 1.0;
           state = state.copyWith(syncProgress: progress);
         } catch (e) {
-          print('上传书籍 ${localBook.name} 失败: $e');
+          // 上传书籍失败
         }
       }
 
       state = state.copyWith(isSyncing: false, syncProgress: 1.0, error: null);
-
-      print('同步完成: 下载 ${booksToDownload.length} 本书籍');
     } catch (e) {
       state = state.copyWith(
         isSyncing: false,

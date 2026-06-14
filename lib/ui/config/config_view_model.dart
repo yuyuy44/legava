@@ -23,9 +23,8 @@ class ConfigViewModel extends StateNotifier<ConfigState> {
   Future<void> upWebDavConfig() async {
     try {
       await AppWebDav().upConfig();
-      print('更新 WebDav 配置成功');
     } catch (e) {
-      print('更新 WebDav 配置失败: $e');
+      AppLog().put('更新 WebDav 配置失败', error: e);
     }
   }
 
@@ -40,10 +39,8 @@ class ConfigViewModel extends StateNotifier<ConfigState> {
       if (await cacheDir.exists()) {
         await cacheDir.delete(recursive: true);
       }
-
-      print('清除缓存成功');
     } catch (e) {
-      print('清除缓存失败: $e');
+      AppLog().put('清除缓存失败', error: e);
       rethrow;
     }
   }
@@ -66,13 +63,11 @@ class ConfigViewModel extends StateNotifier<ConfigState> {
         await hwsWebviewDir.delete(recursive: true);
       }
 
-      print('清除 WebView 数据成功');
-
       // 4. 延迟3秒后重启应用（对应原项目 Line 38-39）
       await Future.delayed(const Duration(seconds: 3));
       restartApp();
     } catch (e) {
-      print('清除 WebView 数据失败: $e');
+      AppLog().put('清除 WebView 数据失败', error: e);
       rethrow;
     }
   }
@@ -97,8 +92,6 @@ class ConfigViewModel extends StateNotifier<ConfigState> {
   /// - Desktop (Windows/Linux/macOS): 使用 Process.start 重新启动
   /// - Android/iOS: 使用 SystemNavigator.pop() 优雅退出（而非 exit(0)）
   void restartApp() {
-    print('重启应用');
-
     // 对于桌面平台，可以尝试重新启动
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
       try {
@@ -109,7 +102,7 @@ class ConfigViewModel extends StateNotifier<ConfigState> {
         // 退出当前进程
         exit(0);
       } catch (e) {
-        print('重启应用失败: $e');
+        AppLog().put('重启应用失败', error: e);
         exit(0);
       }
     } else {

@@ -831,7 +831,6 @@ class Book with RuleDataInterface, BaseBook {
         await appDb.bookDao.insertBook(book: this);
       }
     } catch (e) {
-      print('Book.save - 保存失败: $e');
       rethrow;
     }
   }
@@ -871,7 +870,6 @@ class Book with RuleDataInterface, BaseBook {
       }
       postEvent(EventBus.upBookShelf, bookUrl);
     } catch (e) {
-      print('Book.delete - 删除失败: $e');
       rethrow;
     }
   }

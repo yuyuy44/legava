@@ -4,6 +4,7 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
 import 'package:legado_flutter/helpers/book/content_processor.dart'; // ContentProcessor
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import 'search_result.dart';
 
 /// 全文搜索状态
@@ -83,7 +84,7 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
       state = state.copyWith(book: book, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '初始化失败: $e');
-      print('SearchContent: 初始化失败');
+      AppLog().put('SearchContent: 初始化失败', error: e);
     }
   }
 
@@ -157,7 +158,7 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
 
       return results;
     } catch (e) {
-      print('SearchContent: 搜索章节失败');
+      AppLog().put('SearchContent: 搜索章节失败', error: e);
       return [];
     }
   }
@@ -271,7 +272,7 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
       );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '搜索失败: $e');
-      print('SearchContent: 全文搜索失败');
+      AppLog().put('SearchContent: 全文搜索出错', error: e);
     }
   }
 }

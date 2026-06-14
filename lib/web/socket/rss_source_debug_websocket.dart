@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import '../../data/app_database.dart' show appDb;
 import '../../models/debug.dart';
+import '../../constants/app_log.dart';
 
 class RssSourceDebugWebSocket {
   final WebSocket webSocket;
@@ -16,8 +17,6 @@ class RssSourceDebugWebSocket {
   }
 
   void _init() {
-    print('订阅源调试 WebSocket 连接建立');
-
     _heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
       if (webSocket.readyState == WebSocket.open) {
         webSocket.add('ping');
@@ -64,11 +63,10 @@ class RssSourceDebugWebSocket {
       },
       onDone: () {
         _cleanup();
-        print('订阅源调试连接关闭');
       },
       onError: (error) {
         _cleanup();
-        print('订阅源调试错误: $error');
+        AppLog().put('订阅源调试错误', error: error);
       },
     );
   }
@@ -106,7 +104,7 @@ class _DebugCallback implements Callback {
         }
       }
     } catch (e) {
-      print('发送调试日志失败: $e');
+      AppLog().put('发送调试日志失败', error: e);
     }
   }
 }

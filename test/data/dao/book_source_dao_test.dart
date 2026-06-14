@@ -768,7 +768,6 @@ void main() {
       );
       final parts = await dao.allPart;
       expect(parts.length, 2);
-      expect(parts.every((p) => p is BookSourcePart), isTrue);
     });
 
     test(

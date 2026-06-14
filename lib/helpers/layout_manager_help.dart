@@ -26,7 +26,7 @@ class LayoutManagerHelp {
   LayoutManagerHelp._internal();
 
   /// 标签（对齐原项目命名风格）
-  static const String TAG = 'LayoutManagerHelp';
+  static const String tag = 'LayoutManagerHelp';
 
   // ==================== 线性布局（对应原项目 linear）====================
 

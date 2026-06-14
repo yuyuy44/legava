@@ -10,6 +10,8 @@
 library;
 
 import 'package:audio_service/audio_service.dart';
+import 'package:legado_flutter/constants/app_log.dart';
+
 import '../receivers/media_button_receiver.dart';
 // ReadAloudNotifier
 import '../services/tts_read_aloud_service.dart'; // TtsReadAloudService
@@ -17,8 +19,6 @@ import '../services/tts_read_aloud_service.dart'; // TtsReadAloudService
 
 /// 音频服务处理器
 class LegadoAudioHandler extends BaseAudioHandler {
-  static const String TAG = 'LegadoAudioHandler';
-
   /// ReadBookNotifier 引用（用于跳转功能）
   static dynamic _readBookNotifier;
 
@@ -27,7 +27,7 @@ class LegadoAudioHandler extends BaseAudioHandler {
   /// 在应用初始化后调用，用于实现 seek() 跳转功能
   static void setReadBookNotifier(dynamic notifier) {
     _readBookNotifier = notifier;
-    print('$TAG: ReadBookNotifier 引用已设置');
+    AppLog().put('ReadBookNotifier 引用已设置');
   }
 
   /// 初始化音频服务
@@ -50,7 +50,7 @@ class LegadoAudioHandler extends BaseAudioHandler {
 
   @override
   Future<void> play() async {
-    print('$TAG: play() - 播放');
+    AppLog().put('play() - 播放');
 
     // 更新播放状态
     updatePlaybackState(isPlaying: true);
@@ -61,7 +61,7 @@ class LegadoAudioHandler extends BaseAudioHandler {
 
   @override
   Future<void> pause() async {
-    print('$TAG: pause() - 暂停');
+    AppLog().put('pause() - 暂停');
 
     // 更新播放状态
     updatePlaybackState(isPlaying: false);
@@ -72,7 +72,7 @@ class LegadoAudioHandler extends BaseAudioHandler {
 
   @override
   Future<void> skipToNext() async {
-    print('$TAG: skipToNext() - 下一曲');
+    AppLog().put('skipToNext() - 下一曲');
 
     // 通过 MediaButtonReceiver 处理下一曲逻辑
     await MediaButtonReceiver.handleMediaButton(MediaButtonType.next);
@@ -80,7 +80,7 @@ class LegadoAudioHandler extends BaseAudioHandler {
 
   @override
   Future<void> skipToPrevious() async {
-    print('$TAG: skipToPrevious() - 上一曲');
+    AppLog().put('skipToPrevious() - 上一曲');
 
     // 通过 MediaButtonReceiver 处理上一曲逻辑
     await MediaButtonReceiver.handleMediaButton(MediaButtonType.previous);
@@ -88,7 +88,7 @@ class LegadoAudioHandler extends BaseAudioHandler {
 
   @override
   Future<void> stop() async {
-    print('$TAG: stop() - 停止');
+    AppLog().put('stop() - 停止');
 
     // 更新播放状态
     updatePlaybackState(isPlaying: false);
@@ -97,18 +97,18 @@ class LegadoAudioHandler extends BaseAudioHandler {
     final ttsService = TtsReadAloudService();
     await ttsService.stop();
 
-    print('$TAG: TTS 朗读服务已停止');
+    AppLog().put('TTS 朗读服务已停止');
 
     await super.stop();
   }
 
   @override
   Future<void> seek(Duration position) async {
-    print('$TAG: seek() - 跳转到 $position');
+    AppLog().put('seek() - 跳转到 $position');
 
     // 检查 ReadBookNotifier 是否已设置
     if (_readBookNotifier == null) {
-      print('$TAG: seek() - ReadBookNotifier 未设置，无法跳转');
+      AppLog().put('seek() - ReadBookNotifier 未设置，无法跳转');
       playbackState.add(playbackState.value.copyWith(updatePosition: position));
       await super.seek(position);
       return;
@@ -127,8 +127,8 @@ class LegadoAudioHandler extends BaseAudioHandler {
       final estimatedPageIndex =
           (seconds * charsPerSecond * currentSpeed / charsPerPage).round();
 
-      print(
-        '$TAG: seek() - 估算页面索引: $estimatedPageIndex (时长: ${seconds}s, 语速: $currentSpeed)',
+      AppLog().put(
+        'seek() - 估算页面索引: $estimatedPageIndex (时长: ${seconds}s, 语速: $currentSpeed)',
       );
 
       // 调用 ReadBookNotifier.skipToPage()
@@ -136,14 +136,14 @@ class LegadoAudioHandler extends BaseAudioHandler {
       _readBookNotifier.skipToPage(
         estimatedPageIndex,
         success: () {
-          print('$TAG: seek() - 跳转成功');
+          AppLog().put('seek() - 跳转成功');
         },
       );
 
       // 更新播放状态
       playbackState.add(playbackState.value.copyWith(updatePosition: position));
     } catch (e) {
-      print('$TAG: seek() - 跳转失败: $e');
+      AppLog().put('seek() - 跳转失败', error: e);
       playbackState.add(playbackState.value.copyWith(updatePosition: position));
     }
 
@@ -152,13 +152,13 @@ class LegadoAudioHandler extends BaseAudioHandler {
 
   @override
   Future<void> setSpeed(double speed) async {
-    print('$TAG: setSpeed() - 设置速度 $speed');
+    AppLog().put('setSpeed() - 设置速度 $speed');
 
     // 调整 TTS 语速（对应原项目 upSpeechRate()）
     final ttsService = TtsReadAloudService();
     await ttsService.setSpeechRate(speed);
 
-    print('$TAG: TTS 语速已调整为 $speed');
+    AppLog().put('TTS 语速已调整为 $speed');
 
     playbackState.add(playbackState.value.copyWith(speed: speed));
 

@@ -141,7 +141,6 @@ class AnalyzeByXPath {
       }
       return null;
     } catch (e) {
-      print('[XPath] Error executing query "$xPath": $e');
       return null;
     }
   }

@@ -10,7 +10,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/keyboard_assist.dart'; // KeyboardAssist
-// AppLog
+import 'package:legado_flutter/constants/app_log.dart';
 
 /// 辅助按键实体（对齐原项目 KeyboardAssist）
 /// 注意：这里使用简化的实体，实际应使用 data/entities/keyboard_assist.dart
@@ -56,7 +56,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
       });
     } catch (e) {
       // 记录错误日志（对齐原项目 Line 80）
-      print('辅助按键配置获取数据失败\n$e');
+      AppLog().put('辅助按键配置获取数据失败', error: e);
       if (!mounted) return;
       setState(() {
         _isLoading = false;
@@ -140,11 +140,8 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
   }
 
   /// 拖拽排序（对齐原项目 Line 163-179）
-  void _onReorder(int oldIndex, int newIndex) {
+  void _onReorderItem(int oldIndex, int newIndex) {
     setState(() {
-      if (newIndex > oldIndex) {
-        newIndex -= 1;
-      }
       final item = _assists.removeAt(oldIndex);
       _assists.insert(newIndex, item);
 
@@ -206,7 +203,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
                   ? const Center(child: CircularProgressIndicator())
                   : ReorderableListView.builder(
                       itemCount: _assists.length,
-                      onReorder: _onReorder,
+                      onReorderItem: _onReorderItem,
                       itemBuilder: (context, index) {
                         final assist = _assists[index];
                         return ListTile(

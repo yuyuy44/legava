@@ -10,11 +10,11 @@ bool _loggedNonStandardJSON = false;
 
 /// 解析模式
 enum AnalyzeMode {
-  Default, // 默认（CSS选择器）
-  Js, // JavaScript
-  Json, // JSONPath
-  XPath, // XPath
-  Regex, // 正则表达式
+  defaultMode, // 默认（CSS选择器）
+  js, // JavaScript
+  json, // JSONPath
+  xpath, // XPath
+  regex, // 正则表达式
 }
 
 /// 源规则类
@@ -52,7 +52,7 @@ class SourceRule {
   static const int _defaultRuleType = 0;
 
   /// 构造函数
-  SourceRule(this._analyzer, String ruleStr, {this.mode = AnalyzeMode.Default})
+  SourceRule(this._analyzer, String ruleStr, {this.mode = AnalyzeMode.defaultMode})
     : rule = ruleStr,
       replaceRegex = '',
       replacement = '',
@@ -87,9 +87,8 @@ class SourceRule {
             putMap.addAll(putJson);
           }
         } catch (e) {
-          // JSON格式不规范时输出警告（仅警告一次）
+          // JSON格式不规范时仅警告一次
           if (!_loggedNonStandardJSON) {
-            print('≡@put 规则 JSON 格式不规范，请改为规范格式');
             _loggedNonStandardJSON = true;
           }
           // 尝试宽松模式解析
@@ -128,22 +127,22 @@ class SourceRule {
     }
 
     // 识别规则模式前缀
-    if (mode == AnalyzeMode.Default) {
+    if (mode == AnalyzeMode.defaultMode) {
       final lowerRule = processedRule.toLowerCase();
       if (lowerRule.startsWith('@js:')) {
-        mode = AnalyzeMode.Js;
+        mode = AnalyzeMode.js;
         processedRule = processedRule.substring(4);
       } else if (lowerRule.startsWith('@json:')) {
-        mode = AnalyzeMode.Json;
+        mode = AnalyzeMode.json;
         processedRule = processedRule.substring(6);
       } else if (lowerRule.startsWith('@xpath:')) {
-        mode = AnalyzeMode.XPath;
+        mode = AnalyzeMode.xpath;
         processedRule = processedRule.substring(7);
       } else if (lowerRule.startsWith('@css:')) {
-        mode = AnalyzeMode.Default;
+        mode = AnalyzeMode.defaultMode;
         processedRule = processedRule.substring(5);
       } else if (lowerRule.startsWith('@regex:')) {
-        mode = AnalyzeMode.Regex;
+        mode = AnalyzeMode.regex;
         processedRule = processedRule.substring(7);
       }
     }
@@ -205,7 +204,7 @@ class SourceRule {
               }
             }
           } catch (e) {
-            print('JS执行错误: $e');
+            // JS执行错误，跳过
           }
         }
       } else if (regType == _getRuleType) {
@@ -278,7 +277,7 @@ class SourceRule {
               }
             }
           } catch (e) {
-            print('JS执行错误: $e');
+            // JS执行错误，跳过
           }
         }
       } else if (regType == _getRuleType) {

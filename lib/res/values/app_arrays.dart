@@ -73,7 +73,7 @@ class AppArrays {
   ];
 
   /// 对应原项目 R.array.NavBarColors (4 项)
-  static const List<String> NavBarColors = [
+  static const List<String> navBarColors = [
     'Auto',
     'Black',
     'White',

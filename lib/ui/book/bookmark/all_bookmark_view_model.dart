@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/bookmark.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:intl/intl.dart';
 
 /// 所有书签状态
@@ -83,7 +84,7 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
           .toList();
       state = state.copyWith(bookmarks: newBookmarks);
     } catch (e) {
-      print('AllBookmark: 删除书签失败');
+      // 删除书签失败（原项目无日志）
     }
   }
 
@@ -98,7 +99,6 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
       }).toList();
       state = state.copyWith(bookmarks: newBookmarks);
     } catch (e) {
-      print('AllBookmark: 更新书签失败');
       rethrow;
     }
   }
@@ -120,10 +120,9 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
       // 写入文件
       final file = File(filePath);
       await file.writeAsString(jsonString);
-
-      print('书签导出成功: $filePath');
     } catch (e) {
-      print('AllBookmark: 导出书签失败');
+      // 对应原项目 AppLog.put("导出失败\n${it.localizedMessage}", it, true)
+      AppLog().put('导出书签失败\n$e', error: e, toast: true);
       rethrow;
     }
   }
@@ -165,10 +164,9 @@ class AllBookmarkViewModel extends StateNotifier<AllBookmarkState> {
       // 写入文件
       final file = File(filePath);
       await file.writeAsString(buffer.toString());
-
-      print('书签导出成功: $filePath');
     } catch (e) {
-      print('AllBookmark: 导出书签失败');
+      // 对应原项目 AppLog.put("导出失败\n${it.localizedMessage}", it, true)
+      AppLog().put('导出书签失败\n$e', error: e, toast: true);
       rethrow;
     }
   }

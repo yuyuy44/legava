@@ -792,54 +792,51 @@ class _GlyphTableComponent {
 /// 缓冲区读取器
 class _BufferReader {
   final ByteData _byteData;
-  int _position;
+  int position;
   
   _BufferReader(Uint8List buffer, int index)
       : _byteData = buffer.buffer.asByteData(),
-        _position = index;
-  
-  int get position => _position;
-  set position(int value) => _position = value;
+        position = index;
   
   int readUInt64() {
-    final value = _byteData.getInt64(_position);
-    _position += 8;
+    final value = _byteData.getInt64(position);
+    position += 8;
     return value;
   }
   
   int readUInt32() {
-    final value = _byteData.getUint32(_position);
-    _position += 4;
+    final value = _byteData.getUint32(position);
+    position += 4;
     return value;
   }
   
   int readInt32() {
-    final value = _byteData.getInt32(_position);
-    _position += 4;
+    final value = _byteData.getInt32(position);
+    position += 4;
     return value;
   }
   
   int readUInt16() {
-    final value = _byteData.getUint16(_position);
-    _position += 2;
+    final value = _byteData.getUint16(position);
+    position += 2;
     return value;
   }
   
   int readInt16() {
-    final value = _byteData.getInt16(_position);
-    _position += 2;
+    final value = _byteData.getInt16(position);
+    position += 2;
     return value;
   }
   
   int readUInt8() {
-    final value = _byteData.getUint8(_position);
-    _position += 1;
+    final value = _byteData.getUint8(position);
+    position += 1;
     return value;
   }
   
   int readInt8() {
-    final value = _byteData.getInt8(_position);
-    _position += 1;
+    final value = _byteData.getInt8(position);
+    position += 1;
     return value;
   }
   
@@ -847,9 +844,9 @@ class _BufferReader {
     assert(len >= 0);
     final result = Uint8List(len);
     for (var i = 0; i < len; i++) {
-      result[i] = _byteData.getUint8(_position + i);
+      result[i] = _byteData.getUint8(position + i);
     }
-    _position += len;
+    position += len;
     return result;
   }
   
@@ -857,8 +854,8 @@ class _BufferReader {
     assert(len >= 0);
     final result = List<int>.filled(len, 0);
     for (var i = 0; i < len; ++i) {
-      result[i] = _byteData.getUint8(_position);
-      _position += 1;
+      result[i] = _byteData.getUint8(position);
+      position += 1;
     }
     return result;
   }
@@ -867,8 +864,8 @@ class _BufferReader {
     assert(len >= 0);
     final result = List<int>.filled(len, 0);
     for (var i = 0; i < len; ++i) {
-      result[i] = _byteData.getInt16(_position);
-      _position += 2;
+      result[i] = _byteData.getInt16(position);
+      position += 2;
     }
     return result;
   }
@@ -877,8 +874,8 @@ class _BufferReader {
     assert(len >= 0);
     final result = List<int>.filled(len, 0);
     for (var i = 0; i < len; ++i) {
-      result[i] = _byteData.getUint16(_position);
-      _position += 2;
+      result[i] = _byteData.getUint16(position);
+      position += 2;
     }
     return result;
   }
@@ -887,8 +884,8 @@ class _BufferReader {
     assert(len >= 0);
     final result = List<int>.filled(len, 0);
     for (var i = 0; i < len; ++i) {
-      result[i] = _byteData.getInt32(_position);
-      _position += 4;
+      result[i] = _byteData.getInt32(position);
+      position += 4;
     }
     return result;
   }

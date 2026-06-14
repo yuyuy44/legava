@@ -13,6 +13,7 @@ import '../../models/debug.dart';
 import '../../constants/book_source_type.dart';
 import '../../data/app_database.dart'; // appDb
 import '../../helpers/config/app_config.dart'; // AppConfig
+import '../../constants/app_log.dart'; // AppLog
 
 /// 校验状态枚举
 enum CheckStatus {
@@ -124,12 +125,12 @@ class CheckSourceService {
   /// 启动服务
   void start(List<BookSourcePart> sources) {
     if (_isRunning) {
-      print('⚠️ 已有书源在校验，等完成后再试');
+      AppLog().putDebug('已有书源在校验，等完成后再试');
       return;
     }
 
     if (sources.isEmpty) {
-      print('⚠️ 没有要校验的书源');
+      AppLog().putDebug('没有要校验的书源');
       return;
     }
 
@@ -139,7 +140,7 @@ class CheckSourceService {
     _isRunning = true;
 
     // 输出开始信息
-    print('[CheckSource] 开始校验 ${sources.length} 个书源');
+    AppLog().putDebug('开始校验 ${sources.length} 个书源');
 
     // 调用初始进度回调
     onProgress?.call('开始校验', 0, sources.length);
@@ -181,7 +182,7 @@ class CheckSourceService {
     onProgress?.call(message, current, total);
 
     // 输出到控制台（调试用）
-    print('[CheckSource] $message');
+    AppLog().putDebug(message);
   }
 
   /// 恢复校验
@@ -233,7 +234,7 @@ class CheckSourceService {
 
       // 调用完成回调（对应原项目 postEvent(EventBus.CHECK_SOURCE_DONE, 0)）
       onComplete?.call();
-      print('[CheckSource] 校验完成');
+      AppLog().putDebug('校验完成');
       return;
     }
 

@@ -52,7 +52,7 @@ class TimeBatteryReceiver {
         onBatteryChanged?.call(level);
       }
     } catch (e) {
-      print('获取电量失败: $e');
+      // 获取电量失败
     }
   }
 
@@ -61,7 +61,7 @@ class TimeBatteryReceiver {
     try {
       return await _battery.batteryLevel;
     } catch (e) {
-      print('获取电量失败: $e');
+      // 获取电量失败
       return -1;
     }
   }

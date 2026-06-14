@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart'; // WidgetsBinding
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/constants/app_pattern.dart'; // AppPattern
 // AppLog
 import 'package:legado_flutter/constants/event_bus.dart'; // EventBus, postEvent
@@ -91,13 +92,12 @@ class ChapterProvider {
           .loadFont(fontPath)
           .then((fontFamily) {
             if (fontFamily != null) {
-              print('[ChapterProvider] 字体加载成功: $fontFamily');
               // 字体加载完成后，需要重新创建 TextPainter 以应用新字体
               _createTextPainters();
             }
           })
           .catchError((e) {
-            print('[ChapterProvider] 字体加载失败: $e');
+            AppLog().put('字体加载失败', error: e);
           });
     }
 
@@ -302,7 +302,8 @@ class ChapterProvider {
     visibleBottom = paddingTop + visibleHeight;
 
     if (paddingLeft >= visibleRight || paddingTop >= visibleBottom) {
-      print("边距设置过大，请重新设置");
+      // 对应原项目 AppLog.put("边距设置过大，请重新设置", toast = true)
+      AppLog().put('边距设置过大，请重新设置', toast: true);
       setFallbackLayout();
     }
   }

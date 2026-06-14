@@ -262,9 +262,8 @@ class SourceHelp {
         // 批量更新排序（对应原项目: appDb.bookSourceDao.upOrder(sources)）
         await appDb.bookSourceDao.upOrder(bookSourcesList: sources);
       }
-    } catch (e) {
+    } catch (_) {
       // 调整失败，静默处理
-      print('Failed to adjust sort number: $e');
     }
   }
 

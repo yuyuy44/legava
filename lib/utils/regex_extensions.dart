@@ -303,7 +303,6 @@ class RegexExtensions {
         return result;
       } catch (e) {
         // JS 执行失败，降级为普通替换
-        print('JS 替换执行失败: $e，降级为普通替换');
         return text.replaceAll(pattern, actualReplacement);
       }
     } else {

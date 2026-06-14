@@ -300,8 +300,7 @@ class BookController {
       try {
         await AppWebDav.uploadBookProgress(book);
       } catch (e) {
-        // WebDAV 上传失败不影响本地保存，仅记录错误
-        print('WebDAV 同步失败: $e');
+        // WebDAV 上传失败不影响本地保存（原项目使用 printOnDebug）
       }
 
       // 保存书籍（对应原项目 Line 232: book.save()）
@@ -381,8 +380,7 @@ class BookController {
           },
         );
       } catch (e) {
-        // WebDAV 上传失败不影响本地保存，仅记录错误
-        print('WebDAV 同步失败: $e');
+        // WebDAV 上传失败不影响本地保存
         // 如果 WebDAV 失败，仍然更新 syncTime
         book.syncTime = DateTime.now().millisecondsSinceEpoch;
       }
@@ -405,8 +403,7 @@ class BookController {
         // 释放容器
         container.dispose();
       } catch (e) {
-        // ReadBook 更新失败不影响本地保存，仅记录错误
-        print('ReadBook 进度更新失败: $e');
+        // ReadBook 更新失败不影响本地保存（原项目使用 printOnDebug）
       }
 
       return returnData.setData('');

@@ -6,10 +6,10 @@ import 'package:flutter_open_chinese_convert/flutter_open_chinese_convert.dart';
 /// 转换类型枚举（对应原项目的 TransType）
 enum TransType {
   /// 繁体转简体
-  TRADITIONAL_TO_SIMPLE,
+  traditionalToSimple,
 
   /// 简体转繁体
-  SIMPLE_TO_TRADITIONAL,
+  simpleToTraditional,
 }
 
 class ChineseUtils {
@@ -527,7 +527,7 @@ class ChineseUtils {
   /// 预加载简繁转换引擎（对应原项目 Line 21-23: preLoad）
   ///
   /// [async] 是否异步加载
-  /// [transTypes] 转换类型列表（TransType.TRADITIONAL_TO_SIMPLE 或 TransType.SIMPLE_TO_TRADITIONAL）
+  /// [transTypes] 转换类型列表（TransType.traditionalToSimple 或 TransType.simpleToTraditional）
   ///
   /// flutter_open_chinese_convert 使用原生平台插件，无需手动初始化转换器，
   /// 此方法保留以对齐原项目接口，仅执行一次空转换以预热原生引擎。
@@ -536,17 +536,17 @@ class ChineseUtils {
       // 预热：执行一次空转换以加载原生引擎
       for (final transType in transTypes) {
         switch (transType) {
-          case TransType.TRADITIONAL_TO_SIMPLE:
+          case TransType.traditionalToSimple:
             await ChineseConverter.convert('', T2S());
             break;
-          case TransType.SIMPLE_TO_TRADITIONAL:
+          case TransType.simpleToTraditional:
             await ChineseConverter.convert('', S2T());
             break;
         }
       }
 
       // 如果是繁体转简体，需要修复字典
-      if (transTypes.contains(TransType.TRADITIONAL_TO_SIMPLE)) {
+      if (transTypes.contains(TransType.traditionalToSimple)) {
         fixT2sDict();
       }
     } catch (e) {

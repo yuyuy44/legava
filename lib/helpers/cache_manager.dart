@@ -58,7 +58,7 @@ class CacheManager {
         _jsBridge.call('cachePut', [key, value.toString(), saveTime]);
         return;
       } catch (e) {
-        print('CacheManager.put 桥接调用失败: $e');
+        // 原项目无 AppLog 调用
       }
     }
 
@@ -91,7 +91,7 @@ class CacheManager {
           return result;
         }
       } catch (e) {
-        print('CacheManager.get 桥接调用失败: $e');
+        // 原项目无 AppLog 调用
       }
     }
 
@@ -137,7 +137,7 @@ class CacheManager {
       try {
         _jsBridge.call('cachePutFile', [key, value, saveTime]);
       } catch (e) {
-        print('CacheManager.putFile 桥接调用失败: $e');
+        // 原项目无 AppLog 调用
       }
     }
   }
@@ -152,7 +152,7 @@ class CacheManager {
           return result;
         }
       } catch (e) {
-        print('CacheManager.getFile 桥接调用失败: $e');
+        // 原项目无 AppLog 调用
       }
     }
 
@@ -169,7 +169,7 @@ class CacheManager {
       try {
         _jsBridge.call('cacheDelete', [key]);
       } catch (e) {
-        print('CacheManager.delete 桥接调用失败: $e');
+        // 原项目无 AppLog 调用
       }
     }
   }

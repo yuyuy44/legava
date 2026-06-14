@@ -77,15 +77,12 @@ class ShortCuts {
         ];
         // 调用原生代码构建快捷方式
         await _channel.invokeMethod('buildShortcuts', shortcuts);
-        print('✅ 快捷方式构建成功 (${Platform.operatingSystem})');
-      } else {
-        // Windows/Linux/macOS 不支持
-        print('ℹ️ 当前平台不支持快捷方式: ${Platform.operatingSystem}');
       }
-    } on PlatformException catch (e) {
-      print('❌ 快捷方式构建失败: ${e.message}');
-    } catch (e) {
-      print('❌ 快捷方式构建异常: $e');
+      // Windows/Linux/macOS 不支持快捷方式
+    } on PlatformException {
+      // 快捷方式构建失败（原项目无日志）
+    } catch (_) {
+      // 快捷方式构建异常（原项目无日志）
     }
   }
 

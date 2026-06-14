@@ -1026,7 +1026,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     try {
       chapters = await LocalBookUtils.getChapterList(tempBook);
     } catch (e) {
-      print('ImportLocal: 解析章节列表失败: $e');
+      AppLog().put('ImportLocal: 解析章节列表失败', error: e);
     }
 
     // 2. 尝试解析文件元数据获取作者
@@ -1039,7 +1039,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         }
       }
     } catch (e) {
-      print('ImportLocal: 解析文件元数据失败');
+      AppLog().put('ImportLocal: 解析文件元数据失败', error: e);
     }
 
     // 3. 创建 Book 对象（bookUrl 指向内部副本）

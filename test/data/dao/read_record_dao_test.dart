@@ -1,9 +1,8 @@
-import 'package:drift/native.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legado_flutter/data/app_database_schema.dart'
-    hide isNull, isNotNull, ReadRecord;
-import 'package:legado_flutter/data/dao/read_record_dao.dart'
-    hide isNull, isNotNull;
+    hide ReadRecord;
+import 'package:legado_flutter/data/dao/read_record_dao.dart';
 import 'package:legado_flutter/data/entities/read_record.dart';
 
 AppDatabase createTestDb() {

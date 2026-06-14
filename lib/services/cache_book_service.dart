@@ -148,7 +148,7 @@ class CacheBookService {
         _processTasks();
       } catch (e) {
         // 异常时调用 stop() 释放 Wakelock，防止永远不释放
-        print('CacheBookService._processTasks - 未捕获异常: $e');
+        AppLog().put('缓存下载出错', error: e);
         stop();
       }
     });
@@ -499,7 +499,7 @@ class CacheBookService {
       }
     } catch (e) {
       // 图片下载失败不影响章节内容缓存，只记录错误
-      print('图片下载失败: $e');
+      AppLog().put('图片下载错误', error: e);
     }
   }
 
@@ -587,12 +587,12 @@ class CacheBookService {
         bytes = decodedBytes;
       } else {
         // 解密失败，记录日志但仍使用原数据
-        print('警告：图片解密失败，使用原数据 [$imageUrl]');
+        AppLog().put('图片解密失败，使用原数据 [$imageUrl]');
       }
 
       // 7. 验证图片有效性（可选）
       if (!_checkImage(bytes)) {
-        print('警告：图片数据可能异常 [$imageUrl]');
+        AppLog().put('图片数据可能异常 [$imageUrl]');
       }
 
       // 8. 保存图片到文件
@@ -605,7 +605,7 @@ class CacheBookService {
       });
     } catch (e) {
       // 单个图片下载失败不影响其他图片，只记录错误
-      print('图片下载失败 [$imageUrl]: $e');
+      AppLog().put('图片下载错误 [$imageUrl]', error: e);
     } finally {
       // 10. 释放互斥锁
       _imageDownloadLocks.remove(imageUrl);
@@ -734,7 +734,7 @@ class CacheBookService {
         await manager.dispose();
       }
     } catch (e) {
-      print('图片解密异常 [$imageUrl]: $e');
+      AppLog().put('图片解密异常 [$imageUrl]', error: e);
       return null; // 解密失败返回 null，使用原数据
     }
   }
@@ -798,7 +798,7 @@ class CacheBookService {
       // 无法解析，返回 null
       return null;
     } catch (e) {
-      print('解析 JS 结果失败: $e');
+      AppLog().put('下载章节失败', error: e);
       return null;
     }
   }

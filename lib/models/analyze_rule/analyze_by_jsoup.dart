@@ -109,7 +109,6 @@ class AnalyzeByJSoup {
       return parser.parse(preprocessed);
     } catch (e) {
       // XML解析失败，回退到HTML解析
-      print('[JSoup] XML解析失败，回退到HTML解析: $e');
       return parser.parse(xmlStr);
     }
   }
@@ -150,7 +149,6 @@ class AnalyzeByJSoup {
       }
       return null;
     } catch (e) {
-      print('[CSS] Error executing selector "$selector": $e');
       return null;
     }
   }

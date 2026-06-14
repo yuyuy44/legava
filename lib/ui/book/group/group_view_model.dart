@@ -48,7 +48,6 @@ class GroupViewModel extends StateNotifier<GroupState> {
       state = state.copyWith(groupList: groupList, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载失败: $e');
-      print('Group: 加载分组异常');
     }
   }
 
@@ -62,7 +61,6 @@ class GroupViewModel extends StateNotifier<GroupState> {
       // 重新加载
       await loadGroups();
     } catch (e) {
-      print('Group: 更新分组失败');
       rethrow;
     }
   }
@@ -95,7 +93,6 @@ class GroupViewModel extends StateNotifier<GroupState> {
       // 重新加载
       await loadGroups();
     } catch (e) {
-      print('Group: 添加分组失败');
       rethrow;
     }
   }
@@ -115,7 +112,6 @@ class GroupViewModel extends StateNotifier<GroupState> {
             .toList(),
       );
     } catch (e) {
-      print('Group: 删除分组失败');
       rethrow;
     }
   }
@@ -131,7 +127,6 @@ class GroupViewModel extends StateNotifier<GroupState> {
 
       state = state.copyWith(groupList: reorderedGroups);
     } catch (e) {
-      print('Group: 更新分组顺序失败');
       rethrow;
     }
   }

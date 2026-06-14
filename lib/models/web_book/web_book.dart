@@ -28,6 +28,7 @@ import 'book_info.dart'; // BookInfoParser
 import 'book_chapter_list.dart'; // BookChapterListParser
 import '../debug.dart'; // Debug
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
+import '../../constants/app_log.dart'; // AppLog
 
 /// 网络书籍状态
 class WebBookState {
@@ -466,13 +467,11 @@ class WebBook {
     // 检查正文规则
     final contentRule = bookSource.getContentRuleMap();
     if (contentRule['content'] == null || contentRule['content']!.isEmpty) {
-      print('⇒正文规则为空,使用章节链接:${bookChapter.url}');
       return bookChapter.url;
     }
 
     // 一级目录不解析
     if (bookChapter.isVolume && bookChapter.url.startsWith(bookChapter.title)) {
-      print('⇒一级目录正文不解析规则');
       return bookChapter.tag ?? '';
     }
 
@@ -522,7 +521,7 @@ class WebBook {
           res = checkResult;
         }
       } catch (e) {
-        print('执行 loginCheckJs 失败: $e');
+        AppLog().put('执行 loginCheckJs 失败', error: e);
       }
     }
 

@@ -13,6 +13,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:legado_flutter/constants/app_log.dart';
 import '../../constants/prefer_key.dart';
 import '../../utils/bitmap_utils.dart';
 import '../../utils/zip_utils.dart';
@@ -127,8 +128,7 @@ class ReadBookConfig {
           // 文件不存在，使用默认黑色
           bgMeanColor = 0xFF000000;
         }
-      } catch (e) {
-        print('ReadBookConfig.upBg - 计算图片平均颜色失败: $e');
+      } catch (_) {
         bgMeanColor = 0xFF000000;
       }
     } else {
@@ -396,17 +396,15 @@ class ReadBookConfig {
         configList.addAll(
           list.map((item) => Config.fromJson(item as Map<String, dynamic>)),
         );
-        print('ReadBookConfig.initConfigs - 已加载 ${configList.length} 个配置');
       } else {
         // 使用默认配置
         configList.clear();
         for (var i = 0; i < 5; i++) {
           configList.add(Config());
         }
-        print('ReadBookConfig.initConfigs - 使用默认配置');
       }
     } catch (e) {
-      print('ReadBookConfig.initConfigs - 读取配置出错: $e');
+      AppLog().put('读取排版配置文件出错', error: e);
       // 出错时使用默认配置
       configList.clear();
       for (var i = 0; i < 5; i++) {
@@ -425,14 +423,11 @@ class ReadBookConfig {
         final json = await shareFile.readAsString();
         final map = jsonDecode(json) as Map<String, dynamic>;
         shareConfig = Config.fromJson(map);
-        print('ReadBookConfig.initShareConfig - 已加载共享配置');
       } else {
         // 使用第 6 个配置或默认配置
         shareConfig = configList.length > 5 ? configList[5] : Config();
-        print('ReadBookConfig.initShareConfig - 使用默认共享配置');
       }
-    } catch (e) {
-      print('ReadBookConfig.initShareConfig - 读取共享配置出错: $e');
+    } catch (_) {
       shareConfig = configList.length > 5 ? configList[5] : Config();
     }
   }
@@ -558,7 +553,6 @@ class ReadBookConfig {
         for (final bgFile in bgFiles) {
           if (bgFile is File && !bgs.contains(bgFile.path)) {
             await bgFile.delete();
-            print('ReadBookConfig.clearBgAndCache - 删除未使用背景: ${bgFile.path}');
           }
         }
       }
@@ -569,7 +563,6 @@ class ReadBookConfig {
 
       if (await readConfigCacheDir.exists()) {
         await readConfigCacheDir.delete(recursive: true);
-        print('ReadBookConfig.clearBgAndCache - 已清除阅读配置缓存');
       }
 
       // 4. 删除 readConfig.zip（对应原项目 Line 180-181）
@@ -578,13 +571,8 @@ class ReadBookConfig {
 
       if (await zipFile.exists()) {
         await zipFile.delete();
-        print('ReadBookConfig.clearBgAndCache - 已删除 readConfig.zip');
       }
-
-      print('ReadBookConfig.clearBgAndCache - 清理完成');
-    } catch (e) {
-      print('ReadBookConfig.clearBgAndCache - 清理失败: $e');
-    }
+    } catch (_) {}
   }
 
   /// 导入阅读配置（对应原项目 ReadBookConfig.import Line 460-528）
@@ -717,10 +705,8 @@ class ReadBookConfig {
         config.bgStrEInk = bgPath;
       }
 
-      print('ReadBookConfig.import - 成功导入配置: ${config.name}');
       return config;
     } catch (e) {
-      print('ReadBookConfig.import - 导入失败: $e');
       rethrow;
     }
   }
@@ -754,10 +740,7 @@ class ReadBookConfig {
         final shareJson = jsonEncode(shareConfig!.toJson());
         await shareFile.writeAsString(shareJson);
       }
-
-      print('ReadBookConfig.saveConfigList - 已保存 ${configList.length} 个配置');
     } catch (e) {
-      print('ReadBookConfig.saveConfigList - 保存失败: $e');
       rethrow;
     }
   }

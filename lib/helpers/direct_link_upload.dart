@@ -146,8 +146,7 @@ class DirectLinkUpload {
       final jsonStr = await configFile.readAsString();
       final json = jsonDecode(jsonStr) as Map<String, dynamic>;
       return UploadRule.fromJson(json);
-    } catch (e) {
-      print('读取上传规则配置失败: $e');
+    } catch (_) {
       return null;
     }
   }
@@ -166,7 +165,6 @@ class DirectLinkUpload {
       final configFile = File('${appDir.path}/$ruleFileName');
       await configFile.writeAsString(jsonEncode(rule.toJson()));
     } catch (e) {
-      print('保存上传规则配置失败: $e');
       rethrow;
     }
   }
@@ -179,9 +177,7 @@ class DirectLinkUpload {
       if (await configFile.exists()) {
         await configFile.delete();
       }
-    } catch (e) {
-      print('删除上传规则配置失败: $e');
-    }
+    } catch (_) {}
   }
 
   /// 获取当前规则的摘要
@@ -204,8 +200,7 @@ class DirectLinkUpload {
     try {
       final config = jsonDecode(configStr) as Map<String, dynamic>;
       return {'url': url, 'config': config};
-    } catch (e) {
-      print('解析上传配置失败: $e');
+    } catch (_) {
       return {'url': url, 'config': null};
     }
   }
@@ -240,7 +235,6 @@ class DirectLinkUpload {
         return ArchiveUtils.zipBytes(bytes, fileName);
       }
     } catch (e) {
-      print('压缩文件失败: $e');
       rethrow;
     }
   }

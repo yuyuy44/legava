@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
+import '../constants/app_log.dart';
 import '../helpers/config/app_config.dart';
 import '../helpers/crash_handler.dart';
 import '../utils/zip_utils.dart';
@@ -26,12 +27,12 @@ class LogSaveHelper {
     try {
       final backupPath = AppConfig.instance.backupPath;
       if (backupPath == null || backupPath.isEmpty) {
-        print('LogSaveHelper: 未设置备份目录');
         return;
       }
 
       if (!AppConfig.instance.recordLog) {
-        print('LogSaveHelper: 未开启日志记录，请去其他设置里打开记录日志');
+        // 对应原项目 toast 提示（原项目无 AppLog，仅有 toast）
+        AppLog().put('未开启日志记录，请去其他设置里打开记录日志', toast: true);
         // 等待 3 秒让用户看到提示
         await Future.delayed(const Duration(seconds: 3));
       }
@@ -42,7 +43,7 @@ class LogSaveHelper {
           await _copyLogsSaf(backupPath);
           await _copyHeapDumpSaf(backupPath);
         } else {
-          print('LogSaveHelper: 非 Android 平台不支持 SAF URI: $backupPath');
+          // 非 Android 平台不支持 SAF URI
         }
       } else {
         final backupDir = Directory(backupPath);
@@ -54,10 +55,9 @@ class LogSaveHelper {
         // 复制堆转储文件
         await _copyHeapDump(backupDir);
       }
-
-      print('LogSaveHelper: 已保存至备份目录');
     } catch (e) {
-      print('LogSaveHelper: 保存日志出错\n$e');
+      // 对应原项目 AppLog.put("保存日志出错\n${it.localizedMessage}", it, true)
+      AppLog().put('保存日志出错\n$e', error: e, toast: true);
     }
   }
 
@@ -68,17 +68,15 @@ class LogSaveHelper {
     try {
       final backupPath = AppConfig.instance.backupPath;
       if (backupPath == null || backupPath.isEmpty) {
-        print('LogSaveHelper: 未设置备份目录');
         return;
       }
 
       if (!AppConfig.instance.recordHeapDump) {
-        print('LogSaveHelper: 未开启堆转储记录，请去其他设置里打开记录堆转储');
+        // 对应原项目 toast 提示
+        AppLog().put('未开启堆转储记录，请去其他设置里打开记录堆转储', toast: true);
         // 等待 3 秒让用户看到提示
         await Future.delayed(const Duration(seconds: 3));
       }
-
-      print('LogSaveHelper: 开始创建堆转储');
 
       // 触发 GC
       // Dart 没有直接的 System.gc()，但可以通过以下方式提示 GC
@@ -92,12 +90,10 @@ class LogSaveHelper {
         if (Platform.isAndroid) {
           final success = await _copyHeapDumpSaf(backupPath);
           if (!success) {
-            print('LogSaveHelper: 未找到堆转储文件');
-          } else {
-            print('LogSaveHelper: 已保存至备份目录');
+            AppLog().put('未找到堆转储文件');
           }
         } else {
-          print('LogSaveHelper: 非 Android 平台不支持 SAF URI: $backupPath');
+          // 非 Android 平台不支持 SAF URI
         }
       } else {
         final backupDir = Directory(backupPath);
@@ -107,13 +103,12 @@ class LogSaveHelper {
 
         final success = await _copyHeapDump(backupDir);
         if (!success) {
-          print('LogSaveHelper: 未找到堆转储文件');
-        } else {
-          print('LogSaveHelper: 已保存至备份目录');
+          AppLog().put('未找到堆转储文件');
         }
       }
     } catch (e) {
-      print('LogSaveHelper: 保存堆转储失败\n$e');
+      // 对应原项目 AppLog.put("保存堆转储失败\n${it.localizedMessage}", it)
+      AppLog().put('保存堆转储失败\n$e', error: e);
     }
   }
 
@@ -174,7 +169,7 @@ class LogSaveHelper {
         }
       }
     } catch (e) {
-      print('LogSaveHelper: SAF 复制日志文件失败: $e');
+      // SAF 复制日志文件失败（原项目无日志）
     }
   }
 
@@ -218,7 +213,7 @@ class LogSaveHelper {
 
       return true;
     } catch (e) {
-      print('LogSaveHelper: SAF 复制堆转储文件失败: $e');
+      // SAF 复制堆转储文件失败（原项目无日志）
       return false;
     }
   }
@@ -263,7 +258,7 @@ class LogSaveHelper {
         await zipFile.delete();
       }
     } catch (e) {
-      print('LogSaveHelper: 复制日志文件失败: $e');
+      // 复制日志文件失败（原项目无日志）
     }
   }
 
@@ -307,7 +302,7 @@ class LogSaveHelper {
 
       return true;
     } catch (e) {
-      print('LogSaveHelper: 复制堆转储文件失败: $e');
+      // 复制堆转储文件失败（原项目无日志）
       return false;
     }
   }
@@ -326,7 +321,8 @@ class LogSaveHelper {
         await logcatFile.writeAsString('Logcat 仅在 Android 平台可用\n');
       }
     } catch (e) {
-      print('LogSaveHelper: 保存 Logcat 失败\n$e');
+      // 对应原项目 AppLog.put("保存Logcat失败\n$e", e)
+      AppLog().put('保存Logcat失败\n$e', error: e);
     }
   }
 }

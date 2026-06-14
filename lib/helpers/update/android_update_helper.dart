@@ -74,12 +74,11 @@ class AndroidUpdateHelper {
             final progress = received / total;
             // 通过 Stream 通知 UI 更新进度
             _progressController.add(progress);
-            print('下载进度: ${(progress * 100).toStringAsFixed(0)}%');
           }
         },
       );
 
-      print('APK 下载完成: $filePath');
+      // APK 下载完成
       return filePath;
     } catch (e) {
       throw Exception('APK 下载失败: $e');

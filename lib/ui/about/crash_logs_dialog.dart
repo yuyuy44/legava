@@ -69,7 +69,6 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
         _isLoading = false;
       });
     } catch (e) {
-      print('CrashLogsDialog: 加载崩溃日志失败: $e');
       setState(() => _isLoading = false);
     }
   }
@@ -96,7 +95,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
         }
       }
     } catch (e) {
-      print('CrashLogsDialog: 从缓存目录加载失败: $e');
+      // 原项目无 AppLog 调用
     }
   }
 
@@ -112,8 +111,6 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
         // Android SAF 支持 - 使用 MethodChannel 调用原生代码
         if (Platform.isAndroid) {
           await _loadFromSafUri(backupPath, logs);
-        } else {
-          print('CrashLogsDialog: 非 Android 平台不支持 SAF URI: $backupPath');
         }
         return;
       }
@@ -135,7 +132,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
         }
       }
     } catch (e) {
-      print('CrashLogsDialog: 从备份路径加载失败: $e');
+      // 原项目无 AppLog 调用
     }
   }
 
@@ -164,7 +161,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
         }
       }
     } catch (e) {
-      print('CrashLogsDialog: 从 SAF URI 加载失败: $e');
+      // 原项目无 AppLog 调用
     }
   }
 
@@ -204,7 +201,6 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
         ).showSnackBar(const SnackBar(content: Text('已清空崩溃日志')));
       }
     } catch (e) {
-      print('CrashLogsDialog: 清空崩溃日志失败: $e');
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -224,7 +220,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
         await crashDir.delete(recursive: true);
       }
     } catch (e) {
-      print('CrashLogsDialog: 清空缓存目录失败: $e');
+      // 原项目无 AppLog 调用
     }
   }
 
@@ -240,8 +236,6 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
         // Android SAF 支持 - 使用 MethodChannel 调用原生代码
         if (Platform.isAndroid) {
           await _clearSafUri(backupPath);
-        } else {
-          print('CrashLogsDialog: 非 Android 平台不支持 SAF URI: $backupPath');
         }
         return;
       }
@@ -252,7 +246,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
         await crashDir.delete(recursive: true);
       }
     } catch (e) {
-      print('CrashLogsDialog: 清空备份路径失败: $e');
+      // 原项目无 AppLog 调用
     }
   }
 
@@ -265,7 +259,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
         'subdir': 'crash',
       });
     } catch (e) {
-      print('CrashLogsDialog: 清空 SAF URI 目录失败: $e');
+      // 原项目无 AppLog 调用
     }
   }
 
@@ -304,7 +298,6 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
         );
       }
     } catch (e) {
-      print('CrashLogsDialog: 读取日志文件失败: $e');
       if (mounted) {
         ScaffoldMessenger.of(
           context,

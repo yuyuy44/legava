@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 import '../../utils/network_utils.dart';
 import '../../utils/json_utils.dart';
 import 'replace_rule.dart';
@@ -169,12 +170,12 @@ class BookChapter with RuleDataInterface {
             appDb.replaceRuleDao
                 .updateReplaceRule(replaceRule: rule)
                 .catchError((dbError) {
-                  print('禁用替换规则 ${rule.name} 失败: $dbError');
-                });
-            print('章节标题替换规则 ${rule.name} 已禁用');
+              AppLog().put('禁用替换规则 ${rule.name} 失败', error: dbError);
+            });
           } else {
-            // 其他错误，只打印日志
-            print('章节标题替换规则 ${rule.name} 出错: $e');
+            // 其他错误，对应原项目 AppLog.put("${item.name}替换出错\n替换内容\n${displayTitle}", e)
+            // 和 appCtx.toastOnUi("${item.name}替换出错")
+            AppLog().put('${rule.name}替换出错\n替换内容\n$displayTitle', error: e, toast: true);
           }
         }
       }

@@ -67,12 +67,10 @@ class JsBridge {
     ''');
 
     _register('consoleLog', (args) {
-      print('[JS Console] $_toString(args)');
       return null;
     });
 
     _register('consoleError', (args) {
-      print('[JS Error] $_toString(args)');
       return null;
     });
   }
@@ -163,7 +161,6 @@ class JsBridge {
     });
 
     _register('log', (args) {
-      print('[JS] $_toString(args)');
       return null;
     });
   }
@@ -229,7 +226,7 @@ class JsBridge {
         _engine.registerBridge(name, callback);
       }
     } catch (e) {
-      print('[JsBridge] Failed to register $name: $e');
+      // 注册失败时静默处理
     }
   }
 
@@ -258,7 +255,6 @@ class JsBridge {
               );
             } catch (e) {
               // evaluate 失败时尝试直接设置结果
-              print('[JsBridge] Resolve evaluate failed for $name: $e');
               try {
                 _engine.evaluate(
                   '_bridgeResult_$name = ${_jsString(resultStr)};',
@@ -271,7 +267,6 @@ class JsBridge {
                 '_bridgeReject_$name(${_jsString('ERROR: $e')});',
               );
             } catch (err) {
-              print('[JsBridge] Reject evaluate failed for $name: $err');
               try {
                 _engine.evaluate(
                   '_bridgeResult_$name = "ERROR: $e";',
@@ -299,7 +294,7 @@ class JsBridge {
         });
       }
     } catch (e) {
-      print('[JsBridge] Failed to register async $name: $e');
+      // 异步注册失败时静默处理
     }
   }
 
@@ -350,30 +345,6 @@ class JsBridge {
       if (value.containsKey(0)) return _getInt(value[0]);
     }
     return 0;
-  }
-
-  String _toString(dynamic value) {
-    // flutter_js 的 onMessage 回调传递的是 jsonDecode(message) 的结果
-    if (value is List && value.isNotEmpty) {
-      return value[0]?.toString() ?? '';
-    }
-    if (value is String) {
-      // 兼容非 flutter_js 引擎（可能传递原始 JSON 字符串）
-      try {
-        final decoded = _jsonDecode(value);
-        if (decoded is List && decoded.isNotEmpty) {
-          return decoded[0]?.toString() ?? '';
-        }
-        if (decoded is String) return decoded;
-      } catch (_) {
-        // 不是 JSON，直接返回
-      }
-      return value;
-    }
-    if (value is Map && value.containsKey('message')) {
-      return value['message'].toString();
-    }
-    return value.toString();
   }
 
   /// 解析桥接参数，支持 JSON 字符串和直接值

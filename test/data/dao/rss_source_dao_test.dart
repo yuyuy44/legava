@@ -1,9 +1,8 @@
-import 'package:drift/native.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legado_flutter/data/app_database_schema.dart'
-    hide isNull, isNotNull, RssSource;
-import 'package:legado_flutter/data/dao/rss_source_dao.dart'
-    hide isNull, isNotNull;
+    hide RssSource;
+import 'package:legado_flutter/data/dao/rss_source_dao.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart' as rs;
 
 AppDatabase createTestDb() {

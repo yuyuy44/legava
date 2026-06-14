@@ -1,12 +1,12 @@
 /// UMD 头部信息（对应原项目 UmdHeader）
 library;
 
-/// Dart 中的 byte 类型别名（8位有符号整数）
-typedef byte = int;
+/// Dart 中的 ByteType 类型别名（8位有符号整数）
+typedef ByteType = int;
 
 /// UMD 头部信息（对应原项目 me.ag2s.umdlib.domain.UmdHeader）
 class UmdHeader {
-  byte umdType = 0;
+  ByteType umdType = 0;
   String? title;
   String? author;
   String? year;

@@ -180,29 +180,18 @@ class _TextReaderActivityState extends ConsumerState<TextReaderActivity> {
       }
       final chapter = chapters[_currentChapterIndex];
 
-      print('TextReaderActivity - 开始加载网络书籍章节: ${chapter.title}');
-
       // 2. 先从缓存读取（对应原项目 BookHelp.getContent Line 400-421）
       final cachedContent = await BookHelp.getContent(widget.book, chapter);
       if (cachedContent != null && cachedContent.isNotEmpty) {
-        print('TextReaderActivity - 从缓存读取成功');
         return cachedContent;
       }
-
-      print('TextReaderActivity - 缓存不存在，需要从书源下载');
 
       // 3. 获取书源（对应原项目 ReadBook.bookSource）
       final bookSource = await _bookSourceDao.getBookSource(widget.book.origin);
 
       if (bookSource == null) {
-        final errorMsg = '加载正文失败\n没有书源';
-        print('TextReaderActivity - $errorMsg');
-        return errorMsg;
+        return '加载正文失败\n没有书源';
       }
-
-      print('TextReaderActivity - 开始从书源下载内容');
-      print('  - 书源: ${bookSource.bookSourceName}');
-      print('  - 书源URL: ${bookSource.bookSourceUrl}');
 
       // 4. 从书源下载内容（对应原项目 WebBook.getContentAwait）
       final content = await WebBook.getContentAwait(
@@ -212,12 +201,8 @@ class _TextReaderActivityState extends ConsumerState<TextReaderActivity> {
         needSave: true, // 自动保存到缓存
       );
 
-      print('TextReaderActivity - 下载成功');
-      print('  - 内容长度: ${content.length} 字符');
-
       return content;
     } catch (e) {
-      print('TextReaderActivity - 加载网络书籍章节失败: $e');
       return '加载正文失败\n$e';
     }
   }
@@ -250,13 +235,8 @@ class _TextReaderActivityState extends ConsumerState<TextReaderActivity> {
 
       // 6. 保存到数据库（对应原项目 Line 918）
       await _bookDao.updateBook(book: book);
-
-      print('TextReaderActivity - 保存阅读进度成功');
-      print('  - 章节索引: ${book.durChapterIndex}');
-      print('  - 章节标题: ${book.durChapterTitle}');
-      print('  - 阅读时间: ${book.durChapterTime}');
     } catch (e) {
-      print('TextReaderActivity - 保存阅读进度失败: $e');
+      // 原项目无对应日志
     }
   }
 
@@ -792,10 +772,7 @@ class _TextReaderActivityState extends ConsumerState<TextReaderActivity> {
           },
         ),
       );
-
-      print('TextReaderActivity - 亮度调节完成');
     } catch (e) {
-      print('TextReaderActivity - 亮度调节失败: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,

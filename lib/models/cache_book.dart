@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import '../../constants/app_log.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart';
@@ -568,7 +569,7 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
       // 调用 download 方法下载章节内容
       await download(bookUrl, chapter);
     } catch (e) {
-      print('下载章节失败: $bookUrl, index: $chapterIndex, error: $e');
+      AppLog().put('下载章节失败', error: e);
 
       // 错误处理
       final chapter = BookChapter(index: chapterIndex, title: '未知章节');
@@ -605,7 +606,6 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
 
     // 1. 同步检查是否已在下载（对应原项目 Line 382-385）
     if (task.onDownloadSet.contains(chapter.index)) {
-      print('CacheBookNotifier.download - 章节已在下载中: ${chapter.title}');
       return '章节已在下载中';
     }
 
@@ -619,8 +619,6 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
 
     try {
       // 3. 调用 WebBook 获取内容（对应原项目 Line 387）
-      print('CacheBookNotifier.download - 开始下载: ${chapter.title}');
-
       final content = await WebBook.getContentAwait(
         task.bookSource,
         task.book,
@@ -647,11 +645,9 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
         errorDownloadMap: errorMap,
       );
 
-      print('CacheBookNotifier.download - 下载成功: ${chapter.title}');
       return content;
     } catch (e) {
       // 7. 下载失败（对应原项目 Line 392-399）
-      print('CacheBookNotifier.download - 下载失败: ${chapter.title}, 错误: $e');
 
       // 8. 检查是否是取消异常（对应原项目 Line 393-395）
       if (e is Exception && e.toString().contains('cancelled')) {

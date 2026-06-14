@@ -18,6 +18,7 @@ import '../../helpers/direct_link_upload.dart';
 import '../../helpers/config/read_book_config.dart';
 import '../../helpers/config/theme_config.dart';
 import '../../helpers/config/app_config.dart';
+import '../../constants/app_log.dart';
 import '../../models/book_cover.dart';
 
 /// 备份类（对应原项目的 object Backup）
@@ -103,7 +104,6 @@ class Backup {
   /// [context] BuildContext（用于显示提示）
   static Future<void> autoBackup() async {
     if (!shouldBackup()) {
-      print('Backup.autoBackup - 不需要备份');
       return;
     }
 
@@ -117,16 +117,13 @@ class Backup {
       if (hasBackup) {
         // 如果 WebDAV 已有备份，只更新最后备份时间
         LocalConfig.lastBackup = DateTime.now().millisecondsSinceEpoch;
-        print('Backup.autoBackup - WebDAV 已有备份，跳过');
         return;
       }
 
       // 执行备份
-      print('Backup.autoBackup - 开始自动备份');
       await backupLocked(path: null);
-      print('Backup.autoBackup - 自动备份完成');
     } catch (e) {
-      print('Backup.autoBackup - 自动备份失败: $e');
+      AppLog().put('自动备份失败\n$e');
     }
   }
 
@@ -170,8 +167,6 @@ class Backup {
     String? path,
     void Function(double progress)? onProgress,
   }) async {
-    print('Backup - 开始备份 path:$path');
-
     // Step 1: 更新最后备份时间
     LocalConfig.lastBackup = DateTime.now().millisecondsSinceEpoch;
 
@@ -311,9 +306,8 @@ class Backup {
         final sourceFile = File(zf);
         final destFile = File('$path/$backupFileName');
         await sourceFile.copy(destFile.path);
-        print('Backup - 备份文件已保存到: ${destFile.path}');
       } catch (e) {
-        print('Backup - 复制备份文件失败: $e');
+        // 原项目此处无 AppLog.put，忽略
       }
     } else {
       // 否则保存到默认位置（应用文档目录）
@@ -327,9 +321,8 @@ class Backup {
         final sourceFile = File(zf);
         final destFile = File('${backupDir.path}/$backupFileName');
         await sourceFile.copy(destFile.path);
-        print('Backup - 备份文件已保存到: ${destFile.path}');
       } catch (e) {
-        print('Backup - 保存备份文件失败: $e');
+        // 原项目此处无 AppLog.put，忽略
       }
     }
 
@@ -338,9 +331,8 @@ class Backup {
     // （对应原项目 onlyLatestBackup 对 WebDAV 文件名的影响）
     try {
       await AppWebDav().backUpWebDav(backupFileName);
-      print('Backup - WebDAV 上传成功');
     } catch (e) {
-      print('Backup - WebDAV 上传失败: $e');
+      AppLog().put('上传备份至webdav失败\n$e', error: e);
     }
 
     // Step 14: 清理临时文件
@@ -354,15 +346,10 @@ class Backup {
       if (bgFiles.isNotEmpty) {
         final files = bgFiles.map((path) => File(path)).toList();
         await AppWebDav.upBgs(files);
-        print('Backup - 背景图片上传完成');
-      } else {
-        print('Backup - 没有背景图片需要上传');
       }
     } catch (e) {
-      print('Backup - 背景图片上传失败: $e');
+      // 原项目此处无 AppLog.put，忽略
     }
-
-    print('Backup - 备份完成');
   }
 
   /// 写入列表到 JSON 文件（对应原项目的 writeListToJson）
@@ -372,11 +359,8 @@ class Backup {
     String path,
   ) async {
     if (list.isEmpty) {
-      print('Backup._writeListToJson - $fileName 列表为空');
       return;
     }
-
-    print('Backup._writeListToJson - $fileName 列表大小 ${list.length}');
 
     final file = File('$path/$fileName');
     if (!await file.parent.exists()) {
@@ -385,8 +369,6 @@ class Backup {
 
     final json = jsonEncode(list.map((item) => item.toJson()).toList());
     await file.writeAsString(json);
-
-    print('Backup._writeListToJson - $fileName 写入大小 ${await file.length()}');
   }
 
   /// 写入 JSON 文件
@@ -418,7 +400,6 @@ class Backup {
     try {
       encryptedJson = aes.encryptBase64(json);
     } catch (e) {
-      print('Backup._writeEncryptedJson - 加密失败，使用明文: $e');
       encryptedJson = json;
     }
 
@@ -443,7 +424,6 @@ class Backup {
           .toList();
 
       if (filteredKeys.isEmpty) {
-        print('Backup._backupConfig - 没有需要备份的配置');
         return;
       }
 
@@ -466,7 +446,6 @@ class Backup {
             xmlValue = aes.encryptBase64(value.toString());
             type = 'encrypted-string';
           } catch (e) {
-            print('Backup._backupConfig - 加密失败: $key, $e');
             xmlValue = value.toString();
             type = 'string';
           }
@@ -496,11 +475,8 @@ class Backup {
       // 5. 写入 config.xml
       final file = File('$path/config.xml');
       await file.writeAsString(buffer.toString());
-
-      print('Backup._backupConfig - 已备份 ${filteredKeys.length} 个配置项');
     } catch (e) {
-      print('Backup._backupConfig - 失败: $e');
-      // 创建空配置文件
+      // 原项目此处无 AppLog.put，创建空配置文件
       final file = File('$path/config.xml');
       await file.writeAsString(
         '<?xml version="1.0" encoding="utf-8"?>\n<preferences></preferences>',
@@ -544,10 +520,7 @@ class Backup {
       }
 
       encoder.close();
-
-      print('Backup._compressToZip - ZIP 文件已创建: $zipPath');
     } catch (e) {
-      print('Backup._compressToZip 失败: $e');
       rethrow;
     }
   }
@@ -571,10 +544,7 @@ class Backup {
 
       // 复制文件
       await File(sourceZip).copy(targetFile.path);
-
-      print('Backup.copyBackup - 文件已复制: ${targetFile.path}');
     } catch (e) {
-      print('Backup.copyBackup 失败: $e');
       rethrow;
     }
   }
@@ -586,8 +556,6 @@ class Backup {
 
     await _deleteDirectory(bp);
     await _deleteFile(zf);
-
-    print('Backup.clearCache - 缓存已清除');
   }
 
   /// 删除目录
@@ -598,7 +566,7 @@ class Backup {
         await dir.delete(recursive: true);
       }
     } catch (e) {
-      print('Backup._deleteDirectory 失败: $e');
+      // 原项目此处无日志，忽略
     }
   }
 
@@ -610,7 +578,7 @@ class Backup {
         await file.delete();
       }
     } catch (e) {
-      print('Backup._deleteFile 失败: $e');
+      // 原项目此处无日志，忽略
     }
   }
 }

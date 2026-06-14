@@ -181,6 +181,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                     url = currentUrl?.toString();
                   } catch (_) {}
                 }
+                if (!mounted) return;
                 url ??= notifier.rssArticle?.link ?? state.url;
 
                 if (url != null && url.isNotEmpty) {
@@ -191,9 +192,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                     ),
                   );
                 } else {
-                  if (!mounted) return;
                   ScaffoldMessenger.of(
-                    context,
+                    this.context,
                   ).showSnackBar(const SnackBar(content: Text('URL 为空')));
                 }
               },
@@ -230,8 +230,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                         openUrl = currentUrl?.toString();
                       } catch (_) {}
                     }
+                    if (!mounted) return;
                     openUrl ??= notifier.rssArticle?.link ?? state.url;
-                    final messenger = ScaffoldMessenger.of(context);
+                    final messenger = ScaffoldMessenger.of(this.context);
                     if (openUrl != null && openUrl.isNotEmpty) {
                       final uri = Uri.tryParse(openUrl);
                       if (uri != null && await canLaunchUrl(uri)) {

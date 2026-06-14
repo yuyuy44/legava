@@ -312,7 +312,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       );
       return playUrl;
     } catch (e) {
-      print('AudioPlay: 获取播放地址失败: $e');
+      AppLog().put('获取资源链接出错', error: e, toast: true);
       return null;
     }
   }

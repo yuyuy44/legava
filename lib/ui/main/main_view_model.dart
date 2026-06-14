@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/constants/book_type.dart'; // BookType
 import 'package:legado_flutter/constants/event_bus.dart'; // EventBus, postEvent
 import 'package:legado_flutter/data/app_database.dart';
@@ -67,7 +68,7 @@ class MainViewModel extends StateNotifier<MainState> {
       // 调用 BookDao.deleteNotShelfBook（对应原项目 Line 245）
       await appDb.bookDao.deleteNotShelfBook();
     } catch (e) {
-      print('删除不在书架的书籍失败: $e');
+      // 原项目无对应日志
     }
   }
 
@@ -81,7 +82,7 @@ class MainViewModel extends StateNotifier<MainState> {
         await _importDefaultHttpTTS();
       }
     } catch (e) {
-      print('检查默认数据失败: $e');
+      // 原项目无对应日志
     }
   }
 
@@ -104,7 +105,6 @@ class MainViewModel extends StateNotifier<MainState> {
     // Flutter 中使用 Semaphore 控制并发，Semaphore 在使用时创建
     // 因此不需要像原项目那样关闭和重建线程池
     // threadCount 将在 _startUpTocJob 等方法中使用时读取
-    print('线程池配置已更新，threadCount: $threadCount');
   }
 
   /// 检查书籍是否正在更新
@@ -119,7 +119,6 @@ class MainViewModel extends StateNotifier<MainState> {
       final books = await appDb.bookDao.getHasUpdateBooks();
 
       if (books.isEmpty) {
-        print('没有需要更新的书籍');
         return;
       }
 
@@ -127,7 +126,6 @@ class MainViewModel extends StateNotifier<MainState> {
       addToWaitUp(books);
     } catch (e) {
       state = state.copyWith(error: e.toString());
-      print('更新所有书籍目录失败: $e');
     }
   }
 
@@ -140,7 +138,6 @@ class MainViewModel extends StateNotifier<MainState> {
       }).toList();
 
       if (filteredBooks.isEmpty) {
-        print('没有需要更新的书籍');
         return;
       }
 
@@ -148,7 +145,6 @@ class MainViewModel extends StateNotifier<MainState> {
       addToWaitUp(filteredBooks);
     } catch (e) {
       state = state.copyWith(error: e.toString());
-      print('更新书籍目录失败: $e');
     }
   }
 
@@ -185,7 +181,7 @@ class MainViewModel extends StateNotifier<MainState> {
           _cacheBook();
         })
         .catchError((e) {
-          print('更新目录出错: $e');
+          AppLog().put('更新目录出错\n$e', error: e);
         });
   }
 
@@ -221,7 +217,7 @@ class MainViewModel extends StateNotifier<MainState> {
       // 更新目录
       await _updateToc(bookUrl);
     } catch (e) {
-      print('更新书籍 $bookUrl 目录失败: $e');
+      // 原项目无对应日志（原项目在 updateToc 内部处理错误）
     } finally {
       _onUpTocBooks.remove(bookUrl);
       _postUpBooksLiveData();
@@ -235,11 +231,11 @@ class MainViewModel extends StateNotifier<MainState> {
   ///
   /// 对应原项目: MainViewModel.kt Line 149-188 (updateToc)
   Future<void> _updateToc(String bookUrl) async {
+    Book? book;
     try {
       // 1. 获取书籍信息（对应原项目 Line 150）
-      final book = await appDb.bookDao.getBook(bookUrl);
+      book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
-        print('书籍不存在: $bookUrl');
         return;
       }
 
@@ -296,7 +292,7 @@ class MainViewModel extends StateNotifier<MainState> {
       addDownload(source, book);
     } catch (e) {
       // 异常处理（对应原项目 Line 179-187）
-      print('更新书籍目录失败: $bookUrl, 错误: $e');
+      AppLog().put('${book?.name ?? bookUrl} 更新目录失败\n$e', error: e);
 
       // 重新获取书籍并标记为更新错误
       final currentBook = await appDb.bookDao.getBook(bookUrl);
@@ -312,7 +308,6 @@ class MainViewModel extends StateNotifier<MainState> {
     // 从数据库获取当前书籍的最新信息（对应原项目 Line 239）
     final curBook = await appDb.bookDao.getBook(oldBook.bookUrl);
     if (curBook == null) {
-      print('同步书籍信息失败：找不到书籍 ${oldBook.bookUrl}');
       return;
     }
 
@@ -400,10 +395,8 @@ class MainViewModel extends StateNotifier<MainState> {
     try {
       // 调用 AppWebDav.restore 方法（对应原项目 AppWebDav.restoreWebDav）
       await AppWebDav().restore(name);
-      print('成功恢复 WebDav 备份: $name');
     } catch (e) {
       state = state.copyWith(error: e.toString());
-      print('恢复 WebDav 备份失败: $e');
     }
   }
 
@@ -432,10 +425,8 @@ class MainViewModel extends StateNotifier<MainState> {
       for (final httpTTS in httpTTSList) {
         await appDb.httpTTSDao.insertHttpTTS(tts: httpTTS);
       }
-
-      print('成功导入 ${httpTTSList.length} 个默认 HTTP TTS 配置');
     } catch (e) {
-      print('导入默认 HTTP TTS 数据失败: $e');
+      // 原项目无对应日志
     }
   }
 

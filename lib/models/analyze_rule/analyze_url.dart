@@ -37,10 +37,9 @@ import 'analyze_rule_tool.dart'; // AnalyzeRule
 
 /// JsExtensions 的包装类，用于实例化
 class _JsExtensionsWrapper with JsExtensions {
-  @override
-  dynamic source;
-
-  _JsExtensionsWrapper({this.source});
+  _JsExtensionsWrapper({dynamic source}) {
+    this.source = source;
+  }
 }
 
 /// data URI 正则（对应原项目 AppPattern.dataUriRegex）
@@ -1457,7 +1456,6 @@ class AnalyzeUrl {
       // 执行 JS
       return analyzeRule.evalJS(jsStr, result: bindings);
     } catch (e) {
-      print('AnalyzeUrl.evalJS 执行错误: $e');
       return null;
     }
   }

@@ -107,9 +107,8 @@ class GlobalExecutor {
 
       try {
         await task.task();
-      } catch (e, stackTrace) {
-        print('GlobalExecutor: 任务执行失败: $e');
-        print('GlobalExecutor: 堆栈跟踪: $stackTrace');
+      } catch (e) {
+        // 原项目无 AppLog 调用
       }
     }
 
@@ -126,7 +125,6 @@ class GlobalExecutor {
   void clearQueue() {
     _taskQueue.clear();
     _isExecuting = false;
-    print('GlobalExecutor: 队列已清空');
   }
 }
 

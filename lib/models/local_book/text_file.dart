@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data'; // Uint8List
 import 'package:charset/charset.dart'; // 字符编码支持（GBK等）
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/txt_toc_rule.dart'; // TxtTocRule
 import 'package:legado_flutter/helpers/default_data.dart'; // DefaultData
@@ -177,7 +178,6 @@ class TextFile implements BaseLocalBookParse {
           .last
           .replaceAll(RegExp(r'^[\n\s]+'), '\u3000\u3000');
     } catch (e) {
-      print('获取章节内容失败: $e');
       return null;
     }
   }
@@ -205,8 +205,6 @@ class TextFile implements BaseLocalBookParse {
     try {
       final detected = Charset.detect(bytes);
       if (detected != null) {
-        print('检测到编码: ${detected.name}');
-
         // 根据检测结果返回对应的Encoding
         final name = detected.name.toLowerCase();
         if (name.contains('utf-8') || name.contains('utf8')) {
@@ -226,7 +224,7 @@ class TextFile implements BaseLocalBookParse {
         return utf8;
       }
     } catch (e) {
-      print('编码检测失败: $e');
+      // 编码检测失败，继续尝试其他方式
     }
 
     // 如果自动检测失败，尝试手动解码测试
@@ -308,7 +306,7 @@ class TextFile implements BaseLocalBookParse {
           tocPattern = tocRule.rule;
         }
       } catch (e) {
-        print('TXT目录规则正则语法错误:${tocRule.name}\n$e');
+        AppLog().put('TXT目录规则正则语法错误:${tocRule.name}', error: e);
         continue;
       }
     }
@@ -405,7 +403,6 @@ class TextFile implements BaseLocalBookParse {
         }
       }
     } catch (e) {
-      print('解析章节失败: $e');
       // 解析失败，按固定长度分割
       return _splitByLength(content);
     }

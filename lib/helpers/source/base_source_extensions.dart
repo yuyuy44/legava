@@ -27,7 +27,6 @@ class BaseSourceExtensions {
       // 使用同步方法获取作用域（对应原项目的 coroutineContext 参数）
       return SharedJsScope.getScopeSync(jsLib);
     } catch (e) {
-      print('BaseSourceExtensions.getShareScope 失败: $e');
       return null;
     }
   }

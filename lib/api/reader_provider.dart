@@ -77,7 +77,6 @@ class ReaderProvider {
   static Future<void> initialize() async {
     // HTTP API 已由 WebService 启动时自动注册
     // 此处仅保留方法签名以保持 API 一致性
-    print('ReaderProvider 已就绪，使用 HTTP API: http://localhost:1122/api/');
   }
 
   // ==================== 书源管理 ====================

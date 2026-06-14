@@ -16,6 +16,7 @@ import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../helpers/app_webdav.dart'; // AppWebDav
 import '../../constants/event_bus.dart' as event_bus; // EventBus
 import '../../utils/event_bus_extensions.dart'; // eventBus
+import '../../constants/app_log.dart'; // AppLog
 import 'web_book/web_book.dart';
 
 /// 漫画页面（对应原项目 MangaPage）
@@ -193,7 +194,6 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
 
     // 检查是否已经在加载中（对应原项目 Line 143-146）
     if (_loadingChapters.contains(index)) {
-      print('ReadMangaNotifier.loadContent - 章节 $index 已在加载中');
       return;
     }
 
@@ -209,7 +209,6 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       );
 
       if (chapter == null) {
-        print('ReadMangaNotifier.loadContent - 章节 $index 不存在');
         _loadingChapters.remove(index);
         return;
       }
@@ -221,7 +220,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       if (cacheFile != null && await cacheFile.exists()) {
         content = await cacheFile.readAsString();
         if (content.isNotEmpty) {
-          print('ReadMangaNotifier.loadContent - 从缓存读取章节 $index');
+          // 从缓存读取成功
         } else {
           content = null;
         }
@@ -235,7 +234,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
         await _download(chapter);
       }
     } catch (e) {
-      print('ReadMangaNotifier.loadContent - 失败: $e');
+      AppLog().put('加载正文出错', error: e);
     } finally {
       _loadingChapters.remove(index);
     }
@@ -247,7 +246,6 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
   /// [content] 章节内容
   Future<void> _contentLoadFinish(BookChapter chapter, String? content) async {
     if (content == null || content.isEmpty) {
-      print('ReadMangaNotifier._contentLoadFinish - 章节 ${chapter.index} 内容为空');
       return;
     }
 
@@ -256,7 +254,6 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
 
     // 检查是否有图片（对应原项目 Line 215-218）
     if (mangaChapter.pages.isEmpty && !chapter.isVolume) {
-      print('ReadMangaNotifier._contentLoadFinish - 章节 ${chapter.index} 没有图片');
       return;
     }
 
@@ -267,17 +264,14 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       case 0:
         // 当前章节
         state = state.copyWith(currentChapter: mangaChapter);
-        print('ReadMangaNotifier._contentLoadFinish - 加载当前章节 ${chapter.index}');
         break;
       case -1:
         // 前一章节
         state = state.copyWith(prevChapter: mangaChapter);
-        print('ReadMangaNotifier._contentLoadFinish - 加载前一章节 ${chapter.index}');
         break;
       case 1:
         // 下一章节
         state = state.copyWith(nextChapter: mangaChapter);
-        print('ReadMangaNotifier._contentLoadFinish - 加载下一章节 ${chapter.index}');
         break;
       default:
         // 其他章节，不处理
@@ -385,12 +379,11 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
             (_downloadFailChapters[chapter.index] ?? 0) + 1;
 
         await _contentLoadFinish(chapter, null);
-        print('ReadMangaNotifier._download - 下载失败: $e');
+        AppLog().put('加载正文出错', error: e);
       }
     } else {
       // 没有书源（对应原项目 Line 458）
       await _contentLoadFinish(chapter, null);
-      print('ReadMangaNotifier._download - 没有书源');
     }
   }
 
@@ -413,7 +406,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       final file = File('${cacheDir.path}/${chapter.index}.txt');
       return await file.exists() ? file : null;
     } catch (e) {
-      print('ReadMangaNotifier._getCacheFile - 错误: $e');
+      AppLog().put('获取缓存文件错误', error: e);
       return null;
     }
   }
@@ -424,7 +417,6 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       final book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
         state = state.copyWith(isLoading: false, error: '书籍不存在');
-        print('ReadMangaNotifier.openBookFromUrl - 未找到书籍: $bookUrl');
         return null;
       }
 
@@ -432,7 +424,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       return book;
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '打开漫画失败: $e');
-      print('ReadMangaNotifier.openBookFromUrl - 失败: $e');
+      AppLog().put('打开漫画失败', error: e);
       return null;
     }
   }
@@ -473,11 +465,9 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       }
 
       state = state.copyWith(isLoading: false);
-
-      print('ReadMangaNotifier.openBook - 打开漫画成功: ${book.name}');
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '打开漫画失败: $e');
-      print('ReadMangaNotifier.openBook - 失败: $e');
+      AppLog().put('打开漫画失败', error: e);
     }
   }
 
@@ -517,7 +507,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       state = state.copyWith(simulatedChapterSize: chapterSize);
     }
     if (state.durChapterIndex >= chapterSize - 1) {
-      print('ReadMangaNotifier.loadNextChapter - 没有下一章');
+      AppLog().putDebug('跳转下一章失败,没有下一章');
       return;
     }
 
@@ -549,10 +539,10 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
 
       state = state.copyWith(isLoading: false);
 
-      print('ReadMangaNotifier.loadNextChapter - 加载下一章: $nextIndex');
+      AppLog().putDebug('moveToNextChapter-curPageChanged()');
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载下一章失败: $e');
-      print('ReadMangaNotifier.loadNextChapter - 失败: $e');
+      AppLog().put('加载下一章失败', error: e);
     }
   }
 
@@ -570,7 +560,6 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
 
     // 检查是否有上一章（对应原项目 Line 302）
     if (state.durChapterIndex <= 0) {
-      print('ReadMangaNotifier.loadPrevChapter - 没有上一章');
       return;
     }
 
@@ -601,11 +590,9 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       await saveProgress();
 
       state = state.copyWith(isLoading: false);
-
-      print('ReadMangaNotifier.loadPrevChapter - 加载上一章: $prevIndex');
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载上一章失败: $e');
-      print('ReadMangaNotifier.loadPrevChapter - 失败: $e');
+      AppLog().put('加载上一章失败', error: e);
     }
   }
 
@@ -639,10 +626,8 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
 
       // 保存到数据库（对应原项目 Line 345）
       await appDb.bookDao.updateBook(book: book);
-
-      print('ReadMangaNotifier.saveProgress - 保存进度成功');
     } catch (e) {
-      print('ReadMangaNotifier.saveProgress - 保存失败: $e');
+      AppLog().put('保存漫画阅读进度信息出错', error: e);
     }
   }
 
@@ -651,7 +636,6 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
   /// [index] 页面索引
   void skipToPage(int index) {
     if (state.currentChapter == null) {
-      print('ReadMangaNotifier.skipToPage - 当前章节未加载');
       return;
     }
 
@@ -663,8 +647,6 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
 
     // 保存阅读进度（对应原项目 Line 427）
     saveProgress();
-
-    print('ReadMangaNotifier.skipToPage - 跳转到第 $index 页');
   }
 
   /// 加载或更新内容（对应原项目 ReadManga.loadOrUpContent Line 161-173）
@@ -688,8 +670,6 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     if (state.prevChapter == null && state.durChapterIndex > 0) {
       await loadContent(state.durChapterIndex - 1);
     }
-
-    print('ReadMangaNotifier.loadOrUpContent - 完成');
   }
 
   /// 同步阅读进度（对应原项目 ReadManga.syncProgress Line 504-540）
@@ -718,12 +698,9 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
         await setProgress(progress);
       } else {
         // 进度相同（对应原项目 Line 530-532）
-        print('ReadMangaNotifier.syncProgress - 进度已同步');
       }
-
-      print('ReadMangaNotifier.syncProgress - 同步进度完成');
     } catch (e) {
-      print('ReadMangaNotifier.syncProgress - 同步失败: $e');
+      AppLog().put('拉取阅读进度失败', error: e);
     }
   }
 
@@ -753,9 +730,6 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
 
         // 刷新内容（对应原项目 Line 544）
         eventBus.emit(event_bus.EventBus.upContent);
-        print(
-          'ReadMangaNotifier.setProgress - 更新位置: ${progress.durChapterPos}',
-        );
       } else {
         // 不同章节，更新章节和位置（对应原项目 Line 545-548）
         state = state.copyWith(
@@ -765,15 +739,10 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
 
         // 重新加载内容
         await loadContent(progress.durChapterIndex);
-        print(
-          'ReadMangaNotifier.setProgress - 跳转章节: ${progress.durChapterIndex}',
-        );
       }
 
       // 保存阅读进度（对应原项目 Line 550）
       await saveProgress();
-
-      print('ReadMangaNotifier.setProgress - 应用服务器进度完成');
     }
   }
 
@@ -794,7 +763,6 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       error: state.error,
     );
     _loadingChapters.clear();
-    print('ReadMangaNotifier.clearMangaChapter - 已清除章节缓存');
   }
 }
 

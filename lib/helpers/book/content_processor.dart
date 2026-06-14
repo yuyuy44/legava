@@ -11,6 +11,8 @@ library;
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:legado_flutter/constants/app_log.dart';
+
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart' as chapter_entities;
 import '../../data/entities/replace_rule.dart' as replace_rule;
@@ -26,7 +28,7 @@ import 'content_help.dart'; // 导入 ContentHelp
 /// 内容处理器（单例缓存管理）
 class ContentProcessor {
   /// 日志标签
-  static const String TAG = 'ContentProcessor';
+  static const String tag = 'ContentProcessor';
 
   // ==================== 单例管理 ====================
 
@@ -119,7 +121,7 @@ class ContentProcessor {
       _titleReplaceRules.addAll(titleRules);
       _contentReplaceRules.addAll(contentRules);
     } catch (e) {
-      print('加载替换规则失败: $e');
+      AppLog().put('加载替换规则失败', error: e);
     }
   }
 
@@ -137,7 +139,7 @@ class ContentProcessor {
       removeSameTitleCache.clear();
       removeSameTitleCache.addAll(files.where((file) => file.endsWith('nr')));
     } catch (e) {
-      print('$TAG: 更新去除重复标题缓存失败: $e');
+      AppLog().put('更新去除重复标题缓存失败', error: e);
     }
   }
 
@@ -220,7 +222,7 @@ class ContentProcessor {
           }
         } catch (e) {
           // 记录日志：去除重复标题出错
-          print('去除重复标题出错\n${e.toString()}');
+          AppLog().put('去除重复标题出错', error: e);
         }
       }
 
@@ -242,8 +244,8 @@ class ContentProcessor {
             mContent = ChineseUtils.s2t(mContent);
           }
         } catch (e) {
-          // 简繁转换出错，显示提示
-          print('简繁转换出错: ${e.toString()}');
+          // 简繁转换出错
+          AppLog().put('简繁转换出错', error: e);
         }
       }
 
@@ -290,8 +292,7 @@ class ContentProcessor {
             mContent = '${item.name}\n替换超时,3秒后还未结束将重启应用\n替换规则${item.pattern}\n替换内容:$mContent';
           } catch (e) {
             // 其他异常，记录日志
-            print('$TAG: 替换净化: 规则 ${item.name} 替换出错.\n$mContent');
-            print('$TAG: 错误: ${e.toString()}');
+            AppLog().put('替换净化规则替换出错.\n$mContent', error: e);
           }
         }
       }
@@ -405,8 +406,8 @@ class ContentProcessor {
             title = title.replaceAll(rule.pattern, rule.replacement);
           }
         } catch (e) {
-          // 正则错误，跳过
-          print('标题替换规则出错: ${rule.name}, $e');
+          // 标题替换规则出错
+          AppLog().put('标题替换规则出错: ${rule.name}, $e');
         }
       }
     }
@@ -438,7 +439,7 @@ class ContentProcessor {
         // 使用 appDb 全局变量（对齐原项目）
         await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
       } catch (e) {
-        print('$TAG: 更新替换规则失败: $e');
+        AppLog().put('更新替换规则失败', error: e);
       }
     });
   }

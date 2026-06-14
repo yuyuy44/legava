@@ -212,16 +212,16 @@ void main() {
       // 对齐原项目 AnalyzeRule.splitSourceRule()：使用 JS_PATTERN 分离嵌入的 JS 代码
       final rules = analyzer.splitSourceRule('@css:.a@js:result.toUpperCase()');
       expect(rules.length, equals(2));
-      expect(rules[0].mode, equals(AnalyzeMode.Default));
-      expect(rules[1].mode, equals(AnalyzeMode.Js));
+      expect(rules[0].mode, equals(AnalyzeMode.defaultMode));
+      expect(rules[1].mode, equals(AnalyzeMode.js));
     });
 
     test('splitSourceRule splits by <js>...</js> tag', () {
       final rules = analyzer.splitSourceRule('@css:.a<js>result.name</js>@css:.b');
       expect(rules.length, equals(3));
-      expect(rules[0].mode, equals(AnalyzeMode.Default));
-      expect(rules[1].mode, equals(AnalyzeMode.Js));
-      expect(rules[2].mode, equals(AnalyzeMode.Default));
+      expect(rules[0].mode, equals(AnalyzeMode.defaultMode));
+      expect(rules[1].mode, equals(AnalyzeMode.js));
+      expect(rules[2].mode, equals(AnalyzeMode.defaultMode));
     });
 
     test('splitSourceRule handles rule without JS as single rule', () {

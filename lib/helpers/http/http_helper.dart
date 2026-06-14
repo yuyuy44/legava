@@ -115,8 +115,7 @@ class HttpHelper {
           return handler.next(options);
         },
         onError: (error, handler) {
-          // 记录错误日志
-          print('HTTP Error: ${error.message}');
+          // HTTP 错误已由 Talker 日志拦截器记录（原项目无额外日志）
           return handler.next(error);
         },
       ),
@@ -218,7 +217,7 @@ class HttpHelper {
           return handler.next(options);
         },
         onError: (error, handler) {
-          print('Manga HTTP Error: ${error.message}');
+          // HTTP 错误已由 Talker 日志拦截器记录（原项目无额外日志）
           return handler.next(error);
         },
       ),
@@ -493,7 +492,6 @@ class HttpHelper {
     // 解析代理地址
     final proxyConfig = _parseProxyUrl(proxy);
     if (proxyConfig == null) {
-      print('⚠️ 代理地址格式错误: $proxy');
       return _dio;
     }
 

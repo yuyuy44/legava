@@ -14,6 +14,7 @@
 library;
 
 import 'dart:async';
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import '../../data/app_database.dart'; // 导入 appDb 全局变量
 import '../../ui/app_router.dart';
 import '../cache_manager.dart';
@@ -56,7 +57,7 @@ class SourceVerificationHelp {
     }
 
     // 未知类型，默认为书籍
-    print('SourceVerificationHelp - 未找到源: $sourceKey，默认为书籍类型');
+    AppLog().putDebug('SourceVerificationHelp - 未找到源: $sourceKey，默认为书籍类型');
     return 0;
   }
 
@@ -85,7 +86,7 @@ class SourceVerificationHelp {
     }
 
     // 未找到，返回 sourceKey 作为默认值
-    print('SourceVerificationHelp - 未找到源: $sourceKey，使用 sourceKey 作为名称');
+    AppLog().putDebug('SourceVerificationHelp - 未找到源: $sourceKey，使用 sourceKey 作为名称');
     return sourceKey;
   }
 
@@ -152,7 +153,7 @@ class SourceVerificationHelp {
       }
 
       // 异步等待用户输入（对应原项目的 LockSupport.parkNanos 循环）
-      print('SourceVerificationHelp - 等待用户输入验证结果...');
+      AppLog().putDebug('等待返回验证结果...');
 
       // 设置超时（1分钟）
       final result = await completer.future.timeout(
@@ -252,9 +253,6 @@ class SourceVerificationHelp {
     if (completer != null && !completer.isCompleted) {
       final result = getResult(sourceKey) ?? '';
       completer.complete(result);
-      print('SourceVerificationHelp.checkResult - 已唤醒等待的 Completer');
-    } else {
-      print('SourceVerificationHelp.checkResult - 没有等待的 Completer');
     }
   }
 

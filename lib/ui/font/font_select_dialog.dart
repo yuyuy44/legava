@@ -7,6 +7,7 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/utils/string_extensions.dart';
 // AppStrings
@@ -62,7 +63,8 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
       // 加载字体文件
       await _loadFontFiles(fontFolder);
     } catch (e) {
-      print('加载字体失败: $e');
+      // 对应原项目 AppLog.put("加载字体文件失败\n${it.localizedMessage}", it)
+      AppLog().put('加载字体失败\n$e', error: e);
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -112,7 +114,8 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
         });
       }
     } catch (e) {
-      print('加载字体文件失败: $e');
+      // 对应原项目 AppLog.put("加载字体文件失败\n${it.localizedMessage}", it)
+      AppLog().put('加载字体文件失败\n$e', error: e);
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -150,7 +153,7 @@ class _FontSelectDialogState extends ConsumerState<FontSelectDialog> {
 
       return fontFiles;
     } catch (e) {
-      print('获取本地字体失败: $e');
+      // 获取本地字体失败（原项目无日志）
       return [];
     }
   }

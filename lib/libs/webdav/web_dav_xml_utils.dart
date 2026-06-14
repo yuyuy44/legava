@@ -56,7 +56,7 @@ class WebDavXmlUtils {
           final hrefElement = response.findElements('${nsPrefix}href').firstOrNull;
           if (hrefElement == null) continue;
 
-          var href = hrefElement.text.trim();
+          var href = hrefElement.value?.trim() ?? '';
           href = URLDecoder.decode(href, encoding: utf8);
 
           // 移除末尾斜杠并提取文件名
@@ -79,8 +79,9 @@ class WebDavXmlUtils {
           final displayNameElement =
               response.findElements('${nsPrefix}displayname').firstOrNull;
           if (displayNameElement != null &&
-              displayNameElement.text.isNotEmpty) {
-            displayName = URLDecoder.decode(displayNameElement.text.trim(),
+              displayNameElement.value != null &&
+              displayNameElement.value!.isNotEmpty) {
+            displayName = URLDecoder.decode(displayNameElement.value!.trim(),
                 encoding: utf8);
           } else {
             displayName = fileName;
@@ -89,7 +90,7 @@ class WebDavXmlUtils {
           // 获取contentType
           final contentTypeElement =
               response.findElements('${nsPrefix}getcontenttype').firstOrNull;
-          final contentType = contentTypeElement?.text.trim() ?? '';
+          final contentType = contentTypeElement?.value?.trim() ?? '';
 
           // 获取resourceType
           final resourceTypeElement =
@@ -99,12 +100,12 @@ class WebDavXmlUtils {
           // 获取size
           final sizeElement =
               response.findElements('${nsPrefix}getcontentlength').firstOrNull;
-          final size = sizeElement != null ? int.tryParse(sizeElement.text) ?? 0 : 0;
+          final size = sizeElement != null ? int.tryParse(sizeElement.value ?? '') ?? 0 : 0;
 
           // 获取lastModify
           final lastModifyElement =
               response.findElements('${nsPrefix}getlastmodified').firstOrNull;
-          final lastModify = _parseLastModified(lastModifyElement?.text.trim());
+          final lastModify = _parseLastModified(lastModifyElement?.value?.trim());
 
           // 构建完整URL
           var fullUrl = _getAbsoluteUrl(normalizedBaseUrl, href);
@@ -227,12 +228,12 @@ class WebDavXmlUtils {
       final messageElement = document.findElements('message').firstOrNull ??
           document.findElements('s:message').firstOrNull;
 
-      if (messageElement != null && messageElement.text.isNotEmpty) {
-        return messageElement.text.trim();
+      if (messageElement != null && messageElement.value != null && messageElement.value!.isNotEmpty) {
+        return messageElement.value!.trim();
       }
 
-      if (exceptionElement != null && exceptionElement.text.isNotEmpty) {
-        return exceptionElement.text.trim();
+      if (exceptionElement != null && exceptionElement.value != null && exceptionElement.value!.isNotEmpty) {
+        return exceptionElement.value!.trim();
       }
     } catch (e) {
       // XML解析失败，尝试简单提取
@@ -252,7 +253,7 @@ class WebDavXmlUtils {
       final document = XmlDocument.parse(errorXml);
       final exceptionElement = document.findElements('exception').firstOrNull ??
           document.findElements('s:exception').firstOrNull;
-      return exceptionElement?.text.trim() == 'ObjectNotFound';
+      return exceptionElement?.value?.trim() == 'ObjectNotFound';
     } catch (e) {
       return errorXml.contains('ObjectNotFound');
     }

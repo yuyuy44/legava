@@ -48,7 +48,7 @@ class AnalyzeByJSonPath {
       // 使用 JsonExtensions.decode()
       _jsonObject = JsonExtensions.decode(json);
       if (_jsonObject == null) {
-        print('[JSONPath] Failed to parse JSON');
+        // JSON 解析失败
       }
     } else {
       _jsonObject = json;
@@ -64,7 +64,6 @@ class AnalyzeByJSonPath {
       final result = path.read(_jsonObject);
       return result.map((match) => match.value).toList();
     } catch (e) {
-      print('[JSONPath] Error executing query "$jsonPath": $e');
       return null;
     }
   }

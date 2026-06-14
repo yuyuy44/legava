@@ -234,7 +234,7 @@ class BookListParser {
 
       return null;
     } catch (e) {
-      print('按详情页解析失败: $e');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '按详情页解析失败: $e');
       return null;
     }
   }
@@ -269,22 +269,22 @@ class BookListParser {
       analyzeRule.setContent(item);
 
       // 获取书名（对应原项目 Line 220）
-      if (log) print('┌获取书名');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取书名', print: log);
       searchBook.name = BookHelp.formatBookName(
         analyzeRule.getStringFromRules(nameRules),
       );
-      if (log) print('└${searchBook.name}');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '└${searchBook.name}', print: log);
 
       if (searchBook.name.isEmpty) {
         return null;
       }
 
       // 获取作者（对应原项目 Line 225）
-      if (log) print('┌获取作者');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取作者', print: log);
       searchBook.author = BookHelp.formatBookAuthor(
         analyzeRule.getStringFromRules(authorRules),
       );
-      if (log) print('└${searchBook.author}');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '└${searchBook.author}', print: log);
 
       // 过滤器检查
       if (filter != null && !filter(searchBook.name, searchBook.author)) {
@@ -292,62 +292,62 @@ class BookListParser {
       }
 
       // 获取分类
-      if (log) print('┌获取分类');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取分类', print: log);
       try {
         final kinds = analyzeRule.getStringListFromRules(kindRules);
         searchBook.kind = kinds?.join(',');
-        if (log) print('└${searchBook.kind ?? ""}');
+        Debug.log(sourceUrl: source.bookSourceUrl, msg: '└${searchBook.kind ?? ""}', print: log);
       } catch (e) {
-        if (log) print('└$e');
+        Debug.log(sourceUrl: source.bookSourceUrl, msg: '└$e', print: log);
       }
 
       // 获取字数（对应原项目 Line 242）
-      if (log) print('┌获取字数');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取字数', print: log);
       try {
         final wordCountStr = analyzeRule.getStringFromRules(wordCountRules);
         searchBook.wordCount = StringUtils.wordCountFormatFromString(
           wordCountStr,
         );
-        if (log) print('└${searchBook.wordCount}');
+        Debug.log(sourceUrl: source.bookSourceUrl, msg: '└${searchBook.wordCount}', print: log);
       } catch (e) {
-        if (log) print('└$e');
+        Debug.log(sourceUrl: source.bookSourceUrl, msg: '└$e', print: log);
       }
 
       // 获取最新章节
-      if (log) print('┌获取最新章节');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取最新章节', print: log);
       try {
         searchBook.latestChapterTitle = analyzeRule.getStringFromRules(
           lastChapterRules,
         );
-        if (log) print('└${searchBook.latestChapterTitle}');
+        Debug.log(sourceUrl: source.bookSourceUrl, msg: '└${searchBook.latestChapterTitle}', print: log);
       } catch (e) {
-        if (log) print('└$e');
+        Debug.log(sourceUrl: source.bookSourceUrl, msg: '└$e', print: log);
       }
 
       // 获取简介
-      if (log) print('┌获取简介');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取简介', print: log);
       try {
         final intro = analyzeRule.getStringFromRules(introRules);
         searchBook.intro = HtmlFormatter.format(intro);
-        if (log) print('└${searchBook.intro}');
+        Debug.log(sourceUrl: source.bookSourceUrl, msg: '└${searchBook.intro}', print: log);
       } catch (e) {
-        if (log) print('└$e');
+        Debug.log(sourceUrl: source.bookSourceUrl, msg: '└$e', print: log);
       }
 
       // 获取封面链接
-      if (log) print('┌获取封面链接');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取封面链接', print: log);
       try {
         final coverUrl = analyzeRule.getStringFromRules(coverUrlRules);
         if (coverUrl.isNotEmpty) {
           searchBook.coverUrl = NetworkUtils.getAbsoluteURL(baseUrl, coverUrl);
         }
-        if (log) print('└${searchBook.coverUrl ?? ""}');
+        Debug.log(sourceUrl: source.bookSourceUrl, msg: '└${searchBook.coverUrl ?? ""}', print: log);
       } catch (e) {
-        if (log) print('└$e');
+        Debug.log(sourceUrl: source.bookSourceUrl, msg: '└$e', print: log);
       }
 
       // 获取详情页链接
-      if (log) print('┌获取详情页链接');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取详情页链接', print: log);
       searchBook.bookUrl = analyzeRule.getStringFromRules(
         bookUrlRules,
         isUrl: true,
@@ -355,11 +355,11 @@ class BookListParser {
       if (searchBook.bookUrl.isEmpty) {
         searchBook.bookUrl = baseUrl;
       }
-      if (log) print('└${searchBook.bookUrl}');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '└${searchBook.bookUrl}', print: log);
 
       return searchBook;
     } catch (e) {
-      print('解析搜索项失败: $e');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '解析搜索项失败: $e');
       return null;
     }
   }

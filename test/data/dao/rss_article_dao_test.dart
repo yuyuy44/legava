@@ -1,11 +1,8 @@
-import 'package:drift/native.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database_schema.dart'
-    hide isNull, isNotNull;
-import 'package:legado_flutter/data/dao/rss_article_dao.dart'
-    hide isNull, isNotNull;
-import 'package:legado_flutter/data/dao/rss_read_record_dao.dart'
-    hide isNull, isNotNull;
+import 'package:legado_flutter/data/app_database_schema.dart';
+import 'package:legado_flutter/data/dao/rss_article_dao.dart';
+import 'package:legado_flutter/data/dao/rss_read_record_dao.dart';
 import 'package:legado_flutter/data/entities/rss_article.dart' as ra;
 import 'package:legado_flutter/data/entities/rss_read_record.dart' as rrr;
 

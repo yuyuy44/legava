@@ -3,6 +3,7 @@ library;
 
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/utils/font_loader_service.dart'; // FontLoaderService
 
 /// 字体项数据模型
@@ -55,7 +56,7 @@ class _FontAdapterState extends State<FontAdapter> {
       final decoded = Uri.decodeComponent(widget.curFontPath);
       return decoded.split(Platform.pathSeparator).last;
     } catch (e) {
-      print('解析当前字体路径失败: $e');
+      // 原项目无 AppLog 调用
       return null;
     }
   }
@@ -103,7 +104,7 @@ class _FontAdapterState extends State<FontAdapter> {
       final fontFamily = await _fontLoader.loadFont(font.path);
       return fontFamily;
     } catch (e) {
-      print('加载字体 ${font.name} 出错: $e');
+      AppLog().put('读取字体 ${font.name} 出错', error: e, toast: true);
       return null;
     }
   }

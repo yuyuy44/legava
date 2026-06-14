@@ -111,7 +111,6 @@ class WebViewModel extends StateNotifier<WebViewState> {
     } catch (e) {
       state = state.copyWith(isLoading: false);
       onError();
-      print('WebView 初始化失败: $e');
     }
   }
 
@@ -149,10 +148,9 @@ class WebViewModel extends StateNotifier<WebViewState> {
         final cache = await ACache.get();
         await cache.remove(AppConst.imagePathKey);
       } catch (cacheError) {
-        print('清除缓存失败: $cacheError');
+        // 原项目无 AppLog 调用
       }
       onError('保存图片失败: $e');
-      print('保存图片失败: $e');
     }
   }
 
@@ -181,7 +179,6 @@ class WebViewModel extends StateNotifier<WebViewState> {
         }
       }
     } catch (e) {
-      print('转换图片失败: $e');
       rethrow; // 重新抛出异常，让调用者处理
     }
   }
@@ -199,7 +196,6 @@ class WebViewModel extends StateNotifier<WebViewState> {
     try {
       if (state.refetchAfterSuccess) {
         // 重新获取 HTML（对应原项目 Line 100-113）
-        print('WebView: 重新获取页面内容');
 
         try {
           // 1. 从数据库获取书源
@@ -221,17 +217,14 @@ class WebViewModel extends StateNotifier<WebViewState> {
             );
 
             final newHtml = response.body ?? '';
-            print('WebView: 通过 AnalyzeUrl 重新获取成功 (${newHtml.length} 字符)');
 
             // 4. 保存验证结果（对应原项目 Line 110）
             SourceVerificationHelp.setResult(state.sourceOrigin, newHtml);
           } else {
             // 书源不存在，使用传入的 HTML
-            print('WebView: 书源不存在，使用传入的 HTML');
             SourceVerificationHelp.setResult(state.sourceOrigin, html);
           }
         } catch (e) {
-          print('WebView: AnalyzeUrl 重新获取失败: $e，使用传入的 HTML');
           // 降级为使用传入的 HTML
           SourceVerificationHelp.setResult(state.sourceOrigin, html);
         }
@@ -245,7 +238,7 @@ class WebViewModel extends StateNotifier<WebViewState> {
       // 成功回调（对应原项目 Line 112/120）
       onSuccess();
     } catch (e) {
-      print('保存验证结果失败: $e');
+      // 原项目无 AppLog 调用
     }
   }
 
@@ -260,7 +253,7 @@ class WebViewModel extends StateNotifier<WebViewState> {
       );
       callback();
     } catch (e) {
-      print('禁用书源失败: $e');
+      // 原项目无 AppLog 调用
     }
   }
 
@@ -274,7 +267,7 @@ class WebViewModel extends StateNotifier<WebViewState> {
       );
       callback();
     } catch (e) {
-      print('删除书源失败: $e');
+      // 原项目无 AppLog 调用
     }
   }
 
