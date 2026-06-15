@@ -194,6 +194,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
             case 11: // upUnderline
               setState(() {});
               break;
+            case 12: // upPageAnim - 翻页动画变更
+              (_readViewKey.currentState as dynamic)?.upPageAnim();
+              setState(() {});
+              break;
           }
         }
       }

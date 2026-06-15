@@ -13,11 +13,12 @@ import 'package:legado_flutter/models/read_book.dart';
 import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
 
 import 'auto_pager.dart';
+import 'delegate/cover_page_delegate.dart';
 import 'delegate/no_anim_page_delegate.dart';
 import 'delegate/page_delegate.dart';
-import 'delegate/scroll_page_delegate.dart'; // ✅ 新增
-import 'delegate/simulation_page_delegate.dart'; // ✅ 新增
-import 'delegate/slide_page_delegate.dart'; // ✅ 新增
+import 'delegate/scroll_page_delegate.dart';
+import 'delegate/simulation_page_delegate.dart';
+import 'delegate/slide_page_delegate.dart';
 import 'entities/column/text_column.dart'; // ✅ 新增 - TextColumn
 // ✅ 新增 - 获取 visibleHeight
 // DataSource
@@ -340,26 +341,25 @@ class _ReadViewState extends ConsumerState<ReadView>
     _readBookDataSource = ReadBookViewDataSource(ref, upContent);
     pageFactory = TextPageFactory(_readBookDataSource);
     _pageFactoryReady = true;
-    _upPageAnim();
+    upPageAnim();
   }
 
   /// 更新翻页动画（对应原项目 Line 522-558）
-  void _upPageAnim() {
-    // 从 ReadBookConfig 读取动画类型（对应原项目 Line 524）
-    final pageAnim = ReadBookConfig.instance.pageAnimation;
+  void upPageAnim() {
+    // 从 ReadBookConfig.durConfig 读取动画类型（与 UI 保存路径一致）
+    final pageAnim = ReadBookConfig.durConfig.curPageAnim();
     isScroll = pageAnim == 3;
 
-    // 创建对应的 Delegate（对应原项目 Line 530-556）
+    // 创建对应的 Delegate
+    // 0=覆盖 1=滑动 2=仿真 3=滚动 4=无动画
     if (pageAnim == 0) {
-      _pageDelegate = NoAnimPageDelegate(this);
+      _pageDelegate = CoverPageDelegate(this);
     } else if (pageAnim == 1) {
-      _pageDelegate = SlidePageDelegate(this); // ✅ 使用 SlidePageDelegate
+      _pageDelegate = SlidePageDelegate(this);
     } else if (pageAnim == 2) {
-      _pageDelegate = SimulationPageDelegate(
-        this,
-      ); // ✅ 使用 SimulationPageDelegate
+      _pageDelegate = SimulationPageDelegate(this);
     } else if (pageAnim == 3) {
-      _pageDelegate = ScrollPageDelegate(this); // ✅ 使用 ScrollPageDelegate
+      _pageDelegate = ScrollPageDelegate(this);
     } else {
       _pageDelegate = NoAnimPageDelegate(this);
     }

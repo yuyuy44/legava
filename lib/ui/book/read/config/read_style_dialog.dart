@@ -671,7 +671,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     ReadBookConfig.durConfig.setCurPageAnim(-1);
     setState(() => _pageAnim = anim);
     ReadBookConfig.durConfig.setCurPageAnim(anim);
-    _notifyConfigChanged([1, 2, 5]);
+    _notifyConfigChanged([1, 2, 5, 12]); // 12=upPageAnim
   }
 
   /// 切换样式选择（对应原项目 changeBgTextConfig）
