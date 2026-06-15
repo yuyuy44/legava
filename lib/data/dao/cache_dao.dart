@@ -66,9 +66,12 @@ class CacheDao extends DatabaseAccessor<AppDatabase> with _$CacheDaoMixin {
 
       if (cachesList != null && cachesList.isNotEmpty) {
         // 批量插入
-        for (final c in cachesList) {
-          await into(caches).insertOnConflictUpdate(c);
-        }
+        await batch((b) {
+          b.insertAllOnConflictUpdate(
+            caches,
+            cachesList,
+          );
+        });
       }
     });
   }

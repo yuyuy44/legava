@@ -230,20 +230,21 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg）
     await transaction(() async {
+      final batchList = <BookSourcesCompanion>[];
       if (bookSource != null) {
-        await into(bookSources).insert(
-          _bookSourceToCompanion(bookSource),
-          mode: InsertMode.insertOrReplace,
-        );
+        batchList.add(_bookSourceToCompanion(bookSource));
       }
 
       if (bookSourcesList != null && bookSourcesList.isNotEmpty) {
-        for (final source in bookSourcesList) {
-          await into(bookSources).insert(
-            _bookSourceToCompanion(source),
-            mode: InsertMode.insertOrReplace,
-          );
-        }
+        batchList.addAll(
+          bookSourcesList.map((source) => _bookSourceToCompanion(source)),
+        );
+      }
+
+      if (batchList.isNotEmpty) {
+        await batch((b) {
+          b.insertAllOnConflictUpdate(bookSources, batchList);
+        });
       }
     });
   }
@@ -289,11 +290,16 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       // 批量删除
       if (bookSourcesList != null && bookSourcesList.isNotEmpty) {
         // 对应原项目 BookSourceDao.kt Line 270-275
-        for (final bs in bookSourcesList) {
-          await (delete(
-            bookSources,
-          )..where((tbl) => tbl.bookSourceUrl.equals(bs.bookSourceUrl))).go();
-        }
+        await batch((b) {
+          for (final item in bookSourcesList) {
+            b.delete(
+              bookSources,
+              BookSourcesCompanion(
+                bookSourceUrl: Value(item.bookSourceUrl),
+              ),
+            );
+          }
+        });
       }
     });
   }
@@ -304,12 +310,17 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   Future<void> deleteBookSources(List<BookSourcePart> sources) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
-      for (final source in sources) {
-        // 对应原项目 Line 273: delete(bs.bookSourceUrl)
-        await (delete(
-          bookSources,
-        )..where((tbl) => tbl.bookSourceUrl.equals(source.bookSourceUrl))).go();
-      }
+      await batch((b) {
+        for (final source in sources) {
+          // 对应原项目 Line 273: delete(bs.bookSourceUrl)
+          b.delete(
+            bookSources,
+            BookSourcesCompanion(
+              bookSourceUrl: Value(source.bookSourceUrl),
+            ),
+          );
+        }
+      });
     });
   }
 
@@ -339,11 +350,15 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       // 批量操作
       if (bookSourcesList != null && bookSourcesList.isNotEmpty) {
         // 对应原项目 BookSourceDao.kt Line 292-297
-        for (final bs in bookSourcesList) {
-          await (update(bookSources)
-                ..where((tbl) => tbl.bookSourceUrl.equals(bs.bookSourceUrl)))
-              .write(BookSourcesCompanion(enabled: Value(enable ? 1 : 0)));
-        }
+        await batch((b) {
+          for (final item in bookSourcesList) {
+            b.update(
+              bookSources,
+              BookSourcesCompanion(enabled: Value(enable ? 1 : 0)),
+              where: (tbl) => tbl.bookSourceUrl.equals(item.bookSourceUrl),
+            );
+          }
+        });
       }
     });
   }
@@ -372,13 +387,15 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       // 批量操作
       if (bookSourcesList != null && bookSourcesList.isNotEmpty) {
         // 对应原项目 BookSourceDao.kt Line 302-307
-        for (final bs in bookSourcesList) {
-          await (update(
-            bookSources,
-          )..where((tbl) => tbl.bookSourceUrl.equals(bs.bookSourceUrl))).write(
-            BookSourcesCompanion(enabledExplore: Value(enable ? 1 : 0)),
-          );
-        }
+        await batch((b) {
+          for (final item in bookSourcesList) {
+            b.update(
+              bookSources,
+              BookSourcesCompanion(enabledExplore: Value(enable ? 1 : 0)),
+              where: (tbl) => tbl.bookSourceUrl.equals(item.bookSourceUrl),
+            );
+          }
+        });
       }
     });
   }
@@ -420,11 +437,15 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       // 方式 3：批量对象
       if (bookSourcesList != null && bookSourcesList.isNotEmpty) {
         // 对应原项目 BookSourceDao.kt Line 315-320
-        for (final bs in bookSourcesList) {
-          await (update(bookSources)
-                ..where((tbl) => tbl.bookSourceUrl.equals(bs.bookSourceUrl)))
-              .write(BookSourcesCompanion(customOrder: Value(bs.customOrder)));
-        }
+        await batch((b) {
+          for (final item in bookSourcesList) {
+            b.update(
+              bookSources,
+              BookSourcesCompanion(customOrder: Value(item.customOrder)),
+              where: (tbl) => tbl.bookSourceUrl.equals(item.bookSourceUrl),
+            );
+          }
+        });
       }
     });
   }
@@ -455,14 +476,18 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       // 批量操作
       if (bookSourcesList != null && bookSourcesList.isNotEmpty) {
         // 对应原项目 BookSourceDao.kt Line 332-337
-        for (final bs in bookSourcesList) {
-          final group = bs.bookSourceGroup;
-          if (group != null && group.isNotEmpty) {
-            await (update(bookSources)
-                  ..where((tbl) => tbl.bookSourceUrl.equals(bs.bookSourceUrl)))
-                .write(BookSourcesCompanion(bookSourceGroup: Value(group)));
+        await batch((b) {
+          for (final item in bookSourcesList) {
+            final group = item.bookSourceGroup;
+            if (group != null && group.isNotEmpty) {
+              b.update(
+                bookSources,
+                BookSourcesCompanion(bookSourceGroup: Value(group)),
+                where: (tbl) => tbl.bookSourceUrl.equals(item.bookSourceUrl),
+              );
+            }
           }
-        }
+        });
       }
     });
   }

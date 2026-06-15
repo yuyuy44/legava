@@ -137,11 +137,12 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
 
       if (rssSourcesList != null && rssSourcesList.isNotEmpty) {
         // 批量插入
-        for (final rs in rssSourcesList) {
-          await into(
+        await batch((b) {
+          b.insertAllOnConflictUpdate(
             rssSources,
-          ).insert(_rssSourceToCompanion(rs), mode: InsertMode.insertOrReplace);
-        }
+            rssSourcesList.map(_rssSourceToCompanion).toList(),
+          );
+        });
       }
     });
   }
@@ -171,11 +172,14 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
 
       if (rssSourcesList != null && rssSourcesList.isNotEmpty) {
         // 批量删除
-        for (final rs in rssSourcesList) {
-          await (delete(
-            rssSources,
-          )..where((tbl) => tbl.sourceUrl.equals(rs.sourceUrl))).go();
-        }
+        await batch((b) {
+          for (final rs in rssSourcesList) {
+            b.delete(
+              rssSources,
+              RssSourcesCompanion(sourceUrl: Value(rs.sourceUrl)),
+            );
+          }
+        });
       }
     });
   }
@@ -197,11 +201,15 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
 
       if (rssSourcesList != null && rssSourcesList.isNotEmpty) {
         // 批量更新
-        for (final rs in rssSourcesList) {
-          await (update(rssSources)
-                ..where((tbl) => tbl.sourceUrl.equals(rs.sourceUrl)))
-              .write(_rssSourceToCompanion(rs));
-        }
+        await batch((b) {
+          for (final rs in rssSourcesList) {
+            b.update(
+              rssSources,
+              _rssSourceToCompanion(rs),
+              where: (tbl) => tbl.sourceUrl.equals(rs.sourceUrl),
+            );
+          }
+        });
       }
     });
   }
@@ -228,11 +236,15 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
 
       if (rssSourcesList != null && rssSourcesList.isNotEmpty) {
         // 批量启用/禁用
-        for (final rs in rssSourcesList) {
-          await (update(rssSources)
-                ..where((tbl) => tbl.sourceUrl.equals(rs.sourceUrl)))
-              .write(RssSourcesCompanion(enabled: Value(enable ? 1 : 0)));
-        }
+        await batch((b) {
+          for (final rs in rssSourcesList) {
+            b.update(
+              rssSources,
+              RssSourcesCompanion(enabled: Value(enable ? 1 : 0)),
+              where: (tbl) => tbl.sourceUrl.equals(rs.sourceUrl),
+            );
+          }
+        });
       }
     });
   }
@@ -265,11 +277,15 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
 
       if (rssSourcesList != null && rssSourcesList.isNotEmpty) {
         // 批量更新排序
-        for (final rs in rssSourcesList) {
-          await (update(rssSources)
-                ..where((tbl) => tbl.sourceUrl.equals(rs.sourceUrl)))
-              .write(RssSourcesCompanion(customOrder: Value(rs.customOrder)));
-        }
+        await batch((b) {
+          for (final rs in rssSourcesList) {
+            b.update(
+              rssSources,
+              RssSourcesCompanion(customOrder: Value(rs.customOrder)),
+              where: (tbl) => tbl.sourceUrl.equals(rs.sourceUrl),
+            );
+          }
+        });
       }
     });
   }
@@ -292,11 +308,15 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
 
       if (rssSourcesList != null && rssSourcesList.isNotEmpty) {
         // 批量更新分组
-        for (final rs in rssSourcesList) {
-          await (update(rssSources)
-                ..where((tbl) => tbl.sourceUrl.equals(rs.sourceUrl)))
-              .write(RssSourcesCompanion(sourceGroup: Value(rs.sourceGroup)));
-        }
+        await batch((b) {
+          for (final rs in rssSourcesList) {
+            b.update(
+              rssSources,
+              RssSourcesCompanion(sourceGroup: Value(rs.sourceGroup)),
+              where: (tbl) => tbl.sourceUrl.equals(rs.sourceUrl),
+            );
+          }
+        });
       }
     });
   }

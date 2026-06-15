@@ -76,11 +76,13 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
       }
 
       if (serverList != null && serverList.isNotEmpty) {
-        for (final item in serverList) {
-          await into(
+        await batch((b) {
+          b.insertAll(
             servers,
-          ).insert(_serverToCompanion(item), mode: InsertMode.replace);
-        }
+            serverList.map((item) => _serverToCompanion(item)).toList(),
+            mode: InsertMode.replace,
+          );
+        });
       }
     });
   }
@@ -102,9 +104,11 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
       }
 
       if (serverList != null && serverList.isNotEmpty) {
-        for (final item in serverList) {
-          await update(servers).replace(_serverToCompanion(item));
-        }
+        await batch((b) {
+          for (final item in serverList) {
+            b.replace(servers, _serverToCompanion(item));
+          }
+        });
       }
     });
   }
@@ -126,9 +130,11 @@ class ServerDao extends DatabaseAccessor<AppDatabase> with _$ServerDaoMixin {
       }
 
       if (serverList != null && serverList.isNotEmpty) {
-        for (final item in serverList) {
-          await (delete(servers)..where((t) => t.id.equals(item.id))).go();
-        }
+        await batch((b) {
+          for (final item in serverList) {
+            b.delete(servers, _serverToCompanion(item));
+          }
+        });
       }
     });
   }

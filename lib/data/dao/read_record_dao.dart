@@ -153,12 +153,12 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (recordList != null && recordList.isNotEmpty) {
-        for (final item in recordList) {
-          await into(readRecords).insert(
-            _readRecordToCompanion(item),
-            mode: InsertMode.insertOrReplace,
+        await batch((b) {
+          b.insertAllOnConflictUpdate(
+            readRecords,
+            recordList.map((item) => _readRecordToCompanion(item)).toList(),
           );
-        }
+        });
       }
     });
   }
@@ -187,16 +187,18 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (recordList != null && recordList.isNotEmpty) {
-        for (final item in recordList) {
-          await (update(readRecords)
-                ..where((t) =>
-                    t.deviceId.equals(item.deviceId) &
-                    t.bookName.equals(item.bookName)))
-              .write(ReadRecordsCompanion(
-            readTime: Value(item.readTime),
-            lastRead: Value(item.lastRead),
-          ));
-        }
+        await batch((b) {
+          for (final item in recordList) {
+            b.update(
+              readRecords,
+              ReadRecordsCompanion(
+                readTime: Value(item.readTime),
+                lastRead: Value(item.lastRead),
+              ),
+              where: (tbl) => tbl.deviceId.equals(item.deviceId) & tbl.bookName.equals(item.bookName),
+            );
+          }
+        });
       }
     });
   }
@@ -218,9 +220,11 @@ class ReadRecordDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (recordList != null && recordList.isNotEmpty) {
-        for (final item in recordList) {
-          await delete(readRecords).delete(_readRecordToCompanion(item));
-        }
+        await batch((b) {
+          for (final item in recordList) {
+            b.delete(readRecords, _readRecordToCompanion(item));
+          }
+        });
       }
     });
   }

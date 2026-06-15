@@ -97,12 +97,12 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (assistList != null && assistList.isNotEmpty) {
-        for (final item in assistList) {
-          await into(keyboardAssists).insert(
-            _keyboardAssistToCompanion(item),
-            mode: InsertMode.insertOrReplace,
+        await batch((b) {
+          b.insertAllOnConflictUpdate(
+            keyboardAssists,
+            assistList.map((item) => _keyboardAssistToCompanion(item)).toList(),
           );
-        }
+        });
       }
     });
   }
@@ -128,12 +128,15 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (assistList != null && assistList.isNotEmpty) {
-        for (final item in assistList) {
-          await (update(keyboardAssists)..where(
-                (tbl) => tbl.type.equals(item.type) & tbl.key.equals(item.key),
-              ))
-              .write(_keyboardAssistToCompanion(item));
-        }
+        await batch((b) {
+          for (final item in assistList) {
+            b.update(
+              keyboardAssists,
+              _keyboardAssistToCompanion(item),
+              where: (tbl) => tbl.type.equals(item.type) & tbl.key.equals(item.key),
+            );
+          }
+        });
       }
     });
   }
@@ -159,12 +162,11 @@ class KeyboardAssistsDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (assistList != null && assistList.isNotEmpty) {
-        for (final item in assistList) {
-          await (delete(keyboardAssists)..where(
-                (tbl) => tbl.type.equals(item.type) & tbl.key.equals(item.key),
-              ))
-              .go();
-        }
+        await batch((b) {
+          for (final item in assistList) {
+            b.delete(keyboardAssists, _keyboardAssistToCompanion(item));
+          }
+        });
       }
     });
   }

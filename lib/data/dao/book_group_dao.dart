@@ -213,12 +213,12 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (bookGroupList != null && bookGroupList.isNotEmpty) {
-        for (final group in bookGroupList) {
-          await into(bookGroups).insert(
-            _bookGroupToCompanion(group),
-            mode: InsertMode.insertOrReplace,
+        await batch((b) {
+          b.insertAllOnConflictUpdate(
+            bookGroups,
+            bookGroupList.map((group) => _bookGroupToCompanion(group)).toList(),
           );
-        }
+        });
       }
     });
   }
@@ -242,11 +242,15 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (bookGroupList != null && bookGroupList.isNotEmpty) {
-        for (final group in bookGroupList) {
-          await (update(bookGroups)
-                ..where((tbl) => tbl.groupId.equals(group.groupId)))
-              .write(_bookGroupToCompanion(group));
-        }
+        await batch((b) {
+          for (final group in bookGroupList) {
+            b.update(
+              bookGroups,
+              _bookGroupToCompanion(group),
+              where: (tbl) => tbl.groupId.equals(group.groupId),
+            );
+          }
+        });
       }
     });
   }
@@ -270,11 +274,11 @@ class BookGroupDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (bookGroupList != null && bookGroupList.isNotEmpty) {
-        for (final group in bookGroupList) {
-          await (delete(
-            bookGroups,
-          )..where((tbl) => tbl.groupId.equals(group.groupId))).go();
-        }
+        await batch((b) {
+          for (final group in bookGroupList) {
+            b.delete(bookGroups, _bookGroupToCompanion(group));
+          }
+        });
       }
     });
   }

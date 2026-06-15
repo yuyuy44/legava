@@ -294,12 +294,12 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (replaceRulesList != null && replaceRulesList.isNotEmpty) {
-        for (final rule in replaceRulesList) {
-          await into(replaceRules).insert(
-            _replaceRuleToCompanion(rule),
-            mode: InsertMode.insertOrReplace,
+        await batch((b) {
+          b.insertAllOnConflictUpdate(
+            replaceRules,
+            replaceRulesList.map((rule) => _replaceRuleToCompanion(rule)).toList(),
           );
-        }
+        });
       }
     });
   }
@@ -323,10 +323,15 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (replaceRulesList != null && replaceRulesList.isNotEmpty) {
-        for (final rule in replaceRulesList) {
-          await (update(replaceRules)..where((tbl) => tbl.id.equals(rule.id)))
-              .write(_replaceRuleToCompanion(rule));
-        }
+        await batch((b) {
+          for (final rule in replaceRulesList) {
+            b.update(
+              replaceRules,
+              _replaceRuleToCompanion(rule),
+              where: (tbl) => tbl.id.equals(rule.id),
+            );
+          }
+        });
       }
     });
   }
@@ -350,11 +355,11 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (replaceRulesList != null && replaceRulesList.isNotEmpty) {
-        for (final rule in replaceRulesList) {
-          await (delete(
-            replaceRules,
-          )..where((tbl) => tbl.id.equals(rule.id))).go();
-        }
+        await batch((b) {
+          for (final rule in replaceRulesList) {
+            b.delete(replaceRules, _replaceRuleToCompanion(rule));
+          }
+        });
       }
     });
   }

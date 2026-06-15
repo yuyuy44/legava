@@ -60,12 +60,13 @@ class RssReadRecordDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (recordList != null && recordList.isNotEmpty) {
-        for (final item in recordList) {
-          await into(rssReadRecords).insert(
-            _rssReadRecordToCompanion(item),
+        await batch((b) {
+          b.insertAll(
+            rssReadRecords,
+            recordList.map((item) => _rssReadRecordToCompanion(item)).toList(),
             mode: InsertMode.insertOrIgnore,
           );
-        }
+        });
       }
     });
   }

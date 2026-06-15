@@ -57,11 +57,12 @@ class CookieDao extends DatabaseAccessor<AppDatabase> with _$CookieDaoMixin {
       }
 
       if (cookieList != null && cookieList.isNotEmpty) {
-        for (final c in cookieList) {
-          await into(
+        await batch((b) {
+          b.insertAllOnConflictUpdate(
             cookies,
-          ).insert(_cookieToCompanion(c), mode: InsertMode.insertOrReplace);
-        }
+            cookieList.map((c) => _cookieToCompanion(c)).toList(),
+          );
+        });
       }
     });
   }
@@ -84,11 +85,15 @@ class CookieDao extends DatabaseAccessor<AppDatabase> with _$CookieDaoMixin {
       }
 
       if (cookieList != null && cookieList.isNotEmpty) {
-        for (final c in cookieList) {
-          await (update(cookies)..where((tbl) => tbl.url.equals(c.url))).write(
-            _cookieToCompanion(c),
-          );
-        }
+        await batch((b) {
+          for (final c in cookieList) {
+            b.update(
+              cookies,
+              _cookieToCompanion(c),
+              where: (tbl) => tbl.url.equals(c.url),
+            );
+          }
+        });
       }
     });
   }

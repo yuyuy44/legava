@@ -97,11 +97,13 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (keywordList != null && keywordList.isNotEmpty) {
-        for (final item in keywordList) {
-          await into(
+        await batch((b) {
+          b.insertAll(
             searchKeywords,
-          ).insert(_searchKeywordToCompanion(item), mode: InsertMode.replace);
-        }
+            keywordList.map((item) => _searchKeywordToCompanion(item)).toList(),
+            mode: InsertMode.replace,
+          );
+        });
       }
     });
   }
@@ -125,9 +127,11 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (keywordList != null && keywordList.isNotEmpty) {
-        for (final item in keywordList) {
-          await update(searchKeywords).replace(_searchKeywordToCompanion(item));
-        }
+        await batch((b) {
+          for (final item in keywordList) {
+            b.replace(searchKeywords, _searchKeywordToCompanion(item));
+          }
+        });
       }
     });
   }
@@ -151,11 +155,11 @@ class SearchKeywordDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (keywordList != null && keywordList.isNotEmpty) {
-        for (final item in keywordList) {
-          await (delete(
-            searchKeywords,
-          )..where((t) => t.word.equals(item.word))).go();
-        }
+        await batch((b) {
+          for (final item in keywordList) {
+            b.delete(searchKeywords, _searchKeywordToCompanion(item));
+          }
+        });
       }
     });
   }

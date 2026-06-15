@@ -103,11 +103,12 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
       }
 
       if (ttsList != null && ttsList.isNotEmpty) {
-        for (final item in ttsList) {
-          await into(
+        await batch((b) {
+          b.insertAllOnConflictUpdate(
             httpTTS,
-          ).insert(_httpTTSToCompanion(item), mode: InsertMode.insertOrReplace);
-        }
+            ttsList.map((item) => _httpTTSToCompanion(item)).toList(),
+          );
+        });
       }
     });
   }
@@ -129,9 +130,11 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
       }
 
       if (ttsList != null && ttsList.isNotEmpty) {
-        for (final item in ttsList) {
-          await (delete(httpTTS)..where((tbl) => tbl.id.equals(item.id))).go();
-        }
+        await batch((b) {
+          for (final item in ttsList) {
+            b.delete(httpTTS, _httpTTSToCompanion(item));
+          }
+        });
       }
     });
   }
@@ -155,11 +158,15 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
       }
 
       if (ttsList != null && ttsList.isNotEmpty) {
-        for (final item in ttsList) {
-          await (update(httpTTS)..where((tbl) => tbl.id.equals(item.id))).write(
-            _httpTTSToCompanion(item),
-          );
-        }
+        await batch((b) {
+          for (final item in ttsList) {
+            b.update(
+              httpTTS,
+              _httpTTSToCompanion(item),
+              where: (tbl) => tbl.id.equals(item.id),
+            );
+          }
+        });
       }
     });
   }

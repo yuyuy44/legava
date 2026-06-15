@@ -101,11 +101,12 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
 
       if (bookmarks != null && bookmarks.isNotEmpty) {
         // 批量插入
-        for (final b in bookmarks) {
-          await into(
+        await batch((b) {
+          b.insertAllOnConflictUpdate(
             this.bookmarks,
-          ).insert(_bookmarkToCompanion(b), mode: InsertMode.insertOrReplace);
-        }
+            bookmarks.map((b) => _bookmarkToCompanion(b)).toList(),
+          );
+        });
       }
     });
   }
@@ -142,11 +143,11 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
 
       if (bookmarks != null && bookmarks.isNotEmpty) {
         // 批量删除
-        for (final b in bookmarks) {
-          await (delete(
-            this.bookmarks,
-          )..where((tbl) => tbl.time.equals(b.time))).go();
-        }
+        await batch((b) {
+          for (final item in bookmarks) {
+            b.delete(this.bookmarks, _bookmarkToCompanion(item));
+          }
+        });
       }
     });
   }

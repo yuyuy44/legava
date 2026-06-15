@@ -84,55 +84,42 @@ class TextFile implements BaseLocalBookParse {
   /// 内部方法：获取章节列表（对应原项目 TextFile.getChapterList）
   Future<List<BookChapter>> _getChapterList() async {
     try {
-      print('=== TextFile: 开始解析 ${_book.bookUrl} ===');
-
       final file = File(_book.bookUrl);
       if (!await file.exists()) {
         throw Exception('文件不存在: ${_book.bookUrl}');
       }
 
       // 异步读取文件字节（仅读取一次）
-      print('=== TextFile: 读取文件字节... ===');
       final bytes = await file.readAsBytes();
-      print('=== TextFile: 文件字节读取完成, 大小=${bytes.length} ===');
 
       // 检测编码
       if (_book.charset == null || _book.charset!.isEmpty) {
-        print('=== TextFile: 检测编码... ===');
         final charsetName = _detectEncoding(bytes);
         _charset = _getEncodingByName(charsetName);
         _book.charset = _charset.name;
-        print('=== TextFile: 编码检测完成, charset=$_charset ===');
       } else {
         _charset = _getEncodingByName(_book.charset!);
       }
 
       // 解码文件内容
-      print('=== TextFile: 解码文件内容... ===');
       final content = _decodeBytes(bytes, _charset);
-      print('=== TextFile: 解码完成, 内容长度=${content.length} ===');
 
       // 分析目录（对应原项目 Line 89-92）
       if (_book.tocUrl.isEmpty) {
-        print('=== TextFile: 获取目录规则... ===');
         final rules = await _getTocRules();
         final ruleStrings = rules.reversed.map((r) => r.rule).toList();
-        print('=== TextFile: 匹配目录规则, 规则数=${ruleStrings.length} ===');
-        // 只对前 200KB 做正则匹配采样，避免大文件正则匹配阻塞主线程
+        // 只对前 200KB 做正则匹配采样，避免大文件正则匹配阻塞
         final sampleContent = content.length > 204800
             ? content.substring(0, 204800)
             : content;
         final tocPattern = _matchTocRule(sampleContent, ruleStrings);
         _book.tocUrl = tocPattern;
-        print('=== TextFile: 目录规则匹配完成, tocUrl=${_book.tocUrl} ===');
       }
 
       // 解析章节
-      print('=== TextFile: 解析章节... ===');
       final tocUrl = _book.tocUrl;
       final splitLongChapter = _book.getSplitLongChapter();
       final chapters = _analyzeChapters(content, tocUrl, splitLongChapter);
-      print('=== TextFile: 章节解析完成, 章节数=${chapters.length} ===');
 
       // 设置章节索引和书籍URL（对应原项目 Line 97-101）
       for (int i = 0; i < chapters.length; i++) {
@@ -150,7 +137,6 @@ class TextFile implements BaseLocalBookParse {
 
       return chapters;
     } catch (e) {
-      print('=== TextFile: 解析TXT文件失败: $e ===');
       throw Exception('解析TXT文件失败: $e');
     }
   }

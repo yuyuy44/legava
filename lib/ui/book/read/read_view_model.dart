@@ -5,6 +5,7 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
 import 'package:legado_flutter/helpers/book/content_processor.dart'; // ContentProcessor
+import 'package:legado_flutter/models/local_book/local_book.dart'; // LocalBookUtils
 
 /// 阅读状态
 class ReadState {
@@ -90,9 +91,44 @@ class ReadViewModel extends StateNotifier<ReadState> {
   }
 
   /// 加载章节列表（对应原项目 ReadBookViewModel.loadChapterListAwait Line 189-235）
+  ///
+  /// 对齐原项目逻辑：
+  /// - 如果数据库中没有章节（chapterSize == 0），则重新解析并保存
+  /// - 本地书籍：调用 LocalBookUtils.getChapterList() 解析文件
+  /// - 解析后先删除旧章节，再插入新章节，最后更新书籍信息
+  Future<bool> _loadChapterListAwait(Book book) async {
+    if (book.isLocal) {
+      try {
+        final chapters = await LocalBookUtils.getChapterList(book);
+        // 先删除旧章节，再插入新章节（对应原项目 delByBook + insert）
+        await appDb.bookChapterDao.deleteByBook(book.bookUrl);
+        await appDb.bookChapterDao.insertChapter(chaptersList: chapters);
+        await appDb.bookDao.updateBookDirect(book);
+        return true;
+      } catch (e) {
+        debugPrint('LoadTocError: $e');
+        return false;
+      }
+    }
+    // TODO: 网络书籍的章节加载（WebBook.getChapterListAwait）
+    return true;
+  }
+
+  /// 加载章节（从数据库读取，如果为空则重新解析）
   Future<void> _loadChapters(Book book) async {
     try {
-      final chapters = await appDb.bookChapterDao.getChapterList(book.bookUrl);
+      var chapters = await appDb.bookChapterDao.getChapterList(book.bookUrl);
+
+      // 对应原项目：if (ReadBook.chapterSize == 0) loadChapterListAwait(book)
+      if (chapters.isEmpty) {
+        final success = await _loadChapterListAwait(book);
+        if (!success) {
+          state = state.copyWith(error: '加载目录失败');
+          return;
+        }
+        chapters = await appDb.bookChapterDao.getChapterList(book.bookUrl);
+      }
+
       state = state.copyWith(chapters: chapters);
 
       // 加载当前章节内容

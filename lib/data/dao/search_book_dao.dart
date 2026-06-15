@@ -172,11 +172,13 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (searchBookList != null && searchBookList.isNotEmpty) {
-        for (final item in searchBookList) {
-          await into(
+        await batch((b) {
+          b.insertAll(
             searchBooks,
-          ).insert(_searchBookToCompanion(item), mode: InsertMode.replace);
-        }
+            searchBookList.map((item) => _searchBookToCompanion(item)).toList(),
+            mode: InsertMode.replace,
+          );
+        });
       }
     });
   }
@@ -216,9 +218,11 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (searchBookList != null && searchBookList.isNotEmpty) {
-        for (final item in searchBookList) {
-          await update(searchBooks).replace(_searchBookToCompanion(item));
-        }
+        await batch((b) {
+          for (final item in searchBookList) {
+            b.replace(searchBooks, _searchBookToCompanion(item));
+          }
+        });
       }
     });
   }
@@ -242,11 +246,11 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (searchBookList != null && searchBookList.isNotEmpty) {
-        for (final item in searchBookList) {
-          await (delete(
-            searchBooks,
-          )..where((t) => t.bookUrl.equals(item.bookUrl))).go();
-        }
+        await batch((b) {
+          for (final item in searchBookList) {
+            b.delete(searchBooks, _searchBookToCompanion(item));
+          }
+        });
       }
     });
   }

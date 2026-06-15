@@ -94,11 +94,13 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
       }
 
       if (ruleSubList != null && ruleSubList.isNotEmpty) {
-        for (final item in ruleSubList) {
-          await into(
+        await batch((b) {
+          b.insertAll(
             ruleSubs,
-          ).insert(_ruleSubToCompanion(item), mode: InsertMode.replace);
-        }
+            ruleSubList.map((item) => _ruleSubToCompanion(item)).toList(),
+            mode: InsertMode.replace,
+          );
+        });
       }
     });
   }
@@ -120,9 +122,11 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
       }
 
       if (ruleSubList != null && ruleSubList.isNotEmpty) {
-        for (final item in ruleSubList) {
-          await (delete(ruleSubs)..where((t) => t.id.equals(item.id))).go();
-        }
+        await batch((b) {
+          for (final item in ruleSubList) {
+            b.delete(ruleSubs, _ruleSubToCompanion(item));
+          }
+        });
       }
     });
   }
@@ -144,9 +148,11 @@ class RuleSubDao extends DatabaseAccessor<AppDatabase> with _$RuleSubDaoMixin {
       }
 
       if (ruleSubList != null && ruleSubList.isNotEmpty) {
-        for (final item in ruleSubList) {
-          await update(ruleSubs).replace(_ruleSubToCompanion(item));
-        }
+        await batch((b) {
+          for (final item in ruleSubList) {
+            b.replace(ruleSubs, _ruleSubToCompanion(item));
+          }
+        });
       }
     });
   }

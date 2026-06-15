@@ -104,11 +104,12 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
       }
 
       if (starList != null && starList.isNotEmpty) {
-        for (final item in starList) {
-          await into(
+        await batch((b) {
+          b.insertAllOnConflictUpdate(
             rssStars,
-          ).insert(_rssStarToCompanion(item), mode: InsertMode.insertOrReplace);
-        }
+            starList.map((item) => _rssStarToCompanion(item)).toList(),
+          );
+        });
       }
     });
   }
@@ -132,11 +133,15 @@ class RssStarDao extends DatabaseAccessor<AppDatabase> with _$RssStarDaoMixin {
       }
 
       if (starList != null && starList.isNotEmpty) {
-        for (final item in starList) {
-          await (update(rssStars)
-                ..where((t) => t.origin.equals(item.origin) & t.link.equals(item.link)))
-              .write(_rssStarToCompanion(item));
-        }
+        await batch((b) {
+          for (final item in starList) {
+            b.update(
+              rssStars,
+              _rssStarToCompanion(item),
+              where: (tbl) => tbl.origin.equals(item.origin) & tbl.link.equals(item.link),
+            );
+          }
+        });
       }
     });
   }

@@ -110,7 +110,6 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   /// - 批量插入：insertBook(booksList: [book1, book2])
   /// - 同时传入：insertBook(book: b1, booksList: [b2, b3]) - 都执行
   Future<void> insertBook({b.Book? book, List<b.Book>? booksList}) async {
-    // 使用 transaction 确保原子性（对应原项目 @Insert + vararg）
     await transaction(() async {
       if (book != null) {
         await into(
@@ -119,12 +118,12 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       }
 
       if (booksList != null && booksList.isNotEmpty) {
-        for (final bookItem in booksList) {
-          await into(books).insert(
-            _bookToCompanion(bookItem),
-            mode: InsertMode.insertOrReplace,
+        await batch((b) {
+          b.insertAllOnConflictUpdate(
+            books,
+            booksList.map((item) => _bookToCompanion(item)).toList(),
           );
-        }
+        });
       }
     });
   }
@@ -150,7 +149,6 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   /// - 批量更新：updateBook(booksList: [book1, book2])
   /// - 同时传入：updateBook(book: b1, booksList: [b2, b3]) - 都执行
   Future<void> updateBook({b.Book? book, List<b.Book>? booksList}) async {
-    // 使用 transaction 确保原子性（对应原项目 @Update + vararg）
     await transaction(() async {
       if (book != null) {
         await (update(books)..where((tbl) => tbl.bookUrl.equals(book.bookUrl)))
@@ -158,10 +156,15 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       }
 
       if (booksList != null && booksList.isNotEmpty) {
-        for (final b in booksList) {
-          await (update(books)..where((tbl) => tbl.bookUrl.equals(b.bookUrl)))
-              .write(_bookToCompanion(b));
-        }
+        await batch((b) {
+          for (final item in booksList) {
+            b.update(
+              books,
+              _bookToCompanion(item),
+              where: (tbl) => tbl.bookUrl.equals(item.bookUrl),
+            );
+          }
+        });
       }
     });
   }
@@ -173,7 +176,6 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   /// - 批量删除：deleteBook(booksList: [book1, book2])
   /// - 同时传入：deleteBook(book: b1, booksList: [b2, b3]) - 都执行
   Future<void> deleteBook({b.Book? book, List<b.Book>? booksList}) async {
-    // 使用 transaction 确保原子性（对应原项目 @Delete + vararg）
     await transaction(() async {
       if (book != null) {
         await (delete(
@@ -182,11 +184,11 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       }
 
       if (booksList != null && booksList.isNotEmpty) {
-        for (final b in booksList) {
-          await (delete(
-            books,
-          )..where((tbl) => tbl.bookUrl.equals(b.bookUrl))).go();
-        }
+        await batch((b) {
+          for (final item in booksList) {
+            b.delete(books, _bookToCompanion(item));
+          }
+        });
       }
     });
   }

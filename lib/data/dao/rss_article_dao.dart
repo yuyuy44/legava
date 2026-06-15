@@ -100,12 +100,12 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (articleList != null && articleList.isNotEmpty) {
-        for (final item in articleList) {
-          await into(rssArticles).insert(
-            _rssArticleToCompanion(item),
-            mode: InsertMode.insertOrReplace,
+        await batch((b) {
+          b.insertAllOnConflictUpdate(
+            rssArticles,
+            articleList.map((item) => _rssArticleToCompanion(item)).toList(),
           );
-        }
+        });
       }
     });
   }
@@ -130,12 +130,13 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (articleList != null && articleList.isNotEmpty) {
-        for (final item in articleList) {
-          await into(rssArticles).insert(
-            _rssArticleToCompanion(item),
+        await batch((b) {
+          b.insertAll(
+            rssArticles,
+            articleList.map((item) => _rssArticleToCompanion(item)).toList(),
             mode: InsertMode.insertOrIgnore,
           );
-        }
+        });
       }
     });
   }
@@ -172,11 +173,15 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (articleList != null && articleList.isNotEmpty) {
-        for (final item in articleList) {
-          await (update(rssArticles)
-                ..where((t) => t.origin.equals(item.origin) & t.link.equals(item.link)))
-              .write(_rssArticleToCompanion(item));
-        }
+        await batch((b) {
+          for (final item in articleList) {
+            b.update(
+              rssArticles,
+              _rssArticleToCompanion(item),
+              where: (tbl) => tbl.origin.equals(item.origin) & tbl.link.equals(item.link),
+            );
+          }
+        });
       }
     });
   }

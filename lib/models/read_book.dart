@@ -33,6 +33,7 @@ import '../ui/book/read/page/entities/text_chapter.dart';
 import '../ui/book/read/page/provider/chapter_provider.dart';
 import '../utils/event_bus_extensions.dart';
 import 'local_book/epub_file.dart';
+import 'local_book/local_book.dart'; // LocalBookUtils
 import 'local_book/mobi_file.dart';
 import 'local_book/pdf_file.dart';
 // Riverpod Ref
@@ -274,10 +275,29 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     }
   }
 
-  /// 加载章节列表
+  /// 加载章节列表（对应原项目 ReadBook.onChapterListUpdated + loadChapterListAwait）
+  ///
+  /// 对齐原项目逻辑：如果数据库中没有章节，则重新解析并保存
   Future<void> loadChapterList(String bookUrl) async {
     try {
-      final chapters = await _chapterDao.getChapterList(bookUrl);
+      var chapters = await _chapterDao.getChapterList(bookUrl);
+
+      // 对应原项目：if (ReadBook.chapterSize == 0) loadChapterListAwait(book)
+      if (chapters.isEmpty) {
+        final book = state.book;
+        if (book != null && book.isLocal) {
+          try {
+            final parsedChapters = await LocalBookUtils.getChapterList(book);
+            await _chapterDao.deleteByBook(book.bookUrl);
+            await _chapterDao.insertChapter(chaptersList: parsedChapters);
+            await appDb.bookDao.updateBookDirect(book);
+            chapters = await _chapterDao.getChapterList(bookUrl);
+          } catch (e) {
+            debugPrint('LoadTocError: $e');
+          }
+        }
+      }
+
       if (!mounted) return;
       state = state.copyWith(chapterList: chapters);
     } catch (e) {
