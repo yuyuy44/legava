@@ -6,6 +6,7 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/constants/book_type.dart';
+import 'package:legado_flutter/helpers/app_webdav.dart';
 import 'package:legado_flutter/helpers/config/local_config.dart';
 import 'package:legado_flutter/ui/book/read/open_read_book.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
@@ -638,10 +639,34 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     final notifier = ref.read(bookInfoProvider.notifier);
     switch (action) {
       case 'upload':
-        // TODO: [WebDAV] 需实现上传到远程逻辑，对应原项目 menu_upload
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('功能开发中')));
+        // 对应原项目 BookInfoActivity menu_upload
+        if (book.origin.startsWith(BookType.webDavTag)) {
+          // 已有远程URL，弹出确认对话框
+          showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('提示'),
+              content: const Text('确定上传？'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: const Text('取消'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('确定'),
+                ),
+              ],
+            ),
+          ).then((confirmed) {
+            if (confirmed == true) {
+              _uploadBook(book);
+            }
+          });
+        } else {
+          // 没有远程URL，直接上传
+          _uploadBook(book);
+        }
         break;
       case 'refresh':
         notifier.refreshBook(book);
@@ -722,6 +747,59 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           builder: (context) => const AppLogDialog(),
         );
         break;
+    }
+  }
+
+  /// 上传书籍到WebDav（对应原项目 BookInfoActivity.upLoadBook）
+  Future<void> _uploadBook(Book book) async {
+    // 显示加载对话框
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: Center(
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Text('上传中...', style: Theme.of(ctx).textTheme.titleMedium),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    try {
+      final bookWebDav = AppWebDav().defaultBookWebDav;
+      if (bookWebDav == null) {
+        if (!mounted) return;
+        Navigator.of(context).pop(); // 关闭加载对话框
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('未配置WebDav')));
+        return;
+      }
+      await bookWebDav.upload(book);
+      book.lastCheckTime = DateTime.now().millisecondsSinceEpoch;
+      await ref.read(bookInfoProvider.notifier).saveBook(book);
+      if (!mounted) return;
+      Navigator.of(context).pop(); // 关闭加载对话框
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('上传成功')));
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.of(context).pop(); // 关闭加载对话框
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 

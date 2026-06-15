@@ -74,6 +74,9 @@ class AudioPlayState {
   /// 定时倒计时分钟数（对应原项目 AudioPlay.timeMinute）
   final int timeMinute;
 
+  /// 当前实际播放URL（对应原项目 AudioPlayService.url，解析后的媒体地址）
+  final String? currentPlayUrl;
+
   const AudioPlayState({
     this.book,
     this.bookSource,
@@ -91,6 +94,7 @@ class AudioPlayState {
     this.error,
     this.bufferProgress = 0,
     this.timeMinute = 0,
+    this.currentPlayUrl,
   });
 
   AudioPlayState copyWith({
@@ -110,6 +114,7 @@ class AudioPlayState {
     String? error,
     int? bufferProgress,
     int? timeMinute,
+    String? currentPlayUrl,
   }) {
     return AudioPlayState(
       book: book ?? this.book,
@@ -128,6 +133,7 @@ class AudioPlayState {
       error: error,
       bufferProgress: bufferProgress ?? this.bufferProgress,
       timeMinute: timeMinute ?? this.timeMinute,
+      currentPlayUrl: currentPlayUrl ?? this.currentPlayUrl,
     );
   }
 
@@ -335,6 +341,9 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
         state = state.copyWith(isLoading: false, error: '无法获取播放地址');
         return;
       }
+
+      // 保存当前解析后的播放URL（对应原项目 AudioPlayService.url）
+      state = state.copyWith(currentPlayUrl: playUrl);
 
       // 使用 media_kit Player 打开并播放音频
       await _player.open(Media(playUrl));

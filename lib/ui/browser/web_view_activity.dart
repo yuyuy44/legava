@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/helpers/http/cookie_store.dart';
 import 'package:legado_flutter/helpers/source/source_verification_help.dart';
@@ -16,6 +18,7 @@ import 'package:legado_flutter/helpers/source/source_help.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_url.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/ui/association/on_line_import_activity.dart';
+import 'package:legado_flutter/ui/browser/web_view_model.dart';
 
 /// WebView 验证页面
 class WebViewVerificationPage extends StatefulWidget {
@@ -63,6 +66,9 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
   bool _isCloudflareChallenge = false; // 标记是否是 Cloudflare 挑战
   bool _isFullScreen = false; // 全屏模式（对应原项目 isFullScreen）
   String _pageTitle = ''; // 页面标题（对应原项目从 WebView 获取的标题）
+
+  /// WebView ViewModel（对应原项目 WebViewModel）
+  final WebViewModel _viewModel = WebViewModel();
 
   @override
   void dispose() {
@@ -313,11 +319,47 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                 );
               },
               // 对应原项目 setOnLongClickListener 检测 IMAGE_TYPE 保存图片功能
+              // 对应原项目 WebViewActivity.initWebView Line 181-202
               onLongPressHitTestResult: (controller, hitTestResult) {
-                // TODO: 长按图片保存功能 - 对应原项目 WebViewActivity.initWebView Line 181-202
-                // 原项目检测 hitTestResult.type == IMAGE_TYPE || SRC_IMAGE_ANCHOR_TYPE
-                // 弹出选择对话框（保存图片/选择文件夹），调用 viewModel.saveImage
-                // 需要实现图片保存到本地文件系统的完整逻辑
+                final imgSrc = hitTestResult.extra;
+                if (imgSrc == null || imgSrc.isEmpty) return;
+
+                // 对应原项目 HitTestResult.IMAGE_TYPE || SRC_IMAGE_ANCHOR_TYPE
+                if (hitTestResult.type ==
+                        InAppWebViewHitTestResultType.IMAGE_TYPE ||
+                    hitTestResult.type ==
+                        InAppWebViewHitTestResultType
+                            .SRC_IMAGE_ANCHOR_TYPE) {
+                  // 对应原项目 selector 弹出选择对话框
+                  showModalBottomSheet(
+                    context: context,
+                    builder: (sheetContext) => SafeArea(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // 对应原项目 SelectItem(getString(R.string.action_save), "save")
+                          ListTile(
+                            leading: const Icon(Icons.save),
+                            title: const Text('保存图片'),
+                            onTap: () {
+                              Navigator.pop(sheetContext);
+                              _saveImage(imgSrc);
+                            },
+                          ),
+                          // 对应原项目 SelectItem(getString(R.string.select_folder), "selectFolder")
+                          ListTile(
+                            leading: const Icon(Icons.folder),
+                            title: const Text('选择文件夹'),
+                            onTap: () {
+                              Navigator.pop(sheetContext);
+                              _selectFolderAndSave(imgSrc);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
               },
             ),
           ),
@@ -325,6 +367,76 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
       ),
     ),
     );
+  }
+
+  /// 保存图片到下载目录（对应原项目 saveImage Line 67-84）
+  Future<void> _saveImage(String webPic) async {
+    try {
+      final messenger = ScaffoldMessenger.of(context);
+      final directory = await getDownloadsDirectory();
+      if (directory == null) {
+        if (!mounted) return;
+        messenger.showSnackBar(const SnackBar(content: Text('无法获取下载目录')));
+        return;
+      }
+
+      // 对应原项目 viewModel.saveImage(webPic)
+      await _viewModel.saveImage(
+        webPic,
+        directory.path,
+        onSuccess: (msg) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(msg)));
+        },
+        onError: (msg) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(msg)));
+        },
+      );
+    } catch (e) {
+      AppLog().put('保存图片失败: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('保存图片失败: $e')));
+    }
+  }
+
+  /// 选择文件夹并保存图片（对应原项目 selectSaveFolder Line 203-213）
+  Future<void> _selectFolderAndSave(String webPic) async {
+    try {
+      // 对应原项目 selectSaveFolder: 使用 file_selector 的 getDirectoryPath 选择文件夹
+      final String? selectedPath = await getDirectoryPath();
+      if (selectedPath == null) return;
+
+      // 对应原项目 viewModel.saveImage(webPic, path)
+      await _viewModel.saveImage(
+        webPic,
+        selectedPath,
+        onSuccess: (msg) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(msg)));
+        },
+        onError: (msg) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(msg)));
+        },
+      );
+    } catch (e) {
+      AppLog().put('选择文件夹保存图片失败: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('选择文件夹保存图片失败: $e')));
+    }
   }
 
   /// 处理返回按钮（对应原项目 onBackPressedDispatcher Line 81-96）

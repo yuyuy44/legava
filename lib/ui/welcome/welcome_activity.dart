@@ -4,7 +4,9 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:legado_flutter/constants/prefer_key.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
@@ -210,7 +212,17 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                               fontSize: 14,
                               color: accentColor,
                             ),
-                            // TODO: 点击"开源阅读"跳转公众号（对应原项目 AccentTextView 可点击）
+                            recognizer: TapGestureRecognizer()
+                              ..onTap = () {
+                                Clipboard.setData(
+                                  const ClipboardData(text: '开源阅读'),
+                                );
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('已复制公众号名称，请在微信中搜索关注'),
+                                  ),
+                                );
+                              },
                           ),
                         ],
                       ),

@@ -12,6 +12,8 @@ import 'package:legado_flutter/models/local_book/local_book.dart';
 import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart';
 import 'package:legado_flutter/constants/constants.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/ui/book/read/open_read_book.dart';
+import 'package:legado_flutter/utils/archive_utils.dart';
 
 /// 路径栈条目 - 用于目录导航时保存上下文
 class _PathEntry {
@@ -593,7 +595,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       _enterDir(item);
     } else if (item.isOnBookShelf) {
       // 已在书架，点击开始阅读 - 对应原项目 startRead
-      // TODO: [阅读页面] 实现点击已导入书籍直接阅读
+      _startRead(item);
     } else {
       // 切换选中状态
       setState(() {
@@ -603,6 +605,26 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           _selectedItems.add(item);
         }
       });
+    }
+  }
+
+  /// 开始阅读已导入书籍 - 对应原项目 ImportBookActivity.startRead
+  Future<void> _startRead(ImportBookItem item) async {
+    if (!ArchiveUtils.isArchive(item.name)) {
+      final book = await appDb.bookDao.getBookByFileName(item.name);
+      if (book != null) {
+        final filePath = item.filePath;
+        if (book.bookUrl != filePath) {
+          book.bookUrl = filePath;
+          await appDb.bookDao.updateBook(book: book);
+        }
+        if (mounted) {
+          openReadBook(context, book: book);
+        }
+      }
+    } else {
+      // 压缩包文件点击处理 - 对应原项目 onArchiveFileClick
+      // 当前导入界面不支持压缩包格式，此处暂不处理
     }
   }
 

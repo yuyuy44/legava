@@ -388,8 +388,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
       // 复制音频URL（对应原项目 menu_copy_audio_url）
       case 'copy_audio_url':
         // 对应原项目 sendToClip(AudioPlayService.url)
-        // TODO: [AudioPlayService] 需要从 AudioPlay 获取当前播放 URL
-        final playUrl = audioState.currentChapter?.url ?? '';
+        final playUrl = audioState.currentPlayUrl ?? audioState.currentChapter?.url ?? '';
         if (playUrl.isNotEmpty) {
           Clipboard.setData(ClipboardData(text: playUrl));
           if (mounted) {

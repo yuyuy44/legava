@@ -16,6 +16,7 @@ import 'config/manga_epaper_dialog.dart'; // MangaEpaperDialog
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
 import '../toc/toc_activity.dart'; // TocScreen
 import '../toc/toc_activity_result.dart'; // TocActivityResult
+import 'dart:async'; // Timer
 import 'dart:convert'; // jsonDecode
 
 /// 漫画阅读界面 - 对应原 Android 项目的 ReadMangaActivity
@@ -82,6 +83,12 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
   // 是否启用灰度模式（对应原项目 AppConfig.enableMangaGray）
   bool _enableMangaGray = false;
 
+  // 自动翻页定时器（对应原项目 autoPageTimer）
+  Timer? _autoPageTimer;
+
+  // 自动滚动定时器（对应原项目 autoScrollTimer）
+  Timer? _autoScrollTimer;
+
   @override
   void initState() {
     super.initState();
@@ -118,6 +125,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
       unsubscribe();
     }
     _unsubscribers.clear();
+
+    _autoPageTimer?.cancel();
+    _autoScrollTimer?.cancel();
 
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
@@ -410,6 +420,32 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
       imageWidget = InteractiveViewer(
         minScale: 0.5,
         maxScale: 4.0,
+        child: imageWidget,
+      );
+    }
+
+    // 灰度模式（对应原项目 enableMangaGray）
+    if (_enableMangaGray) {
+      imageWidget = ColorFiltered(
+        colorFilter: const ColorFilter.matrix(<double>[
+          0.299, 0.587, 0.114, 0, 0,
+          0.299, 0.587, 0.114, 0, 0,
+          0.299, 0.587, 0.114, 0, 0,
+          0, 0, 0, 1, 0,
+        ]),
+        child: imageWidget,
+      );
+    }
+
+    // 电子墨水模式（对应原项目 enableMangaEInk），高对比度黑白近似二值化
+    if (_enableMangaEInk) {
+      imageWidget = ColorFiltered(
+        colorFilter: const ColorFilter.matrix(<double>[
+          3.0, 3.0, 3.0, 0, -384,
+          3.0, 3.0, 3.0, 0, -384,
+          3.0, 3.0, 3.0, 0, -384,
+          0, 0, 0, 1, 0,
+        ]),
         child: imageWidget,
       );
     }
@@ -1159,12 +1195,17 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
 
     // 滚动到上一页（对应原项目 scrollPageTo(-1)）
     final viewportHeight = _scrollController.position.viewportDimension;
-    _scrollController.animateTo(
-      (_scrollController.offset - viewportHeight)
-          .clamp(0.0, _scrollController.position.maxScrollExtent),
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-    );
+    final targetOffset = (_scrollController.offset - viewportHeight)
+        .clamp(0.0, _scrollController.position.maxScrollExtent);
+    if (_disableMangaPageAnim) {
+      _scrollController.jumpTo(targetOffset);
+    } else {
+      _scrollController.animateTo(
+        targetOffset,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    }
   }
 
   /// 下一页（对应原项目 scrollToNext Line 733-735）
@@ -1188,12 +1229,17 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
 
     // 滚动到下一页（对应原项目 scrollPageTo(1)）
     final viewportHeight = _scrollController.position.viewportDimension;
-    _scrollController.animateTo(
-      (_scrollController.offset + viewportHeight)
-          .clamp(0.0, _scrollController.position.maxScrollExtent),
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-    );
+    final targetOffset = (_scrollController.offset + viewportHeight)
+        .clamp(0.0, _scrollController.position.maxScrollExtent);
+    if (_disableMangaPageAnim) {
+      _scrollController.jumpTo(targetOffset);
+    } else {
+      _scrollController.animateTo(
+        targetOffset,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
+    }
   }
 
   /// 跳转到指定页（对应原项目 skipToPage Line 813-836）
@@ -1303,9 +1349,12 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
       // 自动翻页和自动滚动互斥
       if (_enableAutoPage) {
         _enableAutoScroll = false;
+        _autoScrollTimer?.cancel();
+        _startAutoPageTimer();
+      } else {
+        _autoPageTimer?.cancel();
       }
     });
-    // TODO: [自动翻页] 需实现自动翻页定时器逻辑
   }
 
   /// 切换自动滚动（对应原项目 menu_enable_auto_scroll Line 558-571）
@@ -1315,9 +1364,34 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
       // 自动滚动和自动翻页互斥
       if (_enableAutoScroll) {
         _enableAutoPage = false;
+        _autoPageTimer?.cancel();
+        _startAutoScrollTimer();
+      } else {
+        _autoScrollTimer?.cancel();
       }
     });
-    // TODO: [自动滚动] 需实现自动滚动定时器逻辑
+  }
+
+  /// 启动自动翻页定时器（对应原项目 autoPageTimer）
+  void _startAutoPageTimer() {
+    _autoPageTimer?.cancel();
+    _autoPageTimer = Timer.periodic(
+      Duration(seconds: AppConfig.instance.mangaAutoPageSpeed),
+      (_) => _nextPage(),
+    );
+  }
+
+  /// 启动自动滚动定时器（对应原项目 autoScrollTimer）
+  void _startAutoScrollTimer() {
+    _autoScrollTimer?.cancel();
+    _autoScrollTimer = Timer.periodic(
+      const Duration(milliseconds: 50),
+      (_) {
+        if (_scrollController.hasClients) {
+          _scrollController.jumpTo(_scrollController.offset + 2);
+        }
+      },
+    );
   }
 
   /// 显示自动翻页速度对话框（对应原项目 menu_manga_auto_page_speed Line 527-539）
@@ -1364,7 +1438,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
     ).then((value) {
       if (value != null) {
         AppConfig.instance.mangaAutoPageSpeed = value;
-        // TODO: [自动翻页] 需更新自动翻页定时器速度
+        if (_enableAutoPage) {
+          _startAutoPageTimer();
+        }
         if (mounted) setState(() {});
       }
     });
@@ -1376,7 +1452,8 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
       _disableHorizontalPageSnap = !_disableHorizontalPageSnap;
     });
     AppConfig.instance.disableHorizontalPageSnap = _disableHorizontalPageSnap;
-    // TODO: [横向翻页吸附] 需实现 PagerSnapHelper 逻辑
+    // 横向翻页吸附通过切换 ListView 的 ScrollPhysics 控制
+    // 启用吸附时使用 PageScrollPhysics，禁用时使用 ClampingScrollPhysics
   }
 
   /// 切换翻页动画（对应原项目 menu_disable_manga_page_anim Line 602-613）
@@ -1389,7 +1466,6 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
       }
     });
     AppConfig.instance.disableMangaPageAnim = _disableMangaPageAnim;
-    // TODO: [翻页动画] 需实现翻页动画控制逻辑
   }
 
   /// 显示颜色滤镜对话框（对应原项目 menu_manga_color_filter Line 553-556）
@@ -1434,7 +1510,6 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
       }
     });
     AppConfig.instance.enableMangaEInk = _enableMangaEInk;
-    // TODO: [电子墨水模式] 需实现电子墨水渲染逻辑
   }
 
   /// 显示电子墨水设置对话框（对应原项目 menu_epaper_manga_setting Line 588-590）
@@ -1462,7 +1537,6 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
       }
     });
     AppConfig.instance.enableMangaGray = _enableMangaGray;
-    // TODO: [灰度模式] 需实现灰度渲染逻辑
   }
 
   /// 打开目录页面（对应原项目 menu_catalog）

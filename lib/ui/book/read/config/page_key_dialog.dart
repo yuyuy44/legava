@@ -48,8 +48,6 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
     _nextFocusNode = FocusNode();
 
     // 监听硬件按键（对应原项目 onKeyDown Line 44-65）
-    // TODO: [按键码捕获] Flutter 中需要通过 RawKeyboardListener 或 HardwareKeyboard 实现
-    // 当前使用 HardwareKeyboard.instance 捕获按键事件
     HardwareKeyboard.instance.addHandler(_onKeyEvent);
   }
 

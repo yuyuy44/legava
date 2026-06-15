@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:charset/charset.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
@@ -68,8 +69,21 @@ class FileUtils {
   }
 
   /// 获取缓存文件路径
+  /// 对应原项目 CacheManager：先查文件缓存，再查数据库缓存
   static Future<String?> getCacheFilePath(String key) async {
-    // TODO: 实现缓存管理
+    // 1. 查找文件缓存（对应原项目 ACache.get().getAsFile(key)）
+    final cacheDir = await getCachePath();
+    final file = File(path.join(cacheDir, key));
+    if (await file.exists()) {
+      return file.path;
+    }
+    // 2. 查找 flutter_cache_manager 中的缓存
+    try {
+      final fileInfo = await DefaultCacheManager().getFileFromCache(key);
+      if (fileInfo != null) {
+        return fileInfo.file.path;
+      }
+    } catch (_) {}
     return null;
   }
 

@@ -6,6 +6,20 @@ import 'package:archive/archive_io.dart';
 /// 
 /// 支持 ZIP、GZIP、TAR.GZ 等格式
 class ArchiveUtils {
+  /// 检查文件名是否为压缩包格式（对应原项目 ArchiveUtils.isArchive）
+  static bool isArchive(String fileName) {
+    final lowerName = fileName.toLowerCase();
+    const archiveExtensions = [
+      '.zip',
+      '.tar',
+      '.tar.gz',
+      '.tgz',
+      '.rar',
+      '.7z',
+    ];
+    return archiveExtensions.any((ext) => lowerName.endsWith(ext));
+  }
+
   /// 压缩文件或目录为 ZIP
   static Future<void> zip(String sourcePath, String zipPath) async {
     final encoder = ZipFileEncoder();
