@@ -6,6 +6,7 @@ library;
 import 'dart:async';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import '../data/entities/book.dart';
 import '../data/entities/book_chapter.dart';
 import '../data/entities/book_source.dart';
@@ -15,6 +16,7 @@ import '../utils/event_bus_extensions.dart';
 import '../services/audio_service_handler.dart'; // 音频服务处理器（通知栏）
 import '../data/app_database.dart'; // 添加 AppDatabase
 import '../models/web_book/web_book.dart'; // WebBook.getContentAwait
+import '../helpers/config/app_config.dart'; // AppConfig.audioPlayUseWakeLock
 
 /// 播放模式枚举
 enum PlayMode {
@@ -353,6 +355,9 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
 
       // 更新通知栏
       _updateAudioPlayNotification(isPlaying: true);
+
+      // WakeLock：播放时保持屏幕常亮（对应原项目 wakeLock.acquire()）
+      _updateWakeLock(true);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '播放失败: $e');
       eventBus.emit(event_constants.EventBus.audioState, Status.stop);
@@ -372,6 +377,9 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
 
       // 更新通知栏
       _updateAudioPlayNotification(isPlaying: false);
+
+      // WakeLock：暂停时释放屏幕常亮（对应原项目 wakeLock.release()）
+      _updateWakeLock(false);
     } catch (e) {
       state = state.copyWith(error: '暂停失败: $e');
     }
@@ -385,6 +393,9 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       state = state.copyWith(status: Status.stop, currentPosition: 0.0);
       // 发送音频状态事件
       eventBus.emit(event_constants.EventBus.audioState, Status.stop);
+
+      // WakeLock：停止时释放屏幕常亮
+      _updateWakeLock(false);
     } catch (e) {
       state = state.copyWith(error: '停止失败: $e');
     }
@@ -636,8 +647,21 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     _bufferSub?.cancel();
     _completedSub?.cancel();
     _timer?.cancel();
+    _updateWakeLock(false);
     _player.dispose();
     super.dispose();
+  }
+
+  /// 更新 WakeLock 状态（对应原项目 wakeLock.acquire/release）
+  ///
+  /// 当 audioPlayUseWakeLock 配置为 true 且正在播放时保持屏幕常亮
+  void _updateWakeLock(bool isPlaying) {
+    if (!AppConfig.instance.audioPlayUseWakeLock) return;
+    if (isPlaying) {
+      WakelockPlus.enable();
+    } else {
+      WakelockPlus.disable();
+    }
   }
 }
 

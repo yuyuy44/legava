@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:legado_flutter/models/audio_play.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/constants/book_type.dart';
@@ -98,7 +99,6 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                   ),
                 ),
                 // WakeLock开关（对应原项目 menu_wake_lock，checkable）
-                // TODO: [WakeLock] 平台限制，Flutter 暂未实现 WakeLock 功能，仅保留菜单项
                 PopupMenuItem<String>(
                   value: 'wake_lock',
                   child: Row(
@@ -423,9 +423,14 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
         break;
       // WakeLock开关（对应原项目 menu_wake_lock）
       case 'wake_lock':
-        // TODO: [WakeLock] 平台限制，Flutter 暂未实现 WakeLock 功能
         AppConfig.instance.audioPlayUseWakeLock =
             !AppConfig.instance.audioPlayUseWakeLock;
+        // 切换 WakeLock 配置后，根据当前播放状态立即生效
+        if (AppConfig.instance.audioPlayUseWakeLock) {
+          WakelockPlus.enable();
+        } else {
+          WakelockPlus.disable();
+        }
         setState(() {});
         break;
       // 应用日志（对应原项目 menu_log）

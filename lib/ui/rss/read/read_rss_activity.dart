@@ -1,29 +1,31 @@
 /// RSS 阅读主页面 - 对应原项目的 ReadRssActivity.kt
 library;
 
-import 'dart:io';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
+
 import 'package:dio/dio.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:html/parser.dart' as html_parser;
+import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:html/dom.dart' as dom;
-import 'package:legado_flutter/data/entities/rss_source.dart';
-import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
+import 'package:html/parser.dart' as html_parser;
 import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/http/cookie_store.dart';
-import 'package:legado_flutter/utils/network_utils.dart';
-import 'package:legado_flutter/ui/rss/read/visible_web_view.dart';
-import 'package:legado_flutter/ui/rss/read/read_rss_view_model.dart';
-import 'package:legado_flutter/ui/rss/favorites/rss_favorites_dialog.dart';
+import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
+import 'package:legado_flutter/services/download_service.dart';
 import 'package:legado_flutter/ui/association/on_line_import_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
+import 'package:legado_flutter/ui/rss/favorites/rss_favorites_dialog.dart';
+import 'package:legado_flutter/ui/rss/read/read_rss_view_model.dart';
+import 'package:legado_flutter/ui/rss/read/visible_web_view.dart';
+import 'package:legado_flutter/utils/network_utils.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// RSS 阅读主页面
 class ReadRssActivity extends ConsumerStatefulWidget {
@@ -186,10 +188,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
 
                 if (url != null && url.isNotEmpty) {
                   await SharePlus.instance.share(
-                    ShareParams(
-                      text: url,
-                      subject: widget.title ?? 'RSS 文章',
-                    ),
+                    ShareParams(text: url, subject: widget.title ?? 'RSS 文章'),
                   );
                 } else {
                   ScaffoldMessenger.of(
@@ -875,7 +874,10 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       onDownloadStartRequest: (controller, request) async {
         final urlStr = request.url.toString();
         // 对应原项目 URLUtil.guessFileName + URLDecoder.decode
-        var fileName = request.suggestedFilename ?? Uri.tryParse(urlStr)?.pathSegments.lastOrNull ?? urlStr;
+        var fileName =
+            request.suggestedFilename ??
+            Uri.tryParse(urlStr)?.pathSegments.lastOrNull ??
+            urlStr;
         try {
           fileName = Uri.decodeComponent(fileName);
         } catch (_) {
@@ -888,7 +890,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             action: SnackBarAction(
               label: '下载',
               onPressed: () {
-                // TODO: Download 模块需实现具体功能
+                DownloadService().startDownload(urlStr, fileName: fileName);
               },
             ),
           ),

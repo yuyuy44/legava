@@ -41,9 +41,19 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
 
   /// 初始化欢迎页
   Future<void> _initWelcomePage() async {
-    // TODO: FLAG_ACTIVITY_BROUGHT_TO_FRONT 处理 - 对应原项目检查 intent flags，
-    // 从桌面重启时直接 finish，避免重复实例化入口类 activity。
-    // Flutter 中需要通过平台通道获取 Activity 的 intent flags 来判断。
+    // FLAG_ACTIVITY_BROUGHT_TO_FRONT 处理
+    // 对应原项目 WelcomeActivity：从桌面重启时直接 finish，避免重复实例化入口类
+    if (Platform.isAndroid) {
+      try {
+        const platform = MethodChannel('com.legado.flutter/platform');
+        final broughtToFront =
+            await platform.invokeMethod<bool>('isBroughtToFront') ?? false;
+        if (broughtToFront && mounted) {
+          Navigator.of(context).pop();
+          return;
+        }
+      } catch (_) {}
+    }
 
     // 加载自定义背景图片配置
     await _loadBackgroundConfig();

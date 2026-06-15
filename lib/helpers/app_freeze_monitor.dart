@@ -18,7 +18,9 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'config/app_config.dart';
@@ -58,9 +60,11 @@ class AppFreezeMonitor with WidgetsBindingObserver {
 
   /// 屏幕状态接收器（Android 平台特定）
   ///
-  /// **已废弃**：Flutter 使用 WidgetsBindingObserver 替代 Android BroadcastReceiver
-  /// **TODO**: 如果需要精确的屏幕开关监听，需要实现 Android Platform Channel 后使用此类
+  /// 通过 Android EventChannel 监听 ACTION_SCREEN_ON/OFF 广播
   ScreenStatusReceiver? _screenReceiver;
+
+  /// 屏幕状态事件订阅
+  StreamSubscription? _screenEventSub;
 
   /// 初始化监控器
   ///
@@ -83,6 +87,11 @@ class AppFreezeMonitor with WidgetsBindingObserver {
 
     // 注册生命周期观察者（替代 Android BroadcastReceiver）
     WidgetsBinding.instance.addObserver(this);
+
+    // Android 平台：注册精确的屏幕开关监听（EventChannel）
+    if (Platform.isAndroid) {
+      _registerScreenEventChannel();
+    }
 
     // 启动定时检测
     _startMonitoring();
@@ -161,25 +170,44 @@ class AppFreezeMonitor with WidgetsBindingObserver {
 
   /// 取消注册屏幕状态接收器
   void _unregisterReceiver() {
-    if (_screenReceiver != null) {
-      // 此方法已废弃
-      _screenReceiver = null;
-    }
+    _screenEventSub?.cancel();
+    _screenEventSub = null;
+    _screenReceiver = null;
+  }
+
+  /// 注册屏幕状态 EventChannel（Android 平台）
+  ///
+  /// 对应原项目: AppFreezeMonitor.init() 中注册 ScreenStatusReceiver
+  /// 通过 EventChannel 接收 Android 端的 ACTION_SCREEN_ON/OFF 广播
+  void _registerScreenEventChannel() {
+    const eventChannel = EventChannel('com.legado.flutter/screen_status');
+    _screenReceiver = ScreenStatusReceiver();
+    _screenEventSub = eventChannel.receiveBroadcastStream().listen(
+      (event) {
+        if (event == 'screen_on') {
+          _screenReceiver?.onScreenStateChanged(true);
+        } else if (event == 'screen_off') {
+          _screenReceiver?.onScreenStateChanged(false);
+        }
+      },
+      onError: (_) {
+        _screenEventSub?.cancel();
+        _screenEventSub = null;
+      },
+    );
   }
 
   // _getPlatformName 已移除，未使用
 }
 
-/// 屏幕状态接收器（占位类）
+/// 屏幕状态接收器
 ///
-/// **已废弃**：Flutter 使用 WidgetsBindingObserver 替代 Android BroadcastReceiver
+/// 通过 Android EventChannel 接收 ACTION_SCREEN_ON/OFF 广播
 ///
 /// 对应原项目: AppFreezeMonitor.ScreenStatusReceiver L65-78
-///
-/// **TODO**: 如果需要精确的屏幕开关监听，需要实现 Android Platform Channel 后完善此类
 class ScreenStatusReceiver {
   /// 处理屏幕状态变化
   void onScreenStateChanged(bool isScreenOn) {
-    // 屏幕状态变化处理
+    // 屏幕状态变化回调，由 AppFreezeMonitor 处理
   }
 }

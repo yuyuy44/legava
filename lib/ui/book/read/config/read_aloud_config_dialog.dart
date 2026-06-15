@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/helpers/intent_help.dart'; // IntentHelp
 import 'speak_engine_dialog.dart'; // SpeakEngineDialog
 
 /// 朗读配置对话框 - 对应原 Android 项目的 ReadAloudConfigDialog.kt
@@ -74,17 +74,11 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
   /// 打开系统 TTS 设置（对应原项目 sysTtsConfig -> IntentHelp.openTTSSetting）
   Future<void> _openSystemTtsSettings() async {
     if (Platform.isAndroid) {
-      // 对应原项目 android.settings.TTS_SETTINGS
-      // TODO: [url_launcher] 需实现通过 url_launcher 打开 android.settings.TTS_SETTINGS
-      try {
-        const platform = MethodChannel('android_intent');
-        await platform.invokeMethod('openTtsSettings');
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('无法打开系统TTS设置: $e')),
-          );
-        }
+      final success = await IntentHelp.openTtsSetting();
+      if (!success && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('无法打开系统TTS设置')),
+        );
       }
     } else {
       if (mounted) {
