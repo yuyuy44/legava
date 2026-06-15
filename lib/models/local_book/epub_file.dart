@@ -5,6 +5,7 @@
 library;
 
 import 'dart:io';
+import 'dart:async';
 import 'package:epub_plus/epub_plus.dart';
 import 'package:legado_flutter/constants/app_log.dart';
 import 'package:html/parser.dart' as html_parser;
@@ -27,12 +28,13 @@ class EpubFile implements BaseLocalBookParse {
   // EPUB书籍对象
   EpubBook? _epubBook;
 
+  // 读取 Completer，防止并发重复读取
+  Completer<EpubBook?>? _readCompleter;
+
   // 是否已初始化封面
   bool _coverInitialized = false;
 
-  EpubFile._(this._book) {
-    _upBookCover(true);
-  }
+  EpubFile._(this._book);
 
   /// 获取或创建EpubFile实例（单例）
   static EpubFile _getEFile(Book book) {
@@ -93,7 +95,7 @@ class EpubFile implements BaseLocalBookParse {
   Future<EpubBook?> _readEpub() async {
     try {
       final file = File(_book.bookUrl);
-      if (!file.existsSync()) {
+      if (!await file.exists()) {
         throw Exception('文件不存在: ${_book.bookUrl}');
       }
 
@@ -107,9 +109,20 @@ class EpubFile implements BaseLocalBookParse {
     }
   }
 
-  /// 内部方法：获取EPUB书籍对象（懒加载）
+  /// 内部方法：获取EPUB书籍对象（懒加载，使用 Completer 防止并发重复读取）
   Future<EpubBook?> _getEpubBook() async {
-    _epubBook ??= await _readEpub();
+    if (_epubBook != null) return _epubBook;
+    if (_readCompleter != null) return _readCompleter!.future;
+
+    _readCompleter = Completer<EpubBook?>();
+    try {
+      _epubBook = await _readEpub();
+      _readCompleter!.complete(_epubBook);
+    } catch (e) {
+      _readCompleter!.completeError(e);
+      _readCompleter = null;
+      rethrow;
+    }
     return _epubBook;
   }
 
@@ -527,7 +540,7 @@ class EpubFile implements BaseLocalBookParse {
       }
 
       // 快速检查：如果封面已存在，直接返回
-      if (isFirst && File(_book.coverUrl!).existsSync()) {
+      if (isFirst && await File(_book.coverUrl!).exists()) {
         _coverInitialized = true;
         return;
       }

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:json_annotation/json_annotation.dart';
 import '../../helpers/js_extensions.dart'; // JsExtensions
 import '../../utils/json_utils.dart'; // JsonUtils
@@ -202,8 +203,14 @@ class RssSource with JsExtensions, BaseSource {
   /// 原项目 GSON 使用 camelCase 键名（如 sourceUrl），
   /// Flutter json_serializable 使用 snake_case（如 source_url）。
   /// 此方法先转换键名再反序列化，确保两种格式都能正确解析。
-  factory RssSource.fromJson(Map<String, dynamic> json) =>
-      _$RssSourceFromJson(JsonUtils.camelToSnakeKeys(json));
+  factory RssSource.fromJson(Map<String, dynamic> json) {
+    // loginUi 可能是 List（原项目兼容处理：List→JSON字符串）
+    if (json['loginUi'] is List) {
+      json = Map<String, dynamic>.from(json);
+      json['loginUi'] = jsonEncode(json['loginUi']);
+    }
+    return _$RssSourceFromJson(JsonUtils.camelToSnakeKeys(json));
+  }
 
   /// 序列化为 JSON，排除 JsExtensions.source 字段
   ///

@@ -185,8 +185,14 @@ class BookSource with JsExtensions, BaseSource {
   });
 
   /// 从 JSON 反序列化，兼容 camelCase（原项目格式）和 snake_case（数据库格式）
-  factory BookSource.fromJson(Map<String, dynamic> json) =>
-      _$BookSourceFromJson(JsonUtils.camelToSnakeKeys(json));
+  factory BookSource.fromJson(Map<String, dynamic> json) {
+    // loginUi 可能是 List（原项目兼容处理：List→JSON字符串）
+    if (json['loginUi'] is List) {
+      json = Map<String, dynamic>.from(json);
+      json['loginUi'] = jsonEncode(json['loginUi']);
+    }
+    return _$BookSourceFromJson(JsonUtils.camelToSnakeKeys(json));
+  }
 
   /// 序列化为 JSON，排除 JsExtensions.source 字段
   ///

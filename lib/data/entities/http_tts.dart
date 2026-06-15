@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:json_annotation/json_annotation.dart';
 
 import '../../helpers/js_extensions.dart'; // JsExtensions
@@ -81,8 +82,14 @@ class HttpTTS with JsExtensions, BaseSource {
   }) : id = id ?? DateTime.now().millisecondsSinceEpoch,
        lastUpdateTime = lastUpdateTime ?? DateTime.now().millisecondsSinceEpoch;
 
-  factory HttpTTS.fromJson(Map<String, dynamic> json) =>
-      _$HttpTTSFromJson(json);
+  factory HttpTTS.fromJson(Map<String, dynamic> json) {
+    // loginUi 可能是 List（原项目兼容处理：List→JSON字符串）
+    if (json['loginUi'] is List) {
+      json = Map<String, dynamic>.from(json);
+      json['loginUi'] = jsonEncode(json['loginUi']);
+    }
+    return _$HttpTTSFromJson(json);
+  }
 
   Map<String, dynamic> toJson() => _$HttpTTSToJson(this);
 
