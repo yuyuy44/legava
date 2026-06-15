@@ -141,12 +141,13 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (chaptersList != null && chaptersList.isNotEmpty) {
-        // 批量插入
-        for (final ch in chaptersList) {
-          await into(
+        // 批量插入（使用 batch 提升性能）
+        await batch((b) {
+          b.insertAllOnConflictUpdate(
             chapters,
-          ).insert(_chapterToCompanion(ch), mode: InsertMode.insertOrReplace);
-        }
+            chaptersList.map((ch) => _chapterToCompanion(ch)).toList(),
+          );
+        });
       }
     });
   }

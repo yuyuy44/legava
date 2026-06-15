@@ -564,13 +564,14 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
 
   /// 构建导入中视图
   Widget _buildImportingView() {
+    final total = _successCount + _failCount;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const CircularProgressIndicator(),
           const SizedBox(height: 24),
-          const Text('正在导入书籍...'),
+          Text('正在导入书籍... ($total/${_selectedItems.length + total})'),
           const SizedBox(height: 16),
           if (_successCount > 0 || _failCount > 0)
             Text(
@@ -674,6 +675,10 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             _successCount++;
           } catch (e) {
             _failCount++;
+          }
+          // 每导入一本后更新进度
+          if (mounted) {
+            setState(() {});
           }
         }
 
@@ -937,34 +942,50 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       _failCount = 0;
     });
 
-    for (final item in _selectedItems.toList()) {
-      try {
-        await _importFile(item.filePath);
-        _successCount++;
-      } catch (e) {
-        _failCount++;
-      }
-    }
-
-    if (mounted) {
-      setState(() {
-        _isImporting = false;
-        // 标记已导入的项为已在书架
-        for (final item in _selectedItems) {
-          item.isOnBookShelf = true;
+    try {
+      for (final item in _selectedItems.toList()) {
+        try {
+          await _importFile(item.filePath);
+          _successCount++;
+        } catch (e) {
+          _failCount++;
         }
-        _selectedItems.clear();
-      });
+        // 每导入一本后更新进度
+        if (mounted) {
+          setState(() {});
+        }
+      }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('导入完成: 成功 $_successCount 本, 失败 $_failCount 本'),
-          duration: const Duration(seconds: 3),
-        ),
-      );
+      if (mounted) {
+        setState(() {
+          _isImporting = false;
+          // 标记已导入的项为已在书架
+          for (final item in _selectedItems) {
+            item.isOnBookShelf = true;
+          }
+          _selectedItems.clear();
+        });
 
-      if (_successCount > 0) {
-        Navigator.pop(context, true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('导入完成: 成功 $_successCount 本, 失败 $_failCount 本'),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+
+        if (_successCount > 0) {
+          Navigator.pop(context, true);
+        }
+      }
+    } catch (e) {
+      // 外层异常保护：确保 _isImporting 被重置
+      if (mounted) {
+        setState(() {
+          _isImporting = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('导入失败: $e')),
+        );
       }
     }
   }

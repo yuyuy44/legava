@@ -84,21 +84,22 @@ class TextFile implements BaseLocalBookParse {
   Future<List<BookChapter>> _getChapterList() async {
     try {
       final file = File(_book.bookUrl);
-      if (!file.existsSync()) {
+      if (!await file.exists()) {
         throw Exception('文件不存在: ${_book.bookUrl}');
       }
 
+      // 异步读取文件字节（仅读取一次，避免阻塞主线程）
+      final bytes = await file.readAsBytes();
+
       // 检测编码
       if (_book.charset == null || _book.charset!.isEmpty) {
-        final bytes = file.readAsBytesSync();
         _charset = _detectEncoding(bytes);
         _book.charset = _charset.name;
       } else {
         _charset = _getEncodingByName(_book.charset!);
       }
 
-      // 读取文件内容（使用字节解码以支持GBK等编码）
-      final bytes = file.readAsBytesSync();
+      // 解码文件内容
       String content;
       if (_charset == gbk) {
         content = gbk.decode(bytes);
