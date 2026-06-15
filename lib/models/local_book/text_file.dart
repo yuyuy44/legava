@@ -3,20 +3,20 @@
 /// 负责解析TXT格式电子书，支持目录识别和章节内容提取
 library;
 
-import 'dart:io';
 import 'dart:convert';
-import 'dart:isolate';
+import 'dart:io';
 import 'dart:typed_data'; // Uint8List
+
 import 'package:charset/charset.dart'; // 字符编码支持（GBK等）
-import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/txt_toc_rule.dart'; // TxtTocRule
 import 'package:legado_flutter/helpers/default_data.dart'; // DefaultData
+
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
-import 'base_local_book_parse.dart';
 import '../../utils/md5_utils.dart';
 import '../../utils/string_utils.dart';
+import 'base_local_book_parse.dart';
 
 /// TXT文件解析器
 class TextFile implements BaseLocalBookParse {
@@ -84,49 +84,55 @@ class TextFile implements BaseLocalBookParse {
   /// 内部方法：获取章节列表（对应原项目 TextFile.getChapterList）
   Future<List<BookChapter>> _getChapterList() async {
     try {
+      print('=== TextFile: 开始解析 ${_book.bookUrl} ===');
+
       final file = File(_book.bookUrl);
       if (!await file.exists()) {
         throw Exception('文件不存在: ${_book.bookUrl}');
       }
 
       // 异步读取文件字节（仅读取一次）
+      print('=== TextFile: 读取文件字节... ===');
       final bytes = await file.readAsBytes();
+      print('=== TextFile: 文件字节读取完成, 大小=${bytes.length} ===');
 
       // 检测编码
       if (_book.charset == null || _book.charset!.isEmpty) {
-        // 编码检测在 Isolate 中执行，避免阻塞主线程
-        final charsetName = await Isolate.run(
-          () => _detectEncodingInIsolate(bytes),
-        );
+        print('=== TextFile: 检测编码... ===');
+        final charsetName = _detectEncoding(bytes);
         _charset = _getEncodingByName(charsetName);
         _book.charset = _charset.name;
+        print('=== TextFile: 编码检测完成, charset=$_charset ===');
       } else {
         _charset = _getEncodingByName(_book.charset!);
       }
 
-      // 解码文件内容（在 Isolate 中执行，大文件解码很耗时）
-      final content = await Isolate.run(() {
-        if (_charset == gbk) {
-          return gbk.decode(bytes);
-        } else {
-          return utf8.decode(bytes, allowMalformed: true);
-        }
-      });
+      // 解码文件内容
+      print('=== TextFile: 解码文件内容... ===');
+      final content = _decodeBytes(bytes, _charset);
+      print('=== TextFile: 解码完成, 内容长度=${content.length} ===');
 
       // 分析目录（对应原项目 Line 89-92）
       if (_book.tocUrl.isEmpty) {
-        final tocPattern = await _getTocRule(content);
+        print('=== TextFile: 获取目录规则... ===');
+        final rules = await _getTocRules();
+        final ruleStrings = rules.reversed.map((r) => r.rule).toList();
+        print('=== TextFile: 匹配目录规则, 规则数=${ruleStrings.length} ===');
+        // 只对前 200KB 做正则匹配采样，避免大文件正则匹配阻塞主线程
+        final sampleContent = content.length > 204800
+            ? content.substring(0, 204800)
+            : content;
+        final tocPattern = _matchTocRule(sampleContent, ruleStrings);
         _book.tocUrl = tocPattern;
+        print('=== TextFile: 目录规则匹配完成, tocUrl=${_book.tocUrl} ===');
       }
 
-      // 解析章节（在 Isolate 中执行，正则匹配可能耗时）
-      final chapters = await Isolate.run(
-        () => _analyzeChaptersInIsolate(
-          content,
-          _book.tocUrl,
-          _book.getSplitLongChapter(),
-        ),
-      );
+      // 解析章节
+      print('=== TextFile: 解析章节... ===');
+      final tocUrl = _book.tocUrl;
+      final splitLongChapter = _book.getSplitLongChapter();
+      final chapters = _analyzeChapters(content, tocUrl, splitLongChapter);
+      print('=== TextFile: 章节解析完成, 章节数=${chapters.length} ===');
 
       // 设置章节索引和书籍URL（对应原项目 Line 97-101）
       for (int i = 0; i < chapters.length; i++) {
@@ -144,6 +150,7 @@ class TextFile implements BaseLocalBookParse {
 
       return chapters;
     } catch (e) {
+      print('=== TextFile: 解析TXT文件失败: $e ===');
       throw Exception('解析TXT文件失败: $e');
     }
   }
@@ -166,18 +173,7 @@ class TextFile implements BaseLocalBookParse {
 
       // start/end 是字符索引，需要从解码后的字符串中截取
       final bytes = await file.readAsBytes();
-      // 解码在 Isolate 中执行
-      final content = await Isolate.run(() {
-        if (_charset == gbk) {
-          return gbk.decode(bytes);
-        } else if (_charset == utf16) {
-          return utf16.decode(bytes);
-        } else if (_charset == utf32) {
-          return utf32.decode(bytes);
-        } else {
-          return utf8.decode(bytes, allowMalformed: true);
-        }
-      });
+      final content = _decodeBytes(bytes, _charset);
 
       // 用字符索引截取章节内容
       final safeStart = start.clamp(0, content.length);
@@ -194,8 +190,21 @@ class TextFile implements BaseLocalBookParse {
     }
   }
 
-  /// 在 Isolate 中检测编码（只返回编码名称字符串，因为 Encoding 不可跨 Isolate 传递）
-  static String _detectEncodingInIsolate(Uint8List bytes) {
+  /// 解码字节数据为字符串
+  static String _decodeBytes(Uint8List bytes, Encoding charset) {
+    if (charset == gbk) {
+      return gbk.decode(bytes);
+    } else if (charset == utf16) {
+      return utf16.decode(bytes);
+    } else if (charset == utf32) {
+      return utf32.decode(bytes);
+    } else {
+      return utf8.decode(bytes, allowMalformed: true);
+    }
+  }
+
+  /// 检测编码（只返回编码名称字符串）
+  static String _detectEncoding(Uint8List bytes) {
     // 检查BOM（字节顺序标记）
     if (bytes.length >= 3 &&
         bytes[0] == 0xEF &&
@@ -283,20 +292,14 @@ class TextFile implements BaseLocalBookParse {
     }
   }
 
-  /// 获取合适的目录规则（对应原项目 TextFile.getTocRule Line 436-462）
-  ///
-  /// 从数据库获取所有启用的 TxtTocRule，遍历所有规则找最佳匹配
-  /// （匹配章节数最多的规则）
-  Future<String> _getTocRule(String content) async {
-    final rules = await _getTocRules();
-    // 反转列表（对应原项目 .reversed()）
-    final reversedRules = rules.reversed.toList();
+  /// 匹配最佳目录规则（静态方法）
+  static String _matchTocRule(String content, List<String> ruleStrings) {
     var maxNum = 1;
     String? tocPattern;
 
-    for (final tocRule in reversedRules) {
+    for (final ruleStr in ruleStrings) {
       try {
-        final regex = RegExp(tocRule.rule, multiLine: true);
+        final regex = RegExp(ruleStr, multiLine: true);
         final matches = regex.allMatches(content);
         var start = 0;
         var num = 0;
@@ -308,10 +311,9 @@ class TextFile implements BaseLocalBookParse {
         }
         if (num >= maxNum) {
           maxNum = num;
-          tocPattern = tocRule.rule;
+          tocPattern = ruleStr;
         }
       } catch (e) {
-        AppLog().put('TXT目录规则正则语法错误:${tocRule.name}', error: e);
         continue;
       }
     }
@@ -324,18 +326,16 @@ class TextFile implements BaseLocalBookParse {
     var rules = await appDb.txtTocRuleDao.enabled;
     final count = await appDb.txtTocRuleDao.count;
     if (count == 0) {
-      // 数据库为空，加载默认规则（对应原项目 DefaultData.txtTocRules）
+      // 数据库为空，批量加载默认规则（对应原项目 DefaultData.txtTocRules）
       final defaultRules = await DefaultData.txtTocRules;
-      for (final item in defaultRules) {
-        await appDb.txtTocRuleDao.insertTxtTocRule(rule: item);
-      }
+      await appDb.txtTocRuleDao.insertTxtTocRule(ruleList: defaultRules);
       rules = defaultRules.where((it) => it.enable).toList();
     }
     return rules;
   }
 
-  /// 在 Isolate 中解析章节（静态方法，可跨 Isolate 调用）
-  static List<BookChapter> _analyzeChaptersInIsolate(
+  /// 解析章节（静态方法）
+  static List<BookChapter> _analyzeChapters(
     String content,
     String tocRule,
     bool splitLongChapter,
@@ -416,7 +416,7 @@ class TextFile implements BaseLocalBookParse {
     return chapters;
   }
 
-  /// 拆分超长章节（静态版本，供 Isolate 调用）
+  /// 拆分超长章节
   static List<BookChapter> _splitLongChapterStatic(
     String content,
     int start,
@@ -454,7 +454,7 @@ class TextFile implements BaseLocalBookParse {
     return chapters;
   }
 
-  /// 按固定长度分割章节（静态版本，供 Isolate 调用）
+  /// 按固定长度分割章节
   static List<BookChapter> _splitByLengthStatic(String content) {
     final chapters = <BookChapter>[];
     final chunkSize = maxLengthWithNoToc;
@@ -478,13 +478,7 @@ class TextFile implements BaseLocalBookParse {
     try {
       // 读取字节并根据编码解码
       final bytes = await file.readAsBytes();
-      final content = await Isolate.run(() {
-        if (_charset == gbk) {
-          return gbk.decode(bytes);
-        } else {
-          return utf8.decode(bytes, allowMalformed: true);
-        }
-      });
+      final content = _decodeBytes(bytes, _charset);
 
       final lines = content.split('\n');
 

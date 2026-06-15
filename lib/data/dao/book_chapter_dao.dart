@@ -4,6 +4,7 @@
 library;
 
 import 'package:drift/drift.dart';
+
 import '../app_database_schema.dart';
 import '../entities/book_chapter.dart';
 
@@ -149,6 +150,17 @@ class BookChapterDao extends DatabaseAccessor<AppDatabase>
           );
         });
       }
+    });
+  }
+
+  /// 批量插入章节（使用 batch 提高速度，createInBackground 下不会死锁）
+  Future<void> insertChaptersDirect(List<BookChapter> chaptersList) async {
+    if (chaptersList.isEmpty) return;
+    await batch((b) {
+      b.insertAllOnConflictUpdate(
+        chapters,
+        chaptersList.map((ch) => _chapterToCompanion(ch)).toList(),
+      );
     });
   }
 

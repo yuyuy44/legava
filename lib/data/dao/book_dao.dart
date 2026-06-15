@@ -129,6 +129,20 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     });
   }
 
+  /// 直接插入单本书籍（不使用 transaction 包裹，避免死锁）
+  Future<void> insertBookDirect(b.Book book) async {
+    await into(books).insert(
+      _bookToCompanion(book),
+      mode: InsertMode.insertOrReplace,
+    );
+  }
+
+  /// 直接更新单本书籍（不使用 transaction 包裹，避免死锁）
+  Future<void> updateBookDirect(b.Book book) async {
+    await (update(books)..where((tbl) => tbl.bookUrl.equals(book.bookUrl)))
+        .write(_bookToCompanion(book));
+  }
+
   /// 更新书籍（对应原项目 update）
   ///
   /// 支持单个更新和批量更新：

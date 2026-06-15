@@ -111,6 +111,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
   bool _isImporting = false;
   int _successCount = 0;
   int _failCount = 0;
+  int _totalToImport = 0;
 
   // 是否为空状态（未选择目录）
   bool _isEmpty = true;
@@ -564,16 +565,16 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
 
   /// 构建导入中视图
   Widget _buildImportingView() {
-    final total = _successCount + _failCount;
+    final completed = _successCount + _failCount;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const CircularProgressIndicator(),
           const SizedBox(height: 24),
-          Text('正在导入书籍... ($total/${_selectedItems.length + total})'),
+          Text('正在导入书籍... ($completed/$_totalToImport)'),
           const SizedBox(height: 16),
-          if (_successCount > 0 || _failCount > 0)
+          if (completed > 0)
             Text(
               '成功: $_successCount, 失败: $_failCount',
               style: TextStyle(
@@ -667,7 +668,11 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           _isImporting = true;
           _successCount = 0;
           _failCount = 0;
+          _totalToImport = files.length;
         });
+
+        // 导入期间暂停数据库 watch 监听，避免读写锁竞争
+        ref.read(bookshelfProvider.notifier).stopListening();
 
         for (final file in files) {
           try {
@@ -681,6 +686,10 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
             setState(() {});
           }
         }
+
+        // 导入完成后恢复监听并刷新书架
+        ref.read(bookshelfProvider.notifier).startListening();
+        await ref.read(bookshelfProvider.notifier).loadBooks();
 
         if (mounted) {
           setState(() => _isImporting = false);
@@ -698,6 +707,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         }
       }
     } catch (e) {
+      ref.read(bookshelfProvider.notifier).startListening();
       if (mounted) {
         setState(() => _isImporting = false);
         ScaffoldMessenger.of(
@@ -936,27 +946,45 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
   Future<void> _addToBookshelf() async {
     if (_selectedItems.isEmpty) return;
 
+    print('=== ImportLocal: _addToBookshelf 开始 ===');
     setState(() {
       _isImporting = true;
       _successCount = 0;
       _failCount = 0;
+      _totalToImport = _selectedItems.length;
     });
+    print('=== ImportLocal: _totalToImport=$_totalToImport ===');
+
+    // 导入期间暂停数据库 watch 监听，避免读写锁竞争
+    ref.read(bookshelfProvider.notifier).stopListening();
+    print('=== ImportLocal: stopListening 完成 ===');
 
     try {
       for (final item in _selectedItems.toList()) {
         try {
+          print('=== ImportLocal: 开始 _importFile(${item.filePath}) ===');
           await _importFile(item.filePath);
           _successCount++;
+          print('=== ImportLocal: _importFile 成功, _successCount=$_successCount ===');
         } catch (e) {
           _failCount++;
+          print('=== ImportLocal: _importFile 失败, _failCount=$_failCount, error=$e ===');
         }
         // 每导入一本后更新进度
         if (mounted) {
           setState(() {});
+          print('=== ImportLocal: setState 完成 ===');
         }
       }
 
+      print('=== ImportLocal: 循环结束, 准备 startListening ===');
       if (mounted) {
+        // 导入完成后恢复监听并刷新书架
+        ref.read(bookshelfProvider.notifier).startListening();
+        print('=== ImportLocal: startListening 完成 ===');
+        await ref.read(bookshelfProvider.notifier).loadBooks();
+        print('=== ImportLocal: loadBooks 完成 ===');
+
         setState(() {
           _isImporting = false;
           // 标记已导入的项为已在书架
@@ -965,7 +993,9 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
           }
           _selectedItems.clear();
         });
+        print('=== ImportLocal: 导入流程完成 ===');
 
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('导入完成: 成功 $_successCount 本, 失败 $_failCount 本'),
@@ -978,7 +1008,9 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         }
       }
     } catch (e) {
-      // 外层异常保护：确保 _isImporting 被重置
+      // 外层异常保护：确保恢复监听和重置状态
+      print('=== ImportLocal: 外层异常 $e ===');
+      ref.read(bookshelfProvider.notifier).startListening();
       if (mounted) {
         setState(() {
           _isImporting = false;
@@ -1042,20 +1074,29 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
   Future<void> _importFile(String filePath) async {
     final fileName = path.basenameWithoutExtension(filePath);
     final extension = path.extension(filePath).toLowerCase();
+    print('=== _importFile: 开始导入 $fileName$extension ===');
 
     // 0. 将文件复制到应用内部存储（应用只操作内部数据，不依赖外部路径）
-    final internalDir = await _getInternalBooksDir();
+    print('=== _importFile: 获取内部目录... ===');
+    final internalDir = await _getInternalBooksDir()
+        .timeout(const Duration(seconds: 10));
+    print('=== _importFile: 内部目录=${internalDir.path} ===');
     final internalPath = path.join(internalDir.path, '$fileName$extension');
     int index = 1;
     String finalInternalPath = internalPath;
-    while (await File(finalInternalPath).exists()) {
+    while (await File(finalInternalPath).exists()
+        .timeout(const Duration(seconds: 5))) {
       finalInternalPath = path.join(
         internalDir.path,
         '$fileName($index)$extension',
       );
       index++;
     }
-    await File(filePath).copy(finalInternalPath);
+    print('=== _importFile: 开始复制文件... ===');
+    await File(filePath)
+        .copy(finalInternalPath)
+        .timeout(const Duration(seconds: 30));
+    print('=== _importFile: 文件复制完成 -> $finalInternalPath ===');
 
     // 1. 先解析章节列表（对应原项目 LocalBook.getChapterList）
     //    创建一个临时 Book 用于章节解析（使用内部路径）
@@ -1067,22 +1108,26 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     );
     List<BookChapter> chapters = [];
     try {
-      chapters = await LocalBookUtils.getChapterList(tempBook);
+      print('=== _importFile: 开始解析章节列表... ===');
+      chapters = await LocalBookUtils.getChapterList(tempBook)
+          .timeout(const Duration(seconds: 60));
+      print('=== _importFile: 章节解析完成, 章节数=${chapters.length} ===');
     } catch (e) {
-      AppLog().put('ImportLocal: 解析章节列表失败', error: e);
+      print('=== _importFile: 解析章节列表失败: $e ===');
     }
 
     // 2. 尝试解析文件元数据获取作者
     String author = '未知作者';
     try {
       if (extension == '.epub') {
-        await EpubFile.parseUpBookInfo(tempBook);
+        await EpubFile.parseUpBookInfo(tempBook)
+            .timeout(const Duration(seconds: 30));
         if (tempBook.author.isNotEmpty && tempBook.author != '未知作者') {
           author = tempBook.author;
         }
       }
     } catch (e) {
-      AppLog().put('ImportLocal: 解析文件元数据失败', error: e);
+      print('=== _importFile: 解析文件元数据失败: $e ===');
     }
 
     // 3. 创建 Book 对象（bookUrl 指向内部副本）
@@ -1102,21 +1147,45 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       canUpdate: false,
     );
 
-    // 4. 先保存书籍到数据库
-    await ref.read(bookshelfProvider.notifier).addBook(book);
+    // 4. 先保存书籍到数据库（使用 insertBookDirect 避免 transaction 死锁）
+    print('=== _importFile: 保存书籍到数据库... ===');
+    try {
+      await appDb.bookDao.insertBookDirect(book)
+          .timeout(const Duration(seconds: 10));
+      print('=== _importFile: 书籍保存完成 ===');
+    } catch (e) {
+      print('=== _importFile: 保存书籍超时或失败: $e ===');
+    }
 
     // 5. 保存章节到数据库
     if (chapters.isNotEmpty) {
       for (final chapter in chapters) {
         chapter.bookUrl = finalInternalPath;
       }
-      await appDb.bookChapterDao.insertChapter(chaptersList: chapters);
-      final savedBook = await appDb.bookDao.getBook(finalInternalPath);
-      if (savedBook != null && savedBook.totalChapterNum != chapters.length) {
-        savedBook.totalChapterNum = chapters.length;
-        await appDb.bookDao.updateBook(book: savedBook);
+      print('=== _importFile: 保存章节到数据库... ===');
+      try {
+        await appDb.bookChapterDao.insertChaptersDirect(chapters)
+            .timeout(const Duration(seconds: 10));
+        print('=== _importFile: 章节保存完成 ===');
+      } catch (e) {
+        print('=== _importFile: 保存章节超时或失败: $e ===');
+      }
+      try {
+        final savedBook = await appDb.bookDao
+            .getBook(finalInternalPath)
+            .timeout(const Duration(seconds: 5));
+        if (savedBook != null &&
+            savedBook.totalChapterNum != chapters.length) {
+          savedBook.totalChapterNum = chapters.length;
+          await appDb.bookDao
+              .updateBookDirect(savedBook)
+              .timeout(const Duration(seconds: 5));
+        }
+      } catch (e) {
+        print('=== _importFile: 更新书籍章节数超时或失败: $e ===');
       }
     }
+    print('=== _importFile: 导入完成 $fileName ===');
   }
 
   /// 获取内部存储的书籍存放目录

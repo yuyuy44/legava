@@ -211,8 +211,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   Future<void> addBook(Book book) async {
     try {
       await appDb.bookDao.insertBook(book: book);
-      // 不需要手动调用 loadBooks()，startListening() 的数据库 Stream 会自动刷新
-      postEvent(EventBus.upBookShelf, null); // 发出刷新事件
+      // watch 流会自动刷新书架，无需手动触发 EventBus
     } catch (e) {
       state = state.copyWith(error: '添加书籍失败: $e');
     }

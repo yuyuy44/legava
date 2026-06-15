@@ -52,7 +52,7 @@ class BookshelfFragment1 extends ConsumerStatefulWidget {
 
 class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     with BaseBookshelfFragmentMixin<BookshelfFragment1>,
-        SingleTickerProviderStateMixin {
+        TickerProviderStateMixin {
   /// TabController（对应原项目 TabLayout + ViewPager）
   TabController? _tabController;
 

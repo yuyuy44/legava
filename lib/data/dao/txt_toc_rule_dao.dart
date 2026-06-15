@@ -141,11 +141,12 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
       }
 
       if (ruleList != null && ruleList.isNotEmpty) {
-        for (final item in ruleList) {
-          await into(
+        await batch((b) {
+          b.insertAllOnConflictUpdate(
             txtTocRules,
-          ).insert(_txtTocRuleToCompanion(item), mode: InsertMode.replace);
-        }
+            ruleList.map((item) => _txtTocRuleToCompanion(item)).toList(),
+          );
+        });
       }
     });
   }

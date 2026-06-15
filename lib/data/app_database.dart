@@ -84,9 +84,19 @@ Future<void> initDriftDatabase() async {
 
   AppLog().put('数据库文件路径: ${dbFile.path}');
 
-  // 创建 NativeDatabase 连接
-  // 注意：Drift 会自动处理数据库迁移（通过 schemaVersion 和 migrations）
-  final database = NativeDatabase(dbFile);
+  // 使用 NativeDatabase.createInBackground 将数据库操作放到后台 Isolate
+  // 这是 Drift 官方推荐方案，解决：
+  // 1. SQLite 同步 I/O 不阻塞 UI 线程
+  // 2. .watch() 流与写入操作在不同线程，避免死锁
+  // 3. 支持 readPool 多读线程，长查询不阻塞短查询
+  final database = NativeDatabase.createInBackground(
+    dbFile,
+    setup: (rawDb) {
+      rawDb.execute('PRAGMA journal_mode=WAL');
+      rawDb.execute('PRAGMA busy_timeout=5000');
+    },
+    readPool: 2,
+  );
 
   // 初始化 Drift 数据库
   _driftDb = AppDatabase(database);
