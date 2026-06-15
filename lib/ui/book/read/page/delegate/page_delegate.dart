@@ -49,6 +49,9 @@ abstract class PageDelegate {
   }
 
   /// 开始滚动动画（对应原项目 Line 72-82）
+  ///
+  /// 动画时长公式：duration = (animationSpeed * |dx|) / viewWidth
+  /// 使用 LinearInterpolator（匀速），对齐原项目 Scroller + LinearInterpolator
   void startScroll(
     double startX,
     double startY,
@@ -64,7 +67,7 @@ abstract class PageDelegate {
 
     _animationController?.dispose();
     _animationController = AnimationController(
-      duration: Duration(milliseconds: duration.clamp(100, 1000)),
+      duration: Duration(milliseconds: duration.clamp(200, 800)),
       vsync: readView.vsync,
     );
 

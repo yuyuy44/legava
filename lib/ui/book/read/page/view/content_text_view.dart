@@ -708,24 +708,42 @@ class ContentTextPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // 对应原项目 ContentTextView.onDraw() 中的 canvas.clipRect(visibleRect)
+    // 裁剪绘制区域为可见区域，防止滚动模式下文字绘制到 footer/bottom bar 下方
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(
+      ChapterProvider.paddingLeft.toDouble(),
+      ChapterProvider.paddingTop.toDouble(),
+      ChapterProvider.visibleWidth.toDouble(),
+      ChapterProvider.visibleHeight.toDouble(),
+    ));
+
     // 绘制当前页（对应原项目 Line 300-311）
     textPage.draw(this, canvas, pageOffset);
 
-    if (!isScroll) return;
+    if (!isScroll) {
+      canvas.restore();
+      return;
+    }
 
     // 滚动翻页：绘制下一页（对应原项目 Line 314-317）
-    if (!callBack.pageFactory.hasNext()) return;
+    if (!callBack.pageFactory.hasNext()) {
+      canvas.restore();
+      return;
+    }
     final nextPage = callBack.pageFactory.nextPage;
     nextPage.draw(this, canvas, pageOffset + textPage.height);
 
     // 绘制下两页（对应原项目 Line 320-322）
-    if (!callBack.pageFactory.hasNextPlus()) return;
-    final nextPlusPage = callBack.pageFactory.nextPlusPage;
-    nextPlusPage.draw(
-      this,
-      canvas,
-      pageOffset + textPage.height + nextPage.height,
-    );
+    // 只有当偏移量还在可见区域内时才绘制第三页
+    final nextPlusOffset = pageOffset + textPage.height + nextPage.height;
+    if (nextPlusOffset < ChapterProvider.visibleHeight &&
+        callBack.pageFactory.hasNextPlus()) {
+      final nextPlusPage = callBack.pageFactory.nextPlusPage;
+      nextPlusPage.draw(this, canvas, nextPlusOffset);
+    }
+
+    canvas.restore();
   }
 
   @override

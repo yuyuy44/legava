@@ -39,7 +39,7 @@ class ReadBookViewDataSource implements DataSource {
   String? get msg => _state.msg;
 
   @override
-  bool get isScroll => ReadBookConfig.instance.pageAnimation == 3;
+  bool get isScroll => ReadBookConfig.durConfig.curPageAnim() == 3;
 
   @override
   bool hasPrevChapter() => _state.hasPrevChapter;
@@ -52,10 +52,13 @@ class ReadBookViewDataSource implements DataSource {
     required bool upContent,
     required bool upContentInPlace,
   }) {
-    _notifier.moveToNextChapter(upContent, upContentInPlace: upContentInPlace);
-    if (upContent && upContentInPlace) {
-      onUpContent(resetPageOffset: false);
-    }
+    // 对应原项目 ReadBook.moveToNextChapter
+    // 异步切换到下一章，章节加载完成后刷新视图
+    _notifier.moveToNextChapter(upContent, upContentInPlace: upContentInPlace).then((_) {
+      if (upContent) {
+        onUpContent(resetPageOffset: false);
+      }
+    });
   }
 
   @override
@@ -63,10 +66,13 @@ class ReadBookViewDataSource implements DataSource {
     required bool upContent,
     required bool upContentInPlace,
   }) {
-    _notifier.moveToPrevChapter(upContent, upContentInPlace: upContentInPlace);
-    if (upContent && upContentInPlace) {
-      onUpContent(resetPageOffset: false);
-    }
+    // 对应原项目 ReadBook.moveToPrevChapter
+    // 异步切换到上一章，章节加载完成后刷新视图
+    _notifier.moveToPrevChapter(upContent, upContentInPlace: upContentInPlace).then((_) {
+      if (upContent) {
+        onUpContent(resetPageOffset: false);
+      }
+    });
   }
 
   @override

@@ -314,15 +314,18 @@ class PageViewState extends ConsumerState<PageView> {
 
       // 将 image 绘制到 canvasRecorder
       if (canvasRecorder is ui.PictureRecorder) {
-        final canvas = Canvas(canvasRecorder);
-        final paint = Paint();
-        canvas.drawImage(image, Offset.zero, paint);
+        // 检查 recorder 是否仍在录制状态
+        if (canvasRecorder.isRecording) {
+          final canvas = Canvas(canvasRecorder);
+          final paint = Paint();
+          canvas.drawImage(image, Offset.zero, paint);
+        }
       }
 
       // 释放 image 资源
       image.dispose();
     } catch (e) {
-      // 截图失败不中断流程，delegate 会使用空白画面
+      debugPrint('PageView.screenshot error: $e');
     }
   }
 
@@ -355,8 +358,22 @@ class PageViewState extends ConsumerState<PageView> {
     final showFooter = footerMode != 1;
 
     // 状态栏高度
-    headerHeight = hideStatusBar ? 0.0 : MediaQuery.of(context).padding.top;
-    footerHeight = hideNavigationBar ? 0.0 : MediaQuery.of(context).padding.bottom;
+    final statusBarHeight =
+        hideStatusBar ? 0.0 : MediaQuery.of(context).padding.top;
+    // 对应原项目 PageView.headerHeight: h1(状态栏) + h2(提示行) + paddingTop
+    // headerHeight 用于 onClick/longPress 等方法的 y 坐标偏移
+    final headerRowHeight = showHeader ? 20.0 : 0.0;
+    final headerPaddingHeight = showHeader
+        ? (config.headerPaddingTop + config.headerPaddingBottom).toDouble()
+        : 0.0;
+    final headerDividerHeight =
+        (showHeader && config.showHeaderLine) ? 0.5 : 0.0;
+    headerHeight = statusBarHeight +
+        headerRowHeight +
+        headerPaddingHeight +
+        headerDividerHeight;
+    footerHeight =
+        hideNavigationBar ? 0.0 : MediaQuery.of(context).padding.bottom;
 
     // 提示文字颜色（对应原项目 upStyle 中 tipColor 逻辑）
     final tipColor = _getTipColor();
@@ -672,19 +689,33 @@ class _PageViewCallBack implements CallBack {
 
   @override
   double get visibleHeight {
-    // 从实际布局计算可见高度（对应原项目 Line 60-65）
-    // h1 = if (binding.vwStatusBar.isGone) 0 else binding.vwStatusBar.height
-    // h2 = if (binding.llHeader.isGone) 0 else binding.llHeader.height
-    // return h1 + h2 + binding.vwRoot.paddingTop
+    // 对应原项目 ChapterProvider.visibleHeight = viewHeight - paddingTop - paddingBottom
+    // 这里返回的是内容区域可见高度（供 ContentTextView.scroll 使用）
+    // headerHeight 已包含状态栏+提示行高度，footerHeight 是导航栏高度
+    // 还需要减去底部提示行高度
+    final hideNavigationBar = ReadBookConfig.instance.hideNavigationBar;
+    final navBarHeight = hideNavigationBar
+        ? 0.0
+        : MediaQuery.of(pageViewState.context).padding.bottom;
 
-    final hideStatusBar = ReadBookConfig.instance.hideStatusBar;
-    final statusBarHeight = hideStatusBar ? 0.0 : MediaQuery.of(pageViewState.context).padding.top;
-    final headerHeightVal = pageViewState.headerHeight;
-    final footerHeightVal = pageViewState.footerHeight;
+    final config = ReadBookConfig.durConfig;
+    final footerMode = ReadTipConfig.footerMode;
+    final showFooter = footerMode != 1;
+    final footerRowHeight = showFooter ? 20.0 : 0.0;
+    final footerPaddingHeight = showFooter
+        ? (config.footerPaddingTop + config.footerPaddingBottom).toDouble()
+        : 0.0;
+    final footerDividerHeight =
+        (showFooter && config.showFooterLine) ? 0.5 : 0.0;
+    final footerTotalHeight =
+        footerRowHeight + footerPaddingHeight + footerDividerHeight;
 
-    // 使用 MediaQuery 获取屏幕高度并减去 header 和 footer
+    // headerHeight 已包含状态栏+提示行，不需要再减状态栏
     final screenHeight = MediaQuery.of(pageViewState.context).size.height;
-    return screenHeight - statusBarHeight - headerHeightVal - footerHeightVal;
+    return screenHeight -
+        pageViewState.headerHeight -
+        footerTotalHeight -
+        navBarHeight;
   }
 
   @override
@@ -923,17 +954,15 @@ class _ReadBookDataSource implements DataSource {
   @override
   TextChapter? get prevChapter {
     // 对应原项目 ReadView.prevChapter Line 732-735
-    // Flutter 架构：TextChapter 由 TextPageFactory 管理，不在此处返回
     // 原项目: return if (callBack.isInitFinish) ReadBook.textChapter(-1) else null
-    return null;
+    return ref.read(readBookProvider).prevTextChapter;
   }
 
   @override
   TextChapter? get nextChapter {
     // 对应原项目 ReadView.nextChapter Line 727-730
-    // Flutter 架构：TextChapter 由 TextPageFactory 管理，不在此处返回
     // 原项目: return if (callBack.isInitFinish) ReadBook.textChapter(1) else null
-    return null;
+    return ref.read(readBookProvider).nextTextChapter;
   }
 
   @override
@@ -964,8 +993,16 @@ class _ReadBookDataSource implements DataSource {
     required bool upContentInPlace,
   }) {
     // 对应原项目 ReadBook.moveToNextChapter Line 334-360
-    // 异步切换到下一章（不等待完成）
-    ref.read(readBookProvider.notifier).moveToNextChapter(false);
+    // 异步切换到下一章
+    // 原项目：moveToNextChapter 会将 nextTextChapter 提升为 curTextChapter
+    // 如果 nextTextChapter 为 null，则异步加载
+    // 加载完成后通过回调 upContent 刷新视图
+    ref.read(readBookProvider.notifier).moveToNextChapter(false).then((_) {
+      // 章节加载完成后刷新内容（对应原项目 loadContentAwait 中的 upContent 回调）
+      if (upContent) {
+        this.upContent(resetPageOffset: false);
+      }
+    });
   }
 
   @override
@@ -974,15 +1011,31 @@ class _ReadBookDataSource implements DataSource {
     required bool upContentInPlace,
   }) {
     // 对应原项目 ReadBook.moveToPrevChapter Line 393-420
-    // 异步切换到上一章（不等待完成）
-    ref.read(readBookProvider.notifier).moveToPrevChapter(false);
+    // 异步切换到上一章
+    ref.read(readBookProvider.notifier).moveToPrevChapter(false).then((_) {
+      if (upContent) {
+        this.upContent(resetPageOffset: false);
+      }
+    });
   }
 
   @override
   void upContent({required bool resetPageOffset}) {
     // 对应原项目 ReadView.upContent Line 565-587
-    // 更新页面内容：重新获取当前页并设置
-    final page = pageViewState.pageFactory.curPage;
-    pageViewState.setContent(page, resetPageOffset: resetPageOffset);
+    // 更新页面内容：从 readBookProvider 获取最新的 curTextChapter 和 pageIndex
+    final readState = ref.read(readBookProvider);
+    final curChapter = readState.curTextChapter;
+    if (curChapter != null) {
+      final pageIndex = readState.durPageIndex;
+      final page = curChapter.getPage(pageIndex) ??
+          TextPage(title: curChapter.title)
+            ..textChapter = curChapter
+            ..format();
+      pageViewState.setContent(page, resetPageOffset: resetPageOffset);
+    } else {
+      // 章节未加载完成，显示加载中
+      final page = pageViewState.pageFactory.curPage;
+      pageViewState.setContent(page, resetPageOffset: resetPageOffset);
+    }
   }
 }

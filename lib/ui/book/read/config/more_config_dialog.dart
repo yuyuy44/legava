@@ -86,9 +86,13 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
     // 获取主题强调色
     final accentColor = _getAccentColor();
 
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: Material(
+    return GestureDetector(
+      // 点击弹窗外部区域关闭弹窗
+      onTap: () => Navigator.of(context).pop(),
+      behavior: HitTestBehavior.opaque,
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: Material(
         color: bgColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
         child: SafeArea(
@@ -433,6 +437,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

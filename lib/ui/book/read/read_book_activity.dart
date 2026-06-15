@@ -747,6 +747,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      isDismissible: true,
+      enableDrag: true,
       builder: (_) => const ReadStyleDialog(),
     );
   }
@@ -759,6 +761,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      isDismissible: true,
+      enableDrag: true,
       builder: (_) => const MoreConfigDialog(),
     );
   }
@@ -1395,6 +1399,18 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   @override
   String? get msg => _readState.msg;
+
+  @override
+  int get durChapterIndex => _readState.durChapterIndex;
+
+  @override
+  void loadContent(int chapterIndex, {required bool upContent, required bool resetPageOffset}) {
+    _readNotifier.loadContentAwait(
+      chapterIndex,
+      upContent: upContent,
+      resetPageOffset: resetPageOffset,
+    );
+  }
 
   @override
   legado_page.PageViewState? get prevPage => null;

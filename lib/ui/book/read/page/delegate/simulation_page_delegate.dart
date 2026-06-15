@@ -101,6 +101,79 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   }
 
   @override
+  void setDirection(PageDirection direction) {
+    // 对应原项目 SimulationPageDelegate.setDirection Line 144-158
+    super.setDirection(direction);
+    switch (direction) {
+      case PageDirection.prev:
+        // 上一页：不允许对角翻页，强制翻页角在底部
+        if (startX > viewWidth / 2) {
+          _calcCornerXY(startX, viewHeight.toDouble());
+        } else {
+          _calcCornerXY((viewWidth - startX).toDouble(), viewHeight.toDouble());
+        }
+        break;
+      case PageDirection.next:
+        // 下一页：如果起始点在左半边，翻页角在右侧
+        if (viewWidth / 2 > startX) {
+          _calcCornerXY(
+            (viewWidth - startX).toDouble(),
+            startY,
+          );
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  @override
+  void onTouch(dynamic event) {
+    // 对应原项目 SimulationPageDelegate.onTouch Line 160-200
+    if (event is! Map<String, dynamic>) return;
+
+    final action = event['action'] as String?;
+
+    switch (action) {
+      case 'down':
+        // 对应原项目 ACTION_DOWN Line 165-168
+        // 原项目在 ACTION_DOWN 时就调用 calcCornerXY(event.x, event.y)
+        // 这确保了 corner 在方向确定之前就被设置好
+        final x = event['x'] as double? ?? readView.touchX;
+        final y = event['y'] as double? ?? readView.touchY;
+        _calcCornerXY(x, y);
+        abortAnim();
+        break;
+
+      case 'move':
+        // 对应原项目 ACTION_MOVE Line 175-193
+        // 中间区域滑动时，强制 touchY 到底部
+        if ((startY > viewHeight / 3 && startY < viewHeight * 2 / 3) ||
+            mDirection == PageDirection.prev) {
+          // 对应原项目 readView.touchY = viewHeight.toFloat()
+          readView.setTouchPoint(readView.touchX, viewHeight.toDouble());
+        }
+        // 上1/3到1/2区域且NEXT方向，强制 touchY 到顶部
+        if (startY > viewHeight / 3 &&
+            startY < viewHeight / 2 &&
+            mDirection == PageDirection.next) {
+          // 对应原项目 readView.touchY = 1f
+          readView.setTouchPoint(readView.touchX, 1.0);
+        }
+
+        // 调用父类的滚动处理
+        super.onTouch(event);
+        break;
+
+      case 'up':
+      case 'cancel':
+        // 对应原项目 ACTION_UP/CANCEL: onAnimStart(defaultAnimationSpeed)
+        onAnimStart(300);
+        break;
+    }
+  }
+
+  @override
   void onAnimStart(int animationSpeed) {
     // 对应原项目 SimulationPageDelegate.onAnimStart Line 208-239
     final (dx, dy) = _calculateScrollDistance();
@@ -139,7 +212,17 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     // 对应原项目 SimulationPageDelegate.onDraw Line 247-268
     if (!isRunning) return;
 
-    _calcCornerXY(touchX, touchY);
+    // 截图未就绪时不绘制（Flutter 截图是异步的，原项目是同步的）
+    if (mDirection == PageDirection.prev && prevPicture == null) {
+      return;
+    }
+    if (mDirection == PageDirection.next &&
+        (nextPicture == null || curPicture == null)) {
+      return;
+    }
+
+    // 注意：原项目在 setDirection 中计算翻页角，onDraw 中不再重新计算
+    // _calcCornerXY 已在 setDirection 中调用，此处只计算贝塞尔曲线控制点
     _calcPoints();
 
     switch (mDirection) {
@@ -164,11 +247,12 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
 
   @override
   void setBitmap() {
-    // 对应原项目 Line 144-158
+    // 对应原项目 SimulationPageDelegate.setBitmap
+    // 使用基类的 asyncSetBitmap 流程来管理 Picture
     switch (mDirection) {
       case PageDirection.prev:
       case PageDirection.next:
-        readView.screenshotPage(mDirection, this);
+        asyncSetBitmap();
         break;
       default:
         break;

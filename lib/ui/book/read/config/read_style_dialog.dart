@@ -57,15 +57,20 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     final bgColor = _getDialogBgColor();
     final textColor = _getDialogTextColor();
 
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: Material(
-        color: bgColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            child: Column(
+    return GestureDetector(
+      // 点击弹窗外部区域关闭弹窗（对应原项目 Dialog 点击外部关闭行为）
+      // Align 占满全屏但只有底部有 Material，上方空白区域需要响应点击关闭
+      onTap: () => Navigator.of(context).pop(),
+      behavior: HitTestBehavior.opaque,
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: Material(
+          color: bgColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 // 顶部按钮行（对应原项目第一行：字体粗细、字体、缩进、繁简转换、边距、提示信息）
@@ -146,6 +151,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

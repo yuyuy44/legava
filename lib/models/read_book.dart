@@ -918,7 +918,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         book: book,
         durChapterIndex: book.durChapterIndex,
         durPageIndex: 0,
-        durChapterPos: 0,
+        durChapterPos: book.durChapterPos,
         chapterContent: null,
         chapterList: [],
         status: ReadStatus.loading,
@@ -1816,8 +1816,14 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       _assignTextChapter(effectiveIndex, textChapter);
 
       if (effectiveIndex == state.durChapterIndex) {
+        // 对应原项目：根据 durChapterPos 查找正确的页面索引
+        // 原项目在 contentLoadFinish 中通过 containPos 找到包含 durChapterPos 的页面
+        int pageIndex = state.durPageIndex;
+        if (resetPageOffset) {
+          pageIndex = textChapter.getPageIndexByCharIndex(state.durChapterPos);
+        }
         state = state.copyWith(
-          durPageIndex: resetPageOffset ? 0 : state.durPageIndex,
+          durPageIndex: pageIndex,
           isLoadingChapter: false,
           isInitFinish: true,
           clearMsg: true,

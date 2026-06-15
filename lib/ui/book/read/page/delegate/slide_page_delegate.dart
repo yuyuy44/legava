@@ -36,6 +36,8 @@ class SlidePageDelegate extends HorizontalPageDelegate {
   @override
   void onDraw(Canvas canvas) {
     // 对应原项目 SlidePageDelegate.onDraw Line 34-57
+    if (!isRunning) return;
+
     final offsetX = touchX - startX;
 
     if ((mDirection == PageDirection.next && offsetX > 0) ||
@@ -43,8 +45,16 @@ class SlidePageDelegate extends HorizontalPageDelegate {
       return;
     }
 
+    // 截图未就绪时不绘制（Flutter 截图是异步的，原项目是同步的）
+    if (mDirection == PageDirection.prev && prevPicture == null) {
+      return;
+    }
+    if (mDirection == PageDirection.next &&
+        (nextPicture == null || curPicture == null)) {
+      return;
+    }
+
     final distanceX = offsetX > 0 ? offsetX - viewWidth : offsetX + viewWidth;
-    if (!isRunning) return;
 
     canvas.save();
 

@@ -31,6 +31,15 @@ class CoverPageDelegate extends HorizontalPageDelegate {
       return;
     }
 
+    // 截图未就绪时不绘制（Flutter 截图是异步的，原项目是同步的）
+    if (mDirection == PageDirection.prev && prevPicture == null) {
+      return;
+    }
+    if (mDirection == PageDirection.next &&
+        (nextPicture == null || curPicture == null)) {
+      return;
+    }
+
     final distanceX = offsetX > 0 ? offsetX - viewWidth : offsetX + viewWidth;
 
     canvas.save();
@@ -50,7 +59,8 @@ class CoverPageDelegate extends HorizontalPageDelegate {
       final height = viewHeight.toDouble();
 
       // 裁剪并绘制下一页（对应原项目 Line 43-47）
-      canvas.clipRect(Rect.fromLTWH(width + offsetX, 0, width, height));
+      // 原项目 withClip(left, top, right, bottom) 参数为坐标，不是宽高
+      canvas.clipRect(Rect.fromLTRB(width + offsetX, 0, width, height));
       _drawRecorder(canvas, nextRecorder);
 
       canvas.restore();
@@ -116,16 +126,17 @@ class CoverPageDelegate extends HorizontalPageDelegate {
 
   @override
   void setBitmap() {
-    // 对应原项目 Line 55-67
+    // 对应原项目 CoverPageDelegate.setBitmap Line 55-67
     // CoverPageDelegate 有自己的截图逻辑，不同于父类
+    // 但仍需要 upRecorder() 和 endRecording() 流程来管理 Picture
     switch (mDirection) {
       case PageDirection.prev:
         // 上一页：只截取 prevPage
-        readView.screenshotPage(mDirection, this);
+        asyncSetBitmap();
         break;
       case PageDirection.next:
         // 下一页：截取 nextPage 和 curPage
-        readView.screenshotPage(mDirection, this);
+        asyncSetBitmap();
         break;
       default:
         break;

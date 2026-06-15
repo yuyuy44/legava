@@ -799,7 +799,7 @@ class _ReadMenuState extends State<ReadMenu>
       ),
       decoration: BoxDecoration(
         color: _bgColor.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(5), // 对应原项目 cornerRadius=5dp
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -946,7 +946,7 @@ class _ReadMenuState extends State<ReadMenu>
     required Color iconColor,
   }) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       child: FloatingActionButton.small(
         heroTag: icon.toString(),
         backgroundColor: fabColor,
@@ -961,7 +961,7 @@ class _ReadMenuState extends State<ReadMenu>
   /// 构建底部设置区域（对应原项目 ll_bottom_bg）
   Widget _buildBottomSettings(BuildContext context, bool isEInkMode) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1132,6 +1132,7 @@ class _ReadMenuState extends State<ReadMenu>
   /// 对应原项目底部4按钮（换源在顶部工具栏作为直接图标按钮）
   Widget _buildFunctionButtons(BuildContext context, bool isEInkMode) {
     final textColor = isEInkMode ? Colors.black : _textColor;
+    // 对应原项目 weight 比例 1:2:2:2:1（间隔:按钮:间隔:按钮:间隔:按钮:间隔:按钮:间隔）
     return Row(
       children: [
         // 左侧间距

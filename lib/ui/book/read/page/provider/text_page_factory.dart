@@ -48,17 +48,23 @@ class TextPageFactory {
 
     final pageIndex = dataSource.pageIndex;
     final currentChapter = dataSource.currentChapter;
+    final isChapterEnd =
+        currentChapter == null || currentChapter.isLastIndex(pageIndex);
 
-    if (currentChapter == null || currentChapter.isLastIndex(pageIndex)) {
+    if (isChapterEnd) {
       // 当前章节已结束，需要切换到下一章
       if ((currentChapter == null || dataSource.isScroll) &&
           dataSource.nextChapter == null) {
         return false;
       }
+      // 跨章节：moveToNextChapter 内部会在加载完成后调用 upContent
       dataSource.moveToNextChapter(
         upContent: upContent,
         upContentInPlace: false,
       );
+      // 跨章节时不在此处调用 upContent，因为章节可能还在异步加载
+      // upContent 会在 moveToNextChapter 完成后的回调中调用
+      return true;
     } else {
       // 当前章节内翻页
       if (pageIndex < 0 || currentChapter.isLastIndexCurrent(pageIndex)) {
@@ -86,10 +92,13 @@ class TextPageFactory {
           !dataSource.prevChapter!.isCompleted) {
         return false;
       }
+      // 跨章节：moveToPrevChapter 内部会在加载完成后调用 upContent
       dataSource.moveToPrevChapter(
         upContent: upContent,
         upContentInPlace: false,
       );
+      // 跨章节时不在此处调用 upContent
+      return true;
     } else {
       // 当前章节内翻页
       if (dataSource.currentChapter == null) {

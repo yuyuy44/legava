@@ -104,6 +104,12 @@ abstract class ReadViewCallBack {
 
   /// 获取下一页（对应原项目 ReadView.nextPage）
   legado_page.PageViewState? get nextPage;
+
+  /// 重新加载章节内容（对应原项目 ReadBook.loadContentAwait）
+  void loadContent(int chapterIndex, {required bool upContent, required bool resetPageOffset});
+
+  /// 获取当前章节索引
+  int get durChapterIndex;
 }
 
 /// 阅读视图 - 对应原 Android 项目的 ReadView.kt
@@ -350,6 +356,13 @@ class _ReadViewState extends ConsumerState<ReadView>
     final pageAnim = ReadBookConfig.durConfig.curPageAnim();
     isScroll = pageAnim == 3;
 
+    // 对应原项目：滚动翻页时禁用双页模式
+    // 必须直接调用 upLayout()，因为 upViewSize() 在尺寸不变时不会触发 upLayout()
+    // 切换翻页动画模式时 isScrollMode 变化，需要重新计算 doublePage
+    final oldDoublePage = ChapterProvider.doublePage;
+    ChapterProvider.upLayout();
+    final doublePageChanged = oldDoublePage != ChapterProvider.doublePage;
+
     // 创建对应的 Delegate
     // 0=覆盖 1=滑动 2=仿真 3=滚动 4=无动画
     if (pageAnim == 0) {
@@ -362,6 +375,16 @@ class _ReadViewState extends ConsumerState<ReadView>
       _pageDelegate = ScrollPageDelegate(this);
     } else {
       _pageDelegate = NoAnimPageDelegate(this);
+    }
+
+    // 双页模式变化时需要重新加载内容（对应原项目 loadContentAwait + upContent）
+    // 因为 doublePage 变化会影响页面排版，需要重新构建 TextChapter
+    if (doublePageChanged) {
+      widget.callBack.loadContent(
+        widget.callBack.durChapterIndex,
+        upContent: true,
+        resetPageOffset: true,
+      );
     }
   }
 
@@ -477,15 +500,42 @@ class _ReadViewState extends ConsumerState<ReadView>
     }
   }
 
-  /// 更新内容（对应原项目 Line 565-587）
+  /// 更新内容（对应原项目 ReadView.upContent Line 565-587）
   void upContent({int relativePosition = 0, bool resetPageOffset = true}) {
-    // 更新页面内容
-    curPageKey.currentState?.setContent(
-      pageFactory.curPage,
-      resetPageOffset: resetPageOffset,
-    );
-    nextPageKey.currentState?.setContent(pageFactory.nextPage);
-    prevPageKey.currentState?.setContent(pageFactory.prevPage);
+    // 对应原项目：滚动模式下只更新 curPage，非滚动模式更新三个页面
+    if (isScroll && !isAutoPage) {
+      // 滚动模式：只更新 curPage（对应原项目 Line 571-577）
+      if (relativePosition == 0) {
+        curPageKey.currentState?.setContent(
+          pageFactory.curPage,
+          resetPageOffset: resetPageOffset,
+        );
+      } else {
+        // 相对位置非0时，只刷新内容视图（对应原项目 curPage.invalidateContentView()）
+        curPageKey.currentState?.setContent(
+          pageFactory.curPage,
+          resetPageOffset: false,
+        );
+      }
+    } else {
+      // 非滚动模式：更新三个页面（对应原项目 Line 578-587）
+      switch (relativePosition) {
+        case -1:
+          prevPageKey.currentState?.setContent(pageFactory.prevPage);
+          break;
+        case 1:
+          nextPageKey.currentState?.setContent(pageFactory.nextPage);
+          break;
+        default:
+          curPageKey.currentState?.setContent(
+            pageFactory.curPage,
+            resetPageOffset: resetPageOffset,
+          );
+          nextPageKey.currentState?.setContent(pageFactory.nextPage);
+          prevPageKey.currentState?.setContent(pageFactory.prevPage);
+          break;
+      }
+    }
 
     widget.callBack.screenOffTimerStart();
   }
@@ -937,7 +987,12 @@ class _ReadViewState extends ConsumerState<ReadView>
           previous?.durPageIndex != next.durPageIndex) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _pageFactoryReady) {
-            upContent();
+            // 对应原项目：滚动模式下 pageOffset 由 ContentTextView.scroll() 管理
+            // 仅当 curTextChapter 变化（新章节加载）时才重置 pageOffset
+            // 仅 durPageIndex 变化（翻页）时，滚动模式下不重置 pageOffset
+            final curChapterChanged =
+                previous?.curTextChapter != next.curTextChapter;
+            upContent(resetPageOffset: curChapterChanged || !isScroll);
           }
         });
       }
@@ -1013,18 +1068,38 @@ class _ReadViewState extends ConsumerState<ReadView>
 
         return Stack(
           children: [
-            // 下一页（底层）- 对应原项目 Line 32
-            Positioned.fill(child: nextPageWidget),
-
-            // 当前页（中层）- 对应原项目 Line 33
-            Positioned.fill(child: curPageWidget),
-
-            // 上一页（顶层，初始隐藏）- 对应原项目 Line 34
+            // 下一页（底层）- 对应原项目 nextPage INVISIBLE
+            // 原项目 nextPage 始终 INVISIBLE，内容仅通过 CanvasRecorder 截图在 onDraw 中绘制
+            // 使用 Opacity(opacity: 0) 而非 Offstage，确保 RenderRepaintBoundary.toImage() 能截取内容
             Positioned.fill(
-              child: Offstage(offstage: true, child: prevPageWidget),
+              child: Opacity(
+                opacity: 0,
+                alwaysIncludeSemantics: false,
+                child: nextPageWidget,
+              ),
             ),
 
-            // 翻页动画绘制层（对应原项目 ReadView.onDraw 调用 pageDelegate.onDraw）
+            // 当前页（中层）- 对应原项目 curPage 始终 VISIBLE
+            // 原项目 curPage 始终可见，PageDelegate.onDraw 在 dispatchDraw 中叠加绘制覆盖 curPage
+            // Flutter 中同样保持始终可见，动画层叠加在上方
+            Positioned.fill(
+              child: curPageWidget,
+            ),
+
+            // 上一页（顶层，初始隐藏）- 对应原项目 prevPage INVISIBLE
+            // 原项目 prevPage 始终 INVISIBLE 且 x=-viewWidth 移出屏幕
+            // 使用 Opacity(opacity: 0) 确保截图可用
+            Positioned.fill(
+              child: Opacity(
+                opacity: 0,
+                alwaysIncludeSemantics: false,
+                child: prevPageWidget,
+              ),
+            ),
+
+            // 翻页动画绘制层（对应原项目 ReadView.dispatchDraw 中 pageDelegate.onDraw）
+            // 原项目：dispatchDraw 先绘制子 View（curPage 可见），再叠加 PageDelegate.onDraw
+            // Flutter：动画层始终在 curPage 之上，onDraw 中通过截图绘制翻页效果覆盖 curPage
             Positioned.fill(
               child: CustomPaint(painter: _PageAnimPainter(_pageDelegate)),
             ),

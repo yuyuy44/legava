@@ -254,7 +254,7 @@ class ChapterProvider {
     // 同时保留原项目的 pageAnim != 3 检查（滚动模式不支持双列）。
     const double aspectRatioThreshold = 1.4; // 宽高比阈值
     const double minColumnWidth = 300.0; // 双列时每列最小可读宽度（dp）
-    final isScrollMode = ReadBookConfig.instance.pageAnimation == 3;
+    final isScrollMode = ReadBookConfig.durConfig.curPageAnim() == 3;
 
     final doublePageMode = AppConfig.instance.doublePageHorizontal;
     switch (doublePageMode) {
