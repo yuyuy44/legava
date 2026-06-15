@@ -17,7 +17,6 @@
 /// - 原项目有 Service 管理，Flutter 无对应概念（已移除）
 library;
 
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 
 /// 生命周期帮助（单例 + NavigatorObserver + WidgetsBindingObserver）
@@ -159,17 +158,7 @@ class LifecycleHelp extends NavigatorObserver with WidgetsBindingObserver {
     return route.runtimeType;
   }
 
-  /// 获取路由类型名称（用于日志）
-  String _getRouteTypeName(Route<dynamic> route) {
-    if (route is MaterialPageRoute) {
-      return 'MaterialPageRoute';
-    } else if (route is CupertinoPageRoute) {
-      return 'CupertinoPageRoute';
-    } else if (route is PopupRoute) {
-      return 'PopupRoute';
-    }
-    return route.runtimeType.toString();
-  }
+  // _getRouteTypeName 已移除，未使用
 }
 
 /// 扩展：支持可变参数

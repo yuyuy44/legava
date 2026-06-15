@@ -76,6 +76,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
         AudioPlayNotifier.instance.setBookSource(bookSource);
       }
     } catch (e) {
+      // ignore
     }
   }
 
@@ -109,6 +110,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
         await _bookChapterDao.insertChapter(chapter: chapter);
       }
     } catch (e) {
+      // ignore
     }
   }
 
@@ -120,6 +122,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
         await _bookDao.deleteBook(book: book);
       }
     } catch (e) {
+      // ignore
     }
   }
 

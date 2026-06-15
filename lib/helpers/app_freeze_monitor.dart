@@ -18,8 +18,9 @@
 library;
 
 import 'dart:async';
-import 'dart:io' show Platform;
+
 import 'package:flutter/widgets.dart';
+
 import 'config/app_config.dart';
 
 /// 应用冻结监控器（单例）
@@ -166,15 +167,7 @@ class AppFreezeMonitor with WidgetsBindingObserver {
     }
   }
 
-  /// 获取平台名称（用于日志）
-  String _getPlatformName() {
-    if (Platform.isAndroid) return 'Android';
-    if (Platform.isIOS) return 'iOS';
-    if (Platform.isWindows) return 'Windows';
-    if (Platform.isMacOS) return 'macOS';
-    if (Platform.isLinux) return 'Linux';
-    return 'Unknown';
-  }
+  // _getPlatformName 已移除，未使用
 }
 
 /// 屏幕状态接收器（占位类）

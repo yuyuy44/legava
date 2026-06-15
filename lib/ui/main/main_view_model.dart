@@ -94,7 +94,7 @@ class MainViewModel extends StateNotifier<MainState> {
   /// 因此不需要显式更新"池"。此方法主要用于确保配置已读取。
   void upPool() {
     // 读取线程数配置（对应原项目 Line 73）
-    final threadCount = AppConfig.instance.threadCount;
+    // 注意：Flutter 使用 Semaphore，配置在需要时读取
 
     // 检查是否有正在运行的任务（对应原项目 Line 74-76）
     if (_upTocTimer != null) {
