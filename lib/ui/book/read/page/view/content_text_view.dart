@@ -710,12 +710,14 @@ class ContentTextPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // 对应原项目 ContentTextView.onDraw() 中的 canvas.clipRect(visibleRect)
     // 裁剪绘制区域为可见区域，防止滚动模式下文字绘制到 footer/bottom bar 下方
+    // 使用 visibleRight/visibleBottom 而非 visibleWidth/visibleHeight，
+    // 因为双页模式下 visibleWidth 仅为半屏宽度，会导致右列文字被裁剪掉
     canvas.save();
-    canvas.clipRect(Rect.fromLTWH(
+    canvas.clipRect(Rect.fromLTRB(
       ChapterProvider.paddingLeft.toDouble(),
       ChapterProvider.paddingTop.toDouble(),
-      ChapterProvider.visibleWidth.toDouble(),
-      ChapterProvider.visibleHeight.toDouble(),
+      ChapterProvider.visibleRight.toDouble(),
+      ChapterProvider.visibleBottom.toDouble(),
     ));
 
     // 绘制当前页（对应原项目 Line 300-311）

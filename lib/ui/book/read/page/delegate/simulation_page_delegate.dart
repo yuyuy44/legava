@@ -59,14 +59,12 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   double _mTouchX = 0.1;
   double _mTouchY = 0.1;
 
-  // 背面颜色矩阵 - 暗化并微黄化（模拟纸张背面效果）
-  // 对应原项目 Line 67-76 的 ColorMatrix，原项目使用单位矩阵
-  // 这里改进为暗化+微黄化效果，更接近真实纸张背面
+  // 背面颜色矩阵 - 对齐原项目 Line 67-76 的 ColorMatrix（单位矩阵，无颜色变换）
   static const List<double> _backColorMatrix = [
-    0.8, 0.05, 0, 0, 0, // R: 微暖偏移
-    0, 0.75, 0.05, 0, 0, // G: 微暖偏移
-    0, 0, 0.6, 0, 0, // B: 减少更多，产生暖黄效果
-    0, 0, 0, 1, 0, // A: 保持透明度
+    1, 0, 0, 0, 0, // R
+    0, 1, 0, 0, 0, // G
+    0, 0, 1, 0, 0, // B
+    0, 0, 0, 1, 0, // A
   ];
 
   // ---- 阴影颜色定义（对应原项目 Line 110-141 的 GradientDrawable 初始化）----
@@ -102,13 +100,13 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
 
   @override
   void setDirection(PageDirection direction) {
-    // 对应原项目 SimulationPageDelegate.setDirection Line 144-158
+    // 对应原项目 SimulationPageDelegate.setDirection Line 188-206
+    // 原项目 PREV 方向始终使用右侧角（"上一页滑动不出现对角"）
+    // Flutter 扩展支持左侧角，使触摸左侧时卷曲从左侧开始
     super.setDirection(direction);
     switch (direction) {
       case PageDirection.prev:
-        // 上一页：根据触摸位置确定卷曲角
-        // 触摸左上 → 左上角卷曲，触摸左下 → 左下角卷曲
-        // 触摸右上 → 右上角卷曲，触摸右下 → 右下角卷曲
+        // 根据触摸位置确定卷曲角，支持左侧角
         _calcCornerXY(startX.toDouble(), startY.toDouble());
         break;
       case PageDirection.next:
@@ -180,27 +178,38 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   }
 
   /// 计算滚动距离（对应原项目 Line 208-239）
+  /// 使用镜像法支持左侧角：将触摸X坐标镜像到右侧进行计算，再将dx镜像回来
   (int, int) _calculateScrollDistance() {
     double dx;
     double dy;
 
+    // 镜像法：左侧角时将触摸X坐标镜像到右侧
+    final isLeftCorner = mCornerX == 0;
+    final effectiveTouchX = isLeftCorner ? viewWidth - touchX : touchX;
+    final effectiveCornerX = isLeftCorner ? viewWidth : mCornerX;
+
     if (isCancel) {
-      if (mCornerX > 0 && mDirection == PageDirection.next) {
-        dx = (viewWidth - touchX);
+      if (effectiveCornerX > 0 && mDirection == PageDirection.next) {
+        dx = (viewWidth - effectiveTouchX);
       } else {
-        dx = -touchX;
+        dx = -effectiveTouchX;
       }
       if (mDirection != PageDirection.next) {
-        dx = -(viewWidth + touchX);
+        dx = -(viewWidth + effectiveTouchX);
       }
       dy = mCornerY > 0 ? (viewHeight - touchY) : -touchY;
     } else {
-      if (mCornerX > 0 && mDirection == PageDirection.next) {
-        dx = -(viewWidth + touchX);
+      if (effectiveCornerX > 0 && mDirection == PageDirection.next) {
+        dx = -(viewWidth + effectiveTouchX);
       } else {
-        dx = viewWidth - touchX;
+        dx = viewWidth - effectiveTouchX;
       }
       dy = mCornerY > 0 ? (viewHeight - touchY) : (1 - touchY);
+    }
+
+    // 镜像法：左侧角时将dx取反
+    if (isLeftCorner) {
+      dx = -dx;
     }
 
     return (dx.toInt(), dy.toInt());
@@ -225,10 +234,20 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
         break;
 
       case PageDirection.prev:
-        _drawCurrentPageArea(canvas, prevTextPage);
-        _drawNextPageAreaAndShadow(canvas, curTextPage);
-        _drawCurrentPageShadow(canvas);
-        _drawCurrentBackArea(canvas, prevTextPage);
+        if (mCornerX == 0) {
+          // 左侧角 PREV：卷曲从左侧开始，当前页在外侧（未卷曲区域），
+          // 前一页在内侧（卷曲区域），与右侧角 PREV 的页面分配相反
+          _drawCurrentPageArea(canvas, curTextPage);
+          _drawNextPageAreaAndShadow(canvas, prevTextPage);
+          _drawCurrentPageShadow(canvas);
+          _drawCurrentBackArea(canvas, curTextPage);
+        } else {
+          // 右侧角 PREV：与原项目逻辑一致
+          _drawCurrentPageArea(canvas, prevTextPage);
+          _drawNextPageAreaAndShadow(canvas, curTextPage);
+          _drawCurrentPageShadow(canvas);
+          _drawCurrentBackArea(canvas, prevTextPage);
+        }
         break;
 
       default:
@@ -253,9 +272,20 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   }
 
   /// 计算贝塞尔曲线控制点（对应原项目 Line 520-597）
+  ///
+  /// 使用镜像法支持左侧角：原项目的贝塞尔曲线算法仅针对右侧角设计，
+  /// 当 mCornerX=0 时，mCornerX - mMiddleX 接近0导致除零错误。
+  /// 解决方案：将左侧角坐标镜像到右侧进行计算，再将结果镜像回来。
   void _calcPoints() {
     _mTouchX = touchX;
     _mTouchY = touchY;
+
+    // 镜像法：左侧角时将X坐标镜像到右侧进行计算
+    final isLeftCorner = mCornerX == 0;
+    if (isLeftCorner) {
+      _mTouchX = viewWidth - _mTouchX;
+      mCornerX = viewWidth;
+    }
 
     mMiddleX = (_mTouchX + mCornerX) / 2;
     mMiddleY = (_mTouchY + mCornerY) / 2;
@@ -375,6 +405,21 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       (mBezierStart2.dx + 2 * mBezierControl2.dx + mBezierEnd2.dx) / 4,
       (2 * mBezierControl2.dy + mBezierStart2.dy + mBezierEnd2.dy) / 4,
     );
+
+    // 镜像法：将所有X坐标镜像回来
+    if (isLeftCorner) {
+      mCornerX = 0;
+      _mTouchX = viewWidth - _mTouchX;
+      mMiddleX = viewWidth - mMiddleX;
+      mBezierControl1 = Offset(viewWidth - mBezierControl1.dx, mBezierControl1.dy);
+      mBezierControl2 = Offset(viewWidth - mBezierControl2.dx, mBezierControl2.dy);
+      mBezierStart1 = Offset(viewWidth - mBezierStart1.dx, mBezierStart1.dy);
+      mBezierStart2 = Offset(viewWidth - mBezierStart2.dx, mBezierStart2.dy);
+      mBezierEnd1 = Offset(viewWidth - mBezierEnd1.dx, mBezierEnd1.dy);
+      mBezierEnd2 = Offset(viewWidth - mBezierEnd2.dx, mBezierEnd2.dy);
+      mBezierVertex1 = Offset(viewWidth - mBezierVertex1.dx, mBezierVertex1.dy);
+      mBezierVertex2 = Offset(viewWidth - mBezierVertex2.dx, mBezierVertex2.dy);
+    }
   }
 
   /// 求解直线P1P2和直线P3P4的交点坐标（对应原项目 Line 602-612）
@@ -752,11 +797,13 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     canvas.clipPath(backPath, doAntiAlias: true);
 
     // ---- 绘制背景色（对应原项目 Line 325: canvas.drawColor(ReadBookConfig.bgMeanColor)）----
+    // Android 的 drawColor 使用 SRC 模式直接覆盖，Flutter 需使用 BlendMode.src
+    // bgMeanColor 默认值为0（透明黑），需要使用背景色作为 fallback
     final bgMeanColor = ReadBookConfig.bgMeanColor;
-    canvas.drawColor(
-      Color(bgMeanColor | 0xFF000000), // 确保不透明
-      BlendMode.srcOver,
-    );
+    final backColor = bgMeanColor != 0
+        ? Color(bgMeanColor | 0xFF000000)
+        : Color(ReadBookConfig.instance.backgroundColor);
+    canvas.drawColor(backColor, BlendMode.src);
 
     // ---- 计算镜像变换矩阵（对应原项目 Line 311-324）----
     final dis = math.sqrt(
@@ -772,11 +819,13 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     final d = 2 * f8 * f9; // 与 b 相同
     final e = 1 - 2 * f8 * f8;
 
-    // 计算平移分量（preTranslate + postTranslate 的结果）
+    // 计算平移分量（对应原项目 preTranslate(-cx,-cy) + postTranslate(cx,cy) 的结果）
+    // Android: M' = T(cx,cy) * R * T(-cx,-cy)
+    // 展开后: tx = cx*(1-a) - b*cy, ty = cy*(1-e) - d*cx
     final cx = mBezierControl1.dx;
     final cy = mBezierControl1.dy;
-    final tx = cx * (a - 1) + b * cy;
-    final ty = d * cx + cy * (e - 1);
+    final tx = cx * (1 - a) - b * cy;
+    final ty = cy * (1 - e) - d * cx;
 
     // 构建 Flutter 4x4 变换矩阵（列优先顺序）
     // 3x3 Android Matrix:
