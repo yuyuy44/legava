@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -106,7 +105,7 @@ abstract class ReadViewCallBack {
   legado_page.PageViewState? get nextPage;
 
   /// 重新加载章节内容（对应原项目 ReadBook.loadContentAwait）
-  void loadContent(int chapterIndex, {required bool upContent, required bool resetPageOffset});
+  void loadContent(int chapterIndex, {required bool upContent, required bool resetPageOffset, bool forceReload = false});
 
   /// 获取当前章节索引
   int get durChapterIndex;
@@ -157,26 +156,18 @@ class _ReadViewState extends ConsumerState<ReadView>
   late AutoPager autoPager;
   bool get isAutoPage => autoPager.isRunning;
 
-  // 三个页面视图
-  final GlobalKey<legado_page.PageViewState> prevPageKey = GlobalKey();
+  // 页面视图
   final GlobalKey<legado_page.PageViewState> curPageKey = GlobalKey();
-  final GlobalKey<legado_page.PageViewState> nextPageKey = GlobalKey();
 
   // 页面视图 getter（对应原项目 Line 32-34）
   @override
-  legado_page.PageViewState? get prevPage => prevPageKey.currentState;
+  legado_page.PageViewState? get prevPage => null;
 
   @override
   legado_page.PageViewState? get curPage => curPageKey.currentState;
 
   @override
-  legado_page.PageViewState? get nextPage => nextPageKey.currentState;
-
-  legado_page.PageView get prevPageWidget => legado_page.PageView(
-    key: prevPageKey,
-    isMainView: false,
-    isScroll: false,
-  );
+  legado_page.PageViewState? get nextPage => null;
 
   legado_page.PageView get curPageWidget => legado_page.PageView(
     key: curPageKey,
@@ -185,12 +176,6 @@ class _ReadViewState extends ConsumerState<ReadView>
     onSelectedStartChanged: _onSelectedStartChanged,
     onSelectedEndChanged: _onSelectedEndChanged,
     onImageLongPress: _onImageLongPress,
-  );
-
-  legado_page.PageView get nextPageWidget => legado_page.PageView(
-    key: nextPageKey,
-    isMainView: false,
-    isScroll: false,
   );
 
   // 触摸相关
@@ -379,11 +364,15 @@ class _ReadViewState extends ConsumerState<ReadView>
 
     // 双页模式变化时需要重新加载内容（对应原项目 loadContentAwait + upContent）
     // 因为 doublePage 变化会影响页面排版，需要重新构建 TextChapter
+    // 对齐原项目：doublePage 变化时先清除 TextChapter 缓存，再强制重新加载
     if (doublePageChanged) {
+      // 清除 TextChapter 缓存，强制重新排版
+      ref.read(readBookProvider.notifier).clearTextChapter();
       widget.callBack.loadContent(
         widget.callBack.durChapterIndex,
         upContent: true,
-        resetPageOffset: true,
+        resetPageOffset: false,
+        forceReload: true,
       );
     }
   }
@@ -502,89 +491,13 @@ class _ReadViewState extends ConsumerState<ReadView>
 
   /// 更新内容（对应原项目 ReadView.upContent Line 565-587）
   void upContent({int relativePosition = 0, bool resetPageOffset = true}) {
-    // 对应原项目：滚动模式下只更新 curPage，非滚动模式更新三个页面
-    if (isScroll && !isAutoPage) {
-      // 滚动模式：只更新 curPage（对应原项目 Line 571-577）
-      if (relativePosition == 0) {
-        curPageKey.currentState?.setContent(
-          pageFactory.curPage,
-          resetPageOffset: resetPageOffset,
-        );
-      } else {
-        // 相对位置非0时，只刷新内容视图（对应原项目 curPage.invalidateContentView()）
-        curPageKey.currentState?.setContent(
-          pageFactory.curPage,
-          resetPageOffset: false,
-        );
-      }
-    } else {
-      // 非滚动模式：更新三个页面（对应原项目 Line 578-587）
-      switch (relativePosition) {
-        case -1:
-          prevPageKey.currentState?.setContent(pageFactory.prevPage);
-          break;
-        case 1:
-          nextPageKey.currentState?.setContent(pageFactory.nextPage);
-          break;
-        default:
-          curPageKey.currentState?.setContent(
-            pageFactory.curPage,
-            resetPageOffset: resetPageOffset,
-          );
-          nextPageKey.currentState?.setContent(pageFactory.nextPage);
-          prevPageKey.currentState?.setContent(pageFactory.prevPage);
-          break;
-      }
-    }
+    // 更新当前页面内容
+    curPageKey.currentState?.setContent(
+      pageFactory.curPage,
+      resetPageOffset: resetPageOffset,
+    );
 
     widget.callBack.screenOffTimerStart();
-  }
-
-  /// 截取指定页面的图像（供 delegate 调用）
-  ///
-  /// 对应原项目 HorizontalPageDelegate.setBitmap()
-  @override
-  Future<void> screenshotPage(PageDirection direction, dynamic delegate) async {
-    // 根据方向选择对应的 recorder
-    ui.PictureRecorder? firstRecorder;
-    ui.PictureRecorder? secondRecorder;
-
-    switch (direction) {
-      case PageDirection.prev:
-        firstRecorder = delegate.prevRecorder;
-        secondRecorder = delegate.curRecorder;
-        break;
-      case PageDirection.next:
-        firstRecorder = delegate.nextRecorder;
-        secondRecorder = delegate.curRecorder;
-        break;
-      default:
-        return;
-    }
-
-    // 截取第一个页面
-    if (firstRecorder != null) {
-      await _screenshotToRecorder(
-        firstRecorder,
-        direction == PageDirection.prev ? prevPageKey : nextPageKey,
-      );
-    }
-
-    // 截取当前页面
-    if (secondRecorder != null) {
-      await _screenshotToRecorder(secondRecorder, curPageKey);
-    }
-  }
-
-  /// 将页面截图到指定的 recorder
-  Future<void> _screenshotToRecorder(
-    ui.PictureRecorder recorder,
-    GlobalKey key,
-  ) async {
-    final state = key.currentState as dynamic;
-    if (state != null && state is legado_page.PageViewState) {
-      await state.screenshot(recorder);
-    }
   }
 
   /// 刷新视图（对应原项目的 invalidate）
@@ -1068,38 +981,16 @@ class _ReadViewState extends ConsumerState<ReadView>
 
         return Stack(
           children: [
-            // 下一页（底层）- 对应原项目 nextPage INVISIBLE
-            // 原项目 nextPage 始终 INVISIBLE，内容仅通过 CanvasRecorder 截图在 onDraw 中绘制
-            // 使用 Opacity(opacity: 0) 而非 Offstage，确保 RenderRepaintBoundary.toImage() 能截取内容
-            Positioned.fill(
-              child: Opacity(
-                opacity: 0,
-                alwaysIncludeSemantics: false,
-                child: nextPageWidget,
-              ),
-            ),
-
-            // 当前页（中层）- 对应原项目 curPage 始终 VISIBLE
+            // 当前页 - 对应原项目 curPage 始终 VISIBLE
             // 原项目 curPage 始终可见，PageDelegate.onDraw 在 dispatchDraw 中叠加绘制覆盖 curPage
             // Flutter 中同样保持始终可见，动画层叠加在上方
             Positioned.fill(
               child: curPageWidget,
             ),
 
-            // 上一页（顶层，初始隐藏）- 对应原项目 prevPage INVISIBLE
-            // 原项目 prevPage 始终 INVISIBLE 且 x=-viewWidth 移出屏幕
-            // 使用 Opacity(opacity: 0) 确保截图可用
-            Positioned.fill(
-              child: Opacity(
-                opacity: 0,
-                alwaysIncludeSemantics: false,
-                child: prevPageWidget,
-              ),
-            ),
-
             // 翻页动画绘制层（对应原项目 ReadView.dispatchDraw 中 pageDelegate.onDraw）
             // 原项目：dispatchDraw 先绘制子 View（curPage 可见），再叠加 PageDelegate.onDraw
-            // Flutter：动画层始终在 curPage 之上，onDraw 中通过截图绘制翻页效果覆盖 curPage
+            // Flutter：动画层始终在 curPage 之上，onDraw 中直接绘制 TextPage 实现翻页效果
             Positioned.fill(
               child: CustomPaint(painter: _PageAnimPainter(_pageDelegate)),
             ),

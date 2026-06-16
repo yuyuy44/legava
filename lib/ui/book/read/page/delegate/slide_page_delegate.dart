@@ -37,20 +37,12 @@ class SlidePageDelegate extends HorizontalPageDelegate {
   void onDraw(Canvas canvas) {
     // 对应原项目 SlidePageDelegate.onDraw Line 34-57
     if (!isRunning) return;
+    drawPageBackground(canvas);
 
     final offsetX = touchX - startX;
 
     if ((mDirection == PageDirection.next && offsetX > 0) ||
         (mDirection == PageDirection.prev && offsetX < 0)) {
-      return;
-    }
-
-    // 截图未就绪时不绘制（Flutter 截图是异步的，原项目是同步的）
-    if (mDirection == PageDirection.prev && prevPicture == null) {
-      return;
-    }
-    if (mDirection == PageDirection.next &&
-        (nextPicture == null || curPicture == null)) {
       return;
     }
 
@@ -61,27 +53,19 @@ class SlidePageDelegate extends HorizontalPageDelegate {
     if (mDirection == PageDirection.prev) {
       // 绘制当前页（对应原项目 Line 43-45）
       canvas.translate(distanceX + viewWidth.toDouble(), 0);
-      if (curPicture != null) {
-        canvas.drawPicture(curPicture!);
-      }
+      curTextPage?.draw(this, canvas, 0);
 
       // 绘制上一页（对应原项目 Line 46-48）
       canvas.translate(-viewWidth.toDouble(), 0);
-      if (prevPicture != null) {
-        canvas.drawPicture(prevPicture!);
-      }
+      prevTextPage?.draw(this, canvas, 0);
     } else if (mDirection == PageDirection.next) {
       // 绘制下一页（对应原项目 Line 50-52）
       canvas.translate(distanceX, 0);
-      if (nextPicture != null) {
-        canvas.drawPicture(nextPicture!);
-      }
+      nextTextPage?.draw(this, canvas, 0);
 
       // 绘制当前页（对应原项目 Line 53-55）
       canvas.translate(-viewWidth.toDouble(), 0);
-      if (curPicture != null) {
-        canvas.drawPicture(curPicture!);
-      }
+      curTextPage?.draw(this, canvas, 0);
     }
 
     canvas.restore();

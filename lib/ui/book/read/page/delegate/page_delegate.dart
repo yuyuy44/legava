@@ -193,15 +193,14 @@ abstract class PageDelegate {
   }
 
   /// 异步重绘（对应原项目 Line 193-202）
+  ///
+  /// 原项目在动画期间每帧调用 setBitmap() 刷新截图（因为是同步的 CanvasRecorder）。
+  /// Flutter 截图是异步的，动画期间不需要刷新截图（页面内容不变），
+  /// 只需要触发重绘让 onDraw 使用已有的截图即可。
   void postInvalidate() {
-    // 对应原项目 Line 194: if (isStarted && isRunning && this is HorizontalPageDelegate)
-    // 注意：由于循环依赖问题，这里不检查具体类型
-    // 只有 HorizontalPageDelegate 及其子类重写了 setBitmap() 方法，所以调用是安全的
     if (isStarted && isRunning) {
-      // 对应原项目 Line 195-200: readView.post { ... }
       readView.post(() {
         if (isStarted && isRunning) {
-          setBitmap();
           readView.invalidate();
         }
       });

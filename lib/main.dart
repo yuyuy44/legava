@@ -111,9 +111,9 @@ void main() async {
         TalkerRiverpodObserver(
           talker: CrashHandler().talker,
           settings: const TalkerRiverpodLoggerSettings(
-            printProviderAdded: true, // 打印 Provider 添加
-            printProviderUpdated: true, // 打印 Provider 更新
-            printProviderDisposed: true, // 打印 Provider 销毁
+            printProviderAdded: false, // 不打印 Provider 添加
+            printProviderUpdated: false, // 不打印 Provider 更新
+            printProviderDisposed: false, // 不打印 Provider 销毁
             printProviderFailed: true, // 打印 Provider 失败
           ),
         ),

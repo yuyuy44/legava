@@ -28,9 +28,6 @@ abstract class ReadViewStateInterface {
   legado_page.PageViewState? get curPage;
   legado_page.PageViewState? get nextPage;
 
-  // 截图方法
-  Future<void> screenshotPage(PageDirection direction, dynamic delegate);
-
   // 填充页面（对应原项目的 fillPage）
   bool fillPage(PageDirection direction);
 

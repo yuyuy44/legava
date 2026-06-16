@@ -191,7 +191,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         onChanged: (value) {
                           AppConfig.instance.doublePageHorizontal = value;
                           ChapterProvider.upStyle();
-                          postEvent(EventBus.upConfig, [2, 5]);
+                          postEvent(EventBus.upConfig, [2, 10]);
                           setState(() {});
                         },
                       ),
@@ -392,7 +392,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         onChanged: (value) {
                           AppConfig.instance.optimizeRender = value;
                           ChapterProvider.upStyle();
-                          postEvent(EventBus.upConfig, [2, 5]);
+                          postEvent(EventBus.upConfig, [2, 10]);
                           setState(() {});
                         },
                       ),

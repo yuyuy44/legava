@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'horizontal_page_delegate.dart';
 import '../entities/page_direction.dart';
+import '../entities/text_page.dart';
 
 /// 仿真翻页代理 - 对应原 Android 项目的 SimulationPageDelegate.kt
 ///
@@ -106,12 +106,10 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     super.setDirection(direction);
     switch (direction) {
       case PageDirection.prev:
-        // 上一页：不允许对角翻页，强制翻页角在底部
-        if (startX > viewWidth / 2) {
-          _calcCornerXY(startX, viewHeight.toDouble());
-        } else {
-          _calcCornerXY((viewWidth - startX).toDouble(), viewHeight.toDouble());
-        }
+        // 上一页：根据触摸位置确定卷曲角
+        // 触摸左上 → 左上角卷曲，触摸左下 → 左下角卷曲
+        // 触摸右上 → 右上角卷曲，触摸右下 → 右下角卷曲
+        _calcCornerXY(startX.toDouble(), startY.toDouble());
         break;
       case PageDirection.next:
         // 下一页：如果起始点在左半边，翻页角在右侧
@@ -130,9 +128,14 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   @override
   void onTouch(dynamic event) {
     // 对应原项目 SimulationPageDelegate.onTouch Line 160-200
+    // 原项目先调用 super.onTouch(event)，再处理自己的逻辑
+    // 这样 mDirection 在 touchY 强制检查之前就已经被设置好
     if (event is! Map<String, dynamic>) return;
 
     final action = event['action'] as String?;
+
+    // 先调用 super.onTouch，确保方向检测和 mDirection 设置在 touchY 调整之前
+    super.onTouch(event);
 
     switch (action) {
       case 'down':
@@ -142,7 +145,6 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
         final x = event['x'] as double? ?? readView.touchX;
         final y = event['y'] as double? ?? readView.touchY;
         _calcCornerXY(x, y);
-        abortAnim();
         break;
 
       case 'move':
@@ -160,15 +162,12 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
           // 对应原项目 readView.touchY = 1f
           readView.setTouchPoint(readView.touchX, 1.0);
         }
-
-        // 调用父类的滚动处理
-        super.onTouch(event);
         break;
 
       case 'up':
       case 'cancel':
         // 对应原项目 ACTION_UP/CANCEL: onAnimStart(defaultAnimationSpeed)
-        onAnimStart(300);
+        // 注意：super.onTouch 已经处理了 onAnimStart，这里不需要再调用
         break;
     }
   }
@@ -211,15 +210,7 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   void onDraw(Canvas canvas) {
     // 对应原项目 SimulationPageDelegate.onDraw Line 247-268
     if (!isRunning) return;
-
-    // 截图未就绪时不绘制（Flutter 截图是异步的，原项目是同步的）
-    if (mDirection == PageDirection.prev && prevPicture == null) {
-      return;
-    }
-    if (mDirection == PageDirection.next &&
-        (nextPicture == null || curPicture == null)) {
-      return;
-    }
+    drawPageBackground(canvas);
 
     // 注意：原项目在 setDirection 中计算翻页角，onDraw 中不再重新计算
     // _calcCornerXY 已在 setDirection 中调用，此处只计算贝塞尔曲线控制点
@@ -227,33 +218,19 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
 
     switch (mDirection) {
       case PageDirection.next:
-        _drawCurrentPageArea(canvas, curPicture);
-        _drawNextPageAreaAndShadow(canvas, nextPicture);
+        _drawCurrentPageArea(canvas, curTextPage);
+        _drawNextPageAreaAndShadow(canvas, nextTextPage);
         _drawCurrentPageShadow(canvas);
-        _drawCurrentBackArea(canvas, curPicture);
+        _drawCurrentBackArea(canvas, curTextPage);
         break;
 
       case PageDirection.prev:
-        _drawCurrentPageArea(canvas, prevPicture);
-        _drawNextPageAreaAndShadow(canvas, curPicture);
+        _drawCurrentPageArea(canvas, prevTextPage);
+        _drawNextPageAreaAndShadow(canvas, curTextPage);
         _drawCurrentPageShadow(canvas);
-        _drawCurrentBackArea(canvas, prevPicture);
+        _drawCurrentBackArea(canvas, prevTextPage);
         break;
 
-      default:
-        break;
-    }
-  }
-
-  @override
-  void setBitmap() {
-    // 对应原项目 SimulationPageDelegate.setBitmap
-    // 使用基类的 asyncSetBitmap 流程来管理 Picture
-    switch (mDirection) {
-      case PageDirection.prev:
-      case PageDirection.next:
-        asyncSetBitmap();
-        break;
       default:
         break;
     }
@@ -461,21 +438,21 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   /// 绘制当前页区域（对应原项目 Line 486-508）
   ///
   /// 在翻转区域外绘制当前页内容
-  void _drawCurrentPageArea(Canvas canvas, ui.Picture? picture) {
-    if (picture == null) return;
+  void _drawCurrentPageArea(Canvas canvas, TextPage? page) {
+    if (page == null) return;
 
     canvas.save();
     // 裁剪出翻转区域外的部分（对应原项目 clipOutPath / XOR）
     canvas.clipPath(_buildPath0Difference());
-    canvas.drawPicture(picture);
+    page.draw(this, canvas, 0);
     canvas.restore();
   }
 
   /// 绘制下一页区域和阴影（对应原项目 Line 438-483）
   ///
   /// 绘制翻页后露出的下一页内容，并在折线处添加渐变阴影
-  void _drawNextPageAreaAndShadow(Canvas canvas, ui.Picture? picture) {
-    if (picture == null) return;
+  void _drawNextPageAreaAndShadow(Canvas canvas, TextPage? page) {
+    if (page == null) return;
 
     // 构建 path1：下一页可见区域（对应原项目 Line 443-449）
     final path1 = Path();
@@ -526,8 +503,8 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     // 再裁剪到下一页可见区域（对应原项目 clipPath(mPath1, INTERSECT)）
     canvas.clipPath(path1, doAntiAlias: true);
 
-    // 绘制下一页截图
-    canvas.drawPicture(picture);
+    // 绘制下一页
+    page.draw(this, canvas, 0);
 
     // 绘制背面渐变阴影（对应原项目 Line 476-481）
     canvas.save();
@@ -725,8 +702,8 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   ///
   /// 翻起的纸张背面显示镜像+颜色矩阵变换后的内容，
   /// 并在折线处添加渐变阴影，模拟真实纸张效果
-  void _drawCurrentBackArea(Canvas canvas, ui.Picture? picture) {
-    if (picture == null) return;
+  void _drawCurrentBackArea(Canvas canvas, TextPage? page) {
+    if (page == null) return;
 
     // 计算折线阴影宽度（对应原项目 Line 278-282）
     final i = ((mBezierStart1.dx + mBezierControl1.dx) / 2).toInt();
@@ -820,13 +797,13 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     ]);
 
     // ---- 绘制镜像+颜色矩阵变换后的页面内容（对应原项目 Line 326: canvas.drawBitmap(bitmap, mMatrix, mPaint)）----
-    // Flutter 的 drawPicture 不接受 Paint 参数，需要通过 saveLayer 应用 ColorFilter
+    // 使用 saveLayer 应用 ColorFilter，然后通过 transform 应用镜像矩阵，再绘制页面内容
     canvas.save();
     canvas.transform(matrix);
     final backPaint = Paint()
       ..colorFilter = const ColorFilter.matrix(_backColorMatrix);
     canvas.saveLayer(null, backPaint);
-    canvas.drawPicture(picture);
+    page.drawPage(this, canvas);
     canvas.restore();
     canvas.restore();
 

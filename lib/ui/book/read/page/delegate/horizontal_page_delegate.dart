@@ -1,130 +1,35 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 
+import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import '../entities/page_direction.dart';
+import '../entities/text_page.dart';
 import 'page_delegate.dart';
 
 /// 水平翻页代理基类 - 对应原 Android 项目的 HorizontalPageDelegate.kt
 ///
-/// 这是所有水平翻页效果的基类，包含截图录制器等通用功能
+/// 这是所有水平翻页效果的基类，包含通用功能
 abstract class HorizontalPageDelegate extends PageDelegate {
-  // Canvas 录制器（对应原项目 Line 11-13）
-  late ui.PictureRecorder curRecorder;
-  late ui.PictureRecorder prevRecorder;
-  late ui.PictureRecorder nextRecorder;
+  HorizontalPageDelegate(super.readView);
 
-  // 录制的 Picture
-  ui.Picture? curPicture;
-  ui.Picture? prevPicture;
-  ui.Picture? nextPicture;
+  /// 获取当前页 TextPage
+  TextPage? get curTextPage => readView.pageFactory.curPage;
 
-  // 截图进行中标志，防止并发截图导致 recorder 被替换
-  bool _isScreenshotting = false;
+  /// 获取下一页 TextPage
+  TextPage? get nextTextPage => readView.pageFactory.nextPage;
 
-  HorizontalPageDelegate(super.readView) {
-    // 初始化 Canvas 录制器（对应原项目 Line 11-13）
-    curRecorder = ui.PictureRecorder();
-    prevRecorder = ui.PictureRecorder();
-    nextRecorder = ui.PictureRecorder();
-  }
+  /// 获取上一页 TextPage
+  TextPage? get prevTextPage => readView.pageFactory.prevPage;
 
-  /// 设置翻页方向（对应原项目 HorizontalPageDelegate.setDirection Line 16-19）
-  /// 原项目在 setDirection 中调用 setBitmap() 截图
-  @override
-  void setDirection(PageDirection direction) {
-    super.setDirection(direction);
-    // 对应原项目：方向确定后立即截图
-    // Flutter 截图是异步的，asyncSetBitmap 完成后会触发 invalidate 重绘
-    // none 方向不需要截图（对应原项目 setBitmap 中 default 分支 break）
-    if (direction != PageDirection.none) {
-      setBitmap();
-    }
-  }
-
-  /// 设置位图/截图（对应原项目 Line 21-35）
-  @override
-  void setBitmap() {
-    // 注意：Flutter 的 screenshot 是异步的，但 setBitmap 是同步方法
-    // 解决方案：启动异步任务，完成后触发重绘
-    asyncSetBitmap();
-  }
-
-  /// 异步截图（供子类调用，对应原项目 CanvasRecorder 截图流程）
-  Future<void> asyncSetBitmap() async {
-    // 防止并发截图
-    if (_isScreenshotting) return;
-    _isScreenshotting = true;
-
-    // 先清空旧的 Picture（对应原项目 Line 37-44）
-    upRecorder();
-
-    // 调用 ReadView State 的 screenshotPage 方法
-    await readView.screenshotPage(mDirection, this);
-
-    // 截图完成后，结束录制并保存 Picture
-    endRecording();
-
-    _isScreenshotting = false;
-
-    // 刷新视图
-    readView.invalidate();
-  }
-
-  /// 结束录制并保存 Picture（对应原项目 CanvasRecorder 的使用方式）
+  /// 绘制页面背景色（对应原项目截图包含背景色）
   ///
-  /// 只对实际被截图（有 Canvas 绑定）的 recorder 调用 endRecording()
-  /// 避免对未绘制过的 recorder 调用 endRecording() 抛出异常
-  void endRecording() {
-    // 根据方向确定哪些 recorder 被使用
-    // PREV: prevRecorder + curRecorder
-    // NEXT: nextRecorder + curRecorder
-    final usedRecorders = <ui.PictureRecorder>[];
-    switch (mDirection) {
-      case PageDirection.prev:
-        usedRecorders.add(prevRecorder);
-        usedRecorders.add(curRecorder);
-        break;
-      case PageDirection.next:
-        usedRecorders.add(nextRecorder);
-        usedRecorders.add(curRecorder);
-        break;
-      default:
-        break;
-    }
-
-    for (final recorder in usedRecorders) {
-      try {
-        final picture = recorder.endRecording();
-        if (identical(recorder, prevRecorder)) {
-          prevPicture = picture;
-        } else if (identical(recorder, curRecorder)) {
-          curPicture = picture;
-        } else if (identical(recorder, nextRecorder)) {
-          nextPicture = picture;
-        }
-      } catch (e) {
-        // recorder 未被绘制过，跳过
-      }
-    }
-  }
-
-  /// 更新录制器（对应原项目 Line 37-44）
-  void upRecorder() {
-    // 回收旧的 Picture
-    curPicture?.dispose();
-    prevPicture?.dispose();
-    nextPicture?.dispose();
-
-    // 创建新的 PictureRecorder
-    curRecorder = ui.PictureRecorder();
-    prevRecorder = ui.PictureRecorder();
-    nextRecorder = ui.PictureRecorder();
-
-    // 清空 Picture 引用
-    curPicture = null;
-    prevPicture = null;
-    nextPicture = null;
+  /// 动画层直接绘制 TextPage 时，TextPage.drawPage() 只绘制文字不绘制背景色。
+  /// 必须先绘制背景色覆盖下方的 curPageWidget，否则动画效果不可见。
+  void drawPageBackground(Canvas canvas) {
+    final bgColor = Color(ReadBookConfig.instance.backgroundColor);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, viewWidth.toDouble(), viewHeight.toDouble()),
+      Paint()..color = bgColor,
+    );
   }
 
   @override
@@ -160,19 +65,21 @@ abstract class HorizontalPageDelegate extends PageDelegate {
   void nextPageByAnim(int animationSpeed) {
     abortAnim();
     if (!hasNext()) return;
-    setDirection(PageDirection.next);
+    // 先设置起始点，再设置方向，确保 setDirection 中使用正确的 startX
     final y = startY > viewHeight / 2 ? viewHeight.toDouble() * 0.9 : 1.0;
     readView.setStartPoint(viewWidth.toDouble() * 0.9, y, invalidate: false);
-    asyncSetBitmap().then((_) => onAnimStart(animationSpeed));
+    setDirection(PageDirection.next);
+    onAnimStart(animationSpeed);
   }
 
   @override
   void prevPageByAnim(int animationSpeed) {
     abortAnim();
     if (!hasPrev()) return;
-    setDirection(PageDirection.prev);
+    // 先设置起始点，再设置方向，确保 setDirection 中使用正确的 startX
     readView.setStartPoint(0.0, viewHeight.toDouble(), invalidate: false);
-    asyncSetBitmap().then((_) => onAnimStart(animationSpeed));
+    setDirection(PageDirection.prev);
+    onAnimStart(animationSpeed);
   }
 
   @override
@@ -238,9 +145,6 @@ abstract class HorizontalPageDelegate extends PageDelegate {
         readView.setStartPoint(x, y, invalidate: false);
 
         // 对应原项目 Line 102-105: isCancel 和 isRunning 立即设置
-        // 原项目截图是同步的，isRunning 立即生效
-        // Flutter 截图是异步的，但 isRunning 仍需立即设置
-        // onDraw 中会检查截图是否为 null，null 时跳过绘制
         isCancel = (mDirection == PageDirection.next) ? (x > lastX) : (x < lastX);
         isRunning = true;
         readView.setTouchPoint(x, y);

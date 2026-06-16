@@ -81,13 +81,15 @@ class TextChapter {
     return getPage(getPageIndexByCharIndex(readPos));
   }
 
-  /// 获取阅读长度（对应原项目 Line 102-112）
-  int getReadLength(int index) {
-    var length = 0;
-    for (int i = 0; i <= index && i < pages.length; i++) {
-      length += pages[i].charSize;
-    }
-    return length;
+  /// 获取阅读长度（对应原项目 TextChapter.getReadLength Line 113-124）
+  ///
+  /// 返回指定页面的起始字符位置（即该页面第一行的 chapterPosition）
+  /// 对应原项目: pages[min(pageIndex, lastIndex)].chapterPosition
+  int getReadLength(int pageIndex) {
+    if (pageIndex < 0) return 0;
+    if (pages.isEmpty) return 0;
+    final clampedIndex = pageIndex.clamp(0, pages.length - 1);
+    return pages[clampedIndex].chapterPosition;
   }
 
   /// 检查是否为最后一页索引（对应原项目 Line 101-103）
@@ -181,18 +183,24 @@ class TextChapter {
   /// 内部页面段落列表（未完成排版时使用）
   List<TextParagraph> get _pageParagraphsInternal => pageParagraphs;
 
-  /// 根据字符索引获取页索引（对应原项目 Line 114-127）
+  /// 根据字符索引获取页索引（对应原项目 TextChapter.getPageIndexByCharIndex Line 226-255）
+  ///
+  /// 使用 chapterPosition 进行查找，返回最后一个 chapterPosition <= charIndex 的页面索引
+  /// 对齐原项目的二分搜索逻辑
   int getPageIndexByCharIndex(int charIndex) {
-    var start = 0;
+    if (pages.isEmpty) return 0;
+
+    // 线性搜索：找到最后一个 chapterPosition <= charIndex 的页面
+    // 对应原项目 binarySearch 逻辑：abs(bIndex + 1) - 1
+    var result = 0;
     for (int i = 0; i < pages.length; i++) {
-      final page = pages[i];
-      final end = start + page.charSize;
-      if (charIndex >= start && charIndex < end) {
-        return i;
+      if (pages[i].chapterPosition <= charIndex) {
+        result = i;
+      } else {
+        break;
       }
-      start = end;
     }
-    return pages.isNotEmpty ? pages.length - 1 : 0;
+    return result;
   }
 
   /// 添加页（对应原项目 Line 129-132）

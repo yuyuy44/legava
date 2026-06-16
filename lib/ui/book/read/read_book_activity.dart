@@ -169,6 +169,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
                   _readState.durChapterIndex,
                   upContent: true,
                   resetPageOffset: false,
+                  forceReload: true,
                 );
               }
               break;
@@ -188,8 +189,17 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
             case 9: // upTextBold
               setState(() {});
               break;
-            case 10: // upPadding
+            case 10: // upPadding/upLayout
               ChapterProvider.upLayout();
+              // 布局变化可能影响 doublePage，需要重新加载内容
+              if (_readState.isInitFinish) {
+                _readNotifier.loadContentAwait(
+                  _readState.durChapterIndex,
+                  upContent: true,
+                  resetPageOffset: false,
+                  forceReload: true,
+                );
+              }
               break;
             case 11: // upUnderline
               setState(() {});
@@ -1404,11 +1414,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   int get durChapterIndex => _readState.durChapterIndex;
 
   @override
-  void loadContent(int chapterIndex, {required bool upContent, required bool resetPageOffset}) {
+  void loadContent(int chapterIndex, {required bool upContent, required bool resetPageOffset, bool forceReload = false}) {
     _readNotifier.loadContentAwait(
       chapterIndex,
       upContent: upContent,
       resetPageOffset: resetPageOffset,
+      forceReload: forceReload,
     );
   }
 

@@ -79,6 +79,12 @@ class CrashHandler {
         maxHistoryItems: 100, // 与原项目 AppLog.maxLogs 保持一致
         useConsoleLogs: true,
       ),
+      // 只输出 warning 和 error 级别日志到控制台
+      logger: TalkerLogger(
+        settings: TalkerLoggerSettings(
+          level: LogLevel.warning,
+        ),
+      ),
     );
 
     // 保存原始错误处理器

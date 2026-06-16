@@ -1334,11 +1334,13 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   /// [index] 章节索引
   /// [upContent] 是否更新内容（暂未使用）
   /// [resetPageOffset] 是否重置页面偏移
+  /// [forceReload] 是否强制重新加载（跳过 _loadingChapters 检查，用于双页模式切换等场景）
   /// [success] 成功回调
   Future<void> loadContentAwait(
     int index, {
     bool upContent = true,
     bool resetPageOffset = false,
+    bool forceReload = false,
     VoidCallback? success,
   }) async {
     if (state.book == null) {
@@ -1346,7 +1348,8 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     }
 
     // 检查是否已经在加载中（对应原项目 addLoading Line 145-149）
-    if (_loadingChapters.contains(index)) {
+    // forceReload 时跳过此检查，用于双页模式切换等需要强制重新排版的场景
+    if (!forceReload && _loadingChapters.contains(index)) {
       return;
     }
 
