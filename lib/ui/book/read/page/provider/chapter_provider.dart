@@ -51,6 +51,14 @@ class ChapterProvider {
   static int visibleRight = 0;
   static int visibleBottom = 0;
 
+  // 双页模式下列居中偏移量（当列宽超过 maxVisibleWidth 时，文本居中显示）
+  static int columnOffset = 0;
+
+  // 双页模式最大可见宽度（超过此值时限制列宽并居中显示）
+  // 原项目面向手机横屏（约800dp），每列约370dp。
+  // Flutter 面向桌面，屏幕更宽，需要限制列宽以保证可读性。
+  static const double maxVisibleWidth = 600.0;
+
   // 间距
   static double lineSpacingExtra = 0.0;
   static int paragraphSpacing = 0;
@@ -292,9 +300,20 @@ class ChapterProvider {
         doublePage = false;
     }
 
-    visibleWidth = doublePage
-        ? viewWidth ~/ 2 - paddingLeft - paddingRight
-        : viewWidth - paddingLeft - paddingRight;
+    // 双页模式：限制最大列宽，超出时居中显示
+    if (doublePage) {
+      final columnFullWidth = viewWidth ~/ 2 - paddingLeft - paddingRight;
+      if (columnFullWidth > maxVisibleWidth) {
+        visibleWidth = maxVisibleWidth.toInt();
+        columnOffset = (columnFullWidth - visibleWidth) ~/ 2;
+      } else {
+        visibleWidth = columnFullWidth;
+        columnOffset = 0;
+      }
+    } else {
+      visibleWidth = viewWidth - paddingLeft - paddingRight;
+      columnOffset = 0;
+    }
 
     // 留1dp画最后一行下划线
     visibleHeight = viewHeight - paddingTop - paddingBottom;
@@ -315,9 +334,20 @@ class ChapterProvider {
     paddingRight = 20;
     paddingBottom = 5;
 
-    visibleWidth = doublePage
-        ? viewWidth ~/ 2 - paddingLeft - paddingRight
-        : viewWidth - paddingLeft - paddingRight;
+    // 双页模式：限制最大列宽，超出时居中显示
+    if (doublePage) {
+      final columnFullWidth = viewWidth ~/ 2 - paddingLeft - paddingRight;
+      if (columnFullWidth > maxVisibleWidth) {
+        visibleWidth = maxVisibleWidth.toInt();
+        columnOffset = (columnFullWidth - visibleWidth) ~/ 2;
+      } else {
+        visibleWidth = columnFullWidth;
+        columnOffset = 0;
+      }
+    } else {
+      visibleWidth = viewWidth - paddingLeft - paddingRight;
+      columnOffset = 0;
+    }
 
     visibleHeight = viewHeight - paddingTop - paddingBottom;
     visibleRight = viewWidth - paddingRight;
@@ -364,7 +394,7 @@ class ChapterProvider {
     final textPages = <TextPage>[];
     final stringBuilder = StringBuffer();
 
-    var absStartX = paddingLeft;
+    var absStartX = paddingLeft + columnOffset;
     var durY = 0.0;
 
     textPages.add(TextPage());
@@ -651,7 +681,7 @@ class ChapterProvider {
         if (doublePage && absStartX < viewWidth ~/ 2) {
           // 当前页面左列结束
           textPage.leftLineSize = textPage.lines.length;
-          absStartX = viewWidth ~/ 2 + paddingLeft;
+          absStartX = viewWidth ~/ 2 + paddingLeft + columnOffset;
         } else {
           // 当前页面结束
           if (textPage.leftLineSize == 0) {
@@ -661,7 +691,7 @@ class ChapterProvider {
           textPage.text = stringBuilder.toString();
           textPages.add(TextPage());
           stringBuilder.clear();
-          absStartX = paddingLeft;
+          absStartX = paddingLeft + columnOffset;
         }
 
         if (textPage.height < durY) {
@@ -898,7 +928,7 @@ class ChapterProvider {
           if (doublePage && absStartX < viewWidth / 2) {
             // 双页模式：左列结束
             textPage.leftLineSize = textPage.lines.length;
-            absStartX = viewWidth ~/ 2 + paddingLeft;
+            absStartX = viewWidth ~/ 2 + paddingLeft + columnOffset;
           } else {
             // 当前页面结束
             if (textPage.leftLineSize == 0) {
@@ -938,7 +968,7 @@ class ChapterProvider {
           if (doublePage && absStartX < viewWidth / 2) {
             // 双页模式：左列结束
             textPage.leftLineSize = textPage.lines.length;
-            absStartX = viewWidth ~/ 2 + paddingLeft;
+            absStartX = viewWidth ~/ 2 + paddingLeft + columnOffset;
           } else {
             // 当前页面结束
             if (textPage.leftLineSize == 0) {
