@@ -99,6 +99,21 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   }
 
   @override
+  void prevPageByAnim(int animationSpeed) {
+    // 对应原项目：自动翻页 PREV 始终使用右下角
+    // 覆盖基类的 prevPageByAnim，在 setDirection 之前手动设置角落为右下角
+    abortAnim();
+    if (!hasPrev()) return;
+    readView.setStartPoint(0.0, viewHeight.toDouble(), invalidate: false);
+    // 手动设置右下角，不走 setDirection 的左侧角逻辑
+    mCornerX = viewWidth;
+    mCornerY = viewHeight;
+    mIsRtOrLb = true;
+    mDirection = PageDirection.prev;
+    onAnimStart(animationSpeed);
+  }
+
+  @override
   void setDirection(PageDirection direction) {
     // 对应原项目 SimulationPageDelegate.setDirection Line 188-206
     // 原项目 PREV 方向始终使用右侧角（"上一页滑动不出现对角"）
@@ -106,8 +121,13 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     super.setDirection(direction);
     switch (direction) {
       case PageDirection.prev:
-        // 根据触摸位置确定卷曲角，支持左侧角
-        _calcCornerXY(startX.toDouble(), startY.toDouble());
+        if (startX <= viewWidth / 2) {
+          // 左半边起始：使用左侧角（Flutter 扩展）
+          _calcCornerXY(startX.toDouble(), startY.toDouble());
+        } else {
+          // 右半边起始：使用右侧角（对齐原项目）
+          _calcCornerXY(startX.toDouble(), viewHeight.toDouble());
+        }
         break;
       case PageDirection.next:
         // 下一页：如果起始点在左半边，翻页角在右侧
@@ -146,18 +166,30 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
         break;
 
       case 'move':
-        // 对应原项目 ACTION_MOVE Line 175-193
-        // 中间区域滑动时，强制 touchY 到底部
-        if ((startY > viewHeight / 3 && startY < viewHeight * 2 / 3) ||
-            mDirection == PageDirection.prev) {
-          // 对应原项目 readView.touchY = viewHeight.toFloat()
+        // 对应原项目 ACTION_MOVE Line 172-184
+        // 原项目 PREV 始终使用右下角，所以 mDirection==PREV 时强制 touchY=viewHeight 是正确的
+        // Flutter 扩展支持左侧角，需要根据角落位置决定 touchY 的强制方向：
+        // - 右侧角 PREV（原项目行为）：touchY = viewHeight（水平翻页，不出现对角）
+        // - 左下角 PREV：不强制 touchY（让对角线自然形成三角形）
+        // - 左上角 PREV：touchY = 1.0（强制到顶部，形成向下的对角三角形）
+        if (startY > viewHeight / 3 && startY < viewHeight * 2 / 3) {
+          // 中间区域滑动时，强制 touchY 到对应角落
+          if (mCornerX == 0) {
+            // 左侧角：不强制 touchY 到角落（避免 touchY==mCornerY 导致无三角形）
+            // 保持当前 touchY，让对角线自然形成
+          } else if (mCornerY > 0) {
+            readView.setTouchPoint(readView.touchX, viewHeight.toDouble());
+          } else {
+            readView.setTouchPoint(readView.touchX, 1.0);
+          }
+        } else if (mDirection == PageDirection.prev && mCornerX > 0) {
+          // 右侧角 PREV：保持原项目行为，强制 touchY 到底部（不出现对角）
           readView.setTouchPoint(readView.touchX, viewHeight.toDouble());
         }
         // 上1/3到1/2区域且NEXT方向，强制 touchY 到顶部
         if (startY > viewHeight / 3 &&
             startY < viewHeight / 2 &&
             mDirection == PageDirection.next) {
-          // 对应原项目 readView.touchY = 1f
           readView.setTouchPoint(readView.touchX, 1.0);
         }
         break;
@@ -178,38 +210,43 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   }
 
   /// 计算滚动距离（对应原项目 Line 208-239）
-  /// 使用镜像法支持左侧角：将触摸X坐标镜像到右侧进行计算，再将dx镜像回来
+  ///
+  /// 原项目 PREV 始终使用右下角，dy 公式仅针对右侧角设计。
+  /// Flutter 扩展支持左侧角，需要调整 dy 方向：
+  /// - 左下角 PREV：触摸点需向右上方移动，dy 应为负值（-touchY）
+  /// - 左上角 PREV：触摸点需向右下方移动，dy 应为正值（viewHeight - touchY）
+  /// - 右侧角保持原项目公式
   (int, int) _calculateScrollDistance() {
     double dx;
     double dy;
 
-    // 镜像法：左侧角时将触摸X坐标镜像到右侧
-    final isLeftCorner = mCornerX == 0;
-    final effectiveTouchX = isLeftCorner ? viewWidth - touchX : touchX;
-    final effectiveCornerX = isLeftCorner ? viewWidth : mCornerX;
-
     if (isCancel) {
-      if (effectiveCornerX > 0 && mDirection == PageDirection.next) {
-        dx = (viewWidth - effectiveTouchX);
+      if (mCornerX > 0 && mDirection == PageDirection.next) {
+        dx = (viewWidth - touchX);
       } else {
-        dx = -effectiveTouchX;
+        dx = -touchX;
       }
       if (mDirection != PageDirection.next) {
-        dx = -(viewWidth + effectiveTouchX);
+        dx = -(viewWidth + touchX);
       }
+      // 取消时触摸点回到角落方向
       dy = mCornerY > 0 ? (viewHeight - touchY) : -touchY;
     } else {
-      if (effectiveCornerX > 0 && mDirection == PageDirection.next) {
-        dx = -(viewWidth + effectiveTouchX);
+      if (mCornerX > 0 && mDirection == PageDirection.next) {
+        dx = -(viewWidth + touchX);
       } else {
-        dx = viewWidth - effectiveTouchX;
+        dx = viewWidth - touchX;
       }
-      dy = mCornerY > 0 ? (viewHeight - touchY) : (1 - touchY);
-    }
-
-    // 镜像法：左侧角时将dx取反
-    if (isLeftCorner) {
-      dx = -dx;
+      // 完成翻页时触摸点朝对角方向移动
+      if (mCornerX == 0 && mDirection == PageDirection.prev) {
+        // 左侧角 PREV 完成：
+        // - 左下角：触摸点向右上方移动，dy = -touchY
+        // - 左上角：触摸点向右下方移动，dy = viewHeight - touchY
+        dy = mCornerY > 0 ? -touchY : (viewHeight - touchY);
+      } else {
+        // 原项目公式：底部角 dy=viewHeight-touchY，顶部角 dy=1-touchY
+        dy = mCornerY > 0 ? (viewHeight - touchY) : (1 - touchY);
+      }
     }
 
     return (dx.toInt(), dy.toInt());
