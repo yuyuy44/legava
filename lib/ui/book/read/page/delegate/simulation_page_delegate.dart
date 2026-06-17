@@ -147,13 +147,23 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   void onTouch(dynamic event) {
     // 对应原项目 SimulationPageDelegate.onTouch Line 160-200
     // 原项目先调用 super.onTouch(event)，再处理自己的逻辑
-    // 这样 mDirection 在 touchY 强制检查之前就已经被设置好
+    // 这样 mDirection 在 touchY 调整之前就已经被设置好
     if (event is! Map<String, dynamic>) return;
 
     final action = event['action'] as String?;
 
+    // 在 super.onTouch 之前保存 isCancel 状态
+    final prevCancel = isCancel;
+
     // 先调用 super.onTouch，确保方向检测和 mDirection 设置在 touchY 调整之前
     super.onTouch(event);
+
+    // 取消锁定：一旦 isCancel=true，不允许在当前手势中翻转回 false
+    // 防止手指抖动导致意外完成翻页（左侧角 PREV 取消时尤其容易发生）
+    // 仅对 move 事件生效，up 事件需要使用最终的 isCancel 值
+    if (action == 'move' && prevCancel && !isCancel) {
+      isCancel = true;
+    }
 
     switch (action) {
       case 'down':
@@ -168,15 +178,18 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       case 'move':
         // 对应原项目 ACTION_MOVE Line 172-184
         // 原项目 PREV 始终使用右下角，所以 mDirection==PREV 时强制 touchY=viewHeight 是正确的
-        // Flutter 扩展支持左侧角，需要根据角落位置决定 touchY 的强制方向：
-        // - 右侧角 PREV（原项目行为）：touchY = viewHeight（水平翻页，不出现对角）
-        // - 左下角 PREV：不强制 touchY（让对角线自然形成三角形）
-        // - 左上角 PREV：touchY = 1.0（强制到顶部，形成向下的对角三角形）
+        // Flutter 扩展支持左侧角，需要根据区域决定 touchY 的强制方向：
+        // - 角落区域（上1/3或下1/3）：不强制 touchY，让对角线自然形成三角形翻卷
+        // - 中间区域（1/3到2/3）：强制 touchY 到 mCornerY，产生水平翻卷（垂直翻卷效果）
+        // - 右侧角 PREV：保持原项目行为，强制 touchY 到底部（不出现对角）
         if (startY > viewHeight / 3 && startY < viewHeight * 2 / 3) {
-          // 中间区域滑动时，强制 touchY 到对应角落
+          // 中间区域滑动时，强制 touchY 到对应角落，产生水平翻卷
           if (mCornerX == 0) {
-            // 左侧角：不强制 touchY 到角落（避免 touchY==mCornerY 导致无三角形）
-            // 保持当前 touchY，让对角线自然形成
+            // 左侧角中间区域：强制 touchY 到 mCornerY，使 touchY≈mCornerY 产生水平翻卷
+            readView.setTouchPoint(
+              readView.touchX,
+              mCornerY > 0 ? viewHeight.toDouble() : 1.0,
+            );
           } else if (mCornerY > 0) {
             readView.setTouchPoint(readView.touchX, viewHeight.toDouble());
           } else {
@@ -211,11 +224,12 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
 
   /// 计算滚动距离（对应原项目 Line 208-239）
   ///
-  /// 原项目 PREV 始终使用右下角，dy 公式仅针对右侧角设计。
-  /// Flutter 扩展支持左侧角，需要调整 dy 方向：
-  /// - 左下角 PREV：触摸点需向右上方移动，dy 应为负值（-touchY）
-  /// - 左上角 PREV：触摸点需向右下方移动，dy 应为正值（viewHeight - touchY）
-  /// - 右侧角保持原项目公式
+  /// 原项目 PREV 始终使用右侧角，dx 公式仅针对右侧角设计。
+  /// Flutter 扩展左侧角后，需要调整取消时的 dx 方向：
+  /// - 右侧角 PREV 取消：dx = -(viewWidth + touchX)（负值，触摸点向左移出屏幕，翻卷收回）
+  /// - 左侧角 PREV 取消：dx = -touchX（负值，触摸点向左回到左边缘，翻卷收回）
+  /// 完成翻页时，左侧角和右侧角 PREV 的 dx 相同：
+  /// - dx = viewWidth - touchX（正值，触摸点向右移动完成翻页）
   (int, int) _calculateScrollDistance() {
     double dx;
     double dy;
@@ -227,9 +241,15 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
         dx = -touchX;
       }
       if (mDirection != PageDirection.next) {
-        dx = -(viewWidth + touchX);
+        // PREV 取消
+        if (mCornerX == 0) {
+          // 左侧角 PREV 取消：触摸点向左回到左边缘，翻卷收回
+          dx = -touchX;
+        } else {
+          // 右侧角 PREV 取消：触摸点向左移出屏幕，翻卷收回
+          dx = -(viewWidth + touchX);
+        }
       }
-      // 取消时触摸点回到角落方向
       dy = mCornerY > 0 ? (viewHeight - touchY) : -touchY;
     } else {
       if (mCornerX > 0 && mDirection == PageDirection.next) {
@@ -237,16 +257,8 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       } else {
         dx = viewWidth - touchX;
       }
-      // 完成翻页时触摸点朝对角方向移动
-      if (mCornerX == 0 && mDirection == PageDirection.prev) {
-        // 左侧角 PREV 完成：
-        // - 左下角：触摸点向右上方移动，dy = -touchY
-        // - 左上角：触摸点向右下方移动，dy = viewHeight - touchY
-        dy = mCornerY > 0 ? -touchY : (viewHeight - touchY);
-      } else {
-        // 原项目公式：底部角 dy=viewHeight-touchY，顶部角 dy=1-touchY
-        dy = mCornerY > 0 ? (viewHeight - touchY) : (1 - touchY);
-      }
+      // 原项目公式对左侧角和右侧角都适用
+      dy = mCornerY > 0 ? (viewHeight - touchY) : (1 - touchY);
     }
 
     return (dx.toInt(), dy.toInt());
@@ -261,6 +273,18 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     // 注意：原项目在 setDirection 中计算翻页角，onDraw 中不再重新计算
     // _calcCornerXY 已在 setDirection 中调用，此处只计算贝塞尔曲线控制点
     _calcPoints();
+
+    // 检查关键贝塞尔点是否有效，防止 NaN 导致崩溃
+    if (mBezierStart1.dx.isNaN || mBezierStart1.dy.isNaN ||
+        mBezierStart2.dx.isNaN || mBezierStart2.dy.isNaN ||
+        mBezierControl1.dx.isNaN || mBezierControl1.dy.isNaN ||
+        mBezierControl2.dx.isNaN || mBezierControl2.dy.isNaN ||
+        mBezierEnd1.dx.isNaN || mBezierEnd1.dy.isNaN ||
+        mBezierEnd2.dx.isNaN || mBezierEnd2.dy.isNaN ||
+        _mTouchX.isNaN || _mTouchY.isNaN ||
+        mTouchToCornerDis.isNaN) {
+      return;
+    }
 
     switch (mDirection) {
       case PageDirection.next:
@@ -329,6 +353,12 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
 
     // 计算第一个贝塞尔控制点（对应原项目 Line 526-528）
     final denominator1 = (mCornerX - mMiddleX);
+    if (denominator1 == 0) {
+      // 触摸点在角落位置，卷曲应完全收回
+      // 将贝塞尔点设为 NaN，让 onDraw 的 NaN 检查跳过绘制
+      _invalidateBezierPoints();
+      return;
+    }
     mBezierControl1 = Offset(
       mMiddleX -
           (mCornerY - mMiddleY) * (mCornerY - mMiddleY) / denominator1,
@@ -459,15 +489,40 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     }
   }
 
+  /// 将贝塞尔曲线点设为 NaN，使 onDraw 跳过绘制
+  ///
+  /// 当触摸点在角落位置（denominator1=0）时调用，
+  /// 防止使用上一帧的贝塞尔点导致卷曲"冻结"
+  void _invalidateBezierPoints() {
+    mBezierStart1 = Offset(double.nan, double.nan);
+    mBezierControl1 = Offset(double.nan, double.nan);
+    mBezierVertex1 = Offset(double.nan, double.nan);
+    mBezierEnd1 = Offset(double.nan, double.nan);
+    mBezierStart2 = Offset(double.nan, double.nan);
+    mBezierControl2 = Offset(double.nan, double.nan);
+    mBezierVertex2 = Offset(double.nan, double.nan);
+    mBezierEnd2 = Offset(double.nan, double.nan);
+    _mTouchX = double.nan;
+    _mTouchY = double.nan;
+    mTouchToCornerDis = double.nan;
+  }
+
   /// 求解直线P1P2和直线P3P4的交点坐标（对应原项目 Line 602-612）
   Offset _getCross(Offset p1, Offset p2, Offset p3, Offset p4) {
     // 二元函数通式：y = ax + b
-    final a1 = (p2.dy - p1.dy) / (p2.dx - p1.dx);
+    final dx12 = p2.dx - p1.dx;
+    final dx34 = p4.dx - p3.dx;
+    // 防止除零导致 NaN
+    if (dx12 == 0 || dx34 == 0) return Offset.zero;
+    final a1 = (p2.dy - p1.dy) / dx12;
     final b1 = (p1.dx * p2.dy - p2.dx * p1.dy) / (p1.dx - p2.dx);
-    final a2 = (p4.dy - p3.dy) / (p4.dx - p3.dx);
+    final a2 = (p4.dy - p3.dy) / dx34;
     final b2 = (p3.dx * p4.dy - p4.dx * p3.dy) / (p3.dx - p4.dx);
-    final crossX = (b2 - b1) / (a1 - a2);
+    final da = a1 - a2;
+    if (da == 0) return Offset.zero;
+    final crossX = (b2 - b1) / da;
     final crossY = a1 * crossX + b1;
+    if (crossX.isNaN || crossY.isNaN) return Offset.zero;
     return Offset(crossX, crossY);
   }
 

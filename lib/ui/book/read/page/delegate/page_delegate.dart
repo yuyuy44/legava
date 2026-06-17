@@ -86,6 +86,9 @@ abstract class PageDelegate {
       if (status == AnimationStatus.completed ||
           status == AnimationStatus.dismissed) {
         if (isStarted) {
+          // 先同步停止动画绘制，防止 fillPage 修改 pageIndex 后
+          // 动画层使用新的页面数据绘制导致抖动
+          isRunning = false;
           onAnimStop();
           stopScroll();
         }
