@@ -43,6 +43,33 @@ extension BookExtensions on Book {
   /// 检查是否为音频类书籍（对应原项目 isAudio）
   bool get isAudio => isType(BookType.audio);
 
+  /// 检查是否为压缩包导入的书籍（对应原项目 isArchive）
+  bool get isArchive => isType(BookType.archive);
+
+  /// 获取压缩包名称（对应原项目 archiveName）
+  ///
+  /// origin 格式为 "loc_book::archive.rar" 或 "webDav::https://...../archive.rar"
+  /// 提取最后的文件名部分
+  String get archiveName {
+    if (!isArchive) {
+      throw Exception('Book is not deCompressed from archive');
+    }
+    // local_book::archive.rar -> archive.rar
+    // webDav::https://...../archive.rar -> archive.rar
+    final afterTag = origin.contains('::') ? origin.substring(origin.indexOf('::') + 2) : origin;
+    return afterTag.split('/').last;
+  }
+
+  /// 获取远程 URL（对应原项目 getRemoteUrl）
+  ///
+  /// 如果 origin 以 "webDav::" 开头，返回其后的 URL 部分
+  String? getRemoteUrl() {
+    if (origin.startsWith(BookType.webDavTag)) {
+      return origin.substring(BookType.webDavTag.length);
+    }
+    return null;
+  }
+
   /// 检查是否为Web文件类书籍（对应原项目 isWebFile）
   bool get isWebFile => isType(BookType.webFile);
 

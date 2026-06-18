@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/source_config.dart';
-import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'change_chapter_source_view_model.dart';
+import 'change_chapter_toc_adapter.dart';
 import 'change_source_adapter.dart';
 
 /// 章节换源对话框 - 对应原 Android 项目的 ChangeChapterSourceDialog
@@ -18,6 +18,8 @@ import 'change_source_adapter.dart';
 /// - 菜单项：刷新列表、分组选择、关闭等（对应原项目 change_source.xml）
 /// - 长按菜单：置顶、置底、编辑源、禁用源、删除源（对应原项目 change_source_item.xml）
 /// - 底部信息栏：当前源按钮、跳到顶部、跳到底部（对应原项目 ll_bottom_bar）
+/// - TOC 面板：点击源后弹出章节列表，用户选择目标章节后获取内容替换
+///   （对应原项目 clToc / recyclerViewToc / ivHideToc）
 class ChangeChapterSourceDialog extends ConsumerStatefulWidget {
   final String bookUrl;
   final int chapterIndex;
@@ -42,6 +44,7 @@ class _ChangeChapterSourceDialogState
     extends ConsumerState<ChangeChapterSourceDialog> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final ScrollController _tocScrollController = ScrollController();
   final FocusNode _searchFocusNode = FocusNode();
 
   @override
@@ -89,6 +92,7 @@ class _ChangeChapterSourceDialogState
   void dispose() {
     _searchController.dispose();
     _scrollController.dispose();
+    _tocScrollController.dispose();
     _searchFocusNode.dispose();
     // 对应原项目 onDestroy: 清除 searchFinishCallback
     ref.read(changeChapterSourceProvider.notifier).searchFinishCallback = null;
@@ -102,118 +106,220 @@ class _ChangeChapterSourceDialogState
     final displayResults = notifier.filteredResults;
 
     // 全屏宽度对话框（对应原项目 setLayout(1f, MATCH_PARENT)）
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 24),
-      child: SizedBox(
-        width: MediaQuery.of(context).size.width,
-        height: MediaQuery.of(context).size.height - 48,
-        child: Column(
+    return PopScope(
+      // 返回键拦截：TOC 面板可见时先隐藏面板，否则关闭对话框
+      // 对应原项目 onBackPressedDispatcher.addCallback
+      canPop: !state.tocVisible,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && state.tocVisible) {
+          notifier.hideToc();
+        }
+      },
+      child: Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 24),
+        child: SizedBox(
+          width: MediaQuery.of(context).size.width,
+          height: MediaQuery.of(context).size.height - 48,
+          child: Column(
+            children: [
+              // 标题栏（对应原项目 toolBar）
+              _buildTitleBar(state, notifier),
+
+              // 进度条（对应原项目 refreshProgressBar）
+              if (state.isLoading)
+                const LinearProgressIndicator(),
+
+              // 搜索栏（对应原项目 initSearchView / menu_screen SearchView）
+              _buildSearchBar(state, notifier),
+
+              // 搜索结果列表 / TOC 面板
+              Expanded(
+                child: state.tocVisible
+                    ? _buildTocPanel(state, notifier)
+                    : _buildSourceList(state, notifier, displayResults),
+              ),
+
+              // 底部信息栏（对应原项目 ll_bottom_bar）
+              _buildBottomBar(state, notifier, displayResults),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 构建 TOC 面板（对应原项目 clToc）
+  ///
+  /// 显示选中源的章节列表，用户点击章节后获取内容替换
+  Widget _buildTocPanel(
+    ChangeChapterSourceState state,
+    ChangeChapterSourceViewModel notifier,
+  ) {
+    return Stack(
+      children: [
+        // 章节列表（对应原项目 recyclerViewToc）
+        Column(
           children: [
-            // 标题栏（对应原项目 toolBar）
-            _buildTitleBar(state, notifier),
-
-            // 进度条（对应原项目 refreshProgressBar）
-            if (state.isLoading)
-              const LinearProgressIndicator(),
-
-            // 搜索栏（对应原项目 initSearchView / menu_screen SearchView）
-            _buildSearchBar(state, notifier),
-
-            // 搜索结果列表
+            // TOC 标题栏（对应原项目 ivHideToc 附近的标题区域）
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                border: Border(
+                  bottom: BorderSide(
+                    color: Theme.of(context).dividerColor,
+                    width: 0.5,
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      state.selectedSearchBook?.originName ?? '',
+                      style: Theme.of(context).textTheme.titleSmall,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  // 隐藏 TOC 面板按钮（对应原项目 ivHideToc）
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 20),
+                    tooltip: '关闭目录',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
+                    onPressed: () => notifier.hideToc(),
+                  ),
+                ],
+              ),
+            ),
+            // 章节列表
             Expanded(
-              child: state.isLoading && displayResults.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const CircularProgressIndicator(),
-                          const SizedBox(height: 16),
-                          Text(state.progressText),
-                        ],
-                      ),
-                    )
-                  : state.error != null
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('错误: ${state.error}'),
-                          const SizedBox(height: 16),
-                          ElevatedButton(
-                            onPressed: () => notifier.retrySearch(),
-                            child: const Text('重试'),
-                          ),
-                        ],
-                      ),
-                    )
-                  : displayResults.isEmpty
-                  ? const Center(child: Text('暂无搜索结果'))
+              child: state.loadingToc
+                  ? const Center(child: CircularProgressIndicator())
+                  : state.tocList.isEmpty
+                  ? const Center(child: Text('暂无章节'))
                   : ListView.builder(
-                      controller: _scrollController,
-                      itemCount: displayResults.length,
+                      controller: _tocScrollController,
+                      itemCount: state.tocList.length,
                       itemBuilder: (context, index) {
-                        final searchBook = displayResults[index];
-                        final isChecked =
-                            searchBook.origin == state.currentSourceUrl;
-                        final bookScore = SourceConfig.getBookScore(
-                          searchBook.origin,
-                          searchBook.name,
-                          searchBook.author,
-                        );
-
-                        return ChangeSourceAdapter(
-                          searchBook: searchBook,
-                          isChecked: isChecked,
-                          bookScore: bookScore,
-                          onTap: () => _onSelectSource(searchBook),
-                          onLongPress: () =>
-                              _showLongPressMenu(searchBook),
-                          onViewSource: () {
-                            Navigator.pop(context);
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (context) => BookSourceEditActivity(
-                                  bookSourceUrl: searchBook.origin,
-                                ),
-                              ),
-                            );
-                          },
-                          onEditSource: () {
-                            Navigator.pop(context);
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (context) => BookSourceEditActivity(
-                                  bookSourceUrl: searchBook.origin,
-                                ),
-                              ),
-                            );
-                          },
-                          onTopSource: () {
-                            notifier.topSource(searchBook);
-                          },
-                          onBottomSource: () {
-                            notifier.bottomSource(searchBook);
-                          },
-                          onSetScore: (score) {
-                            SourceConfig.setBookScore(
-                              searchBook.origin,
-                              searchBook.name,
-                              searchBook.author,
-                              score,
-                            );
-                            setState(() {});
-                          },
+                        final chapter = state.tocList[index];
+                        final isCurrentChapter =
+                            index == state.durChapterIndex;
+                        return ChangeChapterTocAdapter(
+                          chapter: chapter,
+                          isCurrentChapter: isCurrentChapter,
+                          onTap: () =>
+                              _onTocChapterClick(chapter, state),
                         );
                       },
                     ),
             ),
-
-            // 底部信息栏（对应原项目 ll_bottom_bar）
-            _buildBottomBar(state, notifier, displayResults),
           ],
         ),
-      ),
+        // 加载中覆盖层（对应原项目 loadingToc）
+        if (state.loadingToc && state.tocList.isNotEmpty)
+          Container(
+            color: Colors.black26,
+            child: const Center(child: CircularProgressIndicator()),
+          ),
+      ],
     );
+  }
+
+  /// 构建源列表（搜索结果）
+  Widget _buildSourceList(
+    ChangeChapterSourceState state,
+    ChangeChapterSourceViewModel notifier,
+    List<SearchBook> displayResults,
+  ) {
+    return state.isLoading && displayResults.isEmpty
+        ? Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(height: 16),
+                Text(state.progressText),
+              ],
+            ),
+          )
+      : state.error != null
+      ? Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('错误: ${state.error}'),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => notifier.retrySearch(),
+                child: const Text('重试'),
+              ),
+            ],
+          ),
+        )
+      : displayResults.isEmpty
+      ? const Center(child: Text('暂无搜索结果'))
+      : ListView.builder(
+          controller: _scrollController,
+          itemCount: displayResults.length,
+          itemBuilder: (context, index) {
+            final searchBook = displayResults[index];
+            final isChecked =
+                searchBook.origin == state.currentSourceUrl;
+            final bookScore = SourceConfig.getBookScore(
+              searchBook.origin,
+              searchBook.name,
+              searchBook.author,
+            );
+
+            return ChangeSourceAdapter(
+              searchBook: searchBook,
+              isChecked: isChecked,
+              bookScore: bookScore,
+              onTap: () => _onSelectSource(searchBook),
+              onLongPress: () =>
+                  _showLongPressMenu(searchBook),
+              onViewSource: () {
+                Navigator.pop(context);
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => BookSourceEditActivity(
+                      bookSourceUrl: searchBook.origin,
+                    ),
+                  ),
+                );
+              },
+              onEditSource: () {
+                Navigator.pop(context);
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => BookSourceEditActivity(
+                      bookSourceUrl: searchBook.origin,
+                    ),
+                  ),
+                );
+              },
+              onTopSource: () {
+                notifier.topSource(searchBook);
+              },
+              onBottomSource: () {
+                notifier.bottomSource(searchBook);
+              },
+              onSetScore: (score) {
+                SourceConfig.setBookScore(
+                  searchBook.origin,
+                  searchBook.name,
+                  searchBook.author,
+                  score,
+                );
+                setState(() {});
+              },
+            );
+          },
+        );
   }
 
   /// 构建标题栏（对应原项目 toolBar）
@@ -403,8 +509,11 @@ class _ChangeChapterSourceDialogState
               minHeight: 36,
             ),
             onPressed: () {
-              if (_scrollController.hasClients) {
-                _scrollController.animateTo(
+              final controller = state.tocVisible
+                  ? _tocScrollController
+                  : _scrollController;
+              if (controller.hasClients) {
+                controller.animateTo(
                   0,
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeInOut,
@@ -426,9 +535,12 @@ class _ChangeChapterSourceDialogState
               minHeight: 36,
             ),
             onPressed: () {
-              if (_scrollController.hasClients) {
-                _scrollController.animateTo(
-                  _scrollController.position.maxScrollExtent,
+              final controller = state.tocVisible
+                  ? _tocScrollController
+                  : _scrollController;
+              if (controller.hasClients) {
+                controller.animateTo(
+                  controller.position.maxScrollExtent,
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeInOut,
                 );
@@ -701,91 +813,101 @@ class _ChangeChapterSourceDialogState
     }
   }
 
-  /// 选择书源并获取内容
+  /// 选择书源 -> 打开 TOC 面板（对应原项目 openToc）
+  ///
+  /// 原项目的核心交互流程：
+  /// 1. 点击源 -> 弹出 TOC 面板（显示该源的章节列表）
+  /// 2. 用户浏览章节列表 -> 点击目标章节
+  /// 3. 获取该章节内容并替换
   Future<void> _onSelectSource(SearchBook searchBook) async {
-    // 使用 ref.read() 获取当前状态
-    final currentState = ref.read(changeChapterSourceProvider);
-    final book = currentState.book;
-    final chapter = currentState.currentChapter;
     final notifier = ref.read(changeChapterSourceProvider.notifier);
 
-    if (book == null || chapter == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('书籍或章节不存在')));
-      return;
-    }
+    // 打开 TOC 面板（对应原项目 openToc）
+    await notifier.openToc(searchBook);
 
-    // 显示加载对话框
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => const AlertDialog(
-        content: Row(
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 16),
-            Text('正在获取章节内容...'),
-          ],
-        ),
-      ),
+    // TOC 面板打开后，滚动到当前章节位置附近（durChapterIndex - 5）
+    // 对应原项目 binding.recyclerViewToc.scrollToPosition(tocAdapter.durChapterIndex - 5)
+    final state = ref.read(changeChapterSourceProvider);
+    if (state.tocVisible && state.tocList.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_tocScrollController.hasClients) return;
+        final scrollToIndex = state.durChapterIndex - 5;
+        if (scrollToIndex > 0) {
+          // 估算每项高度 48.0，滚动到目标位置
+          final offset = scrollToIndex * 48.0;
+          final maxExtent = _tocScrollController.position.maxScrollExtent;
+          _tocScrollController.jumpTo(
+            offset.clamp(0.0, maxExtent),
+          );
+        }
+      });
+    }
+  }
+
+  /// 点击 TOC 面板中的章节（对应原项目 clickChapter）
+  ///
+  /// 获取该章节内容并替换
+  Future<void> _onTocChapterClick(
+    BookChapter bookChapter,
+    ChangeChapterSourceState state,
+  ) async {
+    final notifier = ref.read(changeChapterSourceProvider.notifier);
+
+    // 获取下一章节的 URL
+    final nextChapterUrl = _getNextChapterUrlFromToc(
+      state.tocList,
+      bookChapter.index,
     );
 
     try {
-      // 获取下一章节的 URL
-      final nextChapterUrl = await _getNextChapterUrl(
-        book.bookUrl,
-        chapter.index,
+      // 获取章节内容（对应原项目 viewModel.getContent）
+      final content = await notifier.clickChapter(
+        bookChapter,
+        nextChapterUrl,
       );
 
-      // 获取新章节内容
-      final content = await notifier.getContent(book, chapter, nextChapterUrl);
-
       if (!mounted) return;
-      Navigator.pop(context); // 关闭加载对话框
 
       if (content != null && content.isNotEmpty) {
-        // 替换内容
+        // 替换内容（对应原项目 contentSuccess）
         await notifier.replaceContent(content);
 
         if (!mounted) return;
         Navigator.pop(context); // 关闭换源对话框
 
-        // 通知阅读器更新内容（对应原项目 Line 85: callBack?.replaceContent(it)）
+        // 通知阅读器更新内容（对应原项目 callBack?.replaceContent(it)）
         widget.onContentReplaced?.call(content);
 
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('换源成功')));
       } else {
+        // 获取内容失败
+        notifier.hideToc();
+        if (!mounted) return;
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('获取内容失败')));
       }
     } catch (e) {
+      // 获取内容出错（对应原项目 error: { msg -> ... toastOnUi(msg) }）
+      notifier.hideToc();
       if (!mounted) return;
-      Navigator.pop(context); // 关闭加载对话框
-
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('换源失败: $e')));
     }
   }
 
-  /// 获取下一章节的 URL
-  Future<String?> _getNextChapterUrl(String bookUrl, int currentIndex) async {
-    try {
-      // 从数据库获取所有章节
-      final chapters = await appDb.bookChapterDao.getChapterList(bookUrl);
-
-      // 找到下一章节
-      if (currentIndex + 1 < chapters.length) {
-        return chapters[currentIndex + 1].url;
-      }
-      return null;
-    } catch (e) {
-      AppLog().put('ChangeChapterSource: 获取下一章失败', error: e);
-      return null;
+  /// 从 TOC 列表获取下一章节 URL（对应原项目 clickChapter 中的 nextChapterUrl）
+  String? _getNextChapterUrlFromToc(
+    List<BookChapter> tocList,
+    int currentIndex,
+  ) {
+    if (currentIndex + 1 < tocList.length) {
+      return tocList[currentIndex + 1].url;
     }
+    return null;
   }
+
 }

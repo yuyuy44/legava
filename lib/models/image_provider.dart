@@ -92,8 +92,7 @@ class ImageProviderManager {
       } else if (book.isLocal &&
           book.originName.toLowerCase().endsWith('.pdf')) {
         // PDF 书籍（对应原项目 Line 134）
-        final pdfFile = PdfFile(book);
-        imageData = await pdfFile.getImage(book, src);
+        imageData = await PdfFile.parseImage(book, src);
       } else if (book.isLocal &&
           book.originName.toLowerCase().endsWith('.mobi')) {
         // MOBI 书籍（对应原项目 Line 135）

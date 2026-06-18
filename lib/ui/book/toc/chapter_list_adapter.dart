@@ -10,6 +10,8 @@ class ChapterListAdapter extends StatelessWidget {
   final bool hasCache;
   final List<ReplaceRule>? titleReplaceRules;
   final bool useReplace;
+  /// 预计算的显示标题（对应原项目 ChapterListAdapter.displayTitleMap）
+  final String? displayTitle;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -20,6 +22,7 @@ class ChapterListAdapter extends StatelessWidget {
     required this.hasCache,
     this.titleReplaceRules,
     this.useReplace = true,
+    this.displayTitle,
     this.onTap,
     this.onLongPress,
   });
@@ -35,12 +38,21 @@ class ChapterListAdapter extends StatelessWidget {
         chapter.tag!.isNotEmpty &&
         !chapter.isVolume;
 
+    // 获取显示标题（对应原项目 ChapterListAdapter.getDisplayTitle）
+    // 优先使用预计算的 displayTitle，否则使用 chapter.getDisplayTitle
+    final title = displayTitle ??
+        chapter.getDisplayTitle(
+          replaceRules: titleReplaceRules,
+          useReplace: useReplace,
+        );
+
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
+          // 卷名特殊背景色（对应原项目 item.isVolume 时 setBackgroundColor）
           color: chapter.isVolume
               ? Theme.of(context).colorScheme.surfaceContainerHighest
               : null,
@@ -53,7 +65,7 @@ class ChapterListAdapter extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // 左侧：VIP锁图标（对应原项目 iv_locked）
+            // 左侧：VIP锁图标（对应原项目 iv_locked，isVip && !isPay）
             if (isVipLocked)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
@@ -69,12 +81,9 @@ class ChapterListAdapter extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 章节标题（对应原项目 tv_chapter_name，应用替换规则）
+                  // 章节标题（对应原项目 tv_chapter_name）
                   Text(
-                    chapter.getDisplayTitle(
-                      replaceRules: titleReplaceRules,
-                      useReplace: useReplace,
-                    ),
+                    title,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: isCurrentChapter
                           ? FontWeight.bold

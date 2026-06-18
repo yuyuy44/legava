@@ -8,6 +8,7 @@ import 'package:legado_flutter/ui/book/toc/rule/txt_toc_rule_dialog.dart';
 import 'toc_view_model.dart';
 import 'bookmark_fragment.dart';
 import 'toc_activity_result.dart';
+import 'chapter_list_adapter.dart';
 
 /// 章节目录界面 - 对应原 Android 项目的 TocActivity
 /// 包含两个标签页：章节列表（ChapterListFragment）和书签（BookmarkFragment）
@@ -256,9 +257,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
               controller: _tabController,
               children: [
                 // 章节列表标签页
-                ChapterListTab(
-                  chapters: tocState.chapterList,
-                  currentChapterIndex: tocState.currentChapterIndex,
+                _ChapterListTab(
                   onChapterTap: (chapter) {
                     // 跳转到章节并返回结果（对应原项目 ChapterListFragment.openChapter Line 174-183）
                     Navigator.pop(
@@ -311,7 +310,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
 
       // 倒序（对应原项目 Line 141-147）
       case 'reverse':
-        notifier.reverseToc();
+        await notifier.reverseToc();
         // 对应原项目 reverseToc 后 setResult(RESULT_OK, ...) 回传当前章节索引
         // 倒序后需要回传结果，让阅读页更新章节位置
         final tocState = ref.read(tocViewModelProvider);
@@ -366,23 +365,19 @@ class _TocScreenState extends ConsumerState<TocScreen>
 }
 
 /// 章节列表标签页 - 对应 ChapterListFragment
-class ChapterListTab extends StatefulWidget {
-  final List<BookChapter> chapters;
-  final int? currentChapterIndex;
+/// 使用 ChapterListAdapter 显示章节列表项，包含缓存状态、VIP标记、字数、卷名
+class _ChapterListTab extends ConsumerStatefulWidget {
   final Function(BookChapter) onChapterTap;
 
-  const ChapterListTab({
-    super.key,
-    required this.chapters,
-    required this.currentChapterIndex,
+  const _ChapterListTab({
     required this.onChapterTap,
   });
 
   @override
-  State<ChapterListTab> createState() => _ChapterListTabState();
+  ConsumerState<_ChapterListTab> createState() => _ChapterListTabState();
 }
 
-class _ChapterListTabState extends State<ChapterListTab> {
+class _ChapterListTabState extends ConsumerState<_ChapterListTab> {
   final _scrollController = ScrollController();
   bool _hasScrolledToCurrent = false;
 
@@ -399,64 +394,69 @@ class _ChapterListTabState extends State<ChapterListTab> {
   }
 
   void _scrollToCurrentChapter() {
-    if (_hasScrolledToCurrent || widget.currentChapterIndex == null) return;
-    _hasScrolledToCurrent = true;
-    final index = widget.currentChapterIndex!;
-    if (index < widget.chapters.length && _scrollController.hasClients) {
-      _scrollController.jumpTo(index * 48.0);
+    if (_hasScrolledToCurrent) return;
+    final tocState = ref.read(tocViewModelProvider);
+    final index = tocState.currentChapterIndex;
+    if (index != null && index < tocState.chapterList.length && _scrollController.hasClients) {
+      _hasScrolledToCurrent = true;
+      _scrollController.animateTo(
+        index * 60.0, // 估算每项高度
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
     }
+  }
+
+  /// 检查章节是否已缓存（对应原项目 ChapterListAdapter.upHasCache）
+  bool _isChapterCached(BookChapter chapter, bool isLocalBook, Set<String> cacheFileNames) {
+    // 本地书籍或卷名直接认为已缓存（对应原项目 callback.isLocalBook || item.isVolume || cacheFileNames.contains(...)）
+    if (isLocalBook || chapter.isVolume) {
+      return true;
+    }
+    return cacheFileNames.contains(chapter.getFileName());
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.chapters.isEmpty) {
+    final tocState = ref.watch(tocViewModelProvider);
+    final chapters = tocState.chapterList;
+    final book = tocState.book;
+    final isLocalBook = book?.isLocal ?? false;
+    final cacheFileNames = tocState.cacheFileNames;
+    final displayTitleMap = tocState.displayTitleMap;
+    final currentChapterIndex = tocState.currentChapterIndex;
+
+    if (chapters.isEmpty) {
       return Center(child: Text('chapter_list_empty'.getString(context)));
     }
 
-    final primaryColor = Theme.of(context).colorScheme.primary;
-    final bodyMedium = Theme.of(context).textTheme.bodyMedium;
-
     return ListView.builder(
       controller: _scrollController,
-      itemCount: widget.chapters.length,
-      itemExtent: 48.0,
+      itemCount: chapters.length,
       addAutomaticKeepAlives: false,
       addRepaintBoundaries: false,
       itemBuilder: (context, index) {
-        final chapter = widget.chapters[index];
-        final isCurrent = index == widget.currentChapterIndex;
+        final chapter = chapters[index];
+        final isCurrent = chapter.index == currentChapterIndex;
+        final hasCache = _isChapterCached(chapter, isLocalBook, cacheFileNames);
+        // 获取显示标题（对应原项目 ChapterListAdapter.getDisplayTitle）
+        final displayTitle = displayTitleMap[chapter.title] ?? chapter.title;
 
-        return InkWell(
+        return ChapterListAdapter(
+          chapter: chapter,
+          isCurrentChapter: isCurrent,
+          hasCache: hasCache,
+          displayTitle: displayTitle,
           onTap: () => widget.onChapterTap(chapter),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Row(
-                children: [
-                  if (isCurrent)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: Icon(Icons.play_circle_fill,
-                          size: 18, color: primaryColor),
-                    ),
-                  Expanded(
-                    child: Text(
-                      chapter.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: isCurrent
-                          ? bodyMedium?.copyWith(
-                              color: primaryColor,
-                              fontWeight: FontWeight.bold,
-                            )
-                          : bodyMedium,
-                    ),
-                  ),
-                ],
+          onLongPress: () {
+            // 显示章节标题（对应原项目 longToastOnUi）
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(displayTitle),
+                duration: const Duration(seconds: 2),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );

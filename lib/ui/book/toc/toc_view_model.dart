@@ -6,6 +6,9 @@ import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/data/entities/bookmark.dart';
 import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/constants/event_bus.dart' as event_bus;
+import 'package:legado_flutter/helpers/book/book_help.dart';
+import 'package:legado_flutter/helpers/book/content_processor.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/models/local_book/local_book.dart';
 import 'package:legado_flutter/models/web_book/web_book.dart';
 import 'package:legado_flutter/utils/event_bus_extensions.dart';
@@ -21,6 +24,10 @@ class TocState {
   final bool isLoading;
   final String? error;
   final int? currentChapterIndex;
+  /// 已缓存章节文件名集合（对应原项目 ChapterListAdapter.cacheFileNames）
+  final Set<String> cacheFileNames;
+  /// 章节标题替换映射（对应原项目 ChapterListAdapter.displayTitleMap）
+  final Map<String, String> displayTitleMap;
 
   const TocState({
     this.book,
@@ -29,6 +36,8 @@ class TocState {
     this.isLoading = false,
     this.error,
     this.currentChapterIndex,
+    this.cacheFileNames = const {},
+    this.displayTitleMap = const {},
   });
 
   TocState copyWith({
@@ -38,6 +47,8 @@ class TocState {
     bool? isLoading,
     String? error,
     int? currentChapterIndex,
+    Set<String>? cacheFileNames,
+    Map<String, String>? displayTitleMap,
   }) {
     return TocState(
       book: book ?? this.book,
@@ -46,6 +57,8 @@ class TocState {
       isLoading: isLoading ?? this.isLoading,
       error: error ?? this.error,
       currentChapterIndex: currentChapterIndex ?? this.currentChapterIndex,
+      cacheFileNames: cacheFileNames ?? this.cacheFileNames,
+      displayTitleMap: displayTitleMap ?? this.displayTitleMap,
     );
   }
 }
@@ -55,8 +68,6 @@ class TocNotifier extends StateNotifier<TocState> {
   final _bookDao = appDb.bookDao;
   final _chapterDao = appDb.bookChapterDao;
   final _bookmarkDao = appDb.bookmarkDao;
-
-  bool _isReversed = false; // 是否倒序
 
   TocNotifier() : super(const TocState());
 
@@ -76,25 +87,69 @@ class TocNotifier extends StateNotifier<TocState> {
       // 2. 加载章节列表
       List<BookChapter> chapterList = await _chapterDao.getChapterList(bookUrl);
 
-      // 如果之前是倒序，保持倒序状态
-      if (_isReversed) {
-        chapterList = chapterList.reversed.toList();
-      }
-
       // 3. 加载书签列表
       final bookmarkList = await _bookmarkDao.getByBook(book.name, book.author);
+
+      // 4. 加载缓存文件列表（对应原项目 ChapterListAdapter.cacheFileNames）
+      final cacheFileNames = await _loadCacheFileNames(book);
+
+      // 5. 初始化标题替换映射（对应原项目 ChapterListAdapter.upDisplayTitles）
+      final displayTitleMap = <String, String>{};
 
       state = state.copyWith(
         book: book,
         chapterList: chapterList,
         bookmarkList: bookmarkList,
         currentChapterIndex: book.durChapterIndex,
+        cacheFileNames: cacheFileNames,
+        displayTitleMap: displayTitleMap,
         isLoading: false,
       );
+
+      // 6. 异步更新显示标题（对应原项目 upDisplayTitles）
+      _updateDisplayTitles(chapterList, 0);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载失败: $e');
       AppLog().put('Toc: 加载异常', error: e, toast: true);
     }
+  }
+
+  /// 加载缓存文件名集合（对应原项目 BookHelp.getChapterFiles）
+  Future<Set<String>> _loadCacheFileNames(Book book) async {
+    try {
+      // 本地书籍不需要缓存检查
+      if (book.isLocalTxt) {
+        return {};
+      }
+      return await BookHelp.getChapterFiles(book);
+    } catch (e) {
+      return {};
+    }
+  }
+
+  /// 更新显示标题映射（对应原项目 ChapterListAdapter.upDisplayTitles）
+  void _updateDisplayTitles(List<BookChapter> chapters, int startIndex) {
+    final book = state.book;
+    if (book == null) return;
+
+    final contentProcessor = ContentProcessor.get(book);
+    final replaceRules = contentProcessor.getTitleReplaceRules();
+    final useReplace = AppConfig.instance.tocUiUseReplace && book.getUseReplaceRule();
+
+    final newMap = Map<String, String>.from(state.displayTitleMap);
+
+    for (int i = startIndex; i < chapters.length; i++) {
+      final chapter = chapters[i];
+      if (!newMap.containsKey(chapter.title)) {
+        final displayTitle = chapter.getDisplayTitle(
+          replaceRules: replaceRules,
+          useReplace: useReplace,
+        );
+        newMap[chapter.title] = displayTitle;
+      }
+    }
+
+    state = state.copyWith(displayTitleMap: newMap);
   }
 
   /// 刷新目录（对应原项目 upBookTocRule Line 38-53）
@@ -142,13 +197,18 @@ class TocNotifier extends StateNotifier<TocState> {
       // 通过 EventBus 发送通知，阅读页监听此事件后刷新章节列表
       eventBus.emit(event_bus.EventBus.upBookShelf, book.bookUrl);
 
-      // 如果之前是倒序，保持倒序状态
-      if (_isReversed) {
-        newChapterList = newChapterList.reversed.toList();
-      }
+      // 加载缓存文件列表
+      final cacheFileNames = await _loadCacheFileNames(book);
 
       // 更新状态
-      state = state.copyWith(chapterList: newChapterList, isLoading: false);
+      state = state.copyWith(
+        chapterList: newChapterList,
+        cacheFileNames: cacheFileNames,
+        isLoading: false,
+      );
+
+      // 更新显示标题
+      _updateDisplayTitles(newChapterList, 0);
 
       AppLog().put('Toc: 目录刷新成功 - ${newChapterList.length} 章');
     } catch (e) {
@@ -157,31 +217,40 @@ class TocNotifier extends StateNotifier<TocState> {
     }
   }
 
-  /// 倒序章节列表
-  void reverseToc() {
-    _isReversed = !_isReversed;
-    final reversedList = state.chapterList.reversed.toList();
-    // 倒序后重新计算当前章节索引（对应原项目 reverseToc 后 setResult 传递 durChapterIndex）
-    int? newCurrentIndex = state.currentChapterIndex;
-    if (newCurrentIndex != null && reversedList.isNotEmpty) {
-      // 在反转后的列表中找到当前章节
-      final originalIndex = newCurrentIndex;
-      if (originalIndex < state.chapterList.length) {
-        final currentChapter = state.chapterList[originalIndex];
-        // 在反转列表中查找该章节的新索引
-        for (int i = 0; i < reversedList.length; i++) {
-          if (reversedList[i].bookUrl == currentChapter.bookUrl &&
-              reversedList[i].title == currentChapter.title) {
-            newCurrentIndex = i;
-            break;
-          }
-        }
+  /// 倒序章节列表（对应原项目 TocViewModel.reverseToc Line 55-68）
+  /// 原项目在数据库中真正反转章节顺序（修改每个 BookChapter.index），是持久化的
+  Future<void> reverseToc() async {
+    final book = state.book;
+    if (book == null) return;
+
+    try {
+      // 1. 切换反转标志（对应原项目 setReverseToc(!getReverseToc())）
+      book.setReverseToc(!book.getReverseToc());
+
+      // 2. 从数据库获取章节列表并反转（对应原项目 Line 59-63）
+      final toc = await _chapterDao.getChapterList(book.bookUrl);
+      final newToc = toc.reversed.toList();
+      for (int i = 0; i < newToc.length; i++) {
+        newToc[i].index = i;
       }
+
+      // 3. 持久化到数据库（对应原项目 Line 64）
+      await _chapterDao.insertChapter(chaptersList: newToc);
+
+      // 4. 更新书籍信息
+      await _bookDao.updateBook(book: book);
+
+      // 5. 更新状态
+      state = state.copyWith(
+        chapterList: newToc,
+        currentChapterIndex: book.durChapterIndex,
+      );
+
+      // 6. 更新显示标题
+      _updateDisplayTitles(newToc, 0);
+    } catch (e) {
+      AppLog().put('Toc: 倒序章节异常', error: e, toast: true);
     }
-    state = state.copyWith(
-      chapterList: reversedList,
-      currentChapterIndex: newCurrentIndex,
-    );
   }
 
   /// 更新书籍和目录规则（对应原项目 TocActivity.upBookAndToc Line 180-192）
@@ -203,9 +272,10 @@ class TocNotifier extends StateNotifier<TocState> {
   /// 刷新章节列表显示（对应原项目 chapterListCallBack?.upChapterList）
   /// 用于切换"使用替换规则"或"加载字数"后刷新显示
   void refreshChapterDisplay() {
-    // 触发 UI 重建（对应原项目 chapterListCallBack?.clearDisplayTitle() + upChapterList()）
-    final currentList = List<BookChapter>.from(state.chapterList);
-    state = state.copyWith(chapterList: currentList);
+    // 清除显示标题缓存（对应原项目 ChapterListAdapter.clearDisplayTitle）
+    state = state.copyWith(displayTitleMap: {});
+    // 重新计算显示标题（对应原项目 upDisplayTitles）
+    _updateDisplayTitles(state.chapterList, 0);
   }
 
   /// 搜索章节
@@ -231,12 +301,10 @@ class TocNotifier extends StateNotifier<TocState> {
         );
       }
 
-      // 如果之前是倒序，保持倒序状态
-      if (_isReversed) {
-        chapterList = chapterList.reversed.toList();
-      }
-
       state = state.copyWith(chapterList: chapterList, isLoading: false);
+
+      // 更新显示标题
+      _updateDisplayTitles(chapterList, 0);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '搜索失败: $e');
       AppLog().put('Toc: 搜索章节异常', error: e, toast: true);

@@ -304,19 +304,19 @@ class ArchiveUtils {
     final file = File(zipPath);
     final data = await file.readAsBytes();
     final archive = ZipDecoder().decodeBytes(data);
-    
+
     final destDir = Directory(destPath);
     if (!destDir.existsSync()) {
       destDir.createSync(recursive: true);
     }
-    
+
     final extractedFiles = <String>[];
-    
+
     for (final f in archive) {
       if (!filter(f.name)) continue;
-      
+
       final filePath = '$destPath/${f.name}';
-      
+
       if (f.isFile) {
         final outFile = File(filePath);
         await outFile.parent.create(recursive: true);
@@ -326,7 +326,58 @@ class ArchiveUtils {
         await Directory(filePath).create(recursive: true);
       }
     }
-    
+
+    return extractedFiles;
+  }
+
+  /// 解压压缩文件并返回解压后的文件列表（对应原项目 ArchiveUtils.deCompress）
+  ///
+  /// [archiveFile] 压缩文件
+  /// [filter] 文件名过滤函数（可选）
+  /// 返回解压后的 File 列表
+  static Future<List<File>> deCompress(
+    File archiveFile, {
+    bool Function(String)? filter,
+  }) async {
+    final fileName = archiveFile.path.toLowerCase();
+    final bytes = await archiveFile.readAsBytes();
+
+    Archive? archive;
+    if (fileName.endsWith('.zip')) {
+      archive = ZipDecoder().decodeBytes(bytes);
+    } else if (fileName.endsWith('.tar.gz') || fileName.endsWith('.tgz')) {
+      final gzipBytes = GZipDecoder().decodeBytes(bytes);
+      archive = TarDecoder().decodeBytes(gzipBytes);
+    } else if (fileName.endsWith('.tar')) {
+      archive = TarDecoder().decodeBytes(bytes);
+    } else {
+      return [];
+    }
+
+    if (archive.isEmpty) return [];
+
+    // 创建临时解压目录
+    final tempDir = Directory(
+      '${Directory.systemTemp.path}/legado_archive_${DateTime.now().millisecondsSinceEpoch}',
+    );
+    if (!tempDir.existsSync()) {
+      tempDir.createSync(recursive: true);
+    }
+
+    final extractedFiles = <File>[];
+
+    for (final file in archive) {
+      if (!file.isFile) continue;
+      final name = file.name;
+      if (filter != null && !filter(name)) continue;
+
+      final filePath = '${tempDir.path}/${name.split('/').last}';
+      final outFile = File(filePath);
+      await outFile.parent.create(recursive: true);
+      await outFile.writeAsBytes(file.content as List<int>);
+      extractedFiles.add(outFile);
+    }
+
     return extractedFiles;
   }
 }

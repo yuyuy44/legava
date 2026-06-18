@@ -6,11 +6,14 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
+import 'package:legado_flutter/helpers/book/book_help.dart';
+import 'package:legado_flutter/helpers/book/content_processor.dart';
+import 'package:legado_flutter/helpers/concurrent_rate_limiter.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/source_config.dart';
 import 'package:legado_flutter/helpers/source/source_help.dart';
 import 'package:legado_flutter/models/web_book/web_book.dart';
-import 'package:legado_flutter/constants/app_log.dart'; // AppLog
+import 'package:legado_flutter/constants/app_log.dart';
 
 /// 换源状态
 class ChangeSourceState {
@@ -84,6 +87,21 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
   /// 搜索完成回调（对应原项目 searchFinishCallback）
   Function(bool isEmpty)? searchFinishCallback;
 
+  /// 目录缓存（对应原项目 tocMap: `ConcurrentHashMap<String, List<BookChapter>>`）
+  final Map<String, List<BookChapter>> _tocMap = {};
+
+  /// 书籍缓存（对应原项目 bookMap: `ConcurrentHashMap<String, Book>`）
+  final Map<String, Book> _bookMap = {};
+
+  /// tocMap 中缓存的总章节数（对应原项目 tocMapChapterCount）
+  int _tocMapChapterCount = 0;
+
+  /// 章节号正则（对应原项目 chapterNumRegex）
+  static final RegExp _chapterNumRegex = RegExp(r'^\[(\d+)]');
+
+  /// 搜索结果列表（对应原项目 searchBooks: Collections.synchronizedList）
+  final List<SearchBook> _searchBooks = [];
+
   ChangeSourceViewModel() : super(const ChangeSourceState());
 
   /// 初始化 - 加载当前书籍信息和分组列表
@@ -114,9 +132,9 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
     }
   }
 
-  /// 搜索其他书源（对应原项目 startSearch）
+  /// 搜索其他书源（对应原项目 startSearch + search）
   ///
-  /// 改为逐个搜索书源，支持停止/继续（对应原项目 search 方法中的 flow + mapParallel）
+  /// 使用并行搜索，并发数由 AppConfig.threadCount 控制（对应原项目 mapParallel(threadCount)）
   Future<void> searchOtherSources(Book book) async {
     final bookName = book.name;
     final bookAuthor = book.author;
@@ -131,7 +149,16 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
     );
 
     try {
-      // 1. 获取书源列表（根据分组筛选，对应原项目 startSearch 中 searchGroup 逻辑）
+      // 1. 清空旧数据（对应原项目 startSearch 中 clear 逻辑）
+      if (_searchBooks.isNotEmpty) {
+        await searchBookDao.deleteSearchBook(searchBookList: _searchBooks);
+        _searchBooks.clear();
+      }
+      _tocMap.clear();
+      _bookMap.clear();
+      _tocMapChapterCount = 0;
+
+      // 2. 获取书源列表（根据分组筛选，对应原项目 startSearch 中 searchGroup 逻辑）
       List<BookSource> sources;
       final searchGroup = state.selectedGroup;
 
@@ -159,74 +186,346 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
 
       state = state.copyWith(totalSourceCount: otherSources.length);
 
-      // 2. 逐个搜索书源（对应原项目 search 方法中的 flow + onEachIndexed）
-      final searchResults = <SearchBook>[];
-      final checkAuthor = AppConfig.instance.changeSourceCheckAuthor;
+      // 3. 并行搜索书源（对应原项目 flow.mapParallel(threadCount)）
+      final threadCount = AppConfig.instance.threadCount;
+      final maxConcurrent = threadCount.clamp(1, 64);
+
+      // 已完成的搜索计数
+      var completedCount = 0;
+
+      // 使用信号量控制并发数
+      final semaphore = _Semaphore(maxConcurrent);
+
+      // 搜索任务列表
+      final futures = <Future<void>>[];
 
       for (int i = 0; i < otherSources.length; i++) {
-        // 检查是否已停止
-        if (_isStopped) {
-          state = state.copyWith(
-            isLoading: false,
-            searchResults: searchResults,
-          );
-          return;
-        }
+        if (_isStopped) break;
 
         final source = otherSources[i];
 
-        // 更新进度（对应原项目 _changeSourceProgress.update）
-        state = state.copyWith(
-          searchedCount: i,
-          currentSourceName: source.bookSourceName,
-        );
-
-        try {
-          // 搜索单个书源（带超时，对应原项目 withTimeout(60000L)）
-          final results = await WebBook.searchBookAwait(
-            source,
-            bookName,
-          ).timeout(const Duration(seconds: 60));
-
-          // 过滤匹配的结果
-          for (final searchBook in results) {
-            if (checkAuthor && bookAuthor.isNotEmpty) {
-              if (_isAuthorMatch(searchBook.author, bookAuthor)) {
-                searchResults.add(searchBook);
-              }
-            } else {
-              searchResults.add(searchBook);
-            }
-          }
-
-          // 实时更新搜索结果（对应原项目 searchCallback.searchSuccess）
-          state = state.copyWith(searchResults: List.from(searchResults));
-        } catch (e) {
-          // 忽略单个书源的错误（对应原项目 catch (_: Throwable)）
+        // 等待可用槽位
+        await semaphore.acquire();
+        if (_isStopped) {
+          semaphore.release();
+          break;
         }
+
+        // 启动搜索任务
+        final future = _searchSource(
+          source,
+          bookName,
+          bookAuthor,
+        ).whenComplete(() {
+          semaphore.release();
+          completedCount++;
+          // 更新进度（对应原项目 onEachIndexed）
+          if (!_isStopped) {
+            state = state.copyWith(
+              searchedCount: completedCount,
+              currentSourceName: source.bookSourceName,
+            );
+          }
+        });
+
+        futures.add(future);
       }
 
-      // 搜索完成
-      state = state.copyWith(
-        isLoading: false,
-        searchedCount: otherSources.length,
-        currentSourceName: '',
-        searchResults: searchResults,
-      );
+      // 等待所有搜索任务完成
+      await Future.wait(futures);
 
-      // 搜索完成回调（对应原项目 searchFinishCallback）
-      searchFinishCallback?.call(searchResults.isEmpty);
+      if (!_isStopped) {
+        // 应用排序并更新状态
+        final sorted = _sortSearchResults(_searchBooks);
+        state = state.copyWith(
+          isLoading: false,
+          searchedCount: otherSources.length,
+          currentSourceName: '',
+          searchResults: sorted,
+        );
+
+        // 搜索完成回调（对应原项目 searchFinishCallback）
+        searchFinishCallback?.call(_searchBooks.isEmpty);
+      }
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '搜索失败: $e');
+      AppLog().put('换源搜索出错\n${e.toString()}', error: e);
     }
   }
 
-  /// 检查作者是否匹配
-  bool _isAuthorMatch(String? searchAuthor, String currentAuthor) {
-    if (searchAuthor == null || searchAuthor.isEmpty) return false;
-    return searchAuthor.contains(currentAuthor) ||
-        currentAuthor.contains(searchAuthor);
+  /// 搜索单个书源（对应原项目 search(source: BookSource)）
+  Future<void> _searchSource(
+    BookSource source,
+    String bookName,
+    String bookAuthor,
+  ) async {
+    if (_isStopped) return;
+
+    final checkAuthor = AppConfig.instance.changeSourceCheckAuthor;
+    final loadInfo = AppConfig.instance.changeSourceLoadInfo;
+    final loadToc = AppConfig.instance.changeSourceLoadToc;
+    final loadWordCount = AppConfig.instance.changeSourceLoadWordCount;
+
+    try {
+      // 使用 ConcurrentRateLimiter 控制并发速率（对应原项目 WebBook 中的限流逻辑）
+      final rateLimiter = ConcurrentRateLimiter(source);
+      final concurrentRecord = await rateLimiter.getConcurrentRecord();
+
+      try {
+        // 带超时搜索（对应原项目 withTimeout(60000L)）
+        final resultBooks = await WebBook.searchBookAwait(
+          source,
+          bookName,
+          filter: (fName, fAuthor) {
+            return fName == bookName &&
+                (!checkAuthor || fAuthor.contains(bookAuthor));
+          },
+        ).timeout(const Duration(seconds: 60));
+
+        // 处理搜索结果（对应原项目 search 方法 Line 265-280）
+        for (final searchBook in resultBooks) {
+          if (_isStopped) return;
+
+          if (loadInfo || loadToc || loadWordCount) {
+            await _loadBookInfo(source, searchBook.toBook());
+          } else {
+            _onSearchSuccess(searchBook);
+          }
+        }
+      } finally {
+        rateLimiter.fetchEnd(concurrentRecord);
+      }
+    } catch (e) {
+      // 忽略单个书源的错误（对应原项目 catch (_: Throwable)）
+    }
   }
+
+  /// 搜索成功回调（对应原项目 SourceCallback.searchSuccess）
+  void _onSearchSuccess(SearchBook searchBook) {
+    searchBook.releaseHtmlData();
+    searchBookDao.insertSearchBook(searchBookList: [searchBook]);
+
+    final screenKey = state.screenKey;
+    if (screenKey.isEmpty || searchBook.name.contains(screenKey)) {
+      _searchBooks.add(searchBook);
+      // 实时更新搜索结果（对应原项目 trySend(arrayOf(searchBooks))）
+      final sorted = _sortSearchResults(_searchBooks);
+      state = state.copyWith(searchResults: sorted);
+    }
+  }
+
+  /// 加载书籍详情（对应原项目 loadBookInfo）
+  Future<void> _loadBookInfo(BookSource source, Book book) async {
+    if (_isStopped) return;
+
+    try {
+      if (book.tocUrl.isEmpty) {
+        await WebBook.getBookInfoAwait(source, book);
+      }
+
+      final loadToc = AppConfig.instance.changeSourceLoadToc;
+      final loadWordCount = AppConfig.instance.changeSourceLoadWordCount;
+
+      if (loadToc || loadWordCount) {
+        await _loadBookToc(source, book);
+      } else {
+        // 从详情页里获取最新章节（对应原项目 Line 291-293）
+        final searchBook = book.toSearchBook();
+        _onSearchSuccess(searchBook);
+      }
+    } catch (e) {
+      // 忽略加载详情的错误
+    }
+  }
+
+  /// 加载书籍目录（对应原项目 loadBookToc）
+  Future<void> _loadBookToc(BookSource source, Book book) async {
+    if (_isStopped) return;
+
+    try {
+      final chapters = await WebBook.getChapterListAwait(source, book);
+
+      // 缓存目录（对应原项目 tocMap 逻辑，限制总章节数 30000）
+      final primaryStr = book.origin + book.bookUrl;
+      if (_tocMapChapterCount < 30000) {
+        _tocMapChapterCount += chapters.length;
+        _tocMap[primaryStr] = chapters;
+      }
+
+      // 缓存书籍（对应原项目 bookMap）
+      _bookMap[primaryStr] = book;
+      book.releaseHtmlData();
+
+      final loadWordCount = AppConfig.instance.changeSourceLoadWordCount;
+
+      if (loadWordCount) {
+        await _loadBookWordCount(source, book, chapters);
+      } else {
+        final searchBook = book.toSearchBook();
+        _onSearchSuccess(searchBook);
+      }
+    } catch (e) {
+      // 忽略加载目录的错误
+    }
+  }
+
+  /// 加载书籍字数（对应原项目 loadBookWordCount）
+  Future<void> _loadBookWordCount(
+    BookSource source,
+    Book book,
+    List<BookChapter> chapters,
+  ) async {
+    if (_isStopped) return;
+
+    try {
+      final oldBook = state.book;
+      final chapterIndex = oldBook != null
+          ? BookHelp.getDurChapter(oldBook, chapters)
+          : chapters.length - 1;
+
+      final safeIndex = chapterIndex.clamp(0, chapters.length - 1);
+      final bookChapter = chapters[safeIndex];
+      var title = bookChapter.title.trim();
+      if (title.length > 20) {
+        title = '${title.substring(0, 20)}…';
+      }
+
+      final startTime = DateTime.now().millisecondsSinceEpoch;
+      final pair = await _getWordCountPair(
+        source,
+        book,
+        bookChapter,
+        chapters,
+        safeIndex,
+        title,
+        oldBook,
+      );
+      final endTime = DateTime.now().millisecondsSinceEpoch;
+
+      final searchBook = book.toSearchBook().copyWith(
+            chapterWordCountText: pair.second,
+            chapterWordCount: pair.first,
+            respondTime: endTime - startTime,
+          );
+      _onSearchSuccess(searchBook);
+    } catch (e) {
+      // 忽略加载字数的错误
+    }
+  }
+
+  /// 获取字数信息对（对应原项目 loadBookWordCount 中的核心逻辑）
+  Future<Pair<int, String>> _getWordCountPair(
+    BookSource source,
+    Book book,
+    BookChapter bookChapter,
+    List<BookChapter> chapters,
+    int chapterIndex,
+    String title,
+    Book? oldBook,
+  ) async {
+    try {
+      final nextChapterUrl = chapters.asMap().containsKey(chapterIndex + 1)
+          ? chapters[chapterIndex + 1].url
+          : null;
+
+      var content = await WebBook.getContentAwait(
+        source,
+        book,
+        bookChapter,
+        nextChapterUrl: nextChapterUrl,
+        needSave: false,
+      );
+
+      // 使用 ContentProcessor 处理内容（对应原项目 contentProcessor.getContent）
+      if (oldBook != null) {
+        final contentProcessor = ContentProcessor.get(oldBook);
+        final processedContent = await contentProcessor.getContent(
+          oldBook, bookChapter, content, includeTitle: false,
+        );
+        content = processedContent.contents.join('\n');
+      }
+
+      final len = content.length;
+      return Pair(len, '[${chapterIndex + 1}] $title\n字数：$len');
+    } catch (e) {
+      return Pair(-1, '[${chapterIndex + 1}] $title\n获取字数失败：${e.toString()}');
+    }
+  }
+
+  // ==================== 排序逻辑（对应原项目 comparatorBase / defaultComparator / wordCountComparator）====================
+
+  /// 排序搜索结果（对应原项目 searchDataFlow.map 中的排序逻辑）
+  List<SearchBook> _sortSearchResults(List<SearchBook> books) {
+    try {
+      final sorted = List<SearchBook>.from(books);
+      if (AppConfig.instance.changeSourceLoadWordCount) {
+        sorted.sort(_wordCountComparator);
+      } else {
+        sorted.sort(_defaultComparator);
+      }
+      return sorted;
+    } catch (e) {
+      AppLog().put('换源排序出错\n${e.toString()}', error: e);
+      return books;
+    }
+  }
+
+  /// 基础比较器（对应原项目 comparatorBase）
+  /// 按评分降序 -> 按源评分降序
+  static int _comparatorBase(SearchBook a, SearchBook b) {
+    final scoreA = SourceConfig.getBookScore(a.origin, a.name, a.author);
+    final scoreB = SourceConfig.getBookScore(b.origin, b.name, b.author);
+    final scoreCompare = scoreB.compareTo(scoreA);
+    if (scoreCompare != 0) return scoreCompare;
+
+    final sourceScoreA = SourceConfig.getSourceScore(a.origin);
+    final sourceScoreB = SourceConfig.getSourceScore(b.origin);
+    return sourceScoreB.compareTo(sourceScoreA);
+  }
+
+  /// 默认比较器（对应原项目 defaultComparator）
+  /// comparatorBase + 按 originOrder 升序
+  static int _defaultComparator(SearchBook a, SearchBook b) {
+    final base = _comparatorBase(a, b);
+    if (base != 0) return base;
+    return a.originOrder.compareTo(b.originOrder);
+  }
+
+  /// 字数比较器（对应原项目 wordCountComparator）
+  /// comparatorBase + 按字数>1000降序 -> 按章节号降序 -> 按字数降序 -> 按 originOrder 升序
+  static int _wordCountComparator(SearchBook a, SearchBook b) {
+    final base = _comparatorBase(a, b);
+    if (base != 0) return base;
+
+    // 按字数>1000降序
+    final aOverThousand = a.chapterWordCount > 1000;
+    final bOverThousand = b.chapterWordCount > 1000;
+    if (aOverThousand != bOverThousand) {
+      return aOverThousand ? -1 : 1;
+    }
+
+    // 按章节号降序
+    final aChapterNum = _getChapterNum(a.chapterWordCountText);
+    final bChapterNum = _getChapterNum(b.chapterWordCountText);
+    final chapterCompare = bChapterNum.compareTo(aChapterNum);
+    if (chapterCompare != 0) return chapterCompare;
+
+    // 按字数降序
+    final wordCountCompare = b.chapterWordCount.compareTo(a.chapterWordCount);
+    if (wordCountCompare != 0) return wordCountCompare;
+
+    // 按 originOrder 升序
+    return a.originOrder.compareTo(b.originOrder);
+  }
+
+  /// 获取章节号（对应原项目 getChapterNum）
+  static int _getChapterNum(String? wordCountText) {
+    if (wordCountText == null) return -1;
+    final match = _chapterNumRegex.firstMatch(wordCountText);
+    return match?.group(1) != null ? int.tryParse(match!.group(1)!) ?? -1 : -1;
+  }
+
+  // ==================== 公共方法 ====================
 
   /// 开始或停止搜索（对应原项目 startOrStopSearch）
   void startOrStopSearch() {
@@ -276,6 +575,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       }
 
       // 从搜索结果中移除
+      _searchBooks.remove(searchBook);
       final results = List<SearchBook>.from(state.searchResults);
       results.removeWhere((s) => s.origin == searchBook.origin);
       state = state.copyWith(searchResults: results);
@@ -288,13 +588,39 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
   Future<void> deleteSource(SearchBook searchBook) async {
     try {
       await SourceHelp.deleteBookSource(searchBook.origin);
+      await searchBookDao.deleteSearchBook(searchBook: searchBook);
 
       // 从搜索结果中移除
+      _searchBooks.remove(searchBook);
       final results = List<SearchBook>.from(state.searchResults);
       results.removeWhere((s) => s.origin == searchBook.origin);
       state = state.copyWith(searchResults: results);
+
+      // 自动换源（对应原项目 del 后调用 autoChangeSource）
+      // TODO: [autoChangeSource] 删除源后自动寻找同类型源并切换，需要在 UI 层配合实现
     } catch (e) {
       AppLog().put('ChangeSource: 删除书源失败 - ${searchBook.origin}', error: e);
+    }
+  }
+
+  /// 自动换源（对应原项目 autoChangeSource）
+  /// 删除当前源后自动寻找同类型源并切换
+  Future<Result<Pair<Book, Pair<List<BookChapter>, BookSource>>>?>
+      autoChangeSource(int? bookType) async {
+    try {
+      for (final searchBook in _searchBooks) {
+        if (searchBook.type == bookType) {
+          final book = searchBook.toBook();
+          final result = await getToc(book);
+          if (result.isSuccess && result.data != null) {
+            return Result.success(Pair(book, result.data!));
+          }
+        }
+      }
+      return null;
+    } catch (e) {
+      AppLog().put('ChangeSource: 自动换源失败', error: e);
+      return null;
     }
   }
 
@@ -354,8 +680,20 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
   }
 
   /// 获取目录（对应原项目 getToc）
+  /// 优先从 tocMap 缓存获取，缓存未命中才网络获取
   Future<Result<Pair<List<BookChapter>, BookSource>>> getToc(Book book) async {
     try {
+      // 先从缓存获取（对应原项目 tocMap[book.primaryStr()]）
+      final primaryStr = book.origin + book.bookUrl;
+      final cachedToc = _tocMap[primaryStr];
+      if (cachedToc != null) {
+        final source = await bookSourceDao.getBookSource(book.origin);
+        if (source != null) {
+          return Result.success(Pair(cachedToc, source));
+        }
+      }
+
+      // 缓存未命中，网络获取
       final source = await bookSourceDao.getBookSource(book.origin);
       if (source == null) {
         return Result.error(Exception('书源不存在'));
@@ -366,6 +704,13 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       }
 
       final toc = await WebBook.getChapterListAwait(source, book);
+
+      // 缓存获取到的目录
+      if (_tocMapChapterCount < 30000) {
+        _tocMapChapterCount += toc.length;
+        _tocMap[primaryStr] = toc;
+      }
+
       return Result.success(Pair(toc, source));
     } catch (e) {
       return Result.error(e is Exception ? e : Exception(e.toString()));
@@ -389,10 +734,9 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       searchBook.originOrder = newOrder;
       await searchBookDao.updateSearchBook(searchBook: searchBook);
 
-      // 重新排序搜索结果（对应原项目 comparatorBase 中 thenBy { it.originOrder }）
+      // 重新排序搜索结果
       final results = List<SearchBook>.from(state.searchResults);
-      results.remove(searchBook);
-      results.insert(0, searchBook);
+      _sortSearchResults(results);
       state = state.copyWith(searchResults: results);
     } catch (e) {
       AppLog().put('ChangeSource: 置顶失败', error: e);
@@ -418,8 +762,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
 
       // 重新排序搜索结果
       final results = List<SearchBook>.from(state.searchResults);
-      results.remove(searchBook);
-      results.add(searchBook);
+      _sortSearchResults(results);
       state = state.copyWith(searchResults: results);
     } catch (e) {
       AppLog().put('ChangeSource: 置底失败', error: e);
@@ -434,8 +777,10 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       searchBook.author,
       score,
     );
-    // 触发 UI 刷新
-    state = state.copyWith();
+    // 重新排序搜索结果
+    final results = List<SearchBook>.from(state.searchResults);
+    _sortSearchResults(results);
+    state = state.copyWith(searchResults: results);
   }
 
   /// 获取书源评分（对应原项目 getBookScore）
@@ -501,9 +846,145 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
         }
       }
 
-      state = state.copyWith(searchResults: results);
+      // 排序后更新（对应原项目 searchDataFlow.map 中的排序）
+      final sorted = _sortSearchResults(results);
+      state = state.copyWith(searchResults: sorted);
     } catch (e) {
       // 忽略数据库查询错误
+    }
+  }
+
+  /// 刷新搜索结果（对应原项目 refresh）
+  /// 返回 true 表示搜索结果为空需要重新搜索
+  bool refresh() {
+    _loadDbSearchBooks();
+    return _searchBooks.isEmpty;
+  }
+
+  /// 搜索指定书源（对应原项目 startSearch(origin: String)）
+  Future<void> searchByOrigin(String origin) async {
+    _isStopped = false;
+
+    try {
+      stopSearch();
+
+      // 移除该源的旧搜索结果
+      _searchBooks.removeWhere((s) => s.origin == origin);
+
+      final source = await bookSourceDao.getBookSource(origin);
+      if (source == null) return;
+
+      final book = state.book;
+      if (book == null) return;
+
+      state = state.copyWith(isLoading: true, error: null);
+
+      await _searchSource(source, book.name, book.author);
+
+      final sorted = _sortSearchResults(_searchBooks);
+      state = state.copyWith(
+        isLoading: false,
+        searchResults: sorted,
+      );
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: '搜索失败: $e');
+    }
+  }
+
+  /// 刷新列表（对应原项目 startRefreshList）
+  Future<void> startRefreshList({bool onlyRefreshNoWordCountBook = false}) async {
+    _isStopped = false;
+
+    final searchBookList = <SearchBook>[];
+    if (onlyRefreshNoWordCountBook) {
+      searchBookList.addAll(
+        _searchBooks.where((s) => s.chapterWordCountText == null),
+      );
+      _searchBooks.removeWhere((s) => s.chapterWordCountText == null);
+    } else {
+      searchBookList.addAll(_searchBooks);
+      _searchBooks.clear();
+    }
+
+    // 更新 UI
+    final sorted = _sortSearchResults(_searchBooks);
+    state = state.copyWith(searchResults: sorted, isLoading: true);
+
+    // 并行刷新列表（对应原项目 refreshList 中的 mapParallelSafe）
+    final threadCount = AppConfig.instance.threadCount;
+    final maxConcurrent = threadCount.clamp(1, 64);
+    final semaphore = _Semaphore(maxConcurrent);
+    final futures = <Future<void>>[];
+
+    for (final searchBook in searchBookList) {
+      if (_isStopped) break;
+
+      await semaphore.acquire();
+      if (_isStopped) {
+        semaphore.release();
+        break;
+      }
+
+      final future = _refreshSearchBook(searchBook).whenComplete(() {
+        semaphore.release();
+      });
+      futures.add(future);
+    }
+
+    await Future.wait(futures);
+
+    final finalSorted = _sortSearchResults(_searchBooks);
+    state = state.copyWith(isLoading: false, searchResults: finalSorted);
+  }
+
+  /// 刷新单个搜索结果（对应原项目 refreshList 中的逻辑）
+  Future<void> _refreshSearchBook(SearchBook searchBook) async {
+    if (_isStopped) return;
+
+    try {
+      final source = await bookSourceDao.getBookSource(searchBook.origin);
+      if (source == null) return;
+
+      await _loadBookInfo(source, searchBook.toBook())
+          .timeout(const Duration(seconds: 60));
+    } catch (e) {
+      // 忽略刷新错误（对应原项目 mapParallelSafe）
+    }
+  }
+
+  /// 字数加载开关变更（对应原项目 onLoadWordCountChecked）
+  Future<void> onLoadWordCountChecked(bool isChecked) async {
+    if (isChecked) {
+      await startRefreshList(onlyRefreshNoWordCountBook: true);
+    }
+  }
+}
+
+/// 简单的信号量实现（用于控制并发数）
+class _Semaphore {
+  int _available;
+  final List<Completer<void>> _waitQueue = [];
+
+  _Semaphore(this._available);
+
+  /// 获取一个槽位，如果无可用槽位则等待
+  Future<void> acquire() async {
+    if (_available > 0) {
+      _available--;
+      return;
+    }
+    final completer = Completer<void>();
+    _waitQueue.add(completer);
+    await completer.future;
+  }
+
+  /// 释放一个槽位
+  void release() {
+    if (_waitQueue.isNotEmpty) {
+      final completer = _waitQueue.removeAt(0);
+      completer.complete();
+    } else {
+      _available++;
     }
   }
 }

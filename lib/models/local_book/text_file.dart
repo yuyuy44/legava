@@ -1,16 +1,20 @@
 /// TXT文件解析器 - 对应原 Android 项目的 model/localBook/TextFile.kt
 ///
 /// 负责解析TXT格式电子书，支持目录识别和章节内容提取
+/// 使用流式读取（RandomAccessFile + bufferSize=512000）支持超大文件
+/// 章节的 start/end 为字节偏移量，与原项目一致
 library;
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data'; // Uint8List
+import 'dart:typed_data';
 
-import 'package:charset/charset.dart'; // 字符编码支持（GBK等）
-import 'package:legado_flutter/data/app_database.dart'; // appDb
-import 'package:legado_flutter/data/entities/txt_toc_rule.dart'; // TxtTocRule
-import 'package:legado_flutter/helpers/default_data.dart'; // DefaultData
+import 'package:charset/charset.dart';
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/txt_toc_rule.dart';
+import 'package:legado_flutter/helpers/default_data.dart';
+import 'package:legado_flutter/utils/encoding_detect.dart';
+import 'package:legado_flutter/utils/utf8_bom_utils.dart';
 
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
@@ -20,21 +24,40 @@ import 'base_local_book_parse.dart';
 
 /// TXT文件解析器
 class TextFile implements BaseLocalBookParse {
-  Book _book; // 改为非final
+  Book _book;
 
   // 单例模式
   static TextFile? _instance;
 
-  // 默认分章长度
-  static const int maxLengthWithNoToc = 10 * 1024;
-  static const int maxLengthWithToc = 102400;
+  // 换行符字节值（对应原项目 blank: Byte = 0x0a）
+  static const int _blank = 0x0a;
+
+  // 默认从文件中获取数据的长度（对应原项目 bufferSize = 512000）
+  static const int _bufferSize = 512000;
+
+  // getContent 使用的缓冲区大小（对应原项目 txtBufferSize = 8 * 1024 * 1024）
+  static const int _txtBufferSize = 8 * 1024 * 1024;
+
+  // 没有标题的时候，每个章节的最大长度（对应原项目 maxLengthWithNoToc = 10 * 1024）
+  static const int _maxLengthWithNoToc = 10 * 1024;
+
+  // 使用正则划分目录，每个章节的最大允许长度（对应原项目 maxLengthWithToc = 102400）
+  static const int _maxLengthWithToc = 102400;
+
+  // 填充空白正则（对应原项目 padRegex）
+  static final RegExp _padRegex = RegExp(r'^[\n\s]+');
 
   // 编码
   Encoding _charset = utf8;
 
+  // getContent 缓冲区
+  Uint8List? _txtBuffer;
+  int _bufferStart = -1;
+  int _bufferEnd = -1;
+
   TextFile._(this._book);
 
-  /// 获取或创建TextFile实例（单例）
+  /// 获取或创建TextFile实例（单例，对应原项目 getTextFile）
   static TextFile _getTextFile(Book book) {
     if (_instance == null || _instance!._book.bookUrl != book.bookUrl) {
       _instance = TextFile._(book);
@@ -44,17 +67,17 @@ class TextFile implements BaseLocalBookParse {
     return _instance!;
   }
 
-  /// 获取章节列表（静态方法）
+  /// 获取章节列表（静态方法，对应原项目 TextFile.getChapterList）
   static Future<List<BookChapter>> parseChapterList(Book book) async {
     return _getTextFile(book)._getChapterList();
   }
 
-  /// 获取章节内容（静态方法）
+  /// 获取章节内容（静态方法，对应原项目 TextFile.getContent）
   static Future<String?> parseContent(Book book, BookChapter chapter) async {
-    return await _getTextFile(book)._getContent(chapter);
+    return _getTextFile(book)._getContent(chapter);
   }
 
-  /// 清除缓存
+  /// 清除缓存（对应原项目 TextFile.clear）
   static void clear() {
     _instance = null;
   }
@@ -82,66 +105,77 @@ class TextFile implements BaseLocalBookParse {
   }
 
   /// 内部方法：获取章节列表（对应原项目 TextFile.getChapterList）
+  ///
+  /// 流式读取文件，逐块解析章节标题
   Future<List<BookChapter>> _getChapterList() async {
-    try {
-      final file = File(_book.bookUrl);
-      if (!await file.exists()) {
-        throw Exception('文件不存在: ${_book.bookUrl}');
-      }
-
-      // 异步读取文件字节（仅读取一次）
-      final bytes = await file.readAsBytes();
-
-      // 检测编码
-      if (_book.charset == null || _book.charset!.isEmpty) {
-        final charsetName = _detectEncoding(bytes);
-        _charset = _getEncodingByName(charsetName);
-        _book.charset = _charset.name;
-      } else {
-        _charset = _getEncodingByName(_book.charset!);
-      }
-
-      // 解码文件内容
-      final content = _decodeBytes(bytes, _charset);
-
-      // 分析目录（对应原项目 Line 89-92）
-      if (_book.tocUrl.isEmpty) {
-        final rules = await _getTocRules();
-        final ruleStrings = rules.reversed.map((r) => r.rule).toList();
-        // 只对前 200KB 做正则匹配采样，避免大文件正则匹配阻塞
-        final sampleContent = content.length > 204800
-            ? content.substring(0, 204800)
-            : content;
-        final tocPattern = _matchTocRule(sampleContent, ruleStrings);
-        _book.tocUrl = tocPattern;
-      }
-
-      // 解析章节
-      final tocUrl = _book.tocUrl;
-      final splitLongChapter = _book.getSplitLongChapter();
-      final chapters = _analyzeChapters(content, tocUrl, splitLongChapter);
-
-      // 设置章节索引和书籍URL（对应原项目 Line 97-101）
-      for (int i = 0; i < chapters.length; i++) {
-        chapters[i].index = i;
-        chapters[i].bookUrl = _book.bookUrl;
-        chapters[i].url = MD5Utils.md5Encode(
-          '${_book.originName}$i${chapters[i].title}',
-        ).substring(0, 16);
-      }
-
-      // 计算总字数
-      _book.wordCount = StringUtils.wordCountFormatFromString(
-        content.length.toString(),
-      );
-
-      return chapters;
-    } catch (e) {
-      throw Exception('解析TXT文件失败: $e');
+    final file = File(_book.bookUrl);
+    if (!await file.exists()) {
+      throw Exception('文件不存在: ${_book.bookUrl}');
     }
+
+    final modified = await _book.isLocalModified();
+
+    // 如果 charset、tocUrl 为空或文件被修改，重新检测
+    if (_book.charset == null || _book.charset!.isEmpty || _book.tocUrl.isEmpty || modified) {
+      final raf = await file.open();
+      try {
+        final buffer = Uint8List(_bufferSize);
+        final length = await raf.readInto(buffer);
+        if (length == -1 || length == 0) {
+          throw Exception('Unexpected Empty Txt File');
+        }
+        if (_book.charset == null || _book.charset!.isEmpty || modified) {
+          final charsetName = await EncodingDetect.getEncode(
+            Uint8List.sublistView(buffer, 0, length),
+          );
+          _book.charset = charsetName;
+        }
+        _charset = _book.fileCharset();
+        if (_book.tocUrl.isEmpty || modified) {
+          final blockContent = _decodeBytes(
+            Uint8List.sublistView(buffer, 0, length),
+            _charset,
+          );
+          final tocPattern = await _getTocRule(blockContent);
+          _book.tocUrl = tocPattern?.pattern ?? '';
+        }
+      } finally {
+        await raf.close();
+      }
+    }
+
+    _charset = _book.fileCharset();
+
+    // 按规则解析目录
+    RegExp? pattern;
+    if (_book.tocUrl.isNotEmpty) {
+      try {
+        pattern = RegExp(_book.tocUrl, multiLine: true);
+      } catch (e) {
+        pattern = null;
+      }
+    }
+    final result = await _analyze(pattern);
+    final toc = result.$1;
+    final wordCount = result.$2;
+
+    _book.wordCount = StringUtils.wordCountFormat(wordCount);
+
+    // 设置章节索引和书籍URL（对应原项目 Line 97-101）
+    for (int i = 0; i < toc.length; i++) {
+      toc[i].index = i;
+      toc[i].bookUrl = _book.bookUrl;
+      toc[i].url = MD5Utils.md5Encode16(
+        '${_book.originName}$i${toc[i].title}',
+      );
+    }
+
+    return toc;
   }
 
-  /// 内部方法：获取章节内容
+  /// 内部方法：获取章节内容（对应原项目 TextFile.getContent）
+  ///
+  /// 使用字节偏移量精确读取内容，支持跨缓冲区章节
   Future<String?> _getContent(BookChapter chapter) async {
     try {
       final file = File(_book.bookUrl);
@@ -157,154 +191,452 @@ class TextFile implements BaseLocalBookParse {
         return await _findContentByTitle(file, chapter.title);
       }
 
-      // start/end 是字符索引，需要从解码后的字符串中截取
-      final bytes = await file.readAsBytes();
-      final content = _decodeBytes(bytes, _charset);
+      final raf = await file.open();
+      try {
+        final fileSize = await raf.length();
 
-      // 用字符索引截取章节内容
-      final safeStart = start.clamp(0, content.length);
-      final safeEnd = end.clamp(safeStart, content.length);
-      final chapterContent = content.substring(safeStart, safeEnd);
+        // 使用缓冲区策略（对应原项目 getContent 的 txtBuffer 逻辑）
+        if (_txtBuffer == null || start > _bufferEnd || end < _bufferStart) {
+          _bufferStart = _txtBufferSize * (start ~/ _txtBufferSize);
+          final readSize = _txtBufferSize < (fileSize - _bufferStart)
+              ? _txtBufferSize
+              : (fileSize - _bufferStart);
+          _txtBuffer = Uint8List(readSize);
+          await raf.setPosition(_bufferStart);
+          await raf.readInto(_txtBuffer!);
+          _bufferEnd = _bufferStart + _txtBuffer!.length;
+        }
 
-      // 去除章节标题和填充空白（对应原项目 .replace(padRegex, "　　")）
-      return chapterContent
-          .split(chapter.title)
-          .last
-          .replaceAll(RegExp(r'^[\n\s]+'), '\u3000\u3000');
+        final count = end - start;
+        final buffer = Uint8List(count);
+
+        // 章节内容在缓冲区交界处（对应原项目跨缓冲区判断）
+        if ((start < _bufferEnd && end > _bufferEnd) ||
+            (start < _bufferStart && end > _bufferStart)) {
+          await raf.setPosition(start);
+          await raf.readInto(buffer);
+        } else {
+          // 章节内容在缓冲区内
+          final srcStart = start - _bufferStart;
+          buffer.setRange(0, count, _txtBuffer!, srcStart);
+        }
+
+        final content = _decodeBytes(buffer, _charset);
+        return content
+            .split(chapter.title)
+            .last
+            .replaceAll(_padRegex, '\u3000\u3000');
+      } finally {
+        await raf.close();
+      }
     } catch (e) {
       return null;
     }
   }
 
-  /// 解码字节数据为字符串
-  static String _decodeBytes(Uint8List bytes, Encoding charset) {
-    if (charset == gbk) {
-      return gbk.decode(bytes);
-    } else if (charset == utf16) {
-      return utf16.decode(bytes);
-    } else if (charset == utf32) {
-      return utf32.decode(bytes);
-    } else {
-      return utf8.decode(bytes, allowMalformed: true);
-    }
-  }
-
-  /// 检测编码（只返回编码名称字符串）
-  static String _detectEncoding(Uint8List bytes) {
-    // 检查BOM（字节顺序标记）
-    if (bytes.length >= 3 &&
-        bytes[0] == 0xEF &&
-        bytes[1] == 0xBB &&
-        bytes[2] == 0xBF) {
-      return 'utf-8'; // UTF-8 BOM: EF BB BF
+  /// 按规则解析目录（对应原项目 analyze(pattern: Pattern?)）
+  ///
+  /// 使用流式读取，逐块解析章节标题
+  /// 返回 (章节列表, 总字数)
+  Future<(List<BookChapter>, int)> _analyze(RegExp? pattern) async {
+    if (pattern == null || pattern.pattern.isEmpty) {
+      return _analyzeNoRule();
     }
 
-    // 检查UTF-16 BOM
-    if (bytes.length >= 2) {
-      if (bytes[0] == 0xFE && bytes[1] == 0xFF) {
-        return 'utf-16'; // UTF-16 BE
-      } else if (bytes[0] == 0xFF && bytes[1] == 0xFE) {
-        return 'utf-16'; // UTF-16 LE
-      }
-    }
+    final toc = <BookChapter>[];
+    var bookWordCount = 0;
 
-    // 只对前 32KB 做编码检测（避免对整个大文件做多次完整解码）
-    final sampleBytes = bytes.length > 32768
-        ? Uint8List.sublistView(bytes, 0, 32768)
-        : bytes;
-
-    // 使用charset库的自动编码检测
+    final file = File(_book.bookUrl);
+    final raf = await file.open();
     try {
-      final detected = Charset.detect(sampleBytes);
-      if (detected != null) {
-        final name = detected.name.toLowerCase();
-        if (name.contains('utf-8') || name.contains('utf8')) {
-          return 'utf-8';
-        } else if (name.contains('gbk') ||
-            name.contains('gb2312') ||
-            name.contains('cp936')) {
-          return 'gbk';
-        } else if (name.contains('utf-16')) {
-          return 'utf-16';
-        } else if (name.contains('utf-32')) {
-          return 'utf-32';
-        }
-        return 'utf-8';
+      var blockContent = '';
+      // 加载章节
+      var curOffset = 0;
+      // 读取的长度
+      var length = 0;
+      var lastChapterWordCount = 0;
+      final buffer = Uint8List(_bufferSize);
+      var bufferStart = 3;
+
+      // 读取前3字节检测BOM（对应原项目 bis.read(buffer, 0, 3)）
+      final bomRead = await raf.readInto(buffer, 0, 3);
+      if (bomRead >= 3 && Utf8BomUtils.hasUTF8BOM(Uint8List.sublistView(buffer, 0, 3))) {
+        bufferStart = 0;
+        curOffset = 3;
       }
-    } catch (e) {
-      // 编码检测失败，继续尝试其他方式
-    }
 
-    // 尝试对样本做解码测试
-    try {
-      utf8.decode(sampleBytes, allowMalformed: false);
-      return 'utf-8';
-    } catch (e) {
-      // UTF-8失败，尝试GBK
-      try {
-        final decoded = gbk.decode(sampleBytes);
-        if (decoded.isNotEmpty) {
-          return 'gbk';
-        }
-      } catch (e) {
-        // GBK也失败，返回utf8作为备选
-      }
-      return 'utf-8';
-    }
-  }
+      // 获取文件中的数据到buffer，直到没有数据为止
+      while (true) {
+        final readResult = await raf.readInto(
+          buffer,
+          bufferStart,
+          _bufferSize - bufferStart,
+        );
+        length = readResult;
+        if (length <= 0) break;
 
-  /// 根据名称获取编码
-  Encoding _getEncodingByName(String name) {
-    switch (name.toLowerCase()) {
-      case 'utf-8':
-      case 'utf8':
-        return utf8;
-      case 'gbk':
-      case 'gb2312':
-      case 'cp936':
-        return gbk; // 使用charset库的gbk编码
-      case 'utf-16':
-      case 'utf16':
-      case 'utf-16be':
-      case 'utf-16le':
-        return utf16; // UTF-16（Dart会自动处理BOM）
-      case 'utf-32':
-      case 'utf32':
-      case 'utf-32be':
-      case 'utf-32le':
-        return utf32; // UTF-32（Dart会自动处理BOM）
-      default:
-        return utf8;
-    }
-  }
-
-  /// 匹配最佳目录规则（静态方法）
-  static String _matchTocRule(String content, List<String> ruleStrings) {
-    var maxNum = 1;
-    String? tocPattern;
-
-    for (final ruleStr in ruleStrings) {
-      try {
-        final regex = RegExp(ruleStr, multiLine: true);
-        final matches = regex.allMatches(content);
-        var start = 0;
-        var num = 0;
-        for (final match in matches) {
-          if (start == 0 || match.start - start > 1000) {
-            num++;
-            start = match.end;
+        var end = bufferStart + length;
+        if (end == _bufferSize) {
+          // 缓冲区满时，从末尾向前查找换行符作为截断点
+          for (int i = bufferStart + length - 1; i >= 0; i--) {
+            if (buffer[i] == _blank) {
+              end = i;
+              break;
+            }
           }
         }
-        if (num >= maxNum) {
-          maxNum = num;
-          tocPattern = ruleStr;
+
+        // 将数据转换成String，不能超过length
+        blockContent = _decodeBytes(
+          Uint8List.sublistView(buffer, 0, end),
+          _charset,
+        );
+
+        // 将剩余数据移到缓冲区开头（对应原项目 buffer.copyInto）
+        final remaining = bufferStart + length - end;
+        for (int i = 0; i < remaining; i++) {
+          buffer[i] = buffer[end + i];
         }
+        bufferStart = remaining;
+        length = end;
+
+        // 当前Block下已使用的String的指针
+        var seekPos = 0;
+
+        // 进行正则匹配
+        final matcher = pattern.allMatches(blockContent).toList();
+        var matchIndex = 0;
+
+        // 如果存在相应章节
+        while (matchIndex < matcher.length) {
+          final match = matcher[matchIndex];
+          final chapterStart = match.start;
+          // 获取章节内容
+          final chapterContent = blockContent.substring(seekPos, chapterStart);
+          // 计算章节内容的字节长度（对应原项目 chapterContent.toByteArray(charset).size）
+          final chapterLength = _stringToByteLength(chapterContent, _charset);
+          final lastStart = toc.isNotEmpty ? (toc.last.start ?? 0) : curOffset;
+
+          if (_book.getSplitLongChapter() &&
+              curOffset + chapterLength - lastStart > _maxLengthWithToc) {
+            // 章节字数太多进行拆分（对应原项目 Line 196-213）
+            final lastCh = toc.lastOrNull;
+            if (lastCh != null) {
+              lastCh.end = lastCh.start;
+              lastCh.tag = null;
+            }
+            final lastTitle = toc.lastOrNull?.title ?? '';
+            final lastTitleLength = _stringToByteLength(lastTitle, _charset);
+            final splitResult = await _analyzeNoRule(
+              fileStart: lastStart + lastTitleLength,
+              fileEnd: curOffset + chapterLength,
+            );
+            final chapters = splitResult.$1;
+            final wordCount = splitResult.$2;
+            if (lastTitle.isNotEmpty) {
+              for (int i = 0; i < chapters.length; i++) {
+                chapters[i].title = '$lastTitle(${i + 1})';
+              }
+            }
+            toc.addAll(chapters);
+            bookWordCount += wordCount;
+
+            // 创建当前章节
+            final curChapter = BookChapter();
+            curChapter.title = match.group(0)?.trim() ?? '章节${toc.length + 1}';
+            curChapter.start = curOffset + chapterLength;
+            curChapter.end = curChapter.start;
+            toc.add(curChapter);
+            lastChapterWordCount = 0;
+          } else if (seekPos == 0 && chapterStart != 0) {
+            // seekPos == 0 && chapterStart != 0 表示当前block处前面有一段内容
+            // 第一种情况一定是序章，第二种情况是上一个章节的内容
+            if (toc.isEmpty) {
+              // 如果当前没有章节，那么就是序章（对应原项目 Line 226-247）
+              if (chapterContent.trim().isNotEmpty) {
+                final qyChapter = BookChapter();
+                qyChapter.title = '前言';
+                qyChapter.start = curOffset;
+                qyChapter.end = curOffset + chapterLength;
+                qyChapter.wordCount =
+                    StringUtils.wordCountFormat(chapterContent.length);
+                toc.add(qyChapter);
+                _book.intro = chapterContent.length <= 500
+                    ? chapterContent
+                    : chapterContent.substring(0, 500);
+              }
+              // 创建当前章节
+              final curChapter = BookChapter();
+              curChapter.title = match.group(0)?.trim() ?? '章节${toc.length + 1}';
+              curChapter.start = curOffset + chapterLength;
+              curChapter.end = curChapter.start;
+              toc.add(curChapter);
+            } else {
+              // 否则就block分割之后，上一个章节的剩余内容（对应原项目 Line 248-264）
+              final lastChapter = toc.last;
+              // isVolume标记：章节内容中标题之后的内容为空
+              lastChapter.isVolume = _substringAfter(
+                chapterContent,
+                lastChapter.title,
+              ).trim().isEmpty;
+              // 将当前段落添加到上一章
+              lastChapter.end = (lastChapter.end ?? 0) + chapterLength;
+              lastChapterWordCount += chapterContent.length;
+              lastChapter.wordCount =
+                  StringUtils.wordCountFormat(lastChapterWordCount);
+              // 创建当前章节
+              final curChapter = BookChapter();
+              curChapter.title = match.group(0)?.trim() ?? '章节${toc.length + 1}';
+              curChapter.start = lastChapter.end!;
+              curChapter.end = curChapter.start;
+              toc.add(curChapter);
+            }
+            bookWordCount += chapterContent.length;
+            lastChapterWordCount = 0;
+          } else {
+            if (toc.isNotEmpty) {
+              // 获取上一章节（对应原项目 Line 268-282）
+              final lastChapter = toc.last;
+              // isVolume标记：章节内容中标题之后的内容为空
+              lastChapter.isVolume = _substringAfter(
+                chapterContent,
+                lastChapter.title,
+              ).trim().isEmpty;
+              lastChapter.end =
+                  (lastChapter.start ?? 0) + chapterLength;
+              lastChapter.wordCount =
+                  StringUtils.wordCountFormat(chapterContent.length);
+              // 创建当前章节
+              final curChapter = BookChapter();
+              curChapter.title = match.group(0)?.trim() ?? '章节${toc.length + 1}';
+              curChapter.start = lastChapter.end;
+              curChapter.end = curChapter.start;
+              toc.add(curChapter);
+            } else {
+              // 如果章节不存在则创建章节（对应原项目 Line 283-291）
+              final curChapter = BookChapter();
+              curChapter.title = match.group(0)?.trim() ?? '章节${toc.length + 1}';
+              curChapter.start = curOffset;
+              curChapter.end = curOffset;
+              curChapter.wordCount =
+                  StringUtils.wordCountFormat(chapterContent.length);
+              toc.add(curChapter);
+            }
+            bookWordCount += chapterContent.length;
+            lastChapterWordCount = 0;
+          }
+
+          // 设置指针偏移
+          seekPos += chapterContent.length;
+          matchIndex++;
+        }
+
+        final wordCount = blockContent.length - seekPos;
+        bookWordCount += wordCount;
+        lastChapterWordCount += wordCount;
+        // block的偏移点
+        curOffset += length;
+        // 设置上一章的结尾
+        final lastCh = toc.lastOrNull;
+        if (lastCh != null) {
+          lastCh.end = curOffset;
+          lastCh.wordCount = StringUtils.wordCountFormat(lastChapterWordCount);
+        }
+      }
+
+      // 处理最后一个章节的长章节拆分（对应原项目 Line 309-325）
+      // 原项目中 analyze(start, end) 会重新打开 InputStream
+      // 这里先关闭当前 raf，再调用 _analyzeNoRule 重新打开文件
+      final lastChapter = toc.lastOrNull;
+      if (lastChapter != null &&
+          _book.getSplitLongChapter() &&
+          (lastChapter.end ?? 0) - (lastChapter.start ?? 0) > _maxLengthWithToc) {
+        final end = lastChapter.end!;
+        lastChapter.end = lastChapter.start;
+        lastChapter.tag = null;
+        final lastTitle = lastChapter.title;
+        final lastTitleLength = _stringToByteLength(lastTitle, _charset);
+        // 关闭当前 raf 后重新打开文件进行拆分
+        await raf.close();
+        final splitResult = await _analyzeNoRule(
+          fileStart: lastChapter.start! + lastTitleLength,
+          fileEnd: end,
+        );
+        final chapters = splitResult.$1;
+        for (int i = 0; i < chapters.length; i++) {
+          chapters[i].title = '$lastTitle(${i + 1})';
+        }
+        toc.addAll(chapters);
+        // raf 已关闭，直接返回
+        return (toc, bookWordCount);
+      }
+    } finally {
+      await raf.close();
+    }
+
+    return (toc, bookWordCount);
+  }
+
+  /// 无规则拆分目录（对应原项目 analyze(fileStart, fileEnd)）
+  ///
+  /// 使用流式读取，查找换行符作为分割点
+  /// 返回 (章节列表, 总字数)
+  Future<(List<BookChapter>, int)> _analyzeNoRule({
+    int fileStart = 0,
+    int fileEnd = 0x7FFFFFFFFFFFFFFF, // Long.MAX_VALUE 近似
+  }) async {
+    final toc = <BookChapter>[];
+    var bookWordCount = 0;
+
+    final file = File(_book.bookUrl);
+    final raf = await file.open();
+    try {
+      // block的个数
+      var blockPos = 0;
+      // 加载章节
+      var curOffset = 0;
+      var chapterPos = 0;
+      // 读取的长度
+      var length = 0;
+      var lastChapterWordCount = 0;
+      final buffer = Uint8List(_bufferSize);
+      var bufferStart = 3;
+
+      if (fileStart == 0) {
+        // 从文件开头读取，检测BOM
+        final bomRead = await raf.readInto(buffer, 0, 3);
+        if (bomRead >= 3 &&
+            Utf8BomUtils.hasUTF8BOM(Uint8List.sublistView(buffer, 0, 3))) {
+          bufferStart = 0;
+          curOffset = 3;
+        }
+      } else {
+        // 从指定位置开始读取
+        await raf.setPosition(fileStart);
+        curOffset = fileStart;
+        bufferStart = 0;
+      }
+
+      // 获取文件中的数据到buffer，直到没有数据为止
+      while (fileEnd - curOffset - bufferStart > 0) {
+        final readLen = (_bufferSize - bufferStart) < (fileEnd - curOffset - bufferStart)
+            ? (_bufferSize - bufferStart)
+            : (fileEnd - curOffset - bufferStart);
+        final readResult = await raf.readInto(buffer, bufferStart, readLen);
+        length = readResult;
+        if (length <= 0) break;
+
+        blockPos++;
+        // 章节在buffer的偏移量
+        var chapterOffset = 0;
+        // 当前剩余可分配的长度
+        length += bufferStart;
+        var strLength = length;
+        // 分章的位置
+        chapterPos = 0;
+
+        while (strLength > 0) {
+          chapterPos++;
+          // 是否长度超过一章
+          if (strLength > _maxLengthWithNoToc) {
+            // 在buffer中一章的终止点
+            var end = length;
+            // 寻找换行符作为终止点（对应原项目 for (i in chapterOffset + maxLengthWithNoToc until length)）
+            for (int i = chapterOffset + _maxLengthWithNoToc; i < length; i++) {
+              if (buffer[i] == _blank) {
+                end = i;
+                break;
+              }
+            }
+            final content = _decodeBytes(
+              Uint8List.sublistView(buffer, chapterOffset, end),
+              _charset,
+            );
+            bookWordCount += content.length;
+            lastChapterWordCount = content.length;
+            final chapter = BookChapter();
+            chapter.title = '第$blockPos章($chapterPos)';
+            chapter.start = toc.isNotEmpty ? (toc.last.end ?? curOffset) : curOffset;
+            chapter.end = chapter.start! + (end - chapterOffset);
+            chapter.wordCount = StringUtils.wordCountFormat(content.length);
+            toc.add(chapter);
+            // 减去已经被分配的长度
+            strLength -= (end - chapterOffset);
+            // 设置偏移的位置
+            chapterOffset = end;
+          } else {
+            // 剩余内容不足一章，移到缓冲区开头
+            for (int i = 0; i < strLength; i++) {
+              buffer[i] = buffer[length - strLength + i];
+            }
+            length -= strLength;
+            bufferStart = strLength;
+            strLength = 0;
+          }
+        }
+        // block的偏移点
+        curOffset += length;
+      }
+
+      // 设置结尾章节（对应原项目 Line 413-428）
+      final content = _decodeBytes(
+        Uint8List.sublistView(buffer, 0, bufferStart),
+        _charset,
+      );
+      bookWordCount += content.length;
+      if (bufferStart > 100 || toc.isEmpty) {
+        final chapter = BookChapter();
+        chapter.title = '第$blockPos章($chapterPos)';
+        chapter.start = toc.isNotEmpty ? (toc.last.end ?? curOffset) : curOffset;
+        chapter.end = chapter.start! + bufferStart;
+        chapter.wordCount = StringUtils.wordCountFormat(content.length);
+        toc.add(chapter);
+      } else {
+        final wordCount = lastChapterWordCount + content.length;
+        final lastCh = toc.lastOrNull;
+        if (lastCh != null) {
+          lastCh.end = (lastCh.end ?? 0) + bufferStart;
+          lastCh.wordCount = StringUtils.wordCountFormat(wordCount);
+        }
+      }
+    } finally {
+      await raf.close();
+    }
+
+    return (toc, bookWordCount);
+  }
+
+  /// 获取合适的目录规则（对应原项目 getTocRule）
+  Future<RegExp?> _getTocRule(String content) async {
+    final rules = await _getTocRules();
+    final reversedRules = rules.reversed.toList();
+    var maxNum = 1;
+    RegExp? tocPattern;
+
+    for (final tocRule in reversedRules) {
+      RegExp? pattern;
+      try {
+        pattern = RegExp(tocRule.rule, multiLine: true);
       } catch (e) {
         continue;
       }
+
+      final matches = pattern.allMatches(content).toList();
+      var start = 0;
+      var num = 0;
+      for (final match in matches) {
+        if (start == 0 || match.start - start > 1000) {
+          num++;
+          start = match.end;
+        }
+      }
+      if (num >= maxNum) {
+        maxNum = num;
+        tocPattern = pattern;
+      }
     }
 
-    return tocPattern ?? '';
+    return tocPattern;
   }
 
   /// 获取启用的目录规则（对应原项目 TextFile.getTocRules Line 467-477）
@@ -312,7 +644,6 @@ class TextFile implements BaseLocalBookParse {
     var rules = await appDb.txtTocRuleDao.enabled;
     final count = await appDb.txtTocRuleDao.count;
     if (count == 0) {
-      // 数据库为空，批量加载默认规则（对应原项目 DefaultData.txtTocRules）
       final defaultRules = await DefaultData.txtTocRules;
       await appDb.txtTocRuleDao.insertTxtTocRule(ruleList: defaultRules);
       rules = defaultRules.where((it) => it.enable).toList();
@@ -320,154 +651,60 @@ class TextFile implements BaseLocalBookParse {
     return rules;
   }
 
-  /// 解析章节（静态方法）
-  static List<BookChapter> _analyzeChapters(
-    String content,
-    String tocRule,
-    bool splitLongChapter,
-  ) {
-    final chapters = <BookChapter>[];
-
-    if (tocRule.isEmpty) {
-      // 没有目录规则，按固定长度分割
-      return _splitByLengthStatic(content);
-    }
-
+  /// 解码字节数据为字符串
+  static String _decodeBytes(Uint8List bytes, Encoding charset) {
     try {
-      final regex = RegExp(tocRule, multiLine: true);
-      final matches = regex.allMatches(content).toList();
-
-      if (matches.isEmpty) {
-        // 没有匹配到章节，按固定长度分割
-        return _splitByLengthStatic(content);
-      }
-
-      for (int i = 0; i < matches.length; i++) {
-        final match = matches[i];
-        final title = match.group(0)?.trim() ?? '章节${i + 1}';
-        final start = match.start;
-        final end = (i + 1 < matches.length)
-            ? matches[i + 1].start
-            : content.length;
-
-        final chapter = BookChapter(title: title, start: start, end: end);
-
-        // 长章节拆分
-        if (splitLongChapter &&
-            chapters.isNotEmpty &&
-            (start - (chapters.last.end ?? 0)) > maxLengthWithToc) {
-          final lastChapter = chapters.last;
-          final lastTitle = lastChapter.title;
-          final lastStart = lastChapter.start ?? 0;
-          final lastEnd = start;
-          final splitChapters = _splitLongChapterStatic(
-            content,
-            lastStart,
-            lastEnd,
-            lastTitle,
-          );
-          if (splitChapters.isNotEmpty) {
-            chapters.removeLast();
-            chapters.addAll(splitChapters);
-          }
-        }
-
-        chapters.add(chapter);
-      }
-
-      // 处理最后一个章节的长章节拆分
-      if (chapters.isNotEmpty && splitLongChapter) {
-        final lastChapter = chapters.last;
-        final lastStart = lastChapter.start ?? 0;
-        final lastEnd = lastChapter.end ?? 0;
-        if (lastEnd - lastStart > maxLengthWithToc) {
-          final lastTitle = lastChapter.title;
-          final splitChapters = _splitLongChapterStatic(
-            content,
-            lastStart,
-            lastEnd,
-            lastTitle,
-          );
-          if (splitChapters.isNotEmpty) {
-            chapters.removeLast();
-            chapters.addAll(splitChapters);
-          }
-        }
+      if (charset == gbk) {
+        return gbk.decode(bytes);
+      } else if (charset == utf16) {
+        return utf16.decode(bytes);
+      } else if (charset == utf32) {
+        return utf32.decode(bytes);
+      } else {
+        return utf8.decode(bytes, allowMalformed: true);
       }
     } catch (e) {
-      // 解析失败，按固定长度分割
-      return _splitByLengthStatic(content);
-    }
-
-    return chapters;
-  }
-
-  /// 拆分超长章节
-  static List<BookChapter> _splitLongChapterStatic(
-    String content,
-    int start,
-    int end,
-    String title,
-  ) {
-    final chapters = <BookChapter>[];
-    var curOffset = start;
-    var partIndex = 1;
-
-    while (curOffset < end) {
-      var chapterEnd = curOffset + maxLengthWithToc;
-      if (chapterEnd >= end) {
-        chapterEnd = end;
-      } else {
-        for (int i = chapterEnd; i < end && i < chapterEnd + 1024; i++) {
-          if (content[i] == '\n') {
-            chapterEnd = i + 1;
-            break;
-          }
-        }
+      // 解码失败时尝试 utf8
+      try {
+        return utf8.decode(bytes, allowMalformed: true);
+      } catch (e2) {
+        return '';
       }
-
-      final partTitle = '$title($partIndex)';
-      final chapter = BookChapter(
-        title: partTitle,
-        start: curOffset,
-        end: chapterEnd,
-      );
-      chapters.add(chapter);
-      curOffset = chapterEnd;
-      partIndex++;
     }
-
-    return chapters;
   }
 
-  /// 按固定长度分割章节
-  static List<BookChapter> _splitByLengthStatic(String content) {
-    final chapters = <BookChapter>[];
-    final chunkSize = maxLengthWithNoToc;
-
-    for (int i = 0; i < content.length; i += chunkSize) {
-      final end = (i + chunkSize < content.length)
-          ? i + chunkSize
-          : content.length;
-      final title = '第${chapters.length + 1}章';
-
-      final chapter = BookChapter(title: title, start: i, end: end);
-
-      chapters.add(chapter);
+  /// 计算字符串在指定编码下的字节长度（对应原项目 content.toByteArray(charset).size）
+  int _stringToByteLength(String content, Encoding charset) {
+    try {
+      if (charset == gbk) {
+        return gbk.encode(content).length;
+      } else if (charset == utf16) {
+        return utf16.encode(content).length;
+      } else if (charset == utf32) {
+        return utf32.encode(content).length;
+      } else {
+        return utf8.encode(content).length;
+      }
+    } catch (e) {
+      return utf8.encode(content).length;
     }
-
-    return chapters;
   }
 
-  /// 根据标题查找内容
+  /// 对应原项目 Kotlin 的 substringAfter
+  /// 返回在 [delimiter] 之后的部分，如果未找到则返回原字符串
+  static String _substringAfter(String str, String delimiter) {
+    final index = str.indexOf(delimiter);
+    if (index == -1) return str;
+    return str.substring(index + delimiter.length);
+  }
+
+  /// 根据标题查找内容（回退方案，当章节没有位置信息时使用）
   Future<String?> _findContentByTitle(File file, String title) async {
     try {
-      // 读取字节并根据编码解码
       final bytes = await file.readAsBytes();
       final content = _decodeBytes(bytes, _charset);
 
       final lines = content.split('\n');
-
       bool found = false;
       final contentLines = <String>[];
 
@@ -476,9 +713,7 @@ class TextFile implements BaseLocalBookParse {
           found = true;
           continue;
         }
-
         if (found) {
-          // 检查是否是下一章的开始
           if (_isChapterStart(line)) {
             break;
           }

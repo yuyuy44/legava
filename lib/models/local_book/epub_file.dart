@@ -360,11 +360,18 @@ class EpubFile implements BaseLocalBookParse {
 
       // 清理不需要的元素（对应原项目 Line 161-177）
       for (final element in elements) {
+        // title标签中的内容不需要显示在正文中，去除（对应原项目 Line 161）
         element.querySelectorAll('title').forEach((e) => e.remove());
+        // 去除隐藏元素（对应原项目 Line 162）
         element
             .querySelectorAll('[style*=display:none]')
             .forEach((e) => e.remove());
-        // 处理img标签
+        // img[src="cover.jpeg"] 去重（对应原项目 Line 163-165）
+        final coverImgs = element.querySelectorAll('img[src="cover.jpeg"]');
+        for (int i = 1; i < coverImgs.length; i++) {
+          coverImgs[i].remove();
+        }
+        // 处理img标签（对应原项目 Line 166-173）
         element.querySelectorAll('img').forEach((imgElement) {
           if (imgElement.attributes.length <= 1) return;
           final src = imgElement.attributes['src'];
@@ -373,6 +380,15 @@ class EpubFile implements BaseLocalBookParse {
             imgElement.attributes['src'] = src;
           }
         });
+      }
+
+      // ruby标签处理（对应原项目 Line 174-176）
+      // 根据book.getDelTag(Book.rubyTag)决定是否删除rp, rt标签（注音标签）
+      if (_book.getDelTag(Book.rubyTag)) {
+        for (final element in elements) {
+          element.querySelectorAll('rp').forEach((e) => e.remove());
+          element.querySelectorAll('rt').forEach((e) => e.remove());
+        }
       }
 
       // 拼接HTML并格式化（对应原项目 Line 178-179）
@@ -442,6 +458,12 @@ class EpubFile implements BaseLocalBookParse {
       bodyElement = html_parser.parse(bodyString).body!;
     }
 
+    // H标签处理（对应原项目 Line 232-238）
+    // 根据book.getDelTag(Book.hTag)决定是否删除h1-h6标签
+    if (_book.getDelTag(Book.hTag)) {
+      bodyElement.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((e) => e.remove());
+    }
+
     // 处理image标签（对应原项目 Line 239-248）
     bodyElement.querySelectorAll('image').forEach((imgElement) {
       imgElement.replaceWith(dom.Element.tag('img')
@@ -496,27 +518,45 @@ class EpubFile implements BaseLocalBookParse {
     try {
       final epubBook = await _getEpubBook();
       if (epubBook == null) {
+        // 对应原项目 eFile = null; book.intro = "书籍导入异常"
+        EpubFile._instance = null;
+        _book.intro = '书籍导入异常';
         return;
-      }
-
-      // 更新书名
-      if (epubBook.title != null && epubBook.title!.isNotEmpty) {
-        _book.name = epubBook.title!;
-      }
-
-      // 更新作者
-      if (epubBook.author != null && epubBook.author!.isNotEmpty) {
-        _book.author = epubBook.author!;
-      }
-
-      // 更新简介（epub_plus中使用schema?.package?.metadata?.description字段）
-      final summary = epubBook.schema?.package?.metadata?.description;
-      if (summary != null && summary.isNotEmpty) {
-        _book.intro = summary;
       }
 
       // 更新封面
       _upBookCover(false);
+
+      // 更新书名（对应原项目 book.name = metadata.firstTitle）
+      final metadata = epubBook.schema?.package?.metadata;
+      _book.name = metadata?.titles.firstOrNull ?? '';
+
+      // 书名为空时使用 originName 作为备选（对应原项目 Line 291）
+      if (_book.name.isEmpty) {
+        _book.name = _book.originName.replaceAll('.epub', '');
+      }
+
+      // 更新作者（对应原项目 Line 294-297）
+      final authors = metadata?.creators ?? [];
+      if (authors.isNotEmpty) {
+        _book.author = authors.first.toString().replaceAll(RegExp(r'^, |, $'), '');
+      }
+
+      // 更新简介（对应原项目 Line 299-306）
+      final description = metadata?.description;
+      if (description != null && description.isNotEmpty) {
+        // 检查是否为XML格式（对应原项目 desc.isXml()）
+        if (description.contains('<') && description.contains('>')) {
+          try {
+            final doc = html_parser.parse(description);
+            _book.intro = doc.body?.text ?? description;
+          } catch (e) {
+            _book.intro = description;
+          }
+        } else {
+          _book.intro = description;
+        }
+      }
     } catch (e) {
       // 更新书籍信息失败
     }

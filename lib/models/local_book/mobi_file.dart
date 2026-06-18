@@ -14,6 +14,7 @@ import 'dart:typed_data';
 import 'package:path_provider/path_provider.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legado_flutter/helpers/html_formatter.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import 'base_local_book_parse.dart';
@@ -95,7 +96,7 @@ class MobiFile implements BaseLocalBookParse {
       final mobiData = _getInstance(book)._mobiBookData;
 
       if (mobiData == null) {
-        // 重置单例
+        // 重置单例（对应原项目 mFile = null）
         _instance = null;
         _instanceBookUrl = null;
         book.intro = '书籍导入异常'; // 对应原项目 Line 90
@@ -105,10 +106,38 @@ class MobiFile implements BaseLocalBookParse {
       // 更新封面
       await _upBookCover(mobiData);
 
-      // 更新书籍信息（对应原项目 Line 93-97）
+      // 更新书籍信息（对应原项目 Line 298-312）
       final metadata = mobiData.getMetadata();
-      book.name = metadata.title ?? '';
-      book.author = metadata.language ?? '未知作者';
+      final exth = mobiData.headers.exth;
+
+      // 书名：优先从EXTH获取，否则从MobiHeader获取
+      final exthTitle = exth['title'] as String?;
+      book.name = (exthTitle != null && exthTitle.isNotEmpty)
+          ? exthTitle
+          : (metadata.title ?? '');
+
+      // 书名为空时使用 originName 去掉扩展名作为备选（对应原项目 Line 306-307）
+      if (book.name.isEmpty) {
+        book.name = book.originName.replaceAll(RegExp(r'\.(mobi|azw3)$', caseSensitive: false), '');
+      }
+
+      // 更新作者（对应原项目 Line 308-309）
+      // EXTH中creator字段存储作者信息，many=true表示可能有多个
+      final creatorData = exth['creator'];
+      if (creatorData is List && creatorData.isNotEmpty) {
+        book.author = creatorData.first.toString().replaceAll(RegExp(r'^, |, $'), '');
+      } else if (creatorData is String && creatorData.isNotEmpty) {
+        book.author = creatorData.replaceAll(RegExp(r'^, |, $'), '');
+      } else {
+        book.author = '未知作者';
+      }
+
+      // 更新简介（对应原项目 Line 310-312）
+      // 原项目使用 HtmlFormatter.format(metadata.description) 格式化简介
+      final description = exth['description'] as String?;
+      if (description != null && description.isNotEmpty) {
+        book.intro = HtmlFormatter.format(description);
+      }
     } catch (e) {
       book.intro = '书籍导入异常';
     }
@@ -337,8 +366,25 @@ class MobiFile implements BaseLocalBookParse {
       sb.write(kf6Book.getSectionText(section));
     }
 
-    // 简化：不使甤 Jsoup，直接返回 HTML
-    return _format(sb.toString());
+    // 使用 html 解析并清理（对应原项目 Line 206-214）
+    final soup = html_parser.parse(sb.toString());
+
+    // 删除title标签（对应原项目 soup.select("title").remove()）
+    soup.querySelectorAll('title').forEach((e) => e.remove());
+    // 删除隐藏元素（对应原项目 soup.select("[style*=display:none]").remove()）
+    soup.querySelectorAll('[style*=display:none]').forEach((e) => e.remove());
+
+    // 处理img[recindex]属性（对应原项目 Line 210-213）
+    // KF6内容中img标签使用recindex属性引用图片，需转换为src属性
+    soup.querySelectorAll('img[recindex]').forEach((imgElement) {
+      final recindex = imgElement.attributes['recindex'];
+      imgElement.attributes.clear();
+      if (recindex != null) {
+        imgElement.attributes['src'] = 'recindex:$recindex';
+      }
+    });
+
+    return _format(soup.outerHtml);
   }
 
   /// 获取 KF8 章节内容（对应原项目 getContentKF8）
@@ -382,13 +428,21 @@ class MobiFile implements BaseLocalBookParse {
       sb.write(kf8Book.getSectionText(section));
     }
 
-    // 简化：不使用 Jsoup，直接返回 HTML
-    return _format(sb.toString());
+    // 使用 html 解析并清理（对应原项目 Line 244-247）
+    final soup = html_parser.parse(sb.toString());
+
+    // 删除title标签（对应原项目 soup.select("title").remove()）
+    soup.querySelectorAll('title').forEach((e) => e.remove());
+    // 删除隐藏元素（对应原项目 soup.select("[style*=display:none]").remove()）
+    soup.querySelectorAll('[style*=display:none]').forEach((e) => e.remove());
+
+    return _format(soup.outerHtml);
   }
 
-  /// 格式化 HTML（对应原项目 format）
+  /// 格式化 HTML（对应原项目 format Line 252-256）
+  /// 原项目调用 HtmlFormatter.formatKeepImg 后再移除声明
   String _format(String html) {
-    return html
+    return HtmlFormatter.formatKeepImg(html)
         .replaceAll(RegExp(r'<\?xml[^>]*\?>'), '') // 移除 XML 声明
         .replaceAll(RegExp(r'<!DOCTYPE[^>]*>'), ''); // 移除 DOCTYPE 声明
   }
@@ -431,8 +485,8 @@ class MobiFile implements BaseLocalBookParse {
   Future<Uint8List?> _extractCover(MobiBook mobiData) async {
     try {
       // 从 EXTH 头中获取封面偏移量
-      final metadata = mobiData.getMetadata();
-      final coverOffset = metadata.exth?['coverOffset'] as int?;
+      final exth = mobiData.headers.exth;
+      final coverOffset = exth['coverOffset'] as int?;
 
       if (coverOffset == null || coverOffset < 0) {
         return null;

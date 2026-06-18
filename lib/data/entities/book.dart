@@ -763,6 +763,12 @@ class Book with RuleDataInterface, BaseBook {
 
   // ==================== 原项目其他方法 ====================
 
+  /// 释放HTML数据（对应原项目 releaseHtmlData）
+  void releaseHtmlData() {
+    infoHtml = null;
+    tocHtml = null;
+  }
+
   /// 创建书签（对应原项目 createBookMark）
   Bookmark createBookMark() {
     return Bookmark(bookName: name, bookAuthor: author);
