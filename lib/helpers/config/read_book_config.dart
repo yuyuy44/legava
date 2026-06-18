@@ -7,8 +7,8 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -75,11 +75,56 @@ class ReadBookConfig {
   /// 通过采样图片底部 30% 区域的像素计算得出
   static int bgMeanColor = 0;
 
+  /// 应用文件目录路径缓存（对应原项目 appCtx.externalFiles）
+  ///
+  /// 在 initConfigs() 中初始化，供 Config 类的 curBgDrawable() 和 getBgPath() 使用
+  static String? _appFilesDir;
+
+  /// 默认配置列表缓存（对应原项目 DefaultData.readConfigs）
+  ///
+  /// 在 initConfigs() 中从 assets 加载并缓存，供 resetAll() 使用
+  static List<Config>? _defaultConfigs;
+
+  /// 获取背景图片目录路径（对应原项目 appCtx.externalFiles.getFile("bg")）
+  ///
+  /// 返回: 背景图片目录路径，如果未初始化则返回空字符串
+  static String get bgDirPath {
+    if (_appFilesDir == null) return '';
+    return path.join(_appFilesDir!, 'legado', 'bg');
+  }
+
+  /// 阅读模式样式选择索引（对应原项目 ReadBookConfig.readStyleSelect Line 208-213）
+  static int _readStyleSelect = 0;
+  static int get readStyleSelect => _readStyleSelect;
+  static set readStyleSelect(int value) {
+    _readStyleSelect = value.clamp(0, configList.length - 1);
+    final prefs = AppConfig.instance.prefs;
+    if (prefs.getInt(PreferKey.readStyleSelect) != _readStyleSelect) {
+      prefs.setInt(PreferKey.readStyleSelect, _readStyleSelect);
+    }
+  }
+
+  /// 漫画模式样式选择索引（对应原项目 ReadBookConfig.comicStyleSelect Line 215-220）
+  static int _comicStyleSelect = 0;
+  static int get comicStyleSelect => _comicStyleSelect;
+  static set comicStyleSelect(int value) {
+    _comicStyleSelect = value.clamp(0, configList.length - 1);
+    final prefs = AppConfig.instance.prefs;
+    if (prefs.getInt(PreferKey.comicStyleSelect) != _comicStyleSelect) {
+      prefs.setInt(PreferKey.comicStyleSelect, _comicStyleSelect);
+    }
+  }
+
   /// 当前选择的样式索引（对应原项目 ReadBookConfig.styleSelect Line 199-207）
-  static int _styleSelect = 0;
-  static int get styleSelect => _styleSelect;
+  ///
+  /// 根据 isComic 返回对应的 readStyleSelect 或 comicStyleSelect
+  static int get styleSelect => isComic ? comicStyleSelect : readStyleSelect;
   static set styleSelect(int value) {
-    _styleSelect = value.clamp(0, configList.length - 1);
+    if (isComic) {
+      comicStyleSelect = value;
+    } else {
+      readStyleSelect = value;
+    }
   }
 
   /// 当前使用的配置（对应原项目 ReadBookConfig.durConfig Line 49-56）
@@ -88,7 +133,20 @@ class ReadBookConfig {
       // 如果配置列表为空，返回默认配置
       return Config();
     }
-    return configList[_styleSelect.clamp(0, configList.length - 1)];
+    return getConfig(styleSelect);
+  }
+
+  /// 获取指定索引的配置（对应原项目 ReadBookConfig.getConfig Line 69-74）
+  ///
+  /// 当配置列表不足5个时，自动重置为默认配置
+  static Config getConfig(int index) {
+    if (configList.length < 5) {
+      resetAll();
+    }
+    if (index < 0 || index >= configList.length) {
+      return configList[0];
+    }
+    return configList[index];
   }
 
   /// 更新背景颜色（对应原项目 ReadBookConfig.upBg Line 107-117）
@@ -385,6 +443,31 @@ class ReadBookConfig {
 
   /// 初始化阅读配置（对应原项目的 fun initConfigs()）
   static Future<void> initConfigs() async {
+    // 1. 缓存应用文件目录路径（对应原项目 appCtx.externalFiles）
+    //    供 Config 类的 curBgDrawable() 和 getBgPath() 同步使用
+    try {
+      final appDocDir = await getApplicationDocumentsDirectory();
+      _appFilesDir = appDocDir.path;
+    } catch (_) {
+      _appFilesDir = '';
+    }
+
+    // 2. 加载并缓存默认配置列表（对应原项目 DefaultData.readConfigs）
+    //    供 resetAll() 同步使用，避免循环依赖 DefaultData
+    try {
+      final jsonString = await rootBundle.loadString(
+        'assets/defaultData/readConfig.json',
+      );
+      final List<dynamic> jsonList = jsonDecode(jsonString);
+      _defaultConfigs = jsonList
+          .map((e) => Config.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      AppLog().put('加载默认阅读配置失败', error: e);
+      _defaultConfigs = null;
+    }
+
+    // 3. 加载用户配置文件
     try {
       final configPath = await configFilePath;
       final configFile = File(configPath);
@@ -397,20 +480,26 @@ class ReadBookConfig {
           list.map((item) => Config.fromJson(item as Map<String, dynamic>)),
         );
       } else {
-        // 使用默认配置
+        // 使用默认配置（对应原项目 Line 87: configs ?: DefaultData.readConfigs）
         configList.clear();
-        for (var i = 0; i < 5; i++) {
-          configList.add(Config());
-        }
+        configList.addAll(_defaultConfigs ?? _createFallbackDefaults());
       }
     } catch (e) {
       AppLog().put('读取排版配置文件出错', error: e);
       // 出错时使用默认配置
       configList.clear();
-      for (var i = 0; i < 5; i++) {
-        configList.add(Config());
-      }
+      configList.addAll(_defaultConfigs ?? _createFallbackDefaults());
     }
+
+    // 4. 从 SharedPreferences 加载样式选择索引（对应原项目字段初始化时的 getPrefInt）
+    final prefs = AppConfig.instance.prefs;
+    _readStyleSelect = prefs.getInt(PreferKey.readStyleSelect) ?? 0;
+    _comicStyleSelect = prefs.getInt(PreferKey.comicStyleSelect) ?? _readStyleSelect;
+  }
+
+  /// 创建备用默认配置（当 assets 加载失败时使用）
+  static List<Config> _createFallbackDefaults() {
+    return List.generate(5, (_) => Config());
   }
 
   /// 初始化共享配置（对应原项目的 fun initShareConfig()）
@@ -457,14 +546,18 @@ class ReadBookConfig {
   /// 删除当前配置（对应原项目 ReadBookConfig.deleteDur Line 133-143）
   ///
   /// 只有当配置数量大于5时才允许删除，保留至少5个默认配置
+  /// 删除后分别调整 readStyleSelect 和 comicStyleSelect 索引
   ///
   /// 返回: 是否删除成功
   static bool deleteDur() {
     if (configList.length > 5) {
-      final removeIndex = _styleSelect;
+      final removeIndex = styleSelect;
       configList.removeAt(removeIndex);
-      if (removeIndex <= _styleSelect) {
-        _styleSelect = (_styleSelect - 1).clamp(0, configList.length - 1);
+      if (removeIndex <= _readStyleSelect) {
+        _readStyleSelect = (_readStyleSelect - 1).clamp(0, configList.length - 1);
+      }
+      if (removeIndex <= _comicStyleSelect) {
+        _comicStyleSelect = (_comicStyleSelect - 1).clamp(0, configList.length - 1);
       }
       return true;
     }
@@ -530,17 +623,11 @@ class ReadBookConfig {
       // 1. 收集所有配置中使用的背景图片路径（对应原项目 Line 166-173）
       final bgs = <String>{};
       for (final config in configList) {
-        // 日间模式背景
-        if (config.bgType == 2 && config.bgStr.isNotEmpty) {
-          bgs.add(config.bgStr);
-        }
-        // 夜间模式背景
-        if (config.bgTypeNight == 2 && config.bgStrNight.isNotEmpty) {
-          bgs.add(config.bgStrNight);
-        }
-        // 墨水屏模式背景
-        if (config.bgTypeEInk == 2 && config.bgStrEInk.isNotEmpty) {
-          bgs.add(config.bgStrEInk);
+        for (var i = 0; i < 3; i++) {
+          final bgPath = config.getBgPath(i);
+          if (bgPath != null) {
+            bgs.add(bgPath);
+          }
         }
       }
 
@@ -573,6 +660,17 @@ class ReadBookConfig {
         await zipFile.delete();
       }
     } catch (_) {}
+  }
+
+  /// 重置所有配置为默认值（对应原项目 ReadBookConfig.resetAll Line 184-190）
+  ///
+  /// 当配置列表不足5个时调用，使用 DefaultData.readConfigs 重置为默认配置
+  /// 保留当前配置不变，补充缺失的配置项
+  static void resetAll() {
+    final defaults = _defaultConfigs ?? _createFallbackDefaults();
+    configList.clear();
+    configList.addAll(defaults.map((c) => c.copyWith()));
+    saveConfigList();
   }
 
   /// 导入阅读配置（对应原项目 ReadBookConfig.import Line 460-528）
@@ -1220,31 +1318,6 @@ class Config {
     }
   }
 
-  /// 获取当前文字颜色（对应原项目 Config.curTextColor Line 624-633）
-  int curTextColor() {
-    if (AppConfig.instance.isEInkMode) {
-      return _parseColor(textColorEInk);
-    } else if (AppConfig.instance.isNightTheme) {
-      return _parseColor(textColorNight);
-    } else {
-      return _parseColor(textColor);
-    }
-  }
-
-  /// 设置当前主题的文字颜色（对应原项目 Config.setCurTextColor Line 615-622）
-  ///
-  /// [color] 颜色值（int）
-  void setCurTextColor(int color) {
-    final hexColor = _colorToHex(color);
-    if (AppConfig.instance.isEInkMode) {
-      textColorEInk = hexColor;
-    } else if (AppConfig.instance.isNightTheme) {
-      textColorNight = hexColor;
-    } else {
-      textColor = hexColor;
-    }
-  }
-
   /// 获取当前主题的状态栏图标是否暗色（对应原项目 Config.curStatusIconDark Line 643-649）
   bool curStatusIconDark() {
     if (AppConfig.instance.isEInkMode) {
@@ -1304,6 +1377,160 @@ class Config {
     }
   }
 
+  // ==================== 颜色值延迟缓存（对应原项目 Config.initColorInt Line 598-603）====================
+
+  /// EInk 文字颜色 int 缓存
+  int _textColorIntEInk = -1;
+
+  /// 夜间文字颜色 int 缓存
+  int _textColorIntNight = -1;
+
+  /// 白天文字颜色 int 缓存
+  int _textColorInt = -1;
+
+  /// 是否已初始化颜色缓存
+  bool _initColorInt = false;
+
+  /// 初始化颜色 int 缓存（对应原项目 Config.initColorInt Line 598-603）
+  ///
+  /// 延迟初始化，避免每次调用 curTextColor() 都重新解析字符串
+  void _initColorIntCache() {
+    _textColorIntEInk = _parseColor(textColorEInk);
+    _textColorIntNight = _parseColor(textColorNight);
+    _textColorInt = _parseColor(textColor);
+    _initColorInt = true;
+  }
+
+  /// 获取当前文字颜色（带缓存，对应原项目 Config.curTextColor Line 624-633）
+  ///
+  /// 使用延迟缓存机制，首次调用时解析颜色字符串并缓存 int 值，
+  /// 后续调用直接返回缓存值，避免重复解析
+  int curTextColor() {
+    if (!_initColorInt) {
+      _initColorIntCache();
+    }
+    if (AppConfig.instance.isEInkMode) {
+      return _textColorIntEInk;
+    } else if (AppConfig.instance.isNightTheme) {
+      return _textColorIntNight;
+    } else {
+      return _textColorInt;
+    }
+  }
+
+  /// 设置当前主题的文字颜色（对应原项目 Config.setCurTextColor Line 615-622）
+  ///
+  /// [color] 颜色值（int）
+  void setCurTextColor(int color) {
+    final hexColor = _colorToHex(color);
+    if (AppConfig.instance.isEInkMode) {
+      textColorEInk = hexColor;
+      _textColorIntEInk = color;
+    } else if (AppConfig.instance.isNightTheme) {
+      textColorNight = hexColor;
+      _textColorIntNight = color;
+    } else {
+      textColor = hexColor;
+      _textColorInt = color;
+    }
+  }
+
+  // ==================== 背景相关方法 ====================
+
+  /// 获取当前背景 Drawable 信息（对应原项目 Config.curBgDrawable Line 700-730）
+  ///
+  /// Flutter 中没有 Android Drawable，返回 [BgDrawableInfo] 包含背景类型和颜色/路径信息
+  ///
+  /// - bgType == 0: 纯色背景，[BgDrawableInfo.color] 有值
+  /// - bgType == 1: Assets 图片背景，[BgDrawableInfo.assetPath] 有值
+  /// - bgType == 2: 文件图片背景，[BgDrawableInfo.imagePath] 有值
+  /// - bgType == 3: 网络图片背景，[BgDrawableInfo.networkUrl] 有值（暂不支持渲染）
+  BgDrawableInfo curBgDrawable() {
+    final bgType = curBgType();
+    final bgStr = curBgStr();
+
+    try {
+      switch (bgType) {
+        case 0:
+          // 纯色背景（对应原项目 Line 708: ColorDrawable(Color.parseColor(curBgStr()))）
+          return BgDrawableInfo(color: _parseColor(bgStr));
+        case 1:
+          // Assets 图片背景（对应原项目 Line 709-712）
+          // 原项目: val path = "bg" + File.separator + curBgStr()
+          final assetPath = 'bg/$bgStr';
+          return BgDrawableInfo(assetPath: assetPath);
+        case 2:
+          // 文件图片背景（对应原项目 Line 714-722）
+          // 原项目: 如果 bgStr 包含路径分隔符则直接使用，否则拼接 externalFiles/bg/
+          String imagePath = bgStr;
+          if (!bgStr.contains('/') && !bgStr.contains('\\')) {
+            // 不包含路径分隔符，拼接 bg 目录
+            // 对应原项目: FileUtils.getPath(appCtx.externalFiles, "bg", curBgStr())
+            final bgDir = ReadBookConfig.bgDirPath;
+            if (bgDir.isNotEmpty) {
+              imagePath = path.join(bgDir, bgStr);
+            }
+          }
+          return BgDrawableInfo(imagePath: imagePath);
+        case 3:
+          // 网络图片背景（对应原项目 bgType == 3）
+          // TODO: [网络图片背景] 需实现网络图片下载和缓存后渲染
+          return BgDrawableInfo(networkUrl: bgStr);
+        default:
+          // 未知类型，回退为文件图片背景处理
+          String imagePath = bgStr;
+          if (!bgStr.contains('/') && !bgStr.contains('\\')) {
+            final bgDir = ReadBookConfig.bgDirPath;
+            if (bgDir.isNotEmpty) {
+              imagePath = path.join(bgDir, bgStr);
+            }
+          }
+          return BgDrawableInfo(imagePath: imagePath);
+      }
+    } catch (_) {
+      // 解析失败，返回默认背景色（对应原项目 Line 729: 返回默认背景）
+      return BgDrawableInfo(color: 0xFFEEEEEE);
+    }
+  }
+
+  /// 获取指定背景类型的文件路径（对应原项目 Config.getBgPath Line 732-754）
+  ///
+  /// 用于清理未使用的背景图文件
+  ///
+  /// [bgIndex] 背景索引 (0:白天, 1:夜间, 2:EInk)
+  ///
+  /// 返回: 如果 bgType == 2 则返回文件路径，否则返回 null
+  String? getBgPath(int bgIndex) {
+    final bgTypeValue = switch (bgIndex) {
+      0 => bgType,
+      1 => bgTypeNight,
+      2 => bgTypeEInk,
+      _ => throw ArgumentError('unknown bgIndex: $bgIndex'),
+    };
+
+    if (bgTypeValue != 2) {
+      return null;
+    }
+
+    final bgStrValue = switch (bgIndex) {
+      0 => bgStr,
+      1 => bgStrNight,
+      2 => bgStrEInk,
+      _ => throw ArgumentError('unknown bgIndex: $bgIndex'),
+    };
+
+    // 对应原项目: 如果 bgStr 包含路径分隔符则直接使用，否则拼接 externalFiles/bg/
+    if (bgStrValue.contains('/') || bgStrValue.contains('\\')) {
+      return bgStrValue;
+    }
+    // 对应原项目: FileUtils.getPath(appCtx.externalFiles, "bg", bgStr)
+    final bgDir = ReadBookConfig.bgDirPath;
+    if (bgDir.isNotEmpty) {
+      return path.join(bgDir, bgStrValue);
+    }
+    return bgStrValue;
+  }
+
   /// 解析颜色字符串为 int 值
   static int _parseColor(String colorStr) {
     try {
@@ -1328,4 +1555,39 @@ class Config {
   String toString() {
     return 'Config{name: $name, textSize: $textSize, textColor: $textColor}';
   }
+}
+
+/// 背景 Drawable 信息（对应原项目 Android Drawable）
+///
+/// Flutter 中没有 Android Drawable 概念，使用此数据类封装背景信息：
+/// - [color] 有值时表示纯色背景
+/// - [assetPath] 有值时表示 Assets 图片背景
+/// - [imagePath] 有值时表示文件图片背景
+/// - [networkUrl] 有值时表示网络图片背景
+class BgDrawableInfo {
+  /// 纯色背景颜色值（对应原项目 ColorDrawable）
+  final int? color;
+
+  /// Assets 图片路径（对应原项目 bgType == 1 的 assets 图片）
+  final String? assetPath;
+
+  /// 文件图片路径（对应原项目 bgType == 2 的文件图片）
+  final String? imagePath;
+
+  /// 网络图片 URL（对应原项目 bgType == 3 的网络图片）
+  final String? networkUrl;
+
+  const BgDrawableInfo({this.color, this.assetPath, this.imagePath, this.networkUrl});
+
+  /// 是否为纯色背景
+  bool get isColor => color != null;
+
+  /// 是否为 Assets 图片背景
+  bool get isAsset => assetPath != null;
+
+  /// 是否为文件图片背景
+  bool get isImage => imagePath != null;
+
+  /// 是否为网络图片背景
+  bool get isNetwork => networkUrl != null;
 }

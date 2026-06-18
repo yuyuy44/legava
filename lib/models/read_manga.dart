@@ -3,6 +3,7 @@
 /// 负责漫画阅读的状态管理、页面加载、预加载等功能
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path_provider/path_provider.dart';
@@ -10,6 +11,7 @@ import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book_progress.dart'; // BookProgress
+import '../../data/entities/read_record.dart'; // ReadRecord
 import '../../data/app_database.dart';
 import '../../helpers/book/book_help.dart'; // BookHelp
 import '../../helpers/config/app_config.dart'; // AppConfig
@@ -120,8 +122,14 @@ class ReadMangaState {
   /// 模拟章节总数（对应原项目 ReadManga.simulatedChapterSize Line 60）
   final int simulatedChapterSize;
 
+  /// 总章节数（对应原项目 ReadManga.chapterSize Line 50）
+  final int chapterSize;
+
   /// 章节是否已跳转（对应原项目 ReadManga.chapterChanged Line 52）
   final bool chapterChanged;
+
+  /// 是否在书架内打开（对应原项目 ReadManga.inBookshelf Line 46）
+  final bool inBookshelf;
 
   const ReadMangaState({
     this.book,
@@ -133,7 +141,9 @@ class ReadMangaState {
     this.isLoading = false,
     this.error,
     this.simulatedChapterSize = 0,
+    this.chapterSize = 0,
     this.chapterChanged = false,
+    this.inBookshelf = false,
   });
 
   ReadMangaState copyWith({
@@ -146,7 +156,9 @@ class ReadMangaState {
     bool? isLoading,
     String? error,
     int? simulatedChapterSize,
+    int? chapterSize,
     bool? chapterChanged,
+    bool? inBookshelf,
   }) {
     return ReadMangaState(
       book: book ?? this.book,
@@ -158,7 +170,9 @@ class ReadMangaState {
       isLoading: isLoading ?? this.isLoading,
       error: error,
       simulatedChapterSize: simulatedChapterSize ?? this.simulatedChapterSize,
+      chapterSize: chapterSize ?? this.chapterSize,
       chapterChanged: chapterChanged ?? this.chapterChanged,
+      inBookshelf: inBookshelf ?? this.inBookshelf,
     );
   }
 
@@ -178,11 +192,32 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
   /// 加载中的章节索引列表
   final Set<int> _loadingChapters = {};
 
-  /// 已下载的章节索引集合
+  /// 已下载的章节索引集合（对应原项目 ReadManga.downloadedChapters Line 63）
   final Set<int> _downloadedChapters = {};
 
-  /// 下载失败的章节索引及失败次数
+  /// 下载失败的章节索引及失败次数（对应原项目 ReadManga.downloadFailChapters Line 64）
   final Map<int, int> _downloadFailChapters = {};
+
+  /// 阅读时间统计 - 阅读开始时间（对应原项目 ReadManga.readStartTime Line 57）
+  DateTime? _readStartTime;
+
+  /// 阅读时间统计 - 当前阅读记录（对应原项目 ReadManga.readRecord Line 58）
+  ReadRecord? _currentReadRecord;
+
+  /// 预下载任务 Completer（对应原项目 ReadManga.preDownloadTask Line 62）
+  Completer<void>? _preDownloadTaskCompleter;
+
+  /// 下载作用域 Completer（对应原项目 ReadManga.downloadScope Line 65）
+  Completer<void>? _downloadScopeCompleter;
+  bool get _isDownloadScopeActive =>
+      _downloadScopeCompleter != null && !_downloadScopeCompleter!.isCompleted;
+
+  /// 预下载信号量（对应原项目 ReadManga.preDownloadSemaphore Line 66）
+  ///
+  /// 限制并发下载数为 2
+  static const int _maxConcurrentDownloads = 2;
+  int _activeDownloads = 0;
+  final List<Completer<void>> _downloadQueue = [];
 
   ReadMangaNotifier() : super(const ReadMangaState());
 
@@ -351,7 +386,8 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
   /// 下载章节内容（对应原项目 ReadManga.download Line 438-460）
   ///
   /// [chapter] 章节对象
-  Future<void> _download(BookChapter chapter) async {
+  /// [isPreDownload] 是否是预下载（预下载时使用信号量控制并发）
+  Future<void> _download(BookChapter chapter, {bool isPreDownload = false}) async {
     if (state.book == null) {
       _loadingChapters.remove(chapter.index);
       return;
@@ -430,14 +466,29 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
   }
 
   /// 打开漫画书籍（对应原项目 ReadManga.resetData Line 71-90）
-  Future<void> openBook(Book book, {int chapterIndex = 0}) async {
+  Future<void> openBook(Book book, {int chapterIndex = 0, bool inBookshelf = false}) async {
     state = state.copyWith(
       book: book,
       durChapterIndex: chapterIndex,
       durChapterPos: 0,
       isLoading: true,
       error: null,
+      inBookshelf: inBookshelf,
     );
+
+    // 初始化阅读记录（对应原项目 Line 73-74）
+    _readStartTime = DateTime.now();
+    final readTime = await appDb.readRecordDao.getReadTime(bookName: book.name) ?? 0;
+    _currentReadRecord = ReadRecord(
+      bookName: book.name,
+      readTime: readTime,
+      lastRead: DateTime.now().millisecondsSinceEpoch,
+    );
+
+    // 清除下载状态（对应原项目 Line 85-89）
+    _loadingChapters.clear();
+    _downloadedChapters.clear();
+    _downloadFailChapters.clear();
 
     try {
       // 1. 获取书源（对应原项目 Line 115-121）
@@ -451,7 +502,10 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       final chapterCount = await appDb.bookChapterDao.getChapterCount(
         book.bookUrl,
       );
-      state = state.copyWith(simulatedChapterSize: chapterCount);
+      state = state.copyWith(
+        simulatedChapterSize: chapterCount,
+        chapterSize: chapterCount,
+      );
 
       if (chapters.isEmpty) {
         throw Exception('章节列表为空');
@@ -504,7 +558,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     );
     // 同步更新模拟章节总数（对应原项目 ReadManga.simulatedChapterSize）
     if (chapterSize != state.simulatedChapterSize) {
-      state = state.copyWith(simulatedChapterSize: chapterSize);
+      state = state.copyWith(simulatedChapterSize: chapterSize, chapterSize: chapterSize);
     }
     if (state.durChapterIndex >= chapterSize - 1) {
       AppLog().putDebug('跳转下一章失败,没有下一章');
@@ -540,6 +594,8 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       state = state.copyWith(isLoading: false);
 
       AppLog().putDebug('moveToNextChapter-curPageChanged()');
+      // 页面变化处理（对应原项目 Line 293: curPageChanged()）
+      curPageChanged();
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载下一章失败: $e');
       AppLog().put('加载下一章失败', error: e);
@@ -555,7 +611,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       state.book!.bookUrl,
     );
     if (chapterSize != state.simulatedChapterSize) {
-      state = state.copyWith(simulatedChapterSize: chapterSize);
+      state = state.copyWith(simulatedChapterSize: chapterSize, chapterSize: chapterSize);
     }
 
     // 检查是否有上一章（对应原项目 Line 302）
@@ -672,10 +728,10 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     }
   }
 
-  /// 同步阅读进度（对应原项目 ReadManga.syncProgress Line 504-540）
+  /// 同步阅读进度 - 旧版无回调（兼容调用）
   ///
   /// 从服务器拉取进度，如果本地进度更快则上传
-  Future<void> syncProgress() async {
+  Future<void> syncProgressSimple() async {
     if (state.book == null) return;
     if (!AppConfig().syncBookProgress) return;
 
@@ -746,8 +802,10 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     }
   }
 
-  /// 关闭漫画
+  /// 关闭漫画（对应原项目 ReadManga.unregister Line 586-596）
   void close() {
+    cancelPreDownloadTask();
+    _cancelAllDownloads();
     state = const ReadMangaState();
   }
 
@@ -758,11 +816,467 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       durChapterIndex: state.durChapterIndex,
       durChapterPos: state.durChapterPos,
       simulatedChapterSize: state.simulatedChapterSize,
+      chapterSize: state.chapterSize,
       chapterChanged: state.chapterChanged,
       isLoading: state.isLoading,
       error: state.error,
+      inBookshelf: state.inBookshelf,
     );
     _loadingChapters.clear();
+  }
+
+  // ==================== 阅读时长统计（对应原项目 ReadManga.upReadTime Line 129-139） ====================
+
+  /// 更新阅读时间（对应原项目 ReadManga.upReadTime Line 129-139）
+  ///
+  /// 每次切换章节和页面变化时调用
+  void upReadTime() {
+    // 检查是否启用阅读记录（对应原项目 Line 132-134）
+    if (!AppConfig().enableReadRecord) {
+      return;
+    }
+
+    final book = state.book;
+    if (book == null) return;
+
+    // 初始化阅读记录（对应原项目 Line 73-74）
+    _readStartTime ??= DateTime.now();
+
+    if (_currentReadRecord == null) {
+      return;
+    }
+
+    // 计算阅读时长并更新（对应原项目 Line 135-137）
+    final now = DateTime.now();
+    final duration = now.difference(_readStartTime!).inMilliseconds;
+    _currentReadRecord = _currentReadRecord!.copyWith(
+      readTime: _currentReadRecord!.readTime + duration,
+      lastRead: now.millisecondsSinceEpoch,
+    );
+    _readStartTime = now;
+
+    // 异步保存到数据库（对应原项目 Line 138: appDb.readRecordDao.insert）
+    _saveReadRecord();
+  }
+
+  /// 保存阅读记录到数据库
+  Future<void> _saveReadRecord() async {
+    final record = _currentReadRecord;
+    if (record == null) return;
+
+    try {
+      await appDb.readRecordDao.insertReadRecord(record: record);
+    } catch (e) {
+      AppLog().put('保存漫画阅读记录出错', error: e);
+    }
+  }
+
+  // ==================== 页面变化处理（对应原项目 ReadManga.curPageChanged Line 323-326） ====================
+
+  /// 页面变化处理（对应原项目 ReadManga.curPageChanged Line 323-326）
+  ///
+  /// 在章节切换和页面切换时调用，更新阅读时间和触发预下载
+  void curPageChanged() {
+    upReadTime();
+    preDownload();
+  }
+
+  // ==================== 预下载逻辑（对应原项目 ReadManga.preDownload Line 379-408） ====================
+
+  /// 预下载（对应原项目 ReadManga.preDownload Line 379-408）
+  ///
+  /// 前后各预下载多章，使用信号量控制并发
+  void preDownload() {
+    final book = state.book;
+    if (book == null) return;
+
+    // 本地书籍不需要预下载（对应原项目 Line 380）
+    if (book.isLocal) return;
+
+    // 检查预下载配置（对应原项目 Line 382-385）
+    final preDownloadNum = AppConfig().preDownloadNum;
+    if (preDownloadNum < 2) {
+      // 如果预下载数量小于 2，则更新目录
+      upToc();
+      return;
+    }
+
+    // 启动后台预下载任务（对应原项目 Line 386-407）
+    startPreDownloadTask();
+  }
+
+  /// 启动后台预下载任务（对应原项目 ReadManga.preDownload Line 386-407）
+  ///
+  /// 逻辑：
+  /// 1. 取消之前的预下载任务
+  /// 2. 启动新的预下载任务：
+  ///    - 向前预下载：从 durChapterIndex + 2 到 min(durChapterIndex + preDownloadNum, chapterSize)
+  ///    - 向后预下载：从 durChapterIndex - 2 到 max(durChapterIndex - min(5, preDownloadNum), 0)
+  Future<void> startPreDownloadTask() async {
+    if (state.book == null) return;
+
+    // 1. 取消之前的预下载任务（对应原项目 Line 386）
+    await cancelPreDownloadTask();
+
+    // 2. 创建新的预下载任务 Completer
+    _preDownloadTaskCompleter = Completer<void>();
+
+    try {
+      final preDownloadNum = AppConfig().preDownloadNum;
+
+      // 向前预下载（对应原项目 Line 389-396）
+      final forwardTask = _preDownloadForward(preDownloadNum);
+
+      // 向后预下载（对应原项目 Line 397-405）
+      final backwardTask = _preDownloadBackward(preDownloadNum);
+
+      // 等待两个任务完成
+      await Future.wait([forwardTask, backwardTask]);
+    } catch (e) {
+      if (e is Exception && e.toString().contains('下载已取消')) {
+        // 预下载任务已取消
+      } else {
+        AppLog().putDebug('漫画预下载任务失败: $e');
+      }
+    } finally {
+      // 标记任务完成
+      if (_preDownloadTaskCompleter != null &&
+          !_preDownloadTaskCompleter!.isCompleted) {
+        _preDownloadTaskCompleter!.complete();
+      }
+    }
+  }
+
+  /// 向前预下载（对应原项目 Line 389-396）
+  ///
+  /// 从 durChapterIndex + 2 到 min(durChapterIndex + preDownloadNum, chapterSize)
+  Future<void> _preDownloadForward(int preDownloadNum) async {
+    final durChapterIndex = state.durChapterIndex;
+    final chapterSize = state.chapterSize;
+
+    // 计算最大章节索引（对应原项目 Line 391-392）
+    final maxChapterIndex = (durChapterIndex + preDownloadNum)
+        .clamp(0, chapterSize);
+
+    // 遍历章节（对应原项目 Line 393-396）
+    for (int i = durChapterIndex + 2; i <= maxChapterIndex; i++) {
+      // 检查是否已下载（对应原项目 Line 394）
+      if (_downloadedChapters.contains(i)) continue;
+
+      // 检查失败次数（对应原项目 Line 395）
+      if ((_downloadFailChapters[i] ?? 0) >= 3) continue;
+
+      // 预下载章节（对应原项目 Line 396）
+      await _downloadIndex(i);
+    }
+  }
+
+  /// 向后预下载（对应原项目 Line 397-405）
+  ///
+  /// 从 durChapterIndex - 2 到 max(durChapterIndex - min(5, preDownloadNum), 0)
+  Future<void> _preDownloadBackward(int preDownloadNum) async {
+    final durChapterIndex = state.durChapterIndex;
+
+    // 计算最小章节索引（对应原项目 Line 399）
+    final minChapterIndex =
+        (durChapterIndex - (5 < preDownloadNum ? 5 : preDownloadNum))
+            .clamp(0, durChapterIndex);
+
+    // 遍历章节（对应原项目 Line 400-404）
+    for (int i = durChapterIndex - 2; i >= minChapterIndex; i--) {
+      // 检查是否已下载（对应原项目 Line 401）
+      if (_downloadedChapters.contains(i)) continue;
+
+      // 检查失败次数（对应原项目 Line 402）
+      if ((_downloadFailChapters[i] ?? 0) >= 3) continue;
+
+      // 预下载章节（对应原项目 Line 403）
+      await _downloadIndex(i);
+    }
+  }
+
+  /// 预下载章节（对应原项目 ReadManga.downloadIndex Line 417-433）
+  ///
+  /// [index] 章节索引
+  Future<void> _downloadIndex(int index) async {
+    if (index < 0) return;
+
+    // 检查是否超出章节范围（对应原项目 Line 419-422）
+    if (index > state.chapterSize - 1) {
+      upToc();
+      return;
+    }
+
+    final book = state.book;
+    if (book == null) return;
+
+    final chapter = await appDb.bookChapterDao.getChapterByIndex(
+      book.bookUrl,
+      index,
+    );
+    if (chapter == null) return;
+
+    // 检查是否已有内容（对应原项目 Line 425-426）
+    if (await BookHelp.hasContent(book, chapter)) {
+      _downloadedChapters.add(chapter.index);
+    } else {
+      // 延迟 1 秒（对应原项目 Line 428）
+      await Future.delayed(const Duration(seconds: 1));
+
+      // 检查是否已在加载中（对应原项目 Line 429-431）
+      if (_loadingChapters.contains(index)) return;
+
+      _loadingChapters.add(index);
+
+      try {
+        // 获取信号量槽位（对应原项目 Line 430）
+        await _acquireDownloadSlot();
+
+        try {
+          // 下载内容（对应原项目 Line 431）
+          await _download(chapter, isPreDownload: true);
+        } finally {
+          // 释放信号量槽位
+          _releaseDownloadSlot();
+        }
+      } catch (e) {
+        AppLog().putDebug('漫画预下载章节 $index 失败: $e');
+      } finally {
+        _loadingChapters.remove(index);
+      }
+    }
+  }
+
+  /// 取消预下载任务（对应原项目 ReadManga.cancelPreDownloadTask Line 410-415）
+  ///
+  /// 如果当前章节和下一章节都已加载，则取消预下载任务
+  Future<void> cancelPreDownloadTask() async {
+    // 对应原项目 Line 411-414: 只有当前章节和下一章节都已加载时才取消
+    if (state.currentChapter != null && state.nextChapter != null) {
+      if (_preDownloadTaskCompleter != null &&
+          !_preDownloadTaskCompleter!.isCompleted) {
+        _cancelAllDownloads();
+
+        if (!_preDownloadTaskCompleter!.isCompleted) {
+          _preDownloadTaskCompleter!
+              .completeError(Exception('预下载任务已取消'));
+        }
+      }
+      _preDownloadTaskCompleter = null;
+    }
+  }
+
+  // ==================== 信号量控制（对应原项目 Semaphore） ====================
+
+  /// 取消所有下载任务（对应原项目 downloadScope.coroutineContext.cancelChildren）
+  void _cancelAllDownloads() {
+    if (_isDownloadScopeActive) {
+      _downloadScopeCompleter?.complete();
+      _downloadScopeCompleter = null;
+    }
+    // 清空队列
+    for (final completer in _downloadQueue) {
+      if (!completer.isCompleted) {
+        completer.completeError(Exception('下载已取消'));
+      }
+    }
+    _downloadQueue.clear();
+    _activeDownloads = 0;
+  }
+
+  /// 信号量控制：等待可用下载槽位（对应原项目 preDownloadSemaphore.acquire）
+  ///
+  /// 当并发下载数达到上限时，将任务加入队列等待
+  Future<void> _acquireDownloadSlot() async {
+    if (_activeDownloads < _maxConcurrentDownloads) {
+      _activeDownloads++;
+      return;
+    }
+
+    // 当前并发数已达上限，加入队列等待
+    final completer = Completer<void>();
+    _downloadQueue.add(completer);
+    await completer.future;
+    _activeDownloads++;
+  }
+
+  /// 信号量控制：释放下载槽位（对应原项目 preDownloadSemaphore.release）
+  void _releaseDownloadSlot() {
+    _activeDownloads--;
+
+    // 如果队列中有等待的任务，唤醒第一个
+    if (_downloadQueue.isNotEmpty) {
+      final nextCompleter = _downloadQueue.removeAt(0);
+      if (!nextCompleter.isCompleted) {
+        nextCompleter.complete();
+      }
+    }
+  }
+
+  // ==================== 目录自动更新（对应原项目 ReadManga.upToc Line 462-486） ====================
+
+  /// 刷新目录（对应原项目 ReadManga.upToc Line 462-486）
+  ///
+  /// 逻辑：
+  /// 1. 检查书源是否存在
+  /// 2. 检查书籍是否可以更新
+  /// 3. 检查距离最新章节数是否 < 3
+  /// 4. 检查上次更新时间是否超过 10 分钟
+  /// 5. 从书源获取新章节列表
+  /// 6. 如果有新章节，更新数据库和缓存
+  Future<void> upToc() async {
+    final bookSource = _bookSource;
+    final book = state.book;
+
+    // 1. 检查书源是否存在（对应原项目 Line 464）
+    if (bookSource == null || book == null) return;
+
+    // 2. 检查书籍是否可以更新（对应原项目 Line 467）
+    if (!book.canUpdate) return;
+
+    // 3. 检查距离最新章节数（对应原项目 Line 468）
+    // chapterSize - durChapterIndex - 1 >= 3 表示还有至少 3 章未读，不需要更新
+    final remainingChapters = state.chapterSize - state.durChapterIndex - 1;
+    if (remainingChapters >= 3) return;
+
+    // 4. 检查上次更新时间（对应原项目 Line 469）
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - book.lastCheckTime < 600000) {
+      // 10 分钟 = 600000 毫秒
+      return;
+    }
+
+    // 5. 更新最后检查时间（对应原项目 Line 470）
+    book.lastCheckTime = now;
+
+    try {
+      // 6. 从书源获取章节列表（对应原项目 Line 471）
+      final cList = await WebBook.getChapterListAwait(bookSource, book);
+
+      // 7. 如果有新章节，更新数据库和缓存（对应原项目 Line 473-485）
+      if (cList.length > state.chapterSize) {
+        // 7.1 更新书籍（对应原项目 Line 475-478）
+        await appDb.bookDao.updateBook(book: book);
+
+        // 7.2 删除旧的章节列表（对应原项目 Line 480）
+        await appDb.bookChapterDao.deleteByBook(book.bookUrl);
+
+        // 7.3 插入新的章节列表（对应原项目 Line 481）
+        await appDb.bookChapterDao.insertChapter(chaptersList: cList);
+
+        // 7.4 通知章节列表更新（对应原项目 Line 482）
+        onChapterListUpdated(book);
+
+        // 7.5 如果下一章未加载，加载它（对应原项目 Line 483）
+        if (state.nextChapter == null) {
+          await loadContent(state.durChapterIndex + 1);
+        }
+      }
+    } catch (e) {
+      AppLog().put('漫画更新目录失败', error: e);
+    }
+  }
+
+  /// 章节列表更新后的回调（对应原项目 ReadManga.onChapterListUpdated Line 562-576）
+  ///
+  /// 当书籍目录更新后，通知阅读器更新状态
+  ///
+  /// [newBook] 更新后的书籍信息
+  /// [loadContent] 是否重新加载内容（默认 true）
+  void onChapterListUpdated(Book newBook, {bool loadContent = true}) {
+    final currentBook = state.book;
+
+    // 检查新书籍是否与当前书籍同名同作者（对应原项目 Line 563: isSameNameAuthor）
+    if (currentBook == null ||
+        currentBook.name != newBook.name ||
+        currentBook.author != newBook.author) {
+      return;
+    }
+
+    // 更新书籍信息（对应原项目 Line 564）
+    final newChapterSize = newBook.totalChapterNum;
+    final newSimulatedChapterSize = newBook.simulatedTotalChapterNum();
+
+    // 如果章节索引超出范围，调整 durChapterIndex（对应原项目 Line 567-569）
+    int newChapterIndex = state.durChapterIndex;
+    if (newSimulatedChapterSize > 0 &&
+        newChapterIndex > newSimulatedChapterSize - 1) {
+      newChapterIndex = newSimulatedChapterSize - 1;
+    }
+
+    state = state.copyWith(
+      book: newBook,
+      chapterSize: newChapterSize,
+      simulatedChapterSize: newSimulatedChapterSize,
+      durChapterIndex: newChapterIndex,
+    );
+
+    // 如果没有回调，清除章节缓存；否则加载内容（对应原项目 Line 570-575）
+    if (loadContent) {
+      // 重新加载当前章节、前一章、后一章
+      clearMangaChapter();
+      this.loadContent(state.durChapterIndex);
+      this.loadContent(state.durChapterIndex + 1);
+      this.loadContent(state.durChapterIndex - 1);
+    } else {
+      clearMangaChapter();
+    }
+  }
+
+  // ==================== 进度同步（对应原项目 ReadManga.syncProgress Line 504-534） ====================
+
+  /// 同步阅读进度（对应原项目 ReadManga.syncProgress Line 504-540）
+  ///
+  /// 从服务器拉取进度，如果本地进度更快则上传
+  /// [newProgressAction] 服务器进度领先时的回调
+  /// [uploadSuccessAction] 上传成功回调
+  /// [syncSuccessAction] 进度相同回调
+  Future<void> syncProgress({
+    void Function(BookProgress progress)? newProgressAction,
+    void Function()? uploadSuccessAction,
+    void Function()? syncSuccessAction,
+  }) async {
+    if (state.book == null) return;
+    if (!AppConfig().syncBookProgress) return;
+
+    try {
+      final book = state.book!;
+
+      // 从服务器拉取进度（对应原项目 Line 512）
+      final progress = await AppWebDav().getBookProgress(book);
+
+      // 如果服务器没有进度或者进度比服务器快，上传现有进度（对应原项目 Line 516-524）
+      if (progress == null ||
+          progress.durChapterIndex < book.durChapterIndex ||
+          (progress.durChapterIndex == book.durChapterIndex &&
+              progress.durChapterPos < book.durChapterPos)) {
+        await AppWebDav.uploadBookProgress(book);
+        await appDb.bookDao.updateBook(book: book);
+        uploadSuccessAction?.call();
+      } else if (progress.durChapterIndex > book.durChapterIndex ||
+          progress.durChapterPos > book.durChapterPos) {
+        // 进度比服务器慢，执行传入动作（对应原项目 Line 525-529）
+        newProgressAction?.call(progress);
+      } else {
+        syncSuccessAction?.call();
+      }
+    } catch (e) {
+      AppLog().put('拉取漫画阅读进度失败', error: e);
+    }
+  }
+
+  /// 上传阅读进度（对应原项目 ReadManga.uploadProgress Line 488-498）
+  Future<void> uploadProgress({void Function()? successAction}) async {
+    final book = state.book;
+    if (book == null) return;
+
+    try {
+      await AppWebDav.uploadBookProgress(book);
+      successAction?.call();
+      await appDb.bookDao.updateBook(book: book);
+    } catch (e) {
+      AppLog().put('上传漫画阅读进度失败', error: e);
+    }
   }
 }
 

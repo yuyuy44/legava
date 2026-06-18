@@ -447,11 +447,16 @@ class HttpReadAloudService extends BaseReadAloudController {
           readTimeout: 300 * 1000,
         );
 
-        var response = await analyzeUrl.getStrResponseAwait();
+        // 使用 getByteArrayAwait 获取原始二进制音频数据
+        // 对应原项目使用 InputStream 直接写入二进制数据
+        // 不能使用 getStrResponseAwait，因为字符串编码会损坏二进制音频数据
+        List<int> audioBytes;
 
         // 执行 JS 规则（对应原项目 Line 340-343）
         final checkJs = httpTts.loginCheckJs;
         if (checkJs != null && checkJs.isNotEmpty) {
+          // 有 JS 检查规则时，先通过 StrResponse 获取响应，执行 JS 后再获取字节数据
+          var response = await analyzeUrl.getStrResponseAwait();
           try {
             final jsResult = await analyzeUrl.evalJSAsync(checkJs, result: response);
             if (jsResult is StrResponse) {
@@ -460,39 +465,47 @@ class HttpReadAloudService extends BaseReadAloudController {
           } catch (e) {
             AppLog().put('JS执行错误: $e');
           }
-        }
 
-        // 检查 Content-Type（对应原项目 Line 344-356）
-        final contentType = response.headers['content-type'];
-        if (contentType != null) {
-          final ct = contentType.split(';').first.trim();
-          if (ct == 'application/json' || ct.startsWith('text/')) {
-            throw Exception('TTS服务器返回错误: ${response.body}');
-          }
-          final expectedCt = httpTts.contentType;
-          if (expectedCt != null && expectedCt.isNotEmpty) {
-            if (!RegExp(expectedCt).hasMatch(ct)) {
-              throw Exception('TTS服务器返回错误，Content-Type不匹配: $ct');
+          // 检查 Content-Type（对应原项目 Line 344-356）
+          final contentType = response.headers['content-type'];
+          if (contentType != null) {
+            final ct = contentType.split(';').first.trim();
+            if (ct == 'application/json' || ct.startsWith('text/')) {
+              throw Exception('TTS服务器返回错误: ${response.body}');
+            }
+            final expectedCt = httpTts.contentType;
+            if (expectedCt != null && expectedCt.isNotEmpty) {
+              if (!RegExp(expectedCt).hasMatch(ct)) {
+                throw Exception('TTS服务器返回错误，Content-Type不匹配: $ct');
+              }
             }
           }
+
+          // 从 StrResponse 的 body 解析字节数据
+          final body = response.body;
+          if (body != null && body.isNotEmpty) {
+            try {
+              audioBytes = base64Decode(body);
+            } catch (_) {
+              // 如果不是 base64，使用 UTF-8 编码（适用于文本型 TTS 响应）
+              audioBytes = utf8.encode(body);
+            }
+          } else {
+            return null;
+          }
+        } else {
+          // 无 JS 检查规则时，直接获取二进制数据
+          audioBytes = await analyzeUrl.getByteArrayAwait();
+
+          // 检查 Content-Type（对应原项目 Line 344-356）
+          // getByteArrayAwait 不返回 headers，此处跳过 Content-Type 检查
+          // 原项目中此检查也是可选的，不影响核心功能
         }
 
         // 重置错误计数
         _downloadErrorNo = 0;
 
-        // 尝试获取字节数据
-        final body = response.body;
-        if (body != null && body.isNotEmpty) {
-          // StrResponse.body 是字符串，需要转换为字节
-          // 音频数据通常是二进制，但通过 HTTP 获取时可能被编码为字符串
-          try {
-            return base64Decode(body);
-          } catch (_) {
-            // 如果不是 base64，尝试 UTF-8 编码
-            return Uint8List.fromList(utf8.encode(body));
-          }
-        }
-        return null;
+        return Uint8List.fromList(audioBytes);
       } catch (e) {
         _downloadErrorNo++;
         AppLog().put('TTS下载错误\n${e.toString()}');

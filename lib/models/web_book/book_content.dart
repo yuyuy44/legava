@@ -303,8 +303,9 @@ class BookContentParser {
 
     final nextUrlList = <String>[];
 
-    // 获取正文
-    var content = analyzeRule.getString(contentRule['content'] ?? '');
+    // 获取正文 - 对应原项目 analyzeRule.getString(contentRule.content, unescape = false)
+    // unescape=false 避免在规则解析阶段错误解码HTML实体，后续由 _unescapeHtml 统一处理
+    var content = analyzeRule.getString(contentRule['content'] ?? '', unescape: false);
 
     // 格式化HTML（保持图片）- 对应原项目 HtmlFormatter.formatKeepImg
     content = HtmlFormatter.formatKeepImg(content, redirectUrl: redirectUrl);

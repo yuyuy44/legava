@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,12 +7,14 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:legado_flutter/models/audio_play.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/constants/book_type.dart';
+import 'package:legado_flutter/constants/event_bus.dart' as event_constants;
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'package:legado_flutter/ui/login/source_login_dialog.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/book/toc/toc_activity.dart';
 import 'package:legado_flutter/ui/book/audio/audio_play_view_model.dart';
+import 'package:legado_flutter/utils/event_bus_extensions.dart';
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
 
 /// 音频播放界面 - 对应原 Android 项目的 AudioPlayActivity
@@ -35,10 +38,111 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
   /// 是否在书架中（对应原项目 AudioPlay.inBookshelf）
   bool _inBookshelf = true;
 
+  /// 是否正在拖动进度条（对应原项目 adjustProgress）
+  bool _adjustProgress = false;
+
+  /// 拖动进度条时的临时位置（毫秒）
+  int _dragPositionMs = 0;
+
+  /// 事件总线订阅列表
+  final List<StreamSubscription> _eventSubscriptions = [];
+
   @override
   void initState() {
     super.initState();
     _inBookshelf = widget.inBookshelf;
+    _initEventListeners();
+  }
+
+  @override
+  void dispose() {
+    for (final sub in _eventSubscriptions) {
+      sub.cancel();
+    }
+    _eventSubscriptions.clear();
+    super.dispose();
+  }
+
+  /// 初始化事件总线监听（对应原项目 observeLiveBus）
+  void _initEventListeners() {
+    // 监听音频副标题（对应原项目 observeEventSticky<AUDIO_SUB_TITLE>）
+    _eventSubscriptions.add(
+      eventBus.listen(event_constants.EventBus.audioSubTitle, (data) {
+        if (!mounted) return;
+        setState(() {});
+      }),
+    );
+
+    // 监听音频大小/总时长（对应原项目 observeEventSticky<AUDIO_SIZE>）
+    _eventSubscriptions.add(
+      eventBus.listen(event_constants.EventBus.audioSize, (data) {
+        if (!mounted) return;
+        setState(() {});
+      }),
+    );
+
+    // 监听音频进度（对应原项目 observeEventSticky<AUDIO_PROGRESS>）
+    _eventSubscriptions.add(
+      eventBus.listen(event_constants.EventBus.audioProgress, (data) {
+        if (!mounted) return;
+        // 拖动进度条时不更新进度（对应原项目 if (!adjustProgress)）
+        if (!_adjustProgress) {
+          setState(() {});
+        }
+      }),
+    );
+
+    // 监听音频状态（对应原项目 observeEventSticky<AUDIO_STATE>）
+    _eventSubscriptions.add(
+      eventBus.listen(event_constants.EventBus.audioState, (data) {
+        if (!mounted) return;
+        setState(() {});
+      }),
+    );
+
+    // 监听播放模式变更（对应原项目 observeEventSticky<PLAY_MODE_CHANGED>）
+    _eventSubscriptions.add(
+      eventBus.listen(event_constants.EventBus.playModeChanged, (data) {
+        if (!mounted) return;
+        setState(() {});
+      }),
+    );
+
+    // 监听音频速度（对应原项目 observeEventSticky<AUDIO_SPEED>）
+    _eventSubscriptions.add(
+      eventBus.listen(event_constants.EventBus.audioSpeed, (data) {
+        if (!mounted) return;
+        setState(() {});
+      }),
+    );
+
+    // 监听定时倒计时（对应原项目 observeEventSticky<AUDIO_DS>）
+    _eventSubscriptions.add(
+      eventBus.listen(event_constants.EventBus.audioDs, (data) {
+        if (!mounted) return;
+        setState(() {});
+      }),
+    );
+
+    // 监听缓冲进度（对应原项目 observeEventSticky<AUDIO_BUFFER_PROGRESS>）
+    _eventSubscriptions.add(
+      eventBus.listen(event_constants.EventBus.audioBufferProgress, (data) {
+        if (!mounted) return;
+        setState(() {});
+      }),
+    );
+  }
+
+  /// 毫秒转时长字符串（对应原项目 toDurationTime 扩展函数）
+  String _toDurationTime(int milliseconds) {
+    final totalSeconds = milliseconds ~/ 1000;
+    final hours = totalSeconds ~/ 3600;
+    final minutes = (totalSeconds % 3600) ~/ 60;
+    final seconds = totalSeconds % 60;
+    if (hours > 0) {
+      return '$hours:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    }
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -192,52 +296,87 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                         const SizedBox(height: 16),
 
                         // 进度条（包含缓冲进度）（对应原项目 Line 293-295）
-                        Stack(
-                          children: [
-                            Slider(
-                              value: audioState.currentPosition,
-                              max: audioState.duration > 0
-                                  ? audioState.duration
-                                  : 1.0,
-                              onChanged: (value) {
-                                ref.read(audioPlayProvider.notifier).seekTo(value);
-                              },
-                            ),
-                            // 缓冲进度指示器
-                            if (audioState.bufferProgress > 0)
-                              Positioned.fill(
-                                child: LinearProgressIndicator(
-                                  value: audioState.bufferProgress / 100.0,
-                                  backgroundColor: Colors.transparent,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    Colors.white.withValues(alpha: 0.3),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
+                        // 使用毫秒为单位的 Slider，对齐原项目 SeekBar 逻辑
+                        Builder(
+                          builder: (context) {
+                            final durAudioSize = audioState.durAudioSize;
+                            final durChapterPos = _adjustProgress
+                                ? _dragPositionMs
+                                : audioState.durChapterPos;
+                            final sliderMax = durAudioSize > 0
+                                ? durAudioSize.toDouble()
+                                : 1.0;
+                            final sliderValue = durChapterPos
+                                .toDouble()
+                                .clamp(0.0, sliderMax);
 
-                        // 时间显示和定时倒计时（对应原项目 Line 301-304）
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(audioState.currentTimeFormatted),
-                            Row(
+                            return Stack(
                               children: [
-                                if (audioState.timeMinute > 0)
-                                  Padding(
-                                    padding: const EdgeInsets.only(right: 8),
-                                    child: Text(
-                                      '${audioState.timeMinute}m',
-                                      style: TextStyle(
-                                        color: Theme.of(context).primaryColor,
+                                Slider(
+                                  value: sliderValue,
+                                  max: sliderMax,
+                                  onChangeStart: (value) {
+                                    // 对应原项目 onStartTrackingTouch -> adjustProgress = true
+                                    _adjustProgress = true;
+                                    _dragPositionMs = value.toInt();
+                                  },
+                                  onChanged: (value) {
+                                    // 对应原项目 onProgressChanged -> 更新时间显示
+                                    setState(() {
+                                      _dragPositionMs = value.toInt();
+                                    });
+                                  },
+                                  onChangeEnd: (value) {
+                                    // 对应原项目 onStopTrackingTouch -> adjustProgress = false, AudioPlay.adjustProgress
+                                    _adjustProgress = false;
+                                    ref.read(audioPlayProvider.notifier).adjustProgress(value.toInt());
+                                  },
+                                ),
+                                // 缓冲进度指示器
+                                if (audioState.bufferProgress > 0)
+                                  Positioned.fill(
+                                    child: LinearProgressIndicator(
+                                      value: audioState.bufferProgress / 100.0,
+                                      backgroundColor: Colors.transparent,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        Colors.white.withValues(alpha: 0.3),
                                       ),
                                     ),
                                   ),
-                                Text(audioState.totalTimeFormatted),
                               ],
-                            ),
-                          ],
+                            );
+                          },
+                        ),
+
+                        // 时间显示和定时倒计时（对应原项目 Line 301-304）
+                        Builder(
+                          builder: (context) {
+                            final durAudioSize = audioState.durAudioSize;
+                            final durChapterPos = _adjustProgress
+                                ? _dragPositionMs
+                                : audioState.durChapterPos;
+                            return Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(_toDurationTime(durChapterPos)),
+                                Row(
+                                  children: [
+                                    if (audioState.timeMinute > 0)
+                                      Padding(
+                                        padding: const EdgeInsets.only(right: 8),
+                                        child: Text(
+                                          '${audioState.timeMinute}m',
+                                          style: TextStyle(
+                                            color: Theme.of(context).primaryColor,
+                                          ),
+                                        ),
+                                      ),
+                                    Text(_toDurationTime(durAudioSize)),
+                                  ],
+                                ),
+                              ],
+                            );
+                          },
                         ),
 
                         const SizedBox(height: 16),

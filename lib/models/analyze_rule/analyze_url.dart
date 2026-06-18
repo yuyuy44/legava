@@ -114,7 +114,7 @@ class AnalyzeUrl {
   /// 字符集
   String? charset;
 
-  /// 请求方法 (GET/POST)
+  /// 请求方法 (GET/POST/PUT/DELETE/PATCH)
   String method = 'GET';
 
   /// POST Body
@@ -385,10 +385,16 @@ class AnalyzeUrl {
         // 使用 JsonExtensions.parseJson()
         final options = JsonExtensions.parseJson(urlOptionStr);
         if (options != null) {
-          // 解析 method
+          // 解析 method（对应原项目 Line 232-234: 支持 GET/POST/PUT/DELETE/PATCH）
           final methodValue = JsonExtensions.getString(options, 'method');
-          if (methodValue.toUpperCase() == 'POST') {
-            method = 'POST';
+          if (methodValue.isNotEmpty) {
+            final upperMethod = methodValue.toUpperCase();
+            if (upperMethod == 'POST' ||
+                upperMethod == 'PUT' ||
+                upperMethod == 'DELETE' ||
+                upperMethod == 'PATCH') {
+              method = upperMethod;
+            }
           }
 
           // 解析 headers
@@ -466,7 +472,7 @@ class AnalyzeUrl {
 
     urlNoQuery = url;
 
-    // 根据 method 处理
+    // 根据 method 处理（对应原项目 AnalyzeUrl.kt Line 256-271）
     if (method == 'GET') {
       final pos = url.indexOf('?');
       if (pos != -1) {
@@ -478,7 +484,8 @@ class AnalyzeUrl {
           url = '$urlNoQuery?$encodedQuery';
         }
       }
-    } else if (method == 'POST') {
+    } else if (method == 'POST' || method == 'PUT' || method == 'DELETE' || method == 'PATCH') {
+      // POST/PUT/DELETE/PATCH 都支持 body（对应原项目 RequestMethod.POST 处理逻辑）
       if (body != null && body!.isNotEmpty) {
         // 自动设置 Content-Type（当未指定时）
         if (headerMap['Content-Type'] == null ||
@@ -1024,14 +1031,63 @@ class AnalyzeUrl {
     return '';
   }
 
-  /// 设置 Cookie（对应原项目 Line 608: setCookie()）
+  /// 设置 Cookie（对应原项目 AnalyzeUrl.kt Line 608-630: setCookie()）
+  ///
+  /// Cookie 优先级：urlOption临时cookie > 数据库cookie
+  /// 使用 mergeCookies 合并逻辑
   void _setCookie() {
-    if (!enabledCookieJar) return;
-
     // 对应原项目 Line 618: CookieStore.getCookie(domain)
     final cookie = cookieStore.getCookie(domain);
     if (cookie != null && cookie.isNotEmpty) {
-      headerMap['Cookie'] = cookie;
+      // 对应原项目 Line 621-623: mergeCookies(cookie, headerMap["Cookie"])
+      final existingCookie = headerMap['Cookie'];
+      if (existingCookie != null && existingCookie.isNotEmpty) {
+        // 合并 CookieStore 中的 Cookie 和 headerMap 中的 Cookie
+        final merged = _mergeCookies(cookie, existingCookie);
+        if (merged != null) {
+          headerMap['Cookie'] = merged;
+        }
+      } else {
+        headerMap['Cookie'] = cookie;
+      }
+    }
+
+    // 对应原项目 Line 625-629: 设置 cookieJarHeader
+    if (enabledCookieJar) {
+      headerMap[cookieManagerJarHeader] = '1';
+    } else {
+      headerMap.remove(cookieManagerJarHeader);
+    }
+  }
+
+  /// Cookie Jar Header 标识（对应原项目 CookieManager.cookieJarHeader）
+  static const String cookieManagerJarHeader = 'CookieJar';
+
+  /// 合并 Cookie（对应原项目 CookieManager.mergeCookies）
+  ///
+  /// 将两个 Cookie 字符串合并，新 Cookie 覆盖旧 Cookie 中同名的值
+  static String? _mergeCookies(String oldCookie, String? newCookie) {
+    if (newCookie == null || newCookie.isEmpty) return oldCookie;
+    if (oldCookie.isEmpty) return newCookie;
+
+    // 使用 CookieStore 的 cookieToMap 进行合并
+    final cookieMap = cookieStore.cookieToMap(oldCookie);
+    cookieMap.addAll(cookieStore.cookieToMap(newCookie));
+    return cookieStore.mapToCookie(cookieMap);
+  }
+
+  /// 保存 CookieJar 中的 Cookie（对应原项目 AnalyzeUrl.kt Line 635-646: saveCookie()）
+  ///
+  /// 书源启用保存 Cookie 时，添加内存中的 Cookie 到数据库
+  /// 在访问结束时就保存，不等到下次访问
+  void _saveCookie() {
+    if (enabledCookieJar) {
+      final key = '${domain}_cookieJar';
+      final memoryCookie = globalCacheManager.getFromMemory(key);
+      if (memoryCookie is String && memoryCookie.isNotEmpty) {
+        cookieStore.replaceCookie(domain, memoryCookie);
+        globalCacheManager.deleteMemory(key);
+      }
     }
   }
 
@@ -1067,8 +1123,8 @@ class AnalyzeUrl {
         // 调用 BackstageWebViewHelper
         strResponse = await BackstageWebViewHelper.execute(
           context: context!,
-          url: method == 'POST' ? null : urlNoQuery,
-          html: method == 'POST' ? (encodedForm ?? body) : null,
+          url: method == 'POST' || method == 'PUT' || method == 'DELETE' || method == 'PATCH' ? null : urlNoQuery,
+          html: method == 'POST' || method == 'PUT' || method == 'DELETE' || method == 'PATCH' ? (encodedForm ?? body) : null,
           javaScript: webJs ?? jsStr,
           sourceRegex: sourceRegex,
           headerMap: headerMap.isEmpty ? null : headerMap,
@@ -1078,6 +1134,8 @@ class AnalyzeUrl {
               : null,
         );
 
+        // 请求完成后保存 CookieJar 中的 Cookie（对应原项目 AnalyzeUrl.kt Line 635-646: saveCookie()）
+        _saveCookie();
         return strResponse;
       } else {
         // 普通 HTTP 请求（HttpHelper 已支持 proxy 参数）
@@ -1091,7 +1149,22 @@ class AnalyzeUrl {
             timeout: readTimeout,
             proxy: proxy, // HttpHelper 自动处理代理
           );
+        } else if (method == 'PUT') {
+          strResponse = await client.put(
+            urlNoQuery,
+            headers: headerMap.isEmpty ? null : headerMap,
+            data: encodedForm ?? body,
+            timeout: readTimeout,
+          );
+        } else if (method == 'DELETE') {
+          strResponse = await client.delete(
+            urlNoQuery,
+            headers: headerMap.isEmpty ? null : headerMap,
+            data: encodedForm ?? body,
+            timeout: readTimeout,
+          );
         } else {
+          // GET 及其他方法
           strResponse = await client.get(
             urlNoQuery,
             headers: headerMap.isEmpty ? null : headerMap,
@@ -1110,6 +1183,8 @@ class AnalyzeUrl {
             RegExp(r'application/xml|text/xml').hasMatch(contentType);
 
         if (isXml && strResponse.body?.trim().startsWith('<?xml') == false) {
+          // 请求完成后保存 CookieJar 中的 Cookie
+          _saveCookie();
           return StrResponse(
             dioResponse: strResponse.dioResponse,
             httpResponse: strResponse.httpResponse,
@@ -1120,14 +1195,14 @@ class AnalyzeUrl {
           );
         }
 
+        // 请求完成后保存 CookieJar 中的 Cookie（对应原项目 AnalyzeUrl.kt Line 635-646: saveCookie()）
+        _saveCookie();
         return strResponse;
       }
     });
   }
 
   /// 发起 GET 请求（同步）
-  ///
-  /// ⚠️ **重要说明**：
   /// Dart/Flutter 是单线程事件循环模型，不支持真正的同步阻塞。
   /// 原项目的 runBlocking 在 Kotlin 协程中用于将异步转为同步。
   ///

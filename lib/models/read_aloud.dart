@@ -1,20 +1,35 @@
 /// 朗读服务Model - 对应原 Android 项目的 ReadAloud.kt
 ///
 /// 负责管理TTS朗读状态、朗读控制等功能
+///
+/// 核心功能：
+/// 1. 根据 ttsEngine 自动选择 TTS/HTTP 朗读引擎
+/// 2. play/pause/resume/stop 方法根据引擎类型分发到对应的 service
+/// 3. httpTTS 引用管理
 library;
 
-import 'dart:async'; // StreamSubscription
-import 'package:flutter_riverpod/flutter_riverpod.dart'; // Ref
-import 'package:flutter_riverpod/legacy.dart'; // StateNotifier
+import 'dart:async';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/http_tts.dart';
 import '../constants/app_log.dart';
 import '../helpers/config/app_config.dart';
-// TtsManager
-import '../services/tts_read_aloud_service.dart'; // TtsReadAloudService
-// ReadBookNotifier
-import '../constants/event_bus.dart' as event_bus; // EventBus
-import '../utils/event_bus_extensions.dart'; // eventBus
-import 'read_book.dart'; // ReadBookNotifier, readBookProvider
+import '../services/tts_read_aloud_service.dart';
+import '../services/http_read_aloud_service.dart';
+import '../services/base_read_aloud_service.dart';
+import '../constants/event_bus.dart' as event_bus;
+import '../utils/event_bus_extensions.dart';
+import 'read_book.dart';
+
+/// 朗读引擎类型（对应原项目 ReadAloud.aloudClass 的选择结果）
+enum ReadAloudEngineType {
+  /// 系统 TTS
+  systemTts,
+
+  /// HTTP TTS
+  httpTts,
+}
 
 /// 朗读状态
 class ReadAloudState {
@@ -27,8 +42,15 @@ class ReadAloudState {
   /// 当前朗读的段落索引
   final int paragraphIndex;
 
-  /// TTS引擎类型（null=系统TTS, 数字=HTTP TTS ID）
+  /// TTS引擎类型（null=系统TTS, 数字字符串=HTTP TTS ID）
+  /// 对应原项目 ReadAloud.ttsEngine
   final String? ttsEngine;
+
+  /// 当前使用的朗读引擎类型
+  final ReadAloudEngineType engineType;
+
+  /// 当前 HTTP TTS 配置（对应原项目 ReadAloud.httpTTS）
+  final HttpTTS? httpTTS;
 
   /// 语速
   final double speechRate;
@@ -47,6 +69,8 @@ class ReadAloudState {
     this.chapterIndex = 0,
     this.paragraphIndex = 0,
     this.ttsEngine,
+    this.engineType = ReadAloudEngineType.systemTts,
+    this.httpTTS,
     this.speechRate = 1.0,
     this.pitch = 1.0,
     this.volume = 1.0,
@@ -58,16 +82,21 @@ class ReadAloudState {
     int? chapterIndex,
     int? paragraphIndex,
     String? ttsEngine,
+    ReadAloudEngineType? engineType,
+    HttpTTS? httpTTS,
     double? speechRate,
     double? pitch,
     double? volume,
     String? error,
+    bool clearHttpTTS = false,
   }) {
     return ReadAloudState(
       isSpeaking: isSpeaking ?? this.isSpeaking,
       chapterIndex: chapterIndex ?? this.chapterIndex,
       paragraphIndex: paragraphIndex ?? this.paragraphIndex,
       ttsEngine: ttsEngine ?? this.ttsEngine,
+      engineType: engineType ?? this.engineType,
+      httpTTS: clearHttpTTS ? null : (httpTTS ?? this.httpTTS),
       speechRate: speechRate ?? this.speechRate,
       pitch: pitch ?? this.pitch,
       volume: volume ?? this.volume,
@@ -77,6 +106,9 @@ class ReadAloudState {
 }
 
 /// 朗读服务Notifier
+///
+/// 对应原项目 ReadAloud.kt
+/// 根据当前 ttsEngine 配置自动选择 TTS/HTTP 朗读引擎
 class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
   /// 事件订阅者（用于清理）
   StreamSubscription<dynamic>? _subscription;
@@ -85,23 +117,19 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
   final Ref _ref;
 
   ReadAloudNotifier(this._ref) : super(const ReadAloudState()) {
-    // 注册 EventBus 监听（对应原项目 BaseReadAloudService.observeLiveBus Line 171-177）
     _registerEventListeners();
   }
 
   /// 注册事件监听器（对应原项目 BaseReadAloudService.observeLiveBus Line 171-177）
   void _registerEventListeners() {
-    // 监听 readAloudPlay 事件（对应原项目 Line 172-177）
     _subscription = eventBus.listen(event_bus.EventBus.readAloudPlay, (data) {
       if (data is Map<String, dynamic>) {
         final play = data['play'] as bool? ?? true;
         final chapterIndex = data['chapterIndex'] as int? ?? 0;
         final paragraphIndex = data['paragraphIndex'] as int? ?? 0;
-        final textContent = data['textContent'] as String?; // 获取文本内容
+        final textContent = data['textContent'] as String?;
 
-        // 启动或停止朗读（对应原项目 newReadAloud Line 231-265）
         if (play) {
-          // 使用传入的文本内容启动朗读
           start(
             chapterIndex: chapterIndex,
             paragraphIndex: paragraphIndex,
@@ -114,7 +142,6 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
     });
   }
 
-  /// 清理事件监听
   @override
   void dispose() {
     super.dispose();
@@ -122,32 +149,112 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
     _subscription = null;
   }
 
+  // ==================== 引擎选择（对应原项目 ReadAloud.getReadAloudClass） ====================
+
+  /// 获取当前 ttsEngine 配置（对应原项目 ReadAloud.ttsEngine getter）
+  ///
+  /// 原项目：val ttsEngine get() = ReadBook.book?.getTtsEngine() ?: AppConfig.ttsEngine
+  String get _currentTtsEngine {
+    final readBookState = _ref.read(readBookProvider);
+    // 对应原项目 Book.getTtsEngine()，优先使用书籍配置，否则使用全局配置
+    return readBookState.book?.config.ttsEngine ?? AppConfig.instance.ttsEngine;
+  }
+
+  /// 获取朗读引擎类型和 HTTP TTS 配置
+  ///
+  /// 对应原项目 ReadAloud.getReadAloudClass() Line 27-39
+  ///
+  /// 原项目逻辑：
+  /// 1. ttsEngine 为空 → 系统 TTS
+  /// 2. ttsEngine 是纯数字 → 查询 httpTTSDao，存在则 HTTP TTS，否则系统 TTS
+  /// 3. 其他情况 → 系统 TTS
+  Future<({ReadAloudEngineType type, HttpTTS? httpTTS})>
+      _getReadAloudEngine() async {
+    final ttsEngine = _currentTtsEngine;
+
+    // ttsEngine 为空，使用系统 TTS
+    if (ttsEngine.isEmpty) {
+      return (type: ReadAloudEngineType.systemTts, httpTTS: null);
+    }
+
+    // ttsEngine 是纯数字，尝试查询 HTTP TTS
+    if (_isNumeric(ttsEngine)) {
+      final id = int.tryParse(ttsEngine);
+      if (id != null) {
+        final httpTTS = await appDb.httpTTSDao.get(id);
+        if (httpTTS != null) {
+          return (type: ReadAloudEngineType.httpTts, httpTTS: httpTTS);
+        }
+      }
+    }
+
+    // 默认使用系统 TTS
+    return (type: ReadAloudEngineType.systemTts, httpTTS: null);
+  }
+
+  /// 判断字符串是否为纯数字（对应原项目 StringUtils.isNumeric）
+  static bool _isNumeric(String? s) {
+    if (s == null || s.isEmpty) return false;
+    return int.tryParse(s) != null;
+  }
+
+  /// 获取当前朗读控制器实例
+  ///
+  /// 根据当前引擎类型返回对应的 BaseReadAloudController 子类实例
+  BaseReadAloudController _getReadAloudController() {
+    switch (state.engineType) {
+      case ReadAloudEngineType.httpTts:
+        return HttpReadAloudService();
+      case ReadAloudEngineType.systemTts:
+        return TtsReadAloudService();
+    }
+  }
+
+  // ==================== 朗读控制（对应原项目 ReadAloud 的 play/pause/resume/stop） ====================
+
   /// 开始朗读（对应原项目 ReadAloud.play Line 46-65）
+  ///
+  /// 根据 ttsEngine 自动选择 TTS/HTTP 朗读引擎
   Future<void> start({
     int chapterIndex = 0,
     int paragraphIndex = 0,
-    String? textContent, // 文本内容（可选，由调用方传入）
+    String? textContent,
   }) async {
-    state = state.copyWith(
-      isSpeaking: true,
-      chapterIndex: chapterIndex,
-      paragraphIndex: paragraphIndex,
-    );
-
     try {
-      // 获取 TTS 朗读服务实例
-      final ttsService = TtsReadAloudService();
+      // 1. 根据配置选择朗读引擎（对应原项目 getReadAloudClass）
+      final engine = await _getReadAloudEngine();
 
-      // 更新配置
-      await ttsService.updateConfig(
-        TtsConfig(
-          speechRate: state.speechRate,
-          pitch: state.pitch,
-          volume: state.volume,
-        ),
+      // 2. 更新状态
+      state = state.copyWith(
+        isSpeaking: true,
+        chapterIndex: chapterIndex,
+        paragraphIndex: paragraphIndex,
+        engineType: engine.type,
+        httpTTS: engine.httpTTS,
       );
 
-      // 从 ReadBook 获取当前章节内容（如果未传入）
+      // 3. 获取对应的朗读控制器
+      final controller = _getReadAloudController();
+
+      // 4. 如果是 HTTP TTS，设置 HTTP TTS 配置
+      if (engine.type == ReadAloudEngineType.httpTts && engine.httpTTS != null) {
+        final httpService = controller as HttpReadAloudService;
+        await httpService.setHttpTTS(engine.httpTTS!);
+      }
+
+      // 5. 如果是系统 TTS，更新配置
+      if (engine.type == ReadAloudEngineType.systemTts) {
+        final ttsService = controller as TtsReadAloudService;
+        await ttsService.updateConfig(
+          TtsConfig(
+            speechRate: state.speechRate,
+            pitch: state.pitch,
+            volume: state.volume,
+          ),
+        );
+      }
+
+      // 6. 从 ReadBook 获取当前章节内容（如果未传入）
       final text =
           textContent ??
           await _getCurrentParagraphText(chapterIndex, paragraphIndex);
@@ -165,12 +272,22 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
         throw Exception('无法获取章节内容');
       }
 
-      // 开始朗读
-      await ttsService.play(
-        contentList: paragraphs,
-        startIndex: paragraphIndex.clamp(0, paragraphs.length - 1),
-        startPos: 0,
-      );
+      // 7. 开始朗读
+      if (engine.type == ReadAloudEngineType.systemTts) {
+        final ttsService = controller as TtsReadAloudService;
+        await ttsService.playWithContent(
+          contentList: paragraphs,
+          startIndex: paragraphIndex.clamp(0, paragraphs.length - 1),
+          startPos: 0,
+        );
+      } else {
+        // HTTP TTS 使用 BaseReadAloudController 的 newReadAloud
+        await controller.newReadAloud(
+          playFlag: true,
+          pageIndex: chapterIndex,
+          startPos: 0,
+        );
+      }
 
       event_bus.postEvent(event_bus.EventBus.aloudState, 1);
     } catch (e) {
@@ -181,25 +298,12 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
   /// 获取当前章节文本（内部方法）
   ///
-  /// [chapterIndex] 章节索引
-  /// [paragraphIndex] 段落索引（未使用，保留以兼容调用签名）
-  /// 返回整个章节内容（对应原项目 textChapter.getNeedReadAloud() 的行为）
+  /// 对应原项目 BaseReadAloudService.newReadAloud 中获取 textChapter 内容
   Future<String> _getCurrentParagraphText(
     int chapterIndex,
     int paragraphIndex,
   ) async {
     try {
-      // 对应原项目 BaseReadAloudService.newReadAloud Line 234-241
-      // 原项目：textChapter = ReadBook.curTextChapter
-      //        contentList = textChapter.getNeedReadAloud(0, readAloudByPage, 0)
-      //              .split("\n")
-      //              .filter { it.isNotEmpty() }
-      //
-      // Flutter 实现：
-      // - 从 ReadBookNotifier 获取 chapterContent
-      // - 返回整个章节内容，由 start() 中按段落分割后传给 TTS
-
-      // 通过 ref 引用读取当前 ReadBook Provider 的状态
       final readBookState = _ref.read(readBookProvider);
 
       if (readBookState.chapterContent == null ||
@@ -207,7 +311,6 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
         return '';
       }
 
-      // 返回整个章节内容（对应原项目 getNeedReadAloud 返回全部内容）
       return readBookState.chapterContent!;
     } catch (e) {
       return '';
@@ -219,15 +322,12 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
     if (!state.isSpeaking) return;
 
     try {
-      // 获取 TTS 朗读服务实例
-      final ttsService = TtsReadAloudService();
-
-      // 停止朗读
-      await ttsService.stop();
+      final controller = _getReadAloudController();
+      await controller.dispose();
 
       state = state.copyWith(isSpeaking: false);
 
-      event_bus.postEvent(event_bus.EventBus.aloudState, 0);
+      event_bus.postEvent(event_bus.EventBus.aloudState, 2); // Status.STOP
     } catch (e) {
       state = state.copyWith(error: '停止朗读失败: $e');
     }
@@ -238,59 +338,24 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
   /// 功能：
   /// 1. 停止当前朗读服务
   /// 2. 根据配置重新选择朗读引擎（系统TTS 或 HTTP TTS）
-  ///
-  /// 对应原项目:
-  /// ```kotlin
-  /// fun upReadAloudClass() {
-  ///     stop(appCtx)
-  ///     aloudClass = getReadAloudClass()
-  /// }
-  /// ```
   Future<void> upReadAloudClass() async {
     try {
-      // 1. 停止当前朗读服务
+      // 1. 停止当前朗读服务（对应原项目 stop(appCtx)）
       if (state.isSpeaking) {
         await stop();
       }
 
-      // 2. 根据配置重新选择朗读引擎
-      final config = AppConfig();
-      final selectedEngine = await _getReadAloudEngine(config);
+      // 2. 根据配置重新选择朗读引擎（对应原项目 aloudClass = getReadAloudClass()）
+      final engine = await _getReadAloudEngine();
 
       // 3. 更新状态中的引擎类型
-      state = state.copyWith(ttsEngine: selectedEngine, isSpeaking: false);
+      state = state.copyWith(
+        engineType: engine.type,
+        httpTTS: engine.httpTTS,
+        isSpeaking: false,
+      );
     } catch (e) {
       state = state.copyWith(error: '更新朗读引擎失败: $e');
-    }
-  }
-
-  /// 获取朗读引擎类型（内部方法）
-  ///
-  /// 对应原项目 ReadAloud.getReadAloudClass() Line 27-39
-  ///
-  /// 返回：
-  /// - 'system_tts': 系统 TTS
-  /// - 'http_tts_{id}': HTTP TTS（{id} 为 HTTP TTS 的 ID）
-  Future<String> _getReadAloudEngine(AppConfig config) async {
-    try {
-      // 1. 检查是否使用 HTTP TTS
-      if (config.ttsEngine == 'httpTTS') {
-        // 2. 检查 HTTP TTS ID 是否有效
-        final httpTTSId = config.httpTTSId;
-        if (httpTTSId > 0) {
-          // 3. 查询 HTTP TTS 是否存在
-          final httpTTS = await appDb.httpTTSDao.get(httpTTSId);
-
-          if (httpTTS != null) {
-            return 'http_tts_$httpTTSId';
-          }
-        }
-      }
-
-      // 4. 默认使用系统 TTS
-      return 'system_tts';
-    } catch (e) {
-      return 'system_tts';
     }
   }
 
@@ -299,15 +364,12 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
     if (!state.isSpeaking) return;
 
     try {
-      // 获取 TTS 朗读服务实例
-      final ttsService = TtsReadAloudService();
-
-      // 暂停朗读
-      await ttsService.pause();
+      final controller = _getReadAloudController();
+      await controller.pauseReadAloud();
 
       state = state.copyWith(isSpeaking: false);
 
-      event_bus.postEvent(event_bus.EventBus.aloudState, 0);
+      event_bus.postEvent(event_bus.EventBus.aloudState, 3); // Status.PAUSE
     } catch (e) {
       state = state.copyWith(error: '暂停朗读失败: $e');
     }
@@ -318,15 +380,12 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
     if (state.isSpeaking) return;
 
     try {
-      // 获取 TTS 朗读服务实例
-      final ttsService = TtsReadAloudService();
-
-      // 继续朗读
-      await ttsService.resume();
+      final controller = _getReadAloudController();
+      await controller.resumeReadAloud();
 
       state = state.copyWith(isSpeaking: true);
 
-      event_bus.postEvent(event_bus.EventBus.aloudState, 1);
+      event_bus.postEvent(event_bus.EventBus.aloudState, 1); // Status.PLAY
     } catch (e) {
       state = state.copyWith(error: '恢复朗读失败: $e');
     }
@@ -343,22 +402,13 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
   /// 下一段落（对应原项目 ReadAloud.nextParagraph Line 112-118）
   Future<void> nextParagraph() async {
-    if (!state.isSpeaking) {
-      return;
-    }
+    if (!state.isSpeaking) return;
 
     try {
-      // 获取 TTS 朗读服务实例
-      final ttsService = TtsReadAloudService();
+      final controller = _getReadAloudController();
+      await controller.nextParagraph();
 
-      // 调用 TtsReadAloudService 的公共方法
-      await ttsService.nextParagraph();
-
-      // 更新段落索引（+1）
       state = state.copyWith(paragraphIndex: state.paragraphIndex + 1);
-
-      // 发送事件总线通知
-      // EventBus.emit(EventBus.nextParagraph);
     } catch (e) {
       state = state.copyWith(error: '下一段落失败: $e');
     }
@@ -366,26 +416,15 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
 
   /// 上一段落（对应原项目 ReadAloud.prevParagraph Line 104-110）
   Future<void> prevParagraph() async {
-    if (!state.isSpeaking) {
-      return;
-    }
+    if (!state.isSpeaking) return;
 
-    if (state.paragraphIndex <= 0) {
-      return;
-    }
+    if (state.paragraphIndex <= 0) return;
 
     try {
-      // 获取 TTS 朗读服务实例
-      final ttsService = TtsReadAloudService();
+      final controller = _getReadAloudController();
+      await controller.prevParagraph();
 
-      // 调用 TtsReadAloudService 的公共方法
-      await ttsService.prevParagraph();
-
-      // 更新段落索引（-1）
       state = state.copyWith(paragraphIndex: state.paragraphIndex - 1);
-
-      // 发送事件总线通知
-      // EventBus.emit(EventBus.prevParagraph);
     } catch (e) {
       state = state.copyWith(error: '上一段落失败: $e');
     }
@@ -411,8 +450,8 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
     state = state.copyWith(speechRate: rate);
 
     try {
-      final ttsService = TtsReadAloudService();
-      await ttsService.setSpeechRate(rate);
+      final controller = _getReadAloudController();
+      await controller.upSpeechRate();
     } catch (e) {
       state = state.copyWith(error: '调整语速失败: $e');
     }
@@ -428,11 +467,11 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
     state = state.copyWith(pitch: pitch);
 
     try {
-      // 获取 TTS 朗读服务实例
-      final ttsService = TtsReadAloudService();
-
-      // 更新音调
-      ttsService.setPitch(pitch);
+      if (state.engineType == ReadAloudEngineType.systemTts) {
+        final ttsService = TtsReadAloudService();
+        ttsService.setPitch(pitch);
+      }
+      // HTTP TTS 不支持音调调整
     } catch (e) {
       state = state.copyWith(error: '调整音调失败: $e');
     }
@@ -441,25 +480,16 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
   /// 设置TTS引擎
   void setTtsEngine(String? engine) {
     state = state.copyWith(ttsEngine: engine);
-
-    // 更新朗读引擎类
     upReadAloudClass();
   }
 
   /// 设置定时关闭（对应原项目 ReadAloud.setTimer Line 128-135）
-  ///
-  /// [minute] 定时关闭时间（分钟），0 表示取消定时
   void setTimer(int minute) {
-    if (!state.isSpeaking) {
-      return;
-    }
+    if (!state.isSpeaking) return;
 
     try {
-      // 获取 TTS 朗读服务实例
-      final ttsService = TtsReadAloudService();
-
-      // 设置定时器
-      ttsService.setTimer(minute);
+      final controller = _getReadAloudController();
+      controller.setTimer(minute);
     } catch (e) {
       state = state.copyWith(error: '设置定时关闭失败: $e');
     }

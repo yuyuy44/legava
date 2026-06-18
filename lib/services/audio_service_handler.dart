@@ -95,7 +95,7 @@ class LegadoAudioHandler extends BaseAudioHandler {
 
     // 停止 TTS 朗读服务（对应原项目 stopSelf()）
     final ttsService = TtsReadAloudService();
-    await ttsService.stop();
+    await ttsService.stopTts();
 
     AppLog().put('TTS 朗读服务已停止');
 

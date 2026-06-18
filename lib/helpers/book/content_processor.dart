@@ -50,6 +50,8 @@ class ContentProcessor {
     if (processor == null) {
       processor = ContentProcessor._(bookName, bookOrigin);
       _processors[key] = processor;
+      // 首次创建时异步初始化替换规则和缓存
+      processor.init();
     }
 
     return processor;

@@ -1,6 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/helpers/book/content_processor.dart';
 import 'dart:convert';
 import '../../constants/constants.dart';
 import '../../helpers/book/book_help.dart';
@@ -460,6 +461,9 @@ class Book with RuleDataInterface, BaseBook {
   /// 是否是漫画书籍（对应原项目 BookExtensions.kt Line 42-43）
   bool get isImage => isType(BookType.image);
 
+  /// 是否是 PDF 书籍（对应原项目 BookExtensions.kt Line 62-63）
+  bool get isPdf => isLocal && originName.toLowerCase().endsWith('.pdf');
+
   /// 获取绝对URL（对应原项目 getAbsoluteURL）
   String getAbsoluteURL() {
     // 使用 NetworkUtils 统一处理 URL 解析
@@ -490,30 +494,32 @@ class Book with RuleDataInterface, BaseBook {
     return searchBook;
   }
 
-  /// 迁移旧书籍信息到新书籍（对应原项目 migrateTo）
+  /// 迁移旧书籍信息到新书籍（对应原项目 Book.migrateTo Line 341-358）
+  ///
+  /// 将旧书籍的用户自定义数据迁移到新书籍中，包括：
+  /// - 阅读进度（通过 BookHelp.getDurChapter 智能匹配章节）
+  /// - 分组、排序、自定义封面/简介/标签
+  /// - canUpdate、readConfig 等设置
   ///
   /// [newBook] 新书籍对象
   /// [toc] 章节目录列表
   /// 返回更新后的新书籍对象
   Book migrateTo(Book newBook, List<BookChapter> toc) {
-    // 计算新的当前章节索引
-    final durIndex = _getDurChapterIndex(
-      durChapterIndex,
-      durChapterTitle,
-      toc,
-      totalChapterNum,
-    );
-    newBook.durChapterIndex = durIndex;
+    // 计算新的当前章节索引（对应原项目 BookHelp.getDurChapter）
+    newBook.durChapterIndex = BookHelp.getDurChapter(this, toc);
 
-    // 获取显示标题（对应原项目 newBook.durChapterTitle = toc[newBook.durChapterIndex].getDisplayTitle(...)
-    if (toc.isNotEmpty && durIndex >= 0 && durIndex < toc.length) {
-      newBook.durChapterTitle = toc[durIndex].getDisplayTitle(
+    // 获取显示标题（对应原项目 toc[newBook.durChapterIndex].getDisplayTitle(...)）
+    if (toc.isNotEmpty &&
+        newBook.durChapterIndex >= 0 &&
+        newBook.durChapterIndex < toc.length) {
+      final contentProcessor = ContentProcessor.get(newBook);
+      newBook.durChapterTitle = toc[newBook.durChapterIndex].getDisplayTitle(
+        replaceRules: contentProcessor.getTitleReplaceRules(),
         useReplace: getUseReplaceRule(),
-        chineseConvert: true,
       );
     }
 
-    // 迁移其他字段
+    // 迁移其他字段（对应原项目 Line 348-357）
     newBook.durChapterPos = durChapterPos;
     newBook.durChapterTime = durChapterTime;
     newBook.group = group;
@@ -753,37 +759,6 @@ class Book with RuleDataInterface, BaseBook {
   /// 移除删除标签（对应原项目 removeDelTag）
   void removeDelTag(int tag) {
     config.delTag = config.delTag & (~tag);
-  }
-
-  // ==================== 辅助方法 ====================
-
-  /// 获取当前章节索引（用于 migrateTo）
-  int _getDurChapterIndex(
-    int currentIndex,
-    String? currentTitle,
-    List<BookChapter> toc,
-    int totalNum,
-  ) {
-    if (toc.isEmpty) {
-      return currentIndex;
-    }
-
-    // 确保索引在有效范围内
-    if (currentIndex >= 0 && currentIndex < toc.length) {
-      return currentIndex;
-    }
-
-    // 如果索引超出范围，尝试通过标题匹配
-    if (currentTitle != null && currentTitle.isNotEmpty) {
-      for (int i = 0; i < toc.length; i++) {
-        if (toc[i].title == currentTitle) {
-          return i;
-        }
-      }
-    }
-
-    // 默认返回最后一章
-    return toc.length - 1;
   }
 
   // ==================== 原项目其他方法 ====================

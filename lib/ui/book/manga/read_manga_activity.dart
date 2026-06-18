@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:screen_brightness/screen_brightness.dart'; // ScreenBrightness
 import 'package:legado_flutter/data/entities/book.dart'; // Book
+import 'package:legado_flutter/data/entities/book_progress.dart'; // BookProgress
 import 'package:legado_flutter/models/read_manga.dart'; // ReadMangaNotifier, readMangaProvider
 import 'package:legado_flutter/constants/event_bus.dart'
     as event_bus; // EventBus
@@ -89,6 +91,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
   // 自动滚动定时器（对应原项目 autoScrollTimer）
   Timer? _autoScrollTimer;
 
+  // 音量键翻页事件处理器注册标记
+  bool _keyHandlerRegistered = false;
+
   @override
   void initState() {
     super.initState();
@@ -116,6 +121,10 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
 
     // 监听滚动位置（对应原项目 setPreScrollListener）
     _scrollController.addListener(_onScroll);
+
+    // 注册音量键翻页监听（对应原项目 onKeyDown KEYCODE_VOLUME_UP/DOWN Line 838-851）
+    _keyHandlerRegistered = true;
+    ServicesBinding.instance.keyboard.addHandler(_handleKeyEvent);
   }
 
   @override
@@ -126,11 +135,20 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
     }
     _unsubscribers.clear();
 
+    // 取消音量键监听
+    if (_keyHandlerRegistered) {
+      ServicesBinding.instance.keyboard.removeHandler(_handleKeyEvent);
+      _keyHandlerRegistered = false;
+    }
+
     _autoPageTimer?.cancel();
     _autoScrollTimer?.cancel();
 
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+
+    // 取消预下载任务（对应原项目 ReadManga.cancelPreDownloadTask Line 378）
+    ref.read(readMangaProvider.notifier).cancelPreDownloadTask();
 
     super.dispose();
   }
@@ -1481,6 +1499,8 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
         initialConfig: initialConfig,
         onConfigChanged: (config) {
           // 实时更新颜色滤镜（对应原项目 Callback.updateColorFilter）
+          // 同时更新窗口亮度（对应原项目 updateColorFilter 中调用 updateWindowBrightness）
+          updateWindowBrightness(config.l);
           if (mounted) setState(() {});
         },
       ),
@@ -1640,5 +1660,109 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
         }
       });
     }
+  }
+
+  // ==================== 音量键翻页（对应原项目 ReadMangaActivity.onKeyDown Line 838-851） ====================
+
+  /// 处理键盘事件（对应原项目 ReadMangaActivity.onKeyDown Line 838-851）
+  ///
+  /// 音量键上翻页，音量键下翻页
+  bool _handleKeyEvent(KeyEvent event) {
+    // 只处理 KeyDownEvent
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return false;
+
+    // 菜单可见时不处理音量键翻页
+    if (_isMenuVisible) return false;
+
+    // 音量键上 - 上一页（对应原项目 KEYCODE_VOLUME_UP Line 840-843）
+    if (event.logicalKey == LogicalKeyboardKey.audioVolumeUp) {
+      if (AppConfig.instance.volumeKeyPage) {
+        _prevPage();
+        return true;
+      }
+    }
+
+    // 音量键下 - 下一页（对应原项目 KEYCODE_VOLUME_DOWN Line 845-848）
+    if (event.logicalKey == LogicalKeyboardKey.audioVolumeDown) {
+      if (AppConfig.instance.volumeKeyPage) {
+        _nextPage();
+        return true;
+      }
+    }
+
+    // PageUp / 左箭头 - 上一页
+    if (event.logicalKey == LogicalKeyboardKey.pageUp ||
+        event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+      _prevPage();
+      return true;
+    }
+
+    // PageDown / 右箭头 / 空格 - 下一页
+    if (event.logicalKey == LogicalKeyboardKey.pageDown ||
+        event.logicalKey == LogicalKeyboardKey.arrowRight ||
+        event.logicalKey == LogicalKeyboardKey.space) {
+      _nextPage();
+      return true;
+    }
+
+    return false;
+  }
+
+  // ==================== 窗口亮度调节（对应原项目 ReadMangaActivity.updateWindowBrightness Line 804-811） ====================
+
+  /// 更新窗口亮度（对应原项目 ReadMangaActivity.updateWindowBrightness Line 804-811）
+  ///
+  /// 根据阅读配置调节窗口亮度
+  /// [brightness] 亮度值 0-255
+  Future<void> updateWindowBrightness(int brightness) async {
+    try {
+      final normalizedBrightness = brightness.toDouble() / 255.0;
+      final clampedBrightness = normalizedBrightness.clamp(0.0, 1.0);
+      await ScreenBrightness()
+          .setApplicationScreenBrightness(clampedBrightness);
+    } catch (e) {
+      // 忽略亮度设置错误（某些平台可能不支持）
+    }
+  }
+
+  /// 重置窗口亮度为系统默认（对应原项目退出阅读器时恢复亮度）
+  Future<void> resetWindowBrightness() async {
+    try {
+      await ScreenBrightness().resetApplicationScreenBrightness();
+    } catch (e) {
+      // 忽略亮度重置错误
+    }
+  }
+
+  // ==================== 云端进度同步弹窗（对应原项目 ReadMangaActivity.sureNewProgress Line 407-416） ====================
+
+  /// 云端进度同步弹窗（对应原项目 ReadMangaActivity.sureNewProgress Line 407-416）
+  ///
+  /// WebDAV 进度冲突时弹出确认对话框，用户选择是否使用服务器进度
+  void sureNewProgress(BookProgress progress) {
+    if (!mounted) return;
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('同步阅读进度'),
+        content: Text(
+          '云端进度（第 ${progress.durChapterIndex + 1} 章）领先于当前进度，是否跳转？',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              ref.read(readMangaProvider.notifier).setProgress(progress);
+            },
+            child: const Text('跳转'),
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -17,6 +18,7 @@ import '../services/audio_service_handler.dart'; // 音频服务处理器（通�
 import '../data/app_database.dart'; // 添加 AppDatabase
 import '../models/web_book/web_book.dart'; // WebBook.getContentAwait
 import '../helpers/config/app_config.dart'; // AppConfig.audioPlayUseWakeLock
+import '../helpers/book/content_processor.dart'; // ContentProcessor
 
 /// 播放模式枚举
 enum PlayMode {
@@ -79,6 +81,12 @@ class AudioPlayState {
   /// 当前实际播放URL（对应原项目 AudioPlayService.url，解析后的媒体地址）
   final String? currentPlayUrl;
 
+  /// 当前章节播放位置（毫秒，对应原项目 AudioPlay.durChapterPos）
+  final int durChapterPos;
+
+  /// 当前章节音频总时长（毫秒，对应原项目 AudioPlay.durAudioSize）
+  final int durAudioSize;
+
   const AudioPlayState({
     this.book,
     this.bookSource,
@@ -97,6 +105,8 @@ class AudioPlayState {
     this.bufferProgress = 0,
     this.timeMinute = 0,
     this.currentPlayUrl,
+    this.durChapterPos = 0,
+    this.durAudioSize = 0,
   });
 
   AudioPlayState copyWith({
@@ -117,6 +127,8 @@ class AudioPlayState {
     int? bufferProgress,
     int? timeMinute,
     String? currentPlayUrl,
+    int? durChapterPos,
+    int? durAudioSize,
   }) {
     return AudioPlayState(
       book: book ?? this.book,
@@ -136,6 +148,8 @@ class AudioPlayState {
       bufferProgress: bufferProgress ?? this.bufferProgress,
       timeMinute: timeMinute ?? this.timeMinute,
       currentPlayUrl: currentPlayUrl ?? this.currentPlayUrl,
+      durChapterPos: durChapterPos ?? this.durChapterPos,
+      durAudioSize: durAudioSize ?? this.durAudioSize,
     );
   }
 
@@ -190,6 +204,12 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   StreamSubscription? _bufferSub;
   StreamSubscription? _completedSub;
 
+  /// 正在加载的章节索引集合（对应原项目 AudioPlay.loadingChapters）
+  final Set<int> _loadingChapters = {};
+
+  /// 上次保存位置的时间戳（毫秒，用于节流 playPositionChanged）
+  int _lastSavePositionTime = 0;
+
   // 全局单例实例（用于非 Riverpod 上下文访问）
   static AudioPlayNotifier? _instance;
 
@@ -215,12 +235,18 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     // 监听播放位置
     _positionSub = _player.stream.position.listen((position) {
       if (!mounted) return;
-      state = state.copyWith(currentPosition: position.inMilliseconds / 1000.0);
+      final positionMs = position.inMilliseconds;
+      state = state.copyWith(
+        currentPosition: positionMs / 1000.0,
+        durChapterPos: positionMs,
+      );
       // 发送音频进度事件（对应原项目 AudioPlay.audioProgress）
       eventBus.emit(
         event_constants.EventBus.audioProgress,
-        state.progressPercent.toInt(),
+        positionMs,
       );
+      // 播放位置变更时自动保存进度（对应原项目 playPositionChanged，节流3秒）
+      playPositionChanged(positionMs);
       _updateAudioPlayNotification(
         isPlaying: state.isPlaying,
         position: position,
@@ -230,7 +256,12 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     // 监听总时长
     _durationSub = _player.stream.duration.listen((duration) {
       if (!mounted) return;
-      state = state.copyWith(duration: duration.inMilliseconds / 1000.0);
+      final durationMs = duration.inMilliseconds;
+      state = state.copyWith(duration: durationMs / 1000.0);
+      // 保存章节音频总时长（对应原项目 saveDurChapter）
+      if (durationMs > 0) {
+        saveDurChapter(durationMs);
+      }
     });
 
     // 监听播放/暂停状态
@@ -287,6 +318,8 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       status: Status.stop,
       currentPosition: 0.0,
       duration: 0.0,
+      durChapterPos: 0,
+      durAudioSize: 0,
     );
   }
 
@@ -301,62 +334,236 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     state = state.copyWith(bookSource: source);
   }
 
+  // ==================== loadingChapters 防重复加载 ====================
+
+  /// 添加正在加载的章节索引（对应原项目 addLoading）
+  /// 返回 true 表示添加成功（可以加载），false 表示已存在（跳过加载）
+  bool _addLoading(int index) {
+    if (_loadingChapters.contains(index)) return false;
+    _loadingChapters.add(index);
+    return true;
+  }
+
+  /// 移除正在加载的章节索引（对应原项目 removeLoading）
+  void _removeLoading(int index) {
+    _loadingChapters.remove(index);
+  }
+
+  /// 更新加载状态（对应原项目 upLoading）
+  void upLoading(bool loading) {
+    state = state.copyWith(isLoading: loading);
+  }
+
+  // ==================== 播放位置自动保存 ====================
+
+  /// 播放位置变更时自动保存进度（对应原项目 playPositionChanged）
+  /// 节流：每3秒保存一次，避免频繁写库
+  void playPositionChanged(int position) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastSavePositionTime < 3000) return;
+    _lastSavePositionTime = now;
+    state = state.copyWith(durChapterPos: position);
+    saveRead();
+  }
+
+  /// 保存阅读进度到数据库（对应原项目 saveRead）
+  Future<void> saveRead() async {
+    final book = state.book;
+    if (book == null) return;
+
+    book.lastCheckCount = 0;
+    book.durChapterTime = DateTime.now().millisecondsSinceEpoch;
+    final chapterChanged = book.durChapterIndex != state.currentIndex;
+    book.durChapterIndex = state.currentIndex;
+    book.durChapterPos = state.durChapterPos;
+    if (chapterChanged) {
+      final chapter = await appDb.bookChapterDao.getChapterByIndex(
+        book.bookUrl,
+        book.durChapterIndex,
+      );
+      if (chapter != null) {
+        book.durChapterTitle = chapter.getDisplayTitle(
+          replaceRules: ContentProcessor.get(book).getTitleReplaceRules(),
+          useReplace: book.getUseReplaceRule(),
+        );
+      }
+    }
+    await book.save();
+  }
+
+  // ==================== 章节时长保存 ====================
+
+  /// 保存章节音频总时长（对应原项目 saveDurChapter）
+  Future<void> saveDurChapter(int audioSize) async {
+    final chapter = state.currentChapter;
+    if (chapter == null) return;
+    state = state.copyWith(durAudioSize: audioSize);
+    chapter.end = audioSize;
+    await appDb.bookChapterDao.updateChapter(chapter);
+  }
+
+  // ==================== 末尾检测 ====================
+
+  /// 检测是否播放到当前章节末尾（对应原项目 isPlayToEnd）
+  bool isPlayToEnd() {
+    return state.currentIndex + 1 == state.simulatedChapterSize
+        && state.durChapterPos >= state.durAudioSize
+        && state.durAudioSize > 0;
+  }
+
+  // ==================== 内容加载完成回调 ====================
+
+  /// 内容加载完成后更新播放状态（对应原项目 contentLoadFinish）
+  void _contentLoadFinish(BookChapter chapter, String content) {
+    if (chapter.index == state.book?.durChapterIndex) {
+      state = state.copyWith(currentPlayUrl: content);
+      _upPlayUrl();
+    }
+  }
+
+  /// 更新播放URL，根据是否到末尾决定播放方式（对应原项目 upPlayUrl）
+  Future<void> _upPlayUrl() async {
+    if (isPlayToEnd()) {
+      await _playNew();
+    } else {
+      await _doPlay();
+    }
+  }
+
+  /// 从头播放新章节（对应原项目 playNew）
+  Future<void> _playNew() async {
+    state = state.copyWith(currentPosition: 0.0, durChapterPos: 0);
+    await _doPlay();
+  }
+
+  // ==================== 更新当前章节 ====================
+
+  /// 更新当前章节信息（对应原项目 upDurChapter）
+  Future<void> upDurChapter() async {
+    final book = state.book;
+    if (book == null) return;
+
+    final chapter = await appDb.bookChapterDao.getChapterByIndex(
+      book.bookUrl,
+      state.currentIndex,
+    );
+
+    final durAudioSize = chapter?.end?.toInt() ?? 0;
+    final title = chapter?.title ?? '数据加载中';
+
+    state = state.copyWith(
+      currentChapter: chapter ?? state.currentChapter,
+      durAudioSize: durAudioSize,
+    );
+
+    // 发送事件（对应原项目 postEvent）
+    eventBus.emit(event_constants.EventBus.audioSubTitle, title);
+    eventBus.emit(event_constants.EventBus.audioSize, durAudioSize);
+    eventBus.emit(event_constants.EventBus.audioProgress, state.durChapterPos);
+  }
+
+  // ==================== adjustProgress 拖动进度 ====================
+
+  /// 拖动进度条时同步保存进度（对应原项目 adjustProgress）
+  /// [position] 毫秒
+  Future<void> adjustProgress(int position) async {
+    state = state.copyWith(
+      durChapterPos: position,
+      currentPosition: position / 1000.0,
+    );
+    saveRead();
+    await _player.seek(Duration(milliseconds: position));
+  }
+
   /// 从书源获取音频播放地址并加载（对应原项目 loadOrUpPlayUrl）
-  Future<String?> loadOrUpPlayUrl() async {
+  Future<void> loadOrUpPlayUrl() async {
+    if (state.currentPlayUrl != null && state.currentPlayUrl!.isNotEmpty) {
+      await _upPlayUrl();
+    } else {
+      await _loadPlayUrl();
+    }
+  }
+
+  /// 加载播放URL（对应原项目 loadPlayUrl）
+  Future<void> _loadPlayUrl() async {
+    final index = state.currentIndex;
+    if (!_addLoading(index)) return;
+
     final book = state.book;
     final bookSource = state.bookSource;
-    final chapter = state.currentChapter;
-    if (book == null || bookSource == null || chapter == null) {
-      return null;
+
+    if (book == null || bookSource == null) {
+      _removeLoading(index);
+      return;
     }
 
+    await upDurChapter();
+
+    final chapter = state.currentChapter;
+    if (chapter == null) {
+      _removeLoading(index);
+      return;
+    }
+
+    // 卷名章节跳过，自动切换到下一章（对应原项目 chapter.isVolume 判断）
+    if (chapter.isVolume) {
+      await jumpToChapter(index + 1);
+      _removeLoading(index);
+      return;
+    }
+
+    upLoading(true);
+
     try {
-      // 使用 WebBook.getContentAwait 获取音频URL（对应原项目 AudioPlay.loadOrUpPlayUrl）
-      final playUrl = await WebBook.getContentAwait(
+      final content = await WebBook.getContentAwait(
         bookSource,
         book,
         chapter,
         needSave: false,
       );
-      return playUrl;
+
+      if (content.isEmpty) {
+        AppLog().put('未获取到资源链接', toast: true);
+        upLoading(false);
+      } else {
+        _contentLoadFinish(chapter, content);
+      }
     } catch (e) {
       AppLog().put('获取资源链接出错', error: e, toast: true);
-      return null;
+      upLoading(false);
+    } finally {
+      _removeLoading(index);
     }
   }
 
-  /// 播放
+  /// 播放（对应原项目 play）
   Future<void> play() async {
     if (state.book == null) {
       state = state.copyWith(error: '未设置播放书籍');
       return;
     }
 
+    // 如果没有播放URL，先加载
+    if (state.currentPlayUrl == null || state.currentPlayUrl!.isEmpty) {
+      await loadOrUpPlayUrl();
+      return;
+    }
+
+    await _doPlay();
+  }
+
+  /// 实际执行播放（内部方法，打开媒体并播放）
+  Future<void> _doPlay() async {
+    final playUrl = state.currentPlayUrl;
+    if (playUrl == null || playUrl.isEmpty) return;
+
     state = state.copyWith(isLoading: true, error: null);
-    // 发送音频状态事件（加载中）
     eventBus.emit(event_constants.EventBus.audioState, Status.stop);
 
     try {
-      // 获取音频播放地址
-      final playUrl = await loadOrUpPlayUrl();
-      if (playUrl == null || playUrl.isEmpty) {
-        state = state.copyWith(isLoading: false, error: '无法获取播放地址');
-        return;
-      }
-
-      // 保存当前解析后的播放URL（对应原项目 AudioPlayService.url）
-      state = state.copyWith(currentPlayUrl: playUrl);
-
-      // 使用 media_kit Player 打开并播放音频
       await _player.open(Media(playUrl));
-
-      // 设置播放速度
       await _player.setRate(state.speed);
-
-      // 更新通知栏
       _updateAudioPlayNotification(isPlaying: true);
-
-      // WakeLock：播放时保持屏幕常亮（对应原项目 wakeLock.acquire()）
       _updateWakeLock(true);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '播放失败: $e');
@@ -401,6 +608,18 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     }
   }
 
+  /// 停止播放但不重置位置（对应原项目 stopPlay）
+  /// 用于章节切换时先停止当前播放
+  Future<void> stopPlay() async {
+    try {
+      await _player.stop();
+      state = state.copyWith(status: Status.stop);
+      eventBus.emit(event_constants.EventBus.audioState, Status.stop);
+    } catch (e) {
+      // ignore
+    }
+  }
+
   /// 播放/暂停切换
   Future<void> togglePlayPause() async {
     if (state.isPlaying) {
@@ -410,58 +629,121 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     }
   }
 
-  /// 下一章节
+  /// 下一章节（对应原项目 next）
   Future<void> next() async {
-    if (!state.hasNextChapter) {
-      // 根据播放模式处理
-      switch (state.playMode) {
-        case PlayMode.listEndStop:
-          await stop();
-          return;
-        case PlayMode.listLoop:
-          // 回到第一章节
-          await jumpToChapter(0);
-          return;
-        case PlayMode.singleLoop:
-        case PlayMode.random:
-          // 重新播放当前章节
-          await play();
-          return;
-      }
-    }
+    await stopPlay();
 
-    await jumpToChapter(state.currentIndex + 1);
+    switch (state.playMode) {
+      case PlayMode.listEndStop:
+        if (state.currentIndex + 1 < state.simulatedChapterSize) {
+          state = state.copyWith(
+            currentIndex: state.currentIndex + 1,
+            currentChapter: state.chapterList.isNotEmpty &&
+                    state.currentIndex + 1 < state.chapterList.length
+                ? state.chapterList[state.currentIndex + 1]
+                : state.currentChapter,
+            currentPosition: 0.0,
+            duration: 0.0,
+            durChapterPos: 0,
+            durAudioSize: 0,
+            currentPlayUrl: null,
+            bufferProgress: 0,
+          );
+          await saveRead();
+          await _loadPlayUrl();
+        }
+        break;
+      case PlayMode.singleLoop:
+        state = state.copyWith(
+          currentPosition: 0.0,
+          durChapterPos: 0,
+          currentPlayUrl: null,
+        );
+        await saveRead();
+        await _loadPlayUrl();
+        break;
+      case PlayMode.random:
+        final randomIndex = Random().nextInt(state.simulatedChapterSize);
+        state = state.copyWith(
+          currentIndex: randomIndex,
+          currentChapter: state.chapterList.isNotEmpty &&
+                  randomIndex < state.chapterList.length
+              ? state.chapterList[randomIndex]
+              : state.currentChapter,
+          currentPosition: 0.0,
+          duration: 0.0,
+          durChapterPos: 0,
+          durAudioSize: 0,
+          currentPlayUrl: null,
+          bufferProgress: 0,
+        );
+        await saveRead();
+        await _loadPlayUrl();
+        break;
+      case PlayMode.listLoop:
+        final nextIndex = (state.currentIndex + 1) % state.simulatedChapterSize;
+        state = state.copyWith(
+          currentIndex: nextIndex,
+          currentChapter: state.chapterList.isNotEmpty &&
+                  nextIndex < state.chapterList.length
+              ? state.chapterList[nextIndex]
+              : state.currentChapter,
+          currentPosition: 0.0,
+          duration: 0.0,
+          durChapterPos: 0,
+          durAudioSize: 0,
+          currentPlayUrl: null,
+          bufferProgress: 0,
+        );
+        await saveRead();
+        await _loadPlayUrl();
+        break;
+    }
   }
 
-  /// 上一章节
+  /// 上一章节（对应原项目 prev）
   Future<void> prev() async {
-    if (!state.hasPrevChapter) {
-      // 从头开始播放
-      state = state.copyWith(currentPosition: 0.0);
-      await play();
-      return;
+    await stopPlay();
+    if (state.currentIndex > 0) {
+      final prevIndex = state.currentIndex - 1;
+      state = state.copyWith(
+        currentIndex: prevIndex,
+        currentChapter: state.chapterList.isNotEmpty &&
+                prevIndex < state.chapterList.length
+            ? state.chapterList[prevIndex]
+            : state.currentChapter,
+        currentPosition: 0.0,
+        duration: 0.0,
+        durChapterPos: 0,
+        durAudioSize: 0,
+        currentPlayUrl: null,
+        bufferProgress: 0,
+      );
+      await saveRead();
+      await _loadPlayUrl();
     }
-
-    await jumpToChapter(state.currentIndex - 1);
   }
 
-  /// 跳转到指定章节
+  /// 跳转到指定章节（对应原项目 skipTo）
   Future<void> jumpToChapter(int index) async {
-    if (index < 0 || index >= state.chapterList.length) {
-      state = state.copyWith(error: '章节索引超出范围');
-      return;
-    }
+    await stopPlay();
+    if (index < 0 || index >= state.simulatedChapterSize) return;
 
     state = state.copyWith(
       currentIndex: index,
-      currentChapter: state.chapterList[index],
+      currentChapter: state.chapterList.isNotEmpty && index < state.chapterList.length
+          ? state.chapterList[index]
+          : state.currentChapter,
       currentPosition: 0.0,
       duration: 0.0,
+      durChapterPos: 0,
+      durAudioSize: 0,
+      currentPlayUrl: null,
       bufferProgress: 0,
     );
 
-    // 跳转章节后自动播放
-    await play();
+    await saveRead();
+    await _loadPlayUrl();
   }
 
   /// 切换播放模式
@@ -562,8 +844,14 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
         currentIndex: book.durChapterIndex,
         currentPosition: 0.0,
         duration: 0.0,
+        durChapterPos: book.durChapterPos,
+        durAudioSize: 0,
+        currentPlayUrl: null,
       );
     }
+
+    // 更新当前章节信息（对应原项目 upDurChapter）
+    await upDurChapter();
   }
 
   /// 重置数据（对应原项目 AudioPlay.resetData）
@@ -580,15 +868,31 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
         ? book.simulatedTotalChapterNum()
         : chapterCount;
 
+    // 获取书源（对应原项目 bookSource = book.getBookSource()）
+    BookSource? bookSource;
+    if (book.origin.isNotEmpty) {
+      bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
+    }
+
     state = state.copyWith(
       book: book,
+      bookSource: bookSource,
       chapterSize: chapterCount,
       simulatedChapterSize: simulatedCount,
       currentIndex: book.durChapterIndex,
       currentPosition: 0.0,
       duration: 0.0,
+      durChapterPos: book.durChapterPos,
+      durAudioSize: 0,
+      currentPlayUrl: null,
       bufferProgress: 0, // 重置缓冲进度（对应原项目 Line 109）
     );
+
+    // 更新当前章节信息（对应原项目 upDurChapter）
+    await upDurChapter();
+
+    // 发送缓冲进度事件（对应原项目 postEvent(AUDIO_BUFFER_PROGRESS, 0)）
+    eventBus.emit(event_constants.EventBus.audioBufferProgress, 0);
   }
 
   /// 设置定时器（对应原项目 AudioPlay.setTimer）

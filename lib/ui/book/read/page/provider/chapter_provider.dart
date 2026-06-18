@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart'; // WidgetsBinding
 import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/constants/app_pattern.dart'; // AppPattern
@@ -33,7 +35,7 @@ class ChapterProvider {
   // 用于评论按钮的替换
   static const String reviewChar = "▨";
 
-  static const String indentChar = " ";
+  static const String indentChar = "\u3000";
 
   // 视图尺寸
   static int viewWidth = 0;
@@ -89,6 +91,9 @@ class ChapterProvider {
 
   // 是否双页
   static bool doublePage = false;
+
+  // 视图尺寸更新防抖 Timer（对应原项目 upViewSizeRunnable）
+  static Timer? _upViewSizeTimer;
 
   /// 更新样式（对应原项目 Line 853-882）
   static void upStyle() {
@@ -164,9 +169,21 @@ class ChapterProvider {
     final textSize = ReadBookConfig().textSize.toDouble();
     final titleFontSize = (textSize + titleSize).toInt().toDouble();
 
+    // 根据 textBold 配置选择标题和正文的 FontWeight（对应原项目 getPaints Line 917-933）
+    final textBold = ReadBookConfig.shareConfig?.textBold ?? 0;
+    final (titleFontWeight, contentFontWeight) = switch (textBold) {
+      1 => (FontWeight.w900, FontWeight.bold),
+      2 => (FontWeight.normal, FontWeight.w300),
+      _ => (FontWeight.bold, FontWeight.normal),
+    };
+
     if (contentPaint != null) {
       textMeasure = TextMeasure(
-        TextStyle(fontSize: textSize, letterSpacing: letterSpacing),
+        TextStyle(
+          fontSize: textSize,
+          fontWeight: contentFontWeight,
+          letterSpacing: letterSpacing,
+        ),
       );
     }
 
@@ -174,7 +191,7 @@ class ChapterProvider {
       titleTextMeasure = TextMeasure(
         TextStyle(
           fontSize: titleFontSize,
-          fontWeight: FontWeight.bold,
+          fontWeight: titleFontWeight,
           letterSpacing: letterSpacing,
         ),
       );
@@ -185,7 +202,7 @@ class ChapterProvider {
         text: '测',
         style: TextStyle(
           fontSize: titleFontSize,
-          fontWeight: FontWeight.bold,
+          fontWeight: titleFontWeight,
           letterSpacing: letterSpacing,
         ),
       );
@@ -208,7 +225,11 @@ class ChapterProvider {
     if (contentPaint != null) {
       contentPaint!.text = TextSpan(
         text: '测',
-        style: TextStyle(fontSize: textSize, letterSpacing: letterSpacing),
+        style: TextStyle(
+          fontSize: textSize,
+          fontWeight: contentFontWeight,
+          letterSpacing: letterSpacing,
+        ),
       );
       contentPaint!.layout();
       contentPaintTextHeight = contentPaint!.preferredLineHeight;
@@ -355,17 +376,30 @@ class ChapterProvider {
   }
 
   /// 更新视图尺寸（对应原项目 Line 961-978）
+  ///
+  /// 仅高度变化时延迟 300ms 更新，防止频繁重排；
+  /// 宽度变化时立即更新；尺寸未变但有待执行的延迟任务时取消它。
   static void upViewSize(int width, int height) {
     if (width <= 0 || height <= 0) {
       return;
     }
 
     if (width != viewWidth || height != viewHeight) {
-      // 先更新视图尺寸，再更新样式和布局
-      viewWidth = width;
-      viewHeight = height;
-      upStyle(); // upStyle() 内部会调用 upLayout()，此时使用正确的 viewWidth/viewHeight
-      postEvent(EventBus.upConfig, [5]);
+      if (width == viewWidth) {
+        // 仅高度变化，延迟 300ms 更新（对应原项目 handler.postDelayed(300)）
+        _upViewSizeTimer?.cancel();
+        _upViewSizeTimer = Timer(const Duration(milliseconds: 300), () {
+          _upViewSizeTimer = null;
+          notifyViewSizeChange(width, height);
+        });
+      } else {
+        // 宽度变化，立即更新
+        notifyViewSizeChange(width, height);
+      }
+    } else if (_upViewSizeTimer != null) {
+      // 尺寸未变但有待执行的延迟任务，取消它
+      _upViewSizeTimer!.cancel();
+      _upViewSizeTimer = null;
     }
   }
 

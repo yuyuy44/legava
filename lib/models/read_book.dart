@@ -223,6 +223,10 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   /// 是否在书架内打开（对应原项目 ReadBook.inBookshelf）
   bool _inBookshelf = true;
 
+  /// 换源操作取消令牌（对应原项目 changeSourceCoroutine）
+  /// 用于取消上一次换源操作
+  Completer<void>? _changeSourceCompleter;
+
   bool get inBookshelf => _inBookshelf;
 
   // ==================== 线程安全机制（对应原项目章节加载锁）====================
@@ -230,6 +234,29 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   /// 章节加载任务映射（对应原项目 chapterLoadingJobs）
   /// 用于管理和取消正在进行的章节加载任务
   final Map<int, Completer<void>> _chapterLoadingJobs = {};
+
+  /// 上一章节加载锁（对应原项目 prevChapterLoadingLock）
+  final _prevChapterLoadingLock = _SimpleMutex();
+
+  /// 当前章节加载锁（对应原项目 curChapterLoadingLock）
+  final _curChapterLoadingLock = _SimpleMutex();
+
+  /// 下一章节加载锁（对应原项目 nextChapterLoadingLock）
+  final _nextChapterLoadingLock = _SimpleMutex();
+
+  /// 章节加载锁映射，根据 offset 获取对应的锁
+  _SimpleMutex _getChapterLoadingLock(int offset) {
+    switch (offset) {
+      case -1:
+        return _prevChapterLoadingLock;
+      case 0:
+        return _curChapterLoadingLock;
+      case 1:
+        return _nextChapterLoadingLock;
+      default:
+        return _SimpleMutex();
+    }
+  }
 
   /// 设置音频服务处理器（在 main.dart 初始化后调用）
   static void setAudioHandler(LegadoAudioHandler handler) {
@@ -669,19 +696,50 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     return book1.name == book2.name && book1.author == book2.author;
   }
 
-  /// 保存阅读进度
-  Future<void> saveProgress() async {
+  /// 保存阅读进度（对应原项目 ReadBook.saveRead Line 901-923）
+  ///
+  /// 完善：
+  /// 1. 添加 durChapterTitle 更新（通过 ContentProcessor 获取替换后的标题）
+  /// 2. 添加 lastCheckCount 重置
+  /// 3. 章节变化时更新 durChapterTitle
+  Future<void> saveProgress({bool pageChanged = false}) async {
     if (state.book == null) return;
 
     try {
       final book = state.book!;
+
+      // 重置 lastCheckCount（对应原项目 Line 905: book.lastCheckCount = 0）
+      book.lastCheckCount = 0;
+
+      book.durChapterTime = DateTime.now().millisecondsSinceEpoch;
+
+      // 检查章节是否变化（对应原项目 Line 907）
+      final chapterChanged = book.durChapterIndex != state.durChapterIndex;
       book.durChapterIndex = state.durChapterIndex;
       book.durChapterPos = state.durChapterPos;
-      book.durChapterTime = DateTime.now().millisecondsSinceEpoch;
+
+      // 更新 durChapterTitle（对应原项目 Line 910-916）
+      // 当章节变化或非翻页变化时，通过 ContentProcessor 获取替换后的标题
+      if (!pageChanged || chapterChanged) {
+        try {
+          final chapters = await _chapterDao.getChapterList(book.bookUrl);
+          if (state.durChapterIndex >= 0 &&
+              state.durChapterIndex < chapters.length) {
+            final chapter = chapters[state.durChapterIndex];
+            final contentProcessor = ContentProcessor.get(book);
+            book.durChapterTitle = chapter.getDisplayTitle(
+              replaceRules: contentProcessor.getTitleReplaceRules(),
+              useReplace: book.getUseReplaceRule(),
+            );
+          }
+        } catch (_) {
+          // 获取章节标题失败，忽略
+        }
+      }
 
       await _bookDao.updateBook(book: book);
     } catch (e) {
-      state = state.copyWith(error: '保存进度失败: $e');
+      AppLog().put('保存书籍阅读进度信息出错', error: e);
     }
   }
 
@@ -928,14 +986,17 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         isInitFinish: false,
       );
 
-      // 2. 重新加载章节列表
+      // 2. 更新书源配置（对应原项目 Line 117: upWebBook(book)）
+      await upWebBook(book);
+
+      // 3. 重新加载章节列表
       await loadChapterList(book.bookUrl);
 
-      // 3. 加载当前章节内容
+      // 4. 加载当前章节内容
       final chapterIndex = book.durChapterIndex;
       await loadChapterContent(chapterIndex);
 
-      // 4. 更新状态为阅读中，并标记初始化完成
+      // 5. 更新状态为阅读中，并标记初始化完成
       state = state.copyWith(status: ReadStatus.reading, isInitFinish: true);
     } catch (e) {
       state = state.copyWith(
@@ -943,6 +1004,127 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
         error: '重置书籍数据失败: $e',
         isInitFinish: true,
       );
+    }
+  }
+
+  /// 根据书籍类型设置 imageStyle 和 pageAnim（对应原项目 ReadBook.upWebBook Line 160-183）
+  ///
+  /// 逻辑：
+  /// 1. 本地书籍：设置 bookSource 为 null，若 imageStyle 为空且是图片/PDF 则设为 imgStyleFull
+  /// 2. 网络书籍：从书源获取 contentRule.imageStyle，若为空且是图片/PDF 则设为 imgStyleFull
+  /// 3. 若 imageStyle 为 imgStyleSingle（单页模式），则强制设置翻页动画为无动画
+  Future<void> upWebBook(Book book) async {
+    if (book.isLocal) {
+      // 本地书籍：清除书源
+      state = state.copyWith(bookSource: null);
+      if ((book.getImageStyle() ?? '').isEmpty &&
+          (book.isImage || book.isPdf)) {
+        book.setImageStyle(Book.imgStyleFull);
+      }
+    } else {
+      // 网络书籍：从数据库获取书源
+      final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
+      if (bookSource != null) {
+        state = state.copyWith(bookSource: bookSource);
+        if ((book.getImageStyle() ?? '').isEmpty) {
+          var imageStyle = bookSource.getContentRule().imageStyle;
+          if ((imageStyle ?? '').isEmpty && (book.isImage || book.isPdf)) {
+            imageStyle = Book.imgStyleFull;
+          }
+          book.setImageStyle(imageStyle);
+          // 单页模式强制设置翻页动画为无动画（对应原项目 Line 175-177）
+          if (imageStyle?.toUpperCase() == Book.imgStyleSingle.toUpperCase()) {
+            book.setPageAnim(0);
+          }
+        }
+      } else {
+        state = state.copyWith(bookSource: null);
+      }
+    }
+  }
+
+  /// 同一本书重新打开时保留已加载的 TextChapter（对应原项目 ReadBook.upData Line 128-158）
+  ///
+  /// 与 resetData 不同，upData 在同一本书重新打开时保留已加载的章节内容，
+  /// 仅更新 book 引用和章节列表，不清空 TextChapter
+  Future<void> upData(Book book) async {
+    // 取消所有加载任务
+    releaseAndCancel();
+
+    // 更新 book 引用
+    state = state.copyWith(book: book);
+
+    // 重新加载章节列表
+    await loadChapterList(book.bookUrl);
+    if (!mounted) return;
+
+    // 如果章节索引变化，需要更新进度并清空 TextChapter
+    if (state.durChapterIndex != book.durChapterIndex) {
+      state = state.copyWith(
+        durChapterIndex: book.durChapterIndex,
+        durChapterPos: book.durChapterPos,
+        clearTextChapters: true,
+      );
+    }
+
+    // 未完成加载的 TextChapter 需要清空（对应原项目 Line 142-150）
+    var curTextChapter = state.curTextChapter;
+    var prevTextChapter = state.prevTextChapter;
+    var nextTextChapter = state.nextTextChapter;
+
+    if (curTextChapter != null && !curTextChapter.isCompleted) {
+      curTextChapter = null;
+    }
+    if (nextTextChapter != null && !nextTextChapter.isCompleted) {
+      nextTextChapter = null;
+    }
+    if (prevTextChapter != null && !prevTextChapter.isCompleted) {
+      prevTextChapter = null;
+    }
+
+    state = state.copyWith(
+      curTextChapter: curTextChapter,
+      prevTextChapter: prevTextChapter,
+      nextTextChapter: nextTextChapter,
+    );
+
+    // 更新书源配置（对应原项目 Line 152: upWebBook(book)）
+    await upWebBook(book);
+
+    // 清除加载状态（对应原项目 Line 153-157）
+    _loadingChapters.clear();
+    _downloadedChapters.clear();
+    _downloadFailChapters.clear();
+  }
+
+  /// 同一本书重入时判断是否需要重新加载（对应原项目 ReadBook.loadOrUpContent Line 545-557）
+  ///
+  /// 如果 curTextChapter 已加载，直接刷新视图；
+  /// 否则调用 loadContent 加载当前章节。
+  /// 同时检查前后章节是否需要加载。
+  Future<void> loadOrUpContent() async {
+    // 当前章节
+    if (state.curTextChapter == null) {
+      await loadContentAwait(state.durChapterIndex, upContent: true);
+    } else {
+      // 已加载，刷新视图（对应原项目 callBack?.upContent()）
+      eventBus.emit(event_bus.EventBus.upContent);
+    }
+
+    // 下一章节
+    if (state.nextTextChapter == null) {
+      final nextIndex = state.durChapterIndex + 1;
+      if (nextIndex < state.chapterList.length) {
+        unawaited(loadContentAwait(nextIndex, upContent: false));
+      }
+    }
+
+    // 上一章节
+    if (state.prevTextChapter == null) {
+      final prevIndex = state.durChapterIndex - 1;
+      if (prevIndex >= 0) {
+        unawaited(loadContentAwait(prevIndex, upContent: false));
+      }
     }
   }
 
@@ -1039,6 +1221,41 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     _lastBookProgress = null;
   }
 
+  /// 获取跳转前进度（对应原项目 ReadBook.lastBookProgress getter）
+  BookProgress? get lastBookProgress => _lastBookProgress;
+
+  /// 清除跳转前进度（对应原项目 ReadBook.lastBookProgress = null）
+  void clearLastBookProgress() {
+    _lastBookProgress = null;
+  }
+
+  /// 更新书源（对应原项目 ReadBookViewModel.upBookSource Line 337-344）
+  ///
+  /// 书源编辑后重新加载书源并刷新内容
+  Future<void> upBookSource(VoidCallback? success) async {
+    final book = state.book;
+    if (book == null) return;
+    final bookSource = await _getBookSource(book);
+    if (bookSource != null) {
+      state = state.copyWith(bookSource: bookSource);
+    }
+    success?.call();
+  }
+
+  /// 替换规则变化后刷新内容（对应原项目 ReadBookViewModel.replaceRuleChanged Line 346-352）
+  ///
+  /// 清除文本章节缓存并重新加载内容
+  Future<void> replaceRuleChanged() async {
+    state.curTextChapter?.clearSearchResult();
+    state.prevTextChapter?.clearSearchResult();
+    state.nextTextChapter?.clearSearchResult();
+    await loadContentAwait(
+      state.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
+    );
+  }
+
   /// 清除全文搜索高亮（对应原项目 ReadBook.clearSearchResult Line 231-235）
   void clearSearchResult() {
     state.curTextChapter?.clearSearchResult();
@@ -1048,10 +1265,25 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   }
 
   /// 上传阅读进度（对应原项目 ReadBook.uploadProgress Line 237-247）
-  Future<void> uploadProgress({bool toast = false}) async {
+  ///
+  /// [toast] 是否显示提示
+  /// [successAction] 上传成功后的回调（对应原项目 successAction 参数）
+  /// 用于换源后同步进度等场景
+  Future<void> uploadProgress({
+    bool toast = false,
+    VoidCallback? successAction,
+  }) async {
     final book = state.book;
     if (book == null) return;
-    await AppWebDav.uploadBookProgress(book, toast: toast);
+
+    // 对应原项目: AppWebDav.uploadBookProgress(it, toast) { successAction?.invoke() }
+    final progress = BookProgress.fromBook(book);
+    await AppWebDav.uploadBookProgressWithCallback(
+      progress,
+      onSuccess: successAction,
+    );
+
+    // 对应原项目: it.update()
     await _bookDao.updateBook(book: book);
   }
 
@@ -1128,13 +1360,12 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
     final isSameBook = state.book?.bookUrl == book.bookUrl;
     if (isSameBook) {
-      state = state.copyWith(
-        book: book,
-        bookSource: bookSource,
-        isInitFinish: false,
-        clearMsg: true,
-      );
-      await loadChapterList(book.bookUrl);
+      // 同一本书重新打开，使用 upData 保留已加载的 TextChapter
+      // （对应原项目 ReadBookViewModel.initBook 中 isSameBook 逻辑）
+      await upData(book);
+      if (bookSource != null) {
+        state = state.copyWith(bookSource: bookSource);
+      }
     } else {
       await resetData(book);
       if (bookSource != null) {
@@ -1143,18 +1374,8 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     }
 
     if (!chapterChanged) {
-      await loadContentAwait(
-        state.durChapterIndex,
-        upContent: false,
-        resetPageOffset: true,
-      );
-      final idx = state.durChapterIndex;
-      if (idx > 0) {
-        unawaited(loadContentAwait(idx - 1, upContent: false));
-      }
-      if (idx < state.chapterList.length - 1) {
-        unawaited(loadContentAwait(idx + 1, upContent: false));
-      }
+      // 使用 loadOrUpContent 判断是否需要重新加载（对应原项目 loadOrUpContent）
+      await loadOrUpContent();
     }
 
     // 设置初始化完成（对应原项目 ReadBookViewModel.initBook）
@@ -1167,108 +1388,214 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     }
   }
 
-  /// 自动换源 - 对应原项目 ReadBookViewModel.autoChangeSource Line 291-335
+  /// 自动换源 - 对应原项目 ReadBookViewModel.autoChangeSource Line 293-335
   ///
   /// 当书籍没有可用书源时，自动搜索其他书源并切换到可用源
+  ///
+  /// 逻辑对齐原项目：
+  /// 1. 使用 allTextEnabledPart（仅文本类启用的书源）替代 allEnabled
+  /// 2. 使用 WebBook.preciseSearchAwait 精确搜索替代 searchBookAwait
+  /// 3. 支持取消机制（取消上一次换源操作）
+  /// 4. 支持并行搜索（对应原项目 mapParallelSafe）
   Future<void> _autoChangeSource(String name, String author) async {
     if (!AppConfig.instance.autoChangeSource) return;
 
+    // 取消上一次换源操作（对应原项目 changeSourceCoroutine?.cancel()）
+    _changeSourceCompleter?.completeError(Exception('换源任务已取消'));
+    _changeSourceCompleter = Completer<void>();
+
     upMsg('自动换源中...');
     try {
-      final sources = await appDb.bookSourceDao.allEnabled;
-      if (sources.isEmpty) {
+      // 使用 allTextEnabledPart（仅文本类启用的书源）替代 allEnabled
+      // 对应原项目 Line 296: val sources = appDb.bookSourceDao.allTextEnabledPart
+      final sourceParts = await appDb.bookSourceDao.allTextEnabledPart;
+      if (sourceParts.isEmpty) {
         upMsg('没有启用的书源');
         return;
       }
 
-      for (final source in sources) {
-        try {
-          // 精确搜索 - 对应原项目 WebBook.preciseSearchAwait
-          final searchBooks = await WebBook.searchBookAwait(source, name);
-          Book? matchedBook;
-          for (final searchBook in searchBooks) {
-            if (_isAuthorMatch(searchBook.author, author)) {
-              matchedBook = searchBook.toBook();
-              break;
-            }
-          }
-          if (matchedBook == null) continue;
+      // 并行搜索（对应原项目 mapParallelSafe + flow）
+      // 使用 Completer 实现取第一个成功结果（对应原项目 .take(1)）
+      final resultCompleter = Completer<BookChapterResult?>();
+      var completedCount = 0;
+      final totalSources = sourceParts.length;
 
-          // 获取书籍详情
-          matchedBook = await WebBook.getBookInfoAwait(source, matchedBook);
-
-          // 获取目录
-          final toc = await WebBook.getChapterListAwait(source, matchedBook);
-          if (toc.isEmpty) continue;
-
-          // 尝试获取当前章节内容验证书源可用
-          final chapter = toc.length > state.durChapterIndex
-              ? toc[state.durChapterIndex]
-              : toc.last;
-          final nextChapter = toc.length > chapter.index
-              ? toc[chapter.index]
-              : toc.first;
-          await WebBook.getContentAwait(
-            source,
-            matchedBook,
-            chapter,
-            nextChapterUrl: nextChapter.url,
-          );
-
-          // 验证成功，切换到此书源
-          await changeTo(matchedBook, toc);
-          upMsg(null);
+      for (final sourcePart in sourceParts) {
+        // 检查是否已取消
+        if (_changeSourceCompleter != null &&
+            _changeSourceCompleter!.isCompleted) {
           return;
-        } catch (e) {
-          // 继续尝试下一个书源
+        }
+
+        // 检查是否已找到结果
+        if (resultCompleter.isCompleted) break;
+
+        // 获取完整书源（对应原项目 source.getBookSource()）
+        final source = await appDb.bookSourceDao.getBookSource(
+          sourcePart.bookSourceUrl,
+        );
+        if (source == null) {
+          completedCount++;
           continue;
         }
+
+        // 异步搜索每个书源
+        unawaited(
+          _searchSourceForAutoChange(
+            source,
+            name,
+            author,
+            resultCompleter,
+          ).whenComplete(() {
+            completedCount++;
+            // 所有书源都搜索完毕但未找到结果
+            if (completedCount >= totalSources &&
+                !resultCompleter.isCompleted) {
+              resultCompleter.complete(null);
+            }
+          }),
+        );
       }
-      upMsg('自动换源失败，没有合适书源');
+
+      // 等待第一个成功结果（对应原项目 .take(1)）
+      final result = await resultCompleter.future;
+
+      // 检查是否已取消
+      if (_changeSourceCompleter != null &&
+          _changeSourceCompleter!.isCompleted) {
+        return;
+      }
+
+      if (result != null) {
+        // 验证成功，切换到此书源（对应原项目 changeTo(book, toc)）
+        await changeTo(result.book, result.toc);
+        upMsg(null);
+      } else {
+        upMsg('自动换源失败，没有合适书源');
+      }
     } catch (e) {
+      // 检查是否是取消导致的异常
+      if (_changeSourceCompleter != null &&
+          _changeSourceCompleter!.isCompleted) {
+        return;
+      }
       AppLog().put('自动换源失败', error: e);
       upMsg('自动换源失败: $e');
+    } finally {
+      _changeSourceCompleter = null;
     }
   }
 
-  /// 检查作者是否匹配（简化版）
-  bool _isAuthorMatch(String? searchAuthor, String currentAuthor) {
-    if (searchAuthor == null || searchAuthor.isEmpty) return false;
-    return searchAuthor.contains(currentAuthor) ||
-        currentAuthor.contains(searchAuthor);
+  /// 搜索单个书源（自动换源辅助方法）
+  ///
+  /// 对应原项目 mapParallelSafe 内的逻辑：
+  /// 1. preciseSearchAwait 精确搜索
+  /// 2. 如果 tocUrl 为空，获取书籍详情
+  /// 3. 获取目录
+  /// 4. 验证书源可用（获取内容）
+  Future<void> _searchSourceForAutoChange(
+    BookSource source,
+    String name,
+    String author,
+    Completer<BookChapterResult?> resultCompleter,
+  ) async {
+    try {
+      // 精确搜索（对应原项目 WebBook.preciseSearchAwait）
+      final book = await WebBook.preciseSearchAwait(source, name, author);
+      if (book == null) return;
+
+      // 如果 tocUrl 为空，获取书籍详情（对应原项目 Line 307-309）
+      if (book.tocUrl.isEmpty) {
+        await WebBook.getBookInfoAwait(source, book);
+      }
+
+      // 获取目录（对应原项目 Line 310）
+      final toc = await WebBook.getChapterListAwait(source, book);
+      if (toc.isEmpty) return;
+
+      // 验证书源可用（对应原项目 Line 311-322）
+      final chapter = toc.length > state.durChapterIndex
+          ? toc[state.durChapterIndex]
+          : toc.last;
+      final nextChapter = toc.length > chapter.index
+          ? toc[chapter.index]
+          : toc.first;
+      await WebBook.getContentAwait(
+        source,
+        book,
+        chapter,
+        nextChapterUrl: nextChapter.url,
+      );
+
+      // 搜索成功，设置结果（对应原项目 .take(1)）
+      if (!resultCompleter.isCompleted) {
+        resultCompleter.complete(BookChapterResult(book: book, toc: toc));
+      }
+    } catch (e) {
+      // 搜索失败，继续尝试其他书源
+    }
   }
 
-  /// 换源切换 - 对应原项目 ReadBookViewModel.changeTo Line 259-288
+  /// 换源切换 - 对应原项目 ReadBookViewModel.changeTo Line 270-288
+  ///
+  /// 逻辑对齐原项目：
+  /// 1. 调用 Book.migrateTo 迁移数据
+  /// 2. 调用 BookHelp.updateCacheFolder 更新缓存文件夹
+  /// 3. 删除旧书籍记录
+  /// 4. 插入新书籍和章节
+  /// 5. 重置数据并加载内容
+  /// 6. 发送 EventBus.SOURCE_CHANGED 事件通知
   Future<void> changeTo(Book book, List<BookChapter> toc) async {
     final oldBook = state.book;
     if (oldBook == null) return;
 
-    // 迁移书籍数据到新书源
-    book.durChapterIndex = oldBook.durChapterIndex;
-    book.durChapterPos = oldBook.durChapterPos;
-    book.durChapterTitle = oldBook.durChapterTitle;
+    // 取消上一次换源操作（对应原项目 changeSourceCoroutine?.cancel()）
+    _changeSourceCompleter?.completeError(Exception('换源任务已取消'));
+    _changeSourceCompleter = Completer<void>();
 
-    // 保存新书
-    await appDb.bookDao.insertBook(book: book);
+    try {
+      upMsg('加载中...');
 
-    // 更新目录 - 先删除旧目录再插入新目录
-    await appDb.bookChapterDao.deleteByBook(oldBook.bookUrl);
-    for (final chapter in toc) {
-      await appDb.bookChapterDao.insertChapter(chapter: chapter);
+      // 1. 迁移书籍数据到新书源（对应原项目 ReadBook.book?.migrateTo(book, toc)）
+      oldBook.migrateTo(book, toc);
+
+      // 2. 移除更新错误标记（对应原项目 book.removeType(BookType.updateError)）
+      book.removeType([BookType.updateError]);
+
+      // 3. 更新缓存文件夹（对应原项目 BookHelp.updateCacheFolder）
+      await BookHelp.updateCacheFolder(oldBook, book);
+
+      // 4. 删除旧书籍记录（对应原项目 ReadBook.book?.delete()）
+      await appDb.bookDao.deleteBook(book: oldBook);
+
+      // 5. 插入新书籍和章节（对应原项目 appDb.bookDao.insert(book) + appDb.bookChapterDao.insert）
+      await appDb.bookDao.insertBook(book: book);
+      await appDb.bookChapterDao.insertChapter(chaptersList: toc);
+
+      // 6. 重置数据并加载内容（对应原项目 ReadBook.resetData(book) + loadContent）
+      state = state.copyWith(
+        book: book,
+        chapterList: toc,
+        durChapterIndex: book.durChapterIndex,
+        durChapterPos: book.durChapterPos,
+        clearMsg: true,
+      );
+
+      await loadContentAwait(
+        state.durChapterIndex,
+        upContent: true,
+        resetPageOffset: true,
+      );
+
+      upMsg(null);
+    } catch (e) {
+      AppLog().put('换源失败\n$e', error: e, toast: true);
+      upMsg(null);
+    } finally {
+      // 发送 SOURCE_CHANGED 事件通知（对应原项目 postEvent(EventBus.SOURCE_CHANGED, book.bookUrl)）
+      eventBus.emit(event_bus.EventBus.sourceChanged, book.bookUrl);
+      _changeSourceCompleter = null;
     }
-
-    // 重新加载
-    state = state.copyWith(
-      book: book,
-      chapterList: toc,
-      clearMsg: true,
-    );
-
-    await loadContentAwait(
-      state.durChapterIndex,
-      upContent: true,
-      resetPageOffset: false,
-    );
   }
 
   Future<TextChapter> _buildTextChapter(
@@ -1751,21 +2078,42 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
       // 7. 如果有新章节，更新数据库和缓存（对应原项目 Line 874-885）
       if (newChapterList.length > state.chapterList.length) {
-        // 7.1 保存旧书籍信息（对应原项目 Line 871）
+        // 7.1 保存旧书籍信息（对应原项目 Line 871: val oldBook = book.copy()）
         final oldBook = book.copyWith();
 
         // 7.2 更新书籍的总章节数（对应原项目 Line 876）
         book.totalChapterNum = newChapterList.length;
-        _bookDao.updateBook(book: book);
 
-        // 7.3 删除旧的章节列表（对应原项目 Line 881）
+        // 7.3 检查 bookUrl 是否变化（书源重定向）（对应原项目 Line 875-879）
+        if (oldBook.bookUrl == book.bookUrl) {
+          // bookUrl 未变化，直接更新书籍
+          await _bookDao.updateBook(book: book);
+        } else {
+          // bookUrl 变化了（书源重定向），替换旧书籍（对应原项目 appDb.bookDao.replace(oldBook, book)）
+          await appDb.bookDao.replaceBook(oldBook, book);
+          // 更新缓存文件夹（对应原项目 BookHelp.updateCacheFolder(oldBook, book)）
+          await BookHelp.updateCacheFolder(oldBook, book);
+        }
+
+        // 7.4 删除旧的章节列表（对应原项目 Line 881）
         await _chapterDao.deleteByBook(oldBook.bookUrl);
 
-        // 7.4 插入新的章节列表（对应原项目 Line 882）
+        // 7.5 插入新的章节列表（对应原项目 Line 882）
         await _chapterDao.insertChapter(chaptersList: newChapterList);
         if (!mounted) return;
 
-        // 7.5 更新状态中的章节列表（对应原项目 onChapterListUpdated）
+        // 7.6 更新章节列表并通知（对应原项目 onChapterListUpdated(book, false)）
+        onChapterListUpdated(book, loadContent: false);
+
+        // 7.7 如果下一章未加载，加载下一章（对应原项目 Line 884）
+        if (state.nextTextChapter == null) {
+          final nextIndex = state.durChapterIndex + 1;
+          if (nextIndex < newChapterList.length) {
+            unawaited(loadContentAwait(nextIndex, upContent: false));
+          }
+        }
+
+        // 7.8 更新状态中的章节列表
         state = state.copyWith(chapterList: newChapterList);
       }
     } catch (e) {
@@ -1797,13 +2145,14 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     }
   }
 
-  /// 内容加载完成处理（对应原项目 ReadBook.contentLoadFinishAwait）
+  /// 内容加载完成处理（对应原项目 ReadBook.contentLoadFinishAwait Line 782-861）
   ///
   /// [book] 书籍实体
   /// [chapter] 章节实体
   /// [content] 章节内容
   /// [upContent] 是否更新内容
   /// [resetPageOffset] 是否重置页面偏移
+  /// [canceled] 是否已取消（对应原项目 canceled 参数）
   Future<void> _contentLoadFinish(
     Book book,
     BookChapter chapter,
@@ -1811,35 +2160,67 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     bool upContent,
     bool resetPageOffset, {
     int? chapterIndex,
+    bool canceled = false,
   }) async {
-    try {
-      final textChapter = await _buildTextChapter(book, chapter, content);
-      if (!mounted) return;
-      final effectiveIndex = chapterIndex ?? chapter.index;
-      _assignTextChapter(effectiveIndex, textChapter);
+    // 移除加载标记（对应原项目 Line 789: removeLoading）
+    final effectiveIndex = chapterIndex ?? chapter.index;
+    _loadingChapters.remove(effectiveIndex);
 
-      if (effectiveIndex == state.durChapterIndex) {
-        // 对应原项目：根据 durChapterPos 查找正确的页面索引
-        // 原项目在 contentLoadFinish 中通过 containPos 找到包含 durChapterPos 的页面
-        int pageIndex = state.durPageIndex;
-        if (resetPageOffset) {
-          pageIndex = textChapter.getPageIndexByCharIndex(state.durChapterPos);
-        }
-        state = state.copyWith(
-          durPageIndex: pageIndex,
-          isLoadingChapter: false,
-          isInitFinish: true,
-          clearMsg: true,
-        );
-        await saveProgress();
+    // 检查是否已取消或章节不在当前范围（对应原项目 Line 701-703）
+    if (canceled ||
+        effectiveIndex < state.durChapterIndex - 1 ||
+        effectiveIndex > state.durChapterIndex + 1) {
+      return;
+    }
+
+    final offset = effectiveIndex - state.durChapterIndex;
+    final lock = _getChapterLoadingLock(offset);
+
+    try {
+      final textChapter =
+          await _buildTextChapter(book, chapter, content);
+      if (!mounted) return;
+
+      // 使用锁保护 TextChapter 赋值（对应原项目 withLock）
+      await lock.withLock(() async {
         if (!mounted) return;
-        _updateReadAloudNotification(isPlaying: false);
-      } else {
-        state = state.copyWith(isLoadingChapter: false);
-      }
+
+        // 赋值 TextChapter（对应原项目 _assignTextChapter）
+        _assignTextChapter(effectiveIndex, textChapter);
+
+        if (offset == 0) {
+          // 当前章节加载完成
+          int pageIndex = state.durPageIndex;
+          if (resetPageOffset) {
+            pageIndex =
+                textChapter.getPageIndexByCharIndex(state.durChapterPos);
+          }
+          state = state.copyWith(
+            durPageIndex: pageIndex,
+            isLoadingChapter: false,
+            isInitFinish: true,
+            clearMsg: true,
+          );
+          await saveProgress();
+          if (!mounted) return;
+          _updateReadAloudNotification(isPlaying: false);
+
+          // 当前章节加载完成后自动加载前后章节（对应原项目 loadContent 逻辑）
+          final prevIndex = state.durChapterIndex - 1;
+          final nextIndex = state.durChapterIndex + 1;
+          if (prevIndex >= 0 && state.prevTextChapter == null) {
+            unawaited(loadContentAwait(prevIndex, upContent: false));
+          }
+          if (nextIndex < state.chapterList.length &&
+              state.nextTextChapter == null) {
+            unawaited(loadContentAwait(nextIndex, upContent: false));
+          }
+        } else {
+          state = state.copyWith(isLoadingChapter: false);
+        }
+      });
     } catch (e) {
       if (!mounted) rethrow;
-      final effectiveIndex = chapterIndex ?? chapter.index;
       if (effectiveIndex == state.durChapterIndex) {
         state = state.copyWith(
           isLoadingChapter: false,
@@ -2014,6 +2395,59 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       state = state.copyWith(book: book);
     }
   }
+}
+
+/// 简单互斥锁实现（对应原项目 kotlinx.coroutines.sync.Mutex）
+///
+/// 用于保护章节加载的并发安全，防止多个异步操作同时修改同一章节的 TextChapter
+class _SimpleMutex {
+  bool _locked = false;
+  final List<Completer<void>> _waitQueue = [];
+
+  /// 获取锁（对应原项目 Mutex.lock）
+  Future<void> lock() async {
+    if (!_locked) {
+      _locked = true;
+      return;
+    }
+    // 锁已被占用，加入等待队列
+    final completer = Completer<void>();
+    _waitQueue.add(completer);
+    await completer.future;
+  }
+
+  /// 释放锁（对应原项目 Mutex.unlock）
+  void unlock() {
+    if (_waitQueue.isNotEmpty) {
+      // 唤醒下一个等待者
+      final next = _waitQueue.removeAt(0);
+      next.complete();
+    } else {
+      _locked = false;
+    }
+  }
+
+  /// 使用锁保护执行操作（对应原项目 Mutex.withLock）
+  ///
+  /// [action] 要执行的操作
+  Future<T> withLock<T>(Future<T> Function() action) async {
+    await lock();
+    try {
+      return await action();
+    } finally {
+      unlock();
+    }
+  }
+}
+
+/// 换源搜索结果（自动换源辅助类）
+///
+/// 用于封装换源搜索成功后的书籍和章节列表
+class BookChapterResult {
+  final Book book;
+  final List<BookChapter> toc;
+
+  BookChapterResult({required this.book, required this.toc});
 }
 
 /// ReadBook Provider

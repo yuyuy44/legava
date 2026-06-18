@@ -524,7 +524,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
 
   /// 检查 TTS 是否暂停中（对应原项目 BaseReadAloudService.pause）
   bool get _isTtsPaused {
-    final ttsStatus = TtsReadAloudService().status;
+    final ttsStatus = TtsReadAloudService().ttsStatus;
     final httpStatus = HttpReadAloudService().status;
     // TTS 暂停中 或 HTTP TTS 暂停中
     return ttsStatus == TtsStatus.paused ||
@@ -533,7 +533,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
 
   /// 检查 TTS 是否正在运行（非空闲状态）
   bool get _isTtsRunning {
-    final ttsStatus = TtsReadAloudService().status;
+    final ttsStatus = TtsReadAloudService().ttsStatus;
     final httpStatus = HttpReadAloudService().status;
     return ttsStatus != TtsStatus.idle ||
         httpStatus == ReadAloudStatus.playing ||

@@ -219,6 +219,14 @@ class _ReadMenuState extends State<ReadMenu>
   // 拖动进度：拖动时跟踪手指位置，松手后重置为null
   double? _draggingProgress;
 
+  // 菜单动画状态防护（对应原项目 ReadMenu.kt Line 62, 66, 98）
+  // canShowMenu: 防止菜单动画期间重复触发
+  bool canShowMenu = false;
+  // isMenuOutAnimating: 防止退出动画期间重复触发
+  bool isMenuOutAnimating = false;
+  // onMenuOutEnd: 菜单退出动画完成后的回调
+  VoidCallback? onMenuOutEnd;
+
   // 顶部栏动画控制器（入场200ms，出场200ms，对应原项目 anim_readbook_top_in.xml）
   late AnimationController _topAnimController;
   late Animation<double> _topBarAnim;
@@ -302,6 +310,32 @@ class _ReadMenuState extends State<ReadMenu>
     _bgOpacityAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _bgAnimController, curve: Curves.easeOut),
     );
+
+    // 菜单入场动画监听（对应原项目 menuInListener）
+    _bottomAnimController.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        // 入场动画完成，允许交互（对应原项目 menuInListener.onAnimationEnd）
+        canShowMenu = true;
+      }
+    });
+
+    // 菜单退出动画监听（对应原项目 menuOutListener）
+    _topAnimController.addStatusListener((status) {
+      if (status == AnimationStatus.reverse ||
+          status == AnimationStatus.dismissed) {
+        // 退出动画开始（对应原项目 menuOutListener.onAnimationStart）
+        if (status == AnimationStatus.reverse) {
+          isMenuOutAnimating = true;
+        }
+        // 退出动画完成（对应原项目 menuOutListener.onAnimationEnd）
+        if (status == AnimationStatus.dismissed) {
+          canShowMenu = false;
+          isMenuOutAnimating = false;
+          onMenuOutEnd?.call();
+          onMenuOutEnd = null;
+        }
+      }
+    });
   }
 
   /// 更新沉浸式菜单颜色（对应原项目 ReadMenu.kt Line 79-92）
@@ -766,6 +800,8 @@ class _ReadMenuState extends State<ReadMenu>
           if (widget.chapterName != null)
             GestureDetector(
               onTap: widget.onChapterNameTap,
+              // 长按章节名弹出对话框选择浏览器打开方式（对应原项目 ReadMenu.kt Line 349-363）
+              onLongPress: widget.isLocalBook ? null : _showChapterViewLongPressDialog,
               child: Text(
                 widget.chapterName!,
                 style: TextStyle(fontSize: 13, color: lightTextColor),
@@ -776,6 +812,8 @@ class _ReadMenuState extends State<ReadMenu>
           if (widget.chapterUrl != null && !widget.isLocalBook)
             GestureDetector(
               onTap: widget.onChapterNameTap,
+              // 长按URL弹出对话框选择浏览器打开方式（对应原项目 ReadMenu.kt Line 349-363）
+              onLongPress: _showChapterViewLongPressDialog,
               child: Text(
                 widget.chapterUrl!,
                 style: TextStyle(fontSize: 11, color: lightTextColor),
@@ -783,6 +821,38 @@ class _ReadMenuState extends State<ReadMenu>
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  /// 显示章节名/URL长按对话框（对应原项目 ReadMenu.kt Line 349-363: chapterViewLongClickListener）
+  ///
+  /// 弹出对话框让用户选择"始终使用浏览器打开"或"使用应用内打开"
+  /// 保存选择到 AppConfig.readUrlInBrowser
+  void _showChapterViewLongPressDialog() {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('打开方式'),
+        content: const Text('使用浏览器打开'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              // 选择"始终使用浏览器打开"（对应原项目 AppConfig.readUrlInBrowser = true）
+              AppConfig.instance.readUrlInBrowser = true;
+            },
+            child: const Text('始终使用浏览器打开'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              // 选择"使用应用内打开"（对应原项目 AppConfig.readUrlInBrowser = false）
+              AppConfig.instance.readUrlInBrowser = false;
+            },
+            child: const Text('使用应用内打开'),
+          ),
         ],
       ),
     );

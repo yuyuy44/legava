@@ -11,9 +11,12 @@ import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/constants/book_type.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/data/entities/book_progress.dart';
+import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/helpers/app_webdav.dart';
 import 'package:legado_flutter/helpers/book/book_extensions.dart';
+import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/helpers/intent_help.dart';
@@ -21,6 +24,7 @@ import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
 import 'package:legado_flutter/models/read_aloud.dart';
 import 'package:legado_flutter/models/read_book.dart';
 import 'package:legado_flutter/models/cache_book.dart';
+import 'package:legado_flutter/receivers/network_changed_listener.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'package:legado_flutter/ui/book/bookmark/bookmark_dialog.dart';
 import 'package:legado_flutter/ui/book/changesource/change_book_source_dialog.dart';
@@ -36,6 +40,7 @@ import 'package:legado_flutter/ui/book/read/content_edit_dialog.dart';
 import 'package:legado_flutter/ui/book/read/effective_replaces_dialog.dart';
 import 'package:legado_flutter/ui/book/read/page/auto_pager.dart';
 import 'package:legado_flutter/ui/book/read/page/entities/page_direction.dart';
+import 'package:legado_flutter/ui/book/read/page/entities/text_pos.dart';
 import 'package:legado_flutter/ui/book/read/page/page_view.dart' as legado_page;
 import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
 import 'package:legado_flutter/ui/book/read/page/read_view.dart';
@@ -53,7 +58,10 @@ import 'package:legado_flutter/ui/replace/replace_rule_activity.dart';
 import 'package:legado_flutter/ui/replace/edit/replace_edit_activity.dart';
 import 'package:legado_flutter/utils/debounce.dart';
 import 'package:legado_flutter/helpers/storage/backup.dart';
+import 'package:legado_flutter/utils/network_utils.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../toc/toc_activity.dart';
 import '../toc/toc_activity_result.dart';
@@ -81,6 +89,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   bool _showMenu = false;
   bool _initStarted = false;
   bool _isShowingSearchResult = false;
+  bool _isSelectingSearchResult = false;
   List<SearchResult> _searchResults = [];
   int _searchResultIndex = 0;
   String _searchContentQuery = '';
@@ -91,6 +100,21 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   // WebDAV 同步进度可用性（对应原项目 upMenu 中 AppWebDav.isOk 检查）
   bool _canSyncProgress = false;
+
+  // 恢复跳转前进度对话框的交互结果（对应原项目 confirmRestoreProcess Line 251）
+  bool? _confirmRestoreProcess;
+
+  // 网络状态监听器（对应原项目 networkChangedListener Line 252-254）
+  final NetworkChangedListener _networkChangedListener = NetworkChangedListener();
+
+  // 是否刚初始化数据（对应原项目 justInitData Line 255）
+  bool _justInitData = false;
+
+  // 定时备份任务（对应原项目 backupJob Line 214）
+  Timer? _backupTimer;
+
+  // 书籍变化标记（对应原项目 bookChanged Line 238）
+  bool _bookChanged = false;
 
   AutoPager? _autoPager;
   void Function()? _cancelUpConfigListener;
@@ -286,6 +310,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 检查 WebDAV 可用性（对应原项目 upMenu 中 AppWebDav.isOk 检查）
     _checkWebDavAvailable();
 
+    // 标记刚初始化数据（对应原项目 justInitData = true）
+    _justInitData = true;
+
     if (widget.inBookshelf && mounted) {
       await _readNotifier.syncProgress(
         newProgressAction: (progress) {
@@ -293,6 +320,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         },
       );
     }
+
+    // 启动定时备份任务（对应原项目 pageChanged 中 startBackupJob）
+    _startBackupJob();
   }
 
   @override
@@ -311,6 +341,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _cancelUpBookTocListener?.call();
     _screenOffTimer?.cancel();
     _simulatedReadingTimer?.cancel();
+    _backupTimer?.cancel();
+    _networkChangedListener.unRegister();
     autoPageStop();
     _readNotifier.saveProgress();
     // 对应原项目 onDestroy Line 1625-1627: Backup.autoBack(this)
@@ -325,9 +357,35 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (state == AppLifecycleState.paused) {
       // 对应原项目 onPause Line 362-381
       autoPageStop();
+      _backupTimer?.cancel();
       _readNotifier.saveProgress();
       // 对应原项目 onPause Line 377-379: if (!BuildConfig.DEBUG) { Backup.autoBack(this) }
       Backup.autoBackup();
+      // 对应原项目 onPause Line 381: networkChangedListener.unRegister()
+      _networkChangedListener.unRegister();
+      _justInitData = false;
+    } else if (state == AppLifecycleState.resumed) {
+      // 对应原项目 onResume Line 333-360
+      if (_bookChanged) {
+        _bookChanged = false;
+        _readNotifier.initBookForRead(_readState.book!, inBookshelf: widget.inBookshelf);
+        _justInitData = true;
+      }
+      // 对应原项目 onResume Line 352-359: 网络监听，当从无网切换到网络环境时同步进度
+      _networkChangedListener.register();
+      _networkChangedListener.onNetworkChanged = () async {
+        // 当网络是可用状态且无需初始化时同步进度（对应原项目 Line 356-358）
+        if (AppConfig.instance.syncBookProgressPlus &&
+            await NetworkUtils.isAvailable() &&
+            !_justInitData &&
+            widget.inBookshelf) {
+          _readNotifier.syncProgress(
+            newProgressAction: (progress) {
+              if (mounted) sureNewProgress(progress);
+            },
+          );
+        }
+      };
     }
   }
 
@@ -426,9 +484,15 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   /// 处理返回键（对应原项目 onBackPressedDispatcher.addCallback）
   Future<void> _handleBackPress() async {
     if (!mounted) return;
-    // 全文搜索模式，先退出搜索
+    // 全文搜索模式，先退出搜索并恢复进度
     if (_isShowingSearchResult) {
       _exitSearchMode();
+      restoreLastBookProcess();
+      return;
+    }
+    // 拦截返回供恢复阅读进度（对应原项目 Line 275-278）
+    if (_readNotifier.lastBookProgress != null && _confirmRestoreProcess != false) {
+      restoreLastBookProcess();
       return;
     }
     // 朗读中，暂停朗读
@@ -656,7 +720,13 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const ReplaceRuleActivity()),
-    );
+    ).then((result) {
+      // 对应原项目 replaceActivity 结果回调 Line 172-177
+      if (result == true && mounted) {
+        // 替换规则编辑后刷新（对应原项目 viewModel.replaceRuleChanged()）
+        _readNotifier.replaceRuleChanged();
+      }
+    });
   }
 
   @override
@@ -716,7 +786,17 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       MaterialPageRoute(
         builder: (_) => BookInfoActivity(name: book.name, author: book.author),
       ),
-    );
+    ).then((result) {
+      // 对应原项目 bookInfoActivity 结果回调 Line 198-206
+      if (!mounted) return;
+      if (result == true) {
+        // 书籍被删除，关闭阅读界面（对应原项目 setResult(RESULT_DELETED); super.finish()）
+        Navigator.of(context).pop();
+      } else {
+        // 重新加载内容（对应原项目 ReadBook.loadOrUpContent()）
+        _readNotifier.loadOrUpContent();
+      }
+    });
   }
 
   // ========== 换源对话框（对应原项目 ReadBookActivity Line 456-475 ChangeBookSourceDialog/ChangeChapterSourceDialog） ==========
@@ -729,7 +809,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     showDialog(
       context: context,
       builder: (_) => ChangeSourceDialog(currentBook: book),
-    );
+    ).then((result) {
+      // 换源对话框关闭后，如果换源成功，重新加载内容
+      if (result == true && mounted) {
+        _readNotifier.loadOrUpContent();
+      }
+    });
   }
 
   /// 打开章节换源对话框 - 对应原项目 menu_chapter_change_source
@@ -745,8 +830,47 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         bookUrl: book.bookUrl,
         chapterIndex: chapter.index,
         chapterTitle: chapter.title,
+        onContentReplaced: (content) {
+          replaceContent(content);
+        },
       ),
     );
+  }
+
+  /// 换源后切换处理（对应原项目 ReadBookActivity.changeTo Line 1084-1100）
+  ///
+  /// 原项目逻辑：
+  /// - 普通文本书籍：调用 readNotifier.changeTo(book, toc) 切换到新源
+  /// - 音频书籍：停止朗读，迁移书籍数据到新源，删除旧书籍记录，打开新的阅读界面
+  Future<void> changeTo(BookSource source, Book book, List<BookChapter> toc) async {
+    if (!book.isAudio) {
+      // 普通文本书籍：直接切换到新源
+      await _readNotifier.changeTo(book, toc);
+    } else {
+      // 音频书籍：停止朗读，迁移数据，打开新的阅读界面
+      await ref.read(readAloudProvider.notifier).stop();
+      final oldBook = _readState.book;
+      if (oldBook != null) {
+        // 迁移书籍数据到新源（对应原项目 ReadBook.book?.migrateTo(book, toc)）
+        oldBook.migrateTo(book, toc);
+        // 移除更新错误标记（对应原项目 book.removeType(BookType.updateError)）
+        book.removeType([BookType.updateError]);
+        // 删除旧书籍记录（对应原项目 ReadBook.book?.delete()）
+        await appDb.bookDao.deleteBook(book: oldBook);
+        // 插入新书籍（对应原项目 appDb.bookDao.insert(book)）
+        await appDb.bookDao.insertBook(book: book);
+      }
+      // 打开新的阅读界面（对应原项目 startActivityForBook(book); finish()）
+      if (mounted) {
+        Navigator.of(context).pop();
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ReadBookActivity(book: book, inBookshelf: widget.inBookshelf),
+          ),
+        );
+      }
+    }
   }
 
   // ========== 阅读样式对话框（对应原项目 showReadStyle Line 1208-1210） ==========
@@ -882,7 +1006,15 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         builder: (_) =>
             BookSourceEditActivity(bookSourceUrl: bookSource.bookSourceUrl),
       ),
-    );
+    ).then((result) {
+      // 对应原项目 sourceEditActivity 结果回调 Line 164-170
+      if (result == true && mounted) {
+        // 书源编辑后更新（对应原项目 viewModel.upBookSource { upMenuView() }）
+        _readNotifier.upBookSource(() {
+          if (mounted) setState(() {});
+        });
+      }
+    });
   }
 
   Future<void> _disableSource() async {
@@ -995,6 +1127,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   @override
   void showActionMenu() {
+    // 正在选择搜索结果时，不弹出菜单（对应原项目 isSelectingSearchResult 判断）
+    if (_isSelectingSearchResult) return;
     final aloud = ref.read(readAloudProvider);
     // 对应原项目: BaseReadAloudService.isRun -> showReadAloudDialog()
     if (aloud.isSpeaking) {
@@ -1121,8 +1255,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         openSearchActivity(selectedText);
         break;
       case TextAction.browser:
+        _openSelectedTextInBrowser();
         break;
       case TextAction.share:
+        _shareSelectedText();
         break;
     }
   }
@@ -1134,6 +1270,41 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       context: context,
       builder: (_) => DictDialog(word: selectedText),
     );
+  }
+
+  /// 在浏览器中搜索选中文本 - 对应原项目 menu_browser
+  Future<void> _openSelectedTextInBrowser() async {
+    final text = _readViewSelectedText().trim();
+    if (text.isEmpty) return;
+    try {
+      Uri url;
+      if (_isAbsUrl(text)) {
+        url = Uri.parse(text);
+      } else {
+        url = Uri.parse(
+          'https://www.google.com/search?q=${Uri.encodeComponent(text)}',
+        );
+      }
+      if (await canLaunchUrl(url)) {
+        await launchUrl(url, mode: LaunchMode.externalApplication);
+      }
+    } catch (_) {}
+  }
+
+  /// 分享选中文本 - 对应原项目 menu_share
+  void _shareSelectedText() {
+    final text = _readViewSelectedText();
+    if (text.isEmpty) return;
+    SharePlus.instance.share(ShareParams(text: text));
+  }
+
+  /// 检查是否为绝对 URL
+  bool _isAbsUrl(String text) {
+    final urlPattern = RegExp(
+      r'^(https?|ftp)://[^\s/$.?#].[^\s]*$',
+      caseSensitive: false,
+    );
+    return urlPattern.hasMatch(text);
   }
 
   // ========== 生效替换规则对话框（对应原项目 EffectiveReplacesDialog） ==========
@@ -1250,17 +1421,126 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   Future<void> _skipToSearch(SearchResult result) async {
     _readNotifier.saveCurrentBookProgress();
-    await _readNotifier.openChapter(
-      result.chapterIndex,
-      success: () {
-        final pageIndex =
-            _readState.curTextChapter?.getPageIndexByCharIndex(
-              result.queryIndexInChapter,
-            ) ??
-            0;
-        _readNotifier.skipToPage(pageIndex);
-      },
-    );
+    if (result.chapterIndex != _readState.durChapterIndex) {
+      await _readNotifier.openChapter(
+        result.chapterIndex,
+        success: () {
+          _jumpToPosition(result);
+        },
+      );
+    } else {
+      _jumpToPosition(result);
+    }
+  }
+
+  /// 跳转到搜索结果的精确字符位置（对应原项目 ReadBookActivity.jumpToPosition Line 1519-1543）
+  ///
+  /// 原项目逻辑：
+  /// 1. 获取搜索结果在文本章节中的位置（pageIndex, lineIndex, charIndex）
+  /// 2. 跳转到对应页面
+  /// 3. 使用 selectStartMoveIndex/selectEndMoveIndex 进行字符级选中高亮
+  void _jumpToPosition(SearchResult result) {
+    final curTextChapter = _readState.curTextChapter;
+    if (curTextChapter == null) return;
+
+    // 计算搜索结果在页面中的位置（对应原项目 viewModel.searchResultPositions）
+    final positions = _searchResultPositions(curTextChapter, result);
+    final pageIndex = positions[0];
+    final lineIndex = positions[1];
+    final charIndex = positions[2];
+    final addLine = positions[3];
+    final charIndex2 = positions[4];
+
+    _readNotifier.skipToPage(pageIndex, success: () {
+      _isSelectingSearchResult = true;
+      try {
+        // 对应原项目 binding.readView.curPage.selectStartMoveIndex(0, lineIndex, charIndex)
+        (_readViewKey.currentState as dynamic)?.curPage?.selectStartMoveIndex(
+          TextPos(relativePagePos: 0, lineIndex: lineIndex, columnIndex: charIndex),
+        );
+        // 对应原项目 selectEndMoveIndex 逻辑
+        if (addLine == 0) {
+          // 同一行内选中
+          (_readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
+            TextPos(relativePagePos: 0, lineIndex: lineIndex, columnIndex: charIndex + _searchContentQuery.length - 1),
+          );
+        } else if (addLine == 1) {
+          // 跨下一行选中
+          (_readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
+            TextPos(relativePagePos: 0, lineIndex: lineIndex + 1, columnIndex: charIndex2),
+          );
+        } else if (addLine == -1) {
+          // 跨页选中
+          (_readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
+            TextPos(relativePagePos: 1, lineIndex: 0, columnIndex: charIndex2),
+          );
+        }
+      } catch (_) {
+        // TODO: [ContentTextView] selectStartMoveIndex/selectEndMoveIndex 字符级定位需要底层支持
+      }
+      _isSelectingSearchResult = false;
+    });
+  }
+
+  /// 计算搜索结果在文本章节中的位置（对应原项目 ReadBookViewModel.searchResultPositions）
+  ///
+  /// 返回 [pageIndex, lineIndex, charIndex, addLine, charIndex2]
+  /// - pageIndex: 页面索引
+  /// - lineIndex: 行索引
+  /// - charIndex: 起始字符索引
+  /// - addLine: 0=同行, 1=下一行, -1=下一页
+  /// - charIndex2: 结束字符索引（跨行/跨页时使用）
+  List<int> _searchResultPositions(dynamic curTextChapter, SearchResult result) {
+    try {
+      final pageIndex = curTextChapter.getPageIndexByCharIndex(
+        result.queryIndexInChapter,
+      );
+      // 获取页面中的行和字符位置
+      final page = curTextChapter.getPage(pageIndex);
+      if (page == null) return [pageIndex, 0, 0, 0, 0];
+
+      final queryLength = _searchContentQuery.length;
+      // 在页面文本中查找搜索关键词的位置
+      int charIndex = result.queryIndexInChapter;
+      int lineIndex = 0;
+
+      // 遍历页面行找到搜索结果所在的行
+      final lines = page.lines;
+      int accumulatedChars = 0;
+      for (int i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        final lineLength = (line.charSize as num).toInt();
+        if (accumulatedChars + lineLength > charIndex) {
+          lineIndex = i;
+          charIndex = charIndex - accumulatedChars;
+          break;
+        }
+        accumulatedChars += lineLength;
+      }
+
+      // 判断搜索结果是否跨行
+      final currentLine = lineIndex < lines.length ? lines[lineIndex] : null;
+      final remainingCharsInLine = currentLine != null
+          ? (currentLine.charSize as num).toInt() - charIndex
+          : 0;
+
+      if (remainingCharsInLine >= queryLength) {
+        // 同一行内
+        return [pageIndex, lineIndex, charIndex, 0, 0];
+      } else if (lineIndex + 1 < lines.length) {
+        // 跨下一行
+        return [pageIndex, lineIndex, charIndex, 1, queryLength - remainingCharsInLine];
+      } else {
+        // 跨页
+        return [pageIndex, lineIndex, charIndex, -1, queryLength - remainingCharsInLine];
+      }
+    } catch (_) {
+      // 降级：仅使用页面索引
+      final pageIndex = curTextChapter.getPageIndexByCharIndex(
+        result.queryIndexInChapter,
+      );
+      return [pageIndex, 0, 0, 0, 0];
+    }
   }
 
   void _exitSearchMode() {
@@ -1271,6 +1551,53 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       _searchContentQuery = '';
     });
     _readNotifier.clearSearchResult();
+    // 对应原项目 exitSearchMenu Line 1232-1240: 取消文本选择
+    try {
+      (_readViewKey.currentState as dynamic)?.cancelSelect(true);
+    } catch (_) {}
+  }
+
+  /// 恢复到全文搜索/进度条跳转前的位置（对应原项目 ReadBookActivity.restoreLastBookProcess Line 1243-1263）
+  ///
+  /// 原项目逻辑：
+  /// - confirmRestoreProcess == true: 直接恢复
+  /// - confirmRestoreProcess == null: 弹出确认对话框
+  /// - confirmRestoreProcess == false: 不恢复
+  void restoreLastBookProcess() {
+    if (_confirmRestoreProcess == true) {
+      // 用户之前选择恢复，直接恢复
+      _readNotifier.restoreLastBookProgress();
+    } else if (_confirmRestoreProcess == null) {
+      // 首次询问，弹出确认对话框
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('提示'),
+          content: const Text('是否恢复到搜索前的位置？'),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                // 不恢复，清除保存的进度
+                _readNotifier.clearLastBookProgress();
+                _confirmRestoreProcess = false;
+              },
+              child: const Text('不恢复'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _confirmRestoreProcess = true;
+                // 恢复启动全文搜索前的进度
+                _readNotifier.restoreLastBookProgress();
+              },
+              child: const Text('恢复'),
+            ),
+          ],
+        ),
+      );
+    }
+    // confirmRestoreProcess == false: 不恢复，不做任何操作
   }
 
   // ========== 进度同步（对应原项目 sureNewProgress） ==========
@@ -1692,6 +2019,36 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     showDialog(
       context: context,
       builder: (context) => const ContentEditDialog(),
+    ).then((result) {
+      // 对应原项目 replaceContent 回调 Line 1102-1106
+      // ContentEditDialog 保存后自动重新加载内容
+    });
+  }
+
+  /// 保存编辑后的内容到缓存并重新加载当前章节（对应原项目 ReadBookActivity.replaceContent Line 1102-1106）
+  ///
+  /// 原项目逻辑：
+  /// - 保存编辑后的内容（viewModel.saveContent(it, content)）
+  /// - 重新加载当前章节
+  Future<void> replaceContent(String content) async {
+    final book = _readState.book;
+    if (book == null) return;
+
+    // 获取当前章节
+    final chapter = await appDb.bookChapterDao.getChapterByIndex(
+      book.bookUrl,
+      _readState.durChapterIndex,
+    );
+    if (chapter == null) return;
+
+    // 保存编辑后的内容到缓存（对应原项目 viewModel.saveContent(it, content)）
+    await BookHelp.saveText(book, chapter, content);
+
+    // 重新加载当前章节
+    await _readNotifier.loadContentAwait(
+      _readState.durChapterIndex,
+      upContent: true,
+      resetPageOffset: false,
     );
   }
 
@@ -2213,6 +2570,31 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         ],
       ),
     );
+  }
+
+  /// 启动定时备份任务（对应原项目 ReadBookActivity.startBackupJob Line 1568-1579）
+  ///
+  /// 原项目逻辑：
+  /// - 5分钟延迟后执行
+  /// - 上传书籍进度到 WebDAV
+  /// - 更新书籍记录
+  /// - 自动备份
+  void _startBackupJob() {
+    _backupTimer?.cancel();
+    _backupTimer = Timer(const Duration(minutes: 5), () async {
+      final book = _readState.book;
+      if (book == null) return;
+      try {
+        // 对应原项目 AppWebDav.uploadBookProgress(it)
+        await AppWebDav.uploadBookProgress(book);
+        // 对应原项目 it.update()
+        await appDb.bookDao.updateBook(book: book);
+        // 对应原项目 Backup.autoBack(this@ReadBookActivity)
+        await Backup.autoBackup();
+      } catch (_) {
+        // 备份失败不影响阅读
+      }
+    });
   }
 }
 

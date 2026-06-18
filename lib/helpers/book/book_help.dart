@@ -305,9 +305,9 @@ class BookHelp {
             ret = false;
             continue;
           }
-          // 检查图片文件是否有效（非空且为合法图片格式）
+          // 检查图片文件是否有效（对应原项目 BitmapFactory + SvgUtils 双重检测）
           final bytes = await imageFile.readAsBytes();
-          if (!_checkImage(Uint8List.fromList(bytes))) {
+          if (!_checkImage(Uint8List.fromList(bytes), filePath: imageFile.path)) {
             ret = false;
             await imageFile.delete();
           }
@@ -426,6 +426,33 @@ class BookHelp {
     return imageUrls;
   }
 
+  /// 流式提取章节内容中的图片URL（对应原项目 BookHelp.flowImages Line 196-205）
+  ///
+  /// 使用 Dart async* 生成器惰性提取图片 URL，大数据量时内存占用更低
+  /// 对应原项目 Kotlin Flow 的惰性提取机制（flow { emit() }）
+  ///
+  /// [chapter] 章节对象
+  /// [content] 章节内容
+  ///
+  /// 返回: 图片URL的 Stream（惰性求值，逐条产出）
+  static Stream<String> flowImages(BookChapter chapter, String content) async* {
+    // 正则表达式提取img标签的src属性（对应原项目 AppPattern.imgPattern）
+    final imgPattern = RegExp(
+      r'<img[^>]*src\s*=\s*["\x27]?([^"\x27>\s]+)["\x27]?[^>]*>',
+      caseSensitive: false,
+    );
+
+    // 对应原项目 Kotlin Flow: flow { while(matcher.find()) { emit(mSrc) } }
+    // Dart 的 RegExp.allMatches 返回惰性 Iterable，配合 async* + yield 实现逐条产出
+    for (final match in imgPattern.allMatches(content)) {
+      final src = match.group(1);
+      if (src != null && src.isNotEmpty) {
+        // 转换为绝对URL（对应原项目 NetworkUtils.getAbsoluteURL）
+        yield NetworkUtils.getAbsoluteURL(chapter.url, src);
+      }
+    }
+  }
+
   // ==================== 图片下载 ====================
 
   /// 批量保存图片（对应原项目 saveImages）
@@ -458,7 +485,7 @@ class BookHelp {
     }
   }
 
-  /// 保存单张图片（对应原项目 saveImage）
+  /// 保存单张图片（对应原项目 saveImage Line 219-262）
   ///
   /// [bookSource] 书源对象
   /// [book] 书籍对象
@@ -501,9 +528,12 @@ class BookHelp {
       // 4. 下载图片（对应原项目 AnalyzeUrl.getByteArrayAwait）
       final analyzeUrl = AnalyzeUrl(mUrl: src, source: bookSource);
       final bytesList = await analyzeUrl.getByteArrayAwait();
-      var bytes = Uint8List.fromList(bytesList);
+      final bytes = Uint8List.fromList(bytesList);
 
-      // 5. 图片解密（如果需要）- 对应原项目 ImageUtils.decode
+      // 5. 图片解密（对应原项目 runScriptWithContext { ImageUtils.decode() } Line 241-253）
+      // 原项目使用 runScriptWithContext 包裹 ImageUtils.decode，确保 Rhino 上下文正确
+      // Flutter 中使用 ImageUtils.decodeAsync 异步执行解密
+      // 关键对齐：原项目中 decode 返回 null 时 ?.let 不执行，即不写入文件
       final decodedBytes = await ImageUtils.decodeAsync(
         src,
         bytes,
@@ -512,22 +542,26 @@ class BookHelp {
         book: book,
       );
 
+      // 对应原项目 runScriptWithContext { ... }?.let { ... }
+      // 当 decodedBytes 为 null（解密失败）时，不写入文件，与原项目对齐
       if (decodedBytes != null) {
-        bytes = decodedBytes;
+        // 6. 验证图片有效性（对应原项目 checkImage Line 246-250）
+        // 原项目：即使数据异常也写入文件，避免每次重新下载
+        if (!_checkImage(decodedBytes)) {
+          AppLog().put(
+            '${book.name} ${chapter?.title} 图片 $src 下载错误 数据异常',
+          );
+        }
+        // 7. 写入文件
+        await writeImage(book, src, decodedBytes);
       }
-
-      // 6. 验证图片有效性
-      if (!_checkImage(bytes)) {
-        AppLog().put('图片下载错误 数据异常');
-        // 即使数据异常也要写入文件，避免每次都重新下载
-      }
-
-      // 7. 写入文件
-      await writeImage(book, src, bytes);
     } catch (e) {
-      AppLog().put('图片下载错误', error: e);
+      // 对应原项目 Line 254-258: coroutineContext.ensureActive() + AppLog.put
+      AppLog().put(
+        '${book.name} ${chapter?.title} 图片 $src 下载失败\n$e',
+      );
     } finally {
-      // 8. 移除下载标记
+      // 8. 移除下载标记（对应原项目 downloadImages.remove + mutex.unlock）
       synchronized(() {
         _downloadingImages.remove(src);
       });
@@ -597,13 +631,16 @@ class BookHelp {
 
   // ==================== 辅助方法 ====================
 
-  /// 检查图片数据是否有效
-  static bool _checkImage(Uint8List bytes) {
+  /// 检查图片数据是否有效（对应原项目 BookHelp.checkImage Line 387-395）
+  ///
+  /// 支持 JPEG、PNG、GIF、WebP 文件头检测和 SVG 格式验证
+  /// 对应原项目：BitmapFactory.decodeByteArray 检测位图，失败后用 SvgUtils.getSize 验证 SVG
+  static bool _checkImage(Uint8List bytes, {String? filePath}) {
     if (bytes.isEmpty) {
       return false;
     }
 
-    // 检查常见的图片文件头
+    // 检查常见的图片文件头（对应原项目 BitmapFactory.decodeByteArray）
     if (bytes.length >= 2) {
       // JPEG: FF D8
       if (bytes[0] == 0xFF && bytes[1] == 0xD8) {
@@ -639,6 +676,52 @@ class BookHelp {
       }
     }
 
+    // SVG 验证（对应原项目 SvgUtils.getSize() Line 392）
+    // 原项目使用 SvgUtils.getSize(ByteArrayInputStream(bytes)) != null 验证 SVG
+    // Flutter 中通过检查 SVG 文件特征来验证
+    if (_checkSvg(bytes, filePath: filePath)) {
+      return true;
+    }
+
+    return false;
+  }
+
+  /// 检查字节数据是否为有效的 SVG 格式（对应原项目 SvgUtils.getSize Line 34-46）
+  ///
+  /// 原项目使用 AndroidSVG 库（SVG.getFromInputStream）解析 SVG 并获取尺寸来判断有效性
+  /// Flutter 中通过检查 SVG 文件特征来验证：
+  /// - 检查文件内容是否以 `<?xml` 或 `<svg` 开头（去除 BOM 和空白后）
+  /// - 或者检查文件扩展名是否为 .svg
+  static bool _checkSvg(Uint8List bytes, {String? filePath}) {
+    try {
+      // 1. 检查文件扩展名是否为 .svg
+      if (filePath != null && filePath.toLowerCase().endsWith('.svg')) {
+        return true;
+      }
+
+      // 2. 检查文件内容特征
+      // SVG 文件是文本格式，尝试解码为字符串
+      // 过滤掉空字节（处理 UTF-16 编码等情况）
+      final content = String.fromCharCodes(bytes.where((b) => b > 0));
+
+      // 去除 BOM 和前导空白
+      final trimmed = content.replaceFirst(
+        RegExp(r'^(\uFEFF|\uFFFE|\xEF\xBB\xBF|\x00)*\s*'),
+        '',
+      );
+
+      // 检查是否以 <?xml 或 <svg 开头（对应原项目 SVG 解析成功即有效的逻辑）
+      if (trimmed.startsWith('<?xml') || trimmed.startsWith('<svg')) {
+        return true;
+      }
+
+      // 兜底检查：内容中包含 <svg 标签（处理前面有注释等情况）
+      if (content.contains('<svg')) {
+        return true;
+      }
+    } catch (_) {
+      // 解码失败，不是有效的 SVG
+    }
     return false;
   }
 
@@ -651,7 +734,7 @@ class BookHelp {
     return '$name${_md5Encode16(book.bookUrl)}';
   }
 
-  /// 获取图片后缀名
+  /// 获取图片后缀名（对应原项目 UrlUtil.getSuffix(src, "jpg")）
   static String _getImageSuffix(String src) {
     // 从URL中提取后缀
     final lowerSrc = src.toLowerCase();
@@ -666,6 +749,8 @@ class BookHelp {
       return 'webp';
     } else if (lowerSrc.contains('.bmp')) {
       return 'bmp';
+    } else if (lowerSrc.contains('.svg')) {
+      return 'svg';
     }
 
     // 默认返回jpg

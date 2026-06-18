@@ -749,6 +749,7 @@ class ElementsSingle {
   }
 
   /// 根据选择器获取元素
+  /// 对齐原项目 ElementsSingle.getElementsSingle 中的 when(rules[0]) 分支
   List<html.Element> _selectElements(html.Element temp, String selector) {
     if (selector.startsWith('children.')) {
       return temp.children.toList();
@@ -762,8 +763,45 @@ class ElementsSingle {
       final id = selector.substring(3); // 'id.'.length
       final element = temp.querySelector('#$id');
       return element != null ? [element] : [];
+    } else if (selector.startsWith('text.')) {
+      // 对齐原项目: "text" -> temp.getElementsContainingOwnText(rules[1])
+      // 查找包含指定文本的元素（仅匹配元素自身直接文本，不含子元素文本）
+      final searchText = selector.substring(5); // 'text.'.length
+      return _getElementsContainingOwnText(temp, searchText);
     } else {
       return temp.querySelectorAll(selector).toList();
+    }
+  }
+
+  /// 获取包含指定文本的元素（对应原项目 Element.getElementsContainingOwnText）
+  ///
+  /// 仅匹配元素自身的直接文本内容，不包含子元素的文本
+  List<html.Element> _getElementsContainingOwnText(html.Element root, String searchText) {
+    final result = <html.Element>[];
+    _collectElementsContainingOwnText(root, searchText, result);
+    return result;
+  }
+
+  /// 递归收集包含指定文本的元素
+  void _collectElementsContainingOwnText(
+    html.Element element,
+    String searchText,
+    List<html.Element> result,
+  ) {
+    // 获取元素自身的直接文本（不含子元素文本）
+    final ownText = element.nodes
+        .whereType<html.Text>()
+        .map((n) => n.text.trim())
+        .where((t) => t.isNotEmpty)
+        .join(' ');
+
+    if (ownText.contains(searchText)) {
+      result.add(element);
+    }
+
+    // 递归检查子元素
+    for (final child in element.children) {
+      _collectElementsContainingOwnText(child, searchText, result);
     }
   }
 }

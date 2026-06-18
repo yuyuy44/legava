@@ -9,11 +9,17 @@
 /// - 朗读状态管理（播放/暂停/停止）
 /// - 定时器管理
 /// - 章节/段落导航
+/// - 音频焦点管理（对应原项目 OnAudioFocusChangeListener）
+/// - WakeLock 屏幕常亮（对应原项目 PowerManager.WakeLock）
+/// - 来电暂停（对应原项目 ReadAloudPhoneStateListener）
+/// - 耳机断开暂停（对应原项目 ACTION_AUDIO_BECOMING_NOISY）
 ///
 /// 子类需要实现平台特定的功能（音频播放、TTS等）
 library;
 
 import 'dart:async';
+import 'package:audio_session/audio_session.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/constants/app_pattern.dart';
 import 'package:legado_flutter/constants/event_bus.dart' as event_bus;
@@ -36,7 +42,7 @@ enum ReadAloudStatus {
 /// 基础朗读控制器抽象类
 ///
 /// 对应原项目 BaseReadAloudService，提取了与 Android Service 无关的通用功能。
-/// Android 特定的功能（音频焦点、通知栏、媒体会话等）需要通过 Platform Channel
+/// Android 特定的功能（前台通知、MediaSession等）需要通过 Platform Channel
 /// 或具体服务实现。
 abstract class BaseReadAloudController {
   // ==================== 核心状态属性（对应原项目 Line 118-133） ====================
@@ -77,6 +83,25 @@ abstract class BaseReadAloudController {
   /// 是否按页朗读
   bool readAloudByPage = false;
 
+  // ==================== 音频焦点相关（对应原项目 Line 123-125） ====================
+
+  /// 音频焦点获得后是否需要恢复朗读（对应原项目 needResumeOnAudioFocusGain）
+  bool needResumeOnAudioFocusGain = false;
+
+  /// 来电结束后是否需要恢复朗读（对应原项目 needResumeOnCallStateIdle）
+  bool needResumeOnCallStateIdle = false;
+
+  // ==================== 音频会话管理 ====================
+
+  /// 音频会话中断订阅
+  StreamSubscription<AudioInterruptionEvent>? _audioInterruptionSubscription;
+
+  /// 音频会话 becomingNoisy 订阅（对应原项目 ACTION_AUDIO_BECOMING_NOISY）
+  StreamSubscription<void>? _becomingNoisySubscription;
+
+  /// 音频会话是否已初始化
+  bool _audioSessionInitialized = false;
+
   // ==================== 计算属性 ====================
 
   /// 当前朗读状态
@@ -115,6 +140,253 @@ abstract class BaseReadAloudController {
   ///
   /// 对应原项目中直接引用 ReadBook 静态对象
   dynamic readBookNotifier;
+
+  // ==================== 音频焦点管理（对应原项目 OnAudioFocusChangeListener） ====================
+
+  /// 初始化音频会话（对应原项目 BaseReadAloudService.onCreate 中的焦点请求）
+  ///
+  /// 使用 audio_session 包管理音频焦点，对应原项目：
+  /// - AudioManager.OnAudioFocusChangeListener
+  /// - AudioFocusRequestCompat
+  /// - MediaHelp.requestFocus / abandonAudioFocusRequest
+  Future<void> initAudioSession() async {
+    if (_audioSessionInitialized) return;
+
+    try {
+      final session = await AudioSession.instance;
+
+      // 配置音频会话（对应原项目 MediaHelp.buildAudioFocusRequestCompat）
+      session.configure(const AudioSessionConfiguration(
+        avAudioSessionCategory: AVAudioSessionCategory.playback,
+        avAudioSessionCategoryOptions:
+            AVAudioSessionCategoryOptions.duckOthers,
+        avAudioSessionMode: AVAudioSessionMode.defaultMode,
+        avAudioSessionRouteSharingPolicy:
+            AVAudioSessionRouteSharingPolicy.defaultPolicy,
+        avAudioSessionSetActiveOptions:
+            AVAudioSessionSetActiveOptions.notifyOthersOnDeactivation,
+        androidAudioAttributes: AndroidAudioAttributes(
+          contentType: AndroidAudioContentType.speech,
+          usage: AndroidAudioUsage.media,
+        ),
+        androidAudioFocusGainType: AndroidAudioFocusGainType.gain,
+      ));
+
+      // 监听音频中断事件（对应原项目 onAudioFocusChange Line 538-571）
+      _audioInterruptionSubscription =
+          session.interruptionEventStream.listen(_onAudioInterruption);
+
+      // 监听 becomingNoisy 事件（对应原项目 ACTION_AUDIO_BECOMING_NOISY Line 136-142）
+      _becomingNoisySubscription =
+          session.becomingNoisyEventStream.listen(_onBecomingNoisy);
+
+      _audioSessionInitialized = true;
+    } catch (e) {
+      AppLog().put('初始化音频会话失败\n$e', error: e);
+    }
+  }
+
+  /// 请求音频焦点（对应原项目 BaseReadAloudService.requestFocus Line 428-438）
+  ///
+  /// 返回是否成功获取焦点
+  Future<bool> requestFocus() async {
+    // 对应原项目 if (AppConfig.ignoreAudioFocus) return true
+    if (AppConfig.instance.ignoreAudioFocus) {
+      return true;
+    }
+
+    try {
+      final session = await AudioSession.instance;
+      final activated = await session.setActive(true);
+
+      if (!activated) {
+        // 对应原项目：未获取到音频焦点，暂停朗读
+        await pauseReadAloud(abandonFocus: false);
+        AppLog().put('未获取到音频焦点');
+      }
+      return activated;
+    } catch (e) {
+      AppLog().put('请求音频焦点失败\n$e', error: e);
+      return false;
+    }
+  }
+
+  /// 放弃音频焦点（对应原项目 BaseReadAloudService.abandonFocus Line 443-445）
+  Future<void> abandonFocus() async {
+    try {
+      final session = await AudioSession.instance;
+      await session.setActive(false);
+    } catch (e) {
+      AppLog().put('放弃音频焦点失败\n$e', error: e);
+    }
+  }
+
+  /// 音频中断事件处理（对应原项目 onAudioFocusChange Line 538-571）
+  ///
+  /// audio_session 包的中断事件映射：
+  /// - event.begin=true, type=pause   → 对应 AUDIOFOCUS_LOSS_TRANSIENT（短暂丢失，可恢复）
+  /// - event.begin=true, type=duck    → 对应 AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK（可压低）
+  /// - event.begin=true, type=unknown → 对应 AUDIOFOCUS_LOSS（长期丢失）
+  /// - event.begin=false              → 对应 AUDIOFOCUS_GAIN（获得焦点）
+  void _onAudioInterruption(AudioInterruptionEvent event) {
+    // 对应原项目 if (AppConfig.ignoreAudioFocus) return
+    if (AppConfig.instance.ignoreAudioFocus) {
+      AppLog().put('忽略音频焦点处理(TTS)');
+      return;
+    }
+
+    if (event.begin) {
+      // 中断开始
+      switch (event.type) {
+        case AudioInterruptionType.pause:
+          // 对应原项目 AUDIOFOCUS_LOSS_TRANSIENT
+          // 短暂丢失焦点，标记恢复标志后暂停
+          AppLog().put('音频焦点暂时丢失并会很快再次获得,暂停朗读');
+          if (!pause) {
+            needResumeOnAudioFocusGain = true;
+            pauseReadAloud(abandonFocus: false);
+          }
+          break;
+        case AudioInterruptionType.duck:
+          // 对应原项目 AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK
+          // 可压低，不做处理
+          AppLog().putDebug('音频焦点被压低(duck)');
+          break;
+        case AudioInterruptionType.unknown:
+          // 对应原项目 AUDIOFOCUS_LOSS
+          // 长期丢失焦点，直接暂停
+          AppLog().put('音频焦点丢失,暂停朗读');
+          pauseReadAloud();
+          break;
+      }
+    } else {
+      // 中断结束，对应原项目 AUDIOFOCUS_GAIN
+      if (needResumeOnAudioFocusGain) {
+        // 仅在 type 为 pause 时自动恢复（对应原项目可恢复的焦点获取）
+        if (event.type == AudioInterruptionType.pause) {
+          AppLog().put('音频焦点获得,继续朗读');
+          resumeReadAloud();
+        } else {
+          AppLog().put('音频焦点获得(不可自动恢复)');
+        }
+      } else {
+        AppLog().put('音频焦点获得');
+      }
+    }
+  }
+
+  /// 释放音频会话资源
+  Future<void> _disposeAudioSession() async {
+    await _audioInterruptionSubscription?.cancel();
+    _audioInterruptionSubscription = null;
+    await _becomingNoisySubscription?.cancel();
+    _becomingNoisySubscription = null;
+    _audioSessionInitialized = false;
+
+    // 放弃音频焦点（对应原项目 onDestroy 中的 abandonFocus）
+    await abandonFocus();
+  }
+
+  // ==================== WakeLock 屏幕常亮（对应原项目 PowerManager.WakeLock） ====================
+
+  /// 是否使用 WakeLock（对应原项目 useWakeLock Line 95）
+  bool get _useWakeLock => AppConfig.instance.readAloudWakeLock;
+
+  /// 获取 WakeLock（对应原项目 BaseReadAloudService.onCreate Line 96-101）
+  ///
+  /// 使用 wakelock_plus 包实现屏幕常亮
+  /// 对应原项目 PowerManager.PARTIAL_WAKE_LOCK
+  Future<void> _acquireWakeLock() async {
+    if (!_useWakeLock) return;
+    try {
+      await WakelockPlus.enable();
+      AppLog().putDebug('WakeLock: 屏幕常亮已启用');
+    } catch (e) {
+      AppLog().put('WakeLock启用失败\n$e', error: e);
+    }
+  }
+
+  /// 释放 WakeLock（对应原项目 BaseReadAloudService.onDestroy Line 190-193）
+  Future<void> _releaseWakeLock() async {
+    if (!_useWakeLock) return;
+    try {
+      await WakelockPlus.disable();
+      AppLog().putDebug('WakeLock: 屏幕常亮已关闭');
+    } catch (e) {
+      AppLog().put('WakeLock关闭失败\n$e', error: e);
+    }
+  }
+
+  // ==================== 来电暂停（对应原项目 ReadAloudPhoneStateListener） ====================
+
+  /// 初始化电话状态监听（对应原项目 initPhoneStateListener Line 697-707）
+  ///
+  /// Flutter 平台限制：
+  /// - Android: 可通过 phone_state 等插件实现来电监听
+  /// - iOS: 不允许应用监听电话状态
+  /// - Windows: 不支持电话状态监听
+  ///
+  /// 对应原项目逻辑：
+  /// - 来电响铃时暂停朗读，标记 needResumeOnCallStateIdle
+  /// - 来电结束后根据 needResumeOnCallStateIdle 恢复朗读
+  /// - 仅在 ignoreAudioFocus && pauseReadAloudWhilePhoneCalls 时启用
+  void initPhoneStateListener() {
+    // TODO: [来电暂停] 需要集成 phone_state 或 telephony 插件实现来电监听
+    // 原项目逻辑（BaseReadAloudService.kt Line 697-772）：
+    // 1. 仅在 ignoreAudioFocus && pauseReadAloudWhilePhoneCalls 时注册监听
+    // 2. CALL_STATE_RINGING → 暂停朗读，needResumeOnCallStateIdle = true
+    // 3. CALL_STATE_IDLE → 如果 needResumeOnCallStateIdle 则恢复朗读
+    // 4. CALL_STATE_OFFHOOK → 不做处理
+    //
+    // 当前实现：通过音频焦点间接处理来电中断
+    // Android 上来电会导致音频焦点丢失，_onAudioInterruption 会处理暂停
+    // 来电结束后音频焦点恢复，会自动恢复朗读
+    final needRegister = AppConfig.instance.ignoreAudioFocus &&
+        AppConfig.instance.pauseReadAloudWhilePhoneCalls;
+    if (needRegister) {
+      AppLog().putDebug('来电暂停: 通过音频焦点间接处理（需集成 phone_state 插件实现精确监听）');
+    }
+  }
+
+  /// 模拟来电响铃处理（供外部调用，如通过 Platform Channel 接收来电事件）
+  ///
+  /// 对应原项目 ReadAloudPhoneStateListener.onCallStateChanged CALL_STATE_RINGING
+  void onPhoneRinging() {
+    if (!pause) {
+      AppLog().put('来电响铃,暂停朗读');
+      needResumeOnCallStateIdle = true;
+      pauseReadAloud();
+    } else {
+      AppLog().put('来电响铃');
+    }
+  }
+
+  /// 模拟来电结束处理（供外部调用，如通过 Platform Channel 接收来电事件）
+  ///
+  /// 对应原项目 ReadAloudPhoneStateListener.onCallStateChanged CALL_STATE_IDLE
+  void onPhoneIdle() {
+    if (needResumeOnCallStateIdle) {
+      AppLog().put('来电结束,继续朗读');
+      resumeReadAloud();
+    } else {
+      AppLog().put('来电结束');
+    }
+  }
+
+  // ==================== 耳机断开暂停（对应原项目 ACTION_AUDIO_BECOMING_NOISY） ====================
+
+  /// 耳机断开事件处理（对应原项目 BroadcastReceiver Line 136-142）
+  ///
+  /// 原项目：
+  /// ```kotlin
+  /// if (AudioManager.ACTION_AUDIO_BECOMING_NOISY == intent.action) {
+  ///     pauseReadAloud()
+  /// }
+  /// ```
+  void _onBecomingNoisy(void _) {
+    AppLog().put('耳机断开,暂停朗读');
+    pauseReadAloud();
+  }
 
   // ==================== 核心朗读启动逻辑 ====================
 
@@ -181,7 +453,6 @@ abstract class BaseReadAloudController {
         pageChanged = true;
       }
     } catch (e) {
-      // 对应原项目 AppLog.put("启动朗读出错\n${it.localizedMessage}", it, true)
       AppLog().put('启动朗读出错\n${e.toString()}', error: e, toast: true);
     }
   }
@@ -279,7 +550,6 @@ abstract class BaseReadAloudController {
   /// 下一章（对应原项目 BaseReadAloudService.nextChapter Line 688-695）
   Future<void> nextChapter() async {
     upReadTime();
-    // 对应原项目 AppLog.putDebug("${ReadBook.curTextChapter?.chapter?.title} 朗读结束跳转下一章并朗读")
     AppLog().putDebug('${textChapter?.title} 朗读结束跳转下一章并朗读');
     _resumeReadAloudInternal();
     final success = await moveToNextChapter();
@@ -337,6 +607,8 @@ abstract class BaseReadAloudController {
   /// 内部恢复朗读（对应原项目 resumeReadAloudInternal Line 316-323）
   void _resumeReadAloudInternal() {
     pause = false;
+    needResumeOnAudioFocusGain = false;
+    needResumeOnCallStateIdle = false;
     eventBus.emit(event_bus.EventBus.aloudState, 1); // Status.PLAY
   }
 
@@ -346,6 +618,24 @@ abstract class BaseReadAloudController {
   Future<void> initialize() async {
     isRun = true;
     pause = false;
+    needResumeOnAudioFocusGain = false;
+    needResumeOnCallStateIdle = false;
+
+    // 初始化音频会话（对应原项目 initBroadcastReceiver + requestFocus）
+    await initAudioSession();
+
+    // 获取 WakeLock（对应原项目 wakeLock.acquire() Line 279-281）
+    await _acquireWakeLock();
+
+    // 初始化来电监听（对应原项目 initPhoneStateListener）
+    initPhoneStateListener();
+
+    // 设置定时器（对应原项目 setTimer(AppConfig.ttsTimer) Line 154）
+    setTimer(AppConfig.instance.ttsTimer);
+    if (AppConfig.instance.ttsTimer > 0) {
+      AppLog().putDebug('朗读定时 ${AppConfig.instance.ttsTimer} 分钟');
+    }
+
     eventBus.emit(event_bus.EventBus.aloudState, 1); // Status.PLAY
     await _onInitialize();
   }
@@ -353,9 +643,17 @@ abstract class BaseReadAloudController {
   /// 销毁（对应原项目 BaseReadAloudService.onDestroy Line 188-207）
   Future<void> dispose() async {
     _timer?.cancel();
+
+    // 释放 WakeLock（对应原项目 wakeLock.release() Line 190-193）
+    await _releaseWakeLock();
+
     isRun = false;
     pause = true;
     await playStop();
+
+    // 释放音频会话资源（对应原项目 abandonFocus + unregisterReceiver）
+    await _disposeAudioSession();
+
     eventBus.emit(event_bus.EventBus.aloudState, 2); // Status.STOP
     uploadProgress();
     await _onDispose();
@@ -381,7 +679,6 @@ abstract class BaseReadAloudController {
 
   /// 获取是否按页朗读
   bool _getReadAloudByPage() {
-    // 对应原项目 getPrefBoolean(PreferKey.readAloudByPage)
     return AppConfig.instance.readAloudByPage;
   }
 

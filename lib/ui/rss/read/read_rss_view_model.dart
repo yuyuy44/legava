@@ -266,11 +266,11 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
   Future<void> readAloud(String text) async {
     try {
       // 初始化 TTS（如果尚未初始化）
-      await _ttsService.initialize();
+      await _ttsService.initTts();
 
       // 如果正在朗读，则停止
       if (_ttsService.isSpeaking) {
-        await _ttsService.stop();
+        await _ttsService.stopTts();
         state = state.copyWith(isTtsPlaying: false);
         return;
       }
@@ -279,7 +279,7 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
       final paragraphs = _splitIntoParagraphs(text);
 
       // 开始朗读
-      await _ttsService.play(contentList: paragraphs);
+      await _ttsService.playWithContent(contentList: paragraphs);
       state = state.copyWith(isTtsPlaying: true);
     } catch (e) {
       Debug.log(msg: 'TTS 朗读失败: $e', print: false);
@@ -341,19 +341,19 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
 
   /// 停止朗读
   Future<void> stopReadAloud() async {
-    await _ttsService.stop();
+    await _ttsService.stopTts();
     state = state.copyWith(isTtsPlaying: false);
   }
 
   /// 暂停朗读
   Future<void> pauseReadAloud() async {
-    await _ttsService.pause();
+    await _ttsService.pauseTts();
     state = state.copyWith(isTtsPlaying: false);
   }
 
   /// 继续朗读
   Future<void> resumeReadAloud() async {
-    await _ttsService.resume();
+    await _ttsService.resumeTts();
     state = state.copyWith(isTtsPlaying: true);
   }
 

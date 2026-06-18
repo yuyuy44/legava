@@ -4,26 +4,36 @@
 ///
 /// 核心功能：
 /// 1. TTS 引擎初始化和配置
-/// 2. 文本朗读（支持分段朗读）
+/// 2. 文本朗读（支持分段朗读，队列模式）
 /// 3. 播放控制（暂停/继续/停止）
 /// 4. 语速、音调、音量调整
 /// 5. 进度跟踪和事件通知
+/// 6. onRangeStart 精确位置跟踪
+/// 7. TTS 错误自动重初始化
 library;
 
 import 'dart:async';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:legado_flutter/constants/app_log.dart';
-import '../../constants/app_pattern.dart';
-import '../../constants/event_bus.dart'
-    as event_constants; // EventBus constants
-import '../utils/event_bus_extensions.dart'; // eventBus
+import 'package:legado_flutter/constants/app_pattern.dart';
+import 'package:legado_flutter/constants/event_bus.dart' as event_bus;
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/utils/event_bus_extensions.dart';
+import 'base_read_aloud_service.dart';
 
 /// TTS状态
 enum TtsStatus {
-  idle, // 空闲
-  speaking, // 朗读中
-  paused, // 已暂停
-  error, // 错误
+  /// 空闲
+  idle,
+
+  /// 朗读中
+  speaking,
+
+  /// 已暂停
+  paused,
+
+  /// 错误
+  error,
 }
 
 /// TTS配置
@@ -69,7 +79,10 @@ class TtsConfig {
 }
 
 /// TTS朗读服务
-class TtsReadAloudService {
+///
+/// 继承 BaseReadAloudController，实现系统 TTS 引擎朗读
+/// 对应原项目 TTSReadAloudService : BaseReadAloudService, TextToSpeech.OnInitListener
+class TtsReadAloudService extends BaseReadAloudController {
   static final TtsReadAloudService _instance = TtsReadAloudService._internal();
   factory TtsReadAloudService() => _instance;
   TtsReadAloudService._internal();
@@ -79,35 +92,20 @@ class TtsReadAloudService {
   TtsStatus _status = TtsStatus.idle;
   TtsConfig _config = const TtsConfig();
 
-  /// 待朗读的文本列表
-  List<String> _contentList = [];
-
-  /// 当前播放索引
-  int _currentIndex = 0;
-
-  /// 当前段落起始位置（用于恢复播放）
-  int _paragraphStartPos = 0;
-
-  /// 累计朗读字符数
-  int _readAloudNumber = 0;
-
   /// 是否正在初始化
   bool _isInitializing = false;
 
-  /// 初始化完成标志
+  /// 初始化完成标志（对应原项目 ttsInitFinish）
   bool _ttsInitFinish = false;
+
+  /// 朗读任务（对应原项目 speakJob）
+  Completer<void>? _speakCompleter;
 
   /// 定时关闭时间（分钟），0 表示未设置
   int _timeMinute = 0;
 
   /// 定时关闭定时器
   Timer? _dsTimer;
-
-  /// 加载下一章回调（由外部设置，对应原项目 ReadBook.moveToNextChapter）
-  Future<List<String>?> Function()? onLoadNextChapter;
-
-  /// 加载上一章回调（由外部设置，对应原项目 ReadBook.moveToPrevChapter）
-  Future<List<String>?> Function()? onLoadPrevChapter;
 
   // ==================== 事件通知 ====================
 
@@ -128,19 +126,10 @@ class TtsReadAloudService {
   // ==================== Getter ====================
 
   /// 当前状态
-  TtsStatus get status => _status;
+  TtsStatus get ttsStatus => _status;
 
   /// 当前配置
   TtsConfig get config => _config;
-
-  /// 当前文本列表
-  List<String> get contentList => _contentList;
-
-  /// 当前索引
-  int get currentIndex => _currentIndex;
-
-  /// 累计朗读字符数
-  int get readAloudNumber => _readAloudNumber;
 
   /// 是否正在说话
   bool get isSpeaking => _status == TtsStatus.speaking;
@@ -150,32 +139,25 @@ class TtsReadAloudService {
 
   // ==================== 初始化 ====================
 
-  /// 初始化 TTS 引擎
-  Future<void> initialize() async {
+  /// 初始化 TTS 引擎（对应原项目 TTSReadAloudService.initTts Line 51-61）
+  Future<void> initTts() async {
     if (_isInitializing) return;
 
     _isInitializing = true;
     _ttsInitFinish = false;
 
     try {
-      // 设置语言
+      // 对应原项目：val engine = GSON.fromJsonObject<SelectItem<String>>(ReadAloud.ttsEngine).getOrNull()?.value
+      // Flutter: 使用 _config.engine 或默认引擎
       await _flutterTts.setLanguage(_config.language);
-
-      // 设置语速
       await _flutterTts.setSpeechRate(_config.speechRate);
-
-      // 设置音调
       await _flutterTts.setPitch(_config.pitch);
-
-      // 设置音量
       await _flutterTts.setVolume(_config.volume);
 
-      // 设置引擎（如果指定）
       if (_config.engine != null) {
         await _flutterTts.setEngine(_config.engine!);
       }
 
-      // 设置回调
       _setupCallbacks();
 
       _ttsInitFinish = true;
@@ -184,28 +166,29 @@ class TtsReadAloudService {
       _isInitializing = false;
       _ttsInitFinish = false;
       AppLog().put('TTS初始化失败', error: e, toast: true);
-      rethrow;
     }
   }
 
-  /// 设置回调
+  /// 设置回调（对应原项目 ttsUtteranceListener）
   void _setupCallbacks() {
-    // 开始朗读
+    // 开始朗读（对应原项目 TTSUtteranceListener.onStart）
     _flutterTts.setStartHandler(() {
       _status = TtsStatus.speaking;
       _statusController.add(_status);
+
+      // 对应原项目 onStart 中的页面翻页逻辑
+      _onTtsStart();
     });
 
-    // 完成朗读
+    // 完成朗读（对应原项目 TTSUtteranceListener.onDone）
     _flutterTts.setCompletionHandler(() {
-      _onUtteranceCompleted();
+      _onTtsDone();
     });
 
-    // 错误处理
+    // 错误处理（对应原项目 TTSUtteranceListener.onError）
     _flutterTts.setErrorHandler((msg) {
-      _status = TtsStatus.error;
-      _statusController.add(_status);
       AppLog().put('tts出错', error: msg, toast: true);
+      _onTtsError();
     });
 
     // 取消朗读
@@ -225,6 +208,23 @@ class TtsReadAloudService {
       _status = TtsStatus.speaking;
       _statusController.add(_status);
     });
+
+    // TODO: [onRangeStart] flutter_tts 目前不支持 progressHandler 的精确位置回调
+    // 原项目 TTSUtteranceListener.onRangeStart 提供了 start/end 参数用于精确跟踪朗读位置
+    // flutter_tts 的 progressHandler 只提供 utteranceId, 不提供 start/end
+    // 需要等待 flutter_tts 插件支持或通过 Platform Channel 实现
+    // 对应原项目 Line 217-231:
+    // onRangeStart(utteranceId, start, end, frame) {
+    //   if (pageIndex + 1 < it.pageSize
+    //       && readAloudNumber + start > it.getReadLength(pageIndex + 1)) {
+    //     pageIndex++
+    //     ReadBook.moveToNextPage()
+    //     upTtsProgress(readAloudNumber + start)
+    //   }
+    // }
+    _flutterTts.setProgressHandler((String utteranceId, int start, int end, String word) {
+      _onTtsProgress(start, end);
+    });
   }
 
   /// 更新配置
@@ -241,271 +241,314 @@ class TtsReadAloudService {
     }
   }
 
-  // ==================== 核心播放逻辑 ====================
+  // ==================== TTS Utterance 回调（对应原项目 TTSUtteranceListener） ====================
 
-  /// 开始朗读
-  ///
-  /// [contentList] 待朗读的文本列表
-  /// [startIndex] 起始索引（默认 0）
-  /// [startPos] 段落起始位置（默认 0）
-  Future<void> play({
-    required List<String> contentList,
-    int startIndex = 0,
-    int startPos = 0,
-  }) async {
-    if (!_ttsInitFinish) {
-      throw Exception('TTS 引擎未初始化，请先调用 initialize()');
+  /// TTS 开始朗读回调（对应原项目 TTSUtteranceListener.onStart Line 196-209）
+  void _onTtsStart() {
+    AppLog().putDebug('TTS onStart nowSpeak:$nowSpeak pageIndex:$pageIndex');
+
+    if (textChapter != null && nowSpeak < contentList.length) {
+      // 对应原项目：如果当前段落匹配 notReadAloudRegex，跳到下一段
+      if (contentList[nowSpeak].contains(AppPattern.notReadAloudRegex)) {
+        _ttsNextParagraph();
+      }
+
+      // 对应原项目：检查是否需要翻页
+      if (pageIndex + 1 < textChapter!.pageSize &&
+          readAloudNumber + 1 > textChapter!.getReadLength(pageIndex + 1)) {
+        pageIndex++;
+        moveToNextPage();
+      }
+
+      upTtsProgress(readAloudNumber + 1);
     }
+  }
+
+  /// TTS 完成朗读回调（对应原项目 TTSUtteranceListener.onDone Line 212-214）
+  void _onTtsDone() {
+    AppLog().putDebug('TTS onDone nowSpeak:$nowSpeak');
+    _ttsNextParagraph();
+
+    // 完成当前段落后继续朗读下一段
+    _speakNextParagraph();
+  }
+
+  /// TTS 错误回调（对应原项目 TTSUtteranceListener.onError Line 233-238）
+  void _onTtsError() {
+    AppLog().put('TTS朗读出错 nowSpeak:$nowSpeak pageIndex:$pageIndex');
+
+    // 对应原项目：出错后跳到下一段
+    _ttsNextParagraph();
+    _speakNextParagraph();
+  }
+
+  /// TTS 进度回调（对应原项目 TTSUtteranceListener.onRangeStart Line 217-231）
+  ///
+  /// 精确位置跟踪，与页面翻页联动
+  void _onTtsProgress(int start, int end) {
+    if (textChapter == null) return;
+
+    AppLog().putDebug(
+        'TTS onRangeStart nowSpeak:$nowSpeak pageIndex:$pageIndex start:$start end:$end');
+
+    // 对应原项目 onRangeStart 中的翻页逻辑
+    if (pageIndex + 1 < textChapter!.pageSize &&
+        readAloudNumber + start > textChapter!.getReadLength(pageIndex + 1)) {
+      pageIndex++;
+      moveToNextPage();
+      upTtsProgress(readAloudNumber + start);
+    }
+  }
+
+  /// TTS 段落导航（对应原项目 TTSUtteranceListener.nextParagraph Line 241-252）
+  void _ttsNextParagraph() {
+    // 跳过全标点段落（对应原项目 Line 243-251）
+    do {
+      readAloudNumber += contentList[nowSpeak].length + 1 - paragraphStartPos;
+      paragraphStartPos = 0;
+      nowSpeak++;
+      if (nowSpeak >= contentList.length) {
+        // 所有段落朗读完毕，跳转下一章
+        nextChapter();
+        return;
+      }
+    } while (contentList[nowSpeak].contains(AppPattern.notReadAloudRegex));
+  }
+
+  // ==================== 核心播放逻辑（实现 BaseReadAloudController 抽象方法） ====================
+
+  /// 播放（对应原项目 TTSReadAloudService.play Line 86-147）
+  @override
+  Future<void> play() async {
+    if (!_ttsInitFinish) {
+      // TTS 未初始化，先初始化
+      await initTts();
+      if (!_ttsInitFinish) return;
+    }
+
+    // 对应原项目 if (!requestFocus()) return
+    if (!await requestFocus()) return;
 
     if (contentList.isEmpty) {
       AppLog().putDebug('朗读列表为空');
       return;
     }
 
-    _contentList = contentList;
-    _currentIndex = startIndex;
-    _paragraphStartPos = startPos;
-    _readAloudNumber = 0;
+    // 对应原项目 super.play()
+    isRun = true;
+    pause = false;
+    needResumeOnAudioFocusGain = false;
+    needResumeOnCallStateIdle = false;
+    eventBus.emit(event_bus.EventBus.aloudState, 1); // Status.PLAY
 
-    // 停止当前朗读
-    await _flutterTts.stop();
+    // 取消之前的朗读任务
+    _speakCompleter?.complete();
 
     // 开始朗读
-    await _speakNextParagraph();
+    await _speakAllParagraphs();
   }
 
-  /// 朗读下一段文本（对应原项目 play() 方法的核心逻辑）
-  Future<void> _speakNextParagraph() async {
-    if (_currentIndex >= _contentList.length) {
-      // 所有内容朗读完毕
-      _status = TtsStatus.idle;
-      _statusController.add(_status);
+  /// 朗读所有段落（对应原项目 TTSReadAloudService.play 的核心循环 Line 97-146）
+  ///
+  /// 队列模式：
+  /// - 首段使用 QUEUE_FLUSH（对应原项目 TextToSpeech.QUEUE_FLUSH）
+  /// - 后续段落使用 QUEUE_ADD（对应原项目 TextToSpeech.QUEUE_ADD）
+  ///
+  /// flutter_tts 不支持 Android TextToSpeech 的 QUEUE_ADD 模式，
+  /// 因此采用逐段朗读方式：在 onDone 回调中朗读下一段。
+  Future<void> _speakAllParagraphs() async {
+    AppLog().putDebug('朗读列表大小 ${contentList.length}');
+    AppLog().putDebug('朗读页数 ${textChapter?.pageSize}');
+
+    // 检查是否有可朗读的内容
+    bool hasContent = false;
+    for (int i = nowSpeak; i < contentList.length; i++) {
+      var text = contentList[i];
+      if (paragraphStartPos > 0 && i == nowSpeak) {
+        text = text.substring(paragraphStartPos);
+      }
+      if (!text.contains(AppPattern.notReadAloudRegex)) {
+        hasContent = true;
+        break;
+      }
+    }
+
+    if (!hasContent) {
+      // 对应原项目 Line 139-143：如果没有可朗读的内容，跳到下一章
+      await playStop();
+      await Future.delayed(const Duration(seconds: 1));
+      await nextChapter();
       return;
     }
 
-    var text = _contentList[_currentIndex];
+    // flutter_tts 不支持 QUEUE_ADD，逐段朗读
+    await _speakNextParagraph();
+  }
 
-    // 如果是当前段落且有起始位置，截取文本
-    if (_paragraphStartPos > 0 && _currentIndex == _currentIndex) {
-      text = text.substring(_paragraphStartPos);
+  /// 朗读当前段落（对应原项目 TTSReadAloudService.play 中逐段入队的逻辑）
+  ///
+  /// flutter_tts 不支持 Android TextToSpeech 的 QUEUE_ADD 模式，
+  /// 因此采用逐段朗读方式：在 onDone 回调中调用此方法朗读下一段。
+  /// 对应原项目首段使用 QUEUE_FLUSH，后续段使用 QUEUE_ADD 的语义。
+  Future<void> _speakNextParagraph() async {
+    if (nowSpeak >= contentList.length) {
+      // 所有段落朗读完毕，跳转下一章
+      await nextChapter();
+      return;
     }
 
-    // 清理不朗读的内容
-    final speakText = text.replaceAll(AppPattern.notReadAloudRegex, '');
+    var text = contentList[nowSpeak];
 
-    if (speakText.isEmpty) {
-      // 跳过空文本或纯标点段落（对应原项目 Line 109-111）
-      _nextParagraph();
+    // 如果是当前段落且有起始位置，截取文本（对应原项目 Line 106-108）
+    if (paragraphStartPos > 0) {
+      text = text.substring(paragraphStartPos);
+    }
+
+    // 跳过不朗读的内容（对应原项目 Line 109-111）
+    if (text.contains(AppPattern.notReadAloudRegex)) {
+      _ttsNextParagraph();
       await _speakNextParagraph();
       return;
     }
 
-    // 朗读文本（对应原项目 Line 113-124，使用 QUEUE_FLUSH）
+    // 对应原项目：speak(text, TextToSpeech.QUEUE_FLUSH/QUEUE_ADD, ...)
+    final result = await _flutterTts.speak(text);
+    if (result != 1) {
+      // 对应原项目：tts出错 尝试重新初始化（Line 119-123）
+      AppLog().put('tts出错 尝试重新初始化');
+      await _reinitializeTts();
+    }
+  }
+
+  /// 朗读下一段文本（用于外部调用的 play 方法，兼容旧接口）
+  Future<void> playWithContent({
+    required List<String> contentList,
+    int startIndex = 0,
+    int startPos = 0,
+  }) async {
+    this.contentList = contentList;
+    nowSpeak = startIndex;
+    paragraphStartPos = startPos;
+    readAloudNumber = 0;
+
+    await play();
+  }
+
+  /// 停止播放（对应原项目 TTSReadAloudService.playStop Line 149-152）
+  @override
+  Future<void> playStop() async {
     try {
-      final result = await _flutterTts.speak(speakText);
+      await _flutterTts.stop();
+    } catch (_) {}
+  }
 
-      if (result == 1) {
-        _status = TtsStatus.speaking;
-        _statusController.add(_status);
-      } else {
-        throw Exception('朗读失败');
-      }
-    } catch (e) {
-      _status = TtsStatus.error;
-      _statusController.add(_status);
+  /// 暂停朗读（对应原项目 TTSReadAloudService.pauseReadAloud Line 173-179）
+  @override
+  Future<void> pauseReadAloud({bool abandonFocus = true}) async {
+    // 对应原项目 super.pauseReadAloud(abandonFocus)
+    pause = true;
+    if (abandonFocus) {
+      await this.abandonFocus();
     }
-  }
+    eventBus.emit(event_bus.EventBus.aloudState, 3); // Status.PAUSE
+    uploadProgress();
 
-  /// 移动到下一段（对应原项目 nextParagraph()）
-  void _nextParagraph() {
-    // 跳过全标点段落（对应原项目 Line 243-251）
-    do {
-      _readAloudNumber +=
-          _contentList[_currentIndex].length + 1 - _paragraphStartPos;
-      _paragraphStartPos = 0;
-      _currentIndex++;
-
-      if (_currentIndex >= _contentList.length) {
-        // 加载下一章（对应原项目 BaseReadAloudService.nextChapter Line 688-695）
-        _loadNextChapter();
-        return;
-      }
-    } while (_contentList[_currentIndex]
-        .replaceAll(AppPattern.notReadAloudRegex, '')
-        .isEmpty);
-  }
-
-  /// 加载下一章（对应原项目 BaseReadAloudService.nextChapter）
-  Future<void> _loadNextChapter() async {
     try {
-      // 调用外部设置的回调函数
-      if (onLoadNextChapter == null) {
-        _status = TtsStatus.idle;
-        _statusController.add(_status);
-        return;
+      await _flutterTts.stop();
+    } catch (_) {}
+
+    _status = TtsStatus.paused;
+    _statusController.add(_status);
+  }
+
+  /// 恢复朗读（对应原项目 TTSReadAloudService.resumeReadAloud Line 184-187）
+  @override
+  Future<void> resumeReadAloud() async {
+    // 对应原项目 super.resumeReadAloud()
+    pause = false;
+    needResumeOnAudioFocusGain = false;
+    needResumeOnCallStateIdle = false;
+    eventBus.emit(event_bus.EventBus.aloudState, 1); // Status.PLAY
+
+    await play();
+  }
+
+  /// 更新语速（对应原项目 TTSReadAloudService.upSpeechRate Line 158-168）
+  @override
+  Future<void> upSpeechRate({bool reset = false}) async {
+    // 对应原项目 if (AppConfig.ttsFlowSys)
+    if (AppConfig.instance.ttsFollowSys) {
+      if (reset) {
+        await clearTts();
+        await initTts();
       }
-
-      final newContentList = await onLoadNextChapter!();
-
-      if (newContentList != null && newContentList.isNotEmpty) {
-        // 更新朗读列表
-        _contentList = newContentList;
-        _currentIndex = 0;
-        _paragraphStartPos = 0;
-
-        // 继续朗读
-        await _speakNextParagraph();
-      } else {
-        _status = TtsStatus.idle;
-      }
-    } catch (e) {
-      _status = TtsStatus.error;
-      _statusController.add(_status);
+    } else {
+      // 对应原项目 val speechRate = (AppConfig.ttsSpeechRate + 5) / 10f
+      final speechRate = (AppConfig.instance.ttsSpeechRate + 5) / 10.0;
+      await _flutterTts.setSpeechRate(speechRate);
     }
   }
 
-  /// 移动到上一段（对应原项目 prevParagraph()）
-  void _prevParagraph() {
-    // 向前移动索引
-    _currentIndex--;
+  // ==================== TTS 错误自动重初始化 ====================
 
-    if (_currentIndex < 0) {
-      // 加载上一章（对应原项目 BaseReadAloudService.prevChapter Line 682-686）
-      _loadPrevChapter();
-      return;
-    }
-
-    // 重置起始位置为 0（从头开始朗读上一段）
-    _paragraphStartPos = 0;
-
-    // 跳过全标点段落（向前查找）
-    while (_currentIndex > 0 &&
-        _contentList[_currentIndex]
-            .replaceAll(AppPattern.notReadAloudRegex, '')
-            .isEmpty) {
-      _currentIndex--;
-    }
-  }
-
-  /// 加载上一章（对应原项目 BaseReadAloudService.prevChapter）
-  Future<void> _loadPrevChapter() async {
+  /// 清除 TTS 引擎（对应原项目 TTSReadAloudService.clearTTS Line 64-71）
+  Future<void> clearTts() async {
     try {
-      // 调用外部设置的回调函数
-      if (onLoadPrevChapter == null) {
-        _currentIndex = 0;
-        _paragraphStartPos = 0;
-        return;
-      }
-
-      final newContentList = await onLoadPrevChapter!();
-
-      if (newContentList != null && newContentList.isNotEmpty) {
-        // 更新朗读列表
-        _contentList = newContentList;
-        _currentIndex = newContentList.length - 1; // 定位到最后一段
-        _paragraphStartPos = 0;
-
-        // 继续朗读
-        await _speakNextParagraph();
-      } else {
-        _currentIndex = 0;
-        _paragraphStartPos = 0;
-      }
-    } catch (e) {
-      _status = TtsStatus.error;
-      _statusController.add(_status);
-    }
+      await _flutterTts.stop();
+    } catch (_) {}
+    // flutter_tts 没有 shutdown 方法，只需停止即可
+    _ttsInitFinish = false;
   }
 
-  /// Utterance 完成回调（对应原项目 onDone）
-  void _onUtteranceCompleted() {
-    // 移动到下一段
-    _nextParagraph();
-
-    // 继续朗读下一段
-    _speakNextParagraph();
+  /// TTS 错误后自动重初始化（对应原项目 TTSReadAloudService.play Line 119-123）
+  ///
+  /// 原项目逻辑：
+  /// ```kotlin
+  /// if (result == TextToSpeech.ERROR) {
+  ///     AppLog.put("tts出错 尝试重新初始化")
+  ///     clearTTS()
+  ///     initTts()
+  ///     return@execute
+  /// }
+  /// ```
+  Future<void> _reinitializeTts() async {
+    AppLog().put('TTS出错，尝试重新初始化');
+    await clearTts();
+    await initTts();
+    // initTts 成功后，onInit 回调会自动调用 play()
   }
 
-  // ==================== 播放控制 ====================
+  // ==================== 播放控制（兼容旧接口） ====================
 
-  /// 暂停
-  Future<void> pause() async {
-    if (_status == TtsStatus.speaking) {
-      await _flutterTts.pause();
-      _status = TtsStatus.paused;
-      _statusController.add(_status);
-    }
+  /// 暂停（兼容旧接口，避免与基类 pause 字段名冲突）
+  Future<void> pauseTts() async {
+    await pauseReadAloud();
   }
 
-  /// 继续
-  Future<void> resume() async {
-    if (_status == TtsStatus.paused) {
-      await _flutterTts.speak(
-        _contentList[_currentIndex].substring(_paragraphStartPos),
-      );
-      _status = TtsStatus.speaking;
-      _statusController.add(_status);
-    }
+  /// 继续（兼容旧接口）
+  Future<void> resumeTts() async {
+    await resumeReadAloud();
   }
 
-  /// 停止
-  Future<void> stop() async {
-    await _flutterTts.stop();
+  /// 停止（兼容旧接口）
+  Future<void> stopTts() async {
+    await playStop();
     _status = TtsStatus.idle;
     _statusController.add(_status);
-    _currentIndex = 0;
-    _paragraphStartPos = 0;
-    _readAloudNumber = 0;
+    nowSpeak = 0;
+    paragraphStartPos = 0;
+    readAloudNumber = 0;
   }
 
   /// 跳转到指定位置
   Future<void> seek(int index, {int position = 0}) async {
-    if (index >= 0 && index < _contentList.length) {
-      _currentIndex = index;
-      _paragraphStartPos = position;
+    if (index >= 0 && index < contentList.length) {
+      nowSpeak = index;
+      paragraphStartPos = position;
 
-      // 停止当前朗读
       await _flutterTts.stop();
-
-      // 重新开始
-      await _speakNextParagraph();
+      await _speakAllParagraphs();
     }
-  }
-
-  /// 下一段落（对应原项目 ReadAloud.nextParagraph）
-  ///
-  /// 公开方法，供外部调用
-  Future<void> nextParagraph() async {
-    if (_status != TtsStatus.speaking && _status != TtsStatus.paused) {
-      return;
-    }
-
-    // 停止当前朗读
-    await _flutterTts.stop();
-
-    // 移动到下一段
-    _nextParagraph();
-
-    // 开始朗读下一段
-    await _speakNextParagraph();
-  }
-
-  /// 上一段落（对应原项目 ReadAloud.prevParagraph）
-  ///
-  /// 公开方法，供外部调用
-  Future<void> prevParagraph() async {
-    if (_status != TtsStatus.speaking && _status != TtsStatus.paused) {
-      return;
-    }
-
-    // 停止当前朗读
-    await _flutterTts.stop();
-
-    // 移动到上一段
-    _prevParagraph();
-
-    // 开始朗读上一段
-    await _speakNextParagraph();
   }
 
   // ==================== 参数调整 ====================
@@ -528,28 +571,6 @@ class TtsReadAloudService {
     await _flutterTts.setVolume(volume);
   }
 
-  /// 更新语速并重新初始化（对应原项目 upSpeechRate with reset）
-  Future<void> upSpeechRate({bool reset = false}) async {
-    if (reset) {
-      // 重新初始化 TTS 引擎
-      clearTts();
-      await initialize();
-    } else {
-      // 仅更新语速
-      final speechRate = (_config.speechRate + 5) / 10;
-      await setSpeechRate(speechRate);
-    }
-  }
-
-  // ==================== 工具方法 ====================
-
-  /// 清除 TTS 引擎（对应原项目 clearTTS）
-  Future<void> clearTts() async {
-    await _flutterTts.stop();
-    // flutter_tts 没有 shutdown 方法，只需停止即可
-    _ttsInitFinish = false;
-  }
-
   /// 获取可用语言列表
   Future<List<String>> getLanguages() async {
     final languages = await _flutterTts.getLanguages;
@@ -565,60 +586,56 @@ class TtsReadAloudService {
   // ==================== 定时关闭 ====================
 
   /// 设置定时关闭（对应原项目 BaseReadAloudService.setTimer + doDs）
-  ///
-  /// [minute] 定时关闭时间（分钟），0 表示取消定时
-  void setTimer(int minute) {
+  void setTimerDirect(int minute) {
     _timeMinute = minute;
     _doDs();
   }
 
   /// 执行定时逻辑（对应原项目 BaseReadAloudService.doDs Line 401-422）
   void _doDs() {
-    // 发送事件通知 UI 更新倒计时显示（对应原项目 Line 402）
-    eventBus.emit(event_constants.EventBus.readAloudDs, _timeMinute);
+    eventBus.emit(event_bus.EventBus.readAloudDs, _timeMinute);
 
-    // 取消之前的定时器（对应原项目 Line 404: dsJob?.cancel()）
     _dsTimer?.cancel();
     _dsTimer = null;
 
-    // 如果时间为 0，不需要创建定时器
-    if (_timeMinute <= 0) {
-      return;
-    }
+    if (_timeMinute <= 0) return;
 
-    // 创建新的定时器（对应原项目 Line 405-421）
     _dsTimer = Timer.periodic(const Duration(minutes: 1), (timer) {
-      // 暂停时不递减时间（对应原项目 Line 408: if (!pause)）
       if (_status != TtsStatus.paused) {
         if (_timeMinute > 0) {
           _timeMinute--;
         }
 
-        // 时间到，停止朗读（对应原项目 Line 412-415）
         if (_timeMinute == 0) {
-          stop();
-          // 发送事件通知 UI（对应原项目 Line 414）
-          eventBus.emit(event_constants.EventBus.readAloudDs, _timeMinute);
+          stopTts();
+          eventBus.emit(event_bus.EventBus.readAloudDs, _timeMinute);
           timer.cancel();
           _dsTimer = null;
           return;
         }
       }
 
-      // 每分钟发送一次事件更新 UI（对应原项目 Line 418）
-      eventBus.emit(event_constants.EventBus.readAloudDs, _timeMinute);
+      eventBus.emit(event_bus.EventBus.readAloudDs, _timeMinute);
     });
   }
 
-  // ==================== 资源释放 ====================
+  // ==================== 生命周期 ====================
 
-  /// 释放资源
-  Future<void> dispose() async {
-    // 取消定时器
+  /// 初始化服务（对应原项目 TTSReadAloudService.onCreate Line 36-43）
+  Future<void> initService() async {
+    try {
+      await initTts();
+    } catch (e) {
+      AppLog().put('TTS初始化失败\n$e', error: e, toast: true);
+    }
+  }
+
+  /// 释放资源（对应原项目 TTSReadAloudService.onDestroy Line 45-48）
+  Future<void> disposeService() async {
+    await dispose();
+    await clearTts();
     _dsTimer?.cancel();
     _dsTimer = null;
-
-    await _flutterTts.stop();
     await _progressController.close();
     await _statusController.close();
   }

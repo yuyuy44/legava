@@ -28,6 +28,9 @@ class SourceRule {
   /// 解析模式
   AnalyzeMode mode;
 
+  /// 是否为JSON内容（对应原项目 isJSON）
+  final bool _isJSON;
+
   /// 替换正则表达式
   String replaceRegex;
 
@@ -52,8 +55,9 @@ class SourceRule {
   static const int _defaultRuleType = 0;
 
   /// 构造函数
-  SourceRule(this._analyzer, String ruleStr, {this.mode = AnalyzeMode.defaultMode})
+  SourceRule(this._analyzer, String ruleStr, {this.mode = AnalyzeMode.defaultMode, bool isJSON = false})
     : rule = ruleStr,
+      _isJSON = isJSON,
       replaceRegex = '',
       replacement = '',
       replaceFirst = false,
@@ -126,7 +130,7 @@ class SourceRule {
       processedRule = processedRule.replaceAll(replacePattern, '');
     }
 
-    // 识别规则模式前缀
+    // 识别规则模式前缀（对齐原项目 SourceRule.init）
     if (mode == AnalyzeMode.defaultMode) {
       final lowerRule = processedRule.toLowerCase();
       if (lowerRule.startsWith('@js:')) {
@@ -144,6 +148,16 @@ class SourceRule {
       } else if (lowerRule.startsWith('@regex:')) {
         mode = AnalyzeMode.regex;
         processedRule = processedRule.substring(7);
+      } else if (lowerRule.startsWith('@@')) {
+        // 对齐原项目: ruleStr.startsWith("@@") -> Default, substring(2)
+        mode = AnalyzeMode.defaultMode;
+        processedRule = processedRule.substring(2);
+      } else if (_isJSON || processedRule.startsWith('\$.') || processedRule.startsWith('\$[')) {
+        // 对齐原项目: isJSON || ruleStr.startsWith("$.") || ruleStr.startsWith("$[")
+        mode = AnalyzeMode.json;
+      } else if (processedRule.startsWith('/')) {
+        // 对齐原项目: XPath特征很明显,无需配置单独的识别标头
+        mode = AnalyzeMode.xpath;
       }
     }
 
@@ -320,7 +334,8 @@ class SourceRule {
         ruleStr.startsWith('//');
   }
 
-  /// 预解析 @get:{} 和 {{}} 表达式
+  /// 预解析 @get:{} 和 {{}} 表达式，以及 $\d{1,2} 正则分组引用
+  /// 对齐原项目 SourceRule.init 中的 evalMatcher + splitRegex 逻辑
   void _parseEvalExpressions(String ruleStr) {
     // 正则表达式：匹配 @get:{...} 或 {{...}}
     final evalPattern = RegExp(
@@ -329,7 +344,20 @@ class SourceRule {
     );
     final matches = evalPattern.allMatches(ruleStr);
 
+    if (matches.isEmpty) {
+      // 没有 eval 表达式，直接处理整个字符串中的 $\d{1,2}
+      _splitRegex(ruleStr);
+      return;
+    }
+
+    var start = 0;
     for (final match in matches) {
+      // 处理 eval 匹配之前的非 eval 部分
+      if (match.start > start) {
+        final tmp = ruleStr.substring(start, match.start);
+        _splitRegex(tmp);
+      }
+
       final tmp = match.group(0)!;
 
       if (tmp.toLowerCase().startsWith('@get:')) {
@@ -340,7 +368,55 @@ class SourceRule {
         // {{expression}}
         _ruleType.add(_jsRuleType);
         _ruleParam.add(tmp.substring(2, tmp.length - 2));
+      } else {
+        // 其他情况，尝试 splitRegex
+        _splitRegex(tmp);
       }
+
+      start = match.end;
+    }
+
+    // 处理最后一个 eval 匹配之后的剩余部分
+    if (ruleStr.length > start) {
+      final tmp = ruleStr.substring(start);
+      _splitRegex(tmp);
+    }
+  }
+
+  /// 拆分 $\d{1,2} 正则分组引用
+  /// 对齐原项目 SourceRule.splitRegex()
+  static final RegExp _regexPattern = RegExp(r'\$\d{1,2}');
+
+  void _splitRegex(String ruleStr) {
+    var start = 0;
+    // 只在第一个 ## 之前的部分查找 $\d{1,2}
+    final ruleStrArray = ruleStr.split('##');
+    final regexMatcher = _regexPattern.allMatches(ruleStrArray[0]);
+
+    final matchList = regexMatcher.toList();
+    if (matchList.isNotEmpty) {
+      // 如果匹配到 $\d{1,2}，且当前模式不是 Js 或 Regex，则切换为 Regex 模式
+      if (mode != AnalyzeMode.js && mode != AnalyzeMode.regex) {
+        mode = AnalyzeMode.regex;
+      }
+
+      for (final match in matchList) {
+        if (match.start > start) {
+          final tmp = ruleStr.substring(start, match.start);
+          _ruleType.add(_defaultRuleType);
+          _ruleParam.add(tmp);
+        }
+        final tmp = match.group(0)!;
+        _ruleType.add(int.parse(tmp.substring(1))); // $1 -> 1, $2 -> 2
+        _ruleParam.add(tmp);
+        start = match.end;
+      }
+    }
+
+    if (ruleStr.length > start) {
+      final tmp = ruleStr.substring(start);
+      _ruleType.add(_defaultRuleType);
+      _ruleParam.add(tmp);
     }
   }
 
