@@ -1,7 +1,19 @@
 /// URL 工具类 - 对应原 Android 项目的 UrlUtil.kt
-/// 
+///
 /// 提供 URL 解析、编码、解码等功能
+library;
+
+import 'package:legado_flutter/constants/app_log.dart';
+
+/// URL 工具类
 class UrlUtils {
+  /// 不期望的文件后缀（对应原项目 unExpectFileSuffixs）
+  /// 有时候文件名在query里，截取path会截到其他内容
+  static const List<String> unExpectFileSuffixs = ['php', 'html'];
+
+  /// 文件后缀合法字符正则（对应原项目 fileSuffixRegex）
+  static final RegExp fileSuffixRegex = RegExp(r'^[a-z\d]+$', caseSensitive: false);
+
   /// URL 编码
   static String encode(String text) {
     return Uri.encodeComponent(text);
@@ -183,11 +195,92 @@ class UrlUtils {
     if (url.startsWith('http://') || url.startsWith('https://')) {
       return url;
     }
-    
+
     if (url.startsWith('//')) {
       return '$protocol:$url';
     }
-    
+
     return '$protocol://$url';
+  }
+
+  /// 获取合法的文件后缀（对应原项目 UrlUtil.getSuffix）
+  ///
+  /// [str] URL 或文件名
+  /// [default] 默认后缀，当无法提取合法后缀时返回；为 null 时返回 "ext"
+  static String getSuffix(String str, [String? defaultSuffix]) {
+    // 对应原项目: CustomUrl(str).getUrl()
+    //   .substringAfterLast("/")
+    //   .substringBefore("?")
+    //   .substringBefore("#")
+    //   .substringAfterLast(".", "")
+    String suffix = '';
+    try {
+      // 简化处理：取最后一个 / 之后、? 之前、# 之前的部分，再取最后一个 . 之后的内容
+      String work = str;
+      // 移除 # 锚点
+      final hashIdx = work.indexOf('#');
+      if (hashIdx != -1) {
+        work = work.substring(0, hashIdx);
+      }
+      // 移除 ? 查询参数
+      final queryIdx = work.indexOf('?');
+      if (queryIdx != -1) {
+        work = work.substring(0, queryIdx);
+      }
+      // 取最后一个 / 之后
+      final slashIdx = work.lastIndexOf('/');
+      if (slashIdx != -1) {
+        work = work.substring(slashIdx + 1);
+      }
+      // 取最后一个 . 之后
+      final dotIdx = work.lastIndexOf('.');
+      if (dotIdx != -1 && dotIdx < work.length - 1) {
+        suffix = work.substring(dotIdx + 1);
+      }
+    } catch (_) {
+      suffix = '';
+    }
+
+    // 检查截取的后缀字符是否合法 [a-zA-Z0-9]
+    if (suffix.length > 5 || !fileSuffixRegex.hasMatch(suffix)) {
+      if (defaultSuffix == null) {
+        AppLog().put('Cannot find legal suffix:\n target: $str\n suffix: $suffix');
+      }
+      return defaultSuffix ?? 'ext';
+    }
+    return suffix;
+  }
+
+  /// 从 URL 路径获取文件名（对应原项目 getFileNameFromPath）
+  ///
+  /// 仅从路径提取，不发起网络请求
+  static String? getFileNameFromPath(String fileUrl) {
+    try {
+      final uri = Uri.parse(fileUrl);
+      final path = uri.path;
+      if (path.isEmpty) return null;
+      final suffix = getSuffix(path, '');
+      if (suffix.isNotEmpty && !unExpectFileSuffixs.contains(suffix)) {
+        final slashIdx = path.lastIndexOf('/');
+        return slashIdx != -1 ? path.substring(slashIdx + 1) : path;
+      }
+      AppLog().put('getFileNameFromPath: Unexpected file suffix: $suffix');
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 根据 URL 获取文件名（对应原项目 UrlUtil.getFileName）
+  ///
+  /// 简化实现：仅从 URL 路径提取文件名，不发起 HEAD 请求
+  /// 原项目会通过 HEAD 请求读取 Content-Disposition 响应头获取文件名
+  /// Flutter 中如需更精确的文件名，可在调用方处理响应头
+  static String? getFileName(String fileUrl, [Map<String, String>? headerMap]) {
+    try {
+      return getFileNameFromPath(fileUrl);
+    } catch (e) {
+      return null;
+    }
   }
 }

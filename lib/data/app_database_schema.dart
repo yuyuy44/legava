@@ -5,6 +5,7 @@ library;
 
 import 'package:drift/drift.dart';
 
+import '../helpers/default_data.dart';
 import 'database_migrations.dart';
 
 part 'app_database_schema.g.dart';
@@ -538,6 +539,37 @@ class AppDatabase extends _$AppDatabase {
             (-5, '本地未分组', -6, 1, 0, -1),
             (-11, '更新失败', -1, 1, 1, -1)
         ''');
+
+        // 脏数据清理（对应原项目 AppDatabase.kt Line 207-221）
+        // 清理 loginUi 字段中字符串 'null' 的脏数据
+        await customStatement(
+          "UPDATE book_sources SET login_ui = NULL WHERE login_ui = 'null'",
+        );
+        await customStatement(
+          "UPDATE rss_sources SET login_ui = NULL WHERE login_ui = 'null'",
+        );
+        await customStatement(
+          "UPDATE http_t_t_s SET login_ui = NULL WHERE login_ui = 'null'",
+        );
+        // 清理 httpTTS 中 concurrent_rate 为 NULL 的脏数据
+        await customStatement(
+          "UPDATE http_t_t_s SET concurrent_rate = '0' WHERE concurrent_rate IS NULL",
+        );
+
+        // keyboardAssists 默认数据插入（对应原项目 AppDatabase.kt Line 222-238）
+        // 检查 keyboardAssists 表是否为空，若为空则插入默认数据
+        final keyboardAssistsCount = await customSelect(
+          'SELECT COUNT(*) AS count FROM keyboard_assists',
+        ).getSingle();
+        if (keyboardAssistsCount.data['count'] == 0) {
+          final defaultKeyboardAssists = await DefaultData.keyboardAssists;
+          for (final assist in defaultKeyboardAssists) {
+            await customStatement(
+              'INSERT OR REPLACE INTO keyboard_assists (type, key, value, serial_no) VALUES (?, ?, ?, ?)',
+              [assist.type, assist.key, assist.value, assist.serialNo],
+            );
+          }
+        }
       },
     );
   }

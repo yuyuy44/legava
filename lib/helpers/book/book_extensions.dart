@@ -1,13 +1,26 @@
 /// Book扩展方法 - 对应原项目的 help/book/BookExtensions.kt
 library;
 
+import 'dart:io';
+
+import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/data/entities/book_source.dart';
+
 import '../../data/entities/book.dart';
 import '../../constants/book_type.dart';
+import '../../constants/book_source_type.dart';
+import '../../exceptions/no_stack_trace_exception.dart';
 import '../../models/local_book/local_book.dart'; // LocalBookUtils
-import '../../utils/string_extensions.dart'; // normalizeFileName
+import '../../utils/string_extensions.dart'; // normalizeFileName, isUri
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import '../config/app_config.dart'; // AppConfig
 import '../../constants/app_log.dart'; // AppLog
+import 'content_processor.dart'; // ContentProcessor
+
+/// 本地书籍 URI 缓存（对应原项目 localUriCache）
+///
+/// 使用 Map 缓存已解析的本地书籍 URI，避免重复解析
+final Map<String, Uri> _localUriCache = {};
 
 /// Book扩展方法
 extension BookExtensions on Book {
@@ -213,6 +226,186 @@ $script
   String? getDisplayIntro() {
     // 如果有自定义简介，优先使用；否则使用默认简介
     return customIntro?.isNotEmpty == true ? customIntro : intro;
+  }
+
+  // ==================== 以下为补全的缺失方法（对应原项目 BookExtensions.kt）===================
+
+  /// 检查是否为更新错误类型（对应原项目 isUpError）
+  bool get isUpError => isType(BookType.updateError);
+
+  /// 类型升级（对应原项目 upType）
+  ///
+  /// 将旧版本类型（type < 8）转换为新版本类型
+  void upType() {
+    if (type < 8) {
+      type = switch (type) {
+        BookSourceType.image => BookType.image,
+        BookSourceType.audio => BookType.audio,
+        BookSourceType.file => BookType.webFile,
+        _ => BookType.text,
+      };
+      if (origin == BookType.localTag || origin.startsWith(BookType.webDavTag)) {
+        type = type | BookType.local;
+      }
+    }
+  }
+
+  /// 同步书籍信息（对应原项目 sync）
+  ///
+  /// 从数据库获取最新书籍信息，同步阅读进度等字段
+  /// [oldBook] 旧书籍对象（使用其 bookUrl 从数据库查询）
+  Future<void> sync(Book oldBook) async {
+    final curBook = await appDb.bookDao.getBook(oldBook.bookUrl);
+    if (curBook == null) return;
+
+    durChapterTime = curBook.durChapterTime;
+    durChapterPos = curBook.durChapterPos;
+    if (durChapterIndex != curBook.durChapterIndex) {
+      durChapterIndex = curBook.durChapterIndex;
+      final replaceRules = ContentProcessor.get(this).getTitleReplaceRules();
+      final chapter = await appDb.bookChapterDao.getChapterByIndex(
+        bookUrl,
+        durChapterIndex,
+      );
+      if (chapter != null) {
+        durChapterTitle = chapter.getDisplayTitle(
+          replaceRules: replaceRules,
+          useReplace: getUseReplaceRule(),
+        );
+      }
+    }
+    canUpdate = curBook.canUpdate;
+    readConfig = curBook.readConfig;
+  }
+
+  /// 更新书籍到数据库（对应原项目 update）
+  Future<void> update() async {
+    await appDb.bookDao.updateBook(book: this);
+  }
+
+  /// 获取书源（对应原项目 getBookSource）
+  Future<BookSource?> getBookSource() async {
+    return await appDb.bookSourceDao.getBookSource(origin);
+  }
+
+  /// 同名同作者判断（对应原项目 isSameNameAuthor）
+  ///
+  /// 检查另一个对象是否为 BaseBook 且名称和作者相同
+  bool isSameNameAuthor(Object? other) {
+    if (other is Book) {
+      return name == other.name && author == other.author;
+    }
+    return false;
+  }
+
+  /// 主字符串（对应原项目 primaryStr）
+  ///
+  /// 返回 origin + bookUrl，用于唯一标识
+  String primaryStr() {
+    return origin + bookUrl;
+  }
+
+  /// 获取本地 URI（对应原项目 getLocalUri）
+  ///
+  /// 获取本地书籍的文件 URI，支持缓存
+  /// 如果 URI 无效，尝试在书籍保存目录中查找文件
+  Future<Uri> getLocalUri() async {
+    if (!isLocal) {
+      throw NoStackTraceException('不是本地书籍');
+    }
+
+    // 检查缓存
+    var uri = _localUriCache[bookUrl];
+    if (uri != null) {
+      return uri;
+    }
+
+    // 解析 bookUrl 为 URI
+    if (bookUrl.isUri()) {
+      uri = Uri.parse(bookUrl);
+    } else {
+      uri = Uri.file(bookUrl);
+    }
+
+    // 检测 uri 是否有效（对应原项目 uri.inputStream）
+    try {
+      final file = File.fromUri(uri);
+      if (await file.exists()) {
+        _localUriCache[bookUrl] = uri;
+        return uri;
+      }
+    } catch (e) {
+      // URI 无法转换为文件，继续尝试查找
+    }
+
+    // 不同的设备书籍保存路径可能不一样，尝试寻找当前保存路径下的文件
+    final defaultBookDir = AppConfig.instance.defaultBookTreeUri;
+    // TODO: AppConfig 需实现 importBookPath 属性 - 原项目使用 AppConfig.importBookPath
+    // 当前简化实现：仅使用 defaultBookTreeUri
+    final importBookDir = defaultBookDir;
+
+    // 查找书籍保存目录
+    if (defaultBookDir != null && defaultBookDir.isNotEmpty) {
+      // TODO: FileDoc 需实现具体功能 - 原项目使用 FileDoc.fromUri 在目录中查找文件
+      // 当前简化实现：如果是文件路径直接检查
+      try {
+        final file = File(defaultBookDir);
+        if (await file.exists()) {
+          // 在目录中查找 originName
+          // TODO: 需实现递归查找文件功能（对应原项目 treeFileDoc.find(originName, 5, 100)）
+        }
+      } catch (e) {
+        AppLog().put('书籍保存目录失效，请重新设置！');
+      }
+    }
+
+    // 查找添加本地选择的目录
+    if (importBookDir != null &&
+        importBookDir.isNotEmpty &&
+        defaultBookDir != importBookDir) {
+      // TODO: FileDoc 需实现具体功能 - 原项目使用 FileDoc.fromUri 在目录中查找文件
+      try {
+        final file = File(importBookDir);
+        if (await file.exists()) {
+          // TODO: 需实现递归查找文件功能（对应原项目 treeFileDoc.find(originName, 5, 100)）
+        }
+      } catch (e) {
+        // 查找失败，忽略
+      }
+    }
+
+    _localUriCache[bookUrl] = uri;
+    return uri;
+  }
+
+  /// 获取压缩包 URI（对应原项目 getArchiveUri）
+  ///
+  /// 对于从压缩包解压的书籍，获取压缩包文件的 URI
+  Future<Uri?> getArchiveUri() async {
+    final defaultBookDir = AppConfig.instance.defaultBookTreeUri;
+    if (isArchive && defaultBookDir != null && defaultBookDir.isNotEmpty) {
+      // TODO: FileDoc 需实现具体功能 - 原项目使用 FileDoc.fromUri 查找压缩包文件
+      // 当前简化实现：尝试在目录中查找压缩包
+      try {
+        final file = File(defaultBookDir);
+        if (await file.exists()) {
+          // TODO: 需实现递归查找文件功能（对应原项目 FileDoc.fromUri(...).find(archiveName)?.uri）
+        }
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  /// 缓存本地 URI（对应原项目 cacheLocalUri）
+  void cacheLocalUri(Uri uri) {
+    _localUriCache[bookUrl] = uri;
+  }
+
+  /// 移除本地 URI 缓存（对应原项目 removeLocalUriCache）
+  void removeLocalUriCache() {
+    _localUriCache.remove(bookUrl);
   }
 }
 

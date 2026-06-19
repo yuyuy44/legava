@@ -32,6 +32,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   StreamSubscription? _historySubscription;
   StreamSubscription? _bookshelfSubscription;
+  StreamSubscription? _bookshelfKeysSubscription; // 书架全量标识监听（对应原项目 SearchViewModel.init flowAll）
   StreamSubscription? _groupsSubscription;
 
   List<SearchBook> _searchResults = [];
@@ -53,7 +54,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     if (widget.searchScope != null && widget.searchScope!.isNotEmpty) {
       _searchScope.update(widget.searchScope!, postValue: false);
     }
-    _loadBookshelfKeys();
+    _subscribeBookshelfKeys();
     upHistory(null);
 
     // 订阅启用的分组列表（对应原项目 SearchActivity.initData Line 308-312）
@@ -89,10 +90,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
   }
 
-  /// 加载书架书籍标识（对应原项目 SearchViewModel._loadBookshelf）
-  Future<void> _loadBookshelfKeys() async {
-    try {
-      final books = await appDb.bookDao.all;
+  /// 订阅书架书籍标识（对应原项目 SearchViewModel.init flowAll().mapLatest）
+  ///
+  /// 监听书架变化，当书架变化时局部刷新已显示搜索结果的 "isInBookshelf" 标记。
+  /// 原项目通过 flowAll().mapLatest 监听书架变化，Flutter 使用 Stream.listen 实现。
+  void _subscribeBookshelfKeys() {
+    _bookshelfKeysSubscription?.cancel();
+    _bookshelfKeysSubscription = appDb.bookDao.flowAll().map((books) {
       final keys = <String>{};
       for (final book in books) {
         if (!book.isNotShelf) {
@@ -105,14 +109,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           keys.add(book.bookUrl); // 对应原项目 keys.add(it.bookUrl)
         }
       }
+      return keys;
+    }).listen((keys) {
+      // 对应原项目 collect { bookshelf.clear(); bookshelf.addAll(it); upAdapterLiveData.postValue("isInBookshelf") }
       if (mounted) {
         setState(() {
           _bookshelfKeys = keys;
         });
       }
-    } catch (e) {
-      debugPrint('加载书架标识失败: $e');
-    }
+    }, onError: (e) {
+      // 对应原项目 .catch { AppLog.put("搜索界面获取书籍列表失败\n${it.localizedMessage}", it) }
+      debugPrint('搜索界面获取书籍列表失败: $e');
+    });
   }
 
   /// 统一更新搜索历史和书架搜索结果（对应原项目 upHistory Line 374-390）
@@ -1004,6 +1012,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _searchController.dispose();
     _searchFocusNode.dispose();
     _scrollController.dispose();
+    _historySubscription?.cancel();
+    _bookshelfSubscription?.cancel();
+    _bookshelfKeysSubscription?.cancel();
     _groupsSubscription?.cancel();
     super.dispose();
   }

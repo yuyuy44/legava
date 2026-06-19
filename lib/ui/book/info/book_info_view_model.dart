@@ -8,15 +8,21 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/constants/book_type.dart';
+import 'package:legado_flutter/constants/app_pattern.dart';
 import 'package:legado_flutter/data/dao/book_dao.dart';
 import 'package:legado_flutter/data/dao/book_chapter_dao.dart';
 import 'package:legado_flutter/data/dao/book_source_dao.dart';
 import 'package:legado_flutter/models/web_book/web_book.dart';
 import 'package:legado_flutter/models/local_book/local_book.dart';
+import 'package:legado_flutter/models/analyze_rule/analyze_url.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
+import 'package:legado_flutter/helpers/book/book_extensions.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import 'package:legado_flutter/constants/event_bus.dart'; // postEvent
 import 'package:legado_flutter/models/book_cover.dart'; // BookCover
+import 'package:legado_flutter/exceptions/no_books_dir_exception.dart';
+import 'package:legado_flutter/utils/url_utils.dart';
 
 /// 书籍详情状态
 class BookInfoState {
@@ -27,6 +33,9 @@ class BookInfoState {
   final bool inBookshelf;
   final String? error;
   final String? groupName; // 当前分组名称（对应原项目 upGroup 中的 groupNames）
+  final List<WebFile> webFiles; // 可下载的在线文件列表（对应原项目 webFiles）
+  final bool isWaiting; // 等待对话框显示状态（对应原项目 waitDialogData）
+  final String? action; // 动作事件（对应原项目 actionLive，如 "selectBooksDir"）
 
   const BookInfoState({
     this.book,
@@ -36,6 +45,9 @@ class BookInfoState {
     this.inBookshelf = false,
     this.error,
     this.groupName,
+    this.webFiles = const [],
+    this.isWaiting = false,
+    this.action,
   });
 
   BookInfoState copyWith({
@@ -46,6 +58,10 @@ class BookInfoState {
     bool? inBookshelf,
     String? error,
     String? groupName,
+    List<WebFile>? webFiles,
+    bool? isWaiting,
+    String? action,
+    bool clearAction = false,
   }) {
     return BookInfoState(
       book: book ?? this.book,
@@ -55,6 +71,9 @@ class BookInfoState {
       inBookshelf: inBookshelf ?? this.inBookshelf,
       error: error,
       groupName: groupName ?? this.groupName,
+      webFiles: webFiles ?? this.webFiles,
+      isWaiting: isWaiting ?? this.isWaiting,
+      action: clearAction ? null : (action ?? this.action),
     );
   }
 }
@@ -265,8 +284,8 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 
         // 加载章节（对应原项目 Line 253-259）
         if (updatedBook.isWebFile) {
-          // WebFile 是在线文件类型，使用与普通在线书籍相同的加载逻辑
-          await loadChapter(updatedBook, runPreUpdateJs: runPreUpdateJs);
+          // WebFile 是在线文件类型，加载下载地址（对应原项目 loadWebFile）
+          await loadWebFile(updatedBook);
         } else {
           await loadChapter(updatedBook, runPreUpdateJs: runPreUpdateJs);
         }
@@ -603,6 +622,131 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
     }
   }
 
+  /// 加载 WebFile 下载地址（对应原项目 loadWebFile Line 273-292）
+  ///
+  /// 根据 book.downloadUrls 解析每个下载地址，生成 WebFile 列表
+  Future<void> loadWebFile(Book book) async {
+    try {
+      final downloadUrls = book.downloadUrls;
+      if (downloadUrls == null || downloadUrls.isEmpty) {
+        state = state.copyWith(webFiles: []);
+        return;
+      }
+
+      // 对应原项目: val fileNameNoExtension = if (book.author.isBlank()) book.name
+      //   else "${book.name} 作者：${book.author}"
+      final fileNameNoExtension = book.author.isEmpty
+          ? book.name
+          : '${book.name} 作者：${book.author}';
+
+      final List<WebFile> files = [];
+      for (final url in downloadUrls) {
+        // 对应原项目: val analyzeUrl = AnalyzeUrl(it, source = bookSource, ...)
+        final analyzeUrl = AnalyzeUrl(
+          mUrl: url,
+          source: state.bookSource,
+        );
+        // 对应原项目: val mFileName = UrlUtil.getFileName(analyzeUrl)
+        //   ?: "${fileNameNoExtension}.${analyzeUrl.type}"
+        final mFileName = UrlUtils.getFileName(analyzeUrl.url) ??
+            '$fileNameNoExtension.${analyzeUrl.type ?? 'ext'}';
+        files.add(WebFile(url: url, name: mFileName));
+      }
+      state = state.copyWith(webFiles: files);
+    } catch (e) {
+      AppLog().put('LoadWebFileError\n$e', error: e);
+      state = state.copyWith(error: 'LoadWebFileError\n$e');
+    }
+  }
+
+  /// 导入或下载在线文件（对应原项目 importOrDownloadWebFile Line 295-328）
+  ///
+  /// [webFile] 要导入/下载的在线文件
+  /// [success] 成功回调（对应原项目 success: ((T) -> Unit)?）
+  ///
+  /// - 若文件受支持（txt epub umd pdf 等），导入为本地书籍，回调参数为 Book
+  /// - 否则仅下载保存，回调参数为保存的文件路径 String
+  Future<void> importOrDownloadWebFile<T>(
+    WebFile webFile, {
+    void Function(T)? success,
+  }) async {
+    final bookSource = state.bookSource;
+    if (bookSource == null) return;
+    final book = state.book;
+    if (book == null) return;
+
+    state = state.copyWith(isWaiting: true);
+    try {
+      T result;
+      if (webFile.isSupported) {
+        // 对应原项目: LocalBook.importFileOnLine(webFile.url, ..., bookSource)
+        final localBook = await LocalBookUtils.importFileOnLine(
+          webFile.url,
+          book.getExportFileName(webFile.suffix),
+          source: bookSource,
+        );
+        await _changeToLocalBook(localBook);
+        result = localBook as T;
+      } else {
+        // 对应原项目: LocalBook.saveBookFile(webFile.url, ..., bookSource)
+        final filePath = await LocalBookUtils.saveBookFileOnLine(
+          webFile.url,
+          book.getExportFileName(webFile.suffix),
+          source: bookSource,
+        );
+        result = filePath as T;
+      }
+      if (success != null) {
+        success.call(result);
+      }
+    } catch (e) {
+      // 对应原项目: is NoBooksDirException -> actionLive.postValue("selectBooksDir")
+      if (e is NoBooksDirException ||
+          e.toString().contains('没有设置书籍保存位置')) {
+        state = state.copyWith(action: 'selectBooksDir');
+      } else {
+        AppLog().put('ImportWebFileError\n$e', error: e);
+        state = state.copyWith(error: 'ImportWebFileError\n$e');
+        // 对应原项目: webFiles.remove(webFile)
+        final newFiles = List<WebFile>.from(state.webFiles)..remove(webFile);
+        state = state.copyWith(webFiles: newFiles);
+      }
+    } finally {
+      state = state.copyWith(isWaiting: false);
+    }
+  }
+
+  /// 转换为本地书籍（对应原项目 changeToLocalBook Line 500-507）
+  ///
+  /// 合并在线书籍信息并加载章节
+  Future<Book> _changeToLocalBook(Book localBook) async {
+    // 对应原项目: LocalBook.mergeBook(localBook, bookData.value)
+    final merged = await LocalBookUtils.mergeBook(localBook, state.book);
+    state = state.copyWith(book: merged, inBookshelf: true);
+    await loadChapter(merged);
+    return merged;
+  }
+
+  /// 判断应跳转的阅读界面类型（对应原项目 BookInfoActivity.startReadActivity Line 707-725）
+  ///
+  /// 返回值:
+  /// - "audio" → 音频播放界面（对应原项目 AudioPlayActivity）
+  /// - "manga" → 漫画阅读界面（对应原项目 ReadMangaActivity）
+  /// - "read"  → 文本阅读界面（对应原项目 ReadBookActivity）
+  ///
+  /// 注意: 原项目 startReadActivity 在 BookInfoActivity 中实现，
+  /// Flutter 中实际跳转逻辑在 open_read_book.dart 的 openReadBook() 中。
+  /// 此方法供 UI 层判断跳转目标使用。
+  String startReadActivity(Book book) {
+    if (book.isAudio) {
+      return 'audio';
+    }
+    if (!book.isLocal && book.isImage && AppConfig.instance.showMangaUi) {
+      return 'manga';
+    }
+    return 'read';
+  }
+
   /// 更新封面（对应原项目 Line 147-151）
   Future<void> updateCover(String coverUrl) async {
     final book = state.book;
@@ -620,6 +764,33 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       AppLog().put('BookInfo: 更新封面异常', error: e);
     }
   }
+}
+
+/// 可下载的在线文件（对应原项目 BookInfoViewModel.WebFile Line 509-527）
+///
+/// 表示一个可下载的在线文件（如 EPUB、PDF 等）
+class WebFile {
+  /// 下载 URL
+  final String url;
+
+  /// 文件名
+  final String name;
+
+  WebFile({required this.url, required this.name});
+
+  @override
+  String toString() => name;
+
+  /// 后缀（对应原项目 val suffix: String = UrlUtil.getSuffix(name)）
+  String get suffix => UrlUtils.getSuffix(name);
+
+  /// 是否为受支持的书籍文件 txt epub umd pdf 等
+  /// （对应原项目 val isSupported: Boolean = AppPattern.bookFileRegex.matches(name)）
+  bool get isSupported => AppPattern.bookFileRegex.hasMatch(name);
+
+  /// 是否为压缩包形式的书籍文件
+  /// （对应原项目 val isSupportDecompress: Boolean = AppPattern.archiveFileRegex.matches(name)）
+  bool get isSupportDecompress => AppPattern.archiveFileRegex.hasMatch(name);
 }
 
 /// BookInfo Provider

@@ -300,6 +300,7 @@ class HttpHelper {
     Map<String, String>? headers,
     Map<String, dynamic>? queryParameters,
     int? timeout,
+    int? callTimeout, // 对应原项目 OkHttp callTimeout（整个请求超时）
     bool followRedirects = true,
     String? proxy, // 代理地址
   }) async {
@@ -307,19 +308,26 @@ class HttpHelper {
       // 获取 Dio 实例（带代理或不带）
       final dio = proxy != null ? getProxyDio(proxy) : _dio;
 
-      final response = await dio.get(
-        url,
-        queryParameters: queryParameters,
-        options: Options(
-          headers: headers,
-          followRedirects: followRedirects,
-          receiveTimeout: timeout != null
-              ? Duration(milliseconds: timeout)
-              : null,
-        ),
-      );
+      final ctt = _createCallTimeoutToken(callTimeout);
 
-      return StrResponse.fromDioResponse(response);
+      try {
+        final response = await dio.get(
+          url,
+          queryParameters: queryParameters,
+          cancelToken: ctt?.token,
+          options: Options(
+            headers: headers,
+            followRedirects: followRedirects,
+            receiveTimeout: timeout != null
+                ? Duration(milliseconds: timeout)
+                : null,
+          ),
+        );
+
+        return StrResponse.fromDioResponse(response);
+      } finally {
+        ctt?.timer.cancel();
+      }
     } catch (e) {
       return _createErrorResponse(url, e.toString());
     }
@@ -332,6 +340,7 @@ class HttpHelper {
     dynamic data,
     Map<String, dynamic>? queryParameters,
     int? timeout,
+    int? callTimeout, // 对应原项目 OkHttp callTimeout（整个请求超时）
     bool followRedirects = true,
     String? proxy, // 代理地址
   }) async {
@@ -339,20 +348,27 @@ class HttpHelper {
       // 获取 Dio 实例（带代理或不带）
       final dio = proxy != null ? getProxyDio(proxy) : _dio;
 
-      final response = await dio.post(
-        url,
-        data: data,
-        queryParameters: queryParameters,
-        options: Options(
-          headers: headers,
-          followRedirects: followRedirects,
-          receiveTimeout: timeout != null
-              ? Duration(milliseconds: timeout)
-              : null,
-        ),
-      );
+      final ctt = _createCallTimeoutToken(callTimeout);
 
-      return StrResponse.fromDioResponse(response);
+      try {
+        final response = await dio.post(
+          url,
+          data: data,
+          queryParameters: queryParameters,
+          cancelToken: ctt?.token,
+          options: Options(
+            headers: headers,
+            followRedirects: followRedirects,
+            receiveTimeout: timeout != null
+                ? Duration(milliseconds: timeout)
+                : null,
+          ),
+        );
+
+        return StrResponse.fromDioResponse(response);
+      } finally {
+        ctt?.timer.cancel();
+      }
     } catch (e) {
       return _createErrorResponse(url, e.toString());
     }
@@ -364,6 +380,7 @@ class HttpHelper {
     Map<String, String>? headers,
     required FormData formData,
     int? timeout,
+    int? callTimeout, // 对应原项目 OkHttp callTimeout（整个请求超时）
     bool followRedirects = true,
     String? proxy,
   }) async {
@@ -371,19 +388,26 @@ class HttpHelper {
       // 获取 Dio 实例（带代理或不带）
       final dio = proxy != null ? getProxyDio(proxy) : _dio;
 
-      final response = await dio.post(
-        url,
-        data: formData,
-        options: Options(
-          headers: headers,
-          followRedirects: followRedirects,
-          receiveTimeout: timeout != null
-              ? Duration(milliseconds: timeout)
-              : null,
-        ),
-      );
+      final ctt = _createCallTimeoutToken(callTimeout);
 
-      return StrResponse.fromDioResponse(response);
+      try {
+        final response = await dio.post(
+          url,
+          data: formData,
+          cancelToken: ctt?.token,
+          options: Options(
+            headers: headers,
+            followRedirects: followRedirects,
+            receiveTimeout: timeout != null
+                ? Duration(milliseconds: timeout)
+                : null,
+          ),
+        );
+
+        return StrResponse.fromDioResponse(response);
+      } finally {
+        ctt?.timer.cancel();
+      }
     } catch (e) {
       return _createErrorResponse(url, e.toString());
     }
@@ -395,20 +419,28 @@ class HttpHelper {
     Map<String, String>? headers,
     dynamic data,
     int? timeout,
+    int? callTimeout, // 对应原项目 OkHttp callTimeout（整个请求超时）
   }) async {
     try {
-      final response = await _dio.put(
-        url,
-        data: data,
-        options: Options(
-          headers: headers,
-          receiveTimeout: timeout != null
-              ? Duration(milliseconds: timeout)
-              : null,
-        ),
-      );
+      final ctt = _createCallTimeoutToken(callTimeout);
 
-      return StrResponse.fromDioResponse(response);
+      try {
+        final response = await _dio.put(
+          url,
+          data: data,
+          cancelToken: ctt?.token,
+          options: Options(
+            headers: headers,
+            receiveTimeout: timeout != null
+                ? Duration(milliseconds: timeout)
+                : null,
+          ),
+        );
+
+        return StrResponse.fromDioResponse(response);
+      } finally {
+        ctt?.timer.cancel();
+      }
     } catch (e) {
       return _createErrorResponse(url, e.toString());
     }
@@ -420,20 +452,28 @@ class HttpHelper {
     Map<String, String>? headers,
     dynamic data,
     int? timeout,
+    int? callTimeout, // 对应原项目 OkHttp callTimeout（整个请求超时）
   }) async {
     try {
-      final response = await _dio.delete(
-        url,
-        data: data,
-        options: Options(
-          headers: headers,
-          receiveTimeout: timeout != null
-              ? Duration(milliseconds: timeout)
-              : null,
-        ),
-      );
+      final ctt = _createCallTimeoutToken(callTimeout);
 
-      return StrResponse.fromDioResponse(response);
+      try {
+        final response = await _dio.delete(
+          url,
+          data: data,
+          cancelToken: ctt?.token,
+          options: Options(
+            headers: headers,
+            receiveTimeout: timeout != null
+                ? Duration(milliseconds: timeout)
+                : null,
+          ),
+        );
+
+        return StrResponse.fromDioResponse(response);
+      } finally {
+        ctt?.timer.cancel();
+      }
     } catch (e) {
       return _createErrorResponse(url, e.toString());
     }
@@ -647,6 +687,24 @@ class HttpHelper {
   StrResponse _createErrorResponse(String url, String error) {
     return StrResponse.error(url: url, error: error);
   }
+
+  /// 创建 callTimeout 的 CancelToken（对应原项目 OkHttp callTimeout）
+  ///
+  /// OkHttp 的 callTimeout 是整个请求的超时（包括连接、发送、接收）。
+  /// Dio 没有直接对应的字段，使用 CancelToken + Timer 实现。
+  /// 调用方需在请求结束后调用返回值的 timer.cancel() 以避免内存泄漏。
+  _CallTimeoutToken? _createCallTimeoutToken(int? callTimeout) {
+    if (callTimeout == null) return null;
+
+    final cancelToken = CancelToken();
+    final timer = Timer(Duration(milliseconds: callTimeout), () {
+      if (!cancelToken.isCancelled) {
+        cancelToken.cancel('callTimeout: ${callTimeout}ms');
+      }
+    });
+
+    return _CallTimeoutToken(cancelToken, timer);
+  }
 }
 
 /// 代理配置
@@ -668,3 +726,14 @@ class ProxyConfig {
 
 /// 代理类型
 enum ProxyType { http, socks }
+
+/// callTimeout 辅助类，封装 CancelToken 和 Timer
+///
+/// 对应原项目 OkHttp 的 callTimeout（整个请求的超时，包括连接、发送、接收）。
+/// Dio 没有直接对应的字段，使用 CancelToken + Timer 实现。
+class _CallTimeoutToken {
+  final CancelToken token;
+  final Timer timer;
+
+  _CallTimeoutToken(this.token, this.timer);
+}

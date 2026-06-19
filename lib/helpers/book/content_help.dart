@@ -40,6 +40,35 @@ class ContentHelp {
   /// 限制字典的长度（原项目第 625 行）
   static const int wordMaxLength = 16;
 
+  /// Unicode \p{P} 标点类别字符集（对应原项目 \p{P}）
+  ///
+  /// 原项目使用 Java 的 \p{P}（Unicode 标点类别）提取字典，
+  /// Dart 不支持 \p{P}，手动定义与 Unicode \p{P} 类别对齐的标点字符集。
+  /// 包含：
+  /// - ASCII 标点（对应 \p{Punct}）
+  /// - 中文标点：逗号、句号、分号、冒号、问号、感叹号
+  /// - 中文引号（左右双引号、左右单引号）
+  /// - 中文括号（圆括号、方括号、花括号、角括号、黑括号、白色括号等）
+  /// - 中文破折号、省略号、间隔号等
+  /// - 其他 Unicode 标点（连接符、短横线等）
+  static const String markPunctuation =
+      // ASCII 标点（\p{Punct}）
+      '!"#\$%&\'()*+,-./:;<=>?@[\\]^_`{|}~'
+      // 中文逗号、句号、顿号、分号、冒号
+      '，。、；：'
+      // 中文问号、感叹号
+      '？！'
+      // 中文引号（左右双引号、左右单引号）
+      '\u201c\u201d\u2018\u2019'
+      // 中文括号（圆括号、方括号、花括号、六角括号）
+      '（）［］｛｝〔〕〖〗'
+      // 中文角括号、黑括号、白色括号
+      '〈〉《》「」『』【】'
+      // 中文破折号、省略号、间隔号、连接号
+      '—–―…·・〜～〃'
+      // 其他 Unicode 标点（连接符、特殊符号等）
+      '‿⁀⁔';
+
   // ==================== 性能优化：缓存常用正则表达式 ====================
 
   /// 缓存：HTML 实体 &quot;
@@ -97,6 +126,15 @@ class ContentHelp {
 
   /// 缓存：后处理 - 换行+空白
   static final RegExp _regexPostNewline = RegExp(r'\n(\s*)');
+
+  /// 缓存：字典提取 - 引号包围的非标点内容
+  /// 对应原项目 \p{P}（Unicode 标点类别），Dart 不支持 \p{P}，
+  /// 使用手动定义的 markPunctuation 字符集替代
+  ///
+  /// 使用 RegExp.escape 转义正则特殊字符，并额外转义 '-'（RegExp.escape 不转义 '-'）
+  static final RegExp _regexDictPattern = RegExp(
+    '(?<=["\'\u201c\u201d])([^\\n${RegExp.escape(markPunctuation).replaceAll('-', '\\-')}]{1,$wordMaxLength})(?=["\'\u201c\u201d])',
+  );
 
   // ==================== 公共方法（原项目第 17-73 行）====================
 
@@ -482,7 +520,7 @@ class ContentHelp {
 
     // 使用字典验证ins_n , 避免插入不必要的换行。
     // 由于目前没有插入、的列表，无法解决 "xx"、"xx""xx" 被插入换行的问题
-    final currentStr = chars.join('');
+    var currentStr = chars.join('');
     final insN1 = <int>[];
     for (final i in insN) {
       if (_match('"\' \u201d\u201c', currentStr[i])) {
@@ -570,20 +608,35 @@ class ContentHelp {
 
     // 根据段落状态修正引号方向、计算需要插入引号的位置
     // ins_quote跟随array_quote   ins_quote[i]!=0,则array_quote[i]的引号前需要前插入'"'
+    // 对应原项目 ContentHelp.kt Line 405-422: string.setCharAt(p, '“'/'”')
     final insQuote = List<bool>.filled(size, false);
     opend = false;
 
     for (var i = 0; i < size; i++) {
+      final p = arrayQuote[i];
       if (mod[i] > 0) {
-        // Dart String 不可变，这里简化：只记录需要插入的位置
+        // 修正为左引号 “（U+201C）
+        chars[p] = '\u201c';
         if (opend) insQuote[i] = true;
         opend = true;
       } else if (mod[i] < 0) {
+        // 修正为右引号 ”（U+201D）
+        chars[p] = '\u201d';
         opend = false;
       } else {
         opend = !opend;
+        if (opend) {
+          // 修正为左引号 “（U+201C）
+          chars[p] = '\u201c';
+        } else {
+          // 修正为右引号 ”（U+201D）
+          chars[p] = '\u201d';
+        }
       }
     }
+
+    // 引号方向修正后，重新计算 currentStr 以反映修正后的字符
+    currentStr = chars.join('');
 
     insN = insN.toSet().toList();
     insN.sort();
@@ -644,12 +697,9 @@ class ContentHelp {
   /// 从字符串提取引号包围,且不止出现一次的内容为字典（原项目第 480-500 行）
   static List<String> _makeDict(String str) {
     // 引号中间不包含任何标点
-    // Dart 不支持 \p{P}，使用简化的正则表达式
-    final pattern = RegExp(
-      r'''(?<=["\u201c\u201d])([^\n\p{Punct}]{1,16})(?=["\u201c\u201d])''',
-    );
-
-    final matcher = pattern.allMatches(str);
+    // 原项目使用 \p{P}（Unicode 标点类别），Dart 不支持 \p{P}，
+    // 使用手动定义的 markPunctuation 字符集替代（见 _regexDictPattern）
+    final matcher = _regexDictPattern.allMatches(str);
     final cache = <String>[];
     final dict = <String>[];
 

@@ -171,19 +171,13 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
     }
   }
 
-  /// 添加 HTTP TTS（对应原项目 R.id.menu_add）
+  /// 添加/编辑 HTTP TTS（对应原项目 R.id.menu_add / ivEdit.setOnClickListener）
+  /// HttpTtsEditDialog 内部已处理插入保存，此处仅展示对话框
   Future<void> _showHttpTtsEditDialog({HttpTTS? httpTTS}) async {
-    final result = await showDialog<HttpTTS>(
+    await showDialog<void>(
       context: context,
       builder: (context) => HttpTtsEditDialog(httpTTS: httpTTS),
     );
-
-    if (result != null && mounted) {
-      await appDb.httpTTSDao.insertHttpTTS(tts: result);
-      setState(() {
-        _ttsEngine = result.id.toString();
-      });
-    }
   }
 
   /// 导入默认 HTTP TTS（对应原项目 R.id.menu_default）

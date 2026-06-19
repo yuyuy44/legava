@@ -13,11 +13,16 @@ import 'package:flutter_js/flutter_js.dart'; // JavascriptRuntime, QuickJsRuntim
 import 'package:html/dom.dart' as html;
 
 import '../../data/entities/book_chapter.dart'; // BookChapter
+import '../../data/entities/book.dart'; // Book
+import '../../data/entities/book_source.dart'; // BookSource
+import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
+import '../../helpers/cache_manager.dart'; // cachePutMemory, cacheGetFromMemory 等
 import '../../helpers/http/cookie_store.dart';
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
 import '../../utils/json_extensions.dart';
 import '../../utils/string_extensions.dart';
+import '../web_book/web_book.dart'; // WebBook
 import 'analyze_by_jsonpath.dart';
 import 'analyze_by_jsoup.dart' hide SourceRule;
 import 'analyze_by_regex.dart';
@@ -84,6 +89,10 @@ class AnalyzeRule {
   /// 脚本缓存
   final HashMap<String, dynamic> _scriptCache = HashMap();
 
+  /// 是否为预更新JS模式（对应原项目 preUpdateJs）
+  /// 仅在 preUpdateJs 中调用 reGetBook() 和 refreshTocUrl()
+  final bool _preUpdateJs;
+
   /// JavaScript引擎（同步模式 - 与原项目Rhino对齐）
   JavascriptRuntime? _jsRuntime;
   JsBridge? _jsBridge;
@@ -93,7 +102,7 @@ class AnalyzeRule {
     RuleDataInterface? ruleData,
     dynamic source,
     bool preUpdateJs = false,
-  }) {
+  }) : _preUpdateJs = preUpdateJs {
     _ruleData = ruleData;
     _source = source;
   }
@@ -1401,6 +1410,99 @@ class AnalyzeRule {
       }
       return false;
     });
+
+    // 注册 cache 桥接方法（对齐原项目 bindings["cache"] = CacheManager）
+    // 由于 JS 引擎无法直接调用 Dart 方法，通过桥接注册 cache.get/put/getFile/putFile/delete
+    // 注意：原项目 CacheManager 方法是同步的，Flutter 中数据库操作必须异步，
+    // 因此采用"同步写内存 + 异步写磁盘"策略（与 cachePutSync 一致）
+    _jsBridge!.register('cacheGet', (args) {
+      if (args is List && args.isNotEmpty) {
+        final key = args[0].toString();
+        // 同步从内存缓存获取（对应原项目 CacheManager.get 的快速路径）
+        final memoryValue = cacheGetFromMemory(key);
+        if (memoryValue != null) {
+          return memoryValue.toString();
+        }
+        // 内存未命中时返回空字符串（异步数据库读取无法在同步方法中完成）
+        // 触发异步读取到内存，下次调用可命中
+        _triggerAsyncCacheGet(key);
+      }
+      return '';
+    });
+
+    _jsBridge!.register('cachePut', (args) {
+      if (args is List && args.length >= 2) {
+        final key = args[0].toString();
+        final value = args[1].toString();
+        final saveTime = args.length >= 3 ? (args[2] as num).toInt() : 0;
+        // 同步写入内存缓存 + 异步写入磁盘（对应原项目 CacheManager.put）
+        cachePutSync(key, value, saveTime: saveTime);
+        return true;
+      }
+      return false;
+    });
+
+    _jsBridge!.register('cacheGetFile', (args) {
+      if (args is List && args.isNotEmpty) {
+        final key = args[0].toString();
+        // 同步从内存缓存获取
+        final memoryValue = cacheGetFromMemory(key);
+        if (memoryValue != null) {
+          return memoryValue.toString();
+        }
+        // 内存未命中时返回 null（异步文件读取无法在同步方法中完成）
+      }
+      return null;
+    });
+
+    _jsBridge!.register('cachePutFile', (args) {
+      if (args is List && args.length >= 2) {
+        final key = args[0].toString();
+        final value = args[1].toString();
+        final saveTime = args.length >= 3 ? (args[2] as num).toInt() : 0;
+        // 同步写入内存缓存 + 异步写入文件（对应原项目 CacheManager.putFile）
+        cachePutSync(key, value, saveTime: saveTime);
+        return true;
+      }
+      return false;
+    });
+
+    _jsBridge!.register('cacheDelete', (args) {
+      if (args is List && args.isNotEmpty) {
+        final key = args[0].toString();
+        // 同步删除内存缓存 + 异步删除磁盘缓存（对应原项目 CacheManager.delete）
+        cacheDeleteMemory(key);
+        _triggerAsyncCacheDelete(key);
+        return true;
+      }
+      return false;
+    });
+
+    // 注册 reGetBook 和 refreshTocUrl 桥接方法（对应原项目 java.reGetBook / java.refreshTocUrl）
+    // 这两个方法只能在 preUpdateJs 中调用，涉及网络请求，使用异步注册
+    _jsBridge!.registerAsync('javaReGetBook', (args) async {
+      await reGetBook();
+      return null;
+    });
+
+    _jsBridge!.registerAsync('javaRefreshTocUrl', (args) async {
+      await refreshTocUrl();
+      return null;
+    });
+  }
+
+  /// 触发异步缓存读取（fire-and-forget，结果写入内存供下次同步读取）
+  void _triggerAsyncCacheGet(String key) {
+    cacheGet(key).then((value) {
+      if (value != null && value.isNotEmpty) {
+        cachePutMemory(key, value);
+      }
+    }).catchError((_) {});
+  }
+
+  /// 触发异步缓存删除（fire-and-forget）
+  void _triggerAsyncCacheDelete(String key) {
+    cacheDelete(key).catchError((_) {});
   }
 
   /// 构建 bindings 脚本（对齐原项目 buildScriptBindings）
@@ -1435,7 +1537,9 @@ class AnalyzeRule {
         timestamp: function() { return timestamp(); },
         formatDate: function(ts, fmt) { return formatDate(ts, fmt); },
         getCookie: function(tag) { return cookieGetCookie(tag); },
-        setCookie: function(url, cookie) { return cookieSetCookie(url, cookie); }
+        setCookie: function(url, cookie) { return cookieSetCookie(url, cookie); },
+        reGetBook: function() { return javaReGetBook(); },
+        refreshTocUrl: function() { return javaRefreshTocUrl(); }
       };
     ''');
 
@@ -1447,8 +1551,32 @@ class AnalyzeRule {
       };
     ''');
 
-    // bindings["cache"] = CacheManager（简化：注入空对象，复杂操作通过java.get/put）
-    bindingsScript.writeln('var cache = {};');
+    // bindings["cache"] = CacheManager（对齐原项目 bindings["cache"] = CacheManager）
+    // 通过桥接方法调用 Dart 端的 CacheManager 实现
+    bindingsScript.writeln('''
+      var cache = {
+        get: function(key) {
+          var args = Array.prototype.slice.call(arguments);
+          return cacheGet(args);
+        },
+        put: function(key, value) {
+          var args = Array.prototype.slice.call(arguments);
+          return cachePut(args);
+        },
+        getFile: function(key) {
+          var args = Array.prototype.slice.call(arguments);
+          return cacheGetFile(args);
+        },
+        putFile: function(key, value) {
+          var args = Array.prototype.slice.call(arguments);
+          return cachePutFile(args);
+        },
+        delete: function(key) {
+          var args = Array.prototype.slice.call(arguments);
+          return cacheDelete(args);
+        }
+      };
+    ''');
 
     // bindings["baseUrl"] = baseUrl
     if (_baseUrl != null && _baseUrl!.isNotEmpty) {
@@ -1606,15 +1734,10 @@ class AnalyzeRule {
   String _replaceRegex(String text, SourceRule sourceRule) {
     if (sourceRule.replaceRegex.isEmpty) return text;
 
-    // 检查缓存
-    RegExp? regex = _regexCache[sourceRule.replaceRegex];
+    // 检查缓存（对齐原项目 compileRegexCache，使用 getOrPutLimit 限制大小为 16）
+    final regex = _compileRegexCache(sourceRule.replaceRegex);
     if (regex == null) {
-      try {
-        regex = RegExp(sourceRule.replaceRegex);
-        _regexCache[sourceRule.replaceRegex] = regex;
-      } catch (e) {
-        return text;
-      }
+      return text;
     }
 
     if (sourceRule.replaceFirst) {
@@ -1622,6 +1745,44 @@ class AnalyzeRule {
     } else {
       return text.replaceAll(regex, sourceRule.replacement);
     }
+  }
+
+  /// 编译正则并缓存（对应原项目 compileRegexCache）
+  ///
+  /// 使用 getOrPutLimit 限制缓存大小为 16，避免内存泄漏
+  /// 同时缓存编译失败的正则（null），避免重复尝试编译
+  RegExp? _compileRegexCache(String regexStr) {
+    return _getOrPutLimit(_regexCache, regexStr, 16, () {
+      try {
+        return RegExp(regexStr);
+      } catch (e) {
+        return null;
+      }
+    });
+  }
+
+  /// 带大小限制的 getOrPut（对应原项目 MapExtensions.getOrPutLimit）
+  ///
+  /// [map] 缓存 Map
+  /// [key] 缓存键
+  /// [maxSize] 最大缓存大小
+  /// [defaultValue] 默认值计算函数
+  ///
+  /// 返回: 缓存值或新计算的值
+  V _getOrPutLimit<K, V>(
+    Map<K, V> map,
+    K key,
+    int maxSize,
+    V Function() defaultValue,
+  ) {
+    if (map.containsKey(key)) {
+      return map[key] as V;
+    }
+    final value = defaultValue();
+    if (map.length < maxSize) {
+      map[key] = value;
+    }
+    return value;
   }
 
   /// 存储变量
@@ -1761,5 +1922,53 @@ class AnalyzeRule {
     }
 
     return '';
+  }
+
+  // ==================== preUpdateJs 专用方法（对应原项目 reGetBook / refreshTocUrl）===================
+
+  /// 重新获取book（对应原项目 AnalyzeRule.reGetBook）
+  ///
+  /// 只能在 preUpdateJs 中调用，通过精确搜索重新获取书籍信息
+  /// 原项目使用 runBlocking 同步执行，Flutter 改为异步实现
+  Future<void> reGetBook() async {
+    if (!_preUpdateJs) {
+      throw NoStackTraceException('只能在 preUpdateJs 中调用');
+    }
+    final bookSource = _source is BookSource ? _source as BookSource : null;
+    final book = _ruleData is Book ? _ruleData as Book : null;
+    if (bookSource == null || book == null) return;
+
+    // 对应原项目 withTimeout(1800000) = 30 分钟
+    // 精确搜索书籍
+    final searchResult = await WebBook.preciseSearchAwait(
+      bookSource,
+      book.name,
+      book.author,
+    );
+    if (searchResult != null) {
+      book.bookUrl = searchResult.bookUrl;
+      // 复制 variableMap（对应原项目 it.variableMap.forEach）
+      searchResult.variableMap.forEach((key, value) {
+        book.putVariable(key, value);
+      });
+    }
+    // 获取书籍详情（对应原项目 WebBook.getBookInfoAwait(bookSource, book, false)）
+    await WebBook.getBookInfoAwait(bookSource, book, canReName: false);
+  }
+
+  /// 更新tocUrl（对应原项目 AnalyzeRule.refreshTocUrl）
+  ///
+  /// 只能在 preUpdateJs 中调用，有些书源目录url定期更新,可以在js调用更新
+  /// 原项目使用 runBlocking 同步执行，Flutter 改为异步实现
+  Future<void> refreshTocUrl() async {
+    if (!_preUpdateJs) {
+      throw NoStackTraceException('只能在 preUpdateJs 中调用');
+    }
+    final bookSource = _source is BookSource ? _source as BookSource : null;
+    final book = _ruleData is Book ? _ruleData as Book : null;
+    if (bookSource == null || book == null) return;
+
+    // 对应原项目 withTimeout(1800000) = 30 分钟
+    await WebBook.getBookInfoAwait(bookSource, book, canReName: false);
   }
 }

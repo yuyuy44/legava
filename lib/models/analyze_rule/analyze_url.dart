@@ -14,6 +14,7 @@ library;
 import 'dart:async';
 import 'dart:convert'; // utf8, jsonEncode, Base64Decoder
 import 'dart:io'; // File
+import 'dart:math' show max; // max（对应原项目 kotlin.math.max）
 import 'dart:typed_data'; // Uint8List
 import 'package:dio/dio.dart'; // FormData, MultipartFile, DioMediaType, ResponseType
 import 'package:flutter/widgets.dart'; // BuildContext
@@ -1091,6 +1092,24 @@ class AnalyzeUrl {
     }
   }
 
+  /// 计算最终的 callTimeout（对应原项目 AnalyzeUrl.kt Line 516-531: getClient()）
+  ///
+  /// 原项目逻辑：
+  /// - 如果 readTimeout != null，设置 callTimeout = max(60000, readTimeout * 2)
+  /// - 如果 callTimeout != null，覆盖为 callTimeout
+  ///
+  /// 即 callTimeout 优先级最高，readTimeout 会设置一个默认的 callTimeout。
+  int? _getEffectiveCallTimeout() {
+    int? effectiveCallTimeout;
+    if (readTimeout != null) {
+      effectiveCallTimeout = max(60 * 1000, readTimeout! * 2);
+    }
+    if (callTimeout != null) {
+      effectiveCallTimeout = callTimeout;
+    }
+    return effectiveCallTimeout;
+  }
+
   /// 发起 GET 请求（异步）
   Future<StrResponse> getStrResponseAwait({
     String? jsStr,
@@ -1140,6 +1159,8 @@ class AnalyzeUrl {
       } else {
         // 普通 HTTP 请求（HttpHelper 已支持 proxy 参数）
         final client = HttpHelper();
+        // 计算最终的 callTimeout（对应原项目 getClient() 逻辑）
+        final effectiveCallTimeout = _getEffectiveCallTimeout();
 
         if (method == 'POST') {
           strResponse = await client.post(
@@ -1147,6 +1168,7 @@ class AnalyzeUrl {
             headers: headerMap.isEmpty ? null : headerMap,
             data: encodedForm ?? body,
             timeout: readTimeout,
+            callTimeout: effectiveCallTimeout,
             proxy: proxy, // HttpHelper 自动处理代理
           );
         } else if (method == 'PUT') {
@@ -1155,6 +1177,7 @@ class AnalyzeUrl {
             headers: headerMap.isEmpty ? null : headerMap,
             data: encodedForm ?? body,
             timeout: readTimeout,
+            callTimeout: effectiveCallTimeout,
           );
         } else if (method == 'DELETE') {
           strResponse = await client.delete(
@@ -1162,6 +1185,7 @@ class AnalyzeUrl {
             headers: headerMap.isEmpty ? null : headerMap,
             data: encodedForm ?? body,
             timeout: readTimeout,
+            callTimeout: effectiveCallTimeout,
           );
         } else {
           // GET 及其他方法
@@ -1172,6 +1196,7 @@ class AnalyzeUrl {
                 ? _parseQuery(encodedQuery!)
                 : null,
             timeout: readTimeout,
+            callTimeout: effectiveCallTimeout,
             proxy: proxy, // HttpHelper 自动处理代理
           );
         }
@@ -1312,6 +1337,7 @@ class AnalyzeUrl {
         headers: headerMap.isEmpty ? null : headerMap,
         formData: formData,
         timeout: readTimeout,
+        callTimeout: _getEffectiveCallTimeout(),
         proxy: proxy,
       );
 
@@ -1337,21 +1363,45 @@ class AnalyzeUrl {
           ? HttpHelper().getProxyDio(proxy)
           : HttpHelper().dio;
 
-      final response = await dio.get<List<int>>(
-        urlNoQuery,
-        options: Options(
-          headers: headerMap.isEmpty ? null : headerMap,
-          responseType: ResponseType.bytes,
-        ),
-        queryParameters: encodedQuery != null
-            ? _parseQuery(encodedQuery!)
-            : null,
-      );
+      // 计算 callTimeout（对应原项目 getClient() 逻辑）
+      final effectiveCallTimeout = _getEffectiveCallTimeout();
+      CancelToken? cancelToken;
+      Timer? callTimer;
+      if (effectiveCallTimeout != null) {
+        cancelToken = CancelToken();
+        callTimer = Timer(
+          Duration(milliseconds: effectiveCallTimeout),
+          () {
+            if (!cancelToken!.isCancelled) {
+              cancelToken.cancel('callTimeout: ${effectiveCallTimeout}ms');
+            }
+          },
+        );
+      }
 
-      if (response.data != null) {
-        return response.data!;
-      } else {
-        throw Exception('无法解析响应数据为字节数组');
+      try {
+        final response = await dio.get<List<int>>(
+          urlNoQuery,
+          cancelToken: cancelToken,
+          options: Options(
+            headers: headerMap.isEmpty ? null : headerMap,
+            responseType: ResponseType.bytes,
+            receiveTimeout: readTimeout != null
+                ? Duration(milliseconds: readTimeout!)
+                : null,
+          ),
+          queryParameters: encodedQuery != null
+              ? _parseQuery(encodedQuery!)
+              : null,
+        );
+
+        if (response.data != null) {
+          return response.data!;
+        } else {
+          throw Exception('无法解析响应数据为字节数组');
+        }
+      } finally {
+        callTimer?.cancel();
       }
     });
   }

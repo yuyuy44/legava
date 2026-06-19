@@ -596,7 +596,31 @@ class AnalyzeByJSoup {
   }
 }
 
+/// 索引区间（对应原项目 `Triple<Int?, Int?, Int>`）
+///
+/// 用于表示 `[start:end:step]` 格式的区间索引：
+/// - [start] 区间左端，null 表示省略（默认 0）
+/// - [end] 区间右端，null 表示省略（默认 len - 1）
+/// - [step] 步长，可为负数（用于列表反向）
+class _IndexTriple {
+  final int? start;
+  final int? end;
+  final int step;
+
+  _IndexTriple(this.start, this.end, this.step);
+}
+
 /// 索引筛选器
+///
+/// 对齐原项目 AnalyzeByJSoup.kt 的 ElementsSingle：
+/// 1. 支持阅读原有写法，':'分隔索引，!或.表示筛选方式，索引可为负数
+///    例如 tag.div.-1:10:2 或 tag.div!0:3
+/// 2. 支持与jsonPath类似的[]索引写法
+///    格式形如 [it,it，。。。] 或 [!it,it，。。。] 其中[!开头表示筛选方式为排除
+///    区间格式为 start:end 或 start:end:step，其中start为0可省略，end为-1可省略
+///    索引，区间两端及间隔都支持负数
+///    例如 tag.div[-1, 3:-2:-10, 2]
+///    特殊用法 tag.div[-1:0] 可在任意地方让列表反向
 class ElementsSingle {
   String split = '.';
   String beforeRule = '';
@@ -604,21 +628,25 @@ class ElementsSingle {
   List<dynamic> indexes = [];
 
   /// 获取Elements按照一个规则
+  ///
+  /// 对齐原项目 AnalyzeByJSoup.kt ElementsSingle.getElementsSingle()
   List<html.Element> getElementsSingle(html.Element temp, String rule) {
     findIndexSet(rule); // 执行索引列表处理器
 
     /// 获取所有元素
-    final elements = beforeRule.isEmpty 
+    var elements = beforeRule.isEmpty
         ? temp.children.toList() // 允许索引直接作为根元素，此时前置规则为空，效果与children相同
         : _selectElements(temp, beforeRule);
 
     final len = elements.length;
-    final lastIndex = indexDefault.isNotEmpty ? indexDefault.length - 1 : indexes.length - 1;
+    final lastIndex =
+        indexDefault.isNotEmpty ? indexDefault.length - 1 : indexes.length - 1;
     final indexSet = <int>{};
 
     /// 获取无重且不越界的索引集合
     if (indexes.isEmpty) {
-      for (var ix = lastIndex; ix >= 0; ix--) { // indexes为空，表明是非[]式索引，集合是逆向遍历插入的，所以这里也逆向遍历，好还原顺序
+      for (var ix = lastIndex; ix >= 0; ix--) {
+        // indexes为空，表明是非[]式索引，集合是逆向遍历插入的，所以这里也逆向遍历，好还原顺序
         if (ix < indexDefault.length) {
           final it = indexDefault[ix];
           if (it >= 0 && it < len) {
@@ -629,35 +657,59 @@ class ElementsSingle {
         }
       }
     } else {
-      for (var ix = lastIndex; ix >= 0; ix--) { // indexes不空，表明是[]式索引，集合是逆向遍历插入的，所以这里也逆向遍历，好还原顺序
-        if (ix < indexes.length && indexes[ix] is List) { // 区间 [start, end, step]
-          final interval = indexes[ix] as List<int>;
-          if (interval.length >= 2) {
-            var start = interval[0];
-            var end = interval[1];
-            final step = interval.length > 2 ? interval[2] : 1;
+      for (var ix = lastIndex; ix >= 0; ix--) {
+        // indexes不空，表明是[]式索引，集合是逆向遍历插入的，所以这里也逆向遍历，好还原顺序
+        if (ix >= indexes.length) continue;
 
-            if (start < 0) start += len; // 将负索引转正
-            if (end < 0) end += len; // 将负索引转正
+        if (indexes[ix] is _IndexTriple) {
+          // 区间（对应原项目 Triple<Int?, Int?, Int>）
+          final triple = indexes[ix] as _IndexTriple;
+          var start = triple.start ?? 0; // 左端省略表示0
+          if (start < 0) start += len; // 将负索引转正
 
-            // 边界检查
-            if (start < 0) start = 0;
-            if (start >= len) start = len - 1;
-            if (end < 0) end = 0;
-            if (end >= len) end = len - 1;
+          var end = triple.end ?? (len - 1); // 右端省略表示 len - 1
+          if (end < 0) end += len; // 将负索引转正
 
-            // 添加区间内的索引
-            if (start <= end) {
-              for (var i = start; i <= end; i += step) {
-                if (i < len) indexSet.add(i);
-              }
-            } else {
-              for (var i = start; i >= end; i -= step) {
-                if (i >= 0) indexSet.add(i);
-              }
+          if ((start < 0 && end < 0) || (start >= len && end >= len)) {
+            // start 和 end 同侧左右端越界，无效索引
+            continue;
+          }
+
+          if (start >= len) {
+            start = len - 1; // 右端越界，设置为最大索引
+          } else if (start < 0) {
+            start = 0; // 左端越界，设置为最小索引
+          }
+
+          if (end >= len) {
+            end = len - 1; // 右端越界，设置为最大索引
+          } else if (end < 0) {
+            end = 0; // 左端越界，设置为最小索引
+          }
+
+          if (start == end || triple.step >= len) {
+            // 两端相同，区间里只有一个数。或间隔过大，区间实际上仅有首位
+            indexSet.add(start);
+            continue;
+          }
+
+          // 最小正数间隔为1
+          final step = triple.step > 0
+              ? triple.step
+              : (-triple.step < len ? triple.step + len : 1);
+
+          // 将区间展开到集合中，允许列表反向
+          if (end > start) {
+            for (var i = start; i <= end; i += step) {
+              indexSet.add(i);
+            }
+          } else {
+            for (var i = start; i >= end; i -= step) {
+              indexSet.add(i);
             }
           }
-        } else if (ix < indexes.length) { // 单个索引
+        } else {
+          // 单个索引
           final it = indexes[ix] as int;
           if (it >= 0 && it < len) {
             indexSet.add(it); // 将正数不越界的索引添加到集合
@@ -669,7 +721,8 @@ class ElementsSingle {
     }
 
     /// 根据索引集合筛选元素
-    if (split == '!') { // 排除
+    if (split == '!') {
+      // 排除
       final result = <html.Element>[];
       for (var i = 0; i < elements.length; i++) {
         if (!indexSet.contains(i)) {
@@ -677,7 +730,8 @@ class ElementsSingle {
         }
       }
       return result;
-    } else { // 选择
+    } else if (split == '.') {
+      // 选择
       final result = <html.Element>[];
       for (final pcInt in indexSet) {
         if (pcInt < elements.length) {
@@ -685,67 +739,144 @@ class ElementsSingle {
         }
       }
       return result;
+    } else {
+      // split == ' '，无索引，返回所有元素
+      return elements;
     }
   }
 
   /// 解析索引设置
+  ///
+  /// 对齐原项目 AnalyzeByJSoup.kt ElementsSingle.findIndexSet()：
+  /// 使用逆向遍历解析，支持两种格式：
+  /// 1. 常规索引写法 [index...]：以 ']' 结尾
+  /// 2. 阅读原本写法：使用 '.'、'!'、':' 分隔
+  ///
+  /// 逆向遍历的原因：为保证查找顺序，区间和单个索引都添加到同一集合，
+  /// 集合是逆向遍历插入的，所以解析时也逆向遍历，好还原顺序。
   void findIndexSet(String rule) {
     final rus = rule.trim();
-    
+
     // 重置
     indexDefault.clear();
     indexes.clear();
     split = '.';
     beforeRule = '';
 
-    // 检查是否为索引格式 [xxx]
-    if (rus.contains('[') && rus.contains(']')) {
-      // 解析索引部分
-      final bracketStart = rus.lastIndexOf('[');
-      beforeRule = rus.substring(0, bracketStart);
-      
-      final indexPart = rus.substring(bracketStart + 1, rus.lastIndexOf(']')); // 去掉 [ 和 ]
-      
-      // 解析索引，支持逗号分隔的多个索引或区间
-      final parts = indexPart.split(',');
-      for (var part in parts) {
-        part = part.trim();
-        if (part.contains(':')) {
-          // 区间格式，如 "0:5:2"
-          final rangeParts = part.split(':');
-          final start = int.tryParse(rangeParts[0].trim()) ?? 0;
-          final end = int.tryParse(rangeParts[1].trim()) ?? -1;
-          final step = rangeParts.length > 2 ? int.tryParse(rangeParts[2].trim()) ?? 1 : 1;
-          indexes.add([start, end, step]);
+    if (rus.isEmpty) {
+      split = ' ';
+      beforeRule = rus;
+      return;
+    }
+
+    var len = rus.length;
+    int? curInt; // 当前数字
+    var curMinus = false; // 当前数字是否为负
+    final curList = <int?>[]; // 当前数字区间
+    var l = ''; // 暂存数字字符串
+
+    final head = rus[rus.length - 1] == ']'; // 是否为常规索引写法
+
+    if (head) {
+      // 常规索引写法[index...]
+      len--; // 跳过尾部']'
+
+      while (len-- >= 0) {
+        // 逆向遍历，可以无前置规则
+        if (len < 0) break; // 边界保护，避免越界
+        var rl = rus[len]; // 注意：非 final，'!' 后可能修改
+        if (rl == ' ') continue; // 跳过空格
+
+        if (_isDigit(rl)) {
+          l = rl + l; // 将数值累接入临时字串中，遇到分界符才取出
+        } else if (rl == '-') {
+          curMinus = true;
         } else {
-          // 单个索引
-          final index = int.tryParse(part);
-          if (index != null) {
-            indexes.add(index);
+          curInt = l.isEmpty
+              ? null
+              : (curMinus ? -int.parse(l) : int.parse(l)); // 当前数字
+
+          if (rl == ':') {
+            curList.add(curInt); // 区间右端或区间间隔
+          } else {
+            // 为保证查找顺序，区间和单个索引都添加到同一集合
+            if (curList.isEmpty) {
+              if (curInt == null) break; // 是jsoup选择器而非索引列表，跳出
+              indexes.add(curInt);
+            } else {
+              // 列表最后压入的是区间右端，若列表有两位则最先压入的是间隔
+              indexes.add(_IndexTriple(
+                curInt,
+                curList.last,
+                curList.length == 2 ? (curList.first ?? 1) : 1,
+              ));
+              curList.clear(); // 重置临时列表，避免影响到下个区间的处理
+            }
+
+            if (rl == '!') {
+              split = '!';
+              // 跳过所有空格（对应原项目 do { rl = rus[--len] } while (len > 0 && rl == ' ')）
+              do {
+                len--;
+                if (len < 0) break; // 边界保护，避免越界
+                rl = rus[len];
+              } while (len > 0 && rl == ' ');
+            }
+
+            if (rl == '[') {
+              beforeRule = rus.substring(0, len); // 遇到索引边界，返回结果
+              return;
+            }
+
+            if (rl != ',') break; // 非索引结构，跳出
           }
+
+          l = ''; // 清空
+          curMinus = false; // 重置
         }
       }
     } else {
-      // 传统格式，如 "tag.class.0:2" 或 "tag.class!0"
-      var lastDot = rus.lastIndexOf('.');
-      if (lastDot != -1) {
-        beforeRule = rus.substring(0, lastDot);
-        var indexPart = rus.substring(lastDot + 1);
-        
-        if (indexPart.startsWith('!')) {
-          split = '!';
-          indexPart = indexPart.substring(1);
+      // 阅读原本写法，逆向遍历，可以无前置规则
+      while (len-- >= 0) {
+        if (len < 0) break; // 边界保护，避免越界
+        final rl = rus[len];
+        if (rl == ' ') continue; // 跳过空格
+
+        if (_isDigit(rl)) {
+          l = rl + l; // 将数值累接入临时字串中，遇到分界符才取出
+        } else if (rl == '-') {
+          curMinus = true;
+        } else {
+          if (rl == '!' || rl == '.' || rl == ':') {
+            // 分隔符或起始符
+            indexDefault.add(
+              curMinus ? -int.parse(l) : int.parse(l),
+            ); // 当前数字追加到列表
+
+            if (rl != ':') {
+              // rl == '!' || rl == '.'
+              split = rl;
+              beforeRule = rus.substring(0, len);
+              return;
+            }
+          } else {
+            break; // 非索引结构，跳出循环
+          }
+
+          l = ''; // 清空
+          curMinus = false; // 重置
         }
-        
-        // 解析索引
-        final index = int.tryParse(indexPart);
-        if (index != null) {
-          indexDefault.add(index);
-        }
-      } else {
-        beforeRule = rus;
       }
     }
+
+    split = ' ';
+    beforeRule = rus;
+  }
+
+  /// 判断字符是否为数字
+  bool _isDigit(String ch) {
+    final code = ch.codeUnitAt(0);
+    return code >= 48 && code <= 57; // '0'..'9'
   }
 
   /// 根据选择器获取元素
