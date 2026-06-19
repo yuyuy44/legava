@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/book/book_extensions.dart'; // tryParesExportFileName, getExportFileName
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/models/cache_book.dart';
 import 'package:legado_flutter/services/export_book_service.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
+import 'package:legado_flutter/utils/custom_export_utils.dart'; // enableCustomExport, verificationField
 import 'cache_view_model.dart';
 import '../group/group_select_dialog.dart';
 import '../../file/file_picker_dialog.dart';
@@ -944,23 +946,33 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     );
 
                     if (result != null && mounted) {
-                      // 调用 ViewModel 导出书籍
-                      final notifier = ref.read(cacheViewModelProvider.notifier);
-                      final outputPath = await notifier.exportBook(
-                        book,
-                        result,
-                        exportType,
-                      );
+                      // 保存导出路径（对应原项目 ACache.get().put(exportBookPathKey, path)）
+                      AppConfig.instance.exportBookPath = result;
 
-                      if (!mounted) return;
-                      if (outputPath != null) {
-                        messenger.showSnackBar(
-                          SnackBar(content: Text('导出成功: $outputPath')),
-                        );
+                      // 检查是否启用自定义导出（对应原项目 enableCustomExport()）
+                      if (enableCustomExport()) {
+                        // 启用自定义导出，显示章节范围配置对话框（对应原项目 configExportSection）
+                        // 使用 State.context（mounted 检查后安全），避免使用方法参数 context
+                        _showConfigExportSectionDialog(this.context, book, result);
                       } else {
-                        messenger.showSnackBar(
-                          const SnackBar(content: Text('导出失败')),
+                        // 直接导出书籍
+                        final notifier = ref.read(cacheViewModelProvider.notifier);
+                        final outputPath = await notifier.exportBook(
+                          book,
+                          result,
+                          exportType,
                         );
+
+                        if (!mounted) return;
+                        if (outputPath != null) {
+                          messenger.showSnackBar(
+                            SnackBar(content: Text('导出成功: $outputPath')),
+                          );
+                        } else {
+                          messenger.showSnackBar(
+                            const SnackBar(content: Text('导出失败')),
+                          );
+                        }
                       }
                     }
                   },
@@ -972,6 +984,237 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
               child: const Text('取消'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 显示自定义导出章节范围配置对话框（对应原项目 configExportSection）
+  ///
+  /// 当启用自定义导出（enableCustomExport）且导出类型为 EPUB 时显示
+  /// 允许用户选择全部导出或按章节范围导出，并配置分割大小和文件名规则
+  void _showConfigExportSectionDialog(
+    BuildContext context,
+    Book book,
+    String exportPath,
+  ) {
+    // 提前捕获 ScaffoldMessenger，避免 async 后使用 BuildContext
+    final messenger = ScaffoldMessenger.of(context);
+
+    // 对话框状态（对应原项目 DialogSelectSectionExportBinding）
+    bool isAllExport = false; // cbAllExport: 全部导出
+    final epubSizeController = TextEditingController(text: '1'); // etEpubSize
+    final scopeController = TextEditingController(); // etInputScope
+    final fileNameController = TextEditingController(
+      text: AppConfig.instance.episodeExportFileName ?? '',
+    ); // etEpubFilename
+    String? scopeError; // etInputScope.error
+    String? fileNameHelper; // lyEtEpubFilename.helperText
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('选择章节导出'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 全部导出 / 选择导出选项（对应原项目 cbAllExport / tvAllExport / cbSelectExport / tvSelectExport）
+                RadioGroup<bool>(
+                  groupValue: isAllExport,
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() {
+                        isAllExport = value;
+                        if (value) {
+                          scopeError = null;
+                        }
+                      });
+                    }
+                  },
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      RadioListTile<bool>(
+                        dense: true,
+                        title: const Text('全部导出'),
+                        value: true,
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                      RadioListTile<bool>(
+                        dense: true,
+                        title: const Text('选择导出'),
+                        value: false,
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // EPUB 分割大小（对应原项目 etEpubSize）
+                TextField(
+                  controller: epubSizeController,
+                  enabled: !isAllExport,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: '每个EPUB包含章节数',
+                    hintText: '1',
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // 章节范围输入（对应原项目 etInputScope）
+                TextField(
+                  controller: scopeController,
+                  enabled: !isAllExport,
+                  decoration: InputDecoration(
+                    labelText: '章节范围',
+                    hintText: isAllExport ? '' : '1-5,8,10-18',
+                    errorText: scopeError,
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // 分割文件名 JS 脚本（对应原项目 etEpubFilename）
+                TextField(
+                  controller: fileNameController,
+                  enabled: !isAllExport,
+                  decoration: InputDecoration(
+                    labelText: '文件名规则',
+                    helperText: fileNameHelper,
+                    helperMaxLines: 2,
+                    isDense: true,
+                    suffixIcon: !isAllExport
+                        ? IconButton(
+                            icon: const Icon(Icons.preview, size: 20),
+                            tooltip: '预览文件名',
+                            onPressed: () {
+                              // 验证文件名 JS 脚本（对应原项目 verifyExportFileNameJsStr）
+                              final jsStr = fileNameController.text;
+                              if (tryParesExportFileName(jsStr) &&
+                                  jsStr.isNotEmpty) {
+                                // 显示解析后的文件名预览（对应原项目 getExportFileName）
+                                final preview = book.getExportFileName(
+                                  'epub',
+                                  1,
+                                  jsStr,
+                                );
+                                setDialogState(() {
+                                  fileNameHelper = '解析结果: $preview';
+                                });
+                              } else {
+                                setDialogState(() {
+                                  fileNameHelper = 'Error';
+                                });
+                              }
+                            },
+                          )
+                        : null,
+                  ),
+                  onChanged: (value) {
+                    // 焦点变化时保存脚本（对应原项目 setOnFocusChangeListener）
+                    // 此处不立即保存，等确定按钮时统一保存
+                  },
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '可用变量: name, author, epubIndex',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).hintColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () async {
+                if (isAllExport) {
+                  // 全部导出：直接开始导出（对应原项目 startExport(path, position)）
+                  Navigator.pop(dialogContext);
+                  final notifier = ref.read(cacheViewModelProvider.notifier);
+                  try {
+                    final outputPath = await notifier.exportBook(
+                      book,
+                      exportPath,
+                      'epub',
+                    );
+                    if (!mounted) return;
+                    if (outputPath != null) {
+                      messenger.showSnackBar(
+                        SnackBar(content: Text('导出成功: $outputPath')),
+                      );
+                    } else {
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('导出失败')),
+                      );
+                    }
+                  } catch (e) {
+                    if (!mounted) return;
+                    messenger.showSnackBar(
+                      SnackBar(content: Text('导出失败: $e')),
+                    );
+                  }
+                  return;
+                }
+
+                // 选择导出：验证范围输入（对应原项目 verificationField）
+                final epubScope = scopeController.text.trim();
+                if (!verificationField(epubScope)) {
+                  setDialogState(() {
+                    scopeError = '请输入正确的范围';
+                  });
+                  return;
+                }
+
+                // 保存文件名脚本（对应原项目 AppConfig.episodeExportFileName = toString()）
+                final jsStr = fileNameController.text;
+                if (jsStr.isNotEmpty && tryParesExportFileName(jsStr)) {
+                  AppConfig.instance.episodeExportFileName = jsStr;
+                }
+
+                // 解析分割大小（对应原项目 etEpubSize.text.toString().toIntOrNull() ?: 1）
+                final epubSize = int.tryParse(epubSizeController.text.trim()) ?? 1;
+
+                Navigator.pop(dialogContext);
+
+                // 开始自定义导出（对应原项目 startService<ExportBookService>）
+                final notifier = ref.read(cacheViewModelProvider.notifier);
+                try {
+                  final outputPath = await notifier.exportBook(
+                    book,
+                    exportPath,
+                    'epub',
+                    epubSize: epubSize,
+                    epubScope: epubScope,
+                  );
+                  if (!mounted) return;
+                  if (outputPath != null) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text('导出成功: $outputPath')),
+                    );
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('导出失败')),
+                    );
+                  }
+                } catch (e) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    SnackBar(content: Text('导出失败: $e')),
+                  );
+                }
+              },
+              child: const Text('确定'),
             ),
           ],
         ),

@@ -1,10 +1,16 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 /// 系统信息工具类 - 对应原 Android 项目的 SystemUtils.kt
 ///
 /// 提供平台、设备、系统版本等信息
 class SystemUtils {
+  /// 平台通道名称（与 MainActivity.kt 中保持一致）
+  static const MethodChannel _platformChannel =
+      MethodChannel('com.legado.flutter/platform');
+
   /// 获取当前平台名称
   static String get platformName {
     if (kIsWeb) return 'Web';
@@ -132,5 +138,72 @@ class SystemUtils {
     // 这里使用 600 逻辑像素作为阈值
     final shortestSide = width < height ? width : height;
     return shortestSide >= 600;
+  }
+
+  /// 请求加入电池优化白名单（对应原项目 SystemUtils.ignoreBatteryOptimization）
+  ///
+  /// 原项目通过 PowerManager.isIgnoringBatteryOptimizations 判断当前 APP
+  /// 是否已加入电池优化白名单，若未加入则弹出系统设置对话框
+  /// （Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS）。
+  ///
+  /// Flutter 中通过平台通道调用 Android 原生 API 实现。
+  ///
+  /// **平台差异**：
+  /// - Android: 完整实现
+  /// - iOS/Windows: 电池优化为 Android 特有功能，直接返回
+  static Future<void> ignoreBatteryOptimization() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _platformChannel.invokeMethod<bool>('ignoreBatteryOptimization');
+    } catch (e) {
+      // 调用失败时忽略，避免影响主流程
+    }
+  }
+
+  /// 检测屏幕是否亮起（对应原项目 SystemUtils.isScreenOn）
+  ///
+  /// 原项目通过 DisplayManager 获取所有 Display，判断是否存在非 STATE_OFF 的屏幕。
+  ///
+  /// Flutter 中通过平台通道调用 Android 原生 API 实现。
+  ///
+  /// **平台差异**：
+  /// - Android: 通过平台通道调用 DisplayManager 精确检测
+  /// - iOS: 平台限制，无法直接获取屏幕开关状态，返回 true
+  ///   // TODO: iOS 平台屏幕亮灭检测受系统限制，暂无可靠 API
+  /// - Windows/Desktop: 桌面端应用运行时屏幕默认亮起，返回 true
+  static Future<bool> isScreenOn() async {
+    if (!Platform.isAndroid) {
+      // TODO: iOS 平台屏幕亮灭检测受系统限制，暂无可靠 API；桌面端默认返回 true
+      return true;
+    }
+    try {
+      final result =
+          await _platformChannel.invokeMethod<bool>('isScreenOn') ?? true;
+      return result;
+    } catch (e) {
+      return true;
+    }
+  }
+
+  /// 屏幕像素宽度（对应原项目 SystemUtils.screenWidthPx）
+  ///
+  /// 原项目使用 appCtx.resources.displayMetrics.widthPixels 获取物理像素宽度。
+  /// Flutter 中使用 MediaQuery 获取逻辑尺寸后乘以 devicePixelRatio 得到物理像素。
+  ///
+  /// [context] BuildContext，用于获取 MediaQuery 数据
+  static double screenWidthPx(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return mq.size.width * mq.devicePixelRatio;
+  }
+
+  /// 屏幕像素高度（对应原项目 SystemUtils.screenHeightPx）
+  ///
+  /// 原项目使用 appCtx.resources.displayMetrics.heightPixels 获取物理像素高度。
+  /// Flutter 中使用 MediaQuery 获取逻辑尺寸后乘以 devicePixelRatio 得到物理像素。
+  ///
+  /// [context] BuildContext，用于获取 MediaQuery 数据
+  static double screenHeightPx(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return mq.size.height * mq.devicePixelRatio;
   }
 }

@@ -1,10 +1,16 @@
 package com.example.legado_flutter
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.display.DisplayManager
+import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.Display
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -35,6 +41,13 @@ class MainActivity : FlutterActivity() {
                         val broughtToFront = (flags and 0x04000000) != 0
                         result.success(broughtToFront)
                     }
+                    "ignoreBatteryOptimization" -> {
+                        requestIgnoreBatteryOptimization()
+                        result.success(true)
+                    }
+                    "isScreenOn" -> {
+                        result.success(isScreenOn())
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -57,6 +70,49 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         super.onDestroy()
         unregisterScreenReceiver()
+    }
+
+    /**
+     * 请求加入电池优化白名单
+     *
+     * 对应原项目 SystemUtils.ignoreBatteryOptimization(activity)
+     *
+     * 通过 PowerManager.isIgnoringBatteryOptimizations 判断当前 APP 是否已加入
+     * 电池优化白名单，若未加入则弹出系统设置对话框
+     * （Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS）。
+     */
+    @SuppressLint("BatteryLife")
+    private fun requestIgnoreBatteryOptimization() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+
+        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            ?: return
+        val hasIgnored = powerManager.isIgnoringBatteryOptimizations(packageName)
+        // 判断当前APP是否有加入电池优化的白名单，如果没有，弹出加入电池优化的白名单的设置对话框。
+        if (!hasIgnored) {
+            try {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                intent.data = Uri.parse("package:$packageName")
+                startActivity(intent)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /**
+     * 检测屏幕是否亮起
+     *
+     * 对应原项目 SystemUtils.isScreenOn()
+     *
+     * 通过 DisplayManager 获取所有 Display，判断是否存在非 STATE_OFF 的屏幕。
+     */
+    private fun isScreenOn(): Boolean {
+        val displayManager =
+            getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+                ?: return true
+        return displayManager.displays.filterNotNull().any {
+            it.state != Display.STATE_OFF
+        }
     }
 
     private fun registerScreenReceiver() {

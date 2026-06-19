@@ -1,14 +1,27 @@
 import 'dart:io';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
-import 'regex_extensions.dart';
 
 /// 网络工具类 - 对应原 Android 项目的 NetworkUtils.kt
 class NetworkUtils {
   /// 检查网络连接是否可用
+  ///
+  /// 对应原项目 NetworkUtils.isAvailable()
+  ///
+  /// 原项目通过 ConnectivityManager 检测网络类型（WIFI/移动数据/以太网/VPN），
+  /// 不依赖外网可达性。Flutter 中使用 connectivity_plus 插件检测本地网络连接状态，
+  /// 与原项目逻辑保持一致。
   static Future<bool> isAvailable() async {
     try {
-      final result = await InternetAddress.lookup('google.com');
-      return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
+      final results = await Connectivity().checkConnectivity();
+      // 对齐原项目：WIFI / 移动数据 / 以太网 / VPN 任一可用即视为联网
+      return results.any(
+        (result) =>
+            result == ConnectivityResult.wifi ||
+            result == ConnectivityResult.mobile ||
+            result == ConnectivityResult.ethernet ||
+            result == ConnectivityResult.vpn,
+      );
     } catch (e) {
       return false;
     }
@@ -93,26 +106,223 @@ class NetworkUtils {
   }
 
   /// 常见多级公共后缀（对齐 Public Suffix List 常用项）
+  ///
+  /// 原项目使用 okhttp3 的 PublicSuffixDatabase.get().getEffectiveTldPlusOne(host)
+  /// 处理域名，覆盖完整的 Public Suffix List。Flutter 中无对应 pub.dev 依赖，
+  /// 此处扩展常见后缀列表以覆盖原项目支持的主要后缀。
   static const List<String> _multiPartPublicSuffixes = [
-    'com.cn',
-    'net.cn',
-    'org.cn',
-    'gov.cn',
-    'edu.cn',
-    'co.uk',
-    'org.uk',
-    'ac.uk',
-    'com.au',
-    'net.au',
-    'co.jp',
-    'com.br',
-    'com.tw',
-    'com.hk',
+    // 中国大陆
+    'com.cn', 'net.cn', 'org.cn', 'gov.cn', 'edu.cn', 'ac.cn', 'mil.cn',
+    // 中国香港
+    'com.hk', 'net.hk', 'org.hk', 'gov.hk', 'edu.hk', 'idv.hk',
+    // 中国台湾
+    'com.tw', 'net.tw', 'org.tw', 'gov.tw', 'edu.tw', 'idv.tw', 'mil.tw',
+    'game.tw', 'ebiz.tw', 'club.tw',
+    // 日本
+    'co.jp', 'ne.jp', 'or.jp', 'go.jp', 'ac.jp', 'ed.jp', 'lg.jp', 'gr.jp',
+    // 英国
+    'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'me.uk', 'ltd.uk', 'plc.uk',
+    'net.uk', 'sch.uk', 'nhs.uk', 'police.uk', 'mod.uk',
+    // 澳大利亚
+    'com.au', 'net.au', 'org.au', 'gov.au', 'edu.au', 'asn.au', 'id.au',
+    // 新西兰
+    'co.nz', 'net.nz', 'org.nz', 'govt.nz', 'ac.nz', 'geek.nz', 'school.nz',
+    // 韩国
+    'co.kr', 'ne.kr', 'or.kr', 'go.kr', 're.kr', 'pe.kr', 'mil.kr', 'ac.kr',
+    'hs.kr', 'ms.kr', 'es.kr', 'kg.kr',
+    // 巴西
+    'com.br', 'net.br', 'org.br', 'gov.br', 'edu.br', 'mil.br', 'art.br',
+    'eco.br', 'ind.br', 'inf.br', 'rec.br', 'srv.br', 'tv.br', 'adm.br',
+    'adv.br', 'arq.br', 'ato.br', 'bio.br', 'blog.br', 'bmd.br', 'cim.br',
+    'cng.br', 'cnt.br', 'ecn.br', 'eng.br', 'eti.br', 'fnd.br', 'fot.br',
+    'fst.br', 'g12.br', 'jor.br', 'lel.br', 'med.br', 'mus.br', 'nom.br',
+    'ntr.br', 'odo.br', 'ppg.br', 'pro.br', 'psc.br', 'qsl.br', 'slg.br',
+    'taxi.br', 'teo.br', 'tmp.br', 'trd.br', 'vet.br', 'vlog.br', 'wtc.br',
+    'zlg.br',
+    // 墨西哥
+    'com.mx', 'net.mx', 'org.mx', 'gob.mx', 'edu.mx',
+    // 阿根廷
+    'com.ar', 'net.ar', 'org.ar', 'gov.ar', 'edu.ar', 'int.ar', 'mil.ar',
+    // 俄罗斯
+    'com.ru', 'net.ru', 'org.ru', 'gov.ru', 'edu.ru', 'mil.ru', 'ac.ru',
+    'pp.ru',
+    // 新加坡
+    'com.sg', 'net.sg', 'org.sg', 'gov.sg', 'edu.sg', 'per.sg',
+    // 马来西亚
+    'com.my', 'net.my', 'org.my', 'gov.my', 'edu.my', 'mil.my', 'name.my',
+    // 印度
+    'co.in', 'net.in', 'org.in', 'gov.in', 'gen.in', 'firm.in', 'ind.in',
+    'ac.in', 'res.in', 'edu.in', 'mil.in',
+    // 土耳其
+    'com.tr', 'net.tr', 'org.tr', 'gov.tr', 'edu.tr', 'biz.tr', 'info.tr',
+    'name.tr', 'web.tr', 'dr.tr', 'av.tr', 'bel.tr', 'pol.tr', 'k12.tr',
+    'bbs.tr',
+    // 南非
+    'co.za', 'net.za', 'org.za', 'gov.za', 'ac.za', 'edu.za', 'alt.za',
+    'nom.za', 'web.za', 'school.za', 'mil.za',
+    // 印度尼西亚
+    'co.id', 'net.id', 'or.id', 'go.id', 'ac.id', 'sch.id', 'mil.id',
+    'web.id', 'biz.id', 'my.id',
+    // 泰国
+    'co.th', 'net.th', 'org.th', 'go.th', 'ac.th', 'in.th', 'mi.th',
+    // 菲律宾
+    'com.ph', 'net.ph', 'org.ph', 'gov.ph', 'edu.ph', 'mil.ph',
+    // 越南
+    'com.vn', 'net.vn', 'org.vn', 'gov.vn', 'edu.vn', 'ac.vn', 'biz.vn',
+    'info.vn', 'name.vn', 'pro.vn', 'health.vn',
+    // 以色列
+    'co.il', 'net.il', 'org.il', 'ac.il', 'gov.il', 'muni.il',
+    // 肯尼亚
+    'co.ke', 'ne.ke', 'or.ke', 'go.ke', 'ac.ke',
+    // 坦桑尼亚
+    'co.tz', 'ne.tz', 'or.tz', 'go.tz', 'ac.tz',
+    // 乌干达
+    'co.ug', 'ne.ug', 'or.ug', 'go.ug', 'ac.ug',
   ];
 
+  /// 判断是否为 IPv4 地址（对应原项目 NetworkUtils.isIPv4Address）
+  ///
+  /// 原项目使用 hutool 的 Validator.isIpv4 进行校验，
+  /// Flutter 中使用 InternetAddress.tryParse 等效替代。
+  static bool isIPv4Address(String? input) {
+    if (input == null || input.isEmpty) return false;
+    // 对齐原项目：首字符必须在 '1'..'9' 之间（拒绝前导零和 0.0.0.0）
+    final firstCode = input.codeUnitAt(0);
+    if (firstCode < '1'.codeUnitAt(0) || firstCode > '9'.codeUnitAt(0)) {
+      return false;
+    }
+    // 对齐原项目：必须恰好包含 3 个 '.'
+    if ('.'.allMatches(input).length != 3) return false;
+    // 等效替代 hutool Validator.isIpv4
+    final addr = InternetAddress.tryParse(input);
+    return addr != null && addr.type == InternetAddressType.IPv4;
+  }
+
+  /// 判断是否为 IPv6 地址（对应原项目 NetworkUtils.isIPv6Address）
+  ///
+  /// 原项目使用 hutool 的 Validator.isIpv6 进行校验，
+  /// Flutter 中使用 InternetAddress.tryParse 等效替代。
+  static bool isIPv6Address(String? input) {
+    if (input == null || !input.contains(':')) return false;
+    final addr = InternetAddress.tryParse(input);
+    return addr != null && addr.type == InternetAddressType.IPv6;
+  }
+
   /// 判断是否为 IP 地址（对应原项目 NetworkUtils.isIPAddress）
+  static bool isIPAddress(String? input) {
+    return isIPv4Address(input) || isIPv6Address(input);
+  }
+
+  /// 判断是否为 IP 地址（兼容旧调用，内部委托给 isIPAddress）
   static bool isIpAddress(String host) {
-    return RegexExtensions.ipRegex.hasMatch(host);
+    return isIPAddress(host);
+  }
+
+  /// URL Query 中无需编码的字符集合（对应原项目 notNeedEncodingQuery）
+  ///
+  /// 包含：a-z A-Z 0-9 以及 !$&()*+,-./:;=?@[\]^_`{|}~
+  static final Set<int> _notNeedEncodingQuery = () {
+    final set = <int>{};
+    for (var i = 'a'.codeUnitAt(0); i <= 'z'.codeUnitAt(0); i++) {
+      set.add(i);
+    }
+    for (var i = 'A'.codeUnitAt(0); i <= 'Z'.codeUnitAt(0); i++) {
+      set.add(i);
+    }
+    for (var i = '0'.codeUnitAt(0); i <= '9'.codeUnitAt(0); i++) {
+      set.add(i);
+    }
+    for (final c in r"!$&()*+,-./:;=?@[\]^_`{|}~".codeUnits) {
+      set.add(c);
+    }
+    return set;
+  }();
+
+  /// Form 中无需编码的字符集合（对应原项目 notNeedEncodingForm）
+  ///
+  /// 包含：a-z A-Z 0-9 以及 *-._
+  static final Set<int> _notNeedEncodingForm = () {
+    final set = <int>{};
+    for (var i = 'a'.codeUnitAt(0); i <= 'z'.codeUnitAt(0); i++) {
+      set.add(i);
+    }
+    for (var i = 'A'.codeUnitAt(0); i <= 'Z'.codeUnitAt(0); i++) {
+      set.add(i);
+    }
+    for (var i = '0'.codeUnitAt(0); i <= '9'.codeUnitAt(0); i++) {
+      set.add(i);
+    }
+    for (final c in r"*-._".codeUnits) {
+      set.add(c);
+    }
+    return set;
+  }();
+
+  /// 判断 c 是否是 16 进制的字符（对应原项目 isDigit16Char）
+  static bool _isDigit16Char(String c) {
+    return (c.codeUnitAt(0) >= '0'.codeUnitAt(0) &&
+            c.codeUnitAt(0) <= '9'.codeUnitAt(0)) ||
+        (c.codeUnitAt(0) >= 'A'.codeUnitAt(0) &&
+            c.codeUnitAt(0) <= 'F'.codeUnitAt(0)) ||
+        (c.codeUnitAt(0) >= 'a'.codeUnitAt(0) &&
+            c.codeUnitAt(0) <= 'f'.codeUnitAt(0));
+  }
+
+  /// 判断字符串是否已进行 URL Query 编码（对应原项目 encodedQuery）
+  ///
+  /// 支持JAVA的URLEncoder.encode出来的string做判断。即: 将' '转成'+'
+  /// 0-9a-zA-Z保留
+  /// ! * ' ( ) ; : @ & = + $ , / ? # [ ] 保留
+  /// 其他字符转成%XX的格式，X是16进制的大写字符，范围是[0-9A-F]
+  static bool encodedQuery(String str) {
+    var needEncode = false;
+    var i = 0;
+    while (i < str.length) {
+      final c = str[i];
+      if (_notNeedEncodingQuery.contains(c.codeUnitAt(0))) {
+        i++;
+        continue;
+      }
+      if (c == '%' && i + 2 < str.length) {
+        // 判断是否符合urlEncode规范
+        final c1 = str[++i];
+        final c2 = str[++i];
+        if (_isDigit16Char(c1) && _isDigit16Char(c2)) {
+          i++;
+          continue;
+        }
+      }
+      // 其他字符，肯定需要urlEncode
+      needEncode = true;
+      break;
+    }
+    return !needEncode;
+  }
+
+  /// 判断字符串是否已进行 Form 编码（对应原项目 encodedForm）
+  static bool encodedForm(String str) {
+    var needEncode = false;
+    var i = 0;
+    while (i < str.length) {
+      final c = str[i];
+      if (_notNeedEncodingForm.contains(c.codeUnitAt(0))) {
+        i++;
+        continue;
+      }
+      if (c == '%' && i + 2 < str.length) {
+        // 判断是否符合urlEncode规范
+        final c1 = str[++i];
+        final c2 = str[++i];
+        if (_isDigit16Char(c1) && _isDigit16Char(c2)) {
+          i++;
+          continue;
+        }
+      }
+      // 其他字符，肯定需要urlEncode
+      needEncode = true;
+      break;
+    }
+    return !needEncode;
   }
 
   /// 获取有效顶级域名+1（对应原项目 NetworkUtils.getSubDomain）
@@ -127,7 +337,7 @@ class NetworkUtils {
     try {
       final host = Uri.parse(baseUrl).host;
       if (host.isEmpty) return baseUrl;
-      if (isIpAddress(host)) return host;
+      if (isIPAddress(host)) return host;
 
       final parts = host.split('.');
       if (parts.length <= 2) return host;

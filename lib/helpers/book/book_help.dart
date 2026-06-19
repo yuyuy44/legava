@@ -757,11 +757,13 @@ class BookHelp {
     return 'jpg';
   }
 
-  /// MD5编码（取前16位）（对应原项目 MD5Utils.md5Encode16）
+  /// MD5编码（取中间16位）（对应原项目 MD5Utils.md5Encode16）
+  ///
+  /// 原项目实现：reStr.substring(8, 24)
   static String _md5Encode16(String input) {
     final bytes = utf8.encode(input);
     final digest = md5.convert(bytes);
-    return digest.toString().substring(0, 16);
+    return digest.toString().substring(8, 24);
   }
 
   // ==================== 章节匹配算法 ====================

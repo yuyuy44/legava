@@ -11,6 +11,7 @@
 library;
 
 import 'dart:async'; // StreamSubscription
+import 'dart:convert'; // jsonDecode
 import 'dart:io'; // File
 
 import 'package:flutter/material.dart';
@@ -27,6 +28,7 @@ import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook
 // AppStrings
 import 'package:legado_flutter/res/values/app_arrays.dart'; // AppArrays
 import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart'; // GroupManageDialog
+import 'package:legado_flutter/ui/book/import/local/import_local_activity.dart'; // ImportBookScreen
 import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
 import 'package:legado_flutter/ui/book/read/open_read_book.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart'; // SearchScreen
@@ -35,6 +37,7 @@ import 'package:legado_flutter/ui/file/handle_file_contract.dart'; // HandleFile
 import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart'; // bookshelfProvider
 import 'package:legado_flutter/ui/main/bookshelf/style2/bookshelf_fragment2.dart'; // BookshelfFragment2
 import 'package:legado_flutter/ui/main/bookshelf/style1/bookshelf_fragment1.dart'; // BookshelfFragment1
+import 'package:legado_flutter/ui/qrcode/qrcode_result.dart'; // QrCodeResult
 import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart'; // showWaitDialog, hideWaitDialog
 import 'package:legado_flutter/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
 
@@ -202,6 +205,80 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
         );
       },
     );
+  }
+
+  /// 添加本地书籍（对应原项目 Line 101: R.id.menu_add_local -&gt; startActivity&lt;ImportBookActivity&gt;()）
+  ///
+  /// 跳转到本地书籍导入页面，从本地文件选择器添加书籍
+  void addLocalBook() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const ImportBookScreen()),
+    );
+  }
+
+  /// 扫描二维码添加书籍（对应原项目 menu_add_scan — 调用扫码插件）
+  ///
+  /// 调用扫码插件获取二维码内容，根据内容类型（URL/JSON）自动选择添加方式：
+  /// - 如果是 URL，调用 addBookByUrl 添加书籍
+  /// - 如果是 JSON 数组，调用 importBookshelfByJson 导入书架
+  Future<void> addBookByScan() async {
+    final result = await QrCodeResult.launch(context);
+    if (result == null || result.isEmpty) return;
+
+    final text = result.trim();
+
+    // 捕获 context，避免跨 await 使用
+    final ctx = context;
+    if (!ctx.mounted) return;
+
+    final container = ProviderScope.containerOf(ctx);
+    final viewModel = container.read(bookshelfProvider.notifier);
+
+    try {
+      // 判断内容类型并调用对应方法
+      if (text.startsWith('http://') || text.startsWith('https://')) {
+        // URL：通过 URL 添加书籍（对应原项目 addBookByUrl）
+        showWaitDialog(
+          ctx,
+          message: '添加中...',
+          onCancel: () {
+            viewModel.addBookJob?.cancel();
+          },
+        );
+        await viewModel.addBookByUrl(text);
+        if (!ctx.mounted) return;
+        hideWaitDialog(ctx);
+      } else if (_isJsonArray(text)) {
+        // JSON 数组：通过 JSON 导入书架（对应原项目 importBookshelfByJson）
+        await viewModel.importBookshelfByJson(text);
+        if (!ctx.mounted) return;
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          const SnackBar(content: Text('导入成功')),
+        );
+      } else {
+        // 无法识别的内容
+        if (!ctx.mounted) return;
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          const SnackBar(content: Text('无法识别的二维码内容')),
+        );
+      }
+    } catch (e) {
+      if (!ctx.mounted) return;
+      hideWaitDialog(ctx);
+      ScaffoldMessenger.of(
+        ctx,
+      ).showSnackBar(SnackBar(content: Text('扫码添加失败: $e')));
+    }
+  }
+
+  /// 判断是否是 JSON 数组（对应原项目 String.isJsonArray）
+  bool _isJsonArray(String text) {
+    try {
+      final decoded = jsonDecode(text);
+      return decoded is List;
+    } catch (e) {
+      return false;
+    }
   }
 
   /// 根据 URL 添加书籍（对应原项目 BookshelfViewModel.addBookByUrl Line 38-100）

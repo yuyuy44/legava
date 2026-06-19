@@ -1,8 +1,15 @@
 /// RSS 阅读 ViewModel - 对应原项目的 ReadRssViewModel.kt
 library;
 
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:html/parser.dart' as html_parser;
+import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
+import 'package:legado_flutter/constants/app_const.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rss_article.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
@@ -10,6 +17,7 @@ import 'package:legado_flutter/data/entities/rss_star.dart';
 import 'package:legado_flutter/models/debug.dart';
 import 'package:legado_flutter/models/rss/rss.dart'; // 添加 Rss 模块
 import 'package:legado_flutter/services/tts_read_aloud_service.dart';
+import 'package:legado_flutter/utils/a_cache.dart';
 
 /// RSS 阅读状态
 class ReadRssState {
@@ -235,6 +243,81 @@ class ReadRssViewModel extends StateNotifier<ReadRssState> {
     } catch (e) {
       Debug.log(msg: '删除收藏失败: $e', print: false);
     }
+  }
+
+  /// 保存图片（对应原项目 saveImage Line 176-188）
+  ///
+  /// 将文章中的图片保存到本地。
+  /// [webPic] 图片数据（URL 或 Base64 data URI）
+  /// [savePath] 保存目录路径
+  Future<void> saveImage(
+    String? webPic,
+    String savePath, {
+    required void Function(String message) onSuccess,
+    required void Function(String message) onError,
+  }) async {
+    // 对应原项目: webPic ?: return
+    if (webPic == null || webPic.isEmpty) return;
+
+    try {
+      // 1. 生成文件名（对应原项目 Line 179: AppConst.fileNameFormat.format(...)）
+      final fileName =
+          '${DateFormat(AppConst.fileNameFormat).format(DateTime.now())}.jpg';
+
+      // 2. 将 webData 转换为 bitmap（对应原项目 Line 180）
+      final byteArray = await _webData2Bitmap(webPic);
+      if (byteArray == null) {
+        // 对应原项目: throw NoStackTraceException("NULL")
+        throw Exception('NULL');
+      }
+
+      // 3. 写入文件（对应原项目 Line 181: uri.writeBytes(context, fileName, byteArray)）
+      final file = File('$savePath${Platform.pathSeparator}$fileName');
+      await file.writeAsBytes(byteArray);
+
+      // 对应原项目 Line 186: context.toastOnUi("保存成功")
+      onSuccess('保存成功');
+    } catch (e) {
+      // 4. 清除缓存（对应原项目 Line 183: ACache.get().remove(imagePathKey)）
+      try {
+        final cache = await ACache.get();
+        await cache.remove(AppConst.imagePathKey);
+      } catch (_) {
+        // 原项目无 AppLog 调用
+      }
+      // 对应原项目 Line 184: context.toastOnUi("保存图片失败:...")
+      onError('保存图片失败:${e.toString()}');
+    }
+  }
+
+  /// 将 Web 数据转换为字节数组（对应原项目 webData2bitmap Line 190-198）
+  ///
+  /// 如果是有效 URL 则下载图片，否则按 Base64 解码。
+  Future<Uint8List?> _webData2Bitmap(String data) async {
+    try {
+      if (_isValidUrl(data)) {
+        // 从 URL 下载图片（对应原项目 Line 191-194: okHttpClient.newCallResponseBody）
+        final response = await http.get(Uri.parse(data));
+        if (response.statusCode == 200) {
+          return Uint8List.fromList(response.bodyBytes);
+        }
+        return null;
+      } else {
+        // Base64 解码（对应原项目 Line 196: Base64.decode(data.split(",")[1])）
+        final parts = data.split(',');
+        if (parts.length > 1) {
+          return base64.decode(parts[1]);
+        }
+        return base64.decode(data);
+      }
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 判断是否是有效 URL（对应原项目 URLUtil.isValidUrl）
+  bool _isValidUrl(String url) {
+    return url.startsWith('http://') || url.startsWith('https://');
   }
 
   /// 清理 HTML（添加样式）

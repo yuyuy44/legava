@@ -65,8 +65,20 @@ class _BookSourceManageScreenState
   /// 恢复校验（对应原项目 resumeCheckSource Line 530-537）
   void _resumeCheckSource() {
     if (!Debug.isChecking) return;
-    WakelockPlus.enable();
+    _keepScreenOn(true);
     checkSourceService.resume();
+  }
+
+  /// 保持屏幕常亮（对应原项目 keepScreenOn Line 676-685）
+  ///
+  /// 校验时保持屏幕常亮，使用 wakelock_plus 插件
+  /// [on] - true 启用常亮，false 关闭常亮
+  void _keepScreenOn(bool on) {
+    if (on) {
+      WakelockPlus.enable();
+    } else {
+      WakelockPlus.disable();
+    }
   }
 
   @override
@@ -1080,7 +1092,7 @@ class _BookSourceManageScreenState
     if (keyword == null || !context.mounted) return;
 
     // 3. 保持亮屏（对应原项目 keepScreenOn(true) Line 507）
-    WakelockPlus.enable();
+    _keepScreenOn(true);
 
     // 4. 设置回调监听进度
     CheckSourceService.onProgress = (message, current, total) {
@@ -1096,7 +1108,7 @@ class _BookSourceManageScreenState
 
     CheckSourceService.onComplete = () {
       // 关闭亮屏（对应原项目 keepScreenOn(false) Line 629）
-      WakelockPlus.disable();
+      _keepScreenOn(false);
 
       if (context.mounted) {
         ScaffoldMessenger.of(
@@ -1119,7 +1131,7 @@ class _BookSourceManageScreenState
           label: '停止',
           onPressed: () {
             checkSourceService.stop();
-            WakelockPlus.disable();
+            _keepScreenOn(false);
           },
         ),
       ),
@@ -1239,11 +1251,11 @@ class _BookSourceManageScreenState
         break;
       case 'group':
         // 添加到分组（对应原项目 menu_add_group Line 467）
-        await _showBatchGroupDialog(context, notifier, state, isAdd: true);
+        await selectionAddToGroups(context, notifier, state);
         break;
       case 'removeGroup':
         // 从分组移除（对应原项目 menu_remove_group Line 468）
-        await _showBatchGroupDialog(context, notifier, state, isAdd: false);
+        await selectionRemoveFromGroups(context, notifier, state);
         break;
       case 'checkSource':
         // 校验选中（对应原项目 menu_check_source Line 463）
@@ -1299,13 +1311,14 @@ class _BookSourceManageScreenState
     }
   }
 
-  /// 显示批量分组对话框（对应原项目 selectionAddToGroups/selectionRemoveFromGroups）
-  Future<void> _showBatchGroupDialog(
+  /// 选中项添加到分组（对应原项目 selectionAddToGroups Line 540-557）
+  ///
+  /// 显示分组名称输入对话框，将选中书源添加到指定分组
+  Future<void> selectionAddToGroups(
     BuildContext context,
     BookSourceManageNotifier notifier,
-    BookSourceManageState state, {
-    required bool isAdd,
-  }) async {
+    BookSourceManageState state,
+  ) async {
     final selectedSources = state.selectedSources;
     if (selectedSources.isEmpty) {
       if (!context.mounted) return;
@@ -1317,11 +1330,11 @@ class _BookSourceManageScreenState
 
     final controller = TextEditingController();
 
-    // 显示分组名称输入对话框（对应原项目 selectionAddToGroups/selectionRemoveFromGroups）
+    // 显示分组名称输入对话框（对应原项目 selectionAddToGroups）
     final groupName = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(isAdd ? '添加到分组' : '从分组移除'),
+        title: const Text('添加到分组'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1366,20 +1379,88 @@ class _BookSourceManageScreenState
 
     if (groupName == null || groupName.isEmpty || !context.mounted) return;
 
-    // 执行批量分组操作
-    if (isAdd) {
-      await notifier.addToGroups(selectedSources, groupName);
+    // 执行添加到分组操作
+    await notifier.addToGroups(selectedSources, groupName);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('已将选中书源添加到分组 "$groupName"')));
+  }
+
+  /// 选中项从分组移除（对应原项目 selectionRemoveFromGroups Line 559-577）
+  ///
+  /// 显示分组名称输入对话框，将选中书源从指定分组移除
+  Future<void> selectionRemoveFromGroups(
+    BuildContext context,
+    BookSourceManageNotifier notifier,
+    BookSourceManageState state,
+  ) async {
+    final selectedSources = state.selectedSources;
+    if (selectedSources.isEmpty) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('已将选中书源添加到分组 "$groupName"')));
-    } else {
-      await notifier.removeFromGroups(selectedSources, groupName);
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('已将选中书源从分组 "$groupName" 移除')));
+      ).showSnackBar(const SnackBar(content: Text('请先选择书源')));
+      return;
     }
+
+    final controller = TextEditingController();
+
+    // 显示分组名称输入对话框（对应原项目 selectionRemoveFromGroups）
+    final groupName = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('从分组移除'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: controller,
+              decoration: const InputDecoration(
+                hintText: '输入分组名称（多个分组用逗号分隔）',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            // 显示已有分组供选择（对应原项目 editView.setFilterValues(groups.toList())）
+            if (state.groups.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const Divider(),
+              const Text('已有分组：'),
+              Wrap(
+                spacing: 8,
+                children: state.groups.map((group) {
+                  return ActionChip(
+                    label: Text(group),
+                    onPressed: () {
+                      controller.text = group;
+                    },
+                  );
+                }).toList(),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, null),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+
+    if (groupName == null || groupName.isEmpty || !context.mounted) return;
+
+    // 执行从分组移除操作
+    await notifier.removeFromGroups(selectedSources, groupName);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('已将选中书源从分组 "$groupName" 移除')));
   }
 
   /// 显示帮助对话框（对应原项目 showHelp("SourceMBookHelp") Line 264）

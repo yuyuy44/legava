@@ -1,11 +1,16 @@
 /// 订阅源管理 ViewModel - 对应原项目的 RssSourceViewModel.kt
 library;
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
+import 'package:legado_flutter/helpers/default_data.dart';
 import 'package:legado_flutter/helpers/source/source_help.dart';
 import 'package:legado_flutter/models/debug.dart';
+import 'package:legado_flutter/utils/file_utils.dart';
 
 /// 订阅源管理 ViewModel
 class RssSourceViewModel extends StateNotifier<void> {
@@ -165,6 +170,36 @@ class RssSourceViewModel extends StateNotifier<void> {
     }
   }
 
+  /// 导出选中的 RSS 源到文件（对应原项目 Line 83-95）
+  ///
+  /// 将源列表序列化为 JSON 写入 filesDir/shareRssSource.json
+  Future<void> saveToFile(
+    List<RssSource> sources, {
+    required void Function(File file) onSuccess,
+    required void Function(String error) onError,
+  }) async {
+    try {
+      // 对应原项目: val path = "${context.filesDir}/shareRssSource.json"
+      final filesDir = await FileUtils.getAppDocumentsPath();
+      final path = '$filesDir/shareRssSource.json';
+
+      // 对应原项目: FileUtils.delete(path)
+      await FileUtils.deleteFile(path);
+
+      // 对应原项目: val file = FileUtils.createFileWithReplace(path)
+      final file = File(path);
+
+      // 对应原项目: file.writeText(GSON.toJson(sources))
+      final jsonList = sources.map((s) => s.toJson()).toList();
+      await file.writeAsString(jsonEncode(jsonList));
+
+      onSuccess(file);
+    } catch (e) {
+      // 对应原项目: context.toastOnUi(it.stackTraceStr)
+      onError(e.toString());
+    }
+  }
+
   /// 添加到分组（对应原项目 RssSourceViewModel.selectionAddToGroups）
   /// 使用 RssSource.addGroup 方法，对齐原项目 sources[it].copy().addGroup(groups)
   Future<void> selectionAddToGroups(
@@ -187,6 +222,19 @@ class RssSourceViewModel extends StateNotifier<void> {
       source.removeGroup(group);
       await appDb.rssSourceDao.updateRssSource(rssSource: source);
     }
+  }
+
+  /// 导入默认 RSS 源（对应原项目 Line 155-159）
+  Future<void> importDefault() async {
+    // 对应原项目: DefaultData.importDefaultRssSources()
+    await DefaultData.importDefaultRssSources();
+  }
+
+  /// 禁用单个 RSS 源（对应原项目 Line 161-166）
+  Future<void> disable(RssSource rssSource) async {
+    // 对应原项目: rssSource.enabled = false; appDb.rssSourceDao.update(rssSource)
+    rssSource.enabled = false;
+    await appDb.rssSourceDao.updateRssSource(rssSource: rssSource);
   }
 }
 

@@ -116,8 +116,13 @@ class AppWebDav {
   }
 
   /// 检查授权是否有效
+  ///
+  /// 对应原项目 Line 94-101: checkAuthorization
+  /// 授权失败时清除已保存的密码（对应原项目 Line 97: appCtx.removePref）
   Future<void> _checkAuthorization(Authorization auth) async {
     if (!await WebDav(_rootWebDavUrl!, auth).check()) {
+      // 清除密码（对应原项目 Line 97: appCtx.removePref(PreferKey.webDavPassword)）
+      AppConfig.instance.webDavPassword = null;
       throw Exception('WebDav授权验证失败');
     }
   }
@@ -144,6 +149,13 @@ class AppWebDav {
           rootUrl = defaultWebDavUrl;
         }
         if (!rootUrl.endsWith('/')) rootUrl = '$rootUrl/';
+
+        // 添加子目录（如果配置了）（对应原项目 Line 66-70: AppConfig.webDavDir）
+        final webDavDir = AppConfig.instance.webDavDir?.trim();
+        if (webDavDir != null && webDavDir.isNotEmpty) {
+          rootUrl = '$rootUrl$webDavDir/';
+        }
+
         _rootWebDavUrl = rootUrl;
 
         final auth = Authorization(username: account, password: password);
@@ -224,8 +236,8 @@ class AppWebDav {
 
       return true;
     } catch (e) {
-      // 记录日志（对应原项目 AppLog.put）
-      AppLog().put('上传进度失败', error: e);
+      // 记录日志（对应原项目 Line 259: AppLog.put(..., toast)）
+      AppLog().put('上传进度失败', error: e, toast: toast);
       return false;
     }
   }

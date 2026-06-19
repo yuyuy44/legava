@@ -5,24 +5,27 @@ library;
 
 import 'dart:io';
 import 'dart:convert';
+import 'dart:typed_data'; // Uint8List
 import 'package:charset/charset.dart'; // GBK等编码支持
 import 'package:path/path.dart' as path;
 import 'package:archive/archive_io.dart'; // EPUB ZIP构建
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/app_database.dart'; // appDb
-import '../../constants/constants.dart'; // BookType
+import '../../constants/constants.dart'; // BookType, AppLog
 import '../../models/local_book/text_file.dart'; // TextFile解析器
 import '../../models/local_book/epub_file.dart'; // EpubFile解析器
 import '../../models/local_book/pdf_file.dart'; // PdfFile解析器
 import '../../models/local_book/mobi_file.dart'; // MobiFile解析器
 import '../../models/local_book/umd_file.dart'; // UmdFile解析器
 import '../../helpers/book/book_help.dart'; // BookHelp获取章节内容
+import '../../helpers/book/book_extensions.dart'; // BookExtensions getExportFileName
 import '../../helpers/book/content_processor.dart'; // ContentProcessor内容处理
 import '../../helpers/config/app_config.dart'; // AppConfig配置
 import '../../helpers/html_formatter.dart'; // HtmlFormatter
-// MD5Utils
-// NetworkUtils
+import '../../helpers/app_webdav.dart'; // AppWebDav WebDav导出
+import '../../utils/md5_utils.dart'; // MD5Utils
+import '../../utils/network_utils.dart'; // NetworkUtils
 
 /// 导出格式
 enum ExportFormat {
@@ -112,22 +115,35 @@ class ExportBookService {
   ExportTask? get currentTask => _currentTask;
 
   /// 导出书籍
+  ///
+  /// [book] 待导出书籍
+  /// [format] 导出格式
+  /// [outputDir] 输出目录
+  /// [epubSize] 分割导出时每个 EPUB 包含的最大章节数（对应原项目 ExportConfig.epubSize）
+  /// [epubScope] 自定义导出章节范围，如 "1-5,8,10-18"（对应原项目 ExportConfig.epubScope）
   Future<String> exportBook(
     Book book,
     ExportFormat format,
-    String outputDir,
-  ) async {
+    String outputDir, {
+    int epubSize = 1,
+    String? epubScope,
+  }) async {
     try {
-      // 生成输出文件名
-      final fileName = '${book.name}_${book.author}.${format.name}';
-      final outputPath = path.join(outputDir, fileName);
-
       // 获取章节列表
       final chapters = await appDb.bookChapterDao.getChapterList(book.bookUrl);
 
       if (chapters.isEmpty) {
         throw Exception('没有可导出的章节');
       }
+
+      // 自定义导出（按章节范围分割导出 EPUB）- 对应原项目 CustomExporter
+      if (format == ExportFormat.epub && epubScope != null && epubScope.isNotEmpty) {
+        return await _exportToEpubCustom(book, chapters, outputDir, epubScope, epubSize);
+      }
+
+      // 生成输出文件名（对应原项目 book.getExportFileName）
+      final fileName = book.getExportFileName(format.name);
+      final outputPath = path.join(outputDir, fileName);
 
       _currentTask = ExportTask(
         book: book,
@@ -141,11 +157,24 @@ class ExportBookService {
 
       switch (format) {
         case ExportFormat.txt:
-          content = await _exportToTxt(book, chapters);
+          content = await _exportToTxt(book, chapters, outputDir);
           break;
         case ExportFormat.epub:
-          content = await _exportToEpub(book, chapters);
-          break;
+          final epubBytes = await _exportToEpubBytes(book, chapters);
+          // 写入 EPUB 文件（二进制）
+          final file = File(outputPath);
+          await file.writeAsBytes(epubBytes);
+
+          // 导出到 WebDav（对应原项目 AppConfig.exportToWebDav）
+          if (AppConfig.instance.exportToWebDav) {
+            await AppWebDav().exportWebDavBytes(Uint8List.fromList(epubBytes), fileName);
+          }
+
+          _currentTask = _currentTask!.copyWith(
+            status: ExportStatus.completed,
+            currentChapterIndex: chapters.length,
+          );
+          return outputPath;
         case ExportFormat.html:
           content = await _exportToHtml(book, chapters);
           break;
@@ -161,6 +190,12 @@ class ExportBookService {
         // GBK/GB2312 使用 gbk 编码，其他编码暂用 UTF-8
         final encoding = _getEncoding(charset);
         await file.writeAsBytes(encoding.encode(content));
+      }
+
+      // 导出到 WebDav（对应原项目 AppConfig.exportToWebDav）
+      if (AppConfig.instance.exportToWebDav) {
+        final bytes = await file.readAsBytes();
+        await AppWebDav().exportWebDavBytes(Uint8List.fromList(bytes), fileName);
       }
 
       _currentTask = _currentTask!.copyWith(
@@ -179,7 +214,9 @@ class ExportBookService {
   }
 
   /// 导出为TXT（对应原项目 exportTxt L235-270）
-  Future<String> _exportToTxt(Book book, List<BookChapter> chapters) async {
+  ///
+  /// [outputDir] 输出目录，用于导出图片文件（对应原项目 exportPictureFile）
+  Future<String> _exportToTxt(Book book, List<BookChapter> chapters, [String? outputDir]) async {
     final buffer = StringBuffer();
 
     // 添加书籍信息（对应原项目 L278-286）
@@ -193,6 +230,7 @@ class ExportBookService {
     final useReplace =
         AppConfig.instance.exportUseReplace && book.getUseReplaceRule();
     final includeTitle = !AppConfig.instance.exportNoChapterName;
+    final exportPictureFile = AppConfig.instance.exportPictureFile;
 
     for (int i = 0; i < chapters.length; i++) {
       final chapter = chapters[i];
@@ -229,6 +267,11 @@ class ExportBookService {
           );
 
           buffer.writeln(processedContent.toString());
+
+          // 导出图片文件（对应原项目 AppConfig.exportPictureFile）
+          if (exportPictureFile && outputDir != null) {
+            await _exportPictureFiles(book, chapter, content, outputDir);
+          }
         } else {
           buffer.writeln('[章节内容为空]');
         }
@@ -240,6 +283,50 @@ class ExportBookService {
     }
 
     return buffer.toString();
+  }
+
+  /// 导出章节中的图片文件（对应原项目 getExportData 中的图片导出逻辑）
+  ///
+  /// 将章节内容中的图片提取并保存到输出目录的子文件夹中
+  Future<void> _exportPictureFiles(
+    Book book,
+    BookChapter chapter,
+    String content,
+    String outputDir,
+  ) async {
+    try {
+      // 匹配图片标签（对应原项目 AppPattern.imgPattern）
+      final imgPattern = RegExp('<img[^>]+src=["\']([^"\']+)["\']', caseSensitive: false);
+      final matches = imgPattern.allMatches(content);
+
+      for (final match in matches) {
+        final src = match.group(1);
+        if (src == null) continue;
+
+        // 获取图片绝对URL（对应原项目 NetworkUtils.getAbsoluteURL）
+        final absoluteSrc = NetworkUtils.getAbsoluteURL(chapter.url, src);
+
+        // 获取缓存中的图片文件（对应原项目 BookHelp.getImage）
+        final imageFile = await BookHelp.getImage(book, absoluteSrc);
+        if (await imageFile.exists()) {
+          // 创建输出子目录: 书名_作者/images/章节标题
+          final imageDir = path.join(
+            outputDir,
+            '${book.name}_${book.author}',
+            'images',
+            chapter.title,
+          );
+          await Directory(imageDir).create(recursive: true);
+
+          // 复制图片文件（文件名: 章节索引-md5(src).jpg）
+          final imageFileName = '${MD5Utils.md5Encode16(absoluteSrc)}.jpg';
+          final destPath = path.join(imageDir, imageFileName);
+          await imageFile.copy(destPath);
+        }
+      }
+    } catch (e) {
+      AppLog().put('导出图片文件失败: ${chapter.title}', error: e);
+    }
   }
 
   /// 获取本地书籍章节内容
@@ -274,7 +361,9 @@ class ExportBookService {
   }
 
   /// 导出为EPUB（对应原项目 exportEpub L345-377）
-  Future<String> _exportToEpub(Book book, List<BookChapter> chapters) async {
+  ///
+  /// 返回 EPUB 文件的字节数组
+  Future<List<int>> _exportToEpubBytes(Book book, List<BookChapter> chapters) async {
     try {
       // 创建 ZIP 归档（EPUB 本质上是 ZIP 文件）
       final archive = Archive();
@@ -341,7 +430,7 @@ class ExportBookService {
       // 8. 创建章节 HTML 文件
       await _generateChapters(book, chapters, archive);
 
-      // 9. 写入 ZIP 文件
+      // 9. 编码为 ZIP 字节（对应原项目 EpubWriter().write）
       final encoder = ZipEncoder();
       final bytes = encoder.encode(archive);
 
@@ -349,11 +438,125 @@ class ExportBookService {
         throw Exception('EPUB编码失败');
       }
 
-      // 返回字节数组的字符串表示（实际应该直接写入文件）
-      return String.fromCharCodes(bytes);
+      return bytes;
     } catch (e) {
       throw Exception('EPUB导出失败: $e');
     }
+  }
+
+  /// 自定义导出 EPUB（按章节范围分割导出）- 对应原项目 CustomExporter
+  ///
+  /// [scopeStr] 章节范围字符串，如 "1-5,8,10-18"
+  /// [size] 每个 EPUB 文件包含的最大章节数
+  Future<String> _exportToEpubCustom(
+    Book book,
+    List<BookChapter> chapters,
+    String outputDir,
+    String scopeStr,
+    int size,
+  ) async {
+    // 解析章节范围（对应原项目 parseScope）
+    final scope = _parseScope(scopeStr);
+    // 过滤超出章节总数的索引（对应原项目 scope.filter { it < count }）
+    final validScope = scope.where((idx) => idx < chapters.length).toSet();
+
+    if (validScope.isEmpty) {
+      throw Exception('章节范围内无有效章节');
+    }
+
+    // 获取范围内章节列表
+    final scopedChapters = <BookChapter>[];
+    for (int i = 0; i < chapters.length; i++) {
+      if (validScope.contains(i)) {
+        scopedChapters.add(chapters[i]);
+      }
+      if (scopedChapters.length == validScope.length) break;
+    }
+
+    if (scopedChapters.isEmpty) {
+      throw Exception('书籍<${book.name}>未找到章节信息');
+    }
+
+    // 计算分割后的 EPUB 数量
+    final epubCount = (scopedChapters.length / size).ceil();
+    String? lastOutputPath;
+
+    _currentTask = ExportTask(
+      book: book,
+      format: ExportFormat.epub,
+      outputPath: outputDir,
+      totalChapters: scopedChapters.length,
+      status: ExportStatus.exporting,
+    );
+
+    for (int epubIndex = 0; epubIndex < epubCount; epubIndex++) {
+      // 计算当前 EPUB 包含的章节范围
+      final start = epubIndex * size;
+      final end = (epubIndex + 1) * size;
+      final epubChapters = scopedChapters.sublist(
+        start,
+        end > scopedChapters.length ? scopedChapters.length : end,
+      );
+
+      // 生成分割 EPUB 文件名（对应原项目 getExportFileName("epub", epubIndex + 1)）
+      final fileName = book.getExportFileName('epub', epubIndex + 1);
+      final outputPath = path.join(outputDir, fileName);
+
+      // 生成 EPUB 字节
+      final epubBytes = await _exportToEpubBytes(book, epubChapters);
+
+      // 写入文件
+      final file = File(outputPath);
+      await file.writeAsBytes(epubBytes);
+
+      // 导出到 WebDav（对应原项目 AppConfig.exportToWebDav）
+      if (AppConfig.instance.exportToWebDav) {
+        await AppWebDav().exportWebDavBytes(Uint8List.fromList(epubBytes), fileName);
+      }
+
+      _currentTask = _currentTask?.copyWith(
+        currentChapterIndex: end > scopedChapters.length ? scopedChapters.length : end,
+      );
+
+      lastOutputPath = outputPath;
+    }
+
+    _currentTask = _currentTask?.copyWith(
+      status: ExportStatus.completed,
+      currentChapterIndex: scopedChapters.length,
+    );
+
+    return lastOutputPath ?? outputDir;
+  }
+
+  /// 解析章节范围字符串（对应原项目 CustomExporter.parseScope）
+  ///
+  /// 格式: "1-5,8,10-18" → {1,2,3,4,5,8,10,11,12,13,14,15,16,17,18}
+  Set<int> _parseScope(String scopeStr) {
+    final result = <int>{};
+    final parts = scopeStr.split(',');
+    for (final part in parts) {
+      final trimmed = part.trim();
+      if (trimmed.isEmpty) continue;
+      if (trimmed.contains('-')) {
+        final range = trimmed.split('-');
+        if (range.length == 2) {
+          final start = int.tryParse(range[0].trim());
+          final end = int.tryParse(range[1].trim());
+          if (start != null && end != null && start <= end) {
+            for (int i = start; i <= end; i++) {
+              result.add(i);
+            }
+          }
+        }
+      } else {
+        final num = int.tryParse(trimmed);
+        if (num != null) {
+          result.add(num);
+        }
+      }
+    }
+    return result;
   }
 
   /// 生成 content.opf 文件（对应原项目 setEpubMetadata L624-634）
@@ -521,8 +724,7 @@ p {
   ) async {
     final contentProcessor = ContentProcessor.get(book);
     final useReplace =
-        (AppConfig.instance.prefs.getBool('exportUseReplace') ?? false) &&
-        book.getUseReplaceRule();
+        AppConfig.instance.exportUseReplace && book.getUseReplaceRule();
 
     for (int i = 0; i < chapters.length; i++) {
       final chapter = chapters[i];

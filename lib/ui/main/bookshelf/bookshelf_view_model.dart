@@ -462,6 +462,14 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
     }
   }
 
+  /// 通过 JSON 字符串直接导入书架（对应原项目 Line 156-186: importBookshelfByJson）
+  ///
+  /// 公共方法，使用当前 state 中的 groupId
+  /// [json] - JSON 字符串（书籍信息数组）
+  Future<void> importBookshelfByJson(String json) async {
+    await _importBookshelfByJson(json, state.groupId);
+  }
+
   /// 通过 JSON 导入书架（对应原项目 Line 156-186: importBookshelfByJson）
   Future<void> _importBookshelfByJson(String json, int groupId) async {
     try {

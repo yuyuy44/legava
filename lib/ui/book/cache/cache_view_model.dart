@@ -262,11 +262,16 @@ class CacheViewModel extends StateNotifier<CacheState> {
   }
 
   /// 导出书籍（对应原项目 exportBook / ExportBookService）
+  ///
+  /// [epubSize] 分割导出时每个 EPUB 包含的最大章节数（对应原项目 ExportConfig.epubSize）
+  /// [epubScope] 自定义导出章节范围，如 "1-5,8,10-18"（对应原项目 ExportConfig.epubScope）
   Future<String?> exportBook(
     Book book,
     String exportPath,
-    String exportType,
-  ) async {
+    String exportType, {
+    int epubSize = 1,
+    String? epubScope,
+  }) async {
     try {
       // 确定导出格式
       final format = exportType.toLowerCase() == 'epub'
@@ -275,7 +280,13 @@ class CacheViewModel extends StateNotifier<CacheState> {
 
       // 调用 ExportBookService 导出书籍
       final service = ExportBookService();
-      final outputPath = await service.exportBook(book, format, exportPath);
+      final outputPath = await service.exportBook(
+        book,
+        format,
+        exportPath,
+        epubSize: epubSize,
+        epubScope: epubScope,
+      );
 
       return outputPath;
     } catch (e) {

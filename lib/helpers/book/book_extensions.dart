@@ -5,6 +5,9 @@ import '../../data/entities/book.dart';
 import '../../constants/book_type.dart';
 import '../../models/local_book/local_book.dart'; // LocalBookUtils
 import '../../utils/string_extensions.dart'; // normalizeFileName
+import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
+import '../config/app_config.dart'; // AppConfig
+import '../../constants/app_log.dart'; // AppLog
 
 /// Book扩展方法
 extension BookExtensions on Book {
@@ -90,17 +93,60 @@ extension BookExtensions on Book {
   }
 
   /// 获取导出文件名（对应原项目 getExportFileName）
-  String getExportFileName(String suffix, [int? epubIndex]) {
-    // 对齐原项目：使用默认规则 "书名 作者：真实作者.后缀"
-    // 如果有 epubIndex，则添加序号 "书名 作者：真实作者 [序号].后缀"
+  ///
+  /// 当 [epubIndex] 不为空时，使用 [AppConfig.episodeExportFileName] 脚本生成分割文件名；
+  /// 否则使用 [AppConfig.bookExportFileName] 脚本生成完整导出文件名。
+  ///
+  /// 脚本中可使用变量: name, author, epubIndex
+  String getExportFileName(String suffix, [int? epubIndex, String? jsStr]) {
     final realAuthor = getRealAuthor();
     final normalizedSuffix = (suffix as String?).normalizeFileName();
 
-    if (epubIndex != null && epubIndex > 0) {
-      return '$name 作者：$realAuthor [$epubIndex].$normalizedSuffix';
+    if (epubIndex != null) {
+      // 分割导出文件名（对应原项目 getExportFileName(suffix, epubIndex, jsStr)）
+      final script = jsStr ?? AppConfig.instance.episodeExportFileName;
+      final defaultName = '$name 作者：$realAuthor [$epubIndex].$normalizedSuffix';
+      if (script == null || script.isEmpty) {
+        return defaultName;
+      }
+      try {
+        final manager = JsEngineManager.createSync();
+        final runtime = manager.createEngine('export-filename');
+        final jsCode = '''
+var name = "${_escapeJsString(name)}";
+var author = "${_escapeJsString(realAuthor)}";
+var epubIndex = $epubIndex;
+$script
+''';
+        final result = runtime.evaluate(jsCode);
+        return '${result.stringResult}.$normalizedSuffix'.normalizeFileName();
+      } catch (e) {
+        AppLog().put('导出书名规则错误,使用默认规则\n$e');
+        return defaultName;
+      }
     }
 
-    return '$name 作者：$realAuthor.$normalizedSuffix';
+    // 完整导出文件名（对应原项目 getExportFileName(suffix)）
+    final script = AppConfig.instance.bookExportFileName;
+    final defaultName = '$name 作者：$realAuthor.$normalizedSuffix';
+    if (script == null || script.isEmpty) {
+      return defaultName;
+    }
+    try {
+      final manager = JsEngineManager.createSync();
+      final runtime = manager.createEngine('export-filename');
+      final jsCode = '''
+var epubIndex = "";
+var name = "${_escapeJsString(name)}";
+var author = "${_escapeJsString(realAuthor)}";
+$script
+''';
+      final result = runtime.evaluate(jsCode);
+      return '${result.stringResult}.$normalizedSuffix';
+    } catch (e) {
+      AppLog().put('导出书名规则错误,使用默认规则\n$e');
+      return defaultName;
+    }
   }
 
   /// 检查本地是否修改（对应原项目 isLocalModified）
@@ -168,4 +214,38 @@ extension BookExtensions on Book {
     // 如果有自定义简介，优先使用；否则使用默认简介
     return customIntro?.isNotEmpty == true ? customIntro : intro;
   }
+}
+
+/// 尝试解析导出文件名 JS 脚本（对应原项目 tryParesExportFileName）
+///
+/// 验证 [jsStr] 是否为可执行的 JS 脚本，使用测试变量进行评估。
+/// 脚本中可使用变量: name, author, epubIndex
+///
+/// @param jsStr 待验证的 JS 脚本字符串
+/// @return 脚本是否可正常执行
+bool tryParesExportFileName(String jsStr) {
+  try {
+    final manager = JsEngineManager.createSync();
+    final runtime = manager.createEngine('export-filename-verify');
+    final jsCode = '''
+var name = "name";
+var author = "author";
+var epubIndex = "epubIndex";
+$jsStr
+''';
+    runtime.evaluate(jsCode);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+/// 转义 JS 字符串中的特殊字符（用于安全注入 JS 代码）
+String _escapeJsString(String text) {
+  return text
+      .replaceAll('\\', '\\\\')
+      .replaceAll('"', '\\"')
+      .replaceAll('\n', '\\n')
+      .replaceAll('\r', '\\r')
+      .replaceAll('\t', '\\t');
 }

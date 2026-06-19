@@ -1,7 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/data/app_database.dart';
 
 /// 分组管理对话框 - 对应原 Android 项目的 GroupManageDialog.kt
+///
+/// 通过 flowGroups() 实时监听分组变化自动刷新列表（对应原项目 Line 57-63: initData）
 class GroupManageDialog extends StatefulWidget {
+  /// 初始分组列表（用于首次显示，后续通过 flowGroups() 实时更新）
   final List<String> groups;
   final Function(String) onAddGroup;
   final Function(String) onDeleteGroup;
@@ -22,10 +27,45 @@ class GroupManageDialog extends StatefulWidget {
 class _GroupManageDialogState extends State<GroupManageDialog> {
   final _newGroupNameController = TextEditingController();
 
+  /// 内部分组列表（通过 flowGroups() 实时更新）
+  List<String> _groups = [];
+
+  /// 分组数据流订阅（对应原项目 lifecycleScope.launch { flowGroups().collect }）
+  StreamSubscription<List<String>>? _groupsSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    // 使用传入的初始分组列表（对应原项目 adapter 初始数据）
+    _groups = List.from(widget.groups);
+    // 启动 flowGroups() 实时监听（对应原项目 Line 57-63: initData）
+    _subscribeToGroups();
+  }
+
   @override
   void dispose() {
     _newGroupNameController.dispose();
+    _groupsSubscription?.cancel();
     super.dispose();
+  }
+
+  /// 订阅分组数据流（对应原项目 Line 57-63: initData）
+  ///
+  /// 通过 flowGroups() 实时监听分组变化自动刷新列表
+  void _subscribeToGroups() {
+    _groupsSubscription = appDb.bookSourceDao.flowGroups().listen(
+      (groups) {
+        if (mounted) {
+          setState(() {
+            _groups = groups;
+          });
+        }
+      },
+      onError: (e) {
+        // 监听错误时忽略，保留当前显示的数据
+        debugPrint('GroupManageDialog: 监听分组变化失败: $e');
+      },
+    );
   }
 
   @override
@@ -63,12 +103,12 @@ class _GroupManageDialogState extends State<GroupManageDialog> {
               ],
             ),
             const Divider(),
-            // 分组列表
+            // 分组列表（使用 _groups 实时数据，对应原项目 adapter.setItems(it)）
             Expanded(
               child: ListView.builder(
-                itemCount: widget.groups.length,
+                itemCount: _groups.length,
                 itemBuilder: (context, index) {
-                  final group = widget.groups[index];
+                  final group = _groups[index];
                   return ListTile(
                     title: Text(group),
                     trailing: Row(

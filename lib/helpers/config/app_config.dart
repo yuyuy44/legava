@@ -1131,6 +1131,20 @@ class AppConfig {
     }
   }
 
+  /// 分割导出文件名配置（对应原项目 AppConfig.episodeExportFileName）
+  ///
+  /// 用于自定义导出（按章节范围分割）时的文件名 JS 脚本
+  /// 脚本中可使用变量: name, author, epubIndex
+  String? get episodeExportFileName =>
+      prefs.getString(PreferKey.episodeExportFileName);
+  set episodeExportFileName(String? value) {
+    if (value == null || value.isEmpty) {
+      prefs.remove(PreferKey.episodeExportFileName);
+    } else {
+      prefs.setString(PreferKey.episodeExportFileName, value);
+    }
+  }
+
   /// 导出书籍路径（对应原项目 ACache exportBookPath）
   String? get exportBookPath => prefs.getString(PreferKey.exportBookPath);
   set exportBookPath(String? value) {

@@ -2,9 +2,47 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:archive/archive.dart' as archive;
+import 'package:intl/intl.dart';
 
 /// 字符串工具类 - 对应原 Android 项目的 StringUtils.kt
 class StringUtils {
+  /// 日期转换常量（对应原项目 Line 22-24）
+  static const int _hourOfDay = 24;
+  static const int _dayOfYesterday = 2;
+  static const int _timeUnit = 60;
+
+  /// 中文数字映射表（对应原项目 chnMap Line 30-51）
+  static const Map<String, int> _chnMap = {
+    '零': 0,
+    '一': 1,
+    '二': 2,
+    '三': 3,
+    '四': 4,
+    '五': 5,
+    '六': 6,
+    '七': 7,
+    '八': 8,
+    '九': 9,
+    '十': 10,
+    '〇': 0,
+    '壹': 1,
+    '贰': 2,
+    '叁': 3,
+    '肆': 4,
+    '伍': 5,
+    '陆': 6,
+    '柒': 7,
+    '捌': 8,
+    '玖': 9,
+    '拾': 10,
+    '两': 2,
+    '百': 100,
+    '佰': 100,
+    '千': 1000,
+    '仟': 1000,
+    '万': 10000,
+    '亿': 100000000,
+  };
   /// 首字母大写
   static String toFirstCapital(String str) {
     if (str.isEmpty) return str;
@@ -209,91 +247,150 @@ class StringUtils {
     );
   }
 
-  /// 字符串转整数（支持中文数字）
-  static int stringToInt(String input) {
-    if (input.isEmpty) return -1;
+  /// 字符串转数字（对应原项目 stringToInt Line 209-219）
+  ///
+  /// 先 fullToHalf 全角转半角，再移除空白字符，最后尝试解析；
+  /// 解析失败时降级为中文数字转换。
+  static int stringToInt(String? input) {
+    if (input == null) return -1;
 
-    // 尝试直接解析阿拉伯数字
-    final arabic = int.tryParse(input);
+    // 对应原项目: val num = fullToHalf(str).replace("\\s+".toRegex(), "")
+    final num = fullToHalf(input).replaceAll(RegExp(r'\s+'), '');
+
+    // 对应原项目: runCatching { Integer.parseInt(num) }.getOrElse { chineseNumToInt(num) }
+    final arabic = int.tryParse(num);
     if (arabic != null) return arabic;
 
-    // 尝试中文数字转换
-    // 这里需要导入ChineseUtils，但由于循环依赖问题，我们直接实现
-    return _chineseNumToInt(input) ?? -1;
+    return chineseNumToInt(num);
   }
 
-  /// 内部方法：中文数字转阿拉伯数字
-  static int? _chineseNumToInt(String chineseNum) {
-    if (chineseNum.isEmpty) return null;
+  /// 中文大写数字转数字（对应原项目 chineseNumToInt Line 153-204）
+  ///
+  /// 支持两种形式：
+  /// 1. "一零二五" 形式（逐字转换，Line 160-165）
+  /// 2. "一千零二十五"、"一千二" 形式（权重计算，Line 168-203），包含亿位处理
+  static int chineseNumToInt(String chNum) {
+    // 单字符直接查表（对应原项目隐式行为）
+    final single = _chnMap[chNum];
+    if (single != null) return single;
 
-    const Map<String, int> chineseNumMap = {
-      '零': 0,
-      '一': 1,
-      '二': 2,
-      '三': 3,
-      '四': 4,
-      '五': 5,
-      '六': 6,
-      '七': 7,
-      '八': 8,
-      '九': 9,
-      '十': 10,
-      '百': 100,
-      '千': 1000,
-      '万': 10000,
-      '亿': 100000000,
-      '壹': 1,
-      '贰': 2,
-      '叁': 3,
-      '肆': 4,
-      '伍': 5,
-      '陆': 6,
-      '柒': 7,
-      '捌': 8,
-      '玖': 9,
-      '拾': 10,
-      '佰': 100,
-      '仟': 1000,
-    };
-
-    try {
-      if (chineseNumMap.containsKey(chineseNum)) {
-        return chineseNumMap[chineseNum];
-      }
-
-      int result = 0;
-      int temp = 0;
-      int unit = 1;
-
-      for (int i = chineseNum.length - 1; i >= 0; i--) {
-        final char = chineseNum[i];
-        final value = chineseNumMap[char];
-
-        if (value == null) return null;
-
-        if (value < 10) {
-          temp = value;
-        } else if (value == 10) {
-          if (temp == 0) temp = 1;
-          result += temp * value;
-          temp = 0;
-        } else {
-          unit = value;
-          if (temp > 0) {
-            result += temp * unit;
-            temp = 0;
-          } else {
-            result += unit;
-          }
-          unit = 1;
+    // "一零二五" 形式（逐字转换，对应原项目 Line 160-165）
+    // 当所有字符都是数字字符（值 0-9，不含十百千万亿等权重位）时，逐字转换拼接
+    if (chNum.length > 1) {
+      bool allDigits = true;
+      for (int i = 0; i < chNum.length; i++) {
+        final v = _chnMap[chNum[i]];
+        if (v == null || v >= 10) {
+          allDigits = false;
+          break;
         }
       }
-
-      result += temp * unit;
-      return result;
-    } catch (e) {
-      return null;
+      if (allDigits) {
+        final buf = StringBuffer();
+        for (int i = 0; i < chNum.length; i++) {
+          buf.write(_chnMap[chNum[i]]);
+        }
+        return int.tryParse(buf.toString()) ?? -1;
+      }
     }
+
+    // "一千零二十五", "一千二" 形式（权重计算，对应原项目 Line 168-203）
+    try {
+      int result = 0;
+      int tmp = 0;
+      int billion = 0;
+
+      for (int i = 0; i < chNum.length; i++) {
+        final tmpNum = _chnMap[chNum[i]];
+        if (tmpNum == null) return -1;
+
+        if (tmpNum == 100000000) {
+          // 亿位处理（对应原项目 Line 172-178）
+          result += tmp;
+          result *= tmpNum;
+          billion = billion * 100000000 + result;
+          result = 0;
+          tmp = 0;
+        } else if (tmpNum == 10000) {
+          // 万位处理（对应原项目 Line 180-184）
+          result += tmp;
+          result *= tmpNum;
+          tmp = 0;
+        } else if (tmpNum >= 10) {
+          // 十、百、千位处理（对应原项目 Line 186-191）
+          if (tmp == 0) tmp = 1;
+          result += tmpNum * tmp;
+          tmp = 0;
+        } else {
+          // 数字位处理（对应原项目 Line 193-198）
+          if (i >= 2 &&
+              i == chNum.length - 1 &&
+              (_chnMap[chNum[i - 1]] ?? 0) > 10) {
+            tmp = tmpNum * _chnMap[chNum[i - 1]]! ~/ 10;
+          } else {
+            tmp = tmp * 10 + tmpNum;
+          }
+        }
+      }
+      return result + tmp + billion;
+    } catch (e) {
+      return -1;
+    }
+  }
+
+  /// 将日期转换成昨天、今天、明天（对应原项目 dateConvert Line 56-98）
+  ///
+  /// [source] 日期字符串
+  /// [pattern] 日期格式
+  static String dateConvert(String source, String pattern) {
+    try {
+      final format = DateFormat(pattern);
+      final date = format.parse(source);
+      final curTime = DateTime.now().millisecondsSinceEpoch;
+
+      // 将毫秒转换成秒（对应原项目 difSec）
+      final difSec = ((curTime - date.millisecondsSinceEpoch).abs() ~/ 1000);
+      final difMin = difSec ~/ 60;
+      final difHour = difMin ~/ 60;
+      final difDate = difHour ~/ 60;
+
+      // Calendar.HOUR 为 0-11，对应原项目 calendar.get(Calendar.HOUR)
+      final oldHour = date.hour % 12;
+
+      // 如果没有时间（对应原项目 Line 70-81）
+      if (oldHour == 0) {
+        // 比日期:昨天今天和明天
+        if (difDate == 0) return '今天';
+        if (difDate < _dayOfYesterday) return '昨天';
+        return DateFormat('yyyy-MM-dd').format(date);
+      }
+
+      // 有时间（对应原项目 Line 83-93）
+      if (difSec < _timeUnit) return '$difSec秒前';
+      if (difMin < _timeUnit) return '$difMin分钟前';
+      if (difHour < _hourOfDay) return '$difHour小时前';
+      if (difDate < _dayOfYesterday) return '昨天';
+      return DateFormat('yyyy-MM-dd').format(date);
+    } catch (e) {
+      // 对应原项目 .onFailure { it.printOnDebug() }
+      return '';
+    }
+  }
+
+  /// 移除 \uXXXX 格式的 UTF 字符（对应原项目 removeUTFCharacters Line 303-314）
+  ///
+  /// 将形如 `\u4e2d` 的字面转义序列替换为对应字符
+  static String? removeUTFCharacters(String? data) {
+    if (data == null) return null;
+
+    // 对应原项目: Pattern.compile("\\\\u(\\p{XDigit}{4})")
+    final regex = RegExp(r'\\u([0-9a-fA-F]{4})');
+    return data.replaceAllMapped(regex, (match) {
+      final hex = match.group(1)!;
+      // 对应原项目: Integer.parseInt(m.group(1)!!, 16).toChar()
+      final charCode = int.parse(hex, radix: 16);
+      return String.fromCharCode(charCode);
+    });
   }
 
   /// 正则替换（对应原项目 StringUtils.replaceWithRegex）

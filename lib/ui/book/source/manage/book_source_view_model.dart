@@ -366,7 +366,26 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
     await enableSources(false, sources);
   }
 
-  /// 启用/禁用发现（对应原项目 enableExplore）
+  /// 启用/禁用发现（对应原项目 enableExplore Line 86-90）
+  ///
+  /// 支持单个书源操作：
+  /// - 单个启用：enableExplore(true, source)
+  /// - 单个禁用：enableExplore(false, source)
+  Future<void> enableExplore(bool enable, BookSourcePart source) async {
+    try {
+      await _bookSourceDao.enableExplore(
+        bookSourceUrl: source.bookSourceUrl,
+        enable: enable,
+      );
+    } catch (e) {
+      AppLog().put('BookSourceManage: 启用/禁用发现失败', error: e);
+    }
+  }
+
+  /// 启用/禁用发现（批量，对应原项目 enableExplore Line 86-90）
+  ///
+  /// [enable] - true 启用，false 禁用
+  /// [sources] - 待操作的书源列表
   Future<void> enableExploreSources(
     bool enable,
     List<BookSourcePart> sources,
@@ -381,6 +400,16 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
     } catch (e) {
       AppLog().put('BookSourceManage: 启用/禁用发现失败', error: e);
     }
+  }
+
+  /// 批量启用选中书源的发现功能（对应原项目 enableSelectExplore Line 92-96）
+  Future<void> enableSelectExplore(List<BookSourcePart> sources) async {
+    await enableExploreSources(true, sources);
+  }
+
+  /// 批量禁用选中书源的发现功能（对应原项目 disableSelectExplore Line 98-102）
+  Future<void> disableSelectExplore(List<BookSourcePart> sources) async {
+    await enableExploreSources(false, sources);
   }
 
   /// 添加到分组（对应原项目 selectionAddToGroups）
