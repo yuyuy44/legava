@@ -1,6 +1,11 @@
-import 'package:flutter/widgets.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../entities/base_manga_page.dart';
 import '../entities/reader_loading.dart';
+import '../entities/epaper_transformation.dart';
+import '../entities/grayscale_transformation.dart';
+import '../config/manga_color_filter_config.dart';
 
 /// 视图类型常量
 class MangaViewType {
@@ -38,14 +43,40 @@ class MangaDiffCallback {
 /// - DiffUtil 差异对比优化
 /// - ViewHolder 类型管理（LOADING_VIEW, CONTENT_VIEW）
 /// - 预加载支持（PreloadModelProvider）
+/// - 色彩滤镜支持（setMangaImageColorFilter）
+/// - EInk 电纸屏变换（enableMangaEInk, updateThreshold）
+/// - 灰度变换（enableGray）
+/// - 图片加载重试机制（loadImageWithRetry）
 class MangaAdapter extends ChangeNotifier {
   final List<dynamic> _items = [];
   final List<Widget Function(BuildContext)> _footerViews = [];
+
+  /// 是否横向滚动（对应原项目 isHorizontal）
+  bool isHorizontal = false;
+
+  /// 色彩滤镜配置（对应原项目 mConfig: MangaColorFilterConfig）
+  MangaColorFilterConfig? _mConfig;
+
+  /// 当前变换（对应原项目 mTransformation: BitmapTransformation?）
+  /// Flutter 中使用 ColorFilter 替代 BitmapTransformation
+  ColorFilter? _mTransformation;
+
+  /// 当前 EInk 阈值（对应原项目 currentMangaEInkThreshold）
+  int _currentMangaEInkThreshold = 0;
 
   List<dynamic> get items => _items;
   int get itemCount => getActualItemCount() + getFooterCount();
   bool get isEmpty => _items.isEmpty;
   bool get isNotEmpty => !isEmpty;
+
+  /// 获取当前色彩滤镜配置
+  MangaColorFilterConfig? get mConfig => _mConfig;
+
+  /// 获取当前变换（ColorFilter）
+  ColorFilter? get mTransformation => _mTransformation;
+
+  /// 获取当前 EInk 阈值
+  int get currentMangaEInkThreshold => _currentMangaEInkThreshold;
 
   /// 获取指定位置的项目
   dynamic getItem(int position) {
@@ -135,5 +166,230 @@ class MangaAdapter extends ChangeNotifier {
       return item.imageUrl;
     }
     return null;
+  }
+
+  // ==================== 色彩滤镜支持（对应原项目 setMangaImageColorFilter）====================
+
+  /// 设置漫画图片色彩滤镜（对应原项目 setMangaImageColorFilter Line 248-251）
+  ///
+  /// 根据 [config] 中的 RGBA 值生成 ColorFilter.matrix
+  /// 矩阵逻辑：将每个通道值减去配置值（反向调整）
+  void setMangaImageColorFilter(MangaColorFilterConfig config) {
+    _mConfig = config;
+    notifyListeners();
+  }
+
+  /// 获取色彩滤镜 ColorFilter（对应原项目 PageViewHolder.setImageColorFilter Line 112-128）
+  ///
+  /// 根据 [_mConfig] 的 RGBA 值生成 ColorFilter.matrix
+  /// 矩阵逻辑与原项目一致：每个通道乘以 (255 - config) / 255
+  ColorFilter? getImageColorFilter() {
+    final config = _mConfig;
+    if (config == null) return null;
+    if (config.r == 0 && config.g == 0 && config.b == 0 && config.a == 0) {
+      return null;
+    }
+
+    // 校验 ARGB 值范围（对应原项目 require 块 Line 113-119）
+    assert(
+      config.r >= 0 && config.r <= 255 &&
+          config.g >= 0 && config.g <= 255 &&
+          config.b >= 0 && config.b <= 255 &&
+          config.a >= 0 && config.a <= 255,
+      'ARGB values must be between 0-255',
+    );
+
+    // 构建颜色矩阵（对应原项目 Line 121-126）
+    final matrix = <double>[
+      (255 - config.r) / 255.0, 0, 0, 0, 0,
+      0, (255 - config.g) / 255.0, 0, 0, 0,
+      0, 0, (255 - config.b) / 255.0, 0, 0,
+      0, 0, 0, (255 - config.a) / 255.0, 0,
+    ];
+
+    return ColorFilter.matrix(matrix);
+  }
+
+  // ==================== EInk 电纸屏变换（对应原项目 enableMangaEInk, updateThreshold）====================
+
+  /// 启用/禁用 EInk 电纸屏模式（对应原项目 enableMangaEInk Line 253-261）
+  ///
+  /// [enable] 是否启用
+  /// [value] 二值化阈值（0-255）
+  void enableMangaEInk(bool enable, int value) {
+    if (enable) {
+      _currentMangaEInkThreshold = value;
+      _mTransformation = EpaperTransformation(threshold: value).colorFilter;
+    } else {
+      _mTransformation = null;
+    }
+    notifyListeners();
+  }
+
+  /// 更新 EInk 阈值（对应原项目 updateThreshold Line 263-269）
+  ///
+  /// 仅当阈值变化时更新变换并通知
+  void updateThreshold(int mangaEInkThreshold) {
+    if (_currentMangaEInkThreshold != mangaEInkThreshold) {
+      _currentMangaEInkThreshold = mangaEInkThreshold;
+      _mTransformation = EpaperTransformation(
+        threshold: mangaEInkThreshold,
+      ).colorFilter;
+      notifyListeners();
+    }
+  }
+
+  // ==================== 灰度变换（对应原项目 enableGray）====================
+
+  /// 启用/禁用灰度模式（对应原项目 enableGray Line 272-279）
+  ///
+  /// [enable] 是否启用灰度
+  void enableGray(bool enable) {
+    if (enable) {
+      _mTransformation = GrayscaleTransformation.colorFilter;
+    } else {
+      _mTransformation = null;
+    }
+    notifyListeners();
+  }
+
+  // ==================== 图片加载重试机制 ====================
+
+  /// 图片加载最大重试次数
+  static const int maxRetryCount = 3;
+
+  /// 构建带重试机制的图片 Widget（对应原项目 MangaVH.loadImageWithRetry）
+  ///
+  /// 图片加载失败后自动重试（最多 [maxRetryCount] 次）
+  /// 重试间隔递增：1s, 2s, 4s
+  ///
+  /// [imageUrl] 图片 URL
+  /// [httpHeaders] HTTP 请求头
+  /// [placeholder] 加载中占位 Widget 构建器
+  /// [errorWidget] 最终失败时的错误 Widget 构建器
+  Widget loadImageWithRetry({
+    required String imageUrl,
+    Map<String, String>? httpHeaders,
+    WidgetBuilder? placeholder,
+    WidgetBuilder? errorWidget,
+  }) {
+    return _RetryableMangaImage(
+      imageUrl: imageUrl,
+      httpHeaders: httpHeaders,
+      colorFilter: _mTransformation ?? getImageColorFilter(),
+      placeholder: placeholder,
+      errorWidget: errorWidget,
+    );
+  }
+}
+
+/// 带重试机制的漫画图片 Widget
+///
+/// 图片加载失败后自动重试（最多 3 次），重试间隔递增
+class _RetryableMangaImage extends StatefulWidget {
+  final String imageUrl;
+  final Map<String, String>? httpHeaders;
+  final ColorFilter? colorFilter;
+  final WidgetBuilder? placeholder;
+  final WidgetBuilder? errorWidget;
+
+  const _RetryableMangaImage({
+    required this.imageUrl,
+    this.httpHeaders,
+    this.colorFilter,
+    this.placeholder,
+    this.errorWidget,
+  });
+
+  @override
+  State<_RetryableMangaImage> createState() => _RetryableMangaImageState();
+}
+
+class _RetryableMangaImageState extends State<_RetryableMangaImage> {
+  int _retryCount = 0;
+  Timer? _retryTimer;
+  bool _isRetrying = false;
+
+  @override
+  void dispose() {
+    _retryTimer?.cancel();
+    super.dispose();
+  }
+
+  /// 计算重试间隔（递增：1s, 2s, 4s）
+  Duration _getRetryDelay(int retryCount) {
+    return Duration(seconds: 1 << retryCount); // 2^retryCount 秒
+  }
+
+  /// 触发重试
+  void _retry() {
+    if (_retryCount >= MangaAdapter.maxRetryCount) return;
+    if (_isRetrying) return;
+
+    _isRetrying = true;
+    final delay = _getRetryDelay(_retryCount);
+    _retryTimer = Timer(delay, () {
+      if (!mounted) return;
+      setState(() {
+        _retryCount++;
+        _isRetrying = false;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 使用 retryCount 作为 key，使 CachedNetworkImage 在重试时重新加载
+    final imageWidget = CachedNetworkImage(
+      key: ValueKey('${widget.imageUrl}_$_retryCount'),
+      imageUrl: widget.imageUrl,
+      fit: BoxFit.fitWidth,
+      width: double.infinity,
+      httpHeaders: widget.httpHeaders,
+      placeholder: (context, url) {
+        if (widget.placeholder != null) {
+          return widget.placeholder!(context);
+        }
+        return const Center(child: CircularProgressIndicator());
+      },
+      errorWidget: (context, url, error) {
+        // 自动重试（最多 maxRetryCount 次）
+        if (_retryCount < MangaAdapter.maxRetryCount && !_isRetrying) {
+          _retry();
+        }
+        if (widget.errorWidget != null && _retryCount >= MangaAdapter.maxRetryCount) {
+          return widget.errorWidget!(context);
+        }
+        return Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.error_outline, size: 48, color: Colors.grey),
+              const SizedBox(height: 8),
+              if (_retryCount < MangaAdapter.maxRetryCount)
+                Text(
+                  '加载失败，重试中... (${_retryCount + 1}/${MangaAdapter.maxRetryCount})',
+                  style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                )
+              else
+                Text(
+                  '加载失败',
+                  style: TextStyle(color: Colors.grey[600]),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+
+    // 应用色彩滤镜/变换（对应原项目 mTransformation）
+    if (widget.colorFilter != null) {
+      return ColorFiltered(
+        colorFilter: widget.colorFilter!,
+        child: imageWidget,
+      );
+    }
+
+    return imageWidget;
   }
 }

@@ -329,6 +329,12 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   /// 获取当前书源（对应原项目 AudioPlay.bookSource）
   BookSource? get bookSource => state.bookSource;
 
+  /// 获取当前播放状态（供 AudioPlayService 等外部模块访问）
+  ///
+  /// StateNotifier.state 是 protected 成员，外部模块无法直接访问。
+  /// 此 getter 提供只读访问，对应原项目 AudioPlay 的公开字段。
+  AudioPlayState get currentState => state;
+
   /// 设置书源（对应原项目 AudioPlay.bookSource setter）
   void setBookSource(BookSource? source) {
     state = state.copyWith(bookSource: source);

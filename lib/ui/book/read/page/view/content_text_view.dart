@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math; // math.max, math.min
 import 'package:flutter/material.dart';
 import '../entities/text_line.dart'; // TextLine
@@ -12,6 +13,8 @@ import '../provider/text_page_factory.dart';
 import '../delegate/page_delegate.dart';
 import '../provider/chapter_provider.dart'; // ChapterProvider
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/data/entities/bookmark.dart'; // Bookmark
+import 'package:legado_flutter/models/read_book.dart'; // ReadBookNotifier
 
 /// 内容文本视图 - 对应原 Android 项目的 ContentTextView.kt
 ///
@@ -675,6 +678,126 @@ class _ContentTextViewState extends State<ContentTextView> {
 
   /// 光标宽度（对应原项目 ContentTextView.cursorWidth Line 702）
   static const double cursorWidth = 24.0;
+
+  // ==================== 书签创建（对应原项目 createBookmark Line 637-651）====================
+
+  /// 从当前选中位置创建书签（对应原项目 createBookmark Line 637-651）
+  ///
+  /// 返回包含选中位置信息的 [Bookmark] 对象，如果无法创建则返回 null
+  ///
+  /// 书签包含：
+  /// - bookName: 书名（来自 ReadBook.book）
+  /// - bookAuthor: 作者（来自 ReadBook.book）
+  /// - chapterIndex: 章节索引
+  /// - chapterPos: 章节位置（基于页面索引和行列位置计算）
+  /// - chapterName: 章节名称
+  /// - bookText: 选中的文本
+  Bookmark? createBookmark() {
+    // 获取选中位置所在的页面（对应原项目 Line 638）
+    final page = _relativePage(selectStart.relativePagePos);
+    // 获取页面所属的章节（对应原项目 page.getTextChapter()）
+    final chapter = page.textChapter;
+
+    // 获取当前阅读的书籍（对应原项目 ReadBook.book）
+    // 通过 ReadBookNotifier 公开 getter 访问，避免使用受保护的 state 成员
+    final book = ReadBookNotifier.instance?.book;
+    if (book == null) return null;
+
+    // 创建书签（对应原项目 book.createBookMark().apply { ... }）
+    return book.createBookMark().copyWith(
+      chapterIndex: page.chapterIndex,
+      chapterPos: chapter.getReadLength(page.index) +
+          page.getPosByLineColumn(
+            selectStart.lineIndex,
+            selectStart.columnIndex,
+          ),
+      chapterName: chapter.title,
+      bookText: getSelectedText(),
+    );
+  }
+
+  // ==================== 预渲染机制（对应原项目 preRenderPage Line 176-199）====================
+
+  /// 预渲染线程的替代方案
+  ///
+  /// 原项目使用 Executors.newSingleThreadExecutor 在后台线程预渲染
+  /// Flutter 中 Canvas 操作必须在主线程执行，使用微任务调度避免阻塞当前帧
+  bool _isRenderScheduled = false;
+
+  /// 提交预渲染任务（对应原项目 submitRenderTask Line 172-174）
+  ///
+  /// 使用微任务异步调度预渲染，避免阻塞主线程
+  void submitRenderTask() {
+    if (_isRenderScheduled) return;
+    _isRenderScheduled = true;
+    scheduleMicrotask(() {
+      _isRenderScheduled = false;
+      preRenderPage();
+    });
+  }
+
+  /// 预渲染页面（对应原项目 preRenderPage Line 176-199）
+  ///
+  /// 预渲染前一页、当前页、下一页、下下页
+  /// 如果有页面被重新渲染，则触发重绘
+  void preRenderPage() {
+    var invalidate = false;
+    final factory = widget.callBack.pageFactory;
+
+    // 预渲染前一页（对应原项目 Line 180-182）
+    if (factory.hasPrev() && _renderPage(factory.prevPage)) {
+      invalidate = true;
+    }
+
+    // 预渲染当前页（对应原项目 Line 183-185）
+    if (_renderPage(factory.curPage)) {
+      invalidate = true;
+    }
+
+    // 预渲染下一页（仅滚动模式）（对应原项目 Line 186-188）
+    if (factory.hasNext() &&
+        _renderPage(factory.nextPage) &&
+        widget.callBack.isScroll) {
+      invalidate = true;
+    }
+
+    // 预渲染下下页（仅滚动模式且在可见区域内）（对应原项目 Line 189-193）
+    if (factory.hasNextPlus() &&
+        _renderPage(factory.nextPlusPage) &&
+        widget.callBack.isScroll &&
+        _relativeOffset(2) < ChapterProvider.visibleHeight) {
+      invalidate = true;
+    }
+
+    // 如果有页面被重新渲染，触发重绘（对应原项目 Line 194-197）
+    if (invalidate) {
+      setState(() {
+        _repaintCounter++;
+      });
+      widget.callBack.pageDelegate?.postInvalidate();
+    }
+  }
+
+  /// 渲染单个页面（对应原项目 TextPage.render Line 337-342）
+  ///
+  /// 使用 CanvasRecorder 预录制页面绘制内容
+  /// 返回 true 表示进行了重新录制
+  bool _renderPage(TextPage page) {
+    // 未完成排版的页面不渲染（对应原项目 Line 338）
+    if (!page.isCompleted) return false;
+
+    // 检查是否需要重新录制（对应原项目 canvasRecorder.recordIfNeeded）
+    if (!page.canvasRecorder.needRecord()) return false;
+
+    // 使用 CanvasRecorder 预录制页面内容
+    // 对应原项目: canvasRecorder.recordIfNeeded(view.width, renderHeight) { drawPage(view, this) }
+    page.canvasRecorder.record(
+      ChapterProvider.viewWidth,
+      page.renderHeight,
+      (canvas) => page.drawPage(this, canvas),
+    );
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) {

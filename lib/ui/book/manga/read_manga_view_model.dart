@@ -1,14 +1,18 @@
 import 'dart:io'; // File
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
+import 'package:legado_flutter/data/entities/book_progress.dart';
+import 'package:legado_flutter/helpers/app_webdav.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
 import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/models/read_manga.dart'; // ReadMangaNotifier
 import 'package:legado_flutter/constants/book_type.dart'; // BookType
+import 'package:legado_flutter/ui/app_router.dart'; // navigatorKey
 
 /// 漫画阅读状态
 class ReadMangaState {
@@ -396,6 +400,70 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
       return exists;
     } catch (e) {
       return false;
+    }
+  }
+
+  /// 同步进度（对应原项目 syncBookProgress Line 207-233）
+  ///
+  /// 从 WebDav 拉取阅读进度，与本地进度比较：
+  /// - 进度相同：不处理
+  /// - 本地进度领先：调用 [alertSync] 回调提醒用户
+  /// - 服务器进度领先：自动同步进度到本地
+  ///
+  /// [book] 书籍对象
+  /// [alertSync] 服务器进度落后于本地时的回调（用于提醒用户是否同步）
+  Future<void> syncBookProgress(
+    Book book, {
+    void Function(BookProgress progress)? alertSync,
+  }) async {
+    // 对应原项目 Line 212: if (!AppConfig.syncBookProgress) return
+    if (!AppConfig().syncBookProgress) return;
+
+    try {
+      // 对应原项目 Line 214: AppWebDav.getBookProgress(book)
+      final progress = await AppWebDav().getBookProgress(book);
+
+      // 对应原项目 Line 218: progress ?: return@onSuccess
+      if (progress == null) return;
+
+      // 对应原项目 Line 219-221: 进度相同则不处理
+      if (progress.durChapterIndex == book.durChapterIndex &&
+          progress.durChapterPos == book.durChapterPos) {
+        return;
+      }
+
+      // 对应原项目 Line 222-226: 本地进度领先，调用 alertSync 回调
+      if (progress.durChapterIndex < book.durChapterIndex ||
+          (progress.durChapterIndex == book.durChapterIndex &&
+              progress.durChapterPos < book.durChapterPos)) {
+        alertSync?.call(progress);
+      } else if (progress.durChapterIndex <
+          book.simulatedTotalChapterNum()) {
+        // 对应原项目 Line 227-231: 服务器进度领先，自动同步
+        final mangaNotifier = ReadMangaNotifier();
+        await mangaNotifier.setProgress(progress);
+        AppLog().put(
+          '自动同步阅读进度成功《${book.name}》 ${progress.durChapterTitle}',
+        );
+        _toastOnUi('已同步最新漫画阅读进度');
+      }
+    } catch (e) {
+      // 对应原项目 Line 215-216: onError
+      AppLog().put('拉取阅读进度失败《${book.name}》\n${e.toString()}', error: e);
+    }
+  }
+
+  /// 在 UI 上显示 Toast 提示（对应原项目 context.toastOnUi）
+  void _toastOnUi(String message) {
+    final context = navigatorKey.currentContext;
+    if (context != null) {
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(seconds: 2),
+        ),
+      );
     }
   }
 

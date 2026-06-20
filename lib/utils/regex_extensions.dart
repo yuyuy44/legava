@@ -219,6 +219,21 @@ class RegexExtensions {
   
   // ==================== 正则超时功能（对应原项目 RegexExtensions.kt）====================
   
+  /// 转义替换字符串中的特殊字符（对应原项目 Matcher.quoteReplacement）
+  ///
+  /// 原项目（Java）中，`$` 和 `\` 在 `Matcher.appendReplacement` 中具有特殊含义：
+  /// - `$` 用于引用捕获组（如 `$1`）
+  /// - `\` 用于转义 `$` 和 `\` 本身
+  ///
+  /// 因此需要通过 `Matcher.quoteReplacement` 将 `$` 转义为 `\$`，`\` 转义为 `\\`。
+  ///
+  /// Dart 的 `replaceAll`/`replaceFirst` 中，仅 `$` 具有特殊含义（`$$` → `$`，
+  /// `$1` → 捕获组），`\` 不作为转义字符。此处将 `$` 转义为 `$$`，
+  /// `\` 转义为 `\\` 以保持与原项目一致。
+  static String _quoteReplacement(String s) {
+    return s.replaceAll(r'\', r'\\').replaceAll(r'$', r'$$');
+  }
+  
   /// 带有超时检测的正则替换
   /// 
   /// [text] 原始文本
@@ -294,19 +309,23 @@ class RegexExtensions {
           final jsResult = runtime.evaluate(jsCode);
           final replacementValue = jsResult.stringResult;
           
-          // 执行替换
-          result = result.substring(0, match.start) + 
-                   replacementValue + 
-                   result.substring(match.end);
+          // 对应原项目: Matcher.quoteReplacement(jsResult) + appendReplacement
+          // 使用 replaceFirstMapped 确保 JS 返回值作为字面量替换，
+          // 不会被 $ 和 \ 解释（等价于原项目的 quoteReplacement + appendReplacement）
+          result = result.replaceFirstMapped(
+            pattern,
+            (_) => replacementValue,
+            match.start,
+          );
         }
         
         return result;
       } catch (e) {
-        // JS 执行失败，降级为普通替换
-        return text.replaceAll(pattern, actualReplacement);
+        // JS 执行失败，降级为普通替换（转义 $ 和 \ 避免误解析）
+        return text.replaceAll(pattern, _quoteReplacement(actualReplacement));
       }
     } else {
-      // 普通替换
+      // 普通替换（保留 $1 等捕获组引用，不转义）
       return text.replaceAll(pattern, actualReplacement);
     }
   }

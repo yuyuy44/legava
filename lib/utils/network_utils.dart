@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
+import 'package:legado_flutter/utils/string_extensions.dart';
 
 /// 网络工具类 - 对应原 Android 项目的 NetworkUtils.kt
 class NetworkUtils {
@@ -385,13 +386,25 @@ class NetworkUtils {
   }
 
   /// 将相对URL转换为绝对URL
+  ///
+  /// 对应原项目 NetworkUtils.getAbsoluteURL Line 160-189
   static String getAbsoluteURL(String baseUrl, String relativeUrl) {
     if (relativeUrl.isEmpty) return baseUrl;
 
-    // 如果已经是绝对URL，直接返回
+    // 如果已经是绝对URL，直接返回（对应原项目 isAbsUrl）
     if (relativeUrl.startsWith('http://') ||
         relativeUrl.startsWith('https://')) {
       return relativeUrl;
+    }
+
+    // 如果是 data: URI，直接返回（对应原项目 Line 178: isDataUrl）
+    if (relativeUrl.isDataUrl()) {
+      return relativeUrl;
+    }
+
+    // 如果是 javascript: 开头，返回空字符串（对应原项目 Line 179）
+    if (relativeUrl.startsWith('javascript')) {
+      return '';
     }
 
     // 处理协议相对URL

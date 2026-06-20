@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:charset/charset.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:mime/mime.dart' as mime;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
@@ -287,5 +288,180 @@ class FileUtils {
   /// 返回：完整路径
   static String getPath(String baseDir, String subDir, String fileName) {
     return path.join(baseDir, subDir, fileName);
+  }
+
+  // ==================== 排序常量（对应原项目 FileUtils.kt Line 106-117）====================
+
+  /// 按名称升序
+  static const int byNameAsc = 0;
+
+  /// 按名称降序
+  static const int byNameDesc = 1;
+
+  /// 按时间升序（原项目默认为最新优先）
+  static const int byTimeAsc = 2;
+
+  /// 按时间降序
+  static const int byTimeDesc = 3;
+
+  /// 按大小升序
+  static const int bySizeAsc = 4;
+
+  /// 按大小降序
+  static const int bySizeDesc = 5;
+
+  /// 按扩展名升序
+  static const int byExtensionAsc = 6;
+
+  /// 按扩展名降序
+  static const int byExtensionDesc = 7;
+
+  // ==================== 补全方法（对应原项目 FileUtils.kt）===================
+
+  /// 获取文件的 MIME 类型（对应原项目 FileUtils.getMimeType Line 606-610）
+  ///
+  /// 原项目使用 Android 的 MimeTypeMap，Flutter 使用 mime 包替代。
+  /// 无法识别时返回 `*/*`。
+  static String getMimeType(String pathOrUrl) {
+    return mime.lookupMimeType(pathOrUrl) ?? '*/*';
+  }
+
+  /// 复制目录（递归）（对应原项目 FileUtils.copy Line 363-385）
+  ///
+  /// 将源目录下的所有文件和子目录复制到目标目录。
+  /// [src] 源目录
+  /// [tar] 目标目录
+  /// 返回：是否成功
+  static Future<bool> copyDirectory(Directory src, Directory tar) async {
+    try {
+      if (!await src.exists()) return false;
+      if (!await tar.exists()) {
+        await tar.create(recursive: true);
+      }
+      await for (final entity in src.list()) {
+        final targetPath = path.join(tar.path, path.basename(entity.path));
+        if (entity is File) {
+          await entity.copy(targetPath);
+        } else if (entity is Directory) {
+          await copyDirectory(entity, Directory(targetPath));
+        }
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// 追加文本内容（对应原项目 FileUtils.appendText Line 524-539）
+  ///
+  /// 如果文件不存在则创建。以追加模式写入，不覆盖已有内容。
+  static Future<bool> appendText(String path, String content) async {
+    try {
+      final file = File(path);
+      if (!await file.exists()) {
+        await file.create(recursive: true);
+      }
+      await file.writeAsString(content, mode: FileMode.append);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// 读取文件为字节数组（对应原项目 FileUtils.readBytes Line 434-456）
+  ///
+  /// 失败返回 null。
+  static Future<Uint8List?> readBytes(String filepath) async {
+    try {
+      final file = File(filepath);
+      if (!await file.exists()) return null;
+      return await file.readAsBytes();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 按指定方式排序文件列表（对应原项目 FileUtils.listFiles 中的排序逻辑）
+  ///
+  /// [files] 待排序的文件列表
+  /// [sortType] 排序类型（byNameAsc/byNameDesc/byTimeAsc 等）
+  /// 返回：排序后的新列表（不修改原列表）
+  static List<File> sortFiles(List<File> files, int sortType) {
+    final sorted = List<File>.from(files);
+    switch (sortType) {
+      case byNameAsc:
+        sorted.sort(_compareByName);
+        break;
+      case byNameDesc:
+        sorted.sort(_compareByName);
+        return sorted.reversed.toList();
+      case byTimeAsc:
+        sorted.sort(_compareByTime);
+        break;
+      case byTimeDesc:
+        sorted.sort(_compareByTime);
+        return sorted.reversed.toList();
+      case bySizeAsc:
+        sorted.sort(_compareBySize);
+        break;
+      case bySizeDesc:
+        sorted.sort(_compareBySize);
+        return sorted.reversed.toList();
+      case byExtensionAsc:
+        sorted.sort(_compareByExtension);
+        break;
+      case byExtensionDesc:
+        sorted.sort(_compareByExtension);
+        return sorted.reversed.toList();
+    }
+    return sorted;
+  }
+
+  /// 按名称比较（对应原项目 SortByName）
+  ///
+  /// 目录排在文件之前，同类型按名称不区分大小写比较。
+  static int _compareByName(File f1, File f2) {
+    final isDir1 = f1.statSync().type == FileSystemEntityType.directory;
+    final isDir2 = f2.statSync().type == FileSystemEntityType.directory;
+    if (isDir1 && !isDir2) return -1;
+    if (!isDir1 && isDir2) return 1;
+    return f1.path.toLowerCase().compareTo(f2.path.toLowerCase());
+  }
+
+  /// 按时间比较（对应原项目 SortByTime）
+  ///
+  /// 目录排在文件之前，同类型按最后修改时间比较（最新优先）。
+  static int _compareByTime(File f1, File f2) {
+    final isDir1 = f1.statSync().type == FileSystemEntityType.directory;
+    final isDir2 = f2.statSync().type == FileSystemEntityType.directory;
+    if (isDir1 && !isDir2) return -1;
+    if (!isDir1 && isDir2) return 1;
+    final t1 = f1.statSync().modified;
+    final t2 = f2.statSync().modified;
+    return t1.isAfter(t2) ? -1 : 1;
+  }
+
+  /// 按大小比较（对应原项目 SortBySize）
+  ///
+  /// 目录排在文件之前，同类型按文件大小比较（从小到大）。
+  static int _compareBySize(File f1, File f2) {
+    final isDir1 = f1.statSync().type == FileSystemEntityType.directory;
+    final isDir2 = f2.statSync().type == FileSystemEntityType.directory;
+    if (isDir1 && !isDir2) return -1;
+    if (!isDir1 && isDir2) return 1;
+    final s1 = f1.statSync().size;
+    final s2 = f2.statSync().size;
+    return s1 < s2 ? -1 : 1;
+  }
+
+  /// 按扩展名比较（对应原项目 SortByExtension）
+  ///
+  /// 目录排在文件之前，同类型按名称不区分大小写比较。
+  static int _compareByExtension(File f1, File f2) {
+    final isDir1 = f1.statSync().type == FileSystemEntityType.directory;
+    final isDir2 = f2.statSync().type == FileSystemEntityType.directory;
+    if (isDir1 && !isDir2) return -1;
+    if (!isDir1 && isDir2) return 1;
+    return f1.path.toLowerCase().compareTo(f2.path.toLowerCase());
   }
 }

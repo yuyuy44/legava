@@ -271,6 +271,10 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   /// 获取 ReadBookNotifier 实例
   static ReadBookNotifier? get instance => _instance;
 
+  /// 获取当前书籍（对应原项目 ReadBook.book）
+  /// 提供公开访问入口，避免外部直接访问 StateNotifier 的受保护成员 state
+  Book? get book => state.book;
+
   /// 打开书籍
   Future<void> openBook(Book book, {int chapterIndex = 0}) async {
     state = state.copyWith(

@@ -116,23 +116,36 @@ class StringUtils {
     }
   }
 
-  /// 移除字符串首尾空字符（包括全角空格）
+  /// 移除字符串首尾空字符（包括全角空格 \u3000）
+  ///
+  /// 对应原项目 StringUtils.trim Line 274-287
+  ///
+  /// 利用 ASCII 值判断（code <= 0x20）覆盖半角空格及控制字符，
+  /// 同时判断全角空格 '　'（\u3000）。
   static String trim(String s) {
     if (s.isEmpty) return '';
 
     int start = 0;
-    int end = s.length - 1;
+    final int len = s.length;
+    int end = len - 1;
 
-    while (start <= end && (s.codeUnitAt(start) <= 0x20 || s[start] == ' ')) {
+    // 对应原项目: while (start < end && (s[start].code <= 0x20 || s[start] == '　'))
+    while (start < end &&
+        (s.codeUnitAt(start) <= 0x20 || s[start] == '　')) {
       start++;
     }
 
-    while (end >= start && (s.codeUnitAt(end) <= 0x20 || s[end] == ' ')) {
+    // 对应原项目: while (start < end && (s[end].code <= 0x20 || s[end] == '　'))
+    while (start < end &&
+        (s.codeUnitAt(end) <= 0x20 || s[end] == '　')) {
       end--;
     }
 
-    if (start > 0 || end < s.length - 1) {
-      return s.substring(start, end + 1);
+    end++;
+
+    // 对应原项目: return if (start > 0 || end < len) s.substring(start, end) else s
+    if (start > 0 || end < len) {
+      return s.substring(start, end);
     }
 
     return s;
