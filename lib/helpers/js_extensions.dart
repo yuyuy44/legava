@@ -83,6 +83,20 @@ mixin JsExtensions {
     return await Future.wait(futures);
   }
 
+  /// 并发访问网络（同步版本）
+  ///
+  /// [urlList] URL列表
+  ///
+  /// 返回: StrResponse数组
+  ///
+  /// 对应原项目: JsExtensions.ajaxAll() L113-124
+  /// 注意：QuickJS 中无法执行真正的同步IO，同步版本返回null
+  /// 请使用 ajaxAllAsync 异步版本
+  List<StrResponse>? ajaxAll(List<String> urlList) {
+    // TODO: QuickJS 同步方法无法执行真正的同步IO，使用 ajaxAllAsync 替代
+    return null;
+  }
+
   /// 访问网络，返回响应对象（异步）
   ///
   /// [urlStr] URL地址
@@ -117,6 +131,21 @@ mixin JsExtensions {
         'url': urlStr,
       };
     }
+  }
+
+  /// 访问网络，返回StrResponse（同步版本）
+  ///
+  /// [urlStr] URL地址
+  /// [header] 请求头JSON字符串（可选）
+  ///
+  /// 返回: StrResponse对象
+  ///
+  /// 对应原项目: JsExtensions.connect() L129-161
+  /// 注意：QuickJS 中无法执行真正的同步IO，同步版本返回null
+  /// 请使用 connectAsync 异步版本
+  StrResponse? connect(String urlStr, [String? header]) {
+    // TODO: QuickJS 同步方法无法执行真正的同步IO，使用 connectAsync 替代
+    return null;
   }
 
   /// 使用WebView访问网络
@@ -173,6 +202,20 @@ mixin JsExtensions {
     return EncoderUtils.base64Encode(str);
   }
 
+  /// Base64编码（指定flags）
+  ///
+  /// [str] 源字符串
+  /// [flags] Base64标志位（对应 Android android.util.Base64 flags）
+  ///
+  /// 返回: Base64编码后的字符串
+  ///
+  /// 对应原项目: JsExtensions.base64Encode(str, flags) L490-492
+  String base64EncodeWithFlags(String str, int flags) {
+    // TODO: flags 参数对应 Android Base64 flags (如 NO_PADDING=1, NO_WRAP=2, URL_SAFE=8, CRLF=4)
+    // Dart 的 base64 不支持 flags，当前忽略 flags 参数，默认使用 NO_WRAP 行为
+    return base64Encode(str);
+  }
+
   /// Base64解码
   ///
   /// [str] Base64字符串
@@ -180,6 +223,38 @@ mixin JsExtensions {
   /// 返回: 解码后的字符串
   String base64Decode(String str) {
     return EncoderUtils.base64Decode(str);
+  }
+
+  /// Base64解码（指定字符集）
+  ///
+  /// [str] Base64字符串
+  /// [charset] 字符集名称（如 UTF-8、GBK）
+  ///
+  /// 返回: 解码后的字符串
+  ///
+  /// 对应原项目: JsExtensions.base64Decode(str, charset) L464-466
+  String base64DecodeWithCharset(String str, String charset) {
+    try {
+      // 使用 base64 codec 避免与方法名 base64Decode 冲突
+      final bytes = base64.decode(str);
+      return _decodeBytes(Uint8List.fromList(bytes), charset);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /// Base64解码（指定flags）
+  ///
+  /// [str] Base64字符串
+  /// [flags] Base64标志位（对应 Android android.util.Base64 flags）
+  ///
+  /// 返回: 解码后的字符串
+  ///
+  /// 对应原项目: JsExtensions.base64Decode(str, flags) L468-470
+  String base64DecodeWithFlags(String str, int flags) {
+    // TODO: flags 参数对应 Android Base64 flags (如 URL_SAFE=8, NO_PADDING=1)
+    // Dart 的 base64 不支持 flags，当前忽略 flags 参数
+    return base64Decode(str);
   }
 
   /// Base64编码（字节数组）
@@ -198,6 +273,26 @@ mixin JsExtensions {
   /// 返回: 解码后的字节数组
   Uint8List base64DecodeToBytes(String str) {
     return Uint8List.fromList(EncoderUtils.base64DecodeToBytes(str));
+  }
+
+  /// Base64解码为字节数组（对应原项目 base64DecodeToByteArray）
+  ///
+  /// [str] Base64字符串
+  /// [flags] Base64标志位（可选，对应 Android android.util.Base64 flags）
+  ///
+  /// 返回: 解码后的字节数组或null
+  ///
+  /// 对应原项目: JsExtensions.base64DecodeToByteArray() L472-484
+  Uint8List? base64DecodeToByteArray(String? str, [int flags = 0]) {
+    if (str == null || str.trim().isEmpty) {
+      return null;
+    }
+    // TODO: flags 参数对应 Android Base64 flags，Dart 不支持
+    try {
+      return base64DecodeToBytes(str);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// MD5哈希
@@ -924,6 +1019,33 @@ mixin JsExtensions {
     }
   }
 
+  /// 实现16进制字符串转文件（已过时）
+  ///
+  /// [content] 需要转成文件的16进制字符串
+  /// [url] 通过url里的参数来判断文件类型
+  ///
+  /// 返回: 相对路径
+  ///
+  /// 对应原项目: JsExtensions.downloadFile(content, url) L353-373
+  @Deprecated('使用 downloadFile(url) 替代')
+  Future<String?> downloadFileFromHex(String content, String url) async {
+    try {
+      final analyzeUrl = AnalyzeUrl(mUrl: url);
+      final type = analyzeUrl.type;
+      if (type == null) return '';
+
+      // 对应原项目: HexUtil.decodeHex(content) 将16进制字符串转为字节数组
+      final bytes = decodeHex(content);
+      if (bytes.isEmpty) return '';
+
+      final fileName = '${md5Encode16(url)}.$type';
+      final relativePath = await FileUtils.saveCacheFile(fileName, bytes);
+      return relativePath;
+    } catch (e) {
+      return '';
+    }
+  }
+
   /// 缓存文件（带缓存时间）
   ///
   /// [urlStr] 网络文件链接
@@ -1037,6 +1159,19 @@ mixin JsExtensions {
     } catch (e) {
       return null;
     }
+  }
+
+  /// 解析字体Base64数据,返回字体解析类（已过时）
+  ///
+  /// [data] Base64字体数据
+  ///
+  /// 返回: QueryTTF对象或null
+  ///
+  /// 对应原项目: JsExtensions.queryBase64TTF() L798-805
+  @Deprecated('使用 queryTTF(data) 替代')
+  QueryTTF? queryBase64TTF(String? data) {
+    // 对应原项目: queryBase64TTF 方法已过时,请使用 queryTTF(Any) 替代
+    return queryTTF(data);
   }
 
   /// 字体替换
@@ -1329,18 +1464,37 @@ mixin JsExtensions {
     }
   }
 
-  /// 使用WebView获取资源（同步签名）
-  Future<String?> webViewGetSource(String url) async {
+  /// 使用WebView获取资源（带sourceRegex）
+  ///
+  /// [html] 直接用webView载入的html, 如果html为空直接访问url
+  /// [url] html内如果有相对路径的资源不传入url访问不了
+  /// [js] 用来取返回值的js语句, 没有就返回整个源代码
+  /// [sourceRegex] 资源URL匹配正则
+  ///
+  /// 返回: js获取的内容
+  ///
+  /// 对应原项目: JsExtensions.webViewGetSource() L188-202
+  Future<String?> webViewGetSource(
+    String? html,
+    String? url,
+    String? js,
+    String sourceRegex,
+  ) async {
     try {
       final context = navigatorKey.currentContext;
       if (context == null) return null;
 
       final headerMap = _getSourceHeaderMap();
+      final tag = _getSourceKey();
 
-      final response = await BackstageWebViewHelper.executeUrl(
+      final response = await BackstageWebViewHelper.execute(
         context: context,
         url: url,
+        html: html,
+        javaScript: js,
+        sourceRegex: sourceRegex,
         headerMap: headerMap,
+        tag: tag,
       );
       return response.body;
     } catch (e) {
@@ -1348,19 +1502,37 @@ mixin JsExtensions {
     }
   }
 
-  /// 使用WebView获取跳转URL（对应原项目 JsExtensions.kt L207-226）
-  Future<String?> webViewGetOverrideUrl(String url, String oldUrl) async {
+  /// 使用WebView获取跳转URL
+  ///
+  /// [html] 直接用webView载入的html, 如果html为空直接访问url
+  /// [url] html内如果有相对路径的资源不传入url访问不了
+  /// [js] 用来取返回值的js语句, 没有就返回整个源代码
+  /// [overrideUrlRegex] 跳转URL匹配正则
+  ///
+  /// 返回: 跳转URL
+  ///
+  /// 对应原项目: JsExtensions.webViewGetOverrideUrl() L207-226
+  Future<String?> webViewGetOverrideUrl(
+    String? html,
+    String? url,
+    String? js,
+    String overrideUrlRegex,
+  ) async {
     try {
       final context = navigatorKey.currentContext;
       if (context == null) return null;
 
       final headerMap = _getSourceHeaderMap();
+      final tag = _getSourceKey();
 
-      final response = await BackstageWebViewHelper.interceptUrl(
+      final response = await BackstageWebViewHelper.execute(
         context: context,
         url: url,
-        overrideUrlRegex: oldUrl,
+        html: html,
+        javaScript: js,
+        overrideUrlRegex: overrideUrlRegex,
         headerMap: headerMap,
+        tag: tag,
       );
       return response.body;
     } catch (e) {
@@ -1613,15 +1785,36 @@ mixin JsExtensions {
   }
 
   /// 构造URL对象（对应原项目 JsExtensions.kt L927-933）
-  Map<String, dynamic> toURL(String urlStr) {
+  ///
+  /// [urlStr] URL地址
+  /// [baseUrl] 基础URL（可选，用于解析相对路径）
+  ///
+  /// 返回: 包含URL信息的Map（对应原项目 JsURL 对象）
+  Map<String, dynamic> toURL(String urlStr, [String? baseUrl]) {
     try {
-      final uri = Uri.parse(urlStr);
+      Uri uri;
+      if (baseUrl != null && baseUrl.isNotEmpty) {
+        // 对应原项目: URL(base, url) 使用 baseUrl 解析相对路径
+        final baseUri = Uri.parse(baseUrl);
+        uri = baseUri.resolve(urlStr);
+      } else {
+        uri = Uri.parse(urlStr);
+      }
+
+      // 对应原项目 JsURL 的属性: host, origin, pathname, searchParams
+      final origin = uri.port > 0
+          ? '${uri.scheme}://${uri.host}:${uri.port}'
+          : '${uri.scheme}://${uri.host}';
+
       return {
         'protocol': uri.scheme,
         'host': uri.host,
         'port': uri.port,
         'path': uri.path,
+        'pathname': uri.path,
+        'origin': origin,
         'query': uri.query,
+        'searchParams': uri.queryParameters,
         'queryParameters': uri.queryParameters,
         'fragment': uri.fragment,
       };

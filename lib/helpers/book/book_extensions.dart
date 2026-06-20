@@ -340,9 +340,7 @@ $script
 
     // 不同的设备书籍保存路径可能不一样，尝试寻找当前保存路径下的文件
     final defaultBookDir = AppConfig.instance.defaultBookTreeUri;
-    // TODO: AppConfig 需实现 importBookPath 属性 - 原项目使用 AppConfig.importBookPath
-    // 当前简化实现：仅使用 defaultBookTreeUri
-    final importBookDir = defaultBookDir;
+    final importBookDir = AppConfig.instance.importBookPath;
 
     // 查找书籍保存目录
     if (defaultBookDir != null && defaultBookDir.isNotEmpty) {

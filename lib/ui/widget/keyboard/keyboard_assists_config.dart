@@ -7,6 +7,8 @@
 /// - 数据持久化到数据库
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/keyboard_assist.dart'; // KeyboardAssist
@@ -26,42 +28,48 @@ class KeyboardAssistsConfig extends StatefulWidget {
 class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
   List<KeyboardAssist> _assists = [];
   bool _isLoading = true;
+  StreamSubscription<List<KeyboardAssist>>? _subscription;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _subscribeToData();
   }
 
-  /// 加载数据（对齐原项目 Line 77-85）
-  Future<void> _loadData() async {
-    setState(() {
-      _isLoading = true;
-    });
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
 
-    try {
-      // 从数据库加载（对应原项目 Line 78-84）
-      // lifecycleScope.launch {
-      //   appDb.keyboardAssistsDao.flowAll.catch {
-      //     AppLog.put("辅助按键配置获取数据失败\n${it.localizedMessage}", it)
-      //   }.flowOn(IO).collect {
-      //     adapter.setItems(it)
-      //   }
-      // }
-      final assists = await appDb.keyboardAssistsDao.all;
-      if (!mounted) return;
-      setState(() {
-        _assists = assists;
-        _isLoading = false;
-      });
-    } catch (e) {
-      // 记录错误日志（对齐原项目 Line 80）
-      AppLog().put('辅助按键配置获取数据失败', error: e);
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-      });
-    }
+  /// 订阅数据流（对齐原项目 Line 77-85）
+  ///
+  /// 对应原项目:
+  /// lifecycleScope.launch {
+  ///   appDb.keyboardAssistsDao.flowAll.catch {
+  ///     AppLog.put("辅助按键配置获取数据失败\n${it.localizedMessage}", it)
+  ///   }.flowOn(IO).collect {
+  ///     adapter.setItems(it)
+  ///   }
+  /// }
+  void _subscribeToData() {
+    _subscription = appDb.keyboardAssistsDao.flowAll().listen(
+      (assists) {
+        if (!mounted) return;
+        setState(() {
+          _assists = assists;
+          _isLoading = false;
+        });
+      },
+      onError: (e) {
+        // 记录错误日志（对齐原项目 Line 80）
+        AppLog().put('辅助按键配置获取数据失败', error: e);
+        if (!mounted) return;
+        setState(() {
+          _isLoading = false;
+        });
+      },
+    );
   }
 
   /// 编辑按键（对齐原项目 Line 94-123）
@@ -123,7 +131,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
 
               if (!mounted) return;
               navigator.pop();
-              _loadData();
+              // 数据变化由 flowAll 流式监听自动更新 UI，无需手动刷新
             },
             child: const Text('确定'),
           ),
@@ -136,7 +144,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
   Future<void> _deleteKey(KeyboardAssist assist) async {
     // 对应原项目 appDb.keyboardAssistsDao.delete(keyboardAssist)
     await appDb.keyboardAssistsDao.deleteKeyboardAssist(assist: assist);
-    await _loadData();
+    // 数据变化由 flowAll 流式监听自动更新 UI，无需手动刷新
   }
 
   /// 拖拽排序（对齐原项目 Line 163-179）

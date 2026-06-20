@@ -46,7 +46,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
   /// 获取 TTS 引擎摘要（对应原项目 speakEngineSummary）
   String get _speakEngineSummary {
     final ttsEngine = AppConfig.instance.ttsEngine;
-    if (ttsEngine.isEmpty || ttsEngine == 'system') {
+    if (ttsEngine == null || ttsEngine.isEmpty || ttsEngine == 'system') {
       return '系统TTS';
     }
     // 如果是纯数字，则为 HTTP TTS 的 ID

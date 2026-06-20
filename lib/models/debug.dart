@@ -424,8 +424,13 @@ class Debug {
       logSimple('≡书名: ${book.name}');
       logSimple('≡作者: ${book.getRealAuthor()}');
 
-      // 继续调试目录页
-      await _tocDebug(bookSource, book);
+      // 继续调试目录页（对应原项目 Line 252-255: 文件类书源跳过解析目录）
+      if (!book.isWebFile) {
+        await _tocDebug(bookSource, book);
+      } else {
+        logSimple('≡文件类书源跳过解析目录');
+        log(sourceUrl: debugSource, msg: '︽解析完成', showTime: false, state: 1000);
+      }
     } on StateError {
       // 调试任务被取消，向上抛出
       rethrow;

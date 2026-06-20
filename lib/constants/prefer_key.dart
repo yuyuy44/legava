@@ -97,7 +97,7 @@ class PreferKey {
 
   // ==================== TTS朗读 ====================
   static const String readAloudByPage = 'readAloudByPage';
-  static const String ttsEngine = 'appTTSEngine';
+  static const String ttsEngine = 'appTtsEngine';
   static const String httpTTSId = 'httpTTSId';
   static const String ttsFollowSys = 'ttsFollowSys';
   static const String ttsSpeechRate = 'ttsSpeechRate';

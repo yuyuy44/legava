@@ -154,7 +154,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
   /// 获取当前 ttsEngine 配置（对应原项目 ReadAloud.ttsEngine getter）
   ///
   /// 原项目：val ttsEngine get() = ReadBook.book?.getTtsEngine() ?: AppConfig.ttsEngine
-  String get _currentTtsEngine {
+  String? get _currentTtsEngine {
     final readBookState = _ref.read(readBookProvider);
     // 对应原项目 Book.getTtsEngine()，优先使用书籍配置，否则使用全局配置
     return readBookState.book?.config.ttsEngine ?? AppConfig.instance.ttsEngine;
@@ -173,7 +173,7 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
     final ttsEngine = _currentTtsEngine;
 
     // ttsEngine 为空，使用系统 TTS
-    if (ttsEngine.isEmpty) {
+    if (ttsEngine == null || ttsEngine.isEmpty) {
       return (type: ReadAloudEngineType.systemTts, httpTTS: null);
     }
 

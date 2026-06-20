@@ -28,6 +28,8 @@ import 'epub_file.dart'; // EpubFile解析器
 import 'pdf_file.dart'; // PdfFile解析器
 import 'mobi_file.dart'; // MobiFile解析器
 import 'umd_file.dart'; // UmdFile解析器
+import '../../utils/md5_utils.dart'; // MD5Utils
+import '../../utils/file_utils.dart'; // FileUtils
 // BaseLocalBookParse接口
 
 /// LocalBook 工具类（静态方法）
@@ -848,6 +850,84 @@ class LocalBookUtils {
   /// 检查是否为压缩包格式（对应原项目 ArchiveUtils.isArchive）
   static bool _isArchive(String fileName) {
     return ArchiveUtils.isArchive(fileName);
+  }
+
+  /// 获取书籍输入流（对应原项目 LocalBook.getBookInputStream Line 77-102）
+  ///
+  /// 获取书籍文件的输入流，支持回退逻辑：
+  /// 1. 本地文件 → 2. 压缩包重新导入 → 3. WebDAV 下载
+  ///
+  /// [book] 书籍对象
+  /// 返回：文件输入流
+  /// 异常：文件不存在时抛出 FileSystemException
+  static Future<Stream<List<int>>> getBookInputStream(Book book) async {
+    final uri = await book.getLocalUri();
+    Stream<List<int>>? inputStream;
+
+    // 1. 尝试从本地 URI 读取文件流（对应原项目 uri.inputStream(appCtx).getOrNull()）
+    try {
+      final file = File.fromUri(uri);
+      if (await file.exists()) {
+        inputStream = file.openRead();
+      }
+    } catch (e) {
+      // URI 无法转换为文件，继续尝试其他方式
+    }
+
+    // 2. 本地文件读取失败，尝试回退逻辑（对应原项目 Line 82-93）
+    if (inputStream == null) {
+      book.removeLocalUriCache();
+      final localArchiveUri = await book.getArchiveUri();
+      final webDavUrl = book.getRemoteUrl();
+
+      if (localArchiveUri != null) {
+        // 压缩包重新导入（对应原项目 importArchiveFile）
+        final newBooks = await importArchiveFile(localArchiveUri.toString(), book.originName, (name) => name.contains(book.originName));
+        if (newBooks.isNotEmpty) {
+          // 递归获取新书籍的输入流
+          return getBookInputStream(newBooks.first);
+        }
+      } else if (webDavUrl != null && await downloadRemoteBook(book)) {
+        // WebDAV 下载后递归获取输入流
+        return getBookInputStream(book);
+      }
+    }
+
+    // 3. 成功获取输入流则返回
+    if (inputStream != null) {
+      return inputStream;
+    }
+
+    // 4. 所有方式均失败，抛出异常（对应原项目 throw FileNotFoundException）
+    book.removeLocalUriCache();
+    throw FileSystemException('${uri.path} 文件不存在');
+  }
+
+  /// 获取封面缓存路径（对应原项目 LocalBook.getCoverPath Line 205-215）
+  ///
+  /// 使用 bookUrl 的 MD5（16位）作为文件名，存储在 covers 目录下
+  ///
+  /// [book] 书籍对象
+  /// 返回：封面文件路径
+  static Future<String> getCoverPath(Book book) async {
+    return _getCoverPathByUrl(book.bookUrl);
+  }
+
+  /// 通过 bookUrl 获取封面缓存路径（对应原项目 private fun getCoverPath(bookUrl: String)）
+  ///
+  /// [bookUrl] 书籍 URL
+  /// 返回：封面文件路径
+  static Future<String> _getCoverPathByUrl(String bookUrl) async {
+    // 1. 获取外部存储目录（对应原项目 appCtx.externalFiles）
+    final externalDir = await getExternalStorageDirectory();
+    if (externalDir == null) {
+      // 降级方案：使用应用文档目录
+      final docDir = await getApplicationDocumentsDirectory();
+      return FileUtils.getPath(docDir.path, 'covers', '${MD5Utils.md5Encode16(bookUrl)}.jpg');
+    }
+
+    // 2. 构建封面路径（对应原项目 FileUtils.getPath）
+    return FileUtils.getPath(externalDir.path, 'covers', '${MD5Utils.md5Encode16(bookUrl)}.jpg');
   }
 }
 

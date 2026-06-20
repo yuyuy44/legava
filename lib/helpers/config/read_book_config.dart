@@ -213,9 +213,29 @@ class ReadBookConfig {
 
   // ==================== 字体相关 ====================
 
-  /// 字体大小
-  int get textSize => _prefs.getInt('textSize') ?? 18;
-  set textSize(int value) => _prefs.setInt('textSize', value);
+  /// 字体路径（对应原项目 ReadBookConfig.textFont Line 257-261）
+  ///
+  /// 代理到 config.textFont
+  String get textFont => config.textFont;
+  set textFont(String value) {
+    config.textFont = value;
+  }
+
+  /// 文字粗细 (0:正常, 1:粗体, 2:细体)（对应原项目 ReadBookConfig.textBold Line 263-267）
+  ///
+  /// 代理到 config.textBold
+  int get textBold => config.textBold;
+  set textBold(int value) {
+    config.textBold = value;
+  }
+
+  /// 字体大小（对应原项目 ReadBookConfig.textSize Line 269-273）
+  ///
+  /// 代理到 config.textSize，共享排版时读写 shareConfig，否则读写 durConfig
+  int get textSize => config.textSize;
+  set textSize(int value) {
+    config.textSize = value;
+  }
 
   /// 字体名称
   String? get fontFamily => _prefs.getString('fontFamily');
@@ -231,16 +251,23 @@ class ReadBookConfig {
   double get lineSpacing => _prefs.getDouble('lineSpacing') ?? 1.5;
   set lineSpacing(double value) => _prefs.setDouble('lineSpacing', value);
 
-  /// 段落间距
-  double get paragraphSpacing => _prefs.getDouble('paragraphSpacing') ?? 12.0;
-  set paragraphSpacing(double value) =>
-      _prefs.setDouble('paragraphSpacing', value);
+  /// 段距（对应原项目 ReadBookConfig.paragraphSpacing Line 287-291）
+  ///
+  /// 代理到 config.paragraphSpacing
+  int get paragraphSpacing => config.paragraphSpacing;
+  set paragraphSpacing(int value) {
+    config.paragraphSpacing = value;
+  }
 
   // ==================== 页面样式 ====================
 
-  /// 翻页动画类型 (0=覆盖, 1=滑动, 2=仿真, 3=滚动...)
-  int get pageAnimation => _prefs.getInt('pageAnimation') ?? 1;
-  set pageAnimation(int value) => _prefs.setInt('pageAnimation', value);
+  /// 翻页动画类型 (0=覆盖, 1=滑动, 2=仿真, 3=滚动...)（对应原项目 ReadBookConfig.pageAnim Line 251-255）
+  ///
+  /// 代理到 config.curPageAnim() / config.setCurPageAnim(value)
+  int get pageAnim => config.curPageAnim();
+  set pageAnim(int value) {
+    config.setCurPageAnim(value);
+  }
 
   /// 背景颜色
   int get backgroundColor => _prefs.getInt('backgroundColor') ?? 0xFFFFFFFF;
@@ -256,25 +283,125 @@ class ReadBookConfig {
     }
   }
 
-  /// 文字颜色
-  int get textColor => _prefs.getInt('textColor') ?? 0xFF000000;
-  set textColor(int value) => _prefs.setInt('textColor', value);
+  /// 文字颜色（对应原项目 ReadBookConfig.textColor Line 61）
+  ///
+  /// 代理到 config.curTextColor() / config.setCurTextColor(value)
+  int get textColor => config.curTextColor();
+  set textColor(int value) {
+    config.setCurTextColor(value);
+  }
 
-  /// 页边距（左）
-  double get paddingLeft => _prefs.getDouble('paddingLeft') ?? 16.0;
-  set paddingLeft(double value) => _prefs.setDouble('paddingLeft', value);
+  /// 底部内边距（对应原项目 ReadBookConfig.paddingBottom Line 336-340）
+  ///
+  /// 代理到 config.paddingBottom
+  int get paddingBottom => config.paddingBottom;
+  set paddingBottom(int value) {
+    config.paddingBottom = value;
+  }
 
-  /// 页边距（右）
-  double get paddingRight => _prefs.getDouble('paddingRight') ?? 16.0;
-  set paddingRight(double value) => _prefs.setDouble('paddingRight', value);
+  /// 左侧内边距（对应原项目 ReadBookConfig.paddingLeft Line 342-346）
+  ///
+  /// 代理到 config.paddingLeft
+  int get paddingLeft => config.paddingLeft;
+  set paddingLeft(int value) {
+    config.paddingLeft = value;
+  }
 
-  /// 页边距（上）
-  double get paddingTop => _prefs.getDouble('paddingTop') ?? 20.0;
-  set paddingTop(double value) => _prefs.setDouble('paddingTop', value);
+  /// 右侧内边距（对应原项目 ReadBookConfig.paddingRight Line 348-352）
+  ///
+  /// 代理到 config.paddingRight
+  int get paddingRight => config.paddingRight;
+  set paddingRight(int value) {
+    config.paddingRight = value;
+  }
 
-  /// 页边距（下）
-  double get paddingBottom => _prefs.getDouble('paddingBottom') ?? 20.0;
-  set paddingBottom(double value) => _prefs.setDouble('paddingBottom', value);
+  /// 顶部内边距（对应原项目 ReadBookConfig.paddingTop Line 354-358）
+  ///
+  /// 代理到 config.paddingTop
+  int get paddingTop => config.paddingTop;
+  set paddingTop(int value) {
+    config.paddingTop = value;
+  }
+
+  /// 头部底部内边距（对应原项目 ReadBookConfig.headerPaddingBottom Line 360-364）
+  ///
+  /// 代理到 config.headerPaddingBottom
+  int get headerPaddingBottom => config.headerPaddingBottom;
+  set headerPaddingBottom(int value) {
+    config.headerPaddingBottom = value;
+  }
+
+  /// 头部左侧内边距（对应原项目 ReadBookConfig.headerPaddingLeft Line 366-370）
+  ///
+  /// 代理到 config.headerPaddingLeft
+  int get headerPaddingLeft => config.headerPaddingLeft;
+  set headerPaddingLeft(int value) {
+    config.headerPaddingLeft = value;
+  }
+
+  /// 头部右侧内边距（对应原项目 ReadBookConfig.headerPaddingRight Line 372-376）
+  ///
+  /// 代理到 config.headerPaddingRight
+  int get headerPaddingRight => config.headerPaddingRight;
+  set headerPaddingRight(int value) {
+    config.headerPaddingRight = value;
+  }
+
+  /// 头部顶部内边距（对应原项目 ReadBookConfig.headerPaddingTop Line 378-382）
+  ///
+  /// 代理到 config.headerPaddingTop
+  int get headerPaddingTop => config.headerPaddingTop;
+  set headerPaddingTop(int value) {
+    config.headerPaddingTop = value;
+  }
+
+  /// 脚部底部内边距（对应原项目 ReadBookConfig.footerPaddingBottom Line 384-388）
+  ///
+  /// 代理到 config.footerPaddingBottom
+  int get footerPaddingBottom => config.footerPaddingBottom;
+  set footerPaddingBottom(int value) {
+    config.footerPaddingBottom = value;
+  }
+
+  /// 脚部左侧内边距（对应原项目 ReadBookConfig.footerPaddingLeft Line 390-394）
+  ///
+  /// 代理到 config.footerPaddingLeft
+  int get footerPaddingLeft => config.footerPaddingLeft;
+  set footerPaddingLeft(int value) {
+    config.footerPaddingLeft = value;
+  }
+
+  /// 脚部右侧内边距（对应原项目 ReadBookConfig.footerPaddingRight Line 396-400）
+  ///
+  /// 代理到 config.footerPaddingRight
+  int get footerPaddingRight => config.footerPaddingRight;
+  set footerPaddingRight(int value) {
+    config.footerPaddingRight = value;
+  }
+
+  /// 脚部顶部内边距（对应原项目 ReadBookConfig.footerPaddingTop Line 402-406）
+  ///
+  /// 代理到 config.footerPaddingTop
+  int get footerPaddingTop => config.footerPaddingTop;
+  set footerPaddingTop(int value) {
+    config.footerPaddingTop = value;
+  }
+
+  /// 是否显示头部线（对应原项目 ReadBookConfig.showHeaderLine Line 408-412）
+  ///
+  /// 代理到 config.showHeaderLine
+  bool get showHeaderLine => config.showHeaderLine;
+  set showHeaderLine(bool value) {
+    config.showHeaderLine = value;
+  }
+
+  /// 是否显示脚部线（对应原项目 ReadBookConfig.showFooterLine Line 414-418）
+  ///
+  /// 代理到 config.showFooterLine
+  bool get showFooterLine => config.showFooterLine;
+  set showFooterLine(bool value) {
+    config.showFooterLine = value;
+  }
 
   // ==================== 状态栏和导航栏 ====================
 
@@ -323,23 +450,80 @@ class ReadBookConfig {
   double get brightness => _prefs.getDouble('brightness') ?? 0.5;
   set brightness(double value) => _prefs.setDouble('brightness', value);
 
-  // ==================== 段落缩进 ====================
-
-  /// 段落缩进（通常是两个全角空格）
-  String get paragraphIndent =>
-      _prefs.getString('paragraphIndent') ?? '\u3000\u3000';
-  set paragraphIndent(String value) =>
-      _prefs.setString('paragraphIndent', value);
+  /// 段落缩进（对应原项目 ReadBookConfig.paragraphIndent Line 324-328）
+  ///
+  /// 代理到 config.paragraphIndent
+  String get paragraphIndent => config.paragraphIndent;
+  set paragraphIndent(String value) {
+    config.paragraphIndent = value;
+  }
 
   /// 是否下划线（对应原项目 ReadBookConfig.underline Line 330-334）
-  bool get underline => _prefs.getBool('underline') ?? false;
-  set underline(bool value) => _prefs.setBool('underline', value);
+  ///
+  /// 代理到 config.underline
+  bool get underline => config.underline;
+  set underline(bool value) {
+    config.underline = value;
+  }
+
+  /// 标题模式（对应原项目 ReadBookConfig.titleMode Line 299-303）
+  ///
+  /// 代理到 config.titleMode
+  int get titleMode => config.titleMode;
+  set titleMode(int value) {
+    config.titleMode = value;
+  }
+
+  /// 标题字体大小（对应原项目 ReadBookConfig.titleSize Line 305-309）
+  ///
+  /// 代理到 config.titleSize
+  int get titleSize => config.titleSize;
+  set titleSize(int value) {
+    config.titleSize = value;
+  }
+
+  /// 标题顶部间距（对应原项目 ReadBookConfig.titleTopSpacing Line 311-315）
+  ///
+  /// 代理到 config.titleTopSpacing
+  int get titleTopSpacing => config.titleTopSpacing;
+  set titleTopSpacing(int value) {
+    config.titleTopSpacing = value;
+  }
+
+  /// 标题底部间距（对应原项目 ReadBookConfig.titleBottomSpacing Line 317-321）
+  ///
+  /// 代理到 config.titleBottomSpacing
+  int get titleBottomSpacing => config.titleBottomSpacing;
+  set titleBottomSpacing(int value) {
+    config.titleBottomSpacing = value;
+  }
+
+  /// 字间距（对应原项目 ReadBookConfig.letterSpacing Line 275-279）
+  ///
+  /// 代理到 config.letterSpacing
+  double get letterSpacing => config.letterSpacing;
+  set letterSpacing(double value) {
+    config.letterSpacing = value;
+  }
+
+  /// 行间距额外值（对应原项目 ReadBookConfig.lineSpacingExtra Line 281-285）
+  ///
+  /// 代理到 config.lineSpacingExtra
+  int get lineSpacingExtra => config.lineSpacingExtra;
+  set lineSpacingExtra(int value) {
+    config.lineSpacingExtra = value;
+  }
+
+  /// 背景透明度（对应原项目 ReadBookConfig.bgAlpha Line 245-249）
+  ///
+  /// 代理到 config.bgAlpha
+  int get bgAlpha => config.bgAlpha;
+  set bgAlpha(int value) {
+    config.bgAlpha = value;
+  }
 
   /// 标题是否居中（对应原项目 ReadBookConfig.isMiddleTitle Line 310）
-  bool get isMiddleTitle {
-    final config = shareConfig;
-    return config != null && config.titleMode == 1;
-  }
+  bool get isMiddleTitle => titleMode == 1;
 
   /// 文本两端对齐（对应原项目 ReadBookConfig.textFullJustify Line 233）
   bool get textFullJustify => _prefs.getBool('textFullJustify') ?? true;
@@ -356,7 +540,7 @@ class ReadBookConfig {
 
   /// 获取当前生效的配置（对应原项目 ReadBookConfig.config Line 243）
   /// 共享排版时使用 shareConfig，否则使用 durConfig
-  Config get activeConfig => shareLayout ? (shareConfig ?? durConfig) : durConfig;
+  Config get config => shareLayout ? (shareConfig ?? durConfig) : durConfig;
 
   // ==================== 状态栏和导航栏隐藏 ====================
 

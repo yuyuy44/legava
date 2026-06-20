@@ -9,7 +9,7 @@ import 'dart:typed_data'; // Uint8List
 import 'package:charset/charset.dart'; // GBK等编码支持
 import 'package:path/path.dart' as path;
 import 'package:archive/archive_io.dart'; // EPUB ZIP构建
-import '../../data/entities/book.dart';
+import '../../data/entities/book.dart' hide BookExtensions;
 import '../../data/entities/book_chapter.dart';
 import '../../data/app_database.dart'; // appDb
 import '../../constants/constants.dart'; // BookType, AppLog
@@ -18,6 +18,7 @@ import '../../models/local_book/epub_file.dart'; // EpubFile解析器
 import '../../models/local_book/pdf_file.dart'; // PdfFile解析器
 import '../../models/local_book/mobi_file.dart'; // MobiFile解析器
 import '../../models/local_book/umd_file.dart'; // UmdFile解析器
+import '../../models/local_book/local_book.dart'; // LocalBookUtils本地书籍章节刷新
 import '../../helpers/book/book_help.dart'; // BookHelp获取章节内容
 import '../../helpers/book/book_extensions.dart'; // BookExtensions getExportFileName
 import '../../helpers/book/content_processor.dart'; // ContentProcessor内容处理
@@ -103,6 +104,28 @@ class ExportTask {
   }
 }
 
+/// 导出配置 - 对应原项目 ExportBookService.ExportConfig
+class ExportConfig {
+  /// 导出路径
+  final String path;
+
+  /// 导出类型（txt/epub）
+  final String type;
+
+  /// 分割导出时每个 EPUB 包含的最大章节数
+  final int epubSize;
+
+  /// 自定义导出章节范围
+  final String? epubScope;
+
+  const ExportConfig({
+    required this.path,
+    required this.type,
+    this.epubSize = 1,
+    this.epubScope,
+  });
+}
+
 /// 书籍导出服务
 class ExportBookService {
   static final ExportBookService _instance = ExportBookService._internal();
@@ -113,6 +136,20 @@ class ExportBookService {
 
   /// 当前任务
   ExportTask? get currentTask => _currentTask;
+
+  // ==================== 导出队列管理（对应原项目 waitExportBooks）====================
+
+  /// 等待导出的书籍队列（对应原项目 waitExportBooks = linkedMapOf`<String, ExportConfig>`()）
+  final Map<String, ExportConfig> _waitExportBooks = <String, ExportConfig>{};
+
+  /// 导出进度映射（对应原项目 exportProgress）
+  static final Map<String, int> exportProgress = {};
+
+  /// 导出消息映射（对应原项目 exportMsg）
+  static final Map<String, String> exportMsg = {};
+
+  /// 是否正在处理队列（对应原项目 exportJob?.isActive）
+  bool _isProcessing = false;
 
   /// 导出书籍
   ///
@@ -129,6 +166,9 @@ class ExportBookService {
     String? epubScope,
   }) async {
     try {
+      // 对应原项目 L183: refreshChapterList(book) 导出前刷新本地书籍章节列表
+      await _refreshChapterList(book);
+
       // 获取章节列表
       final chapters = await appDb.bookChapterDao.getChapterList(book.bookUrl);
 
@@ -213,7 +253,111 @@ class ExportBookService {
     }
   }
 
-  /// 导出为TXT（对应原项目 exportTxt L235-270）
+  // ==================== 导出队列管理（对应原项目 export() L166-213）===================
+
+  /// 添加书籍到导出队列（对应原项目 onStartCommand IntentAction.start）
+  ///
+  /// 将书籍加入等待队列，如果当前没有导出任务在执行，则启动队列处理
+  Future<void> addToQueue(
+    Book book,
+    ExportFormat format,
+    String outputDir, {
+    int epubSize = 1,
+    String? epubScope,
+  }) async {
+    final bookUrl = book.bookUrl;
+    if (exportProgress.containsKey(bookUrl)) {
+      return; // 已在导出中
+    }
+    final config = ExportConfig(
+      path: outputDir,
+      type: format.name,
+      epubSize: epubSize,
+      epubScope: epubScope,
+    );
+    _waitExportBooks[bookUrl] = config;
+    exportMsg[bookUrl] = '等待导出';
+    postEvent(EventBus.exportBook, bookUrl);
+    await _processQueue();
+  }
+
+  /// 处理导出队列（对应原项目 export() L166-213）
+  ///
+  /// 循环处理队列中的书籍，直到队列为空
+  Future<void> _processQueue() async {
+    if (_isProcessing) {
+      return; // 已有导出任务在执行
+    }
+    _isProcessing = true;
+    try {
+      while (_waitExportBooks.isNotEmpty) {
+        final entry = _waitExportBooks.entries.first;
+        final bookUrl = entry.key;
+        final config = entry.value;
+
+        exportProgress[bookUrl] = 0;
+        _waitExportBooks.remove(bookUrl);
+
+        final book = await appDb.bookDao.getBook(bookUrl);
+        if (book == null) {
+          exportMsg[bookUrl] = '获取$bookUrl书籍出错';
+          exportProgress.remove(bookUrl);
+          postEvent(EventBus.exportBook, bookUrl);
+          continue;
+        }
+
+        try {
+          // 对应原项目 L183: refreshChapterList(book)
+          await _refreshChapterList(book);
+
+          final format = config.type.toLowerCase() == 'epub'
+              ? ExportFormat.epub
+              : ExportFormat.txt;
+
+          await exportBook(
+            book,
+            format,
+            config.path,
+            epubSize: config.epubSize,
+            epubScope: config.epubScope,
+          );
+          exportMsg[book.bookUrl] = '导出成功';
+        } catch (e) {
+          exportMsg[bookUrl] = e.toString();
+          AppLog().put('导出书籍<${book.name}>出错', error: e);
+        } finally {
+          exportProgress.remove(bookUrl);
+          postEvent(EventBus.exportBook, bookUrl);
+        }
+      }
+    } finally {
+      _isProcessing = false;
+    }
+  }
+
+  /// 刷新本地书籍章节列表（对应原项目 refreshChapterList L215-227）
+  ///
+  /// 如果本地书籍文件已修改，重新解析章节列表并更新数据库
+  Future<void> _refreshChapterList(Book book) async {
+    // 对应原项目 L216-218: if (!book.isLocalModified()) return
+    if (!await book.isLocalModified()) {
+      return;
+    }
+    try {
+      // 对应原项目 L220: LocalBook.getChapterList(book)
+      final chapters = await LocalBookUtils.getChapterList(book);
+      // 对应原项目 L222-225: 更新数据库
+      await appDb.bookChapterDao.deleteByBook(book.bookUrl);
+      await appDb.bookChapterDao.insertChaptersDirect(chapters);
+      await appDb.bookDao.updateBook(book: book);
+      // 对应原项目 L225: ReadBook.onChapterListUpdated(book)
+      // TODO: ReadBook.onChapterListUpdated 需实现具体功能（阅读状态同步）
+    } catch (e) {
+      AppLog().put('刷新章节列表失败: ${book.name}', error: e);
+    }
+  }
+
+  /// 导出为TXT（对应原项目 exportTxt L235-270 + getAllContents L272-304）
   ///
   /// [outputDir] 输出目录，用于导出图片文件（对应原项目 exportPictureFile）
   Future<String> _exportToTxt(Book book, List<BookChapter> chapters, [String? outputDir]) async {
@@ -232,57 +376,161 @@ class ExportBookService {
     final includeTitle = !AppConfig.instance.exportNoChapterName;
     final exportPictureFile = AppConfig.instance.exportPictureFile;
 
-    for (int i = 0; i < chapters.length; i++) {
-      final chapter = chapters[i];
+    // 对应原项目 L287-291: 并行导出线程数
+    final threads = AppConfig.instance.parallelExportBook
+        ? AppConst.maxThread
+        : 1;
 
-      _currentTask = _currentTask?.copyWith(currentChapterIndex: i + 1);
+    // 对应原项目 L296: mapAsync(threads) { chapter -> getExportData(...) }
+    // 使用 Future.wait 实现并行章节内容获取，但按顺序写入
+    if (threads > 1) {
+      // 并行导出：分批处理，每批 threads 个章节
+      for (int batchStart = 0;
+          batchStart < chapters.length;
+          batchStart += threads) {
+        final batchEnd = (batchStart + threads > chapters.length)
+            ? chapters.length
+            : batchStart + threads;
+        final batch = chapters.sublist(batchStart, batchEnd);
 
-      try {
-        String? content;
-
-        // 根据书籍类型选择获取方式
-        if (BookType.hasType(book.type, BookType.local)) {
-          // 本地书籍：使用对应的解析器
-          content = await _getLocalBookContent(book, chapter);
-        } else {
-          // 网络书籍：从缓存或数据库读取章节内容（对应原项目 BookHelp.getContent）
-          content = await BookHelp.getContent(book, chapter);
-
-          // 如果缓存中没有，尝试从 ReadBookProvider 获取（运行时加载的内容）
-          if (content == null || content.isEmpty) {
-            content = '[章节内容未加载，请先阅读该章节]';
-          }
-        }
-
-        // 处理内容（对应原项目 L313-323）
-        if (content != null) {
-          final processedContent = await contentProcessor.getContent(
+        // 并行获取章节内容
+        final results = await Future.wait(
+          batch.map((chapter) => _getExportData(
             book,
-            chapter..isVip = false, // 不导出vip标识
-            content,
-            includeTitle: includeTitle,
-            useReplace: useReplace,
-            chineseConvert: false,
-            reSegment: false,
-          );
+            chapter,
+            contentProcessor,
+            useReplace,
+            includeTitle,
+          )),
+        );
 
-          buffer.writeln(processedContent.toString());
+        // 按顺序写入（对应原项目 collectIndexed）
+        for (int i = 0; i < results.length; i++) {
+          final result = results[i];
+          buffer.writeln(result);
 
-          // 导出图片文件（对应原项目 AppConfig.exportPictureFile）
+          // 导出图片文件
           if (exportPictureFile && outputDir != null) {
-            await _exportPictureFiles(book, chapter, content, outputDir);
+            final chapter = batch[i];
+            try {
+              String? content;
+              if (BookType.hasType(book.type, BookType.local)) {
+                content = await _getLocalBookContent(book, chapter);
+              } else {
+                content = await BookHelp.getContent(book, chapter);
+              }
+              if (content != null) {
+                await _exportPictureFiles(book, chapter, content, outputDir);
+              }
+            } catch (e) {
+              AppLog().put('导出图片文件失败', error: e);
+            }
           }
-        } else {
-          buffer.writeln('[章节内容为空]');
-        }
-      } catch (e) {
-        buffer.writeln('[获取章节内容失败: $e]');
-      }
 
-      buffer.writeln('');
+          buffer.writeln('');
+        }
+
+        // 更新进度（对应原项目 L299-300）
+        _currentTask = _currentTask?.copyWith(currentChapterIndex: batchEnd);
+        postEvent(EventBus.exportBook, book.bookUrl);
+      }
+    } else {
+      // 串行导出（对应原项目 threads = 1 的情况）
+      for (int i = 0; i < chapters.length; i++) {
+        final chapter = chapters[i];
+
+        _currentTask = _currentTask?.copyWith(currentChapterIndex: i + 1);
+
+        try {
+          String? content;
+
+          // 根据书籍类型选择获取方式
+          if (BookType.hasType(book.type, BookType.local)) {
+            // 本地书籍：使用对应的解析器
+            content = await _getLocalBookContent(book, chapter);
+          } else {
+            // 网络书籍：从缓存或数据库读取章节内容（对应原项目 BookHelp.getContent）
+            content = await BookHelp.getContent(book, chapter);
+
+            // 如果缓存中没有，尝试从 ReadBookProvider 获取（运行时加载的内容）
+            if (content == null || content.isEmpty) {
+              content = '[章节内容未加载，请先阅读该章节]';
+            }
+          }
+
+          // 处理内容（对应原项目 L313-323）
+          if (content != null) {
+            final processedContent = await contentProcessor.getContent(
+              book,
+              chapter..isVip = false, // 不导出vip标识
+              content,
+              includeTitle: includeTitle,
+              useReplace: useReplace,
+              chineseConvert: false,
+              reSegment: false,
+            );
+
+            buffer.writeln(processedContent.toString());
+
+            // 导出图片文件（对应原项目 AppConfig.exportPictureFile）
+            if (exportPictureFile && outputDir != null) {
+              await _exportPictureFiles(book, chapter, content, outputDir);
+            }
+          } else {
+            buffer.writeln('[章节内容为空]');
+          }
+        } catch (e) {
+          buffer.writeln('[获取章节内容失败: $e]');
+        }
+
+        buffer.writeln('');
+      }
     }
 
     return buffer.toString();
+  }
+
+  /// 获取导出数据（对应原项目 getExportData L306-340）
+  ///
+  /// 获取并处理单个章节的内容，用于并行导出
+  Future<String> _getExportData(
+    Book book,
+    BookChapter chapter,
+    ContentProcessor contentProcessor,
+    bool useReplace,
+    bool includeTitle,
+  ) async {
+    try {
+      String? content;
+
+      // 根据书籍类型选择获取方式
+      if (BookType.hasType(book.type, BookType.local)) {
+        content = await _getLocalBookContent(book, chapter);
+      } else {
+        content = await BookHelp.getContent(book, chapter);
+        if (content == null || content.isEmpty) {
+          content = '[章节内容未加载，请先阅读该章节]';
+        }
+      }
+
+      if (content != null) {
+        // 处理内容（对应原项目 L313-323）
+        final processedContent = await contentProcessor.getContent(
+          book,
+          chapter..isVip = false, // 不导出vip标识
+          content,
+          includeTitle: includeTitle,
+          useReplace: useReplace,
+          chineseConvert: false,
+          reSegment: false,
+        );
+        return processedContent.toString();
+      } else {
+        return '[章节内容为空]';
+      }
+    } catch (e) {
+      return '[获取章节内容失败: $e]';
+    }
   }
 
   /// 导出章节中的图片文件（对应原项目 getExportData 中的图片导出逻辑）
@@ -413,24 +661,28 @@ class ExportBookService {
         ArchiveFile('OEBPS/styles/main.css', cssData.length, cssData),
       );
 
-      // 6. 创建封面 HTML
+      // 6. 设置封面图片（对应原项目 setCover L503-517）
+      // 原项目使用 Glide 获取封面并嵌入 EPUB，Flutter 中使用 BookHelp 获取缓存封面
+      await _setCover(book, archive);
+
+      // 7. 创建封面 HTML
       final coverHtml = _generateCoverHtml(book);
       final coverData = utf8.encode(coverHtml);
       archive.addFile(
         ArchiveFile('OEBPS/Text/cover.html', coverData.length, coverData),
       );
 
-      // 7. 创建简介 HTML
+      // 8. 创建简介 HTML
       final introHtml = _generateIntroHtml(book);
       final introData = utf8.encode(introHtml);
       archive.addFile(
         ArchiveFile('OEBPS/Text/intro.html', introData.length, introData),
       );
 
-      // 8. 创建章节 HTML 文件
+      // 9. 创建章节 HTML 文件（包含图片嵌入 fixPic）
       await _generateChapters(book, chapters, archive);
 
-      // 9. 编码为 ZIP 字节（对应原项目 EpubWriter().write）
+      // 10. 编码为 ZIP 字节（对应原项目 EpubWriter().write）
       final encoder = ZipEncoder();
       final bytes = encoder.encode(archive);
 
@@ -441,6 +693,36 @@ class ExportBookService {
       return bytes;
     } catch (e) {
       throw Exception('EPUB导出失败: $e');
+    }
+  }
+
+  /// 设置 EPUB 封面图片（对应原项目 setCover L503-517）
+  ///
+  /// 原项目使用 Glide 获取封面文件并设置为 epubBook.coverImage
+  /// Flutter 中获取缓存封面并添加到 EPUB 归档的 OEBPS/Images/cover.jpg
+  Future<void> _setCover(Book book, Archive archive) async {
+    try {
+      final coverUrl = book.getDisplayCover();
+      if (coverUrl == null || coverUrl.isEmpty) {
+        return;
+      }
+      // 对应原项目 Glide.with(this).asFile().load(book.getDisplayCover()).submit().get()
+      // Flutter 中使用 BookHelp.getImage 获取缓存封面文件
+      final coverFile = await BookHelp.getImage(book, coverUrl);
+      if (await coverFile.exists()) {
+        final coverBytes = await coverFile.readAsBytes();
+        // 对应原项目 epubBook.coverImage = LazyResource(provider, "Images/cover.jpg")
+        archive.addFile(
+          ArchiveFile(
+            'OEBPS/Images/cover.jpg',
+            coverBytes.length,
+            coverBytes,
+          ),
+        );
+      }
+    } catch (e) {
+      // 对应原项目 L514-516: AppLog.put("获取书籍封面出错\n${it.localizedMessage}", it)
+      AppLog().put('获取书籍封面出错\n$e');
     }
   }
 
@@ -716,7 +998,9 @@ p {
 </html>''';
   }
 
-  /// 生成章节 HTML 文件
+  /// 生成章节 HTML 文件（对应原项目 setEpubContent L519-584）
+  ///
+  /// 包含图片嵌入（fixPic）和并行导出支持
   Future<void> _generateChapters(
     Book book,
     List<BookChapter> chapters,
@@ -726,40 +1010,125 @@ p {
     final useReplace =
         AppConfig.instance.exportUseReplace && book.getUseReplaceRule();
 
-    for (int i = 0; i < chapters.length; i++) {
-      final chapter = chapters[i];
+    // 对应原项目 L527-531: 并行导出线程数
+    final threads = AppConfig.instance.parallelExportBook
+        ? AppConst.maxThread
+        : 1;
 
-      _currentTask = _currentTask?.copyWith(currentChapterIndex: i + 1);
+    // 对应原项目 L537: mapAsyncIndexed(threads) { index, chapter -> ... }
+    // 使用 Future.wait 实现并行章节内容获取
+    if (threads > 1) {
+      // 并行导出：分批处理，每批 threads 个章节
+      for (int batchStart = 0;
+          batchStart < chapters.length;
+          batchStart += threads) {
+        final batchEnd = (batchStart + threads > chapters.length)
+            ? chapters.length
+            : batchStart + threads;
+        final batch = chapters.sublist(batchStart, batchEnd);
 
-      try {
-        // 获取章节内容
-        String? content;
-        if (BookType.hasType(book.type, BookType.local)) {
-          content = await _getLocalBookContent(book, chapter);
-        } else {
-          content = await BookHelp.getContent(book, chapter);
-          if (content == null || content.isEmpty) {
-            content = '[章节内容未加载，请先阅读该章节]';
+        final results = await Future.wait(
+          batch.asMap().entries.map((entry) async {
+            final batchIndex = entry.key;
+            final globalIndex = batchStart + batchIndex;
+            final chapter = entry.value;
+            return await _processChapter(
+              book,
+              chapter,
+              globalIndex,
+              contentProcessor,
+              useReplace,
+            );
+          }),
+        );
+
+        // 按顺序写入归档
+        for (final result in results) {
+          if (result != null) {
+            // 添加图片资源到归档（对应原项目 L575: epubBook.resources.addAll(resources)）
+            for (final resourceFile in result.imageResources) {
+              archive.addFile(resourceFile);
+            }
+            archive.addFile(result.chapterFile);
           }
         }
 
-        // 不导出vip标识
-        chapter.isVip = false;
+        // 更新进度（对应原项目 L572-573）
+        _currentTask = _currentTask?.copyWith(
+          currentChapterIndex: batchEnd,
+        );
+        postEvent(EventBus.exportBook, book.bookUrl);
+      }
+    } else {
+      // 串行导出（对应原项目 threads = 1 的情况）
+      for (int i = 0; i < chapters.length; i++) {
+        final chapter = chapters[i];
 
-        // 处理内容
-        final processedContent = await contentProcessor.getContent(
+        _currentTask = _currentTask?.copyWith(currentChapterIndex: i + 1);
+
+        final result = await _processChapter(
           book,
           chapter,
-          content ?? '',
-          includeTitle: false,
-          useReplace: useReplace,
-          chineseConvert: false,
-          reSegment: false,
+          i,
+          contentProcessor,
+          useReplace,
         );
 
-        // 生成 HTML
-        final html =
-            '''<?xml version="1.0" encoding="UTF-8"?>
+        if (result != null) {
+          // 添加图片资源到归档
+          for (final resourceFile in result.imageResources) {
+            archive.addFile(resourceFile);
+          }
+          archive.addFile(result.chapterFile);
+        }
+
+        postEvent(EventBus.exportBook, book.bookUrl);
+      }
+    }
+  }
+
+  /// 处理单个章节（对应原项目 setEpubContent 中的 mapAsyncIndexed 块）
+  ///
+  /// 获取章节内容、修复图片、生成 HTML
+  Future<_ChapterResult?> _processChapter(
+    Book book,
+    BookChapter chapter,
+    int index,
+    ContentProcessor contentProcessor,
+    bool useReplace,
+  ) async {
+    try {
+      // 获取章节内容
+      String? content;
+      if (BookType.hasType(book.type, BookType.local)) {
+        content = await _getLocalBookContent(book, chapter);
+      } else {
+        content = await BookHelp.getContent(book, chapter);
+        if (content == null || content.isEmpty) {
+          content = chapter.isVolume ? '' : 'null';
+        }
+      }
+
+      // 对应原项目 L538-543: fixPic 修复图片并嵌入资源
+      final (contentFix, imageResources) = await _fixPic(book, content ?? '', chapter);
+
+      // 不导出vip标识
+      chapter.isVip = false;
+
+      // 处理内容（对应原项目 L545-555）
+      final processedContent = await contentProcessor.getContent(
+        book,
+        chapter,
+        contentFix,
+        includeTitle: false,
+        useReplace: useReplace,
+        chineseConvert: false,
+        reSegment: false,
+      );
+
+      // 生成 HTML
+      final html =
+          '''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
@@ -772,14 +1141,86 @@ p {
 </body>
 </html>''';
 
-        final htmlData = utf8.encode(html);
-        archive.addFile(
-          ArchiveFile('OEBPS/Text/chapter_$i.html', htmlData.length, htmlData),
-        );
-      } catch (e) {
-        AppLog().put('导出书籍出错', error: e);
-      }
+      final htmlData = utf8.encode(html);
+      final chapterFile = ArchiveFile(
+        'OEBPS/Text/chapter_$index.html',
+        htmlData.length,
+        htmlData,
+      );
+
+      return _ChapterResult(chapterFile, imageResources);
+    } catch (e) {
+      AppLog().put('导出书籍出错', error: e);
+      return null;
     }
+  }
+
+  /// 修复图片并嵌入 EPUB 资源（对应原项目 fixPic L593-622）
+  ///
+  /// 解析内容中的 img 标签，获取缓存图片并添加到 EPUB 归档
+  /// 同时将图片 src 替换为 EPUB 内部路径
+  ///
+  /// 返回: (修复后的内容, 图片资源文件列表)
+  Future<(String, List<ArchiveFile>)> _fixPic(
+    Book book,
+    String content,
+    BookChapter chapter,
+  ) async {
+    final data = StringBuffer();
+    final resources = <ArchiveFile>[];
+
+    // 对应原项目 L600: content.split("\n").forEach { text -> ... }
+    for (final text in content.split('\n')) {
+      var text1 = text;
+      // 对应原项目 L602: AppPattern.imgPattern.matcher(text)
+      final imgPattern = RegExp(
+        r'<img[^>]*src\s*=\s*["\x27]?([^"\x27>\s]+)["\x27]?[^>]*>',
+        caseSensitive: false,
+      );
+      for (final match in imgPattern.allMatches(text)) {
+        final src = match.group(1);
+        if (src == null) continue;
+        // 对应原项目 L605: NetworkUtils.getAbsoluteURL(chapter.url, it)
+        final absoluteSrc = NetworkUtils.getAbsoluteURL(chapter.url, src);
+        // 对应原项目 L607-609: 生成 href
+        final md5 = MD5Utils.md5Encode16(absoluteSrc);
+        final suffix = _getImageSuffix(absoluteSrc);
+        final href = 'Images/$md5.$suffix';
+        // 对应原项目 L610-615: BookHelp.getImage(book, src) + vFile.exists()
+        final imageFile = await BookHelp.getImage(book, absoluteSrc);
+        if (await imageFile.exists()) {
+          final imageBytes = await imageFile.readAsBytes();
+          // 对应原项目 L613-614: resources.add(img)
+          resources.add(
+            ArchiveFile('OEBPS/$href', imageBytes.length, imageBytes),
+          );
+        }
+        // 替换 src 为 EPUB 内部路径（对应原项目 L616: text1 = text1.replace(src, "../${href}")）
+        text1 = text1.replaceAll(src, '../$href');
+      }
+      data.writeln(text1);
+    }
+
+    return (data.toString(), resources);
+  }
+
+  /// 获取图片后缀名（对应原项目 BookHelp.getImageSuffix）
+  String _getImageSuffix(String src) {
+    final lowerSrc = src.toLowerCase();
+    if (lowerSrc.contains('.jpg') || lowerSrc.contains('.jpeg')) {
+      return 'jpg';
+    } else if (lowerSrc.contains('.png')) {
+      return 'png';
+    } else if (lowerSrc.contains('.gif')) {
+      return 'gif';
+    } else if (lowerSrc.contains('.webp')) {
+      return 'webp';
+    } else if (lowerSrc.contains('.bmp')) {
+      return 'bmp';
+    } else if (lowerSrc.contains('.svg')) {
+      return 'svg';
+    }
+    return 'jpg';
   }
 
   /// XML 转义
@@ -896,6 +1337,17 @@ p {
         return utf8;
     }
   }
+}
+
+/// 章节处理结果（对应原项目 ExportChapter 数据类）
+class _ChapterResult {
+  /// 章节HTML文件
+  final ArchiveFile chapterFile;
+
+  /// 图片资源文件列表
+  final List<ArchiveFile> imageResources;
+
+  _ChapterResult(this.chapterFile, this.imageResources);
 }
 
 /// 全局导出服务实例

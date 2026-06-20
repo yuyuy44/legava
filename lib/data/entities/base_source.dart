@@ -15,6 +15,7 @@ library;
 
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter_js/flutter_js.dart'; // JavascriptRuntime
 import '../../constants/app_log.dart';
 import '../../helpers/js_extensions.dart';
 import '../../helpers/cache_manager.dart'; // cacheGet, cachePut, cacheDelete
@@ -367,7 +368,25 @@ if(typeof login=='function'){
   }
 
   /// 执行 JS（完整版本）- 对应原项目 Line 240-258
-  dynamic evalJS(String jsStr) {
+  ///
+  /// [jsStr] JavaScript 代码
+  /// [bindingsConfig] 额外的 bindings 配置回调（对应原项目 bindingsConfig: ScriptBindings.() -> Unit）
+  ///   调用方可通过此回调向 JS 环境注入额外的 bindings（如 result、url、book 等）
+  ///   回调接收 JsEngine 实例，调用方可通过 engine.evaluate() 注入变量或注册桥接方法
+  ///
+  /// 对应原项目:
+  /// fun evalJS(jsStr: String, bindingsConfig: ScriptBindings.() -> Unit = {}): Any? {
+  ///     val bindings = buildScriptBindings { bindings ->
+  ///         bindings["java"] = this
+  ///         bindings["source"] = this
+  ///         bindings["baseUrl"] = getKey()
+  ///         bindings["cookie"] = CookieStore
+  ///         bindings["cache"] = CacheManager
+  ///         bindings.apply(bindingsConfig)
+  ///     }
+  ///     ...
+  /// }
+  dynamic evalJS(String jsStr, {void Function(JavascriptRuntime engine)? bindingsConfig}) {
     try {
       // 对应原项目: 使用 RhinoScriptEngine.eval(jsStr, scope)
       // Flutter 实现: 使用 JsEngineManager 创建临时引擎并执行
@@ -377,6 +396,12 @@ if(typeof login=='function'){
 
       // 创建配置好的 JS 引擎，注入 source 对象
       final engine = manager.createEngine(getKey(), source: this);
+
+      // 对应原项目 Line 247: bindings.apply(bindingsConfig)
+      // 应用调用方传入的额外 bindings
+      if (bindingsConfig != null) {
+        bindingsConfig(engine);
+      }
 
       // 执行 JS 代码
       final result = engine.evaluate(jsStr);

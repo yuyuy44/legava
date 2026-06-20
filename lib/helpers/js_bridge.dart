@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_js/flutter_js.dart'; // JavascriptRuntime
 import './js_extensions.dart';
@@ -28,27 +29,13 @@ class JsBridge {
   /// 注册所有JsExtensions方法到JS环境（异步版本 - 用于JsEngine）
   Future<void> registerAll() async {
     _registerCommonMethods();
-
-    // ==================== 网络请求（异步桥接） ====================
-
-    _registerAsync('ajax', (args) => jsExt.ajax(_parseArgs(args)));
-    _registerAsync('ajaxAsync', (args) => jsExt.ajaxAsync(_parseArgs(args)));
-    _registerAsync(
-      'webView',
-      (args) => jsExt.webView(
-        _getNullableString(args, 0),
-        _getNullableString(args, 1),
-        _getNullableString(args, 2),
-      ),
-    );
-    _registerAsync(
-      'webViewAsync',
-      (args) => jsExt.webViewAsync(
-        _getNullableString(args, 0),
-        _getNullableString(args, 1),
-        _getNullableString(args, 2),
-      ),
-    );
+    _registerNetworkMethods();
+    _registerWebViewMethods();
+    _registerFileMethods();
+    _registerEncodingMethods();
+    _registerArchiveMethods();
+    _registerTtfMethods();
+    _registerOtherMethods();
 
     // ==================== console对象 ====================
 
@@ -78,11 +65,75 @@ class JsBridge {
   /// 注册所有JsExtensions方法到JS环境（同步版本 - 用于NativeJsEngine）
   void registerAllSync() {
     _registerCommonMethods();
+    _registerNetworkMethods();
+    _registerWebViewMethods();
+    _registerFileMethods();
+    _registerEncodingMethods();
+    _registerArchiveMethods();
+    _registerTtfMethods();
+    _registerOtherMethods();
 
-    // ==================== 网络请求（异步桥接） ====================
+    // 注意：同步版本不注册console对象，因为需要await eval
+    // 如果需要console，可以在Dart代码中手动注入
+  }
 
+  /// 注册网络请求方法
+  void _registerNetworkMethods() {
+    // ajax - 访问网络，返回String
     _registerAsync('ajax', (args) => jsExt.ajax(_parseArgs(args)));
     _registerAsync('ajaxAsync', (args) => jsExt.ajaxAsync(_parseArgs(args)));
+
+    // ajaxAll - 并发访问网络，返回Array<StrResponse>
+    // 同步版本无法执行真正的同步IO，注册异步版本
+    _registerAsync('ajaxAll', (args) async {
+      final urlList = _getStringList(args);
+      return await jsExt.ajaxAllAsync(urlList);
+    });
+    _registerAsync('ajaxAllAsync', (args) async {
+      final urlList = _getStringList(args);
+      return await jsExt.ajaxAllAsync(urlList);
+    });
+
+    // connect - 访问网络，返回StrResponse
+    // 同步版本无法执行真正的同步IO，仅注册异步版本
+    // TODO: QuickJS 同步方法无法执行真正的同步IO，同步版本返回null
+    _registerAsync('connect', (args) async {
+      final urlStr = _getNullableString(args, 0) ?? '';
+      final header = _getNullableString(args, 1);
+      return await jsExt.connectAsync(urlStr, header: header);
+    });
+    _registerAsync('connectAsync', (args) async {
+      final urlStr = _getNullableString(args, 0) ?? '';
+      final header = _getNullableString(args, 1);
+      return await jsExt.connectAsync(urlStr, header: header);
+    });
+
+    // get - Jsoup GET 请求（对应原项目 get(urlStr, headers)）
+    _registerAsync('get', (args) async {
+      final urlStr = _getNullableString(args, 0) ?? '';
+      final headers = _getHeaderMap(args, 1);
+      return await jsExt.httpGet(urlStr, headers: headers);
+    });
+
+    // head - Jsoup HEAD 请求（对应原项目 head(urlStr, headers)）
+    _registerAsync('head', (args) async {
+      final urlStr = _getNullableString(args, 0) ?? '';
+      final headers = _getHeaderMap(args, 1);
+      return await jsExt.head(urlStr, headers: headers);
+    });
+
+    // post - Jsoup POST 请求（对应原项目 post(urlStr, body, headers)）
+    _registerAsync('post', (args) async {
+      final urlStr = _getNullableString(args, 0) ?? '';
+      final body = _getNullableString(args, 1);
+      final headers = _getHeaderMap(args, 2);
+      return await jsExt.post(urlStr, headers: headers, body: body);
+    });
+  }
+
+  /// 注册WebView方法
+  void _registerWebViewMethods() {
+    // webView - 使用webView访问网络
     _registerAsync(
       'webView',
       (args) => jsExt.webView(
@@ -100,17 +151,383 @@ class JsBridge {
       ),
     );
 
-    // 注意：同步版本不注册console对象，因为需要await eval
-    // 如果需要console，可以在Dart代码中手动注入
+    // webViewGetSource - 带 sourceRegex 的 WebView 获取源码
+    _registerAsync(
+      'webViewGetSource',
+      (args) => jsExt.webViewGetSource(
+        _getNullableString(args, 0),
+        _getNullableString(args, 1),
+        _getNullableString(args, 2),
+        _getNullableString(args, 3) ?? '',
+      ),
+    );
+
+    // webViewGetOverrideUrl - 获取 overrideUrl
+    _registerAsync(
+      'webViewGetOverrideUrl',
+      (args) => jsExt.webViewGetOverrideUrl(
+        _getNullableString(args, 0),
+        _getNullableString(args, 1),
+        _getNullableString(args, 2),
+        _getNullableString(args, 3) ?? '',
+      ),
+    );
+  }
+
+  /// 注册文件操作方法
+  void _registerFileMethods() {
+    // downloadFile - 下载文件到缓存
+    _registerAsync('downloadFile', (args) async {
+      final url = _getNullableString(args, 0) ?? '';
+      // 检查是否有第二个参数（16进制内容，已过时的重载）
+      final content = _getNullableString(args, 1);
+      if (content != null && content.isNotEmpty) {
+        // 对应原项目 downloadFile(content, url) 已过时重载
+        return await jsExt.downloadFileFromHex(content, url);
+      }
+      return await jsExt.downloadFile(url);
+    });
+
+    // readFile - 读取文件为字节数组
+    _register('readFile', (args) {
+      final filePath = _getNullableString(args, 0) ?? '';
+      return jsExt.readFile(filePath);
+    });
+
+    // readTxtFile - 读取文本文件
+    _register('readTxtFile', (args) {
+      final filePath = _getNullableString(args, 0) ?? '';
+      final charset = _getNullableString(args, 1);
+      return jsExt.readTxtFile(filePath, charset);
+    });
+
+    // deleteFile - 删除本地文件
+    _register('deleteFile', (args) {
+      final filePath = _getNullableString(args, 0) ?? '';
+      return jsExt.deleteFile(filePath);
+    });
+
+    // cacheFile - 缓存文件
+    _registerAsync('cacheFile', (args) async {
+      final urlStr = _getNullableString(args, 0) ?? '';
+      final saveTime = _getIntAt(args, 1);
+      return await jsExt.cacheFile(urlStr, saveTime);
+    });
+
+    // importScript - 导入脚本
+    _registerAsync('importScript', (args) async {
+      final scriptPath = _getNullableString(args, 0) ?? '';
+      return await jsExt.importScript(scriptPath);
+    });
+  }
+
+  /// 注册编码/解码方法
+  void _registerEncodingMethods() {
+    // strToBytes - 字符串转字节数组（2个重载）
+    _register('strToBytes', (args) {
+      final str = _getNullableString(args, 0) ?? '';
+      final charset = _getNullableString(args, 1);
+      if (charset != null && charset.isNotEmpty) {
+        return jsExt.strToBytes(str, charset);
+      }
+      return jsExt.strToBytes(str);
+    });
+
+    // bytesToStr - 字节数组转字符串
+    _register('bytesToStr', (args) {
+      final bytes = _getByteArray(args, 0);
+      if (bytes == null) return '';
+      final uint8Bytes = Uint8List.fromList(bytes);
+      final charset = _getNullableString(args, 1);
+      if (charset != null && charset.isNotEmpty) {
+        return jsExt.bytesToStr(uint8Bytes, charset);
+      }
+      return jsExt.bytesToStr(uint8Bytes);
+    });
+
+    // base64Decode - 3个重载（无参、charset、flags）
+    _register('base64Decode', (args) {
+      final str = _getNullableString(args, 0) ?? '';
+      // 根据第二个参数类型判断调用哪个重载
+      final secondArg = _getArgAt(args, 1);
+      if (secondArg == null) {
+        return jsExt.base64Decode(str);
+      }
+      if (secondArg is int) {
+        // base64Decode(str, flags)
+        return jsExt.base64DecodeWithFlags(str, secondArg);
+      }
+      // base64Decode(str, charset)
+      return jsExt.base64DecodeWithCharset(str, secondArg.toString());
+    });
+
+    // base64DecodeToByteArray - 2个重载
+    _register('base64DecodeToByteArray', (args) {
+      final str = _getNullableString(args, 0);
+      final flags = _getIntAt(args, 1);
+      return jsExt.base64DecodeToByteArray(str, flags);
+    });
+
+    // base64Encode - 2个重载（无参、flags）
+    _register('base64Encode', (args) {
+      final str = _getNullableString(args, 0) ?? '';
+      final flags = _getArgAt(args, 1);
+      if (flags is int) {
+        return jsExt.base64EncodeWithFlags(str, flags);
+      }
+      return jsExt.base64Encode(str);
+    });
+
+    // hexDecodeToByteArray - 十六进制解码为字节数组
+    _register('hexDecodeToByteArray', (args) {
+      final hex = _getNullableString(args, 0) ?? '';
+      return jsExt.hexDecodeToByteArray(hex);
+    });
+
+    // hexDecodeToString - 十六进制解码为字符串
+    _register('hexDecodeToString', (args) {
+      final hex = _getNullableString(args, 0) ?? '';
+      return jsExt.hexDecodeToString(hex);
+    });
+
+    // hexEncodeToString - 字符串编码为十六进制
+    _register('hexEncodeToString', (args) {
+      final str = _getNullableString(args, 0) ?? '';
+      return jsExt.hexEncodeToString(str);
+    });
+  }
+
+  /// 注册压缩/解压方法
+  void _registerArchiveMethods() {
+    // unzipFile - 解压 ZIP
+    _registerAsync('unzipFile', (args) async {
+      final zipPath = _getNullableString(args, 0) ?? '';
+      return await jsExt.unzipFile(zipPath);
+    });
+
+    // un7zFile - 解压 7z
+    _registerAsync('un7zFile', (args) async {
+      final zipPath = _getNullableString(args, 0) ?? '';
+      return await jsExt.un7zFile(zipPath);
+    });
+
+    // unrarFile - 解压 RAR
+    _registerAsync('unrarFile', (args) async {
+      final zipPath = _getNullableString(args, 0) ?? '';
+      return await jsExt.unrarFile(zipPath);
+    });
+
+    // unArchiveFile - 解压归档（自动识别格式）
+    _registerAsync('unArchiveFile', (args) async {
+      final zipPath = _getNullableString(args, 0) ?? '';
+      return await jsExt.unArchiveFile(zipPath);
+    });
+
+    // getZipByteArrayContent - 获取 ZIP 内文件字节数组
+    _register('getZipByteArrayContent', (args) {
+      final url = _getNullableString(args, 0) ?? '';
+      final path = _getNullableString(args, 1) ?? '';
+      return jsExt.getZipByteArrayContent(url, path);
+    });
+
+    // getRarByteArrayContent - 获取 RAR 内文件字节数组
+    _register('getRarByteArrayContent', (args) {
+      final url = _getNullableString(args, 0) ?? '';
+      final path = _getNullableString(args, 1) ?? '';
+      return jsExt.getRarByteArrayContent(url, path);
+    });
+
+    // get7zByteArrayContent - 获取 7z 内文件字节数组
+    _register('get7zByteArrayContent', (args) {
+      final url = _getNullableString(args, 0) ?? '';
+      final path = _getNullableString(args, 1) ?? '';
+      return jsExt.get7zByteArrayContent(url, path);
+    });
+
+    // getZipStringContent - 获取 ZIP 内文件字符串内容
+    _register('getZipStringContent', (args) {
+      final url = _getNullableString(args, 0) ?? '';
+      final path = _getNullableString(args, 1) ?? '';
+      final charset = _getNullableString(args, 2);
+      return jsExt.getZipStringContent(url, path, charset);
+    });
+
+    // getRarStringContent - 获取 RAR 内文件字符串内容
+    _register('getRarStringContent', (args) {
+      final url = _getNullableString(args, 0) ?? '';
+      final path = _getNullableString(args, 1) ?? '';
+      final charset = _getNullableString(args, 2);
+      return jsExt.getRarStringContent(url, path, charset);
+    });
+
+    // get7zStringContent - 获取 7z 内文件字符串内容
+    _register('get7zStringContent', (args) {
+      final url = _getNullableString(args, 0) ?? '';
+      final path = _getNullableString(args, 1) ?? '';
+      final charset = _getNullableString(args, 2);
+      return jsExt.get7zStringContent(url, path, charset);
+    });
+  }
+
+  /// 注册TTF字体方法
+  void _registerTtfMethods() {
+    // queryBase64TTF - 查询 Base64 TTF（已过时）
+    _register('queryBase64TTF', (args) {
+      final data = _getNullableString(args, 0);
+      return jsExt.queryBase64TTF(data);
+    });
+
+    // queryTTF - 查询 TTF 字体（2个重载）
+    _register('queryTTF', (args) {
+      final data = _getArgAt(args, 0);
+      final useCacheArg = _getArgAt(args, 1);
+      final useCache = useCacheArg is bool ? useCacheArg : true;
+      return jsExt.queryTTF(data, useCache);
+    });
+
+    // queryTTFAsync - 异步版本
+    _registerAsync('queryTTFAsync', (args) async {
+      final data = _getArgAt(args, 0);
+      final useCacheArg = _getArgAt(args, 1);
+      final useCache = useCacheArg is bool ? useCacheArg : true;
+      return await jsExt.queryTTFAsync(data, useCache);
+    });
+
+    // replaceFont - 替换字体（2个重载）
+    _register('replaceFont', (args) {
+      final text = _getNullableString(args, 0) ?? '';
+      // QueryTTF 对象通过 JS 传递较复杂，当前仅支持基本调用
+      // TODO: QueryTTF 对象在 JS 与 Dart 之间的传递需要进一步完善
+      final filterArg = _getArgAt(args, 3);
+      final filter = filterArg is bool ? filterArg : false;
+      return jsExt.replaceFont(text, null, null, filter);
+    });
+  }
+
+  /// 注册其他方法
+  void _registerOtherMethods() {
+    // toURL - 转换为 JsURL（2个重载）
+    _register('toURL', (args) {
+      final urlStr = _getNullableString(args, 0) ?? '';
+      final baseUrl = _getNullableString(args, 1);
+      return jsExt.toURL(urlStr, baseUrl);
+    });
+
+    // androidId - 获取 Android ID
+    _registerAsync('androidId', (args) async {
+      return await jsExt.androidId();
+    });
+
+    // getCookie - 获取Cookie
+    _register('getCookie', (args) {
+      final tag = _getNullableString(args, 0) ?? '';
+      final key = _getNullableString(args, 1);
+      return jsExt.getCookie(tag, key);
+    });
+
+    // getWebViewUA - 获取WebView UA
+    _register('getWebViewUA', (args) {
+      return jsExt.getWebViewUA();
+    });
+
+    // htmlFormat - HTML格式化
+    _register('htmlFormat', (args) {
+      return jsExt.htmlFormat(_getString(args));
+    });
+
+    // t2s - 繁体转简体
+    _registerAsync('t2s', (args) async {
+      return await jsExt.t2s(_getString(args));
+    });
+
+    // s2t - 简体转繁体
+    _registerAsync('s2t', (args) async {
+      return await jsExt.s2t(_getString(args));
+    });
+
+    // timeFormatUTC - 格式化UTC时间
+    _register('timeFormatUTC', (args) {
+      final time = _getIntAt(args, 0);
+      final format = _getNullableString(args, 1) ?? 'yyyy-MM-dd HH:mm:ss';
+      final sh = _getIntAt(args, 2);
+      return jsExt.timeFormatUTC(time, format, sh);
+    });
+
+    // timeFormat - 时间格式化
+    _register('timeFormat', (args) {
+      return jsExt.timeFormat(_getInt(args));
+    });
+
+    // toNumChapter - 章节数转数字
+    _register('toNumChapter', (args) {
+      final s = _getNullableString(args, 0) ?? '';
+      final maxLength = _getIntAt(args, 1);
+      return jsExt.toNumChapter(s, maxLength);
+    });
+
+    // randomUUID - 生成UUID
+    _register('randomUUID', (args) {
+      return jsExt.randomUUID();
+    });
+
+    // startBrowser - 启动浏览器
+    _register('startBrowser', (args) {
+      final url = _getNullableString(args, 0) ?? '';
+      final title = _getNullableString(args, 1) ?? '';
+      jsExt.startBrowser(url, title: title);
+      return null;
+    });
+
+    // startBrowserAwait - 启动浏览器并等待结果
+    _registerAsync('startBrowserAwait', (args) async {
+      final url = _getNullableString(args, 0) ?? '';
+      final title = _getNullableString(args, 1) ?? '';
+      return await jsExt.startBrowserAwait(url, title: title);
+    });
+
+    // getVerificationCode - 获取验证码
+    _registerAsync('getVerificationCode', (args) async {
+      final imageUrl = _getNullableString(args, 0) ?? '';
+      return await jsExt.getVerificationCode(imageUrl);
+    });
+
+    // openUrl - 打开URL
+    _register('openUrl', (args) {
+      final url = _getNullableString(args, 0) ?? '';
+      final mimeType = _getNullableString(args, 1);
+      jsExt.openUrl(url, mimeType: mimeType);
+      return null;
+    });
+
+    // toast - 弹窗提示
+    _register('toast', (args) {
+      jsExt.toast(_getArgAt(args, 0));
+      return null;
+    });
+
+    // longToast - 弹窗提示（长时）
+    _register('longToast', (args) {
+      jsExt.longToast(_getArgAt(args, 0));
+      return null;
+    });
+
+    // logType - 输出对象类型
+    _register('logType', (args) {
+      jsExt.logType(_getArgAt(args, 0));
+      return null;
+    });
+
+    // getTxtInFolder - 获取文件夹中的文本文件
+    _register('getTxtInFolder', (args) {
+      final folderPath = _getNullableString(args, 0) ?? '';
+      return jsExt.getTxtInFolder(folderPath);
+    });
   }
 
   /// 注册通用方法（编码、JSON、字符串、工具等）
   void _registerCommonMethods() {
     // ==================== 编码工具 ====================
-
-    // Base64
-    _register('base64Encode', (args) => jsExt.base64Encode(_getString(args)));
-    _register('base64Decode', (args) => jsExt.base64Decode(_getString(args)));
+    // 注意: base64Encode/base64Decode 已移至 _registerEncodingMethods 支持重载
 
     // MD5/SHA
     _register('md5', (args) => jsExt.md5(_getString(args)));
@@ -345,6 +762,89 @@ class JsBridge {
       if (value.containsKey(0)) return _getInt(value[0]);
     }
     return 0;
+  }
+
+  /// 获取指定索引的原始参数值
+  dynamic _getArgAt(dynamic args, int index) {
+    List? list;
+    if (args is List) {
+      list = args;
+    } else if (args is String) {
+      try {
+        final decoded = _jsonDecode(args);
+        if (decoded is List) list = decoded;
+      } catch (_) {
+        if (index == 0) return args;
+      }
+    }
+    if (list == null || index >= list.length) return null;
+    return list[index];
+  }
+
+  /// 获取指定索引的 int 值
+  int _getIntAt(dynamic args, int index) {
+    final value = _getArgAt(args, index);
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is double) return value.toInt();
+    if (value is String) return int.tryParse(value) ?? 0;
+    return 0;
+  }
+
+  /// 获取字符串列表（用于 ajaxAll 等方法）
+  List<String> _getStringList(dynamic args) {
+    dynamic parsed = _parseArgs(args);
+    if (parsed is List) {
+      return parsed.map((e) => e?.toString() ?? '').toList();
+    }
+    if (parsed is String) {
+      // 尝试解析 JSON 数组字符串
+      try {
+        final decoded = _jsonDecode(parsed);
+        if (decoded is List) {
+          return decoded.map((e) => e?.toString() ?? '').toList();
+        }
+      } catch (_) {}
+      return [parsed];
+    }
+    return [];
+  }
+
+  /// 获取请求头 Map（从 JSON 字符串或 Map）
+  Map<String, String>? _getHeaderMap(dynamic args, int index) {
+    final value = _getArgAt(args, index);
+    if (value == null) return null;
+    if (value is Map) {
+      return value.map((k, v) => MapEntry(k.toString(), v.toString()));
+    }
+    if (value is String) {
+      try {
+        final decoded = _jsonDecode(value);
+        if (decoded is Map) {
+          return decoded.map((k, v) => MapEntry(k.toString(), v.toString()));
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  /// 获取字节数组（从 `List<int>` 或 Base64 字符串）
+  List<int>? _getByteArray(dynamic args, int index) {
+    final value = _getArgAt(args, index);
+    if (value == null) return null;
+    if (value is List) {
+      return value.cast<int>();
+    }
+    if (value is String) {
+      // 尝试作为 JSON 数组解析
+      try {
+        final decoded = _jsonDecode(value);
+        if (decoded is List) {
+          return decoded.cast<int>();
+        }
+      } catch (_) {}
+    }
+    return null;
   }
 
   /// 解析桥接参数，支持 JSON 字符串和直接值

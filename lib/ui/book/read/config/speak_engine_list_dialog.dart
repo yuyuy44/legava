@@ -55,7 +55,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
   /// 初始化当前选中的 TTS 引擎
   void _initSelectedTts() {
     final ttsEngine = AppConfig.instance.ttsEngine;
-    if (ttsEngine == 'system' || ttsEngine.isEmpty) {
+    if (ttsEngine == null || ttsEngine == 'system' || ttsEngine.isEmpty) {
       _selectedTtsId = null;
     } else {
       final value = int.tryParse(ttsEngine);

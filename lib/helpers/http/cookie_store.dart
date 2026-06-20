@@ -5,10 +5,13 @@
 /// 提供域级别的Cookie存储和检索，同时持久化到数据库
 library;
 
+import 'dart:math';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/cookie.dart' as cookie_entity;
 import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/utils/network_utils.dart';
+import '../cache_manager.dart';
+import 'cookie_manager.dart';
 
 /// Cookie存储器（单例）
 class CookieStore {
@@ -24,6 +27,9 @@ class CookieStore {
 
   /// 是否已从数据库初始化
   bool _initialized = false;
+
+  /// 随机数生成器（用于4096长度限制时随机删除key）
+  final _random = Random();
 
   /// 从数据库加载所有Cookie到内存（对应原项目启动时加载）
   Future<void> initFromDb() async {
@@ -51,6 +57,9 @@ class CookieStore {
     _cookieMap[domain] = cookie;
     _lastUpdateMap[domain] = DateTime.now().millisecondsSinceEpoch;
 
+    // 对应原项目 CacheManager.putMemory("${domain}_cookie", cookie)
+    cachePutMemory('${domain}_cookie', cookie);
+
     // 持久化到数据库（对应原项目 appDb.cookieDao.insert）
     _persistCookie(domain, cookie);
   }
@@ -76,8 +85,9 @@ class CookieStore {
   void replaceCookie(String key, String cookie) {
     if (key.isEmpty || cookie.isEmpty) return;
 
-    final oldCookie = getCookie(key);
-    if (oldCookie == null || oldCookie.isEmpty) {
+    // 对应原项目: val oldCookie = getCookieNoSession(url)
+    final oldCookie = cookieManager.getCookieNoSession(key);
+    if (oldCookie.isEmpty) {
       // 旧 Cookie 不存在，直接设置
       setCookie(key, cookie);
     } else {
@@ -122,12 +132,64 @@ class CookieStore {
     return builder.toString();
   }
 
-  /// 获取Cookie（对应原项目 getCookie）
+  /// 获取非会话Cookie（仅从内存，不含会话Cookie）
   ///
-  /// 先从内存读取，若内存无则从数据库读取
+  /// 供 CookieManager.getCookieNoSession 调用，作为 CacheManager 内存的 Flutter 等效方案
+  String getCookieNoSessionFromMemory(String domain) {
+    return _cookieMap[domain] ?? '';
+  }
+
+  /// 获取Cookie（对应原项目 getCookie Line 54-70）
+  ///
+  /// 合并非会话Cookie和会话Cookie，并应用4096长度限制
+  ///
+  /// [key] 键（URL或域名）
+  ///
+  /// 返回合并后的Cookie字符串，超长时会随机删除key
   String? getCookie(String key) {
     final domain = NetworkUtils.getSubDomain(key);
-    return _cookieMap[domain];
+
+    // 对应原项目 Line 57: val cookie = getCookieNoSession(url)
+    final cookie = cookieManager.getCookieNoSession(key);
+    // 对应原项目 Line 58: val sessionCookie = CookieManager.getSessionCookie(domain)
+    final sessionCookie = cookieManager.getSessionCookie(domain);
+
+    // 对应原项目 Line 60: val cookieMap = mergeCookiesToMap(cookie, sessionCookie)
+    final cookieMap = cookieManager.mergeCookiesToMap([cookie, sessionCookie]);
+
+    // 对应原项目 Line 62: var ck = mapToCookie(cookieMap) ?: ""
+    var ck = mapToCookie(cookieMap) ?? '';
+
+    // 对应原项目 Line 63-68: while (ck.length > 4096) { ... }
+    while (ck.length > 4096) {
+      if (cookieMap.isEmpty) break;
+      final keys = cookieMap.keys.toList();
+      final removeKey = keys[_random.nextInt(keys.length)];
+      // 对应原项目 Line 65: CookieManager.removeCookie(url, removeKey)
+      cookieManager.removeCookie(key, removeKey);
+      cookieMap.remove(removeKey);
+      ck = mapToCookie(cookieMap) ?? '';
+    }
+
+    return ck;
+  }
+
+  /// 获取单个Cookie值（对应原项目 getKey Line 72-77）
+  ///
+  /// [url] 请求URL
+  /// [key] Cookie的key
+  ///
+  /// 返回指定key的Cookie值，不存在时返回空字符串
+  String getKey(String url, String key) {
+    // 对应原项目 Line 73: val cookie = getCookie(url)
+    final cookie = getCookie(url);
+    // 对应原项目 Line 74: val sessionCookie = CookieManager.getSessionCookie(url)
+    final domain = NetworkUtils.getSubDomain(url);
+    final sessionCookie = cookieManager.getSessionCookie(domain);
+    // 对应原项目 Line 75: val cookieMap = mergeCookiesToMap(cookie, sessionCookie)
+    final cookieMap = cookieManager.mergeCookiesToMap([cookie, sessionCookie]);
+    // 对应原项目 Line 76: return cookieMap[key] ?: ""
+    return cookieMap[key] ?? '';
   }
 
   /// 移除Cookie（对应原项目 removeCookie）
@@ -137,6 +199,10 @@ class CookieStore {
     final domain = NetworkUtils.getSubDomain(key);
     _cookieMap.remove(domain);
     _lastUpdateMap.remove(domain);
+
+    // 对应原项目 CacheManager.deleteMemory("${domain}_cookie") 和 deleteMemory("${domain}_session_cookie")
+    cacheDeleteMemory('${domain}_cookie');
+    cacheDeleteMemory('${domain}_session_cookie');
 
     // 从数据库删除（对应原项目 appDb.cookieDao.delete）
     _deleteCookieFromDb(domain);

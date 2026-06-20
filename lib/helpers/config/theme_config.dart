@@ -8,11 +8,15 @@ library;
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
+import 'package:legado_flutter/constants/prefer_key.dart';
+import 'package:legado_flutter/constants/theme.dart' as theme_const;
 import 'package:legado_flutter/models/book_cover.dart';
 import 'app_config.dart';
 
@@ -333,6 +337,24 @@ class ThemeConfig {
 
   // ==================== 主题应用（对应原项目的 applyDayNight）====================
 
+  /// 获取当前主题（对应原项目 ThemeConfig.getTheme Line 47-51）
+  ///
+  /// 根据 isEInkMode/isNightTheme 返回对应的主题枚举
+  static theme_const.AppTheme getTheme() {
+    if (AppConfig.instance.isEInkMode) {
+      return theme_const.AppTheme.eInk;
+    } else if (AppConfig.instance.isNightTheme) {
+      return theme_const.AppTheme.dark;
+    } else {
+      return theme_const.AppTheme.light;
+    }
+  }
+
+  /// 判断当前是否为深色主题（对应原项目 ThemeConfig.isDarkTheme Line 53-55）
+  static bool isDarkTheme() {
+    return getTheme() == theme_const.AppTheme.dark;
+  }
+
   /// 应用日夜主题切换（对应原项目 ThemeConfig.applyDayNight Line 57-62）
   ///
   /// 功能：
@@ -354,16 +376,178 @@ class ThemeConfig {
     postEvent('RECREATE', '');
   }
 
-  /// 初始化夜间模式（对应原项目 ThemeConfig.initNightMode Line 69-77）
-  static void initNightMode() {
-    // Flutter 中通过设置系统 UI 样式来实现夜间模式
-    // 这里主要是更新 AppConfig.isNightTheme 的值
+  /// 初始化时应用主题（对应原项目 ThemeConfig.applyDayNightInit Line 64-67）
+  ///
+  /// 与 applyDayNight 不同，不发送 RECREATE 事件，不更新封面
+  static void applyDayNightInit(BuildContext context) {
+    applyTheme(context);
+    initNightMode();
   }
 
-  /// 应用主题配置（对应原项目 ThemeConfig.applyTheme Line 242-268）
+  /// 初始化夜间模式（对应原项目 ThemeConfig.initNightMode Line 69-77）
+  ///
+  /// 对应原项目 AppCompatDelegate.setDefaultNightMode
+  /// Flutter 中通过 SystemChrome 设置系统 UI 样式
+  static void initNightMode() {
+    final isNight = AppConfig.instance.isNightTheme;
+    // 对应原项目: AppCompatDelegate.setDefaultNightMode(targetMode)
+    // Flutter 等效方案: 通过 SystemChrome 设置系统 UI overlay 样式
+    SystemChrome.setSystemUIOverlayStyle(
+      SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness:
+            isNight ? Brightness.light : Brightness.dark,
+        systemNavigationBarIconBrightness:
+            isNight ? Brightness.light : Brightness.dark,
+      ),
+    );
+  }
+
+  /// 应用主题配置（对应原项目 ThemeConfig.applyTheme Line 242-295）
+  ///
+  /// 根据 EInk/Night/Day 模式设置主题色，并验证背景色亮度
   static void applyTheme(BuildContext context) {
-    // Flutter 中通过 SystemChrome 设置系统 UI 样式
-    // 这里主要是根据 AppConfig 的配置来更新主题
+    if (AppConfig.instance.isEInkMode) {
+      // EInk 模式：白色背景，黑色强调色（对应原项目 Line 244-251）
+      // TODO: ThemeAdapter 需支持 EInk 模式专用主题色（白底黑字）
+      // 当前 ThemeAdapter 未处理 EInk 模式，需在 ThemeAdapter 中添加 EInk 主题
+    } else if (AppConfig.instance.isNightTheme) {
+      // 夜间模式（对应原项目 Line 253-272）
+      var background = AppConfig.instance.colorBackgroundNight;
+      // 对应原项目: if (ColorUtils.isColorLight(background)) { background = default; putPrefInt }
+      if (_isColorLight(background)) {
+        background = 0xFF212121; // md_grey_900
+        AppConfig.instance.colorBackgroundNight = background;
+      }
+    } else {
+      // 日间模式（对应原项目 Line 274-293）
+      var background = AppConfig.instance.colorBackground;
+      // 对应原项目: if (!ColorUtils.isColorLight(background)) { background = default; putPrefInt }
+      if (!_isColorLight(background)) {
+        background = 0xFFF5F5F5; // md_grey_100
+        AppConfig.instance.colorBackground = background;
+      }
+    }
+  }
+
+  /// 获取背景图片并应用模糊处理（对应原项目 ThemeConfig.getBgImage Line 79-100）
+  ///
+  /// [context] BuildContext
+  /// [metrics] 屏幕尺寸（对应原项目的 DisplayMetrics）
+  ///
+  /// 返回处理后的 ImageProvider，如果未设置背景图则返回 null
+  static Future<ImageProvider?> getBgImage(
+    BuildContext context,
+    Size metrics,
+  ) async {
+    // 对应原项目: val bgCfg = when (getTheme()) { ... }
+    String? bgImagePath;
+    int blurring = 0;
+
+    switch (getTheme()) {
+      case theme_const.AppTheme.light:
+        bgImagePath = AppConfig.instance.prefs.getString(PreferKey.bgImage);
+        blurring =
+            AppConfig.instance.prefs.getInt(PreferKey.bgImageBlurring) ?? 0;
+        break;
+      case theme_const.AppTheme.dark:
+        bgImagePath = AppConfig.instance.prefs.getString(PreferKey.bgImageN);
+        blurring =
+            AppConfig.instance.prefs.getInt(PreferKey.bgImageNBlurring) ?? 0;
+        break;
+      default:
+        // EInk 模式不使用背景图片（对应原项目 else -> null）
+        return null;
+    }
+
+    // 对应原项目: if (bgCfg.first.isNullOrBlank()) return null
+    if (bgImagePath == null || bgImagePath.isEmpty) return null;
+
+    final file = File(bgImagePath);
+    if (!await file.exists()) return null;
+
+    final bytes = await file.readAsBytes();
+
+    // 对应原项目: if (bgCfg.second == 0) { return bgImage }
+    if (blurring == 0) {
+      return MemoryImage(bytes);
+    }
+
+    // 对应原项目: return bgImage?.stackBlur(bgCfg.second)
+    try {
+      final image = img.decodeImage(bytes);
+      if (image == null) return MemoryImage(bytes);
+      // image 4.x 无 stackBlur，使用 gaussianBlur 替代
+      final blurred = img.gaussianBlur(image, radius: blurring);
+      final blurredBytes = Uint8List.fromList(img.encodePng(blurred));
+      return MemoryImage(blurredBytes);
+    } catch (e) {
+      // 模糊处理失败，返回原图
+      return MemoryImage(bytes);
+    }
+  }
+
+  /// 保存当前日间主题配置（对应原项目 ThemeConfig.saveDayTheme Line 193-211）
+  ///
+  /// 从偏好读取当前日间主题颜色，保存到 configList
+  static void saveDayTheme(BuildContext context, String name) {
+    // 对应原项目: context.getPrefInt(PreferKey.cPrimary, default)
+    final primary = AppConfig.instance.colorPrimary;
+    final accent = AppConfig.instance.colorAccent;
+    final background = AppConfig.instance.colorBackground;
+    final bBackground = AppConfig.instance.colorBottomBackground;
+
+    final config = Config(
+      themeName: name,
+      isNightTheme: false,
+      // 对应原项目: primaryColor = "#${primary.hexString}"
+      primaryColor: _intToHex(primary),
+      accentColor: _intToHex(accent),
+      backgroundColor: _intToHex(background),
+      bottomBackground: _intToHex(bBackground),
+    );
+    addConfig(config);
+  }
+
+  /// 保存当前夜间主题配置（对应原项目 ThemeConfig.saveNightTheme Line 213-237）
+  ///
+  /// 从偏好读取当前夜间主题颜色，保存到 configList
+  static void saveNightTheme(BuildContext context, String name) {
+    // 对应原项目: context.getPrefInt(PreferKey.cNPrimary, default)
+    final primary = AppConfig.instance.colorPrimaryNight;
+    final accent = AppConfig.instance.colorAccentNight;
+    final background = AppConfig.instance.colorBackgroundNight;
+    final bBackground = AppConfig.instance.colorBottomBackgroundNight;
+
+    final config = Config(
+      themeName: name,
+      isNightTheme: true,
+      // 对应原项目: primaryColor = "#${primary.hexString}"
+      primaryColor: _intToHex(primary),
+      accentColor: _intToHex(accent),
+      backgroundColor: _intToHex(background),
+      bottomBackground: _intToHex(bBackground),
+    );
+    addConfig(config);
+  }
+
+  /// 判断颜色是否为浅色（对应原项目 ColorUtils.isColorLight）
+  static bool _isColorLight(int color) {
+    final r = (color >> 16) & 0xFF;
+    final g = (color >> 8) & 0xFF;
+    final b = color & 0xFF;
+    // 使用相对亮度公式（与 Android ColorUtils 一致）
+    final luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance > 0.5;
+  }
+
+  /// 将整数颜色转换为十六进制字符串（对应原项目 Int.hexString）
+  ///
+  /// 输入: 0xFF795548
+  /// 输出: "#795548"
+  static String _intToHex(int color) {
+    final rgb = color & 0xFFFFFF;
+    return '#${rgb.toRadixString(16).padLeft(6, '0').toUpperCase()}';
   }
 
   // ==================== 配置文件管理（对应原项目的 save/delConfig/applyConfig）====================

@@ -23,16 +23,24 @@ class _CheckSourceConfigDialogState
 
   // 表单控制器
   final _timeoutController = TextEditingController();
-  bool _checkSearch = true;
-  bool _checkDiscovery = true;
-  bool _checkInfo = true;
-  bool _checkCategory = false;
-  bool _checkContent = false;
+  // 对应原项目 Line 62-70: 初始化时从 CheckSource 读取配置填充 UI
+  bool _checkSearch = CheckSource.checkSearch;
+  bool _checkDiscovery = CheckSource.checkDiscovery;
+  bool _checkInfo = CheckSource.checkInfo;
+  bool _checkCategory = CheckSource.checkCategory;
+  bool _checkContent = CheckSource.checkContent;
 
   @override
   void dispose() {
     _timeoutController.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // 对应原项目 Line 63: binding.checkSourceTimeout.setText((timeout / 1000).toString())
+    _timeoutController.text = (CheckSource.timeout ~/ 1000).toString();
   }
 
   @override

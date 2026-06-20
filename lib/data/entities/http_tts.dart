@@ -1,7 +1,8 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'package:json_annotation/json_annotation.dart';
 
 import '../../helpers/js_extensions.dart'; // JsExtensions
+import '../../utils/result.dart'; // Result
 import 'base_source.dart'; // BaseSource
 
 part 'http_tts.g.dart';
@@ -92,6 +93,62 @@ class HttpTTS with JsExtensions, BaseSource {
   }
 
   Map<String, dynamic> toJson() => _$HttpTTSToJson(this);
+
+  /// 从 JSON 文档创建 HttpTTS（对应原项目 companion.fromJsonDoc）
+  ///
+  /// 原项目使用 JsonPath DocumentContext 读取字段，
+  /// Flutter 使用 `Map<String, dynamic>` 直接读取，效果一致。
+  ///
+  /// [doc] JSON 文档（Map 形式）
+  /// 返回：解析结果，成功包含 HttpTTS，失败包含错误信息
+  static Result<HttpTTS> fromJsonDoc(Map<String, dynamic> doc) {
+    try {
+      return Result.success(HttpTTS.fromJson(doc));
+    } catch (e) {
+      return Result.error('HttpTTS.fromJsonDoc 解析失败: $e');
+    }
+  }
+
+  /// 从 JSON 字符串创建 HttpTTS（对应原项目 companion.fromJson）
+  ///
+  /// [json] JSON 字符串
+  /// 返回：解析结果，成功包含 HttpTTS，失败包含错误信息
+  static Result<HttpTTS> fromJsonString(String json) {
+    try {
+      final decoded = jsonDecode(json);
+      if (decoded is! Map<String, dynamic>) {
+        return Result.error('HttpTTS.fromJsonString 解析失败: JSON 不是对象');
+      }
+      return fromJsonDoc(decoded);
+    } catch (e) {
+      return Result.error('HttpTTS.fromJsonString 解析失败: $e');
+    }
+  }
+
+  /// 从 JSON 数组字符串创建 HttpTTS 列表（对应原项目 companion.fromJsonArray）
+  ///
+  /// [jsonArray] JSON 数组字符串
+  /// 返回：解析结果，成功包含 HttpTTS 列表，失败包含错误信息
+  static Result<List<HttpTTS>> fromJsonArrayString(String jsonArray) {
+    try {
+      final decoded = jsonDecode(jsonArray);
+      if (decoded is! List) {
+        return Result.error('HttpTTS.fromJsonArrayString 解析失败: JSON 不是数组');
+      }
+      final sources = <HttpTTS>[];
+      for (final item in decoded) {
+        if (item is Map<String, dynamic>) {
+          final result = fromJsonDoc(item);
+          sources.add(result.getOrThrow());
+        } else {
+          return Result.error('HttpTTS.fromJsonArrayString 解析失败: 数组元素不是对象');
+        }
+      }
+      return Result.success(sources);
+    } catch (e) {
+      return Result.error('HttpTTS.fromJsonArrayString 解析失败: $e');
+    }
+  }
 
   /// 获取标签（对应原项目 getTag）
   @override

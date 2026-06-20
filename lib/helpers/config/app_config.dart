@@ -663,7 +663,7 @@ class AppConfig {
 
   /// 是否通过媒体按钮触发朗读（对应原项目 AppConfig.readAloudByMediaButton）
   bool get readAloudByMediaButton =>
-      prefs.getBool(PreferKey.readAloudByMediaButton) ?? true;
+      prefs.getBool(PreferKey.readAloudByMediaButton) ?? false;
   set readAloudByMediaButton(bool value) =>
       prefs.setBool(PreferKey.readAloudByMediaButton, value);
 
@@ -675,7 +675,7 @@ class AppConfig {
 
   /// 退出时是否响应媒体按钮（对应原项目 AppConfig.mediaButtonOnExit）
   bool get mediaButtonOnExit =>
-      prefs.getBool(PreferKey.mediaButtonOnExit) ?? false;
+      prefs.getBool(PreferKey.mediaButtonOnExit) ?? true;
   set mediaButtonOnExit(bool value) =>
       prefs.setBool(PreferKey.mediaButtonOnExit, value);
 
@@ -688,8 +688,16 @@ class AppConfig {
   // ==================== TTS朗读 ====================
 
   /// TTS引擎类型（对应原项目 AppConfig.ttsEngine）
-  String get ttsEngine => prefs.getString(PreferKey.ttsEngine) ?? 'system';
-  set ttsEngine(String value) => prefs.setString(PreferKey.ttsEngine, value);
+  ///
+  /// 原项目为 String? 类型，默认 null（表示使用系统 TTS）
+  String? get ttsEngine => prefs.getString(PreferKey.ttsEngine);
+  set ttsEngine(String? value) {
+    if (value == null) {
+      prefs.remove(PreferKey.ttsEngine);
+    } else {
+      prefs.setString(PreferKey.ttsEngine, value);
+    }
+  }
 
   /// HTTP TTS ID（对应原项目 AppConfig.httpTTSId）
   int get httpTTSId => prefs.getInt(PreferKey.httpTTSId) ?? -1;
@@ -816,8 +824,8 @@ class AppConfig {
 
   /// 预下载章节数量（对应原项目 AppConfig.preDownloadNum）
   ///
-  /// 默认值为 5，表示预下载当前章节前后各 5 章
-  int get preDownloadNum => prefs.getInt(PreferKey.preDownloadNum) ?? 5;
+  /// 默认值为 10，表示预下载当前章节前后各 10 章
+  int get preDownloadNum => prefs.getInt(PreferKey.preDownloadNum) ?? 10;
   set preDownloadNum(int value) =>
       prefs.setInt(PreferKey.preDownloadNum, value);
 
@@ -861,7 +869,7 @@ class AppConfig {
 
   /// 漫画电子墨水阈值（对应原项目 AppConfig.mangaEInkThreshold Line 150-152）
   int get mangaEInkThreshold =>
-      prefs.getInt(PreferKey.mangaEInkThreshold) ?? 128;
+      prefs.getInt(PreferKey.mangaEInkThreshold) ?? 150;
   set mangaEInkThreshold(int value) =>
       prefs.setInt(PreferKey.mangaEInkThreshold, value);
 
@@ -952,6 +960,14 @@ class AppConfig {
   set bookshelfLayout(int value) =>
       prefs.setInt(PreferKey.bookshelfLayout, value);
 
+  /// 保存标签页位置（对应原项目 AppConfig.saveTabPosition）
+  ///
+  /// 原项目为 Int 类型，存储书架 Tab 的位置索引，默认 0
+  int get saveTabPosition =>
+      prefs.getInt(PreferKey.saveTabPosition) ?? 0;
+  set saveTabPosition(int value) =>
+      prefs.setInt(PreferKey.saveTabPosition, value);
+
   // ==================== 书架显示设置 ====================
 
   /// 分组样式（对应原项目 AppConfig.bookGroupStyle Line 138-142）
@@ -1033,7 +1049,9 @@ class AppConfig {
 
   /// 系统字体类型（对应原项目 AppConfig.systemTypefaces）
   ///
-  /// "Default", "Serif", "Sans-serif", "Monospace" 等
+  /// 注意: 原项目 Android 端为 Int 类型（使用 Typeface 枚举索引），
+  /// Flutter 端为保持跨平台兼容性使用 String 类型，
+  /// 取值: "Default", "Serif", "Sans-serif", "Monospace" 等
   String get systemTypefaces => prefs.getString('systemTypefaces') ?? 'Default';
   set systemTypefaces(String value) =>
       prefs.setString('systemTypefaces', value);
@@ -1046,6 +1064,14 @@ class AppConfig {
   int get batchChangeSourceDelay => prefs.getInt('batchChangeSourceDelay') ?? 0;
   set batchChangeSourceDelay(int value) =>
       prefs.setInt('batchChangeSourceDelay', value);
+
+  /// 内容选择朗读模式（对应原项目 AppConfig.contentSelectSpeakMod）
+  ///
+  /// 0=不朗读, 1=朗读
+  int get contentSelectSpeakMod =>
+      prefs.getInt(PreferKey.contentSelectSpeakMod) ?? 0;
+  set contentSelectSpeakMod(int value) =>
+      prefs.setInt(PreferKey.contentSelectSpeakMod, value);
 
   // ==================== 换源相关 ====================
 
@@ -1164,6 +1190,16 @@ class AppConfig {
       prefs.remove('defaultBookTreeUri');
     } else {
       prefs.setString('defaultBookTreeUri', value);
+    }
+  }
+
+  /// 添加本地选择的目录（对应原项目 AppConfig.importBookPath）
+  String? get importBookPath => prefs.getString('importBookPath');
+  set importBookPath(String? value) {
+    if (value == null) {
+      prefs.remove('importBookPath');
+    } else {
+      prefs.setString('importBookPath', value);
     }
   }
 
@@ -1350,8 +1386,16 @@ class AppConfig {
 
   // ==================== 工具栏高度 ====================
 
+  /// 系统默认阴影值（对应原项目 AppConst.sysElevation）
+  ///
+  /// 原项目使用 Material Design AppBar 阴影值 design_appbar_elevation (4dp)
+  static const int sysElevation = 4;
+
   /// 工具栏高度/阴影（对应原项目 AppConfig.elevation / PreferKey.barElevation）
-  int get elevation => prefs.getInt(PreferKey.barElevation) ?? 3;
+  ///
+  /// 原项目: EInk 模式下返回 0，否则使用 AppConst.sysElevation 作为默认值
+  int get elevation =>
+      isEInkMode ? 0 : prefs.getInt(PreferKey.barElevation) ?? sysElevation;
   set elevation(int value) => prefs.setInt(PreferKey.barElevation, value);
 
   // ==================== 字体缩放 ====================

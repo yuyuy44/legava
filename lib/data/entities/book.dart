@@ -665,7 +665,7 @@ class Book with RuleDataInterface, BaseBook {
     pageAnim ??= 0;
     if (pageAnim < 0) {
       // 从 ReadBookConfig 获取默认值（对应原项目 ReadBookConfig.pageAnim）
-      pageAnim = ReadBookConfig.instance.pageAnimation;
+      pageAnim = ReadBookConfig.instance.pageAnim;
     }
     return pageAnim;
   }
