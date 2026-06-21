@@ -9,6 +9,7 @@
 library;
 
 import 'dart:async';
+import 'dart:collection';
 import 'dart:isolate';
 
 import 'package:legado_flutter/constants/app_log.dart';
@@ -32,7 +33,19 @@ class ContentProcessor {
 
   // ==================== 单例管理 ====================
 
-  static final Map<String, ContentProcessor> _processors = {};
+  /// 缓存最大容量（LRU 策略）
+  ///
+  /// 原项目使用 `WeakReference<ContentProcessor>`，可在内存不足时自动回收。
+  /// Dart 没有 WeakReference（Expando 无法迭代且 key 必须为对象），
+  /// 因此采用 LRU 策略限制缓存大小，避免内存泄漏。
+  static const int _maxCacheSize = 20;
+
+  /// 使用 LinkedHashMap 维护访问顺序，实现 LRU 缓存
+  ///
+  /// LinkedHashMap 在访问时（通过 remove + 重新写入）可维护最近访问顺序，
+  /// 超过 [_maxCacheSize] 时移除最旧（最久未使用）的条目。
+  static final LinkedHashMap<String, ContentProcessor> _processors =
+      LinkedHashMap<String, ContentProcessor>();
 
   /// Android 8.0-8.1 特殊处理标志
   static const bool isAndroid8 = false;
@@ -45,16 +58,40 @@ class ContentProcessor {
   /// 根据书名和来源获取处理器
   static ContentProcessor getByName(String bookName, String bookOrigin) {
     final key = '$bookName$bookOrigin';
-    var processor = _processors[key];
+    var processor = _processors.remove(key);
 
     if (processor == null) {
       processor = ContentProcessor._(bookName, bookOrigin);
-      _processors[key] = processor;
       // 首次创建时异步初始化替换规则和缓存
       processor.init();
     }
 
+    // 重新写入以更新访问顺序（LRU 策略：最近访问的放在末尾）
+    _processors[key] = processor;
+
+    // 超过最大容量时移除最旧的条目（LRU 淘汰）
+    _evictIfNeed();
+
     return processor;
+  }
+
+  /// LRU 淘汰：超过最大容量时移除最旧的条目
+  static void _evictIfNeed() {
+    while (_processors.length > _maxCacheSize) {
+      _processors.remove(_processors.keys.first);
+    }
+  }
+
+  /// 清除所有缓存（对应原项目 WeakReference 在内存不足时的回收）
+  ///
+  /// 在适当时机调用，如书籍关闭、内存警告时，释放缓存资源。
+  static void clearCache() {
+    _processors.clear();
+  }
+
+  /// 移除指定书籍的缓存
+  static void removeCache(String bookName, String bookOrigin) {
+    _processors.remove('$bookName$bookOrigin');
   }
 
   /// 更新所有处理器的替换规则
@@ -195,8 +232,10 @@ class ContentProcessor {
           ).replaceAll(RegExp(r'\s+'), r'\\s*');
 
           // 构建正则表达式模式（对应原项目 Line 109）
+          // 使用 unicode 模式以支持 \p{P} Unicode 标点属性转义
           var pattern = RegExp(
             '^(\\s|\\p{P}|$escapedName)*$escapedTitle(\\s)*',
+            unicode: true,
           );
           var matcher = pattern.firstMatch(mContent);
 
@@ -214,7 +253,10 @@ class ContentProcessor {
             );
 
             // 构建正则表达式模式（对应原项目 Line 121）
-            pattern = RegExp('^(\\s|\\p{P}|$escapedName)*$escapedTitle(\\s)*');
+            pattern = RegExp(
+              '^(\\s|\\p{P}|$escapedName)*$escapedTitle(\\s)*',
+              unicode: true,
+            );
             matcher = pattern.firstMatch(mContent);
 
             if (matcher != null) {
@@ -428,8 +470,13 @@ class ContentProcessor {
   }
 
   /// 从章节获取是否使用替换规则
+  ///
+  /// 原项目 BookChapter 没有 useReplaceRule 字段，
+  /// 替换规则的使用由 Book.getUseReplaceRule() 控制（在调用方传入 useReplace 参数）。
+  /// 此处保持返回 true，与原项目 BookChapter.getDisplayTitle 的行为一致
+  /// （原项目 getDisplayTitle 内部不检查 getUseReplaceRule，由调用方控制）。
+  // TODO: BookChapter 实体无 useReplaceRule 字段，保持返回 true 与原项目行为一致
   bool _getUseReplaceRuleFromChapter(chapter_entities.BookChapter chapter) {
-    // BookChapter可能没有这个字段，暂时返回true
     return true;
   }
 

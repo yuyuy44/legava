@@ -8,6 +8,8 @@ library;
 
 import 'dart:io';
 import 'dart:convert'; // jsonDecode
+import 'dart:typed_data'; // Uint8List
+import 'dart:ui' as ui; // ImageFilter
 import '../utils/json_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -19,6 +21,8 @@ import '../models/analyze_rule/analyze_url.dart'; // AnalyzeUrl
 import '../models/analyze_rule/analyze_rule_tool.dart'; // AnalyzeRule
 import '../helpers/cache_manager.dart'; // cacheGet, cachePut, cacheDelete
 import '../helpers/default_data.dart'; // DefaultData
+import '../helpers/image_loader.dart'; // ImageLoader
+import '../helpers/config/app_config.dart'; // AppConfig
 
 /// 封面规则数据类（对应原项目的 data class CoverRule）
 ///
@@ -120,6 +124,9 @@ class BookCover {
   /// 初始化
   static Future<void> init() async {
     await _loadConfig();
+    // 更新默认封面（对应原项目 init { upDefaultCover() }）
+    // 在 _loadConfig 之后调用，确保 SharedPreferences 中的主题相关配置生效
+    upDefaultCover();
   }
 
   /// 加载配置
@@ -156,6 +163,26 @@ class BookCover {
         // 原项目无 AppLog 调用
       }
     }
+  }
+
+  /// 更新默认封面（对应原项目 upDefaultCover Line 63-84）
+  ///
+  /// 根据当前主题（日间/夜间）从 SharedPreferences 读取对应的配置：
+  /// - drawBookName: 夜间使用 coverShowNameN，日间使用 coverShowName
+  /// - drawBookAuthor: 夜间使用 coverShowAuthorN，日间使用 coverShowAuthor
+  /// - _defaultCoverPath: 夜间使用 defaultCoverDark，日间使用 defaultCover
+  static void upDefaultCover() {
+    final isNightTheme = AppConfig.instance.isNightTheme;
+    drawBookName = isNightTheme
+        ? AppConfig.instance.coverShowNameN
+        : AppConfig.instance.coverShowName;
+    drawBookAuthor = isNightTheme
+        ? AppConfig.instance.coverShowAuthorN
+        : AppConfig.instance.coverShowAuthor;
+    final path = isNightTheme
+        ? AppConfig.instance.defaultCoverDark
+        : AppConfig.instance.defaultCover;
+    _defaultCoverPath = (path == null || path.isEmpty) ? null : path;
   }
 
   /// 保存配置
@@ -279,6 +306,151 @@ class BookCover {
 
     // 其他情况，尝试作为资产图片
     return AssetImage(path);
+  }
+
+  /// 加载漫画图片（对应原项目 loadManga Line 138-161）
+  ///
+  /// 使用 ImageLoader.load 统一入口加载漫画图片。
+  /// 原项目使用 Glide 加载，设置 mangaOption=true、override 宽度为屏幕宽度、
+  /// diskCacheStrategy ALL、skipMemoryCache true。
+  ///
+  /// [url] 图片路径/URL
+  /// [loadOnlyWifi] 是否仅在 WiFi 下加载
+  /// [sourceOrigin] 来源 URL，用作 Referer 请求头
+  ///
+  /// 返回: 图片字节数据，失败返回 null
+  static Future<Uint8List?> loadManga(
+    String? url, {
+    bool loadOnlyWifi = false,
+    String? sourceOrigin,
+  }) async {
+    if (url == null || url.isEmpty) {
+      return null;
+    }
+    // 构建请求头（对应原项目 sourceOriginOption -> Referer）
+    Map<String, String>? headers;
+    if (sourceOrigin != null) {
+      headers = {'Referer': sourceOrigin};
+    }
+    // TODO: [loadOnlyWifi] Flutter 未实现仅 WiFi 加载限制
+    return ImageLoader().load(url, headers: headers);
+  }
+
+  /// 预加载漫画图片（对应原项目 preloadManga Line 163-178）
+  ///
+  /// 异步预加载图片到缓存。原项目使用 Glide.downloadOnly() 预加载到磁盘缓存。
+  ///
+  /// [url] 图片路径/URL
+  /// [loadOnlyWifi] 是否仅在 WiFi 下加载
+  /// [sourceOrigin] 来源 URL，用作 Referer 请求头
+  static Future<void> preloadManga(
+    String? url, {
+    bool loadOnlyWifi = false,
+    String? sourceOrigin,
+  }) async {
+    if (url == null || url.isEmpty) return;
+
+    try {
+      // 构建请求头（对应原项目 sourceOriginOption -> Referer）
+      Map<String, String>? headers;
+      if (sourceOrigin != null) {
+        headers = {'Referer': sourceOrigin};
+      }
+      // TODO: [loadOnlyWifi] Flutter 未实现仅 WiFi 加载限制
+      // 使用 ImageLoader 加载图片字节并保存到缓存（对应原项目 Glide.downloadOnly()）
+      final bytes = await ImageLoader().load(url, headers: headers);
+      if (bytes != null) {
+        await ImageLoader().saveToCache(url, bytes);
+      }
+    } catch (e) {
+      // 原项目无 AppLog 调用
+    }
+  }
+
+  /// 加载模糊封面（对应原项目 loadBlur Line 183-203）
+  ///
+  /// 返回模糊处理的封面 Widget。原项目使用 BlurTransformation(25) + CenterCrop。
+  /// Flutter 使用 dart:ui 的 ImageFilter.blur + BackdropFilter 实现模糊效果。
+  ///
+  /// 注意：与原项目返回 `RequestBuilder<Drawable>` 不同，Flutter 端返回 Widget，
+  /// 因为 Flutter 的模糊效果在 Widget 层通过 BackdropFilter 实现，
+  /// 无法直接在 ImageProvider 层应用模糊。
+  ///
+  /// [url] 图片路径/URL
+  /// [loadOnlyWifi] 是否仅在 WiFi 下加载
+  /// [sourceOrigin] 来源 URL，用作 Referer 请求头
+  /// [width] 宽度
+  /// [height] 高度
+  static Widget loadBlur(
+    String? url, {
+    bool loadOnlyWifi = false,
+    String? sourceOrigin,
+    double? width,
+    double? height,
+  }) {
+    // 如果使用默认封面或 URL 为空，使用默认封面的模糊效果
+    // （对应原项目 if (AppConfig.useDefaultCover) return loadBlur）
+    if (AppConfig.instance.useDefaultCover || url == null || url.isEmpty) {
+      return _buildBlurWidget(
+        _getDefaultImageProvider(),
+        width: width,
+        height: height,
+      );
+    }
+
+    // TODO: [loadOnlyWifi] Flutter 未实现仅 WiFi 加载限制
+    // 构建请求头（对应原项目 sourceOriginOption -> Referer）
+    Map<String, String>? headers;
+    if (sourceOrigin != null) {
+      headers = {'Referer': sourceOrigin};
+    }
+
+    // 根据路径类型选择 ImageProvider（对应原项目 ImageLoader.load(context, path)）
+    ImageProvider imageProvider;
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      imageProvider = CachedNetworkImageProvider(url, headers: headers);
+    } else if (url.startsWith('/')) {
+      imageProvider = FileImage(File(url));
+    } else {
+      imageProvider = AssetImage(url);
+    }
+
+    return _buildBlurWidget(imageProvider, width: width, height: height);
+  }
+
+  /// 构建模糊封面 Widget（对应原项目 BlurTransformation(25) + CenterCrop）
+  ///
+  /// 使用 BackdropFilter + ImageFilter.blur(sigmaX: 25, sigmaY: 25) 实现模糊效果。
+  /// BoxFit.cover 对应原项目的 CenterCrop。
+  static Widget _buildBlurWidget(
+    ImageProvider imageProvider, {
+    double? width,
+    double? height,
+  }) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // 底层图片（对应原项目 CenterCrop）
+            Image(
+              image: imageProvider,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+            ),
+            // 模糊层（对应原项目 BlurTransformation(25)）
+            BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 25, sigmaY: 25),
+              child: Container(
+                color: Colors.black.withValues(alpha: 0),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// 获取默认 ImageProvider

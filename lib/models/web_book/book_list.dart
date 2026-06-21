@@ -43,6 +43,7 @@ class BookListParser {
     required String ruleLastChapter,
     String? baseUrl,
     bool isSearch = true,
+    bool isRedirect = false,
     String? variable,
     bool Function(String name, String author)? filter,
     bool Function(int size)? shouldBreak, // 添加 shouldBreak 参数
@@ -75,6 +76,7 @@ class BookListParser {
             html,
             baseUrl,
             variable,
+            isRedirect,
             filter,
           );
           if (book != null) {
@@ -113,6 +115,7 @@ class BookListParser {
           html,
           baseUrl ?? '',
           variable,
+          isRedirect,
           filter,
         );
         if (book != null) {
@@ -201,16 +204,25 @@ class BookListParser {
     String body,
     String baseUrl,
     String? variable,
+    bool isRedirect,
     bool Function(String name, String author)? filter,
   ) async {
     try {
-      // 创建 Book 对象（对应原项目 Line 164）
+      // 创建 Book 对象（对应原项目 Line 164-172）
       final book = Book(
-        bookUrl: baseUrl,
+        bookUrl: isRedirect
+            ? baseUrl
+            : baseUrl, // TODO: 对齐原项目 NetworkUtils.getAbsoluteURL(analyzeUrl.url, analyzeUrl.ruleUrl) 当前缺少 analyzeUrl 参数
         tocUrl: baseUrl,
         origin: source.bookSourceUrl,
         originName: source.bookSourceName,
+        variable: variable,
       );
+      book.originOrder = source.customOrder;
+      book.type = source.getBookType();
+
+      // 设置规则数据（对应原项目 analyzeRule.setRuleData(book)）
+      analyzeRule.setRuleData(book);
 
       // 解析书籍信息（直接修改 book 对象）
       await BookInfoParser.parseBookInfo(

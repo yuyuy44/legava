@@ -40,7 +40,6 @@ import '../config/theme_config.dart';
 import '../direct_link_upload.dart';
 import '../app_webdav.dart'; // AppWebDav
 import '../../models/book_cover.dart';
-import '../../models/local_book/local_book.dart'; // LocalBook
 import '../../utils/a_cache.dart'; // ACache
 import '../../constants/app_log.dart';
 import '../../constants/prefer_key.dart';

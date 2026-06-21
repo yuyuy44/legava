@@ -62,6 +62,18 @@ class Server {
     }
   }
 
+  /// 获取配置的 JSON 对象（对应原项目 getConfigJsonObject Line 40-44）
+  ///
+  /// 将 config 字段（JSON 字符串）解析为 Map。
+  /// 原项目返回 JSONObject，Flutter 端返回 `Map<String, dynamic>?`。
+  ///
+  /// 返回: 解析后的 Map，如果 config 为 null 或解析失败则返回 null
+  Map<String, dynamic>? getConfigJsonObject() {
+    final json = config;
+    if (json == null) return null;
+    return JsonExtensions.parseJson(json);
+  }
+
   /// 复制并修改
   Server copyWith({
     int? id,

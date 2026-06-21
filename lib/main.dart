@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/app_const.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/local_config.dart'; // 本地配置
@@ -317,7 +319,8 @@ void _initAsyncTasks() {
 
       // 1. LogUtils.init() - 日志系统初始化（Flutter 中使用 developer.log，无需特殊初始化）
       // 2. Cronet.preDownload() - 预下载 Cronet so（Android 特定，Flutter 使用 Dio）
-      // 3. createNotificationChannels() - 创建通知渠道（Android 特定）
+      // 3. createNotificationChannels() - 创建通知渠道 ✅ 已实现
+      await _createNotificationChannels();
 
       // 4. DefaultData.upVersion() - 版本升级数据处理 ✅ 已实现
       await DefaultData.upVersion();
@@ -334,6 +337,17 @@ void _initAsyncTasks() {
 
       // 8. appDb.cacheDao.clearDeadline() - 清除过期缓存（对应原项目 App.kt Line 102）
       await appDb.cacheDao.clearDeadline(DateTime.now().millisecondsSinceEpoch);
+
+      // 8.1 清除过期搜索书籍（对应原项目 App.kt Line 103-106）
+      // if (getPrefBoolean(PreferKey.autoClearExpired, true)) {
+      //     val clearTime = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
+      //     appDb.searchBookDao.clearExpired(clearTime)
+      // }
+      if (AppConfig.instance.autoClearExpired) {
+        final clearTime =
+            DateTime.now().millisecondsSinceEpoch - 24 * 60 * 60 * 1000;
+        await appDb.searchBookDao.clearExpired(clearTime);
+      }
 
       // 9. BookHelp.clearInvalidCache() - 清除无效书籍缓存（对应原项目 App.kt Line 108）
       await BookHelp.clearInvalidCache();
@@ -406,4 +420,79 @@ void _cleanupTempDirsOnStartup() {
       AppLog().put('启动时清理临时目录失败', error: e);
     }
   });
+}
+
+/// 创建通知渠道（对应原项目 App.kt createNotificationChannels）
+///
+/// 在 Android 8.0+ 上创建 3 个通知渠道：
+/// - [AppConst.channelIdDownload] 下载服务通知
+/// - [AppConst.channelIdReadAloud] 朗读服务通知
+/// - [AppConst.channelIdWeb] Web 服务通知
+///
+/// 通知渠道配置（对齐原项目）：
+/// - 重要性: IMPORTANCE_DEFAULT
+/// - 关闭灯光提示
+/// - 关闭振动
+/// - 关闭声音
+/// - 锁屏可见性: VISIBILITY_PUBLIC
+///
+/// 注意：
+/// - 通知渠道仅在 Android 平台生效，iOS/Windows 为 no-op。
+/// - TODO: flutter_local_notifications 的 AndroidNotificationChannel 未暴露
+///   lockscreenVisibility 设置（原项目 NotificationChannel.lockscreenVisibility
+///   = VISIBILITY_PUBLIC），需在 AndroidNotificationDetails 中按通知设置 visibility。
+Future<void> _createNotificationChannels() async {
+  try {
+    final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
+    final androidImplementation = flutterLocalNotificationsPlugin
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+
+    if (androidImplementation == null) {
+      // 非 Android 平台（iOS/Windows），无需创建通知渠道
+      return;
+    }
+
+    // 下载服务通知渠道（对应原项目 downloadChannel）
+    const downloadChannel = AndroidNotificationChannel(
+      AppConst.channelIdDownload,
+      '下载',
+      description: '下载服务通知',
+      importance: Importance.defaultImportance,
+      playSound: false,
+      enableVibration: false,
+      enableLights: false,
+    );
+
+    // 朗读服务通知渠道（对应原项目 readAloudChannel）
+    const readAloudChannel = AndroidNotificationChannel(
+      AppConst.channelIdReadAloud,
+      '朗读',
+      description: '朗读服务通知',
+      importance: Importance.defaultImportance,
+      playSound: false,
+      enableVibration: false,
+      enableLights: false,
+    );
+
+    // Web 服务通知渠道（对应原项目 webChannel）
+    const webChannel = AndroidNotificationChannel(
+      AppConst.channelIdWeb,
+      'Web 服务',
+      description: 'Web 服务通知',
+      importance: Importance.defaultImportance,
+      playSound: false,
+      enableVibration: false,
+      enableLights: false,
+    );
+
+    // 创建通知渠道（对应原项目 notificationManager.createNotificationChannels）
+    await androidImplementation.createNotificationChannel(downloadChannel);
+    await androidImplementation.createNotificationChannel(readAloudChannel);
+    await androidImplementation.createNotificationChannel(webChannel);
+
+    AppLog().put('通知渠道创建完成');
+  } catch (e) {
+    AppLog().put('创建通知渠道失败: $e');
+  }
 }

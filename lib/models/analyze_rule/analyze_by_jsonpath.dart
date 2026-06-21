@@ -113,20 +113,41 @@ class AnalyzeByJSonPath {
   }
   
   /// 获取字符串列表
-  List<String> getStringList(String jsonPath) {
+  ///
+  /// 对应原项目 AnalyzeByJSonPath.getStringList
+  /// 单规则情况下会先尝试内嵌规则替换 {$.rule...}
+  List<String> getStringList(String rule) {
     final result = <String>[];
-    final ruleAnalyzer = RuleAnalyzer(jsonPath);
+    if (rule.isEmpty) return result;
+
+    final ruleAnalyzer = RuleAnalyzer(rule, code: true); // 设置平衡组为代码平衡
     final rules = ruleAnalyzer.splitRule(['&&', '||', '%%']);
-    
+
     if (rules.length == 1) {
-      final values = _getResult(jsonPath);
-      if (values != null) {
-        for (final value in values) {
-          final text = value.toString().trim();
-          if (text.isNotEmpty) {
-            result.add(text);
+      ruleAnalyzer.reSetPos(); // 将pos重置为0，复用解析器
+
+      // 替换所有{$.rule...}内嵌规则
+      final st = ruleAnalyzer.innerRule(
+        '{\$.',
+        startStep: 2,
+        endStep: 1,
+        fr: (innerRule) => getString(innerRule),
+      );
+
+      if (st.isEmpty) {
+        // st为空，表明无成功替换的内嵌规则，执行普通查询
+        final values = _getResult(rule);
+        if (values != null) {
+          for (final value in values) {
+            final text = value.toString().trim();
+            if (text.isNotEmpty) {
+              result.add(text);
+            }
           }
         }
+      } else {
+        // 有内嵌规则替换结果
+        result.add(st);
       }
       return result;
     } else {
@@ -140,9 +161,9 @@ class AnalyzeByJSonPath {
           }
         }
       }
-      
+
       if (results.isEmpty) return [];
-      
+
       if (ruleAnalyzer.elementsType == '%%') {
         // 交错合并
         for (var i = 0; i < results[0].length; i++) {
@@ -159,7 +180,7 @@ class AnalyzeByJSonPath {
         }
       }
     }
-    
+
     return result;
   }
   
