@@ -385,11 +385,10 @@ class _SimpleCallback implements BackstageWebViewCallback {
   final void Function() onDestroy;
 
   _SimpleCallback({
-    required void Function(StrResponse) onSuccess,
+    required this._onSuccess,
     required void Function(dynamic) onError,
     required this.onDestroy,
-  }) : _onSuccess = onSuccess,
-       _onError = onError;
+  }) : _onError = onError;
 
   @override
   void onResult(StrResponse response) {
@@ -504,7 +503,8 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
       // SSL 证书处理 - 对应原项目: onReceivedSslError handler?.proceed()
       onReceivedServerTrustAuthRequest: (controller, challenge) async {
         return ServerTrustAuthResponse(
-            action: ServerTrustAuthResponseAction.PROCEED);
+          action: ServerTrustAuthResponseAction.PROCEED,
+        );
       },
     );
   }

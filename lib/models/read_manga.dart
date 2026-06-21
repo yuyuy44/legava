@@ -189,6 +189,17 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
   /// 当前书源
   BookSource? _bookSource;
 
+  /// 全局单例实例（用于非 Riverpod 上下文访问）
+  ///
+  /// 对应原项目 ReadManga 单例对象，供 SourceHelp 等外部模块检查内存缓存
+  static ReadMangaNotifier? _instance;
+
+  /// 获取全局实例（可空）
+  static ReadMangaNotifier? get instance => _instance;
+
+  /// 获取当前书源（对应原项目 ReadManga.bookSource）
+  BookSource? get bookSource => _bookSource;
+
   /// 加载中的章节索引列表
   final Set<int> _loadingChapters = {};
 
@@ -1283,5 +1294,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
 /// ReadManga Provider
 final readMangaProvider =
     StateNotifierProvider<ReadMangaNotifier, ReadMangaState>((ref) {
-      return ReadMangaNotifier();
+      final notifier = ReadMangaNotifier();
+      ReadMangaNotifier._instance = notifier; // 设置全局实例
+      return notifier;
     });

@@ -55,6 +55,10 @@ abstract class ReadViewStateInterface {
   // 显示"没有上一页/下一页"提示（对应原项目 PageDelegate.hasPrev/hasNext 中的 Snackbar）
   void showNoPageTip(bool isNext);
 
+  // 停止自动翻页（对应原项目 ReadView.callBack.autoPageStop）
+  // 在 hasNext 返回 false 时调用，停止自动翻页
+  void autoPageStop();
+
   // 关闭"没有上一页/下一页"提示（对应原项目 PageDelegate.dismissSnackBar）
   void dismissNoPageTip();
 

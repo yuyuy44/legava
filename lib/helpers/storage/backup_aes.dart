@@ -22,7 +22,7 @@ class BackupAES {
   late final BlockCipher _aesEngine;
 
   /// 构造函数
-  BackupAES({String password = ''}) : _password = password {
+  BackupAES({this._password = ''}) {
     _initCipher();
   }
 

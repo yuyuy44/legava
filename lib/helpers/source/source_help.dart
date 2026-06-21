@@ -5,10 +5,15 @@
 /// 提供源管理、18+检测、排序调整等功能
 library;
 
+import 'dart:async';
 import 'package:flutter/services.dart';
 import '../../data/app_database.dart'; // appDb
 import '../../data/entities/book_source.dart';
+import '../../data/entities/book_source_part.dart';
 import '../../data/entities/rss_source.dart';
+import '../../models/audio_play.dart'; // AudioPlayNotifier
+import '../../models/read_book.dart'; // ReadBookNotifier
+import '../../models/read_manga.dart'; // ReadMangaNotifier
 import '../cache_manager.dart';
 import '../config/source_config.dart';
 import '../../utils/encoder_utils.dart';
@@ -107,8 +112,9 @@ class SourceHelp {
         bookSourcesList: allowedSources,
       );
 
-      // 异步调整排序序号
-      adjustSortNumber();
+      // 异步调整排序序号（对应原项目: Coroutine.async { adjustSortNumber() }）
+      // 使用 unawaited 不等待，与 Android 行为一致
+      unawaited(adjustSortNumber());
     }
   }
 
@@ -165,6 +171,19 @@ class SourceHelp {
   ///
   /// [sources] 书源列表
   static Future<void> deleteBookSources(List<BookSource> sources) async {
+    for (final source in sources) {
+      await _deleteBookSourceInternal(source.bookSourceUrl);
+    }
+    await AppCacheManager.clearSourceVariables();
+  }
+
+  /// 批量删除书源（轻量级 BookSourcePart 列表版本）
+  ///
+  /// 对应原项目: `fun deleteBookSourceParts(sources: List<BookSourcePart>)`
+  ///
+  /// [sources] 书源部分信息列表
+  static Future<void> deleteBookSourceParts(
+      List<BookSourcePart> sources) async {
     for (final source in sources) {
       await _deleteBookSourceInternal(source.bookSourceUrl);
     }
@@ -251,8 +270,9 @@ class SourceHelp {
 
       // 检查是否需要调整
       if (maxOrder > 99999 || minOrder < -99999 || hasDuplicate) {
-        // 获取所有书源（对应原项目: appDb.bookSourceDao.all）
-        final sources = await appDb.bookSourceDao.all;
+        // 获取所有书源（对应原项目: appDb.bookSourceDao.allPart）
+        // 使用 allPart（BookSourcePart 轻量级列表）而非 all（完整 BookSource 列表）
+        final sources = await appDb.bookSourceDao.allPart;
 
         // 重新分配排序序号（对应原项目: bookSource.customOrder = index）
         for (var i = 0; i < sources.length; i++) {
@@ -260,7 +280,7 @@ class SourceHelp {
         }
 
         // 批量更新排序（对应原项目: appDb.bookSourceDao.upOrder(sources)）
-        await appDb.bookSourceDao.upOrder(bookSourcesList: sources);
+        await appDb.bookSourceDao.upOrder(bookSourcePartsList: sources);
       }
     } catch (_) {
       // 调整失败，静默处理
@@ -283,23 +303,58 @@ class SourceHelp {
     }
   }
 
-  /// 获取书源（根据类型）
+  /// 获取源
   ///
-  /// 对应原项目: fun getSource(key: String?, @SourceType.Type type: Int): BaseSource?
+  /// 对应原项目:
+  /// - `fun getSource(key: String?): BaseSource?`
+  /// - `fun getSource(key: String?, @SourceType.Type type: Int): BaseSource?`
   ///
-  /// [key] 书源键
-  /// [type] 书源类型（0=book, 1=rss）
-  static Future<dynamic> getSource(String? key, int type) async {
+  /// Dart 不支持方法重载，故合并为单方法，使用可选参数 [type] 区分：
+  /// - **未传 [type]**（单参数版本）：优先检查 ReadBook/AudioPlay/ReadManga 的内存缓存，
+  ///   命中则直接返回，未命中才查数据库（先查 BookSource，再查 RssSource）
+  /// - **传入 [type]**（双参数版本）：直接按类型查数据库（0=book, 1=rss）
+  ///
+  /// [key] 源键（bookSourceUrl 或 sourceUrl）
+  /// [type] 可选，书源类型（0=book, 1=rss）
+  static Future<dynamic> getSource(String? key, [int? type]) async {
     if (key == null) return null;
 
-    switch (type) {
-      case 0: // SourceType.book
-        return await appDb.bookSourceDao.getBookSource(key);
-      case 1: // SourceType.rss
-        return await appDb.rssSourceDao.getByKey(key);
-      default:
-        return null;
+    // 双参数版本：按类型直接查数据库
+    if (type != null) {
+      switch (type) {
+        case 0: // SourceType.book
+          return await appDb.bookSourceDao.getBookSource(key);
+        case 1: // SourceType.rss
+          return await appDb.rssSourceDao.getByKey(key);
+        default:
+          return null;
+      }
     }
+
+    // 单参数版本：优先检查内存缓存
+    // 1. 检查 ReadBook.bookSource 内存缓存
+    final readBookSource = ReadBookNotifier.instance?.bookSource;
+    if (readBookSource != null && readBookSource.getKey() == key) {
+      return readBookSource;
+    }
+
+    // 2. 检查 AudioPlay.bookSource 内存缓存
+    final audioPlaySource = AudioPlayNotifier.instanceOrNull?.bookSource;
+    if (audioPlaySource != null && audioPlaySource.getKey() == key) {
+      return audioPlaySource;
+    }
+
+    // 3. 检查 ReadManga.bookSource 内存缓存
+    final readMangaSource = ReadMangaNotifier.instance?.bookSource;
+    if (readMangaSource != null && readMangaSource.getKey() == key) {
+      return readMangaSource;
+    }
+
+    // 4. 未命中内存缓存，查数据库（先查 BookSource，再查 RssSource）
+    final bookSource = await appDb.bookSourceDao.getBookSource(key);
+    if (bookSource != null) return bookSource;
+
+    return await appDb.rssSourceDao.getByKey(key);
   }
 }
 

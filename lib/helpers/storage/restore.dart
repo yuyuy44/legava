@@ -8,7 +8,10 @@ library;
 import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive_io.dart';
+import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/models/local_book/local_book.dart';
+import 'package:legado_flutter/ui/app_router.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import '../../data/entities/book.dart';
@@ -26,20 +29,22 @@ import '../../data/entities/dict_rule.dart';
 import '../../data/entities/keyboard_assist.dart';
 import '../../data/entities/read_record.dart';
 import '../../data/entities/server.dart';
-import '../../helpers/storage/backup_config.dart';
-import '../../helpers/storage/backup_aes.dart';
-import '../../helpers/storage/backup.dart';
-import '../../helpers/storage/import_old_data.dart';
-import '../../helpers/config/local_config.dart';
-import '../../helpers/config/read_book_config.dart';
-import '../../helpers/config/theme_config.dart';
-import '../../helpers/direct_link_upload.dart';
-import '../../helpers/app_webdav.dart'; // AppWebDav
+import '../book/book_extensions.dart';
+import '../storage/backup_config.dart';
+import '../storage/backup_aes.dart';
+import '../storage/backup.dart';
+import '../storage/import_old_data.dart';
+import '../config/local_config.dart';
+import '../config/read_book_config.dart';
+import '../config/theme_config.dart';
+import '../direct_link_upload.dart';
+import '../app_webdav.dart'; // AppWebDav
 import '../../models/book_cover.dart';
+import '../../models/local_book/local_book.dart'; // LocalBook
 import '../../utils/a_cache.dart'; // ACache
 import '../../constants/app_log.dart';
 import '../../constants/prefer_key.dart';
-import '../../helpers/config/app_config.dart';
+import '../config/app_config.dart';
 
 /// 恢复类
 class Restore {
@@ -186,9 +191,74 @@ class Restore {
     // Step 25: 从 WebDAV 下载背景图片（对应原项目 Restore.kt 中的 AppWebDav.downBgs()）
     await AppWebDav.downBgs();
 
-    // Step 26: 清理临时目录
+    // Step 26: 应用阅读配置（对应原项目 Restore.kt Line 277-284:
+    //   ReadBookConfig.apply {
+    //     comicStyleSelect = appCtx.getPrefInt(PreferKey.comicStyleSelect)
+    //     readStyleSelect = appCtx.getPrefInt(PreferKey.readStyleSelect)
+    //     shareLayout = appCtx.getPrefBoolean(PreferKey.shareLayout)
+    //     hideStatusBar = appCtx.getPrefBoolean(PreferKey.hideStatusBar)
+    //     hideNavigationBar = appCtx.getPrefBoolean(PreferKey.hideNavigationBar)
+    //     autoReadSpeed = appCtx.getPrefInt(PreferKey.autoReadSpeed, 46)
+    //   }
+    // ）
+    final prefs = AppConfig.instance.prefs;
+    ReadBookConfig.comicStyleSelect =
+        prefs.getInt(PreferKey.comicStyleSelect) ??
+        ReadBookConfig.comicStyleSelect;
+    ReadBookConfig.readStyleSelect =
+        prefs.getInt(PreferKey.readStyleSelect) ??
+        ReadBookConfig.readStyleSelect;
+    ReadBookConfig.instance.shareLayout =
+        prefs.getBool(PreferKey.shareLayout) ??
+        ReadBookConfig.instance.shareLayout;
+    ReadBookConfig.instance.hideStatusBar =
+        prefs.getBool(PreferKey.hideStatusBar) ??
+        ReadBookConfig.instance.hideStatusBar;
+    ReadBookConfig.instance.hideNavigationBar =
+        prefs.getBool(PreferKey.hideNavigationBar) ??
+        ReadBookConfig.instance.hideNavigationBar;
+    ReadBookConfig.instance.autoReadSpeed =
+        prefs.getInt(PreferKey.autoReadSpeed) ??
+        ReadBookConfig.instance.autoReadSpeed;
+
+    // Step 27: 恢复成功提示（对应原项目 Restore.kt Line 285:
+    //   appCtx.toastOnUi(R.string.restore_success)
+    // ）
+    _toastOnUi('恢复成功');
+
+    // Step 28: 应用日夜主题（对应原项目 Restore.kt Line 286-292:
+    //   withContext(Main) {
+    //     delay(100)
+    //     if (!BuildConfig.DEBUG) {
+    //       LauncherIconHelp.changeIcon(appCtx.getPrefString(PreferKey.launcherIcon))
+    //     }
+    //     ThemeConfig.applyDayNight(appCtx)
+    //   }
+    // ）
+    final context = navigatorKey.currentContext;
+    if (context != null) {
+      ThemeConfig.applyDayNight(context);
+    }
+
+    // Step 29: 清理临时目录
     await _deleteDirectory(path);
     onProgress?.call(1.0);
+  }
+
+  /// 在 UI 上显示 Toast 提示（对应原项目 appCtx.toastOnUi）
+  ///
+  /// 使用全局 navigatorKey 获取 BuildContext，避免在静态方法中传递 BuildContext
+  static void _toastOnUi(String message) {
+    final context = navigatorKey.currentContext;
+    if (context != null) {
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   /// 解压 ZIP 文件（对应原项目的 ZipUtils.unZipToPath）
@@ -245,6 +315,19 @@ class Restore {
   static Future<void> _restoreBooks(String dir, bool incremental) async {
     final books = await _fileToList(dir, 'bookshelf.json', Book.fromJson);
     if (books == null || books.isEmpty) return;
+
+    // 对应原项目 Restore.kt Line 104-109:
+    // it.forEach { book -> book.upType() }
+    // it.filter { book -> book.isLocal }
+    //     .forEach { book -> book.coverUrl = LocalBook.getCoverPath(book) }
+    for (final book in books) {
+      // 类型升级（对应原项目 book.upType()）
+      book.upType();
+      // 本地书籍更新封面路径（对应原项目 LocalBook.getCoverPath(book)）
+      if (book.isLocal) {
+        book.coverUrl = await LocalBookUtils.getCoverPath(book);
+      }
+    }
 
     final newBooks = <Book>[];
     final ignoreLocalBook = BackupConfig.ignoreLocalBook;

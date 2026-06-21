@@ -1,7 +1,7 @@
 /// 规则解析器
-/// 
+///
 /// 通用的规则切分处理，用于解析书源规则
-/// 
+///
 /// 支持XPath、JSONPath、CSS选择器等规则的分割和组合
 library;
 
@@ -19,12 +19,10 @@ class RuleAnalyzer {
   final bool _code; // 是否为代码模式（使用代码平衡组）
 
   /// 构造函数
-  /// 
+  ///
   /// [data] 规则字符串
-  /// [code] 是否为代码模式（true使用代码平衡组，false使用规则平衡组）
-  RuleAnalyzer(String data, {bool code = false})
-      : _queue = data,
-        _code = code;
+  /// [_code] 是否为代码模式（true使用代码平衡组，false使用规则平衡组）
+  RuleAnalyzer(String data, {this._code = false}) : _queue = data;
 
   /// 修剪当前规则之前的"@"或者空白符
   void trim() {
@@ -47,9 +45,9 @@ class RuleAnalyzer {
   }
 
   /// 从剩余字串中拉出一个字符串，直到但不包括匹配序列
-  /// 
+  ///
   /// [seq] 查找的字符串（区分大小写）
-  /// 
+  ///
   /// 返回: 是否找到相应字段
   bool _consumeTo(String seq) {
     _start = _pos; // 将处理到的位置设置为规则起点
@@ -62,9 +60,9 @@ class RuleAnalyzer {
   }
 
   /// 从剩余字串中拉出一个字符串，直到但不包括匹配序列（匹配参数列表中一项即为匹配）
-  /// 
+  ///
   /// [seqs] 匹配字符串序列
-  /// 
+  ///
   /// 返回: 成功返回true并设置间隔，失败则直接返回false
   bool _consumeToAny(List<String> seqs) {
     var pos = _pos; // 声明新变量记录匹配位置，不更改类本身的位置
@@ -83,9 +81,9 @@ class RuleAnalyzer {
   }
 
   /// 从剩余字串中查找匹配字符的位置
-  /// 
+  ///
   /// [seqs] 匹配字符序列
-  /// 
+  ///
   /// 返回: 返回匹配位置，未找到返回-1
   int _findToAny(List<String> seqs) {
     var pos = _pos; // 声明新变量记录匹配位置，不更改类本身的位置
@@ -100,10 +98,10 @@ class RuleAnalyzer {
   }
 
   /// 拉出一个非内嵌代码平衡组，存在转义文本
-  /// 
+  ///
   /// [open] 开始字符
   /// [close] 结束字符
-  /// 
+  ///
   /// 返回: 是否成功拉出平衡组
   bool _chompCodeBalanced(String open, String close) {
     var pos = _pos; // 声明临时变量记录匹配位置，匹配成功后才同步到类的pos
@@ -156,10 +154,10 @@ class RuleAnalyzer {
   }
 
   /// 拉出一个规则平衡组
-  /// 
+  ///
   /// [open] 开始字符
   /// [close] 结束字符
-  /// 
+  ///
   /// 返回: 是否成功拉出平衡组
   bool _chompRuleBalanced(String open, String close) {
     var pos = _pos; // 声明临时变量记录匹配位置，匹配成功后才同步到类的pos
@@ -210,11 +208,11 @@ class RuleAnalyzer {
   }
 
   /// 分割规则
-  /// 
+  ///
   /// 解决jsonPath自带的"&&"和"||"与阅读的规则冲突，以及规则正则或字符串中包含"&&"、"||"、"%%"、"@"导致的冲突
-  /// 
+  ///
   /// [splits] 分隔符列表
-  /// 
+  ///
   /// 返回: 分割后的规则列表
   List<String> splitRule(List<String> splits) {
     if (splits.isEmpty) return [_queue.substring(_startX)];
@@ -358,12 +356,12 @@ class RuleAnalyzer {
   }
 
   /// 替换内嵌规则
-  /// 
+  ///
   /// [inner] 起始标志，如{$.
   /// [startStep] 不属于规则部分的前置字符长度
   /// [endStep] 不属于规则部分的后置字符长度
   /// [fr] 查找到内嵌规则时，用于解析的函数
-  /// 
+  ///
   /// 返回: 替换后的字符串
   String innerRule(
     String inner, {
@@ -379,8 +377,9 @@ class RuleAnalyzer {
       if (_chompBalanced('{', '}')) {
         final frv = fr(_queue.substring(posPre + startStep, _pos - endStep));
         if (frv != null && frv.isNotEmpty) {
-          st.write(_queue.substring(_startX, posPre) +
-              frv); // 压入内嵌规则前的内容，及内嵌规则解析得到的字符串
+          st.write(
+            _queue.substring(_startX, posPre) + frv,
+          ); // 压入内嵌规则前的内容，及内嵌规则解析得到的字符串
           _startX = _pos; // 记录下次规则起点
           continue; // 获取内容成功，继续选择下个内嵌规则
         }
@@ -397,11 +396,11 @@ class RuleAnalyzer {
   }
 
   /// 替换内嵌规则（通用版本）
-  /// 
+  ///
   /// [startStr] 开始字符串
   /// [endStr] 结束字符串
   /// [fr] 查找到内嵌规则时，用于解析的函数
-  /// 
+  ///
   /// 返回: 替换后的字符串
   String innerRuleGeneric(
     String startStr,
@@ -415,8 +414,9 @@ class RuleAnalyzer {
       final posPre = _pos; // 记录consumeTo匹配位置
       if (_consumeTo(endStr)) {
         final frv = fr(_queue.substring(posPre, _pos));
-        st.write(_queue.substring(_startX, posPre - startStr.length) +
-            (frv ?? '')); // 压入内嵌规则前的内容，及内嵌规则解析得到的字符串
+        st.write(
+          _queue.substring(_startX, posPre - startStr.length) + (frv ?? ''),
+        ); // 压入内嵌规则前的内容，及内嵌规则解析得到的字符串
         _pos += endStr.length; // 跳过结束字符串
         _startX = _pos; // 记录下次规则起点
       }

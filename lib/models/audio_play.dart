@@ -213,6 +213,12 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   // 全局单例实例（用于非 Riverpod 上下文访问）
   static AudioPlayNotifier? _instance;
 
+  /// 获取全局实例（可空，对应原项目 AudioPlay 单例的安全访问）
+  ///
+  /// 与 [instance] 不同，此 getter 不会抛出异常，
+  /// 供 SourceHelp 等外部模块安全检查内存缓存
+  static AudioPlayNotifier? get instanceOrNull => _instance;
+
   /// 获取全局实例
   static AudioPlayNotifier get instance {
     if (_instance == null) {

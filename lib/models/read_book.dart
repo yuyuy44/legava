@@ -275,6 +275,10 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   /// 提供公开访问入口，避免外部直接访问 StateNotifier 的受保护成员 state
   Book? get book => state.book;
 
+  /// 获取当前书源（对应原项目 ReadBook.bookSource）
+  /// 提供公开访问入口，供 SourceHelp 等外部模块检查内存缓存
+  BookSource? get bookSource => state.bookSource;
+
   /// 打开书籍
   Future<void> openBook(Book book, {int chapterIndex = 0}) async {
     state = state.copyWith(

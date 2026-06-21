@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../entities/page_direction.dart';
 import '../read_view_state_interface.dart';
+import 'horizontal_page_delegate.dart';
 // AppStrings
 
 /// 翻页代理抽象类 - 对应原 Android 项目的 PageDelegate.kt
@@ -184,7 +185,9 @@ abstract class PageDelegate {
   bool hasNext() {
     final result = readView.pageFactory.hasNext();
     if (!result) {
-      // 对应原项目：显示"没有下一页"提示 + 停止自动翻页
+      // 对应原项目 Line 177: readView.callBack.autoPageStop()
+      readView.autoPageStop();
+      // 对应原项目：显示"没有下一页"提示
       readView.showNoPageTip(true);
     }
     return result;
@@ -200,10 +203,14 @@ abstract class PageDelegate {
   /// 原项目在动画期间每帧调用 setBitmap() 刷新截图（因为是同步的 CanvasRecorder）。
   /// Flutter 截图是异步的，动画期间不需要刷新截图（页面内容不变），
   /// 只需要触发重绘让 onDraw 使用已有的截图即可。
+  ///
+  /// 对应原项目: 仅当 this is HorizontalPageDelegate 时才执行重绘，
+  /// 并在重绘前调用 setBitmap() 刷新截图。
   void postInvalidate() {
-    if (isStarted && isRunning) {
+    if (isStarted && isRunning && this is HorizontalPageDelegate) {
       readView.post(() {
         if (isStarted && isRunning) {
+          setBitmap();
           readView.invalidate();
         }
       });

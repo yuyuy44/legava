@@ -10,7 +10,7 @@ class _VelocityTracker {
   final int _maxPoints;
   final List<_PointRecord> _points = [];
 
-  _VelocityTracker({int maxPoints = 10}) : _maxPoints = maxPoints;
+  _VelocityTracker({this._maxPoints = 10});
 
   /// 添加一个触摸点记录
   void addMovement(double x, double y, Duration timestamp) {
@@ -31,8 +31,7 @@ class _VelocityTracker {
     final cutoff = now - Duration(milliseconds: velocityDuration);
 
     // 找到在时间窗口内的点
-    final recentPoints =
-        _points.where((p) => p.timestamp >= cutoff).toList();
+    final recentPoints = _points.where((p) => p.timestamp >= cutoff).toList();
     if (recentPoints.length < 2) {
       // 如果窗口内点不够，使用所有点
       recentPoints.clear();
@@ -43,8 +42,8 @@ class _VelocityTracker {
     // 使用线性回归计算速度（更准确）
     final first = recentPoints.first;
     final last = recentPoints.last;
-    final timeDelta =
-        (last.timestamp - first.timestamp).inMicroseconds.toDouble();
+    final timeDelta = (last.timestamp - first.timestamp).inMicroseconds
+        .toDouble();
     if (timeDelta <= 0) return 0.0;
 
     final dy = last.y - first.y;
@@ -200,8 +199,7 @@ class ScrollPageDelegate extends HorizontalPageDelegate {
   }
 
   @override
-  void setBitmap() {
-  }
+  void setBitmap() {}
 
   /// 启动惯性滚动 - 对应原项目 PageDelegate.fling() Line 62-70
   void _startFling({
@@ -393,7 +391,8 @@ class ScrollPageDelegate extends HorizontalPageDelegate {
       return visibleHeight;
     }
     final firstLineBottom = visiblePage.lines.first.lineBottom.toInt();
-    final offset = visibleHeight - (firstLineBottom - ChapterProvider.paddingTop);
+    final offset =
+        visibleHeight - (firstLineBottom - ChapterProvider.paddingTop);
     return offset;
   }
 }

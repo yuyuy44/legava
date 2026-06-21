@@ -5,6 +5,7 @@
 /// 2. 2个自动迁移逻辑（54→55, 64→65）
 library;
 
+import 'package:drift/drift.dart'; // Variable
 import '../constants/app_log.dart'; // AppLog
 import 'app_database_schema.dart'; // AppDatabase
 
@@ -165,6 +166,10 @@ class DatabaseMigrations {
         await _migration_75_76(db);
         break;
 
+      case 76:
+        await _migration_76_77(db);
+        break;
+
       default:
         // 未知版本，跳过
         break;
@@ -210,6 +215,45 @@ class DatabaseMigrations {
       'CREATE UNIQUE INDEX IF NOT EXISTS index_caches_key ON caches (`key`)',
     );
     AppLog().put('数据库迁移 75→76: 索引创建完成');
+  }
+
+  /// Migration 76 → 77: 重命名 RSS 相关表为 camelCase（与原项目 Android 一致）
+  ///
+  /// 对应原项目表名:
+  /// - rssSources (Android) vs rss_sources (旧 Flutter)
+  /// - rssArticles (Android) vs rss_articles (旧 Flutter)
+  /// - rssStars (Android) vs rss_stars (旧 Flutter)
+  /// - rssReadRecords (Android) vs rss_read_records (旧 Flutter)
+  ///
+  /// 使用 ALTER TABLE ... RENAME TO ... 重命名表，保留数据和索引。
+  /// 索引名保持不变（index_rss_sources_sourceUrl），因为索引名在数据库内唯一，
+  /// 重命名表后索引自动跟随。
+  static Future<void> _migration_76_77(AppDatabase db) async {
+    // SQLite 不支持 ALTER TABLE IF EXISTS，需要先检查表是否存在
+    // 检查旧表是否存在，存在则重命名
+    await _renameTableIfExists(db, 'rss_sources', 'rssSources');
+    await _renameTableIfExists(db, 'rss_articles', 'rssArticles');
+    await _renameTableIfExists(db, 'rss_stars', 'rssStars');
+    await _renameTableIfExists(db, 'rss_read_records', 'rssReadRecords');
+    AppLog().put('数据库迁移 76→77: RSS 表名重命名为 camelCase');
+  }
+
+  /// 辅助方法：检查旧表是否存在，存在则重命名
+  ///
+  /// SQLite 不支持 ALTER TABLE IF EXISTS 语法，需要先查询 sqlite_master
+  static Future<void> _renameTableIfExists(
+    AppDatabase db,
+    String oldName,
+    String newName,
+  ) async {
+    final result = await db.customSelect(
+      'SELECT COUNT(*) AS count FROM sqlite_master WHERE type = ? AND name = ?',
+      variables: [Variable.withString('table'), Variable.withString(oldName)],
+    ).getSingle();
+    final count = result.data['count'] as int? ?? 0;
+    if (count > 0) {
+      await db.customStatement('ALTER TABLE "$oldName" RENAME TO "$newName"');
+    }
   }
 
   // ==================== 手动迁移实现（10 → 43）====================

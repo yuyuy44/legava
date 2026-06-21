@@ -23,7 +23,7 @@ class AutoPager {
   int scrollOffset = 0;
   int lastTimeMillis = 0;
 
-  final CanvasRecorder canvasRecorder = CanvasRecorder(); // 对应原项目 Line 26
+  CanvasRecorder canvasRecorder = CanvasRecorder(); // 对应原项目 Line 26
   bool _isRecording = false; // 标记是否正在录制
 
   // AnimationController 用于进度条模式（非滚动、非墨水屏）
@@ -137,6 +137,7 @@ class AutoPager {
   /// 更新录制器（对应原项目 Line 90-93）
   void upRecorder() {
     canvasRecorder.recycle(); // 对应原项目 Line 91
+    canvasRecorder = CanvasRecorder(); // 对应原项目 Line 92
   }
 
   /// 绘制（对应原项目 Line 95-124）

@@ -365,7 +365,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
   ///对应原项目 RssSourceDao.kt - val allGroupsUnProcessed:List< String >
   Future<List<String>> get allGroupsUnProcessed async {
     final query = customSelect(
-      'SELECT DISTINCT source_group FROM rss_sources WHERE trim(source_group) <> \'\'',
+      'SELECT DISTINCT source_group FROM rssSources WHERE trim(source_group) <> \'\'',
       readsFrom: {rssSources},
     );
 
@@ -392,7 +392,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     // select distinct sourceGroup from rssSources where trim(sourceGroup) <> ''
     // 使用 customSelect 因为需要 trim() 函数
     final query = customSelect(
-      'SELECT DISTINCT source_group FROM rss_sources WHERE trim(source_group) <> \'\'',
+      'SELECT DISTINCT source_group FROM rssSources WHERE trim(source_group) <> \'\'',
       readsFrom: {rssSources},
     );
 
@@ -553,7 +553,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     // 对应原项目 RssSourceDao.kt Line 89-90
     // select distinct sourceGroup from rssSources where trim(sourceGroup) <> ''
     final query = customSelect(
-      'SELECT DISTINCT source_group FROM rss_sources WHERE source_group IS NOT NULL AND TRIM(source_group) <> \'\'',
+      'SELECT DISTINCT source_group FROM rssSources WHERE source_group IS NOT NULL AND TRIM(source_group) <> \'\'',
       readsFrom: {rssSources},
     );
 
@@ -580,7 +580,7 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     // 对应原项目 RssSourceDao.kt Line 92-93
     // select distinct sourceGroup from rssSources where trim(sourceGroup) <> '' and enabled = 1
     final query = customSelect(
-      'SELECT DISTINCT source_group FROM rss_sources WHERE enabled = 1 AND source_group IS NOT NULL AND TRIM(source_group) <> \'\'',
+      'SELECT DISTINCT source_group FROM rssSources WHERE enabled = 1 AND source_group IS NOT NULL AND TRIM(source_group) <> \'\'',
       readsFrom: {rssSources},
     );
 

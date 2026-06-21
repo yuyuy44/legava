@@ -6,6 +6,7 @@ import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart'
 import 'package:legado_flutter/ui/book/read/page/provider/text_chapter_layout.dart'; // FontMetrics
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legado_flutter/models/read_book.dart'; // ReadBookNotifier (对应原项目 ReadBook)
 
 /// 文本行实体 - 对应原 Android 项目的 TextLine.kt
 class TextLine {
@@ -214,9 +215,10 @@ class TextLine {
     }
 
     // 下划线模式（对应原项目 Line 174-176）
-    if (ReadBookConfig.instance.underline && !isImage) {
-      // 检查书籍是否为图片类型（需要 ReadBook.book?.isImage）
-      // 这里简化处理，假设非图片书籍
+    // 原项目: if (ReadBookConfig.underline && !isImage && ReadBook.book?.isImage != true)
+    if (ReadBookConfig.instance.underline &&
+        !isImage &&
+        ReadBookNotifier.instance?.book?.isImage != true) {
       drawUnderline(canvas);
     }
   }

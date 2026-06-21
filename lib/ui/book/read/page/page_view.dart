@@ -30,6 +30,7 @@ class PageView extends ConsumerStatefulWidget {
   final VoidCallback? onSizeChanged;
   final void Function(double x, double y, double top)? onSelectedStartChanged;
   final void Function(double x, double y)? onSelectedEndChanged;
+
   /// 图片长按回调（对应原项目 ReadBookActivity.onImageLongPress）
   final void Function(double x, double y, String src)? onImageLongPress;
 
@@ -350,30 +351,34 @@ class PageViewState extends ConsumerState<PageView> {
     final showHeader = headerMode == 1
         ? true
         : headerMode == 2
-            ? false
-            : hideStatusBar; // 0: 状态栏隐藏时才显示header
+        ? false
+        : hideStatusBar; // 0: 状态栏隐藏时才显示header
 
     // footerMode: 0=始终显示, 1=始终隐藏
     final footerMode = ReadTipConfig.footerMode;
     final showFooter = footerMode != 1;
 
     // 状态栏高度
-    final statusBarHeight =
-        hideStatusBar ? 0.0 : MediaQuery.of(context).padding.top;
+    final statusBarHeight = hideStatusBar
+        ? 0.0
+        : MediaQuery.of(context).padding.top;
     // 对应原项目 PageView.headerHeight: h1(状态栏) + h2(提示行) + paddingTop
     // headerHeight 用于 onClick/longPress 等方法的 y 坐标偏移
     final headerRowHeight = showHeader ? 20.0 : 0.0;
     final headerPaddingHeight = showHeader
         ? (config.headerPaddingTop + config.headerPaddingBottom).toDouble()
         : 0.0;
-    final headerDividerHeight =
-        (showHeader && config.showHeaderLine) ? 0.5 : 0.0;
-    headerHeight = statusBarHeight +
+    final headerDividerHeight = (showHeader && config.showHeaderLine)
+        ? 0.5
+        : 0.0;
+    headerHeight =
+        statusBarHeight +
         headerRowHeight +
         headerPaddingHeight +
         headerDividerHeight;
-    footerHeight =
-        hideNavigationBar ? 0.0 : MediaQuery.of(context).padding.bottom;
+    footerHeight = hideNavigationBar
+        ? 0.0
+        : MediaQuery.of(context).padding.bottom;
 
     // 提示文字颜色（对应原项目 upStyle 中 tipColor 逻辑）
     final tipColor = _getTipColor();
@@ -525,9 +530,7 @@ class PageViewState extends ConsumerState<PageView> {
 
           // 中间提示（对应原项目 tvHeaderMiddle/tvFooterMiddle，居中）
           if (middleVisible)
-            Center(
-              child: _buildTipWidget(middleType, tipColor),
-            ),
+            Center(child: _buildTipWidget(middleType, tipColor)),
         ],
       ),
     );
@@ -556,11 +559,7 @@ class PageViewState extends ConsumerState<PageView> {
 
       case ReadTipConfig.battery:
         // 对应原项目 tvBattery（电池图标模式）
-        return BatteryView(
-          battery: battery,
-          isBattery: true,
-          color: tipColor,
-        );
+        return BatteryView(battery: battery, isBattery: true, color: tipColor);
 
       case ReadTipConfig.page:
         // 对应原项目 tvPage
@@ -572,7 +571,10 @@ class PageViewState extends ConsumerState<PageView> {
 
       case ReadTipConfig.pageAndTotal:
         // 对应原项目 tvPageAndTotal
-        return Text('${_getPageText()}  ${textPage.readProgress}', style: style);
+        return Text(
+          '${_getPageText()}  ${textPage.readProgress}',
+          style: style,
+        );
 
       case ReadTipConfig.bookName:
         // 对应原项目 tvBookName
@@ -681,8 +683,7 @@ class _PageViewCallBack implements CallBack {
   void Function(double x, double y)? onSelectedEndChanged;
   void Function(double x, double y, String src)? onImageLongPressCallback;
 
-  _PageViewCallBack(this.pageViewState, {required TextPageFactory pageFactory})
-    : _pageFactory = pageFactory;
+  _PageViewCallBack(this.pageViewState, {required this._pageFactory});
 
   @override
   int get headerHeight => pageViewState.headerHeight.toInt();
@@ -705,8 +706,9 @@ class _PageViewCallBack implements CallBack {
     final footerPaddingHeight = showFooter
         ? (config.footerPaddingTop + config.footerPaddingBottom).toDouble()
         : 0.0;
-    final footerDividerHeight =
-        (showFooter && config.showFooterLine) ? 0.5 : 0.0;
+    final footerDividerHeight = (showFooter && config.showFooterLine)
+        ? 0.5
+        : 0.0;
     final footerTotalHeight =
         footerRowHeight + footerPaddingHeight + footerDividerHeight;
 
@@ -1027,8 +1029,8 @@ class _ReadBookDataSource implements DataSource {
     final curChapter = readState.curTextChapter;
     if (curChapter != null) {
       final pageIndex = readState.durPageIndex;
-      final page = curChapter.getPage(pageIndex) ??
-          TextPage(title: curChapter.title)
+      final page =
+          curChapter.getPage(pageIndex) ?? TextPage(title: curChapter.title)
             ..textChapter = curChapter
             ..format();
       pageViewState.setContent(page, resetPageOffset: resetPageOffset);

@@ -49,8 +49,8 @@ class RssArticleDao extends DatabaseAccessor<AppDatabase>
       SELECT t1.link, t1.sort, t1.origin, t1."order", t1.title, t1.content,
              t1.description, t1.image, t1."group", t1.pub_date, t1.variable,
              COALESCE(t2.read, 0) as read
-      FROM rss_articles as t1
-      LEFT JOIN rss_read_records as t2 ON t1.link = t2.record
+      FROM rssArticles as t1
+      LEFT JOIN rssReadRecords as t2 ON t1.link = t2.record
       WHERE t1.origin = ? AND t1.sort = ?
       ORDER BY t1."order" DESC
       ''',

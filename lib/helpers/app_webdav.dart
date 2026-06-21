@@ -44,13 +44,31 @@ class AppWebDav {
   static const String defaultWebDavUrl = 'https://dav.jianguoyun.com/dav/';
 
   /// 授权信息（使用libs/webdav的Authorization）
+  ///
+  /// 对应原项目 AppWebDav.kt Line 46-47:
+  ///   var authorization: Authorization? = null
+  ///       private set
   Authorization? _authorization;
+
+  /// 公开 getter（对应原项目 public getter）
+  Authorization? get authorization => _authorization;
 
   /// 默认书籍 WebDAV 管理器（对应原项目 Line 49）
   RemoteBookWebDav? defaultBookWebDav;
 
   /// 根WebDav URL
+  ///
+  /// 对应原项目 AppWebDav.kt Line 61-72:
+  ///   private val rootWebDavUrl: String
+  ///       get() { ... }
   String? _rootWebDavUrl;
+
+  /// 公开 getter（对应原项目 public getter）
+  ///
+  /// 注意：原项目中 rootWebDavUrl 是计算属性（每次调用都重新计算），
+  /// Flutter 实现中为缓存值（在 init/upConfig 时设置）。
+  /// 如需与原项目一致的计算行为，可调用方自行处理。
+  String? get rootWebDavUrl => _rootWebDavUrl;
 
   /// 书籍进度URL
   String get _bookProgressUrl => '${_rootWebDavUrl}bookProgress/';

@@ -101,8 +101,8 @@ class AnalyzeRule {
   AnalyzeRule({
     RuleDataInterface? ruleData,
     dynamic source,
-    bool preUpdateJs = false,
-  }) : _preUpdateJs = preUpdateJs {
+    this._preUpdateJs = false,
+  }) {
     _ruleData = ruleData;
     _source = source;
   }
@@ -178,7 +178,11 @@ class AnalyzeRule {
     if (rule == null || rule.isEmpty) return null;
 
     final ruleList = splitSourceRule(rule);
-    return await getStringListFromRulesAsync(ruleList, mContent: mContent, isUrl: isUrl);
+    return await getStringListFromRulesAsync(
+      ruleList,
+      mContent: mContent,
+      isUrl: isUrl,
+    );
   }
 
   /// 从规则列表获取文本列表（异步版本）
@@ -272,11 +276,21 @@ class AnalyzeRule {
   ///
   /// 当规则中可能包含 ajax/webView 等异步 JS 调用时，必须使用此异步版本，
   /// 否则同步版本 _evalJS 检测到异步调用会静默返回 null。
-  Future<String> getStringAsync(String? ruleStr, {dynamic mContent, bool isUrl = false, bool unescape = true}) async {
+  Future<String> getStringAsync(
+    String? ruleStr, {
+    dynamic mContent,
+    bool isUrl = false,
+    bool unescape = true,
+  }) async {
     if (ruleStr == null || ruleStr.isEmpty) return '';
 
     final ruleList = splitSourceRule(ruleStr);
-    return await getStringFromRulesAsync(ruleList, mContent: mContent, isUrl: isUrl, unescape: unescape);
+    return await getStringFromRulesAsync(
+      ruleList,
+      mContent: mContent,
+      isUrl: isUrl,
+      unescape: unescape,
+    );
   }
 
   /// 从规则列表获取单个文本（异步版本）
@@ -321,7 +335,12 @@ class AnalyzeRule {
 
           final rule = sourceRule.rule;
           if (rule.isNotEmpty || sourceRule.replaceRegex.isEmpty) {
-            result = await _executeRuleAsync(sourceRule, rule, result, isUrl: isUrl);
+            result = await _executeRuleAsync(
+              sourceRule,
+              rule,
+              result,
+              isUrl: isUrl,
+            );
           }
 
           // 处理替换
@@ -525,11 +544,21 @@ class AnalyzeRule {
   /// [mContent] 可选的内容
   /// [isUrl] 是否为URL
   /// [unescape] 是否进行HTML实体解码，对应原项目 AnalyzeRule.getString(ruleStr, unescape)
-  String getString(String? ruleStr, {dynamic mContent, bool isUrl = false, bool unescape = true}) {
+  String getString(
+    String? ruleStr, {
+    dynamic mContent,
+    bool isUrl = false,
+    bool unescape = true,
+  }) {
     if (ruleStr == null || ruleStr.isEmpty) return '';
 
     final ruleList = splitSourceRule(ruleStr);
-    return getStringFromRules(ruleList, mContent: mContent, isUrl: isUrl, unescape: unescape);
+    return getStringFromRules(
+      ruleList,
+      mContent: mContent,
+      isUrl: isUrl,
+      unescape: unescape,
+    );
   }
 
   /// 从规则列表获取单个文本
@@ -1061,7 +1090,9 @@ class AnalyzeRule {
       // group(2): @js:... 中的内容
       // group(3): @js(...) 中的内容
       final jsCode = match.group(2) ?? match.group(1) ?? match.group(3) ?? '';
-      ruleList.add(SourceRule(this, jsCode, mode: AnalyzeMode.js, isJSON: _isJSON));
+      ruleList.add(
+        SourceRule(this, jsCode, mode: AnalyzeMode.js, isJSON: _isJSON),
+      );
 
       start = match.end;
     }
@@ -1112,7 +1143,12 @@ class AnalyzeRule {
   // ==================== 内部方法 ====================
 
   /// 执行规则
-  dynamic _executeRule(SourceRule sourceRule, String rule, dynamic content, {bool isUrl = false}) {
+  dynamic _executeRule(
+    SourceRule sourceRule,
+    String rule,
+    dynamic content, {
+    bool isUrl = false,
+  }) {
     switch (sourceRule.mode) {
       case AnalyzeMode.js:
         return _evalJS(rule, content);
@@ -1154,7 +1190,12 @@ class AnalyzeRule {
   }
 
   /// 执行规则（异步版本 - 支持ajax/webView等异步操作）
-  Future<dynamic> _executeRuleAsync(SourceRule sourceRule, String rule, dynamic content, {bool isUrl = false}) async {
+  Future<dynamic> _executeRuleAsync(
+    SourceRule sourceRule,
+    String rule,
+    dynamic content, {
+    bool isUrl = false,
+  }) async {
     switch (sourceRule.mode) {
       case AnalyzeMode.js:
         return await evalJSAsync(rule, result: content);
@@ -1321,7 +1362,8 @@ class AnalyzeRule {
         final completer = Completer<dynamic>();
 
         // 注册一次性结果回调
-        final resultHandler = '_evalAsyncResult_${DateTime.now().millisecondsSinceEpoch}';
+        final resultHandler =
+            '_evalAsyncResult_${DateTime.now().millisecondsSinceEpoch}';
         _jsBridge!.register(resultHandler, (args) {
           if (!completer.isCompleted) {
             completer.complete(args);
@@ -1329,7 +1371,8 @@ class AnalyzeRule {
         });
 
         // 包装异步脚本：执行完成后通过 sendMessage 返回结果
-        final asyncWrappedScript = '''
+        final asyncWrappedScript =
+            '''
           (async function() {
             try {
               var __asyncResult = await (async function() {
@@ -1493,11 +1536,13 @@ class AnalyzeRule {
 
   /// 触发异步缓存读取（fire-and-forget，结果写入内存供下次同步读取）
   void _triggerAsyncCacheGet(String key) {
-    cacheGet(key).then((value) {
-      if (value != null && value.isNotEmpty) {
-        cachePutMemory(key, value);
-      }
-    }).catchError((_) {});
+    cacheGet(key)
+        .then((value) {
+          if (value != null && value.isNotEmpty) {
+            cachePutMemory(key, value);
+          }
+        })
+        .catchError((_) {});
   }
 
   /// 触发异步缓存删除（fire-and-forget）
@@ -1589,7 +1634,9 @@ class AnalyzeRule {
         final sourceJson = JsonExtensions.encodeCompact(_source);
         bindingsScript.writeln('var source = $sourceJson;');
       } catch (e) {
-        bindingsScript.writeln('var source = ${_toJsonString(_source.toString())};');
+        bindingsScript.writeln(
+          'var source = ${_toJsonString(_source.toString())};',
+        );
       }
     }
 
@@ -1624,12 +1671,16 @@ class AnalyzeRule {
 
     // bindings["src"] = content
     if (_content != null) {
-      bindingsScript.writeln('var src = ${_toJsonString(_content.toString())};');
+      bindingsScript.writeln(
+        'var src = ${_toJsonString(_content.toString())};',
+      );
     }
 
     // bindings["nextChapterUrl"] = nextChapterUrl
     if (_nextChapterUrl != null && _nextChapterUrl!.isNotEmpty) {
-      bindingsScript.writeln('var nextChapterUrl = ${_toJsonString(_nextChapterUrl)};');
+      bindingsScript.writeln(
+        'var nextChapterUrl = ${_toJsonString(_nextChapterUrl)};',
+      );
     }
 
     // bindings["rssArticle"] = rssArticle
@@ -1661,8 +1712,9 @@ class AnalyzeRule {
     final javaAjaxMatches = RegExp(r'java\s*\.\s*ajax\s*\(').allMatches(script);
     if (ajaxMatches.length > javaAjaxMatches.length) return true;
     final webViewMatches = RegExp(r'\bwebView\s*\(').allMatches(script);
-    final javaWebViewMatches =
-        RegExp(r'java\s*\.\s*webView\s*\(').allMatches(script);
+    final javaWebViewMatches = RegExp(
+      r'java\s*\.\s*webView\s*\(',
+    ).allMatches(script);
     if (webViewMatches.length > javaWebViewMatches.length) return true;
     return false;
   }

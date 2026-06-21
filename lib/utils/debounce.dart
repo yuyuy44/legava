@@ -1,14 +1,14 @@
 import 'dart:async';
 
 /// 防抖工具类 - 对应原 Android 项目的 Debounce.kt
-/// 
+///
 /// 防抖（Debounce）：在一段时间内只执行最后一次调用
 /// 适用于搜索框输入、窗口resize等场景
 class Debounce {
   Timer? _timer;
 
   /// 防抖执行
-  /// 
+  ///
   /// [delay] 延迟时间（毫秒）
   /// [action] 要执行的回调
   void call(int delay, VoidCallback action) {
@@ -27,28 +27,28 @@ class Debounce {
 }
 
 /// 节流工具类
-/// 
+///
 /// 节流（Throttle）：在一段时间内只执行第一次调用
 /// 适用于滚动事件、按钮点击等场景
 class Throttle {
   DateTime? _lastExecution;
   final int _interval;
 
-  Throttle({int interval = 300}) : _interval = interval;
+  Throttle({this._interval = 300});
 
   /// 节流执行
-  /// 
+  ///
   /// 返回 true 表示可以执行，false 表示被节流
   bool call(VoidCallback action) {
     final now = DateTime.now();
-    
-    if (_lastExecution == null || 
+
+    if (_lastExecution == null ||
         now.difference(_lastExecution!).inMilliseconds >= _interval) {
       _lastExecution = now;
       action();
       return true;
     }
-    
+
     return false;
   }
 
@@ -64,12 +64,12 @@ class AsyncDebounce {
   Completer? _completer;
 
   /// 异步防抖执行
-  /// 
+  ///
   /// 返回 Future，在所有防抖完成后完成
   Future<T?> call<T>(int delay, Future<T> Function() action) {
     _timer?.cancel();
     _completer?.completeError(StateError('Cancelled by new call'));
-    
+
     final completer = Completer<T?>();
     _completer = completer;
     _timer = Timer(Duration(milliseconds: delay), () async {
@@ -84,7 +84,7 @@ class AsyncDebounce {
         }
       }
     });
-    
+
     return completer.future;
   }
 
@@ -151,7 +151,7 @@ class LeadingTrailingDebounce {
 extension DebounceExtension on VoidCallback {
   /// 创建防抖函数
   Debounce debounce() => Debounce();
-  
+
   /// 创建节流函数
   Throttle throttle({int interval = 300}) => Throttle(interval: interval);
 }

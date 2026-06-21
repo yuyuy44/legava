@@ -402,15 +402,17 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
 
   /// 更新排序（对应原项目 upOrder）
   ///
-  /// 支持三种调用方式：
+  /// 支持四种调用方式：
   /// - URL + order：upOrder(bookSourceUrl: url, customOrder: 1)
   /// - 单个对象：upOrder(bookSource: source)
   /// - 批量对象：upOrder(bookSourcesList: [s1, s2])
+  /// - 批量部分对象：upOrder(bookSourcePartsList: [part1, part2])
   Future<void> upOrder({
     String? bookSourceUrl,
     int? customOrder,
     bs.BookSource? bookSource,
     List<bs.BookSource>? bookSourcesList,
+    List<BookSourcePart>? bookSourcePartsList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
@@ -439,6 +441,20 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
         // 对应原项目 BookSourceDao.kt Line 315-320
         await batch((b) {
           for (final item in bookSourcesList) {
+            b.update(
+              bookSources,
+              BookSourcesCompanion(customOrder: Value(item.customOrder)),
+              where: (tbl) => tbl.bookSourceUrl.equals(item.bookSourceUrl),
+            );
+          }
+        });
+      }
+
+      // 方式 4：批量部分对象（对应原项目 upOrder(sources: List<BookSourcePart>)）
+      if (bookSourcePartsList != null && bookSourcePartsList.isNotEmpty) {
+        // 对应原项目 BookSourceDao.kt Line 315-320
+        await batch((b) {
+          for (final item in bookSourcePartsList) {
             b.update(
               bookSources,
               BookSourcesCompanion(customOrder: Value(item.customOrder)),

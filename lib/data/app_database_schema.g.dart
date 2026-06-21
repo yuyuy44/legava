@@ -7376,7 +7376,7 @@ class $RssSourcesTable extends RssSources
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'rss_sources';
+  static const String $name = 'rssSources';
   @override
   VerificationContext validateIntegrity(
     Insertable<RssSource> instance, {
@@ -9550,7 +9550,7 @@ class $RssArticlesTable extends RssArticles
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'rss_articles';
+  static const String $name = 'rssArticles';
   @override
   VerificationContext validateIntegrity(
     Insertable<RssArticle> instance, {
@@ -10159,7 +10159,7 @@ class $RssReadRecordsTable extends RssReadRecords
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'rss_read_records';
+  static const String $name = 'rssReadRecords';
   @override
   VerificationContext validateIntegrity(
     Insertable<RssReadRecord> instance, {
@@ -10553,7 +10553,7 @@ class $RssStarsTable extends RssStars with TableInfo<$RssStarsTable, RssStar> {
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'rss_stars';
+  static const String $name = 'rssStars';
   @override
   VerificationContext validateIntegrity(
     Insertable<RssStar> instance, {
@@ -14275,7 +14275,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final Index indexRssSourcesSourceUrl = Index(
     'index_rss_sources_sourceUrl',
-    'CREATE INDEX index_rss_sources_sourceUrl ON rss_sources (source_url)',
+    'CREATE INDEX index_rss_sources_sourceUrl ON rssSources (source_url)',
   );
   late final Index indexBookmarksBookNameBookAuthor = Index(
     'index_bookmarks_bookName_bookAuthor',

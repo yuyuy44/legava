@@ -55,15 +55,18 @@ class SourceRule {
   static const int _defaultRuleType = 0;
 
   /// 构造函数
-  SourceRule(this._analyzer, String ruleStr, {this.mode = AnalyzeMode.defaultMode, bool isJSON = false})
-    : rule = ruleStr,
-      _isJSON = isJSON,
-      replaceRegex = '',
-      replacement = '',
-      replaceFirst = false,
-      putMap = {},
-      _ruleParam = [],
-      _ruleType = [] {
+  SourceRule(
+    this._analyzer,
+    String ruleStr, {
+    this.mode = AnalyzeMode.defaultMode,
+    this._isJSON = false,
+  }) : rule = ruleStr,
+       replaceRegex = '',
+       replacement = '',
+       replaceFirst = false,
+       putMap = {},
+       _ruleParam = [],
+       _ruleType = [] {
     _parseRule(ruleStr);
   }
 
@@ -152,7 +155,9 @@ class SourceRule {
         // 对齐原项目: ruleStr.startsWith("@@") -> Default, substring(2)
         mode = AnalyzeMode.defaultMode;
         processedRule = processedRule.substring(2);
-      } else if (_isJSON || processedRule.startsWith('\$.') || processedRule.startsWith('\$[')) {
+      } else if (_isJSON ||
+          processedRule.startsWith('\$.') ||
+          processedRule.startsWith('\$[')) {
         // 对齐原项目: isJSON || ruleStr.startsWith("$.") || ruleStr.startsWith("$[")
         mode = AnalyzeMode.json;
       } else if (processedRule.startsWith('/')) {
@@ -282,7 +287,10 @@ class SourceRule {
         } else {
           // 执行 JS 代码（异步）
           try {
-            final jsResult = await _analyzer.evalJSAsync(_ruleParam[i], result: result);
+            final jsResult = await _analyzer.evalJSAsync(
+              _ruleParam[i],
+              result: result,
+            );
             if (jsResult != null) {
               if (jsResult is num && jsResult % 1.0 == 0) {
                 infoVal.write(jsResult.toInt());

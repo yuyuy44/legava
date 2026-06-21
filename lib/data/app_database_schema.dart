@@ -239,8 +239,14 @@ class Cookies extends Table {
 // ==================== 9. RSS Sources Table ====================
 
 /// 订阅源表
+///
+/// 表名使用 camelCase（rssSources）与原项目 Android 保持一致
+/// 对应原项目: @Entity(tableName = "rssSources")
 @TableIndex(name: 'index_rss_sources_sourceUrl', columns: {#sourceUrl})
 class RssSources extends Table {
+  @override
+  String get tableName => 'rssSources';
+
   TextColumn get sourceUrl => text()(); // 源 URL（主键）
   TextColumn get sourceName => text()(); // 源名称
   TextColumn get sourceIcon => text()(); // 源图标
@@ -308,7 +314,13 @@ class Bookmarks extends Table {
 // ==================== 11. RSS Articles Table ====================
 
 /// RSS 文章表
+///
+/// 表名使用 camelCase（rssArticles）与原项目 Android 保持一致
+/// 对应原项目: @Entity(tableName = "rssArticles")
 class RssArticles extends Table {
+  @override
+  String get tableName => 'rssArticles';
+
   TextColumn get origin => text()(); // 来源
   TextColumn get sort => text()(); // 分类
   TextColumn get title => text()(); // 标题
@@ -329,7 +341,13 @@ class RssArticles extends Table {
 // ==================== 12. RSS Read Records Table ====================
 
 /// RSS 阅读记录表
+///
+/// 表名使用 camelCase（rssReadRecords）与原项目 Android 保持一致
+/// 对应原项目: @Entity(tableName = "rssReadRecords")
 class RssReadRecords extends Table {
+  @override
+  String get tableName => 'rssReadRecords';
+
   TextColumn get record => text()(); // 记录（主键）
   TextColumn? get title => text().nullable()(); // 标题
   IntColumn? get readTime => integer().nullable()(); // 阅读时间
@@ -342,7 +360,13 @@ class RssReadRecords extends Table {
 // ==================== 13. RSS Stars Table ====================
 
 /// RSS 收藏表
+///
+/// 表名使用 camelCase（rssStars）与原项目 Android 保持一致
+/// 对应原项目: @Entity(tableName = "rssStars")
 class RssStars extends Table {
+  @override
+  String get tableName => 'rssStars';
+
   TextColumn get origin => text()(); // 来源
   TextColumn get sort => text()(); // 分类
   TextColumn get title => text()(); // 标题
@@ -515,7 +539,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 76;
+  int get schemaVersion => 77;
 
   @override
   MigrationStrategy get migration {
@@ -546,7 +570,7 @@ class AppDatabase extends _$AppDatabase {
           "UPDATE book_sources SET login_ui = NULL WHERE login_ui = 'null'",
         );
         await customStatement(
-          "UPDATE rss_sources SET login_ui = NULL WHERE login_ui = 'null'",
+          "UPDATE rssSources SET login_ui = NULL WHERE login_ui = 'null'",
         );
         await customStatement(
           "UPDATE http_t_t_s SET login_ui = NULL WHERE login_ui = 'null'",

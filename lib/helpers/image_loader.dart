@@ -5,6 +5,7 @@
 /// - 提供与原项目一致的API接口
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -12,6 +13,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:legado_flutter/utils/svg_utils.dart';
+import 'package:legado_flutter/utils/string_extensions.dart';
 
 /// 图片加载器
 class ImageLoader {
@@ -21,6 +24,133 @@ class ImageLoader {
   factory ImageLoader() => _instance;
 
   ImageLoader._internal();
+
+  /// 统一加载入口，自动判断 path 类型
+  ///
+  /// 对应原项目: ImageLoader.load(context, path)
+  ///
+  /// 自动判断逻辑（与原项目一致）：
+  /// - 如果是 data: URI，直接解码 base64
+  /// - 如果是 http/https URL，使用网络请求加载
+  /// - 如果是 content:// scheme，Flutter 不支持（返回 null）
+  /// - 否则视为文件路径，从文件读取
+  ///
+  /// [path] 图片路径（data: URI / http(s) URL / 文件路径）
+  /// [headers] HTTP请求头（可选）
+  ///
+  /// 返回: 图片字节数据，失败返回 null
+  Future<Uint8List?> load(String? path, {Map<String, String>? headers}) async {
+    if (path == null || path.isEmpty) {
+      return null;
+    }
+
+    try {
+      // 1. data: URI - 直接解码 base64（对应原项目 path.isDataUrl()）
+      if (path.isDataUrl()) {
+        return _loadDataUrl(path);
+      }
+
+      // 2. http/https URL - 使用网络请求加载（对应原项目 path.isAbsUrl()）
+      if (path.isAbsUrl()) {
+        return loadImageBytes(path, headers: headers);
+      }
+
+      // 3. content:// scheme - Flutter 不支持（对应原项目 path.isContentScheme()）
+      if (path.isContentScheme()) {
+        debugPrint('ImageLoader: content:// scheme 在 Flutter 中不支持');
+        return null;
+      }
+
+      // 4. 文件路径（对应原项目 else 分支 Glide.with(context).load(File(path))）
+      return loadFile(path);
+    } catch (e) {
+      debugPrint('ImageLoader: 加载图片失败: $e');
+      return null;
+    }
+  }
+
+  /// 从本地文件加载图片
+  ///
+  /// 对应原项目: ImageLoader.loadFile(context, path)
+  ///
+  /// 如果是 SVG 文件，使用 SvgUtils 转换为 PNG 字节数据。
+  ///
+  /// [filePath] 文件路径
+  ///
+  /// 返回: 图片字节数据，失败返回 null
+  Future<Uint8List?> loadFile(String filePath) async {
+    try {
+      final file = File(filePath);
+      if (!await file.exists()) {
+        debugPrint('ImageLoader: 文件不存在: $filePath');
+        return null;
+      }
+
+      final bytes = await file.readAsBytes();
+      final uint8Bytes = Uint8List.fromList(bytes);
+
+      // 如果是 SVG 文件，使用 SvgUtils 处理
+      if (filePath.toLowerCase().endsWith('.svg')) {
+        // 获取 SVG 原始尺寸用于渲染
+        final size = SvgUtils.getSizeFromBytes(uint8Bytes);
+        if (size != null) {
+          final pngBytes = await SvgUtils.createImageFromBytes(
+            uint8Bytes,
+            size.width,
+            size.height,
+          );
+          if (pngBytes != null) {
+            return pngBytes;
+          }
+        }
+        // TODO: [flutter_svg] SvgUtils 渲染依赖 flutter_svg，未就绪时返回原始 SVG 字节
+        // 调用方可使用 SvgPicture 组件直接渲染原始 SVG 字节
+        debugPrint('ImageLoader: SVG 渲染未就绪，返回原始 SVG 字节');
+        return uint8Bytes;
+      }
+
+      return uint8Bytes;
+    } catch (e) {
+      debugPrint('ImageLoader: 从文件加载图片失败: $e');
+      return null;
+    }
+  }
+
+  /// 从字节数组加载图片
+  ///
+  /// 对应原项目: ImageLoader.load(context, bytes)
+  ///
+  /// [bytes] 图片字节数据
+  ///
+  /// 返回: 图片字节数据（原样返回，用于统一接口）
+  Future<Uint8List?> loadBytes(Uint8List bytes) async {
+    try {
+      if (bytes.isEmpty) {
+        return null;
+      }
+      return bytes;
+    } catch (e) {
+      debugPrint('ImageLoader: 从字节数组加载图片失败: $e');
+      return null;
+    }
+  }
+
+  /// 解析 data: URI（对应原项目 Glide 处理 data URL 的逻辑）
+  ///
+  /// 格式: data:image/png;base64,xxxx
+  Uint8List? _loadDataUrl(String dataUrl) {
+    try {
+      final commaIndex = dataUrl.indexOf(',');
+      if (commaIndex < 0) {
+        return null;
+      }
+      final base64Data = dataUrl.substring(commaIndex + 1);
+      return base64Decode(base64Data);
+    } catch (e) {
+      debugPrint('ImageLoader: 解析 data URL 失败: $e');
+      return null;
+    }
+  }
 
   /// 从URL加载图片字节数据
   ///

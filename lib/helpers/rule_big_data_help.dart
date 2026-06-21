@@ -39,8 +39,11 @@ class RuleBigDataHelp {
   static final Map<String, Map<String, Map<String, String>>>
   _memoryChapterVariables = {};
 
-  /// 内存存储：RSS 变量 {origin: {key: value}}
-  static final Map<String, Map<String, String>> _memoryRssVariables = {};
+  /// 内存存储：RSS 变量 {origin: {link: {key: value}}}
+  ///
+  /// 对应原项目文件系统结构: rssData/origin/link/key.txt
+  static final Map<String, Map<String, Map<String, String>>>
+  _memoryRssVariables = {};
 
   /// 启用内存存储模式（用于测试）
   ///
@@ -198,9 +201,9 @@ class RuleBigDataHelp {
   /// 获取书籍变量（对应原项目 Line 69-77）
   ///
   /// [bookUrl] 书籍 URL
-  /// [key] 变量键
+  /// [key] 变量键（可空，对应原项目 key: String?）
   /// 返回：变量值，不存在返回 null
-  static String? getBookVariable(String bookUrl, String key) {
+  static String? getBookVariable(String bookUrl, String? key) {
     // 内存存储模式
     if (_useMemoryStorage) {
       return _memoryBookVariables[bookUrl]?[key];
@@ -210,7 +213,7 @@ class RuleBigDataHelp {
     _initDirsSync();
 
     final md5BookUrl = MD5Utils.md5Encode(bookUrl);
-    final md5Key = MD5Utils.md5Encode(key);
+    final md5Key = MD5Utils.md5Encode(key ?? '');
 
     final valueFile = File(
       path.join(_bookDataDir!.path, md5BookUrl, '$md5Key.txt'),
@@ -350,10 +353,11 @@ class RuleBigDataHelp {
     // 内存存储模式
     if (_useMemoryStorage) {
       _memoryRssVariables.putIfAbsent(origin, () => {});
+      _memoryRssVariables[origin]!.putIfAbsent(link, () => {});
       if (value == null) {
-        _memoryRssVariables[origin]?.remove(key);
+        _memoryRssVariables[origin]?[link]?.remove(key);
       } else {
-        _memoryRssVariables[origin]![key] = value;
+        _memoryRssVariables[origin]![link]![key] = value;
       }
       return;
     }
@@ -405,7 +409,7 @@ class RuleBigDataHelp {
   static String? getRssVariable(String origin, String link, String key) {
     // 内存存储模式
     if (_useMemoryStorage) {
-      return _memoryRssVariables[origin]?[key];
+      return _memoryRssVariables[origin]?[link]?[key];
     }
 
     _initDirsSync();

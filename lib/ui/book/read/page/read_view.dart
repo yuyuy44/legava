@@ -521,6 +521,13 @@ class _ReadViewState extends ConsumerState<ReadView>
     );
   }
 
+  /// 停止自动翻页（对应原项目 ReadView.callBack.autoPageStop）
+  /// 在 PageDelegate.hasNext 返回 false 时调用
+  @override
+  void autoPageStop() {
+    widget.callBack.autoPageStop();
+  }
+
   /// 关闭"没有上一页/下一页"提示（对应原项目 PageDelegate.dismissSnackBar）
   @override
   void dismissNoPageTip() {
