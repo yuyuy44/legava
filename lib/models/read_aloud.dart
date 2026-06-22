@@ -116,7 +116,18 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
   /// Riverpod Ref 引用，用于读取 ReadBook Provider 的当前状态
   final Ref _ref;
 
+  /// 全局单例实例（用于非 Riverpod 上下文访问，如 CrashHandler）
+  ///
+  /// 对齐 AudioPlayNotifier 的 instanceOrNull 模式
+  static ReadAloudNotifier? _instance;
+
+  /// 获取全局实例（可空，对应原项目 ReadAloud 单例的安全访问）
+  ///
+  /// 供 CrashHandler 等外部模块在崩溃时安全停止朗读
+  static ReadAloudNotifier? get instanceOrNull => _instance;
+
   ReadAloudNotifier(this._ref) : super(const ReadAloudState()) {
+    _instance = this;
     _registerEventListeners();
   }
 
@@ -147,6 +158,9 @@ class ReadAloudNotifier extends StateNotifier<ReadAloudState> {
     super.dispose();
     _subscription?.cancel();
     _subscription = null;
+    if (_instance == this) {
+      _instance = null;
+    }
   }
 
   // ==================== 引擎选择（对应原项目 ReadAloud.getReadAloudClass） ====================

@@ -321,9 +321,15 @@ class ChineseUtils {
   /// 繁体转简体（同步简化版，基于常用字对照表）
   ///
   /// 对于完整转换，请使用异步方法 [t2sConvert]
+  ///
+  /// 对应原项目: fun t2s(content: String): String
+  /// 如果未修复字典，先调用 fixT2sDict 加载排除列表
   static String t2s(String traditional) {
     if (traditional.isEmpty) return traditional;
-    return _convertChinese(traditional, _traditionalToSimplified);
+    if (!_fixed) {
+      fixT2sDict();
+    }
+    return _applyExcludeListSync(traditional);
   }
 
   /// 简体转繁体（同步简化版，基于常用字对照表）
@@ -572,15 +578,21 @@ class ChineseUtils {
   /// 繁体转简体（使用 flutter_open_chinese_convert 完整实现）
   ///
   /// 对应原项目 ChineseUtils.t2s()
+  ///
+  /// 在转换前应用排除列表：排除列表中的词汇不做繁简转换，
+  /// 只对非排除部分进行转换（对应原项目 loadExcludeDict 的行为）
   static Future<String> t2sConvert(String traditional) async {
     if (traditional.isEmpty) return traditional;
 
+    if (!_fixed) {
+      fixT2sDict();
+    }
+
     try {
-      final result = await ChineseConverter.convert(traditional, T2S());
-      return _applyExcludeList(result);
+      return await _applyExcludeList(traditional);
     } catch (e) {
       // 降级到简化版转换
-      return _convertChinese(traditional, _traditionalToSimplified);
+      return _applyExcludeListSync(traditional);
     }
   }
 
@@ -598,17 +610,108 @@ class ChineseUtils {
     }
   }
 
-  /// 应用排除列表（对应原项目 fixT2sDict 中的排除逻辑）
+  /// 应用排除列表（对应原项目 fixT2sDict 中 loadExcludeDict 的行为）
   ///
-  /// 将排除列表中的词汇恢复为原始形式，避免被错误转换
-  static String _applyExcludeList(String text) {
-    if (!_fixed || text.isEmpty) return text;
-    // 排除列表中的词汇在转换后可能被错误修改，
-    // 对应原项目 ChineseUtils 中 fixT2sDict 的逻辑：
-    // 将排除词汇从转换字典中移除，避免误转换
-    // 由于 flutter_open_chinese_convert 是异步调用原生引擎，
-    // 无法直接修改字典，此处对结果进行后处理修正
-    return text;
+  /// 排除列表中的词汇不做繁简转换，只对非排除部分进行转换。
+  /// 实现方式：用排除列表中的词汇分割文本，只对非排除部分调用 ChineseConverter.convert，
+  /// 排除词汇保持原样拼接回去。
+  ///
+  /// [text] 原始繁体文本
+  /// 返回转换后的简体文本（排除词汇保持原样）
+  static Future<String> _applyExcludeList(String text) async {
+    if (text.isEmpty) return text;
+
+    if (!_fixed) {
+      // 未加载排除列表，直接转换全部
+      return await ChineseConverter.convert(text, T2S());
+    }
+
+    // 构建排除词汇正则表达式（按长度降序，确保最长匹配优先）
+    final sortedExclude = _excludeList.toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    final excludePattern = RegExp(
+      sortedExclude.map(RegExp.escape).join('|'),
+    );
+    final matches = excludePattern.allMatches(text).toList();
+
+    if (matches.isEmpty) {
+      // 没有排除词汇，直接转换全部
+      return await ChineseConverter.convert(text, T2S());
+    }
+
+    // 按排除词汇分割文本，只转换非排除部分
+    final buffer = StringBuffer();
+    int lastEnd = 0;
+
+    for (final match in matches) {
+      // 转换排除词之前的部分
+      if (match.start > lastEnd) {
+        final part = text.substring(lastEnd, match.start);
+        buffer.write(await ChineseConverter.convert(part, T2S()));
+      }
+      // 排除词保持原样
+      buffer.write(match.group(0)!);
+      lastEnd = match.end;
+    }
+
+    // 转换最后一段非排除部分
+    if (lastEnd < text.length) {
+      buffer.write(
+        await ChineseConverter.convert(text.substring(lastEnd), T2S()),
+      );
+    }
+
+    return buffer.toString();
+  }
+
+  /// 应用排除列表（同步版本，使用简化映射表转换）
+  ///
+  /// 逻辑与 [_applyExcludeList] 相同，但使用同步的 [_convertChinese] 进行转换，
+  /// 用于无法使用异步的场景（如 [t2s] 同步方法）
+  static String _applyExcludeListSync(String text) {
+    if (text.isEmpty) return text;
+
+    if (!_fixed) {
+      // 未加载排除列表，直接转换全部
+      return _convertChinese(text, _traditionalToSimplified);
+    }
+
+    // 构建排除词汇正则表达式（按长度降序，确保最长匹配优先）
+    final sortedExclude = _excludeList.toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    final excludePattern = RegExp(
+      sortedExclude.map(RegExp.escape).join('|'),
+    );
+    final matches = excludePattern.allMatches(text).toList();
+
+    if (matches.isEmpty) {
+      // 没有排除词汇，直接转换全部
+      return _convertChinese(text, _traditionalToSimplified);
+    }
+
+    // 按排除词汇分割文本，只转换非排除部分
+    final buffer = StringBuffer();
+    int lastEnd = 0;
+
+    for (final match in matches) {
+      // 转换排除词之前的部分
+      if (match.start > lastEnd) {
+        final part = text.substring(lastEnd, match.start);
+        buffer.write(_convertChinese(part, _traditionalToSimplified));
+      }
+      // 排除词保持原样
+      buffer.write(match.group(0)!);
+      lastEnd = match.end;
+    }
+
+    // 转换最后一段非排除部分
+    if (lastEnd < text.length) {
+      buffer.write(
+        _convertChinese(text.substring(lastEnd), _traditionalToSimplified),
+      );
+    }
+
+    return buffer.toString();
   }
 
   /// 排除列表（对应原项目 Line 31-47）

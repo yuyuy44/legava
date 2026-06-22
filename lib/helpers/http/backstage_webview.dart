@@ -386,9 +386,9 @@ class _SimpleCallback implements BackstageWebViewCallback {
 
   _SimpleCallback({
     required this._onSuccess,
-    required void Function(dynamic) onError,
+    required this._onError,
     required this.onDestroy,
-  }) : _onError = onError;
+  });
 
   @override
   void onResult(StrResponse response) {

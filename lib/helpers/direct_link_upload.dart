@@ -9,6 +9,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 import '../utils/archive_utils.dart'; // ZIP 压缩工具
 import '../models/analyze_rule/analyze_rule_tool.dart'; // AnalyzeRule
@@ -19,9 +20,13 @@ class DirectLinkUpload {
   /// 配置文件名
   static const String ruleFileName = 'directLinkUploadRule.json';
 
-  /// 默认上传规则列表
-  static final List<UploadRule> defaultRules = [
-    UploadRule(
+  /// 默认上传规则列表（硬编码 fallback）
+  ///
+  /// 对应原项目: defaultRules L73-79
+  /// 原项目从 assets/defaultData/directLinkUpload.json 读取
+  /// Flutter 优先从 assets 读取，失败时使用此硬编码作为 fallback
+  static final List<Rule> _fallbackDefaultRules = [
+    Rule(
       uploadUrl:
           'https://sy.nyasama.net/shuyuan,{"method":"POST","body": {"file": "fileRequest"},"type": "multipart/form-data"}',
       downloadUrlRule:
@@ -29,7 +34,7 @@ class DirectLinkUpload {
       summary: '喵公子网盘①(有效期30天·香港G口)',
       compress: false,
     ),
-    UploadRule(
+    Rule(
       uploadUrl:
           'https://sy.mgz6.com/shuyuan,{"method":"POST","body": {"file": "fileRequest"},"type": "multipart/form-data"}',
       downloadUrlRule:
@@ -37,7 +42,7 @@ class DirectLinkUpload {
       summary: '喵公子网盘②(有效期7天)',
       compress: false,
     ),
-    UploadRule(
+    Rule(
       uploadUrl:
           'http://v2.jt12.eu/up-v2.php,{"method":"POST","body": {"file": "fileRequest"},"type": "multipart/form-data"}',
       downloadUrlRule: r'$.msg',
@@ -46,7 +51,39 @@ class DirectLinkUpload {
     ),
   ];
 
+  /// 默认上传规则列表缓存
+  static List<Rule>? _defaultRulesCache;
+
+  /// 默认上传规则列表
+  ///
+  /// 对应原项目: defaultRules L73-79
+  ///
+  /// 原项目从 assets/defaultData/directLinkUpload.json 读取
+  /// Flutter 优先从 assets 读取，失败时使用硬编码 fallback
+  static Future<List<Rule>> get defaultRules async {
+    if (_defaultRulesCache != null) return _defaultRulesCache!;
+
+    try {
+      // 对齐原项目: appCtx.assets.open("defaultData${File.separator}directLinkUpload.json")
+      final jsonString = await rootBundle.loadString(
+        'assets/defaultData/directLinkUpload.json',
+      );
+      final List<dynamic> jsonList = jsonDecode(jsonString);
+      _defaultRulesCache = jsonList
+          .map((e) => Rule.fromJson(e as Map<String, dynamic>))
+          .toList();
+      return _defaultRulesCache!;
+    } catch (e) {
+      // TODO: assets 读取失败时使用硬编码 fallback
+      // 原项目从 assets 读取，Flutter 在某些环境下可能加载失败，使用硬编码保证功能可用
+      _defaultRulesCache = _fallbackDefaultRules;
+      return _defaultRulesCache!;
+    }
+  }
+
   /// 上传文件
+  ///
+  /// 对应原项目: upLoad() L26-71
   ///
   /// [fileName] 文件名
   /// [file] 文件内容（可以是 File、Uint8List 或 String）
@@ -54,11 +91,11 @@ class DirectLinkUpload {
   /// [rule] 上传规则（默认使用配置的规则）
   ///
   /// 返回：下载直链 URL
-  static Future<String> upload(
+  static Future<String> upLoad(
     String fileName,
     dynamic file,
     String contentType, {
-    UploadRule? rule,
+    Rule? rule,
   }) async {
     final uploadRule = rule ?? await _getRule();
 
@@ -127,14 +164,26 @@ class DirectLinkUpload {
     }
   }
 
+  /// 上传文件（别名，调用 upLoad）
+  ///
+  /// 保留 upload 方法名作为兼容别名，内部调用 upLoad
+  static Future<String> upload(
+    String fileName,
+    dynamic file,
+    String contentType, {
+    Rule? rule,
+  }) {
+    return upLoad(fileName, file, contentType, rule: rule);
+  }
+
   /// 获取当前使用的上传规则
-  static Future<UploadRule> _getRule() async {
+  static Future<Rule> _getRule() async {
     final config = await _getConfig();
-    return config ?? defaultRules.first;
+    return config ?? (await defaultRules).first;
   }
 
   /// 获取配置的上传规则
-  static Future<UploadRule?> _getConfig() async {
+  static Future<Rule?> _getConfig() async {
     try {
       final appDir = await getApplicationDocumentsDirectory();
       final configFile = File('${appDir.path}/$ruleFileName');
@@ -145,7 +194,7 @@ class DirectLinkUpload {
 
       final jsonStr = await configFile.readAsString();
       final json = jsonDecode(jsonStr) as Map<String, dynamic>;
-      return UploadRule.fromJson(json);
+      return Rule.fromJson(json);
     } catch (_) {
       return null;
     }
@@ -159,7 +208,7 @@ class DirectLinkUpload {
   }
 
   /// 保存上传规则配置
-  static Future<void> putConfig(UploadRule rule) async {
+  static Future<void> putConfig(Rule rule) async {
     try {
       final appDir = await getApplicationDocumentsDirectory();
       final configFile = File('${appDir.path}/$ruleFileName');
@@ -241,7 +290,9 @@ class DirectLinkUpload {
 }
 
 /// 上传规则
-class UploadRule {
+///
+/// 对应原项目: DirectLinkUpload.Rule（内部 data class）L103-114
+class Rule {
   /// 上传 URL（可能包含配置）
   String uploadUrl;
 
@@ -254,7 +305,7 @@ class UploadRule {
   /// 是否压缩
   bool compress;
 
-  UploadRule({
+  Rule({
     required this.uploadUrl,
     required this.downloadUrlRule,
     required this.summary,
@@ -262,8 +313,8 @@ class UploadRule {
   });
 
   /// 从 JSON 创建
-  factory UploadRule.fromJson(Map<String, dynamic> json) {
-    return UploadRule(
+  factory Rule.fromJson(Map<String, dynamic> json) {
+    return Rule(
       uploadUrl: json['uploadUrl'] as String? ?? '',
       downloadUrlRule: json['downloadUrlRule'] as String? ?? '',
       summary: json['summary'] as String? ?? '',
@@ -284,3 +335,8 @@ class UploadRule {
   @override
   String toString() => summary;
 }
+
+/// 上传规则别名（兼容旧代码）
+///
+/// 对应原项目使用 Rule 类名，UploadRule 作为 typedef 别名保持向后兼容
+typedef UploadRule = Rule;

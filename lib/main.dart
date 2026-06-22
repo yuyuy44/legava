@@ -33,6 +33,7 @@ import 'data/app_database.dart'; // 数据库
 import 'constants/status.dart'; // 状态常量
 import 'constants/app_log.dart'; // AppLog
 import 'utils/chinese_utils.dart'; // 中文工具类（简繁转换）
+import 'utils/log_utils.dart'; // LogUtils
 // RuleBigDataHelp - 规则大数据帮助
 
 void main() async {
@@ -317,7 +318,10 @@ void _initAsyncTasks() {
       // 异步初始化任务（对应原项目 App.kt Line 81-120）
       // 注意：以下任务为非阻塞后台任务，不影响应用启动
 
-      // 1. LogUtils.init() - 日志系统初始化（Flutter 中使用 developer.log，无需特殊初始化）
+      // 1. LogUtils.init() - 日志系统初始化（文件日志）
+      // 对应原项目 App.kt Line 82-84: LogUtils.init(appCtx)
+      await LogUtils.init();
+      await LogUtils.logDeviceInfo();
       // 2. Cronet.preDownload() - 预下载 Cronet so（Android 特定，Flutter 使用 Dio）
       // 3. createNotificationChannels() - 创建通知渠道 ✅ 已实现
       await _createNotificationChannels();

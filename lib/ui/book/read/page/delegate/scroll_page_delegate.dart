@@ -10,7 +10,7 @@ class _VelocityTracker {
   final int _maxPoints;
   final List<_PointRecord> _points = [];
 
-  _VelocityTracker({this._maxPoints = 10});
+  _VelocityTracker() : _maxPoints = 10;
 
   /// 添加一个触摸点记录
   void addMovement(double x, double y, Duration timestamp) {

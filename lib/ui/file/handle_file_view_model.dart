@@ -44,8 +44,8 @@ class HandleFileViewModel extends StateNotifier<HandleFileState> {
     state = state.copyWith(isUploading: true, error: null);
 
     try {
-      // 调用 DirectLinkUpload.upload()（对应原项目 Line 25）
-      final url = await DirectLinkUpload.upload(fileName, file, contentType);
+      // 调用 DirectLinkUpload.upLoad()（对应原项目 Line 25）
+      final url = await DirectLinkUpload.upLoad(fileName, file, contentType);
 
       state = state.copyWith(isUploading: false);
       return url;

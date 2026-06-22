@@ -209,21 +209,35 @@ class AppWebDav {
   ///
   /// [book] 书籍对象
   /// [toast] 是否显示提示
+  /// [onSuccess] 上传成功回调（对应原项目 onSuccess 参数）
   ///
   /// 返回: 是否成功
-  static Future<bool> uploadBookProgress(Book book, {bool toast = false}) {
-    return _instance._uploadBookProgress(book, toast: toast);
+  static Future<bool> uploadBookProgress(
+    Book book, {
+    bool toast = false,
+    VoidCallback? onSuccess,
+  }) {
+    return _instance._uploadBookProgress(
+      book,
+      toast: toast,
+      onSuccess: onSuccess,
+    );
   }
 
   /// 同步书籍进度（实例方法）
   ///
-  /// 对应原项目: AppWebDav.uploadBookProgress(book: Book, toast: Boolean)
+  /// 对应原项目: AppWebDav.uploadBookProgress(book: Book, toast: Boolean, onSuccess: (() -> Unit)?)
   ///
   /// [book] 书籍对象
   /// [toast] 是否显示提示
+  /// [onSuccess] 上传成功回调（对应原项目 onSuccess 参数）
   ///
   /// 返回: 是否成功
-  Future<bool> _uploadBookProgress(Book book, {bool toast = false}) async {
+  Future<bool> _uploadBookProgress(
+    Book book, {
+    bool toast = false,
+    VoidCallback? onSuccess,
+  }) async {
     final auth = _authorization;
     if (auth == null) return false;
 
@@ -251,6 +265,9 @@ class AppWebDav {
 
       // 更新书籍同步时间
       book.syncTime = DateTime.now().millisecondsSinceEpoch;
+
+      // 上传成功后调用回调（对应原项目 onSuccess?.invoke()）
+      onSuccess?.call();
 
       return true;
     } catch (e) {

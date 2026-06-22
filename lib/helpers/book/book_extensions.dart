@@ -48,7 +48,12 @@ extension BookExtensions on Book {
   bool get isUmd => isLocal && originName.toLowerCase().endsWith('.umd');
 
   /// 检查是否为MOBI文件（对应原项目 isMobi）
-  bool get isMobi => isLocal && originName.toLowerCase().endsWith('.mobi');
+  ///
+  /// 支持 .mobi、.azw3、.azw 扩展名
+  bool get isMobi => isLocal &&
+      (originName.toLowerCase().endsWith('.mobi') ||
+          originName.toLowerCase().endsWith('.azw3') ||
+          originName.toLowerCase().endsWith('.azw'));
 
   /// 检查是否为PDF文件（对应原项目 isPdf）
   bool get isPdf => isLocal && originName.toLowerCase().endsWith('.pdf');
@@ -61,6 +66,11 @@ extension BookExtensions on Book {
 
   /// 检查是否为压缩包导入的书籍（对应原项目 isArchive）
   bool get isArchive => isType(BookType.archive);
+
+  /// 检查是否不在书架上（对应原项目 isNotShelf）
+  ///
+  /// 未正式加入到书架的临时阅读书籍
+  bool get isNotShelf => isType(BookType.notShelf);
 
   /// 获取压缩包名称（对应原项目 archiveName）
   ///
@@ -91,6 +101,42 @@ extension BookExtensions on Book {
 
   /// 检查是否包含指定类型（对应原项目 isType）
   bool isType(int typeFlag) => (type & typeFlag) != 0;
+
+  /// 设置书籍类型（清除所有类型后添加新类型，对应原项目 setType）
+  ///
+  /// [types] 类型列表，使用位运算
+  void setType(List<int> types) {
+    type = 0;
+    addType(types);
+  }
+
+  /// 添加书籍类型（使用位运算 OR，对应原项目 addType）
+  ///
+  /// [types] 类型列表，叠加到现有类型上
+  void addType(List<int> types) {
+    for (final t in types) {
+      type = type | t;
+    }
+  }
+
+  /// 移除书籍类型（使用位运算 AND NOT，对应原项目 removeType）
+  ///
+  /// [types] 类型列表，从现有类型中移除
+  void removeType(List<int> types) {
+    for (final t in types) {
+      type = type & (~t);
+    }
+  }
+
+  /// 移除所有书籍类型（对应原项目 removeAllBookType）
+  void removeAllBookType() {
+    removeType([BookType.allBookType]);
+  }
+
+  /// 清除所有类型（对应原项目 clearType）
+  void clearType() {
+    type = 0;
+  }
 
   /// 搜索匹配（对应原项目 BookExtensions.kt contains）
   bool contains(String? word) {
@@ -405,6 +451,41 @@ $script
   void removeLocalUriCache() {
     _localUriCache.remove(bookUrl);
   }
+
+  /// 释放HTML缓存数据（对应原项目 releaseHtmlData）
+  ///
+  /// 清空详情页和目录页的HTML缓存，释放内存
+  void releaseHtmlData() {
+    infoHtml = null;
+    tocHtml = null;
+  }
+
+  /// 根据当前日期计算章节总数（对应原项目 simulatedTotalChapterNum）
+  ///
+  /// 如果启用阅读模拟，则根据日期计算已解锁章节数；
+  /// 否则返回 totalChapterNum
+  int simulatedTotalChapterNum() {
+    if (readSimulating()) {
+      final currentDate = DateTime.now();
+      final startDateStr = config.startDate;
+      if (startDateStr != null) {
+        final startDate = DateTime.parse(startDateStr);
+        final daysPassed = currentDate.difference(startDate).inDays + 1;
+        // 计算当前应该解锁到哪一章
+        final startChapter = config.startChapter ?? 0;
+        final chaptersToUnlock =
+            startChapter + (daysPassed * config.dailyChapters);
+        final result = chaptersToUnlock < 0 ? 0 : chaptersToUnlock;
+        return result < totalChapterNum ? result : totalChapterNum;
+      }
+    }
+    return totalChapterNum;
+  }
+
+  /// 是否阅读模拟（对应原项目 readSimulating）
+  ///
+  /// 返回 config.readSimulating
+  bool readSimulating() => config.readSimulating;
 }
 
 /// 尝试解析导出文件名 JS 脚本（对应原项目 tryParesExportFileName）

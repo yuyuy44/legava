@@ -75,7 +75,7 @@ class ImportOldData {
   /// 对应原项目: private fun importOldBookshelf(json: String): Int
   static Future<int> importOldBookshelf(String json) async {
     try {
-      final books = _fromOldBooks(json);
+      final books = await _fromOldBooks(json);
       if (books.isEmpty) return 0;
 
       await appDb.bookDao.insertBook(booksList: books);
@@ -127,11 +127,15 @@ class ImportOldData {
   /// 从旧格式解析书籍列表
   ///
   /// 对应原项目: private fun fromOldBooks(json: String): List< Book >
-  static List<Book> _fromOldBooks(String json) {
+  ///
+  /// 解析旧格式 JSON 并返回书籍列表，跳过已存在的书籍（去重）
+  static Future<List<Book>> _fromOldBooks(String json) async {
     final books = <Book>[];
 
     try {
       final items = jsonDecode(json) as List;
+      // 获取已存在的书籍 URL 集合，用于去重（对应原项目 existingBooks）
+      final existingBooks = (await appDb.bookDao.allBookUrls).toSet();
 
       for (final item in items) {
         final jsonItem = item as Map<String, dynamic>;
@@ -140,6 +144,11 @@ class ImportOldData {
         // 解析书籍 URL
         book.bookUrl = jsonItem['noteUrl'] as String? ?? '';
         if (book.bookUrl.isEmpty) continue;
+
+        // 去重：跳过已存在的书籍（对应原项目 if (book.bookUrl in existingBooks) continue）
+        if (existingBooks.contains(book.bookUrl)) {
+          continue;
+        }
 
         // 解析书籍信息
         final bookInfo = jsonItem['bookInfoBean'] as Map<String, dynamic>?;
@@ -165,7 +174,16 @@ class ImportOldData {
         book.durChapterIndex = jsonItem['durChapter'] as int? ?? 0;
         book.durChapterTitle = jsonItem['durChapterName'] as String?;
         book.durChapterPos = jsonItem['durChapterPage'] as int? ?? 0;
-        book.durChapterTime = jsonItem['durChapterTime'] as int? ?? 0;
+        // 对应原项目: book.durChapterTime = jsonItem.readLong("$.finalDate") ?: 0
+        book.durChapterTime = jsonItem['finalDate'] as int? ?? 0;
+
+        // 补全缺失字段（对应原项目 fromOldBooks）
+        book.intro = bookInfo['introduce'] as String?;
+        book.latestChapterTitle = jsonItem['lastChapterName'] as String?;
+        book.lastCheckCount = jsonItem['newChapters'] as int? ?? 0;
+        book.order = jsonItem['serialNumber'] as int? ?? 0;
+        book.variable = jsonItem['variable'] as String?;
+        book.setUseReplaceRule(jsonItem['useReplaceRule'] as bool? ?? false);
 
         books.add(book);
       }
@@ -416,7 +434,8 @@ class ImportOldData {
     }
 
     // 处理 JS 嵌入（对应原项目 jsPattern）
-    final jsPattern = RegExp(r'@js:[\s\S]*?(?=@|$)');
+    // 对应原项目: Pattern.compile("\\{\\{.+?\\}\\}", Pattern.CASE_INSENSITIVE)
+    final jsPattern = RegExp(r'\{\{.+?\}\}', caseSensitive: false);
     final jsList = <String>[];
     var jsMatch = jsPattern.firstMatch(url);
     while (jsMatch != null) {

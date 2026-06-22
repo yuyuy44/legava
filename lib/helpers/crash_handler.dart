@@ -29,6 +29,7 @@ import 'package:device_info_plus/device_info_plus.dart'; // 设备信息
 import 'package:flutter_inappwebview/flutter_inappwebview.dart'; // WebView User Agent
 import '../constants/app_const.dart';
 import '../constants/app_log.dart';
+import '../models/read_aloud.dart'; // ReadAloudNotifier（崩溃时停止朗读）
 import 'config/app_config.dart';
 import 'config/local_config.dart';
 
@@ -187,11 +188,22 @@ class CrashHandler {
   /// 处理异常
   ///
   /// 对应原项目: handleException() L76-86
+  ///
+  /// 原项目在 uncaughtException 中调用 ReadAloud.stop(context) 后再 handleException(ex)
+  /// Flutter 中在 _handleException 开头停止朗读
   Future<void> _handleException(
     Object exception,
     StackTrace? stackTrace,
   ) async {
     try {
+      // 对齐原项目 uncaughtException Line 55: ReadAloud.stop(context)
+      // 崩溃时停止朗读，避免崩溃后朗读服务继续运行
+      try {
+        await ReadAloudNotifier.instanceOrNull?.stop();
+      } catch (_) {
+        // 停止朗读失败不影响崩溃处理
+      }
+
       // 标记应用已崩溃
       LocalConfig.appCrash = true;
 

@@ -30,6 +30,7 @@ import '../utils/encoder_utils.dart';
 import '../utils/file_utils.dart';
 import '../utils/string_extensions.dart';
 import 'cache_manager.dart';
+import 'html_formatter.dart';
 import 'http/backstage_webview_helper.dart';
 import 'http/cookie_store.dart';
 import 'http/http_helper.dart';
@@ -500,7 +501,7 @@ mixin JsExtensions {
   /// HTML格式化（对应原项目 htmlFormat L543-545）
   String htmlFormat(String str) {
     // 对应原项目 HtmlFormatter.formatKeepImg
-    return htmlDecode(str);
+    return HtmlFormatter.formatKeepImg(str);
   }
 
   /// 繁体转简体（对应原项目 t2s L547-549）

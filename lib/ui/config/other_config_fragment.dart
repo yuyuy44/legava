@@ -467,6 +467,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             });
             // 对应原项目 MyFragment.onSharedPreferenceChanged "recordLog" -> LogUtils.upLevel()
             LogUtils.setEnabled(value);
+            LogUtils.upLevel();
           },
         ),
 
@@ -870,9 +871,10 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   void _showDirectLinkUploadConfig() async {
     // 获取当前配置
     final currentConfig = await DirectLinkUpload.getConfig();
+    final defaultRules = await DirectLinkUpload.defaultRules;
     final currentRule = currentConfig != null
         ? UploadRule.fromJson(currentConfig)
-        : DirectLinkUpload.defaultRules.first;
+        : defaultRules.first;
 
     final uploadUrlController = TextEditingController(
       text: currentRule.uploadUrl,
@@ -1034,12 +1036,14 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   void _importDefaultRule(
     BuildContext dialogContext,
     void Function(UploadRule rule) onSelected,
-  ) {
+  ) async {
+    final defaultRules = await DirectLinkUpload.defaultRules;
+    if (!dialogContext.mounted) return;
     showDialog(
       context: dialogContext,
       builder: (ctx) => SimpleDialog(
         title: const Text('选择默认规则'),
-        children: DirectLinkUpload.defaultRules.map((rule) {
+        children: defaultRules.map((rule) {
           return SimpleDialogOption(
             onPressed: () {
               Navigator.pop(ctx);
@@ -1098,12 +1102,13 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
   void _testUploadRule(BuildContext dialogContext) async {
     // 获取当前对话框中的输入值
     final currentConfig = await DirectLinkUpload.getConfig();
+    final defaultRules = await DirectLinkUpload.defaultRules;
     final currentRule = currentConfig != null
         ? UploadRule.fromJson(currentConfig)
-        : DirectLinkUpload.defaultRules.first;
+        : defaultRules.first;
 
     try {
-      final result = await DirectLinkUpload.upload(
+      final result = await DirectLinkUpload.upLoad(
         'test.json',
         '{}',
         'application/json',
