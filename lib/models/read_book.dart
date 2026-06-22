@@ -808,6 +808,30 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     }
   }
 
+  /// 等待指定章节内容加载完成（对应原项目 ReadBook.contentLoadFinishAwait）
+  ///
+  /// 等待章节加载任务完成后移除任务。
+  /// 原项目使用 Kotlin 协程的 join() 等待 Job 完成：
+  /// ```kotlin
+  /// suspend fun contentLoadFinishAwait(index: Int) {
+  ///     chapterLoadingJobs[index]?.let {
+  ///         it.join()
+  ///         chapterLoadingJobs.remove(index)
+  ///     }
+  /// }
+  /// ```
+  ///
+  /// Flutter 中使用 Completer.future 等待任务完成。
+  ///
+  /// [index] 章节索引
+  Future<void> contentLoadFinishAwait(int index) async {
+    final completer = _chapterLoadingJobs[index];
+    if (completer != null) {
+      await completer.future;
+      _chapterLoadingJobs.remove(index);
+    }
+  }
+
   /// 设置 Web 阅读进度（对应原项目 ReadBook.webBookProgress setter）
   ///
   /// 当通过 API 更新阅读进度时，如果当前正在阅读同一本书，

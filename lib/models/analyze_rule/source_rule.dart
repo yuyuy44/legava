@@ -146,8 +146,9 @@ class SourceRule {
         mode = AnalyzeMode.xpath;
         processedRule = processedRule.substring(7);
       } else if (lowerRule.startsWith('@css:')) {
+        // 对齐原项目: ruleStr.startsWith("@CSS:", true) -> { mode = Mode.Default; ruleStr }
+        // 保留 @CSS: 前缀不去除，仅设置模式为 Default
         mode = AnalyzeMode.defaultMode;
-        processedRule = processedRule.substring(5);
       } else if (lowerRule.startsWith('@regex:')) {
         mode = AnalyzeMode.regex;
         processedRule = processedRule.substring(7);
@@ -174,6 +175,8 @@ class SourceRule {
 
   /// 补充规则（处理@get:{}和{{}}变量替换）
   /// 同步方法 - 对齐原项目 fun makeUpRule(result: Any?)
+  ///
+  /// 对齐原项目: 使用倒序遍历 + insert(0, ...) 头插，最终结果为正序
   void makeUpRule(dynamic result) {
     if (_ruleParam.isEmpty) {
       // 没有需要替换的表达式，直接处理正则
@@ -181,7 +184,8 @@ class SourceRule {
       return;
     }
 
-    final infoVal = StringBuffer();
+    // 对齐原项目: 使用 List + insert(0, ...) 头插，等价于 Android StringBuilder.insert(0, ...)
+    final infoVal = <String>[];
 
     // 倒序遍历 ruleParam
     for (int i = _ruleParam.length - 1; i >= 0; i--) {
@@ -191,16 +195,16 @@ class SourceRule {
         // 正则分组引用 $1, $2...
         if (result is List) {
           if (result.length > regType && result[regType] != null) {
-            infoVal.write(result[regType]);
+            infoVal.insert(0, result[regType]);
           }
         } else if (result is String) {
           // 如果是字符串，尝试按 ## 分割
           final parts = result.split('##');
           if (parts.length > regType) {
-            infoVal.write(parts[regType].trim());
+            infoVal.insert(0, parts[regType].trim());
           }
         } else {
-          infoVal.write(_ruleParam[i]);
+          infoVal.insert(0, _ruleParam[i]);
         }
       } else if (regType == _jsRuleType) {
         // JS 表达式 {{...}}
@@ -209,7 +213,7 @@ class SourceRule {
           final ruleList = _analyzer.getOrCreateSingleSourceRule(_ruleParam[i]);
           if (ruleList.isNotEmpty) {
             final value = _analyzer.getStringFromRules(ruleList);
-            infoVal.write(value);
+            infoVal.insert(0, value);
           }
         } else {
           // 执行 JS 代码
@@ -217,9 +221,9 @@ class SourceRule {
             final jsResult = _analyzer.evalJS(_ruleParam[i], result);
             if (jsResult != null) {
               if (jsResult is num && jsResult % 1.0 == 0) {
-                infoVal.write(jsResult.toInt());
+                infoVal.insert(0, jsResult.toInt().toString());
               } else {
-                infoVal.write(jsResult.toString());
+                infoVal.insert(0, jsResult.toString());
               }
             }
           } catch (e) {
@@ -229,15 +233,15 @@ class SourceRule {
       } else if (regType == _getRuleType) {
         // @get:{key} 变量
         final value = _analyzer.get(_ruleParam[i]);
-        infoVal.write(value);
+        infoVal.insert(0, value);
       } else {
         // 默认：直接插入文本
-        infoVal.write(_ruleParam[i]);
+        infoVal.insert(0, _ruleParam[i]);
       }
     }
 
     // 用替换后的值重建 rule
-    rule = infoVal.toString();
+    rule = infoVal.join();
 
     // 处理 ##regex##replacement
     _processReplaceRegex();
@@ -247,6 +251,8 @@ class SourceRule {
   ///
   /// 对应同步方法 makeUpRule，当规则中包含 {{js}} 表达式且
   /// JS 代码可能包含 ajax/webView 等异步调用时，必须使用此异步版本
+  ///
+  /// 对齐原项目: 使用倒序遍历 + insert(0, ...) 头插，最终结果为正序
   Future<void> makeUpRuleAsync(dynamic result) async {
     if (_ruleParam.isEmpty) {
       // 没有需要替换的表达式，直接处理正则
@@ -254,7 +260,8 @@ class SourceRule {
       return;
     }
 
-    final infoVal = StringBuffer();
+    // 对齐原项目: 使用 List + insert(0, ...) 头插，等价于 Android StringBuilder.insert(0, ...)
+    final infoVal = <String>[];
 
     // 倒序遍历 ruleParam
     for (int i = _ruleParam.length - 1; i >= 0; i--) {
@@ -264,16 +271,16 @@ class SourceRule {
         // 正则分组引用 $1, $2...
         if (result is List) {
           if (result.length > regType && result[regType] != null) {
-            infoVal.write(result[regType]);
+            infoVal.insert(0, result[regType]);
           }
         } else if (result is String) {
           // 如果是字符串，尝试按 ## 分割
           final parts = result.split('##');
           if (parts.length > regType) {
-            infoVal.write(parts[regType].trim());
+            infoVal.insert(0, parts[regType].trim());
           }
         } else {
-          infoVal.write(_ruleParam[i]);
+          infoVal.insert(0, _ruleParam[i]);
         }
       } else if (regType == _jsRuleType) {
         // JS 表达式 {{...}}
@@ -282,7 +289,7 @@ class SourceRule {
           final ruleList = _analyzer.getOrCreateSingleSourceRule(_ruleParam[i]);
           if (ruleList.isNotEmpty) {
             final value = await _analyzer.getStringFromRulesAsync(ruleList);
-            infoVal.write(value);
+            infoVal.insert(0, value);
           }
         } else {
           // 执行 JS 代码（异步）
@@ -293,9 +300,9 @@ class SourceRule {
             );
             if (jsResult != null) {
               if (jsResult is num && jsResult % 1.0 == 0) {
-                infoVal.write(jsResult.toInt());
+                infoVal.insert(0, jsResult.toInt().toString());
               } else {
-                infoVal.write(jsResult.toString());
+                infoVal.insert(0, jsResult.toString());
               }
             }
           } catch (e) {
@@ -305,15 +312,15 @@ class SourceRule {
       } else if (regType == _getRuleType) {
         // @get:{key} 变量
         final value = _analyzer.get(_ruleParam[i]);
-        infoVal.write(value);
+        infoVal.insert(0, value);
       } else {
         // 默认：直接插入文本
-        infoVal.write(_ruleParam[i]);
+        infoVal.insert(0, _ruleParam[i]);
       }
     }
 
     // 用替换后的值重建 rule
-    rule = infoVal.toString();
+    rule = infoVal.join();
 
     // 处理 ##regex##replacement
     _processReplaceRegex();

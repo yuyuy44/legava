@@ -29,12 +29,15 @@ import '../../helpers/http/cookie_store.dart';
 import '../../helpers/http/backstage_webview_helper.dart'; // BackstageWebView 辅助工具
 import '../../helpers/cache_manager.dart';
 import '../../helpers/concurrent_rate_limiter.dart'; // 并发限流器
+import '../../helpers/config/app_config.dart'; // AppConfig（对应原项目 AppConfig.userAgent）
 import '../../utils/network_utils.dart';
+import '../../constants/app_const.dart'; // AppConst.uaName（对应原项目 AppConst.UA_NAME）
 import '../shared_js_scope.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart'; // BookSource
 import 'analyze_rule_tool.dart'; // AnalyzeRule
+import 'rule_analyzer.dart'; // RuleAnalyzer（对应原项目 RuleAnalyzer.innerRule）
 
 /// JsExtensions 的包装类，用于实例化
 class _JsExtensionsWrapper with JsExtensions {
@@ -277,57 +280,75 @@ class AnalyzeUrl {
   }
 
   /// 替换关键字、页数、JS
+  ///
+  /// 对应原项目 AnalyzeUrl.kt Line 181-208: replaceKeyPageJs()
+  ///
+  /// 使用 RuleAnalyzer.innerRule 处理内嵌 {{...}} 规则，支持嵌套
+  /// pagePattern 同时支持 <1,2,3> 和 {{1,2,3}} 两种格式
   void _replaceKeyPageJs() {
     // 先替换内嵌规则再替换页数规则，避免内嵌规则中存在大于小于号时，规则被切错
 
     // 1. 处理所有 {{...}} 内嵌规则（包括 {{key}}, {{page}}, {{js:code}}）
+    // 使用 RuleAnalyzer.innerRule 替代正则，支持嵌套（对应原项目 RuleAnalyzer.innerRule("{{", "}}")）
     if (ruleUrl.contains('{{') && ruleUrl.contains('}}')) {
-      final innerPattern = RegExp(r'\{\{([^}]+)\}\}');
+      final analyze = RuleAnalyzer(ruleUrl);
 
-      // 手动处理所有匹配项（从后往前替换，避免索引偏移）
-      final matches = innerPattern.allMatches(ruleUrl).toList();
+      // 替换所有内嵌 {{js}}（对应原项目 analyze.innerRule("{{", "}}") { evalJS(it) ... }）
+      final url = analyze.innerRule(
+        '{{',
+        startStep: 2, // 跳过 "{{"
+        endStep: 2, // 跳过 "}}"
+        fr: (content) {
+          final trimmedContent = content.trim();
 
-      for (final match in matches.reversed) {
-        final content = match.group(1)?.trim() ?? '';
+          // 跳过页数模式 {{1,2,3}}，由后续 pagePattern 处理
+          // 对应原项目: pagePattern 使用 <(.*?)> 格式，不会与 {{...}} 冲突
+          // Flutter 兼容: {{1,2,3}} 格式由 pagePattern 处理，此处跳过
+          if (RegExp(r'^\d+(?:,\d+)*$').hasMatch(trimmedContent)) {
+            return null; // 返回 null，innerRule 会保留原内容
+          }
 
-        // 优先尝试简单变量替换（不依赖 JS 引擎）
-        // 对应原项目 evalJS(it)，当 JS 引擎不可用时作为降级方案
-        final simpleResult = _trySimpleVarReplace(content);
-        if (simpleResult != null) {
-          ruleUrl =
-              ruleUrl.substring(0, match.start) +
-              simpleResult +
-              ruleUrl.substring(match.end);
-          continue;
-        }
+          // 优先尝试简单变量替换（不依赖 JS 引擎）
+          // 对应原项目 evalJS(it)，当 JS 引擎不可用时作为降级方案
+          final simpleResult = _trySimpleVarReplace(trimmedContent);
+          if (simpleResult != null) {
+            return simpleResult;
+          }
 
-        // 将所有内容都作为 JS 代码执行（对应原项目的 evalJS(it)）
-        // 这样 {{key}}、{{page}}、{{js:code}} 都能正确处理
-        final jsResult = _evalJsSync(content);
+          // 将所有内容都作为 JS 代码执行（对应原项目的 evalJS(it)）
+          // 这样 {{key}}、{{page}}、{{js:code}} 都能正确处理
+          final jsResult = _evalJsSync(trimmedContent);
 
-        String replacement;
-        if (jsResult is String) {
-          replacement = jsResult;
-        } else if (jsResult is num && jsResult % 1 == 0) {
-          replacement = jsResult.toInt().toString();
-        } else {
-          replacement = jsResult.toString();
-        }
+          if (jsResult is String) {
+            return jsResult;
+          } else if (jsResult is num && jsResult % 1 == 0) {
+            // 对应原项目: jsEval is Double && jsEval % 1.0 == 0.0 -> String.format("%.0f", jsEval)
+            return jsResult.toInt().toString();
+          } else {
+            return jsResult.toString();
+          }
+        },
+      );
 
-        ruleUrl =
-            ruleUrl.substring(0, match.start) +
-            replacement +
-            ruleUrl.substring(match.end);
+      // 对应原项目: if (url.isNotEmpty()) ruleUrl = url
+      if (url.isNotEmpty) {
+        ruleUrl = url;
       }
     }
 
-    // 2. Page: {{1,2,3}} （特殊格式，不在 JS 中处理）
+    // 2. Page: <1,2,3> 或 {{1,2,3}} （特殊格式，不在 JS 中处理）
+    // 对应原项目 pagePattern = Pattern.compile("<(.*?)>")
+    // Flutter 兼容: 同时匹配 <1,2,3> 和 {{1,2,3}} 格式
     if (page != null) {
-      final pagePattern = RegExp(r'\{\{(\d+(?:,\d+)*)\}\}');
+      // 同时匹配 <1,2,3> 和 {{1,2,3}} 格式
+      final pagePattern = RegExp(r'<(\d+(?:,\d+)*)>|\{\{(\d+(?:,\d+)*)\}\}');
 
       ruleUrl = ruleUrl.replaceAllMapped(pagePattern, (match) {
-        final pages = match.group(1)!.split(',');
+        // group(1) 是 <...> 格式，group(2) 是 {{...}} 格式
+        final pagesStr = match.group(1) ?? match.group(2)!;
+        final pages = pagesStr.split(',');
 
+        // 对应原项目: if (page < pages.size) pages[page - 1] else pages.last()
         if (page! <= pages.length) {
           return pages[page! - 1].trim();
         } else {
@@ -1242,6 +1263,141 @@ class AnalyzeUrl {
   }) {
     // Dart 不支持同步阻塞，抛出异常引导使用异步方法
     throw UnsupportedError('Dart 不支持同步请求。请使用异步方法：await getStrResponseAwait()');
+  }
+
+  /// 访问网站，返回完整 Response（对应原项目 AnalyzeUrl.kt Line 489-514: getResponseAwait()）
+  ///
+  /// 与 [getStrResponseAwait] 不同，此方法返回 Dio 原始 [Response] 对象，
+  /// 包含完整的响应头、状态码和原始字节数据，适用于需要访问响应头或
+  /// 处理非文本响应的场景。
+  ///
+  /// 对应原项目逻辑：
+  /// ```kotlin
+  /// suspend fun getResponseAwait(): Response {
+  ///     concurrentRateLimiter.withLimit {
+  ///         setCookie()
+  ///         val response = getClient().newCallResponse(retry) {
+  ///             addHeaders(headerMap)
+  ///             when (method) { ... }
+  ///         }
+  ///         return response
+  ///     }
+  /// }
+  /// ```
+  Future<Response> getResponseAwait() async {
+    // 并发控制（对应原项目 Line 490: concurrentRateLimiter.withLimit）
+    return await concurrentRateLimiter.withLimit(() async {
+      // 设置 Cookie（对应原项目 Line 491: setCookie()）
+      _setCookie();
+
+      // 获取 Dio 实例（支持代理，对应原项目 getClient()）
+      final dio = proxy != null && proxy!.isNotEmpty
+          ? HttpHelper().getProxyDio(proxy)
+          : HttpHelper().dio;
+
+      // 计算最终的 callTimeout（对应原项目 getClient() 逻辑）
+      final effectiveCallTimeout = _getEffectiveCallTimeout();
+      CancelToken? cancelToken;
+      Timer? callTimer;
+      if (effectiveCallTimeout != null) {
+        cancelToken = CancelToken();
+        callTimer = Timer(
+          Duration(milliseconds: effectiveCallTimeout),
+          () {
+            if (!cancelToken!.isCancelled) {
+              cancelToken.cancel('callTimeout: ${effectiveCallTimeout}ms');
+            }
+          },
+        );
+      }
+
+      try {
+        // 添加请求头（对应原项目 addHeaders(headerMap)）
+        final options = Options(
+          headers: headerMap.isEmpty ? null : headerMap,
+          receiveTimeout: readTimeout != null
+              ? Duration(milliseconds: readTimeout!)
+              : null,
+        );
+
+        Response response;
+
+        // 根据 method 选择请求方式（对应原项目 when (method) { ... }）
+        if (method == 'POST' ||
+            method == 'PUT' ||
+            method == 'DELETE' ||
+            method == 'PATCH') {
+          // POST/PUT/DELETE/PATCH 请求
+          // 对应原项目: url(urlNoQuery); postForm/postJson/post(requestBody)
+          final requestData = encodedForm ?? body;
+          response = await dio.request(
+            urlNoQuery,
+            data: requestData,
+            cancelToken: cancelToken,
+            options: options.copyWith(method: method),
+          );
+        } else {
+          // GET 及其他方法
+          // 对应原项目: get(urlNoQuery, encodedQuery)
+          response = await dio.get(
+            urlNoQuery,
+            cancelToken: cancelToken,
+            options: options,
+            queryParameters: encodedQuery != null
+                ? _parseQuery(encodedQuery!)
+                : null,
+          );
+        }
+
+        // 请求完成后保存 CookieJar 中的 Cookie（对应原项目 saveCookie()）
+        _saveCookie();
+        return response;
+      } finally {
+        callTimer?.cancel();
+      }
+    });
+  }
+
+  /// 获取 User-Agent（对应原项目 AnalyzeUrl.kt Line 656-658: getUserAgent()）
+  ///
+  /// 优先从 headerMap 中获取，如果不存在则使用 AppConfig 中配置的默认 User-Agent。
+  ///
+  /// 对应原项目逻辑：
+  /// ```kotlin
+  /// fun getUserAgent(): String {
+  ///     return headerMap.get(UA_NAME, true) ?: AppConfig.userAgent
+  /// }
+  /// ```
+  ///
+  /// [ignoreCase] 是否忽略大小写查找 headerMap 中的 UA_NAME 键
+  /// （对应原项目 Map.get(key, ignoreCase)）
+  String getUserAgent({bool ignoreCase = true}) {
+    // 对应原项目: headerMap.get(UA_NAME, true)
+    if (ignoreCase) {
+      for (final entry in headerMap.entries) {
+        if (entry.key.toLowerCase() == AppConst.uaName.toLowerCase()) {
+          return entry.value;
+        }
+      }
+    } else {
+      if (headerMap.containsKey(AppConst.uaName)) {
+        return headerMap[AppConst.uaName]!;
+      }
+    }
+    // 对应原项目: ?: AppConfig.userAgent
+    return AppConfig.instance.userAgent;
+  }
+
+  /// 是否为 POST 请求（对应原项目 AnalyzeUrl.kt Line 660-662: isPost()）
+  ///
+  /// 对应原项目逻辑：
+  /// ```kotlin
+  /// fun isPost(): Boolean {
+  ///     return method == RequestMethod.POST
+  /// }
+  /// ```
+  bool isPost() {
+    return method == 'POST';
   }
 
   /// 上传文件（对应原项目 AnalyzeUrl.upload）

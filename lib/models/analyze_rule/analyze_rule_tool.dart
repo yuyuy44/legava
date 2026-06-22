@@ -93,6 +93,13 @@ class AnalyzeRule {
   /// 仅在 preUpdateJs 中调用 reGetBook() 和 refreshTocUrl()
   final bool _preUpdateJs;
 
+  /// 协程超时时长（对应原项目 coroutineContext 的超时功能）
+  ///
+  /// 原项目使用 CoroutineContext 实现取消和超时机制，
+  /// Dart 中使用 Duration 替代，默认 30 分钟（对应原项目 withTimeout(1800000)）。
+  /// 通过 setCoroutineContext 设置，用于 reGetBook、refreshTocUrl 等异步操作。
+  Duration _coroutineTimeout = const Duration(minutes: 30);
+
   /// JavaScript引擎（同步模式 - 与原项目Rhino对齐）
   JavascriptRuntime? _jsRuntime;
   JsBridge? _jsBridge;
@@ -1903,7 +1910,34 @@ class AnalyzeRule {
     return this;
   }
 
+  /// 设置协程上下文（对应原项目 AnalyzeRule.setCoroutineContext L885-888）
+  ///
+  /// 原项目使用 Kotlin CoroutineContext 实现取消和超时机制：
+  /// ```kotlin
+  /// fun AnalyzeRule.setCoroutineContext(context: CoroutineContext): AnalyzeRule {
+  ///     coroutineContext = context.minusKey(ContinuationInterceptor)
+  ///     return this
+  /// }
+  /// ```
+  ///
+  /// Dart 不需要 CoroutineContext，使用超时机制替代。
+  /// 设置的超时时长将用于 reGetBook、refreshTocUrl 等异步操作。
+  ///
+  /// [timeout] 超时时长，默认 30 分钟（对应原项目 withTimeout(1800000)）
+  AnalyzeRule setCoroutineContext({Duration? timeout}) {
+    _coroutineTimeout = timeout ?? const Duration(minutes: 30);
+    return this;
+  }
+
   // ==================== 数据存取方法 ====================
+
+  /// 获取书源（对应原项目 AnalyzeRule.getSource L812-814）
+  ///
+  /// 返回当前 AnalyzeRule 关联的书源对象
+  /// 原项目: override fun getSource(): BaseSource? { return source }
+  dynamic getSource() {
+    return _source;
+  }
 
   /// 保存数据
   ///
@@ -1982,6 +2016,7 @@ class AnalyzeRule {
   ///
   /// 只能在 preUpdateJs 中调用，通过精确搜索重新获取书籍信息
   /// 原项目使用 runBlocking 同步执行，Flutter 改为异步实现
+  /// 原项目使用 withTimeout(1800000) 实现超时，Flutter 使用 _coroutineTimeout 替代
   Future<void> reGetBook() async {
     if (!_preUpdateJs) {
       throw NoStackTraceException('只能在 preUpdateJs 中调用');
@@ -1991,6 +2026,17 @@ class AnalyzeRule {
     if (bookSource == null || book == null) return;
 
     // 对应原项目 withTimeout(1800000) = 30 分钟
+    // 使用 _coroutineTimeout（可通过 setCoroutineContext 设置）实现超时
+    await _reGetBookInner(bookSource, book).timeout(
+      _coroutineTimeout,
+      onTimeout: () {
+        throw NoStackTraceException('reGetBook 超时');
+      },
+    );
+  }
+
+  /// reGetBook 内部实现（分离以便应用超时）
+  Future<void> _reGetBookInner(BookSource bookSource, Book book) async {
     // 精确搜索书籍
     final searchResult = await WebBook.preciseSearchAwait(
       bookSource,
@@ -2012,6 +2058,7 @@ class AnalyzeRule {
   ///
   /// 只能在 preUpdateJs 中调用，有些书源目录url定期更新,可以在js调用更新
   /// 原项目使用 runBlocking 同步执行，Flutter 改为异步实现
+  /// 原项目使用 withTimeout(1800000) 实现超时，Flutter 使用 _coroutineTimeout 替代
   Future<void> refreshTocUrl() async {
     if (!_preUpdateJs) {
       throw NoStackTraceException('只能在 preUpdateJs 中调用');
@@ -2021,6 +2068,16 @@ class AnalyzeRule {
     if (bookSource == null || book == null) return;
 
     // 对应原项目 withTimeout(1800000) = 30 分钟
-    await WebBook.getBookInfoAwait(bookSource, book, canReName: false);
+    // 使用 _coroutineTimeout（可通过 setCoroutineContext 设置）实现超时
+    await WebBook.getBookInfoAwait(
+      bookSource,
+      book,
+      canReName: false,
+    ).timeout(
+      _coroutineTimeout,
+      onTimeout: () {
+        throw NoStackTraceException('refreshTocUrl 超时');
+      },
+    );
   }
 }
