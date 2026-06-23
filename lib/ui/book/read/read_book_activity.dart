@@ -124,6 +124,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void Function()? _cancelUpdateReadActionBarListener;
   void Function()? _cancelUpSeekBarListener;
   void Function()? _cancelUpBookTocListener;
+  // 时间变化和电量变化事件监听取消函数（对应原项目 observeEvent TIME_CHANGED / BATTERY_CHANGED）
+  void Function()? _cancelTimeChangedListener;
+  void Function()? _cancelBatteryChangedListener;
   final _readViewKey = GlobalKey();
   final FocusNode _focusNode = FocusNode();
   late final LeadingTrailingDebounce _nextPageDebounce;
@@ -161,12 +164,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     WidgetsBinding.instance.addObserver(this);
     _readNotifier = ref.read(readBookProvider.notifier);
     _nextPageDebounce = LeadingTrailingDebounce(
-      wait: 300,
+      wait: 600,
       leading: true,
       trailing: false,
     );
     _prevPageDebounce = LeadingTrailingDebounce(
-      wait: 300,
+      wait: 600,
       leading: true,
       trailing: false,
     );
@@ -282,6 +285,24 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         _readNotifier.loadChapterList(currentBook.bookUrl);
       }
     });
+    // 监听时间变化事件 - 对应原项目 observeEvent<String>(EventBus.TIME_CHANGED) { readView.upTime() }
+    _cancelTimeChangedListener = observeEvent(EventBus.timeChanged, (data) {
+      if (!mounted) return;
+      try {
+        (_readViewKey.currentState as dynamic)?.upTime();
+      } catch (_) {}
+      setState(() {});
+    });
+    // 监听电量变化事件 - 对应原项目 observeEvent<Int>(EventBus.BATTERY_CHANGED) { readView.upBattery(it) }
+    _cancelBatteryChangedListener = observeEvent(EventBus.batteryChanged, (data) {
+      if (!mounted) return;
+      if (data is int) {
+        try {
+          (_readViewKey.currentState as dynamic)?.upBattery(data);
+        } catch (_) {}
+      }
+      setState(() {});
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focusNode.requestFocus();
       _initRead();
@@ -339,6 +360,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _cancelUpdateReadActionBarListener?.call();
     _cancelUpSeekBarListener?.call();
     _cancelUpBookTocListener?.call();
+    _cancelTimeChangedListener?.call();
+    _cancelBatteryChangedListener?.call();
     _screenOffTimer?.cancel();
     _simulatedReadingTimer?.cancel();
     _backupTimer?.cancel();
@@ -1974,9 +1997,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   }) {
     if (longPress) return;
 
-    final wait = mouseWheel ? 200 : 300;
-    final leading = true;
-    final trailing = false;
+    final wait = mouseWheel ? 200 : 600;
+    final leading = !mouseWheel;
+    final trailing = mouseWheel;
 
     _nextPageDebounce.wait = wait;
     _nextPageDebounce.leading = leading;

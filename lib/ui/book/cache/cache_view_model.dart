@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
+import 'package:legado_flutter/data/entities/book_group.dart';
 import 'package:legado_flutter/services/export_book_service.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
@@ -18,6 +20,7 @@ class CacheState {
   final String? error;
   final int selectedGroupId; // 当前选中的分组 ID
   final bool isDownloading; // 是否正在缓存下载
+  final List<BookGroup> groupList; // 分组列表（对应原项目 groupList）
 
   const CacheState({
     this.bookList = const [],
@@ -26,6 +29,7 @@ class CacheState {
     this.error,
     this.selectedGroupId = -1,
     this.isDownloading = false,
+    this.groupList = const [],
   });
 
   CacheState copyWith({
@@ -35,6 +39,7 @@ class CacheState {
     String? error,
     int? selectedGroupId,
     bool? isDownloading,
+    List<BookGroup>? groupList,
   }) {
     return CacheState(
       bookList: bookList ?? this.bookList,
@@ -43,6 +48,7 @@ class CacheState {
       error: error ?? this.error,
       selectedGroupId: selectedGroupId ?? this.selectedGroupId,
       isDownloading: isDownloading ?? this.isDownloading,
+      groupList: groupList ?? this.groupList,
     );
   }
 }
@@ -52,9 +58,37 @@ class CacheViewModel extends StateNotifier<CacheState> {
   final Ref _ref;
   final _bookDao = appDb.bookDao;
   final _chapterDao = appDb.bookChapterDao;
+  final _bookGroupDao = appDb.bookGroupDao;
+
+  /// 分组数据流订阅（对应原项目 initGroupData 中的 flowAll + collect）
+  StreamSubscription<List<BookGroup>>? _groupSubscription;
 
   CacheViewModel(this._ref) : super(const CacheState()) {
+    _initGroupStream();
     loadBooks();
+  }
+
+  /// 监听分组数据变化（对应原项目 initGroupData Line 271-282）
+  ///
+  /// 订阅 bookGroupDao.flowAll()，当分组数据变化时更新 state.groupList，
+  /// UI 据此动态构建分组子菜单（对应原项目 upMenu）
+  void _initGroupStream() {
+    _groupSubscription = _bookGroupDao.flowAll().listen(
+      (groups) {
+        if (!mounted) return;
+        state = state.copyWith(groupList: groups);
+      },
+      onError: (e) {
+        // 对应原项目 AppLog.put("缓存管理界面获取分组数据失败\n${it.localizedMessage}", it)
+        AppLog().put('Cache: 获取分组数据失败', error: e);
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _groupSubscription?.cancel();
+    super.dispose();
   }
 
   /// 加载书籍列表

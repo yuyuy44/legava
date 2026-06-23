@@ -10,7 +10,6 @@ import 'package:legado_flutter/services/export_book_service.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'package:legado_flutter/utils/custom_export_utils.dart'; // enableCustomExport, verificationField
 import 'cache_view_model.dart';
-import '../group/group_select_dialog.dart';
 import '../../file/file_picker_dialog.dart';
 import '../../file/handle_file_contract.dart';
 
@@ -113,7 +112,24 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('缓存管理'),
+        // 对应原项目 binding.titleBar.title + subtitle
+        // subtitle 显示当前分组名称（对应原项目 onActivityCreated 中的 subtitle 赋值）
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('缓存管理'),
+            Text(
+              state.selectedGroupId > 0
+                  ? (state.groupList
+                          .where((g) => g.groupId == state.selectedGroupId)
+                          .firstOrNull
+                          ?.groupName ??
+                      '无分组')
+                  : '全部',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
         actions: [
           // 缓存下载/停止按钮（对应原项目 menu_download）
           IconButton(
@@ -128,6 +144,8 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
             icon: const Icon(Icons.file_download),
             tooltip: '导出',
             onSelected: (value) => _handleExportAction(value, notifier),
+            // itemBuilder 每次菜单打开时调用，读取最新配置值同步到菜单项选中状态
+            // 对应原项目 onMenuOpened: 菜单打开时读取配置状态更新菜单勾选
             itemBuilder: (context) => [
               // menu_export_all - 导出全部
               const PopupMenuItem<String>(
@@ -244,19 +262,52 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     }
                   },
           ),
-          // 分组筛选按钮
-          IconButton(
+          // 分组筛选菜单（对应原项目 menu_book_group 子菜单 + upMenu 动态构建分组项）
+          PopupMenuButton<int>(
             icon: const Icon(Icons.filter_list),
             tooltip: '分组筛选',
-            onPressed: () async {
-              final result = await showDialog<int>(
-                context: context,
-                builder: (context) => const GroupSelectDialog(),
-              );
-
-              if (result != null && mounted) {
-                notifier.setGroupFilter(result);
+            onSelected: (groupId) {
+              // 对应原项目 onCompatOptionsItemSelected else 分支:
+              // groupId = appDb.bookGroupDao.getByName(item.title.toString())?.groupId ?: 0
+              // initBookData()
+              notifier.setGroupFilter(groupId);
+            },
+            itemBuilder: (context) {
+              // 对应原项目 upMenu: 动态添加分组到子菜单
+              final items = <PopupMenuEntry<int>>[
+                // 全部选项（清除分组筛选，对应原项目 groupId = -1）
+                PopupMenuItem<int>(
+                  value: -1,
+                  child: Row(
+                    children: [
+                      if (state.selectedGroupId == -1) ...[
+                        const Icon(Icons.check, size: 18),
+                        const SizedBox(width: 8),
+                      ],
+                      const Text('全部'),
+                    ],
+                  ),
+                ),
+                const PopupMenuDivider(),
+              ];
+              // 动态构建分组列表（对应原项目 groupList.forEach { subMenu.add(...) }）
+              for (final group in state.groupList) {
+                items.add(
+                  PopupMenuItem<int>(
+                    value: group.groupId,
+                    child: Row(
+                      children: [
+                        if (state.selectedGroupId == group.groupId) ...[
+                          const Icon(Icons.check, size: 18),
+                          const SizedBox(width: 8),
+                        ],
+                        Text(group.groupName),
+                      ],
+                    ),
+                  ),
+                );
               }
+              return items;
             },
           ),
         ],

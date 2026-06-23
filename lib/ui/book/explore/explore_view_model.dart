@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
@@ -20,6 +21,12 @@ class ExploreState {
   final Set<String> bookshelf; // 书架中的书籍标识集合
   final LoadMoreStatus loadMoreStatus;
 
+  /// 书架数据更新版本号（对应原项目 upAdapterLiveData）
+  ///
+  /// 当书架数据变化时递增，UI 可据此进行局部刷新（仅更新 isInBookshelf 标记），
+  /// 而非重建整个列表。对应原项目 ExploreShowViewModel.upAdapterLiveData.postValue("isInBookshelf")
+  final int bookshelfVersion;
+
   const ExploreState({
     this.books = const [],
     this.isLoading = false,
@@ -30,6 +37,7 @@ class ExploreState {
     this.page = 1,
     this.bookshelf = const {},
     this.loadMoreStatus = LoadMoreStatus.hasMore,
+    this.bookshelfVersion = 0,
   });
 
   ExploreState copyWith({
@@ -42,6 +50,7 @@ class ExploreState {
     int? page,
     Set<String>? bookshelf,
     LoadMoreStatus? loadMoreStatus,
+    int? bookshelfVersion,
   }) {
     return ExploreState(
       books: books ?? this.books,
@@ -53,6 +62,7 @@ class ExploreState {
       page: page ?? this.page,
       bookshelf: bookshelf ?? this.bookshelf,
       loadMoreStatus: loadMoreStatus ?? this.loadMoreStatus,
+      bookshelfVersion: bookshelfVersion ?? this.bookshelfVersion,
     );
   }
 }
@@ -82,15 +92,23 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
     _bookshelfSubscription = _bookDao.flowAll().listen((books) {
       if (!mounted) return;
       // 构建书架标识集合（书名-作者、书名、bookUrl），对应原项目 Line 37-45
+      // 过滤掉不在书架上的书籍（对应原项目 books.filterNot { it.isNotShelf }）
       final bookshelf = <String>{};
       for (final book in books) {
-        if (book.author.isNotEmpty) {
-          bookshelf.add('${book.name}-${book.author}');
+        if (!book.isNotShelf) {
+          if (book.author.isNotEmpty) {
+            bookshelf.add('${book.name}-${book.author}');
+          }
+          bookshelf.add(book.name);
+          bookshelf.add(book.bookUrl);
         }
-        bookshelf.add(book.name);
-        bookshelf.add(book.bookUrl);
       }
-      state = state.copyWith(bookshelf: bookshelf);
+      // 对应原项目 upAdapterLiveData.postValue("isInBookshelf")
+      // 通过递增 bookshelfVersion 通知 UI 局部刷新 isInBookshelf 标记
+      state = state.copyWith(
+        bookshelf: bookshelf,
+        bookshelfVersion: state.bookshelfVersion + 1,
+      );
     });
   }
 
@@ -144,11 +162,17 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
 
     try {
       // 调用 WebBook.exploreBookAwait（对应原项目 Line 73）
-      final searchBooks = await WebBook.exploreBookAwait(
+      // 条件超时（对应原项目 Line 74: .timeout(if (BuildConfig.DEBUG) 0L else 30000L)）
+      // debug 模式不超时，release 模式 30 秒超时
+      Future<List<SearchBook>> exploreFuture = WebBook.exploreBookAwait(
         bookSource,
         exploreUrl,
         page: state.page,
-      ).timeout(const Duration(seconds: 30)); // 超时保护（对应原项目 Line 74）
+      );
+      if (!kDebugMode) {
+        exploreFuture = exploreFuture.timeout(const Duration(seconds: 30));
+      }
+      final searchBooks = await exploreFuture;
 
       // 使用 LinkedHashSet 去重（对应原项目 books.addAll(searchBooks)）
       _books.addAll(searchBooks);

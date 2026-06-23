@@ -1375,6 +1375,23 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     state = state.copyWith(msg: message, clearMsg: message == null);
   }
 
+  /// 检查本地书籍文件是否存在（对应原项目 ReadBookViewModel.checkLocalBookFileExist Line 150-161）
+  ///
+  /// 尝试获取本地书籍输入流，失败时显示错误提示
+  /// [book] 书籍实体
+  /// 返回 true 表示文件存在可访问，false 表示文件不可访问
+  Future<bool> checkLocalBookFileExist(Book book) async {
+    try {
+      await LocalBookUtils.getBookInputStream(book);
+      return true;
+    } catch (e) {
+      upMsg('打开本地书籍出错: $e');
+      // TODO: 对应原项目 permissionDenialLiveData.postValue(0)
+      // Flutter 中文件权限处理方式与 Android 不同，暂未实现权限拒绝通知
+      return false;
+    }
+  }
+
   /// 初始化阅读（对应原项目 ReadBookViewModel.initBook）
   Future<void> initBookForRead(
     Book book, {
@@ -1403,6 +1420,13 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       if (bookSource != null) {
         state = state.copyWith(bookSource: bookSource);
       }
+    }
+
+    // 检查本地书籍文件是否存在（对应原项目 ReadBookViewModel.initBook Line 122-124）
+    // 在 upData/resetData 之后、加载内容之前检查
+    if (book.isLocal && !await checkLocalBookFileExist(book)) {
+      state = state.copyWith(isInitFinish: true);
+      return;
     }
 
     if (!chapterChanged) {
