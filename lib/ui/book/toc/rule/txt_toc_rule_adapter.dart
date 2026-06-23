@@ -5,6 +5,7 @@ import 'package:legado_flutter/data/entities/txt_toc_rule.dart';
 class TxtTocRuleAdapter extends StatelessWidget {
   final TxtTocRule rule;
   final bool isSelected;
+  final bool isSelectionMode;
   final ValueChanged<bool>? onEnabledChanged;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -14,6 +15,7 @@ class TxtTocRuleAdapter extends StatelessWidget {
     super.key,
     required this.rule,
     this.isSelected = false,
+    this.isSelectionMode = false,
     this.onEnabledChanged,
     this.onTap,
     this.onLongPress,
@@ -25,16 +27,21 @@ class TxtTocRuleAdapter extends StatelessWidget {
     return Container(
       color: isSelected ? Theme.of(context).colorScheme.primaryContainer : null,
       child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: rule.enable
-              ? Theme.of(context).colorScheme.primary
-              : Colors.grey,
-          foregroundColor: Theme.of(context).colorScheme.onPrimary,
-          child: Text(
-            rule.name.isNotEmpty ? rule.name[0] : '?',
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-        ),
+        leading: isSelectionMode
+            ? Checkbox(
+                value: isSelected,
+                onChanged: (_) => onTap?.call(),
+              )
+            : CircleAvatar(
+                backgroundColor: rule.enable
+                    ? Theme.of(context).colorScheme.primary
+                    : Colors.grey,
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                child: Text(
+                  rule.name.isNotEmpty ? rule.name[0] : '?',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
         title: Text(rule.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: rule.example?.isNotEmpty ?? false
             ? Text(
@@ -47,13 +54,15 @@ class TxtTocRuleAdapter extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // 启用状态开关
-            Switch(value: rule.enable, onChanged: onEnabledChanged),
-            // 更多操作
-            IconButton(
-              icon: const Icon(Icons.more_vert),
-              onPressed: onMoreActions,
-            ),
+            // 启用状态开关（选择模式下隐藏）
+            if (!isSelectionMode)
+              Switch(value: rule.enable, onChanged: onEnabledChanged),
+            // 更多操作（选择模式下隐藏）
+            if (!isSelectionMode)
+              IconButton(
+                icon: const Icon(Icons.more_vert),
+                onPressed: onMoreActions,
+              ),
           ],
         ),
         onTap: onTap,

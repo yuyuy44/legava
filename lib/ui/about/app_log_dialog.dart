@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/material.dart';
 import '../../constants/app_log.dart';
+import '../../utils/log_utils.dart';
 
 /// 应用日志对话框
 class AppLogDialog extends StatefulWidget {
@@ -65,9 +66,12 @@ class _AppLogDialogState extends State<AppLogDialog> {
     );
   }
 
-  /// 格式化时间
+  /// 格式化时间（对应原项目 LogUtils.logTimeFormat.format(Date(item.first))）
+  ///
+  /// 原项目使用 LogUtils.logTimeFormat（格式: yy-MM-dd HH:mm:ss.SSS），
+  /// 包含完整日期时间信息。
   String _formatTime(DateTime timestamp) {
-    return '${timestamp.hour.toString().padLeft(2, '0')}:${timestamp.minute.toString().padLeft(2, '0')}:${timestamp.second.toString().padLeft(2, '0')}';
+    return LogUtils.formatLogTime(timestamp);
   }
 
   /// 显示异常详情

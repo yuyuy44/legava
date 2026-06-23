@@ -35,105 +35,172 @@ class BatteryView extends StatefulWidget {
 }
 
 class _BatteryViewState extends State<BatteryView> {
+  /// 内部可变状态（对应原项目 private var battery）
+  late int _battery;
+
+  /// 内部可变文本（对应原项目 setText）
+  late String? _text;
+
+  /// 内部可变颜色（对应原项目 batteryPaint.color / setTextColor）
+  late Color? _color;
+
+  @override
+  void initState() {
+    super.initState();
+    _battery = widget.battery;
+    _text = widget.text;
+    _color = widget.color;
+  }
+
+  @override
+  void didUpdateWidget(covariant BatteryView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 同步外部构造参数变化（对应原项目 Widget 重建）
+    if (oldWidget.battery != widget.battery) {
+      _battery = widget.battery;
+    }
+    if (oldWidget.text != widget.text) {
+      _text = widget.text;
+    }
+    if (oldWidget.color != widget.color) {
+      _color = widget.color;
+    }
+  }
+
+  /// 设置电池电量（对齐原项目 Line 63-70）
+  ///
+  /// 通过 setState 更新状态，触发重绘
+  void setBattery(int battery, {String? text}) {
+    setState(() {
+      _battery = battery;
+      if (text != null) {
+        _text = text;
+      }
+    });
+  }
+
+  /// 设置颜色（对齐原项目 Line 56-60）
+  ///
+  /// 通过 setState 更新文本颜色和画笔颜色
+  void setColor(Color color) {
+    setState(() {
+      _color = color;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final displayText = widget.text != null
-        ? '${widget.text}  ${widget.battery}'
-        : '${widget.battery}';
+    final displayText = _text != null
+        ? '$_text  $_battery'
+        : '$_battery';
 
+    final effectiveColor = _color ??
+        Theme.of(context).textTheme.bodyLarge?.color ??
+        Colors.black;
+
+    // 添加 padding（对齐原项目 setPadding(4,3,6,3)dp Line 41）
+    // Android: setPadding(left=4dp, top=3dp, right=6dp, bottom=3dp)
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 3, 6, 3),
+      child: _buildContent(context, displayText, effectiveColor),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, String displayText, Color color) {
     if (!widget.isBattery) {
       // 非电池模式，直接显示文本
       return Text(
         displayText,
-        style: TextStyle(
-          color: widget.color ?? Theme.of(context).textTheme.bodyLarge?.color,
-        ),
+        style: TextStyle(color: color),
       );
     }
 
     // 电池模式，使用 CustomPaint 绘制电池图标
+    // TODO: [canvasRecorder] 原项目使用 canvasRecorder.recordIfNeededThenDraw 进行渲染优化
+    // 原项目 Line 77-87: AppConfig.optimizeRender 时使用 CanvasRecorder 缓存绘制结果
+    // Flutter 的 CustomPainter 已通过 shouldRepaint 机制实现类似优化，
+    // 但原项目的 CanvasRecorder 可缓存整个绘制序列，Flutter 暂无直接等价方案
     return CustomPaint(
       painter: _BatteryPainter(
         text: displayText,
-        textColor:
-            widget.color ??
-            Theme.of(context).textTheme.bodyLarge?.color ??
-            Colors.black,
-        strokeWidth: 1.0,
+        battery: _battery,
+        textColor: color,
+        strokeWidth: 1.0, // 对应原项目 batteryPaint.strokeWidth = 1f.dpToPx()
       ),
       child: Text(
         displayText,
         style: TextStyle(
-          color: widget.color ?? Theme.of(context).textTheme.bodyLarge?.color,
-          fontFamily: 'font/number.ttf', // 自定义字体
+          color: color,
+          fontFamily: 'font/number.ttf', // 自定义字体（对应原项目 batteryTypeface）
         ),
       ),
     );
-  }
-
-  /// 设置电池电量（对齐原项目 Line 63-70）
-  void setBattery(int battery, {String? text}) {
-    // 在 Flutter 中，通过 setState 更新 widget 属性
-    // 此方法保留用于 API 兼容性
-  }
-
-  /// 设置颜色（对齐原项目 Line 56-60）
-  void setColor(Color color) {
-    // 在 Flutter 中，通过 setState 更新 widget.color
-    // 此方法保留用于 API 兼容性
   }
 }
 
 /// 电池图标绘制器
 class _BatteryPainter extends CustomPainter {
   final String text;
+  final int battery;
   final Color textColor;
   final double strokeWidth;
 
   _BatteryPainter({
     required this.text,
+    required this.battery,
     required this.textColor,
     required this.strokeWidth,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    // 计算电池文本的位置和宽度
-    final textPainter = TextPainter(
+    // 获取电池数字部分
+    final batteryStr = battery.toString();
+
+    // 计算电池数字的起始位置（对应原项目 Line 92-94）
+    // 原项目: layout.getPrimaryHorizontal(text.length - battery.toString().length)
+    final batteryNumberStartIndex = text.length - batteryStr.length;
+    final textBeforeBattery = text.substring(0, batteryNumberStartIndex);
+
+    final beforeBatteryPainter = TextPainter(
       text: TextSpan(
-        text: text,
-        style: TextStyle(fontFamily: 'font/number.ttf'),
+        text: textBeforeBattery,
+        style: const TextStyle(fontFamily: 'font/number.ttf'),
       ),
       textDirection: TextDirection.ltr,
     );
-    textPainter.layout();
+    beforeBatteryPainter.layout();
 
-    // 获取电池数字部分的起始位置
-    final batteryStart = textPainter.width;
+    final batteryNumberPainter = TextPainter(
+      text: TextSpan(
+        text: batteryStr,
+        style: const TextStyle(fontFamily: 'font/number.ttf'),
+      ),
+      textDirection: TextDirection.ltr,
+    );
+    batteryNumberPainter.layout();
 
-    // 计算电池外框的位置（对齐原项目 Line 91-102）
-    final batteryLeft = batteryStart + 2; // + 2.dpToPx()
-    final batteryTop = 2.0; // 2.dpToPx()
-    final batteryRight = batteryLeft + textPainter.width + 4; // + 4.dpToPx()
-    final batteryBottom = size.height - 2; // height - 2.dpToPx()
+    // 计算电池外框位置（对齐原项目 Line 94-102）
+    final batteryStart = beforeBatteryPainter.width + 2; // + 2.dpToPx()
+    final batteryEnd = batteryStart + batteryNumberPainter.width + 4; // + 4.dpToPx()
 
     final outFrame = Rect.fromLTRB(
-      batteryLeft,
-      batteryTop,
-      batteryRight,
-      batteryBottom,
+      batteryStart,
+      2, // 2.dpToPx()
+      batteryEnd,
+      size.height - 2, // height - 2.dpToPx()
     );
 
     // 计算电极位置（对齐原项目 Line 103-109）
     final dj = (outFrame.bottom - outFrame.top) / 3;
     final polar = Rect.fromLTRB(
-      batteryRight,
+      batteryEnd,
       outFrame.top + dj,
-      batteryRight + 2, // + 2.dpToPx()
+      batteryEnd + 2, // + 2.dpToPx()
       outFrame.bottom - dj,
     );
 
-    // 创建画笔
+    // 创建画笔（对齐原项目 batteryPaint）
     final paint = Paint()
       ..color = textColor
       ..strokeWidth = strokeWidth
@@ -151,6 +218,7 @@ class _BatteryPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _BatteryPainter oldDelegate) {
     return oldDelegate.text != text ||
+        oldDelegate.battery != battery ||
         oldDelegate.textColor != textColor ||
         oldDelegate.strokeWidth != strokeWidth;
   }

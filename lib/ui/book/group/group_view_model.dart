@@ -88,6 +88,14 @@ class GroupViewModel extends StateNotifier<GroupState> {
         order: maxOrder! + 1,
       );
 
+      // 对应原项目 GroupViewModel.kt Line 35:
+      // appDb.bookGroupDao.getByID(groupId) ?: appDb.bookDao.removeGroup(groupId)
+      // 如果分组不存在（getByID 返回 null），则清理书籍中对该分组的引用
+      final existingGroup = await _bookGroupDao.getByID(groupId);
+      if (existingGroup == null) {
+        await _bookDao.removeGroup(groupId);
+      }
+
       await _bookGroupDao.insertBookGroup(bookGroup: bookGroup);
 
       // 重新加载

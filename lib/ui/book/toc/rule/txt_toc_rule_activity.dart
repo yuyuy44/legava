@@ -1,19 +1,37 @@
+/// TXT 目录规则管理界面 - 对应原 Android 项目的 TxtTocRuleActivity.kt
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // Clipboard
-import 'dart:convert'; // jsonEncode
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'txt_toc_rule_view_model.dart';
+import 'package:legado_flutter/data/entities/txt_toc_rule.dart';
+import 'package:legado_flutter/ui/association/import_txt_toc_rule_dialog.dart';
+import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
+import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart';
+import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
+
 import 'txt_toc_rule_adapter.dart';
 import 'txt_toc_rule_edit_dialog.dart';
-import 'package:legado_flutter/ui/association/import_txt_toc_rule_dialog.dart'; // 导入对话框
-import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart'; // 导入URL对话框
+import 'txt_toc_rule_view_model.dart';
 
-/// TXT 目录规则管理界面 - 对应原 Android 项目的 TxtTocRuleActivity.kt
-class TxtTocRuleActivity extends ConsumerWidget {
+class TxtTocRuleActivity extends ConsumerStatefulWidget {
   const TxtTocRuleActivity({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TxtTocRuleActivity> createState() =>
+      _TxtTocRuleActivityState();
+}
+
+class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
+  /// 是否处于选择模式（对应原项目 SelectActionBar 可见性）
+  bool _isSelectionMode = false;
+
+  @override
+  Widget build(BuildContext context) {
     final notifier = ref.watch(txtTocRuleViewModelProvider.notifier);
     final state = ref.watch(txtTocRuleViewModelProvider);
 
@@ -25,32 +43,144 @@ class TxtTocRuleActivity extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.search),
             onPressed: () {
-              _showSearchDialog(context, notifier);
+              _showSearchDialog(notifier);
             },
           ),
-          // 更多操作菜单
+          // 更多操作菜单（对应原项目 txt_toc_rule.xml）
           PopupMenuButton<String>(
             onSelected: (value) {
-              _handleMenuAction(context, value, notifier, state);
+              _handleMenuAction(value, notifier, state);
             },
             itemBuilder: (context) => [
-              const PopupMenuItem<String>(value: 'import', child: Text('导入规则')),
-              const PopupMenuItem<String>(value: 'export', child: Text('导出规则')),
-              const PopupMenuItem<String>(value: 'sort', child: Text('排序')),
+              // 添加规则（对应原项目 menu_add）
+              const PopupMenuItem<String>(
+                value: 'add',
+                child: Text('添加规则'),
+              ),
+              // 本地导入（对应原项目 menu_import_local）
+              const PopupMenuItem<String>(
+                value: 'import_local',
+                child: Text('本地导入'),
+              ),
+              // 在线导入（对应原项目 menu_import_onLine）
+              const PopupMenuItem<String>(
+                value: 'import_online',
+                child: Text('在线导入'),
+              ),
+              // 二维码导入（对应原项目 menu_import_qr）
+              const PopupMenuItem<String>(
+                value: 'import_qr',
+                child: Text('二维码导入'),
+              ),
+              // 导入默认规则（对应原项目 menu_import_default）
               const PopupMenuItem<String>(
                 value: 'import_default',
                 child: Text('导入默认规则'),
+              ),
+              // 帮助（对应原项目 menu_help）
+              const PopupMenuItem<String>(
+                value: 'help',
+                child: Text('帮助'),
               ),
             ],
           ),
         ],
       ),
-      body: _buildBody(context, state, notifier),
+      body: Column(
+        children: [
+          // 选择操作栏（对应原项目 SelectActionBar）
+          if (_isSelectionMode) _buildSelectActionBar(state, notifier),
+          // 规则列表
+          Expanded(child: _buildBody(context, state, notifier)),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          _showEditDialog(context, null, notifier);
+          _showEditDialog(null, notifier);
         },
         child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  /// 构建选择操作栏（对应原项目 SelectActionBar + txt_toc_rule_sel.xml）
+  Widget _buildSelectActionBar(
+    TxtTocRuleState state,
+    TxtTocRuleViewModel notifier,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+      child: Row(
+        children: [
+          // 已选数量显示（对应原项目 upCountView）
+          Text('已选 ${state.selectedRules.length}/${state.rules.length}'),
+          const Spacer(),
+          // 全选（对应原项目 selectAll）
+          IconButton(
+            icon: const Icon(Icons.select_all),
+            tooltip: '全选',
+            onPressed: () {
+              notifier.selectAll();
+            },
+          ),
+          // 反选（对应原项目 revertSelection）
+          IconButton(
+            icon: const Icon(Icons.deselect),
+            tooltip: '反选',
+            onPressed: () {
+              notifier.revertSelection();
+            },
+          ),
+          // 更多选择操作菜单（对应原项目 txt_toc_rule_sel.xml）
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
+            tooltip: '选择操作',
+            onSelected: (value) =>
+                _onSelectionMenuSelected(value, state, notifier),
+            itemBuilder: (context) => [
+              // 启用选中（对应原项目 menu_enable_selection）
+              const PopupMenuItem<String>(
+                value: 'enable_selection',
+                child: Row(
+                  children: [
+                    Icon(Icons.check_circle),
+                    SizedBox(width: 8),
+                    Text('启用选中'),
+                  ],
+                ),
+              ),
+              // 禁用选中（对应原项目 menu_disable_selection）
+              const PopupMenuItem<String>(
+                value: 'disable_selection',
+                child: Row(
+                  children: [
+                    Icon(Icons.block),
+                    SizedBox(width: 8),
+                    Text('禁用选中'),
+                  ],
+                ),
+              ),
+              // 导出选中（对应原项目 menu_export_selection）
+              const PopupMenuItem<String>(
+                value: 'export_selection',
+                child: Row(
+                  children: [
+                    Icon(Icons.file_upload),
+                    SizedBox(width: 8),
+                    Text('导出选中'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          // 删除选中（对应原项目 selectActionBar.setMainActionText(R.string.delete)）
+          IconButton(
+            icon: const Icon(Icons.delete),
+            tooltip: '删除选中',
+            onPressed: () => _deleteSelection(state, notifier),
+          ),
+        ],
       ),
     );
   }
@@ -89,17 +219,19 @@ class TxtTocRuleActivity extends ConsumerWidget {
     return ReorderableListView.builder(
       itemCount: state.rules.length,
       onReorderItem: (oldIndex, newIndex) async {
-        // 实现拖拽排序
+        // 实现拖拽排序（对应原项目 ItemTouchHelper + upOrder）
         final rule = state.rules.removeAt(oldIndex);
         state.rules.insert(newIndex, rule);
         await notifier.reorder();
       },
       itemBuilder: (context, index) {
         final rule = state.rules[index];
+        final isSelected = state.selectedRules.contains(rule);
         return TxtTocRuleAdapter(
           key: ValueKey(rule.id),
           rule: rule,
-          isSelected: state.selectedRules.contains(rule),
+          isSelected: isSelected,
+          isSelectionMode: _isSelectionMode,
           onEnabledChanged: (value) {
             if (value) {
               notifier.enableSelection([rule]);
@@ -108,55 +240,94 @@ class TxtTocRuleActivity extends ConsumerWidget {
             }
           },
           onTap: () {
-            _showEditDialog(context, rule, notifier);
+            if (_isSelectionMode) {
+              // 选择模式下切换选中状态
+              notifier.toggleRuleSelection(rule);
+            } else {
+              _showEditDialog(rule, notifier);
+            }
           },
           onLongPress: () {
+            // 长按进入选择模式并选中当前项
+            // TODO: [DragSelectTouchHelper] 原项目使用 DragSelectTouchHelper 实现区间选择
+            // 长按后滑动可选择区间内的所有项（checkSelectedInterval）
+            // Flutter 中 ReorderableListView 不支持区间滑动选择，需自定义实现
+            if (!_isSelectionMode) {
+              setState(() {
+                _isSelectionMode = true;
+              });
+            }
             notifier.toggleRuleSelection(rule);
           },
           onMoreActions: () {
-            _showRuleActions(context, rule, notifier);
+            _showRuleActions(rule, notifier);
           },
         );
       },
     );
   }
 
-  /// 处理菜单操作
+  /// 处理菜单操作（对应原项目 onCompatOptionsItemSelected Line 126-141）
   Future<void> _handleMenuAction(
-    BuildContext context,
     String action,
     TxtTocRuleViewModel notifier,
     TxtTocRuleState state,
   ) async {
     switch (action) {
-      case 'import':
-        // 显示导入对话框（从剪贴板或 URL）
-        await _showImportDialog(context, notifier);
+      case 'add':
+        // 添加规则（对应原项目 menu_add）
+        _showEditDialog(null, notifier);
         break;
-      case 'export':
-        // 导出所有规则到剪贴板
-        await _exportRules(context, notifier, state);
+      case 'import_local':
+        // 本地导入（对应原项目 menu_import_local）
+        await _importLocalFile();
         break;
-      case 'sort':
-        // 重新排序
-        await notifier.reorder();
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('已重新排序')));
+      case 'import_online':
+        // 在线导入（对应原项目 menu_import_onLine）
+        await _showImportDialog(notifier);
+        break;
+      case 'import_qr':
+        // 二维码导入（对应原项目 menu_import_qr）
+        await _importFromQrCode();
         break;
       case 'import_default':
+        // 导入默认规则（对应原项目 menu_import_default）
         notifier.importDefault();
+        break;
+      case 'help':
+        // 帮助（对应原项目 menu_help -> showHelp("txtTocRuleHelp")）
+        await _showHelp('txtTocRuleHelp');
         break;
     }
   }
 
-  /// 显示编辑对话框
-  void _showEditDialog(
-    BuildContext context,
-    dynamic rule,
+  /// 选择操作菜单处理（对应原项目 onMenuItemClick Line 241-261）
+  Future<void> _onSelectionMenuSelected(
+    String value,
+    TxtTocRuleState state,
     TxtTocRuleViewModel notifier,
-  ) {
+  ) async {
+    final selectedRules = state.selectedRules;
+    if (selectedRules.isEmpty) return;
+
+    switch (value) {
+      // 启用选中（对应原项目 menu_enable_selection）
+      case 'enable_selection':
+        await notifier.enableSelection(selectedRules.toList());
+        break;
+      // 禁用选中（对应原项目 menu_disable_selection）
+      case 'disable_selection':
+        await notifier.disableSelection(selectedRules.toList());
+        break;
+      // 导出选中（对应原项目 menu_export_selection）
+      case 'export_selection':
+        await _exportSelection(selectedRules.toList());
+        break;
+    }
+  }
+
+  /// 显示编辑对话框（对应原项目 showDialogFragment(TxtTocRuleEditDialog)）
+  void _showEditDialog(TxtTocRule? rule, TxtTocRuleViewModel notifier) {
     showDialog(
       context: context,
       builder: (context) => TxtTocRuleEditDialog(
@@ -173,11 +344,7 @@ class TxtTocRuleActivity extends ConsumerWidget {
   }
 
   /// 显示规则操作菜单
-  void _showRuleActions(
-    BuildContext context,
-    dynamic rule,
-    TxtTocRuleViewModel notifier,
-  ) {
+  void _showRuleActions(TxtTocRule rule, TxtTocRuleViewModel notifier) {
     showModalBottomSheet(
       context: context,
       builder: (context) => SafeArea(
@@ -189,7 +356,7 @@ class TxtTocRuleActivity extends ConsumerWidget {
               title: const Text('编辑'),
               onTap: () {
                 Navigator.pop(context);
-                _showEditDialog(context, rule, notifier);
+                _showEditDialog(rule, notifier);
               },
             ),
             ListTile(
@@ -213,7 +380,7 @@ class TxtTocRuleActivity extends ConsumerWidget {
               title: const Text('删除'),
               onTap: () {
                 Navigator.pop(context);
-                _showDeleteConfirmDialog(context, rule, notifier);
+                _showDeleteConfirmDialog(rule, notifier);
               },
             ),
           ],
@@ -222,12 +389,8 @@ class TxtTocRuleActivity extends ConsumerWidget {
     );
   }
 
-  /// 显示删除确认对话框
-  void _showDeleteConfirmDialog(
-    BuildContext context,
-    dynamic rule,
-    TxtTocRuleViewModel notifier,
-  ) {
+  /// 显示删除确认对话框（对应原项目 del Line 143-151）
+  void _showDeleteConfirmDialog(TxtTocRule rule, TxtTocRuleViewModel notifier) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -254,10 +417,7 @@ class TxtTocRuleActivity extends ConsumerWidget {
   }
 
   /// 显示搜索对话框
-  Future<void> _showSearchDialog(
-    BuildContext context,
-    TxtTocRuleViewModel notifier,
-  ) async {
+  Future<void> _showSearchDialog(TxtTocRuleViewModel notifier) async {
     final controller = TextEditingController();
 
     final searchKey = await showDialog<String>(
@@ -284,16 +444,13 @@ class TxtTocRuleActivity extends ConsumerWidget {
       ),
     );
 
-    if (searchKey != null && context.mounted) {
+    if (searchKey != null && mounted) {
       await notifier.setSearchKey(searchKey);
     }
   }
 
-  /// 显示导入对话框（对应原项目 showImportDialog Line 206-239）
-  Future<void> _showImportDialog(
-    BuildContext context,
-    TxtTocRuleViewModel notifier,
-  ) async {
+  /// 显示在线导入对话框（对应原项目 showImportDialog Line 206-239）
+  Future<void> _showImportDialog(TxtTocRuleViewModel notifier) async {
     final url = await showDialog<String>(
       context: context,
       builder: (dialogContext) => const ImportUrlDialog(
@@ -303,7 +460,7 @@ class TxtTocRuleActivity extends ConsumerWidget {
       ),
     );
 
-    if (url == null || url.isEmpty || !context.mounted) return;
+    if (url == null || url.isEmpty || !mounted) return;
 
     // 显示导入对话框（对话框内部会更新数据库，ViewModel 会自动刷新）
     await showDialog(
@@ -312,37 +469,163 @@ class TxtTocRuleActivity extends ConsumerWidget {
     );
   }
 
-  /// 导出规则到剪贴板（对应原项目 exportResult Line 65-81）
-  Future<void> _exportRules(
-    BuildContext context,
-    TxtTocRuleViewModel notifier,
-    TxtTocRuleState state,
-  ) async {
-    try {
-      // 获取所有规则
-      final rules = state.rules;
+  /// 本地导入文件（对应原项目 menu_import_local -> importDoc.launch Line 129-132）
+  ///
+  /// 使用 file_selector 选择 txt/json 文件，读取内容后调用 importRules
+  Future<void> _importLocalFile() async {
+    // 定义允许的文件类型（对应原项目 allowExtensions = arrayOf("txt", "json")）
+    const XTypeGroup typeGroup = XTypeGroup(
+      label: 'TXT 目录规则文件',
+      extensions: ['txt', 'json'],
+    );
 
-      if (rules.isEmpty) {
-        if (!context.mounted) return;
+    try {
+      final XFile? file = await openFile(acceptedTypeGroups: [typeGroup]);
+
+      if (!mounted) return;
+
+      if (file != null) {
+        // 获取文件路径并显示导入对话框（对应原项目 showDialogFragment(ImportTxtTocRuleDialog(uri.toString()))）
+        final uri = file.path;
+        await showDialog(
+          context: context,
+          builder: (context) => ImportTxtTocRuleDialog(source: uri),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('文件选择失败: $e')));
+    }
+  }
+
+  /// 二维码导入（对应原项目 menu_import_qr -> qrCodeResult.launch Line 135）
+  ///
+  /// 调用二维码扫描功能，扫描结果传入 ImportTxtTocRuleDialog
+  Future<void> _importFromQrCode() async {
+    final result = await QrCodeResult.launch(context);
+
+    if (!mounted) return;
+
+    if (result != null && result.isNotEmpty) {
+      // 显示导入对话框（对应原项目 showDialogFragment(ImportTxtTocRuleDialog(it))）
+      await showDialog(
+        context: context,
+        builder: (context) => ImportTxtTocRuleDialog(source: result),
+      );
+    }
+  }
+
+  /// 显示帮助对话框（对应原项目 menu_help -> showHelp("txtTocRuleHelp") Line 137）
+  Future<void> _showHelp(String fileName) async {
+    try {
+      // 从 assets 加载 Markdown 文件（对应原项目 assets.open("web/help/md/${fileName}.md")）
+      final mdText = await rootBundle.loadString(
+        'assets/web/help/md/$fileName.md',
+      );
+
+      if (!mounted) return;
+
+      // 显示文本对话框（对应原项目 showDialogFragment(TextDialog(getString(R.string.help), mdText, TextDialog.Mode.MD))）
+      await showDialog(
+        context: context,
+        builder: (context) => TextDialog(
+          title: '帮助',
+          content: mdText,
+          mode: TextDialogMode.md,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
+    }
+  }
+
+  /// 删除选中规则（对应原项目 delSourceDialog Line 198-203）
+  Future<void> _deleteSelection(
+    TxtTocRuleState state,
+    TxtTocRuleViewModel notifier,
+  ) async {
+    final selectedRules = state.selectedRules;
+    if (selectedRules.isEmpty) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('确认删除'),
+        content: Text('确定要删除选中的 ${selectedRules.length} 个规则吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await notifier.delete(selectedRules.toList());
+      if (mounted) {
+        setState(() {
+          _isSelectionMode = false;
+        });
+      }
+    }
+  }
+
+  /// 导出选中规则到文件（对应原项目 menu_export_selection -> exportResult.launch Line 251-258）
+  ///
+  /// Android: 导出的是选中项到文件
+  /// 如果没有选中项，导出全部规则
+  Future<void> _exportSelection(List<TxtTocRule> selectedRules) async {
+    try {
+      // 如果没有选中项，导出全部规则（对齐原项目行为：导出 adapter.selection）
+      final rulesToExport = selectedRules.isNotEmpty ? selectedRules : null;
+
+      if (rulesToExport == null || rulesToExport.isEmpty) {
+        if (!mounted) return;
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('没有可导出的规则')));
         return;
       }
 
-      // 转换为 JSON 格式
-      final jsonList = rules.map((rule) => rule.toJson()).toList();
-      final jsonString = jsonEncode(jsonList);
+      // 转换为 JSON 格式（对应原项目 GSON.toJson(adapter.selection)）
+      final jsonList = rulesToExport.map((rule) => rule.toJson()).toList();
+      final jsonString = const JsonEncoder.withIndent('  ').convert(jsonList);
 
-      // 复制到剪贴板
-      await Clipboard.setData(ClipboardData(text: jsonString));
+      // 使用 file_selector 选择保存位置（对应原项目 exportResult.launch HandleFileContract.EXPORT）
+      const fileName = 'exportTxtTocRule.json';
+      final outputLocation = await getSaveLocation(
+        suggestedName: fileName,
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'JSON', extensions: ['json']),
+        ],
+      );
 
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('已导出 ${rules.length} 个规则到剪贴板')));
+      if (outputLocation == null) return;
+
+      // 写入文件
+      final file = File(outputLocation.path);
+      await file.writeAsString(jsonString);
+
+      // 复制路径到剪贴板（对应原项目 sendToClip(uri.toString())）
+      await Clipboard.setData(ClipboardData(text: outputLocation.path));
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('导出成功，路径已复制: ${outputLocation.path}')),
+      );
     } catch (e) {
-      if (!context.mounted) return;
+      if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('导出失败: $e')));

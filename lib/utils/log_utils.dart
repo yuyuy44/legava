@@ -21,6 +21,13 @@ class LogUtils {
   /// 时间格式（对应原项目 TIME_PATTERN）
   static const String timePattern = 'yy-MM-dd HH:mm:ss.SSS';
 
+  /// 日志时间格式化（对应原项目 LogUtils.logTimeFormat.format(Date)）
+  ///
+  /// 使用 timePattern 格式化日期时间，供 AppLogDialog 等场景使用
+  static String formatLogTime(DateTime dateTime) {
+    return _formatDate(dateTime, timePattern);
+  }
+
   /// 日志保留天数（对应原项目 7.days）
   static const int logRetentionDays = 7;
 

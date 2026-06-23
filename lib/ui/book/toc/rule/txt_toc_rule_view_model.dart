@@ -184,7 +184,7 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
     }
   }
 
-  /// 选择/取消选择规则
+  /// 选择/取消选择规则（对应原项目 adapter.toggleSelection）
   void toggleRuleSelection(TxtTocRule rule) {
     final selectedRules = List<TxtTocRule>.from(state.selectedRules);
 
@@ -197,7 +197,30 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
     state = state.copyWith(selectedRules: selectedRules);
   }
 
-  /// 全选/取消全选
+  /// 全选（对应原项目 adapter.selectAll）
+  void selectAll() {
+    state = state.copyWith(selectedRules: List.from(state.rules));
+  }
+
+  /// 清除选择
+  void clearSelection() {
+    state = state.copyWith(selectedRules: []);
+  }
+
+  /// 反选（对应原项目 adapter.revertSelection）
+  void revertSelection() {
+    final allRules = state.rules;
+    final currentSelected = state.selectedRules;
+    final newSelection = <TxtTocRule>[];
+    for (final rule in allRules) {
+      if (!currentSelected.contains(rule)) {
+        newSelection.add(rule);
+      }
+    }
+    state = state.copyWith(selectedRules: newSelection);
+  }
+
+  /// 全选/取消全选（保留用于兼容性）
   void selectAllRules() {
     if (state.selectedRules.length == state.rules.length) {
       state = state.copyWith(selectedRules: []);

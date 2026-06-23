@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/entities/book_group.dart';
 import 'package:legado_flutter/ui/file/file_picker_dialog.dart';
 import 'package:legado_flutter/ui/file/handle_file_contract.dart';
+import 'package:legado_flutter/utils/md5_utils.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 
 /// 分组编辑对话框 - 对应原 Android 项目的 GroupEditDialog
 class GroupEditDialog extends StatefulWidget {
@@ -33,7 +36,10 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
   bool _enableRefresh = true;
   String? _cover;
 
-  /// 选择封面图片（对应原项目 Line 83-87）
+  /// 选择封面图片（对应原项目 Line 39-57）
+  ///
+  /// 对应原项目: 使用 MD5Utils.md5Encode 对输入流进行 MD5 哈希命名，
+  /// 保存到 externalFiles/covers 目录
   Future<void> _selectCover() async {
     // 显示文件选择器
     final result = await showDialog<String>(
@@ -47,10 +53,45 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
       ),
     );
 
-    if (result != null && mounted) {
+    if (result == null || !mounted) return;
+
+    try {
+      // 对应原项目 Line 43-52:
+      // 读取文件字节并计算 MD5 哈希作为文件名
+      final sourceFile = File(result);
+      final fileBytes = await sourceFile.readAsBytes();
+      final md5Hash = MD5Utils.md5EncodeFile(fileBytes);
+
+      // 获取文件扩展名（对应原项目 suffix = fileDoc.name.substringAfterLast(".")）
+      final suffix = path.extension(result);
+
+      // 文件名: md5Hash.suffix（对应原项目 MD5Utils.md5Encode(tmp) + ".$suffix"）
+      final fileName = '$md5Hash$suffix';
+
+      // 获取外部文件目录（对应原项目 requireContext().externalFiles）
+      final externalDir = await getExternalStorageDirectory();
+      if (externalDir == null) return;
+      final coversDir = Directory('${externalDir.path}/covers');
+      if (!await coversDir.exists()) {
+        await coversDir.create(recursive: true);
+      }
+
+      // 创建目标文件（对应原项目 FileUtils.createFileIfNotExist(file, "covers", fileName)）
+      final coverPath = '${coversDir.path}/$fileName';
+
+      // 复制文件（对应原项目 inputStream.copyTo(outputStream)）
+      await sourceFile.copy(coverPath);
+
+      if (!mounted) return;
       setState(() {
-        _cover = result;
+        _cover = coverPath;
       });
+    } catch (e) {
+      // 对应原项目 appCtx.toastOnUi(e.localizedMessage)
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('选择封面失败: $e')));
     }
   }
 
