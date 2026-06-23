@@ -35,6 +35,31 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
   Widget build(BuildContext context) {
     return ListView(
         children: [
+          // ==================== 主题模式切换（对应原项目 menu_theme_mode）====================
+          // 对应原项目 ThemeConfigFragment.onMenuItemSelected Line 127-136:
+          // R.id.menu_theme_mode -> AppConfig.isNightTheme = !AppConfig.isNightTheme;
+          //                        ThemeConfig.applyDayNight(requireContext())
+          ListTile(
+            title: const Text('切换主题模式'),
+            subtitle: Text(
+              AppConfig.instance.isNightTheme ? '当前: 夜间模式' : '当前: 日间模式',
+            ),
+            trailing: Icon(
+              AppConfig.instance.isNightTheme
+                  ? Icons.dark_mode
+                  : Icons.light_mode,
+            ),
+            onTap: () {
+              // 切换日间/夜间主题（对应原项目 AppConfig.isNightTheme = !AppConfig.isNightTheme）
+              AppConfig.instance.isNightTheme = !AppConfig.instance.isNightTheme;
+              // 应用主题变更（对应原项目 ThemeConfig.applyDayNight(requireContext())）
+              theme_config_helper.ThemeConfig.applyDayNight(context);
+              setState(() {});
+            },
+          ),
+
+          const Divider(),
+
           // ==================== 通用设置（对应原项目 XML Line 5-60）====================
 
           // 更换图标（对应原项目 XML Line 5-13, launcherIcon IconListPreference）

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart'; // Canvas
 import 'column/base_column.dart';
+import 'column/text_column.dart';
 import 'text_page.dart';
 import 'package:legado_flutter/utils/canvasrecorder/canvas_recorder.dart'; // CanvasRecorder
 import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart'; // ChapterProvider
 import 'package:legado_flutter/ui/book/read/page/provider/text_chapter_layout.dart'; // FontMetrics
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legado_flutter/helpers/config/theme_config.dart'; // ThemeConfig
 import 'package:legado_flutter/models/read_book.dart'; // ReadBookNotifier (对应原项目 ReadBook)
 
 /// 文本行实体 - 对应原 Android 项目的 TextLine.kt
@@ -188,15 +190,30 @@ class TextLine {
   void draw(dynamic view, dynamic canvas) {
     if (canvas is! Canvas) return;
 
-    // Flutter 中暂不实现优化渲染模式，直接调用 drawTextLine
-    drawTextLine(view, canvas);
+    // 对应原项目 Line 146-152: 根据 AppConfig.optimizeRender 决定是否使用 CanvasRecorder 缓存
+    if (AppConfig.instance.optimizeRender) {
+      // 原项目使用 view.width，Flutter 中使用 ChapterProvider.viewWidth（对应 ContentTextView 宽度）
+      canvasRecorder.recordIfNeededThenDraw(
+        canvas,
+        ChapterProvider.viewWidth,
+        height.toInt(),
+        (recordCanvas) => drawTextLine(view, recordCanvas),
+      );
+    } else {
+      drawTextLine(view, canvas);
+    }
   }
 
   /// 绘制文本行（对应原项目 TextLine.drawTextLine Line 155-177）
   void drawTextLine(dynamic view, Canvas canvas) {
-    // 遍历所有列，调用列的 draw 方法（对应原项目 Line 159-161）
-    for (final column in columns) {
-      column.draw(view, canvas);
+    // 对应原项目 Line 156-162: 满足条件时使用快速绘制
+    if (checkFastDraw()) {
+      fastDrawTextLine(view, canvas);
+    } else {
+      // 遍历所有列，调用列的 draw 方法（对应原项目 Line 159-161）
+      for (final column in columns) {
+        column.draw(view, canvas);
+      }
     }
 
     // 墨水屏模式下的朗读和搜索下划线（对应原项目 Line 164-172）
@@ -221,6 +238,98 @@ class TextLine {
         ReadBookNotifier.instance?.book?.isImage != true) {
       drawUnderline(canvas);
     }
+  }
+
+  /// 快速绘制整行文本（对应原项目 TextLine.fastDrawTextLine Line 179-213）
+  ///
+  /// 当满足条件（无选中、无搜索结果、无图片）时，使用 TextPainter 一次性绘制整行文本，
+  /// 而非逐列绘制，提升渲染性能。
+  void fastDrawTextLine(dynamic view, Canvas canvas) {
+    // 获取文字颜色（对应原项目 Line 186-190）
+    final int textColor;
+    if (isReadAloud) {
+      // 对应原项目 ThemeStore.accentColor
+      textColor = ThemeConfig().accentColor;
+    } else {
+      // 对应原项目 ReadBookConfig.textColor
+      textColor = ReadBookConfig.instance.textColor;
+    }
+
+    // 获取字体度量（对应原项目 Line 181-185）
+    final fontMetrics = isTitle
+        ? ChapterProvider.titlePaintFontMetrics
+        : ChapterProvider.contentPaintFontMetrics;
+
+    // 计算 Y 坐标（与 TextColumn.draw 一致）
+    final y = (lineBase - lineTop) + (fontMetrics?.ascent ?? 0);
+
+    // 计算 X 偏移（对应原项目 Line 196-205）
+    // 原项目: val offsetX = if (atLeastApi35) letterSpacingHalf else extraLetterSpacingOffsetX
+    // Flutter 无 API 级别概念，使用 extraLetterSpacingOffsetX
+    final offsetX = extraLetterSpacingOffsetX;
+
+    // 绘制整行文本（对应原项目 Line 205: canvas.drawText(text, indentSize, text.length, startX + offsetX, lineBase - lineTop, paint)）
+    final drawText = indentSize < text.length ? text.substring(indentSize) : '';
+    if (drawText.isNotEmpty) {
+      final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
+      final fontSize = isTitle
+          ? ChapterProvider.titlePaint?.text?.style?.fontSize ?? 16.0
+          : ChapterProvider.contentPaint?.text?.style?.fontSize ?? 16.0;
+      final textBold = ReadBookConfig.shareConfig?.textBold ?? 0;
+      final fontWeight = isTitle
+          ? (textBold == 1
+                ? FontWeight.w900
+                : textBold == 2
+                ? FontWeight.normal
+                : FontWeight.bold)
+          : (textBold == 1
+                ? FontWeight.bold
+                : textBold == 2
+                ? FontWeight.w300
+                : FontWeight.normal);
+
+      final span = TextSpan(
+        text: drawText,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: fontWeight,
+          color: Color(textColor),
+          letterSpacing: letterSpacing + extraLetterSpacing,
+        ),
+      );
+
+      final painter = TextPainter(
+        text: span,
+        textDirection: TextDirection.ltr,
+      );
+      painter.layout();
+      painter.paint(canvas, Offset(startX + offsetX, y));
+    }
+
+    // 绘制选中列的背景矩形（对应原项目 Line 207-212）
+    for (final column in columns) {
+      if (column is TextColumn && column.selected) {
+        final selectedPaint = Paint()
+          ..color = Colors.blue.withValues(alpha: 0.3)
+          ..style = PaintingStyle.fill;
+        canvas.drawRect(
+          Rect.fromLTWH(column.start, 0.0, column.end - column.start, height),
+          selectedPaint,
+        );
+      }
+    }
+  }
+
+  /// 判断是否可以使用快速绘制（对应原项目 TextLine.checkFastDraw Line 229-237）
+  bool checkFastDraw() {
+    if (!AppConfig.instance.optimizeRender ||
+        exceed ||
+        !onlyTextColumn ||
+        textPage.isMsgPage) {
+      return false;
+    }
+    // Flutter 中 wordSpacing 始终可用，无需原项目的 atLeastApi26/wordSpacingWorking 检查
+    return searchResultColumnCount == 0;
   }
 
   /// 绘制下划线（对应原项目 TextLine.drawUnderline Line 218-227）

@@ -1,5 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/event_bus.dart' as event_bus;
+import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legado_flutter/data/entities/book_chapter.dart';
+import 'package:legado_flutter/utils/event_bus_extensions.dart';
 import 'search_content_view_model.dart';
 import 'search_result.dart';
 
@@ -18,6 +23,9 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
 
+  /// SAVE_CONTENT 事件订阅（对应原项目 SearchContentActivity.observeLiveBus）
+  StreamSubscription? _saveContentSub;
+
   @override
   void initState() {
     super.initState();
@@ -28,10 +36,35 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
           .read(searchContentViewModelProvider.notifier)
           .initBook(widget.bookUrl);
     });
+
+    // 监听 SAVE_CONTENT 事件（对应原项目 observeLiveBus: observeEvent<Pair<Book, BookChapter>>(EventBus.SAVE_CONTENT)）
+    // 当章节内容保存后，更新缓存章节名并刷新对应项
+    _saveContentSub = eventBus.listen(
+      event_bus.EventBus.saveContent,
+      (data) {
+        // 事件数据格式：{'book': Book, 'chapter': BookChapter}
+        if (data is! Map) return;
+        final eventBook = data['book'];
+        final chapter = data['chapter'];
+        if (eventBook is! Book || chapter is! BookChapter) return;
+
+        // 检查是否是当前书籍（对应原项目 viewModel.book?.bookUrl?.let { bookUrl -> if (book.bookUrl == bookUrl) ... }）
+        final currentBook = ref.read(searchContentViewModelProvider).book;
+        if (currentBook == null || eventBook.bookUrl != currentBook.bookUrl) {
+          return;
+        }
+
+        // 添加缓存文件名并刷新（对应原项目 viewModel.cacheChapterNames.add(chapter.getFileName()); adapter.notifyItemChanged(chapter.index, true)）
+        ref
+            .read(searchContentViewModelProvider.notifier)
+            .addCacheFileName(chapter.getFileName());
+      },
+    );
   }
 
   @override
   void dispose() {
+    _saveContentSub?.cancel();
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -182,7 +215,10 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                     itemCount: state.searchResults.length,
                     itemBuilder: (context, index) {
                       final result = state.searchResults[index];
-                      return _buildSearchResultItem(result);
+                      return _buildSearchResultItem(
+                        result,
+                        state.durChapterIndex,
+                      );
                     },
                   ),
           ),
@@ -261,16 +297,28 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
   }
 
   /// 构建搜索结果项
-  Widget _buildSearchResultItem(SearchResult result) {
+  ///
+  /// [durChapterIndex] 当前阅读章节索引（对应原项目 SearchContentAdapter.Callback.durChapterIndex()）
+  /// 当搜索结果的 chapterIndex 与 durChapterIndex 相同时，使用粗体高亮显示
+  Widget _buildSearchResultItem(SearchResult result, int durChapterIndex) {
+    // 对应原项目 SearchContentAdapter.convert: val isDur = callback.durChapterIndex() == item.chapterIndex
+    final isDur = durChapterIndex == result.chapterIndex;
+
     return ListTile(
       title: Text(
         result.chapterTitle,
-        style: const TextStyle(fontWeight: FontWeight.bold),
+        style: TextStyle(
+          fontWeight: isDur ? FontWeight.bold : FontWeight.normal,
+        ),
       ),
       subtitle: Text(
         result.resultText,
         maxLines: 3,
         overflow: TextOverflow.ellipsis,
+        // 对应原项目 tvSearchResult.paint.isFakeBoldText = isDur
+        style: TextStyle(
+          fontWeight: isDur ? FontWeight.bold : FontWeight.normal,
+        ),
       ),
       onTap: () {
         // 跳转到对应章节和位置（对应原项目 SearchContentActivity.openSearchResult Line 241-252）

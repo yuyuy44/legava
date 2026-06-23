@@ -19,14 +19,35 @@ class HttpTtsEditDialog extends ConsumerStatefulWidget {
 
 class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
   final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _urlController = TextEditingController();
+  // URL 字段使用语法高亮（对应原项目 tvUrl.addLegadoPattern/addJsonPattern/addJsPattern）
+  final CodeHighlightController _urlController = CodeHighlightController(
+    applyLegadoPattern: true,
+    applyJsonPattern: true,
+    applyJsPattern: true,
+  );
   final TextEditingController _contentTypeController = TextEditingController();
   final TextEditingController _concurrentRateController =
       TextEditingController();
-  final TextEditingController _loginUrlController = TextEditingController();
-  final TextEditingController _loginUiController = TextEditingController();
-  final TextEditingController _loginCheckJsController = TextEditingController();
-  final TextEditingController _headerController = TextEditingController();
+  // 登录URL 字段使用语法高亮（对应原项目 tvLoginUrl.addLegadoPattern/addJsonPattern/addJsPattern）
+  final CodeHighlightController _loginUrlController = CodeHighlightController(
+    applyLegadoPattern: true,
+    applyJsonPattern: true,
+    applyJsPattern: true,
+  );
+  // 登录UI 字段使用 JSON 高亮（对应原项目 tvLoginUi.addJsonPattern）
+  final CodeHighlightController _loginUiController = CodeHighlightController(
+    applyJsonPattern: true,
+  );
+  // 登录检查JS 字段使用 JS 高亮（对应原项目 tvLoginCheckJs.addJsPattern）
+  final CodeHighlightController _loginCheckJsController = CodeHighlightController(
+    applyJsPattern: true,
+  );
+  // 请求头字段使用语法高亮（对应原项目 tvHeaders.addLegadoPattern/addJsonPattern/addJsPattern）
+  final CodeHighlightController _headerController = CodeHighlightController(
+    applyLegadoPattern: true,
+    applyJsonPattern: true,
+    applyJsPattern: true,
+  );
 
   @override
   void initState() {
@@ -439,4 +460,139 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
       ],
     );
   }
+}
+
+/// 代码语法高亮 TextEditingController
+///
+/// 对应原项目 CodeView + CodeViewExtensions.kt 的语法高亮功能。
+/// 通过重写 buildTextSpan 方法，在 TextField 中显示高亮的代码。
+///
+/// 支持三种高亮模式（对应原项目的 addLegadoPattern/addJsonPattern/addJsPattern）：
+/// - [applyLegadoPattern]: Legado 规则模式（||, &&, %%, @js:, @Json:, @css:, @@, @XPath:）
+/// - [applyJsonPattern]: JSON 模式（"key":, ", {, }, [, ]）
+/// - [applyJsPattern]: JS 模式（var, 操作符, \n）
+class CodeHighlightController extends TextEditingController {
+  CodeHighlightController({
+    super.text,
+    this.applyLegadoPattern = false,
+    this.applyJsonPattern = false,
+    this.applyJsPattern = false,
+  });
+
+  /// 是否应用 Legado 规则模式
+  final bool applyLegadoPattern;
+
+  /// 是否应用 JSON 模式
+  final bool applyJsonPattern;
+
+  /// 是否应用 JS 模式
+  final bool applyJsPattern;
+
+  // 颜色定义（对应原项目 res/values/colors.xml 中的 Material Design 颜色）
+  static const Color _legadoColor = Color(0xFFE65100); // md_orange_900
+  static const Color _jsonColor = Color(0xFF1565C0); // md_blue_800
+  static const Color _wrapColor = Color(0xFF607D8B); // md_blue_grey_500
+  static const Color _operationColor = Color(0xFFE65100); // md_orange_900
+  static const Color _jsColor = Color(0xFF039BE5); // md_light_blue_600
+
+  // 正则模式（对应原项目 CodeViewExtensions.kt 中的 Pattern 定义）
+  static final RegExp _legadoRegExp =
+      RegExp(r'\|\||&&|%%|@js:|@Json:|@css:|@@|@XPath:');
+  static final RegExp _jsonRegExp =
+      RegExp(r'"[A-Za-z0-9]*?"\:|"|\{|\}|\[|\]');
+  static final RegExp _wrapRegExp = RegExp(r'\\n');
+  static final RegExp _operationRegExp = RegExp(
+      r':|==|>|<|!=|>=|<=|->|=|%|-|-=|%=|\+|\-|\-=|\+=|\^|\&|\|::|\?|\*');
+  static final RegExp _jsRegExp = RegExp(r'\bvar\b');
+
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    final text = this.text;
+    if (text.isEmpty) {
+      return TextSpan(text: '', style: style);
+    }
+
+    // 对应原项目 CodeView.highlight: 文本过长（>1024）时不高亮
+    if (text.length > 1024) {
+      return TextSpan(text: text, style: style);
+    }
+
+    // 收集所有匹配项（对应原项目 CodeView.highlightSyntax）
+    final matches = <_HighlightMatch>[];
+
+    if (applyLegadoPattern) {
+      for (final m in _legadoRegExp.allMatches(text)) {
+        matches.add(_HighlightMatch(m.start, m.end, _legadoColor));
+      }
+    }
+    if (applyJsonPattern) {
+      for (final m in _jsonRegExp.allMatches(text)) {
+        matches.add(_HighlightMatch(m.start, m.end, _jsonColor));
+      }
+    }
+    if (applyJsPattern) {
+      for (final m in _wrapRegExp.allMatches(text)) {
+        matches.add(_HighlightMatch(m.start, m.end, _wrapColor));
+      }
+      for (final m in _operationRegExp.allMatches(text)) {
+        matches.add(_HighlightMatch(m.start, m.end, _operationColor));
+      }
+      for (final m in _jsRegExp.allMatches(text)) {
+        matches.add(_HighlightMatch(m.start, m.end, _jsColor));
+      }
+    }
+
+    // 无匹配项时直接返回
+    if (matches.isEmpty) {
+      return TextSpan(text: text, style: style);
+    }
+
+    // 按起始位置排序
+    matches.sort((a, b) => a.start.compareTo(b.start));
+
+    // 移除重叠匹配（保留先出现的，对应原项目按顺序应用 span 的效果）
+    final nonOverlapping = <_HighlightMatch>[];
+    int lastEnd = 0;
+    for (final match in matches) {
+      if (match.start >= lastEnd) {
+        nonOverlapping.add(match);
+        lastEnd = match.end;
+      }
+    }
+
+    // 构建 TextSpan 列表
+    final children = <TextSpan>[];
+    int currentPos = 0;
+    for (final match in nonOverlapping) {
+      if (match.start > currentPos) {
+        children.add(TextSpan(
+          text: text.substring(currentPos, match.start),
+          style: style,
+        ));
+      }
+      children.add(TextSpan(
+        text: text.substring(match.start, match.end),
+        style: style?.copyWith(color: match.color),
+      ));
+      currentPos = match.end;
+    }
+    if (currentPos < text.length) {
+      children.add(TextSpan(text: text.substring(currentPos), style: style));
+    }
+
+    return TextSpan(children: children, style: style);
+  }
+}
+
+/// 语法高亮匹配项
+class _HighlightMatch {
+  final int start;
+  final int end;
+  final Color color;
+
+  _HighlightMatch(this.start, this.end, this.color);
 }

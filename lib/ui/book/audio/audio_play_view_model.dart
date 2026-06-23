@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legado_flutter/constants/book_type.dart';
+import 'package:legado_flutter/constants/event_bus.dart' as event_bus;
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
@@ -80,18 +82,33 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
     }
   }
 
-  /// 换源（对应原项目 changeTo）
+  /// 换源（对应原项目 AudioPlayViewModel.changeTo + AudioPlayActivity.changeTo）
+  ///
+  /// 原项目 AudioPlayActivity.changeTo 中判断 book.isAudio：
+  /// - 音频书籍：调用 viewModel.changeTo 进行换源
+  /// - 非音频书籍：停止播放、迁移数据、跳转阅读界面、finish
+  ///
+  /// Flutter 实现：非音频书籍时设置错误提示并返回（对应原项目非音频分支的简化处理）
   Future<void> changeTo(
     BookSource source,
     Book book,
     List<BookChapter> toc,
   ) async {
+    // 对应原项目 AudioPlayActivity.changeTo: if (book.isAudio)
+    if (!book.isAudio) {
+      state = state.copyWith(error: '所选择的源不是音频源');
+      return;
+    }
+
     try {
       // 调用 Book.migrateTo（对应原项目 Line 97）
       final oldBook = AudioPlayNotifier.instance.book;
       if (oldBook != null) {
         book = oldBook.migrateTo(book, toc);
       }
+
+      // 移除更新错误标记（对应原项目 book.removeType(BookType.updateError)）
+      book.removeType([BookType.updateError]);
 
       // 删除旧书籍
       if (oldBook != null) {
@@ -109,8 +126,14 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
       for (final chapter in toc) {
         await _bookChapterDao.insertChapter(chapter: chapter);
       }
+
+      // 更新当前章节信息（对应原项目 AudioPlay.upDurChapter()）
+      await AudioPlayNotifier.instance.upDurChapter();
     } catch (e) {
       // ignore
+    } finally {
+      // 对应原项目 onFinally { postEvent(EventBus.SOURCE_CHANGED, book.bookUrl) }
+      event_bus.postEvent(event_bus.EventBus.sourceChanged, book.bookUrl);
     }
   }
 

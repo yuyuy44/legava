@@ -65,6 +65,17 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
 
   /// 初始化事件总线监听（对应原项目 observeLiveBus）
   void _initEventListeners() {
+    // 监听媒体按钮事件（对应原项目 observeEvent<Boolean>(EventBus.MEDIA_BUTTON)）
+    // 收到媒体按钮事件时触发播放/暂停切换
+    _eventSubscriptions.add(
+      eventBus.listen(event_constants.EventBus.mediaButton, (data) {
+        if (!mounted) return;
+        if (data == true) {
+          _playButton();
+        }
+      }),
+    );
+
     // 监听音频副标题（对应原项目 observeEventSticky<AUDIO_SUB_TITLE>）
     _eventSubscriptions.add(
       eventBus.listen(event_constants.EventBus.audioSubTitle, (data) {
@@ -143,6 +154,23 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
       return '$hours:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
     }
     return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
+
+  /// 播放按钮处理（对应原项目 playButton）
+  ///
+  /// 根据当前播放状态执行不同操作：
+  /// - PLAY -> 暂停
+  /// - PAUSE -> 恢复播放
+  /// - 其他 -> 加载或获取播放地址
+  void _playButton() {
+    final audioState = ref.read(audioPlayProvider);
+    if (audioState.isPlaying) {
+      ref.read(audioPlayProvider.notifier).pause();
+    } else if (audioState.isPaused) {
+      ref.read(audioPlayProvider.notifier).play();
+    } else {
+      ref.read(audioPlayProvider.notifier).loadOrUpPlayUrl();
+    }
   }
 
   @override
@@ -255,6 +283,19 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                     color: Theme.of(context)
                         .scaffoldBackgroundColor
                         .withValues(alpha: 0.6),
+                  ),
+                ),
+              ),
+            // 加载进度指示器（对应原项目 progressLoading，通过 upLoading 回调控制显示/隐藏）
+            if (audioState.isLoading)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: LinearProgressIndicator(
+                  backgroundColor: Colors.transparent,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    Theme.of(context).primaryColor,
                   ),
                 ),
               ),
@@ -673,59 +714,46 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     });
   }
 
-  /// 显示定时关闭对话框
+  /// 显示定时关闭对话框（对应原项目 TimerSliderPopup）
+  ///
+  /// 使用 Slider 实时调整定时时间，滑动时立即调用 AudioPlay.setTimer
   Future<void> _showTimerDialog() async {
     final notifier = ref.read(audioPlayProvider.notifier);
-    final currentMinutes = notifier.timeMinute;
+    var minutes = notifier.timeMinute;
 
     await showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
-          var minutes = currentMinutes;
           return AlertDialog(
             title: const Text('定时关闭'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.remove_circle_outline),
-                      onPressed: () {
-                        setState(() {
-                          if (minutes > 0) minutes--;
-                        });
-                      },
-                    ),
-                    Text(
-                      '$minutes 分钟',
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.add_circle_outline),
-                      onPressed: () {
-                        setState(() {
-                          minutes++;
-                        });
-                      },
-                    ),
-                  ],
+                Text(
+                  '$minutes 分钟',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                // 对应原项目 TimerSliderPopup 的 SeekBar，max = 180
+                Slider(
+                  value: minutes.toDouble(),
+                  max: 180,
+                  divisions: 180,
+                  // 对应原项目 onProgressChanged: if (fromUser) AudioPlay.setTimer(progress)
+                  // 滑动时实时调用 setTimer，无需点击"确定"
+                  onChanged: (value) {
+                    setState(() {
+                      minutes = value.toInt();
+                    });
+                    notifier.setTimer(minutes);
+                  },
                 ),
               ],
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('取消'),
-              ),
-              TextButton(
-                onPressed: () {
-                  notifier.setTimer(minutes);
-                  Navigator.pop(context);
-                },
-                child: const Text('确定'),
+                child: const Text('关闭'),
               ),
             ],
           );

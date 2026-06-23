@@ -76,4 +76,19 @@ class CanvasRecorder {
     record(width, height, block);
     return true;
   }
+
+  /// 如果需要则录制并绘制（对应原项目 CanvasRecorderExtensions.kt Line 36-44）
+  ///
+  /// 先按需录制到 Picture 缓存，再将缓存绘制到目标 canvas
+  void recordIfNeededThenDraw(
+    Canvas canvas,
+    int width,
+    int height,
+    void Function(Canvas) block,
+  ) {
+    if (needRecord()) {
+      record(width, height, block);
+    }
+    draw(canvas);
+  }
 }

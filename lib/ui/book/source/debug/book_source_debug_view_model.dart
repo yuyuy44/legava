@@ -126,9 +126,12 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
   }
 
   /// 加载发现分类（对应原项目 initExploreKinds Line 125-156）
-  Future<void> loadExploreKinds() async {
+  ///
+  /// 返回 true 表示发生错误（对应原项目 ERROR 分支或 catch 分支），
+  /// 调用方可据此关闭帮助视图并清除搜索框焦点。
+  Future<bool> loadExploreKinds() async {
     final bookSource = state.bookSource;
-    if (bookSource == null) return;
+    if (bookSource == null) return false;
 
     try {
       final kinds = await bookSource.exploreKinds();
@@ -139,30 +142,38 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
       if (filteredKinds.isNotEmpty) {
         final first = filteredKinds.first;
         if (first.title.startsWith('ERROR:')) {
-          // 获取发现出错，添加日志
+          // 获取发现出错，添加日志（对应原项目 adapter.addItem("获取发现出错\n${it.url}")）
           addLog(-1, '获取发现出错\n${first.url}');
           state = state.copyWith(exploreKinds: filteredKinds);
-          return;
+          return true; // 发生错误
         }
       }
 
       state = state.copyWith(exploreKinds: filteredKinds);
+      return false;
     } catch (e) {
+      // 对应原项目 catch (e: NullPointerException) 分支
       addLog(-1, '获取发现出错 JSON 数据错误\n$e');
+      return true; // 发生错误
     }
   }
 
   /// 刷新发现分类缓存（对应原项目 menu_refresh_explore）
-  Future<void> refreshExploreKinds() async {
+  ///
+  /// 返回 true 表示加载发现分类时发生错误。
+  Future<bool> refreshExploreKinds() async {
     final bookSource = state.bookSource;
-    if (bookSource == null) return;
+    if (bookSource == null) return false;
 
     try {
       await bookSource.clearExploreKindsCache();
+      // 对应原项目 adapter.clearItems()
+      clearLogs();
       state = state.copyWith(exploreKinds: [], selectedExploreIndex: 0);
-      await loadExploreKinds();
+      return await loadExploreKinds();
     } catch (e) {
       addLog(-1, '刷新发现分类失败: $e');
+      return true;
     }
   }
 
@@ -185,18 +196,27 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
     return state.exploreKinds.map((k) => k.title).toList();
   }
 
-  /// 开始调试（对应原项目 startSearch Line 78）
-  Future<void> startDebug(String keyword) async {
+  /// 开始调试（对应原项目 BookSourceDebugModel.startDebug Line 34-43）
+  ///
+  /// [start] 回调在调试开始时调用（对应原项目 onStart，用于显示加载状态）。
+  /// [error] 回调在书源获取失败或调试异常时调用（对应原项目 onError）。
+  Future<void> startDebug(
+    String keyword, {
+    void Function()? start,
+    void Function()? error,
+  }) async {
     final bookSourceUrl = Debug.debugSource;
     if (bookSourceUrl == null) {
-      state = state.copyWith(error: '未初始化书源');
+      // 对应原项目 onError
+      error?.call();
       return;
     }
 
     try {
       final bookSource = await appDb.bookSourceDao.getBookSource(bookSourceUrl);
       if (bookSource == null) {
-        state = state.copyWith(error: '书源不存在');
+        // 对应原项目 bookSource!! 抛出 NPE 触发 onError
+        error?.call();
         return;
       }
 
@@ -208,21 +228,40 @@ class BookSourceDebugNotifier extends StateNotifier<BookSourceDebugState> {
         contentSrc: '',
       );
 
+      // 调用 start 回调（对应原项目 onStart，显示加载状态）
+      start?.call();
+
       // 调用 Debug.startDebugBook（对应原项目 Line 78）
       await Debug.startDebugBook(bookSource, keyword);
     } catch (e) {
+      // 对应原项目 onError
+      error?.call();
       state = state.copyWith(error: '调试失败: $e');
     }
   }
 
   /// 添加日志项
+  ///
+  /// 对应原项目 BookSourceDebugActivity Line 53-60:
+  /// 当 state == -1（错误）或 state == 1000（完成）时，隐藏加载状态。
   void addLog(int logState, String message) {
     final newLog = DebugLogItem(
       state: logState,
       message: message,
       timestamp: DateTime.now(),
     );
-    state = state.copyWith(logs: [...state.logs, newLog]);
+    // 对应原项目: if (state == -1 || state == 1000) { binding.rotateLoading.gone() }
+    final isLoading =
+        (logState == -1 || logState == 1000) ? false : state.isLoading;
+    state = state.copyWith(
+      logs: [...state.logs, newLog],
+      isLoading: isLoading,
+    );
+  }
+
+  /// 设置加载状态（对应原项目 binding.rotateLoading.visible()/gone()）
+  void setLoading(bool loading) {
+    state = state.copyWith(isLoading: loading);
   }
 
   /// 存储源码（对应原项目 printLog 中 state 10/20/30/40 的处理）

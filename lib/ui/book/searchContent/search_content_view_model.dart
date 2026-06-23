@@ -4,7 +4,9 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
 import 'package:legado_flutter/helpers/book/content_processor.dart'; // ContentProcessor
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/constants/app_log.dart'; // AppLog
+import 'package:legado_flutter/utils/chinese_utils.dart'; // ChineseUtils
 import 'search_result.dart';
 
 /// 全文搜索状态
@@ -20,6 +22,16 @@ class SearchContentState {
   final int searchedChapters; // 已搜索章节数
   final bool searchCancelled; // 搜索是否被取消
 
+  /// 缓存章节文件名集合（对应原项目 viewModel.cacheChapterNames）
+  ///
+  /// 用于判断哪些章节已缓存内容，避免搜索未缓存章节
+  final Set<String> cacheChapterNames;
+
+  /// 当前阅读章节索引（对应原项目 SearchContentActivity.durChapterIndex）
+  ///
+  /// 用于在搜索结果列表中高亮当前章节
+  final int durChapterIndex;
+
   const SearchContentState({
     this.book,
     this.searchResults = const [],
@@ -31,6 +43,8 @@ class SearchContentState {
     this.totalChapters = 0,
     this.searchedChapters = 0,
     this.searchCancelled = false,
+    this.cacheChapterNames = const {},
+    this.durChapterIndex = 0,
   });
 
   SearchContentState copyWith({
@@ -44,6 +58,8 @@ class SearchContentState {
     int? totalChapters,
     int? searchedChapters,
     bool? searchCancelled,
+    Set<String>? cacheChapterNames,
+    int? durChapterIndex,
   }) {
     return SearchContentState(
       book: book ?? this.book,
@@ -56,6 +72,8 @@ class SearchContentState {
       totalChapters: totalChapters ?? this.totalChapters,
       searchedChapters: searchedChapters ?? this.searchedChapters,
       searchCancelled: searchCancelled ?? this.searchCancelled,
+      cacheChapterNames: cacheChapterNames ?? this.cacheChapterNames,
+      durChapterIndex: durChapterIndex ?? this.durChapterIndex,
     );
   }
 }
@@ -70,7 +88,7 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
 
   SearchContentNotifier() : super(const SearchContentState());
 
-  /// 初始化书籍（对应原项目 initBook Line 26-36）
+  /// 初始化书籍（对应原项目 initBook Line 26-36 + initCacheFileNames）
   Future<void> initBook(String bookUrl) async {
     state = state.copyWith(isLoading: true, error: null);
 
@@ -81,11 +99,29 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
         return;
       }
 
-      state = state.copyWith(book: book, isLoading: false);
+      // 获取缓存章节文件名（对应原项目 initCacheFileNames: viewModel.cacheChapterNames.addAll(BookHelp.getChapterFiles(book))）
+      final cacheNames = await BookHelp.getChapterFiles(book);
+
+      state = state.copyWith(
+        book: book,
+        isLoading: false,
+        cacheChapterNames: cacheNames,
+        // 对应原项目 durChapterIndex = it.durChapterIndex
+        durChapterIndex: book.durChapterIndex,
+      );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '初始化失败: $e');
       AppLog().put('SearchContent: 初始化失败', error: e);
     }
+  }
+
+  /// 添加缓存章节文件名（对应原项目 SAVE_CONTENT 事件中 viewModel.cacheChapterNames.add(chapter.getFileName())）
+  ///
+  /// 当章节内容保存后调用，更新缓存状态
+  void addCacheFileName(String fileName) {
+    final updatedNames = Set<String>.from(state.cacheChapterNames);
+    updatedNames.add(fileName);
+    state = state.copyWith(cacheChapterNames: updatedNames);
   }
 
   /// 切换替换规则开关（对应原项目 menu_enable_replace）
@@ -111,6 +147,14 @@ class SearchContentNotifier extends StateNotifier<SearchContentState> {
       final chapterContent = await BookHelp.getContent(book, chapter);
       if (chapterContent == null || chapterContent.isEmpty) {
         return [];
+      }
+
+      // 繁简转换章节标题（对应原项目 Line 46-50: chapter.title = when (AppConfig.chineseConverterType) { ... }）
+      final chineseConverterType = AppConfig.instance.chineseConverterType;
+      if (chineseConverterType == 1) {
+        chapter.title = await ChineseUtils.t2sConvert(chapter.title);
+      } else if (chineseConverterType == 2) {
+        chapter.title = await ChineseUtils.s2tConvert(chapter.title);
       }
 
       // 2. 应用内容处理器（对应原项目 Line 48-50: ContentProcessor.getContent）

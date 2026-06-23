@@ -51,7 +51,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
   }
 
   /// 初始化帮助视图（对应原项目 initHelpView Line 93-122）
-  void _initHelpView(dynamic bookSource) {
+  void _initHelpView(dynamic bookSource) async {
     // 设置 checkKeyWord（对应原项目 Line 94-98）
     final checkKeyWord = bookSource.ruleSearch?.checkKeyWord;
     if (checkKeyWord != null && checkKeyWord.trim().isNotEmpty) {
@@ -59,7 +59,14 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
     }
 
     // 加载发现分类（对应原项目 initExploreKinds Line 121）
-    ref.read(bookSourceDebugProvider.notifier).loadExploreKinds();
+    final hasError =
+        await ref.read(bookSourceDebugProvider.notifier).loadExploreKinds();
+    if (hasError && mounted) {
+      // 关闭帮助视图并清除搜索框焦点
+      // 对应原项目: openOrCloseHelp(false); searchView.clearFocus();
+      setState(() => _showHelp = false);
+      _searchFocusNode.unfocus();
+    }
   }
 
   @override
@@ -76,7 +83,21 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
       key = '我的';
     }
     ref.read(bookSourceDebugProvider.notifier).clearLogs();
-    ref.read(bookSourceDebugProvider.notifier).startDebug(key);
+    ref.read(bookSourceDebugProvider.notifier).startDebug(
+      key,
+      // start 回调：显示加载状态（对应原项目 binding.rotateLoading.visible()）
+      start: () {
+        ref.read(bookSourceDebugProvider.notifier).setLoading(true);
+      },
+      // error 回调：显示错误提示（对应原项目 toastOnUi("未获取到书源")）
+      error: () {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('未获取到书源')),
+          );
+        }
+      },
+    );
   }
 
   /// 前缀自动补全（对应原项目 prefixAutoComplete Line 158-169）
@@ -486,11 +507,27 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
         _showSourceDialog('content_src'.getString(context), state.contentSrc);
         break;
       case 'menu_refresh_explore':
-        notifier.refreshExploreKinds();
+        // 对应原项目: openOrCloseHelp(true); initExploreKinds()
+        _refreshExploreKinds(notifier);
         break;
       case 'menu_help':
         _showHelpDialog();
         break;
+    }
+  }
+
+  /// 刷新发现分类（对应原项目 menu_refresh_explore Line 203-208）
+  ///
+  /// 对应原项目: adapter.clearItems(); openOrCloseHelp(true); initExploreKinds()
+  Future<void> _refreshExploreKinds(BookSourceDebugNotifier notifier) async {
+    // 打开帮助视图（对应原项目 openOrCloseHelp(true)）
+    setState(() => _showHelp = true);
+    final hasError = await notifier.refreshExploreKinds();
+    if (hasError && mounted) {
+      // 关闭帮助视图并清除搜索框焦点
+      // 对应原项目 initExploreKinds 错误时: openOrCloseHelp(false); searchView.clearFocus()
+      setState(() => _showHelp = false);
+      _searchFocusNode.unfocus();
     }
   }
 }

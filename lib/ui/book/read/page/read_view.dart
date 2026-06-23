@@ -160,12 +160,18 @@ class _ReadViewState extends ConsumerState<ReadView>
   final GlobalKey<legado_page.PageViewState> curPageKey = GlobalKey();
 
   // 页面视图 getter（对应原项目 Line 32-34）
+  // TODO: 三页预渲染机制 需实现 prevPage/nextPage
+  // 原项目 Android 使用 3 个 PageView 实例（prevPage, curPage, nextPage）进行预渲染，
+  // 翻页时直接显示已渲染好的页面以提升流畅度。
+  // Flutter 使用 Widget 树构建 UI，三页预渲染机制与 Flutter 架构不同，
+  // 需使用 IndexedStack 或 PageView 实现预渲染，暂返回 null。
   @override
   legado_page.PageViewState? get prevPage => null;
 
   @override
   legado_page.PageViewState? get curPage => curPageKey.currentState;
 
+  // TODO: 三页预渲染机制 需实现 prevPage/nextPage（同上）
   @override
   legado_page.PageViewState? get nextPage => null;
 
@@ -504,6 +510,98 @@ class _ReadViewState extends ConsumerState<ReadView>
   @override
   void invalidate() {
     setState(() {});
+  }
+
+  /// 更新状态栏（对应原项目 ReadView.upStatusBar Line 276-280）
+  void upStatusBar() {
+    // TODO: 批量更新 需通过状态管理实现
+    // 原项目 Android 调用 curPage/prevPage/nextPage 的 upStatusBar() 批量更新 3 个页面。
+    // Flutter 没有 3 个页面实例，通过 setState 自动重建。
+    setState(() {});
+  }
+
+  /// 更新样式（对应原项目 ReadView.upStyle Line 605-610）
+  void upStyle() {
+    // TODO: 批量更新 需通过状态管理实现
+    // 原项目调用 ChapterProvider.upStyle() 后批量更新 3 个页面。
+    // Flutter 中 ChapterProvider.upStyle() 更新静态配置，setState 触发重建。
+    ChapterProvider.upStyle();
+    setState(() {});
+  }
+
+  /// 更新背景（对应原项目 ReadView.upBg Line 615-620）
+  void upBg() {
+    // TODO: 批量更新 需通过状态管理实现
+    // 原项目调用 ReadBookConfig.upBg(width, height) 后批量更新 3 个页面。
+    // Flutter 中通过 setState 自动重建。
+    setState(() {});
+  }
+
+  /// 更新背景透明度（对应原项目 ReadView.upBgAlpha Line 625-629）
+  void upBgAlpha() {
+    // TODO: 批量更新 需通过状态管理实现
+    // 原项目批量更新 3 个页面的背景透明度。Flutter 中通过 setState 自动重建。
+    setState(() {});
+  }
+
+  /// 更新时间信息（对应原项目 ReadView.upTime Line 634-638）
+  void upTime() {
+    // TODO: 批量更新 需通过状态管理实现
+    // 原项目批量更新 3 个页面的时间显示。Flutter 中通过 setState 自动重建。
+    setState(() {});
+  }
+
+  /// 更新电量信息（对应原项目 ReadView.upBattery Line 643-647）
+  void upBattery(int battery) {
+    // TODO: 批量更新 需通过状态管理实现
+    // 原项目批量更新 3 个页面的电量显示。Flutter 中通过 setState 自动重建。
+    curPage?.battery = battery;
+    setState(() {});
+  }
+
+  /// 从选择位置开始朗读（对应原项目 ReadView.aloudStartSelect Line 652-665）
+  Future<void> aloudStartSelect() async {
+    final selectStartPos = curPage?.selectStartPos;
+    if (selectStartPos == null) return;
+
+    var pagePos = selectStartPos.relativePagePos;
+    final line = selectStartPos.lineIndex;
+    final column = selectStartPos.columnIndex;
+
+    // TODO: 三页预渲染机制 需实现页面导航
+    // 原项目通过 ReadBook.moveToNextPage() / ReadBook.moveToNextChapterAwait() 导航到选择起始页。
+    // Flutter 中 prevPage/nextPage 未实现，暂无法跨页导航。
+    while (pagePos > 0) {
+      // TODO: ReadBook.moveToNextPage 需实现
+      pagePos--;
+    }
+
+    final startPos =
+        curPage?.textPage.getPosByLineColumn(line, column) ?? 0;
+    // TODO: ReadBook.readAloud(startPos) 需实现
+    // Flutter 的 ReadAloudNotifier.start API 接收 chapterIndex/paragraphIndex，
+    // 与原项目 readAloud(startPos: Int) 签名不同，需适配转换。
+    ref.read(readAloudProvider.notifier).start(
+      chapterIndex: widget.callBack.durChapterIndex,
+      paragraphIndex: startPos,
+    );
+  }
+
+  /// 获取朗读位置（对应原项目 ReadView.getReadAloudPos Line 678-680）
+  legado_page.Pair<int, dynamic>? getReadAloudPos() {
+    return curPage?.getReadAloudPos();
+  }
+
+  /// 失效文本页面（对应原项目 ReadView.invalidateTextPage Line 682-692）
+  void invalidateTextPage() {
+    // 对应原项目 Line 683-685: 未启用 optimizeRender 时直接返回
+    if (!AppConfig.instance.optimizeRender) {
+      return;
+    }
+    // TODO: 三页预渲染机制 需实现 prevPage/nextPage 的 invalidateAll
+    // 原项目调用 prevPage/curPage/nextPage/nextPlusPage 的 invalidateAll() 批量失效。
+    // Flutter 中仅失效当前页，prevPage/nextPage 未实现。
+    curPage?.textPage.invalidateAll();
   }
 
   /// 显示"没有上一页/下一页"提示（对应原项目 PageDelegate.snackBar）
