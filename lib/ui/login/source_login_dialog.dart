@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 // AppStrings
 import 'package:legado_flutter/data/entities/rule/row_ui.dart';
+import 'package:legado_flutter/data/entities/rule/flex_child_style.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'package:legado_flutter/utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import 'source_login_view_model.dart';
@@ -62,7 +63,9 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       return const SizedBox.shrink();
     }
 
-    // 解析 loginUi 配置（对应原项目 Line 58）
+    // 解析 loginUi 配置（对应原项目 Line 58: source.loginUi()）
+    // 注意: 因 Dart 不允许 getter 和方法同名，方法名保留为 parseLoginUi
+    // 详见 base_source.dart 中的 TODO 说明
     final loginUi = source.parseLoginUi();
     final loginInfo = source.getLoginInfoMap();
 
@@ -169,22 +172,25 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
           case RowUiType.button:
             // 按钮（对应原项目 Line 86-99，ItemFilletTextBinding 圆角按钮风格）
+            final buttonWidget = ElevatedButton(
+              onPressed: () => _handleButtonClick(rowUi, loginUi),
+              style: ElevatedButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+              ),
+              child: Text(rowUi.name),
+            );
+
+            // 应用 RowUi 的 style 配置（对应原项目 rowUi.style().apply(it.root)）
             widgets.add(
               Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
-                child: ElevatedButton(
-                  onPressed: () => _handleButtonClick(rowUi, loginUi),
-                  style: ElevatedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                  ),
-                  child: Text(rowUi.name),
-                ),
+                child: _applyFlexChildStyle(buttonWidget, rowUi.style),
               ),
             );
             break;
@@ -196,6 +202,76 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
     }
 
     return widgets;
+  }
+
+  /// 应用 FlexChildStyle 样式到子组件（对应原项目 FlexChildStyle.apply(view)）
+  ///
+  /// 将 Android FlexboxLayout 的子项布局参数映射到 Flutter 的 Flexible/Expanded 组件：
+  /// - layout_flexGrow -> flex 参数
+  /// - layout_flexShrink -> FlexFit.loose（可收缩）/ FlexFit.tight（不可收缩）
+  /// - layout_alignSelf -> 通过 Align 实现交叉轴对齐
+  /// - layout_flexBasisPercent -> 通过 SizedBox 设置基础百分比宽度
+  Widget _applyFlexChildStyle(Widget child, FlexChildStyle? style) {
+    // 如果没有样式，使用默认样式（对应原项目 rowUi.style() 返回 defaultStyle）
+    final flexStyle = style ?? FlexChildStyle.defaultStyle;
+
+    // flexGrow > 0 时使用 Expanded（对应原项目 lp.flexGrow）
+    final flexGrow = flexStyle.layoutFlexGrow;
+    // flexShrink == 0 时使用 FlexFit.tight（不可收缩），否则 FlexFit.loose（可收缩）
+    final fit = flexStyle.layoutFlexShrink == 0
+        ? FlexFit.tight
+        : FlexFit.loose;
+
+    Widget result = child;
+
+    // 应用 flexBasisPercent（对应原项目 lp.flexBasisPercent）
+    // 当 flexBasisPercent >= 0 时，设置基础宽度为父容器宽度的百分比
+    if (flexStyle.layoutFlexBasisPercent >= 0) {
+      result = FractionallySizedBox(
+        widthFactor: flexStyle.layoutFlexBasisPercent,
+        child: result,
+      );
+    }
+
+    // 应用 alignSelf（对应原项目 lp.alignSelf）
+    // 通过 Align 实现交叉轴对齐
+    final alignSelf = flexStyle.layoutAlignSelf;
+    if (alignSelf != 'auto' && alignSelf != 'stretch') {
+      Alignment alignment;
+      switch (alignSelf) {
+        case 'flex_start':
+          alignment = Alignment.centerLeft;
+          break;
+        case 'flex_end':
+          alignment = Alignment.centerRight;
+          break;
+        case 'center':
+          alignment = Alignment.center;
+          break;
+        case 'baseline':
+          alignment = Alignment.centerLeft;
+          break;
+        default:
+          alignment = Alignment.center;
+      }
+      result = Align(
+        alignment: alignment,
+        child: result,
+      );
+    }
+
+    // 使用 Flexible 应用 flexGrow 和 flexShrink（对应原项目 FlexboxLayout.LayoutParams）
+    // flexGrow 转换为 int（向下取整），最小为 1 以确保 Flexible 生效
+    final flex = flexGrow > 0 ? flexGrow.toInt().clamp(1, 999) : 1;
+    result = Flexible(
+      flex: flex,
+      fit: fit,
+      child: result,
+    );
+
+    // TODO: layout_wrapBefore 在 Flutter 中无直接等价物，FlexboxLayout 的换行前属性无法直接映射
+
+    return result;
   }
 
   /// 判断是否为绝对 URL（对应原项目 isAbsUrl()）

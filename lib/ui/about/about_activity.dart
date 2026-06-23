@@ -177,12 +177,14 @@ class _AboutActivityState extends State<AboutActivity> {
                 }
               },
             ),
-            // 关注公众号（对应原项目 gzGzh，使用 ForegroundColorSpan 高亮公众号名称）
+            // 关注公众号（对应原项目 gzGzh）
+            // 对齐原项目 AboutActivity.kt: 使用 ForegroundColorSpan 精确高亮文本中"公众号"部分
+            // 副标题为 "公众号: LegadoReader"，仅高亮 "LegadoReader" 子串（即 gzh 名称）
             _buildListAdapter(
               context,
               title: '关注公众号',
-              subtitle: 'LegadoReader',
-              highlightSubtitle: true,
+              subtitle: '公众号: LegadoReader',
+              highlightSubstring: 'LegadoReader',
               onTap: () => _copyWeChatId(context),
             ),
           ]),
@@ -262,27 +264,74 @@ class _AboutActivityState extends State<AboutActivity> {
   }
 
   /// 构建列表项（对应原项目 iconSpaceReserved=false，不保留图标空间）
+  ///
+  /// [highlightSubstring] 用于精确高亮副标题中的指定子串（对应原项目 ForegroundColorSpan）。
+  /// 当指定时，仅高亮该子串部分，其余部分使用默认颜色。
   Widget _buildListAdapter(
     BuildContext context, {
     required String title,
     String? subtitle,
     bool enabled = true,
     bool highlightSubtitle = false,
+    String? highlightSubstring,
     required VoidCallback onTap,
   }) {
+    // 副标题 Widget 构建
+    Widget? subtitleWidget;
+    if (subtitle != null) {
+      final defaultColor = enabled ? Colors.grey[600] : Colors.grey;
+      final highlightColor = Theme.of(context).primaryColor;
+
+      if (highlightSubstring != null && highlightSubstring.isNotEmpty) {
+        // 精确子串高亮（对应原项目 AboutActivity.kt ForegroundColorSpan）
+        // 使用 RichText + TextSpan 仅高亮指定子串部分
+        final startIndex = subtitle.indexOf(highlightSubstring);
+        if (startIndex >= 0) {
+          final beforeText = subtitle.substring(0, startIndex);
+          final highlightText = subtitle.substring(
+            startIndex,
+            startIndex + highlightSubstring.length,
+          );
+          final afterText = subtitle.substring(
+            startIndex + highlightSubstring.length,
+          );
+
+          subtitleWidget = RichText(
+            text: TextSpan(
+              style: TextStyle(fontSize: 12, color: defaultColor),
+              children: [
+                if (beforeText.isNotEmpty)
+                  TextSpan(text: beforeText),
+                TextSpan(text: highlightText, style: TextStyle(color: highlightColor)),
+                if (afterText.isNotEmpty)
+                  TextSpan(text: afterText),
+              ],
+            ),
+          );
+        } else {
+          // 子串未找到，回退为普通文本
+          subtitleWidget = Text(
+            subtitle,
+            style: TextStyle(fontSize: 12, color: defaultColor),
+          );
+        }
+      } else if (highlightSubtitle) {
+        // 整个副标题高亮（保留旧逻辑兼容其他调用点）
+        subtitleWidget = Text(
+          subtitle,
+          style: TextStyle(fontSize: 12, color: highlightColor),
+        );
+      } else {
+        subtitleWidget = Text(
+          subtitle,
+          style: TextStyle(fontSize: 12, color: defaultColor),
+        );
+      }
+    }
+
     return ListTile(
       title: Text(title, style: TextStyle(color: enabled ? null : Colors.grey)),
-      subtitle: subtitle != null
-          ? Text(
-              subtitle,
-              style: TextStyle(
-                fontSize: 12,
-                color: highlightSubtitle
-                    ? Theme.of(context).primaryColor
-                    : (enabled ? Colors.grey[600] : Colors.grey),
-              ),
-            )
-          : null,
+      subtitle: subtitleWidget,
       trailing: const Icon(Icons.chevron_right),
       enabled: enabled,
       onTap: enabled ? onTap : null,

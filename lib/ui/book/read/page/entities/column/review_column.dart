@@ -1,6 +1,8 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import 'base_column.dart';
+import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
+import 'package:legado_flutter/helpers/config/read_book_config.dart';
 
 /// 评论按钮列 - 对应原 Android 项目的 ReviewColumn.kt
 ///
@@ -26,6 +28,24 @@ class ReviewColumn extends BaseColumn {
     return _path!;
   }
 
+  /// 绘制列（对应原项目 ReviewColumn.draw Line 23-30）
+  ///
+  /// 根据文本行类型（标题/正文）选择对应的画笔，并调用 drawToCanvas
+  @override
+  void draw(dynamic view, dynamic canvas) {
+    if (canvas is! Canvas) return;
+
+    // 获取画笔（对应原项目 Line 24-28）
+    final textPainter = textLine.isTitle
+        ? ChapterProvider.titlePaint
+        : ChapterProvider.contentPaint;
+
+    if (textPainter == null) return;
+
+    // 调用 drawToCanvas（对应原项目 Line 29）
+    drawToCanvas(canvas, textLine.lineBase, textPainter.text?.style?.fontSize ?? 16.0);
+  }
+
   /// 绘制到 Canvas（对应原项目 Line 41-62）
   void drawToCanvas(Canvas canvas, double baseLine, double height) {
     if (count == 0) return;
@@ -40,27 +60,31 @@ class ReviewColumn extends BaseColumn {
     path.lineTo(start + height / 6, baseLine - height / 4);
     path.close();
 
-    // 获取评论画笔（需要从 ChapterProvider 获取 Paint 对象）
-    // 注意：Flutter 中需要分别使用 Paint 和 TextPainter
-    final reviewPaint = Paint()
-      ..color =
-          const Color(0xFF666666) // 默认灰色
+    // 从 ChapterProvider 获取 reviewPaint（对应原项目 Line 52: val reviewPaint = ChapterProvider.reviewPaint）
+    // 原项目 reviewPaint 是 TextPaint，同时用作 Paint（绘制路径边框）和 TextPaint（绘制文本）
+    // Flutter 中 TextPainter 仅用于文本，因此颜色统一从 reviewPaint 的样式获取，
+    // 路径绘制使用普通 Paint 并复用相同颜色，以保持与原项目主题色一致
+    final reviewPaint = ChapterProvider.reviewPaint;
+    // reviewPaint 在 ChapterProvider 中已创建（textAlign: center），但未设置 text/style
+    // 对齐原项目注释代码 reviewPaint.color = contentPaint.color，使用正文文字颜色
+    final textColor = Color(ReadBookConfig().textColor);
+
+    // 绘制边框（对应原项目 reviewPaint.style = Paint.Style.STROKE; canvas.drawPath）
+    final borderPaint = Paint()
+      ..color = textColor
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
+    canvas.drawPath(path, borderPaint);
 
-    // 绘制边框
-    canvas.drawPath(path, reviewPaint);
-
-    // 绘制文本（使用 TextPainter）
-    final textPainter = TextPainter(
-      text: TextSpan(
-        text: countText,
-        style: TextStyle(
-          color: const Color(0xFF666666),
-          fontSize: height * 0.5,
-        ),
+    // 绘制文本（对应原项目 reviewPaint.style = Paint.Style.FILL; canvas.drawText）
+    // 复用 ChapterProvider.reviewPaint 以保持与原项目画笔管理一致
+    final textPainter = reviewPaint ?? TextPainter(textDirection: TextDirection.ltr);
+    textPainter.text = TextSpan(
+      text: countText,
+      style: TextStyle(
+        color: textColor,
+        fontSize: height * 0.5,
       ),
-      textDirection: TextDirection.ltr,
     );
     textPainter.layout();
     textPainter.paint(

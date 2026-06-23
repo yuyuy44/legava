@@ -3,10 +3,12 @@
 /// 负责多书源并发搜索、结果管理等功能
 library;
 
+import 'dart:async';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../data/entities/book_source_part.dart';
 import '../../data/entities/search_book.dart';
 import '../../data/app_database.dart'; // appDb
+import '../../exceptions/no_stack_trace_exception.dart'; // NoStackTraceException
 import '../../helpers/config/app_config.dart'; // AppConfig
 import '../debug.dart'; // Debug
 import 'web_book.dart'; // WebBook
@@ -104,6 +106,14 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
   /// 是否为手动停止（对应原项目 SearchActivity.isManualStopSearch）
   bool _isManualStop = false;
 
+  /// 是否已取消搜索（对应原项目协程 Job.cancel() 的取消状态）
+  /// 用于在搜索循环中及时退出，模拟原项目 coroutineContext.ensureActive()
+  bool _isCancelled = false;
+
+  /// 搜索任务完成器（用于实现精确的取消控制）
+  /// 对应原项目 searchJob: Job?
+  Completer<void>? _searchCompleter;
+
   /// 搜索完成回调（对应原项目 SearchModel.CallBack.onSearchFinish）
   Function(bool isEmpty, bool hasMore)? onSearchFinish;
 
@@ -161,6 +171,14 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
       // 重置工作状态和手动停止标记
       _isWorking = true;
       _isManualStop = false;
+      // 重置取消标志（对应原项目新搜索任务创建）
+      _isCancelled = false;
+
+      // 检查书源是否为空（对应原项目 Line 64-67）
+      if (sources.isEmpty) {
+        onSearchCancel?.call(NoStackTraceException('启用书源为空'));
+        return;
+      }
     }
 
     // 开始搜索（对应原项目 Line 74）
@@ -175,6 +193,9 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
     bool precision, {
     int startIndex = 0,
   }) async {
+    // 创建搜索任务完成器（对应原项目 searchJob = scope.launch）
+    _searchCompleter = Completer<void>();
+
     try {
       var hasMore = false;
 
@@ -204,20 +225,27 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
       }
 
       for (var batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+        // 检查是否已取消（对应原项目 coroutineContext.ensureActive()）
+        if (_isCancelled) return;
+
         // 检查工作状态（对应原项目 workingState.first { it }）
         if (!_isWorking) {
           // 暂停：记录当前索引位置，等待恢复
           // 等待 _isWorking 变为 true
           while (!_isWorking) {
             await Future.delayed(const Duration(milliseconds: 100));
-            // 如果搜索关键词已变更，说明发起了新搜索，退出
-            if (_currentKeyword.isEmpty) return;
+            // 如果搜索已取消或关键词已变更，退出
+            if (_isCancelled || _currentKeyword.isEmpty) return;
           }
         }
 
         final batch = batches[batchIndex];
         // 并发执行当前批次的搜索任务
         final futures = batch.map((sourcePart) async {
+          // 检查取消状态（对应原项目 ensureActive）
+          if (_isCancelled) {
+            return <SearchBook>[];
+          }
           // 检查工作状态
           if (!_isWorking) {
             return <SearchBook>[];
@@ -232,7 +260,8 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
               return <SearchBook>[];
             }
 
-            // 调用 WebBook.searchBookAwait（对应原项目 Line 92-97）
+            // 调用 WebBook.searchBookAwait（对应原项目 Line 91-98）
+            // 添加 30 秒超时控制（对应原项目 withTimeout(30000L)）
             final books = await WebBook.searchBookAwait(
               bookSource,
               keyword,
@@ -242,8 +271,17 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
                     name.contains(keyword) ||
                     author.contains(keyword);
               },
-              shouldBreak: (size) => !_isWorking, // 支持中断
+              shouldBreak: (size) => !_isWorking || _isCancelled, // 支持中断
+            ).timeout(
+              const Duration(seconds: 30),
+              onTimeout: () {
+                Debug.log(msg: '书源 ${bookSource.bookSourceName} 搜索超时');
+                return <SearchBook>[];
+              },
             );
+
+            // 检查取消状态（对应原项目 ensureActive）
+            if (_isCancelled) return <SearchBook>[];
 
             // 释放 HTML 数据（对应原项目 Line 101）
             for (final book in books) {
@@ -267,6 +305,13 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
             onSearchSuccess?.call(state.results);
 
             return books;
+          } on TimeoutException {
+            Debug.log(msg: '书源搜索超时');
+            // 即使超时也更新进度
+            state = state.copyWith(
+              searchedSourceCount: state.searchedSourceCount + 1,
+            );
+            return <SearchBook>[];
           } catch (e) {
             Debug.log(msg: '书源搜索出错\n$e');
             // 即使出错也更新进度
@@ -280,9 +325,15 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
         // 等待当前批次完成
         final results = await Future.wait(futures);
 
+        // 检查取消状态（对应原项目 currentCoroutineContext().ensureActive()）
+        if (_isCancelled) return;
+
         // 检查是否有更多结果（对应原项目 Line 103）
         hasMore = hasMore || results.any((books) => books.isNotEmpty);
       }
+
+      // 检查取消状态（对应原项目 ensureActive）
+      if (_isCancelled) return;
 
       // 搜索完成（对应原项目 Line 109 onSearchFinish）
       state = state.copyWith(
@@ -298,6 +349,11 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
         error: '搜索失败: $e',
         hasMore: false,
       );
+    } finally {
+      // 完成搜索任务（对应原项目 searchJob 完成）
+      if (_searchCompleter != null && !_searchCompleter!.isCompleted) {
+        _searchCompleter!.complete();
+      }
     }
   }
 
@@ -314,6 +370,8 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
     final otherData = <SearchBook>[]; // 其他
 
     for (final book in copyData) {
+      // 检查取消状态（对应原项目 coroutineContext.ensureActive()）
+      if (_isCancelled) return;
       if (book.name == searchKey || book.author == searchKey) {
         equalData.add(book);
       } else if (book.name.contains(searchKey) ||
@@ -326,10 +384,14 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
 
     // 处理新数据（对应原项目 Line 132-171）
     for (final nBook in newData) {
+      // 检查取消状态（对应原项目 coroutineContext.ensureActive()）
+      if (_isCancelled) return;
       if (nBook.name == searchKey || nBook.author == searchKey) {
         // 完全匹配（对应原项目 Line 134-145）
         var hasSame = false;
         for (final pBook in equalData) {
+          // 检查取消状态（对应原项目 coroutineContext.ensureActive()）
+          if (_isCancelled) return;
           if (pBook.name == nBook.name && pBook.author == nBook.author) {
             // 添加来源（对应原项目 Line 139）
             pBook.addOrigin(nBook.origin);
@@ -344,6 +406,8 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
         // 部分匹配（对应原项目 Line 146-157）
         var hasSame = false;
         for (final pBook in containsData) {
+          // 检查取消状态（对应原项目 coroutineContext.ensureActive()）
+          if (_isCancelled) return;
           if (pBook.name == nBook.name && pBook.author == nBook.author) {
             // 添加来源（对应原项目 Line 151）
             pBook.addOrigin(nBook.origin);
@@ -357,6 +421,8 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
         // 非精确模式下的其他匹配（对应原项目 Line 158-170）
         var hasSame = false;
         for (final pBook in otherData) {
+          // 检查取消状态（对应原项目 coroutineContext.ensureActive()）
+          if (_isCancelled) return;
           if (pBook.name == nBook.name && pBook.author == nBook.author) {
             // 添加来源（对应原项目 Line 163）
             pBook.addOrigin(nBook.origin);
@@ -369,10 +435,16 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
       }
     }
 
+    // 检查取消状态（对应原项目 coroutineContext.ensureActive()）
+    if (_isCancelled) return;
+
     // 排序和合并（对应原项目 Line 173-179）
     // 按来源数量降序排序
     equalData.sort((a, b) => b.origins.length.compareTo(a.origins.length));
     containsData.sort((a, b) => b.origins.length.compareTo(a.origins.length));
+
+    // 检查取消状态（对应原项目 coroutineContext.ensureActive()）
+    if (_isCancelled) return;
 
     // 合并结果（对应原项目 Line 174-177）
     final mergedResults = <SearchBook>[...equalData];
@@ -398,11 +470,23 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
     state = state.copyWith(isLoadingMore: false);
   }
 
-  /// 取消搜索（对应原项目 SearchViewModel.stop / SearchModel.cancelSearch）
-  void cancel() {
+  /// 取消搜索（对应原项目 SearchModel.cancelSearch Line 191-194）
+  /// 设置取消标志并通知回调
+  void cancel({Exception? exception}) {
+    // 设置取消标志（对应原项目 searchJob?.cancel() 立即中断协程）
+    _isCancelled = true;
     _isManualStop = true;
     _isWorking = false;
+
+    // 完成搜索任务（解除可能的等待阻塞）
+    if (_searchCompleter != null && !_searchCompleter!.isCompleted) {
+      _searchCompleter!.complete();
+    }
+
     state = state.copyWith(status: SearchStatus.cancelled);
+
+    // 通知取消（对应原项目 callBack.onSearchCancel(exception)）
+    onSearchCancel?.call(exception);
   }
 
   /// 暂停搜索（对应原项目 Line 183-185）
@@ -426,9 +510,13 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
 
   /// 关闭搜索模型（对应原项目 Line 196-201）
   void close() {
-    // 注意：Dart Future 不支持直接 cancel
-    // 通过 _isWorking 标志实现等效的中断功能
-    // 原项目：searchJob?.cancel()
+    // 设置取消标志（对应原项目 searchJob?.cancel()）
+    _isCancelled = true;
+
+    // 完成搜索任务（解除可能的等待阻塞）
+    if (_searchCompleter != null && !_searchCompleter!.isCompleted) {
+      _searchCompleter!.complete();
+    }
 
     // 重置搜索关键词（对应原项目 Line 200）
     _currentKeyword = '';

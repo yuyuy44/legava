@@ -61,9 +61,14 @@ mixin BaseSource on JsExtensions {
 
   /// 解析登录 UI
   ///
-  /// 对应原项目: fun loginUi(): List< RowUi >?
+  /// 对应原项目: `fun loginUi(): List<RowUi>?`
   ///
   /// 返回：登录 UI 列表，如果解析失败则返回 null
+  ///
+  // TODO: Dart 语言限制无法对齐原项目 - 原项目方法名为 loginUi()，
+  // 但 Dart 不允许 getter（loginUi 字段）和方法（loginUi()）同名，
+  // 且 loginUi 字段被 JSON 序列化、数据库、DAO 等多处引用，无法重命名。
+  // 因此方法名保留为 parseLoginUi，功能与原项目 loginUi() 一致。
   List<RowUi>? parseLoginUi() {
     if (loginUi == null || loginUi!.isEmpty) {
       return null;

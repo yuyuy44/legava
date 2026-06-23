@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math; // math.max, math.min
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // Clipboard, ClipboardData
 import '../entities/text_line.dart'; // TextLine
 import '../entities/text_pos.dart'; // TextPos
 import '../entities/column/base_column.dart'; // BaseColumn
@@ -63,6 +64,12 @@ class _ContentTextViewState extends State<ContentTextView> {
   // 光标反转标志（对应原项目 ContentTextView Line 42-43）
   bool reverseStartCursor = false;
   bool reverseEndCursor = false;
+
+  // 上一次视图尺寸（对应原项目 onSizeChanged 中的 oldw/oldh 判断）
+  // 用于在 build 中通过 LayoutBuilder 检测尺寸变化
+  Size _previousSize = Size.zero;
+  // 防止 onSizeChanged 重入导致无限循环
+  bool _isHandlingSizeChange = false;
 
   @override
   void initState() {
@@ -676,6 +683,53 @@ class _ContentTextViewState extends State<ContentTextView> {
     return buffer.toString();
   }
 
+  /// 全选当前页面文本（对应原项目 selectAll 功能）
+  ///
+  /// 选中当前可见范围内所有文本：
+  /// - selectStart 设为页面起始（relativePagePos=0, lineIndex=0, columnIndex=0）
+  /// - selectEnd 设为页面末尾（最后一个 relativePagePos 的最后一行的最后一列之后）
+  /// - 调用 _upSelectChars() 更新选中状态并触发重绘
+  void selectAll() {
+    final last = widget.callBack.isScroll ? 2 : 0;
+
+    // 设置选中起始位置为页面起点
+    selectStart.relativePagePos = 0;
+    selectStart.lineIndex = 0;
+    selectStart.columnIndex = 0;
+
+    // 查找最后一个有效页面作为选中结束位置
+    int endRelativePos = 0;
+    int endLineIndex = 0;
+    int endColumnIndex = 0;
+
+    for (var relativePos = 0; relativePos <= last; relativePos++) {
+      final page = _relativePage(relativePos);
+      if (page.lines.isEmpty) continue;
+      endRelativePos = relativePos;
+      endLineIndex = page.lines.length - 1;
+      final lastLine = page.lines[endLineIndex];
+      // columnIndex 设为列数，表示选中到最后一列之后（对应原项目 selectEnd.columnIndex 越界逻辑）
+      endColumnIndex = lastLine.columns.length;
+    }
+
+    selectEnd.relativePagePos = endRelativePos;
+    selectEnd.lineIndex = endLineIndex;
+    selectEnd.columnIndex = endColumnIndex;
+
+    // 更新选中字符并触发重绘
+    _upSelectChars();
+  }
+
+  /// 复制选中的文本到剪贴板（对应原项目 copySelect 功能）
+  ///
+  /// 获取当前选中的文本并通过 Clipboard.setData 复制到系统剪贴板。
+  /// 对应原项目 TextActionMenu.kt: context.sendToClip(callBack.selectedText)
+  Future<void> copySelect() async {
+    final selectedText = getSelectedText();
+    if (selectedText.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: selectedText));
+  }
+
   /// 光标宽度（对应原项目 ContentTextView.cursorWidth Line 702）
   static const double cursorWidth = 24.0;
 
@@ -799,16 +853,67 @@ class _ContentTextViewState extends State<ContentTextView> {
     return true;
   }
 
+  /// 处理视图尺寸变化（对应原项目 ContentTextView.onSizeChanged Line 88-93）
+  ///
+  /// 原项目在 View.onSizeChanged 回调中：
+  /// 1. 仅主视图（isMainView）处理尺寸变化
+  /// 2. 调用 ChapterProvider.upViewSize(w, h) 更新全局视图尺寸
+  /// 3. 调用 textPage.format() 重新格式化当前页面
+  ///
+  /// Flutter 中通过 LayoutBuilder 在 build 时检测尺寸变化，
+  /// 使用微任务调度避免在 build 过程中调用 setState 导致无限循环
+  void _onSizeChanged(double width, double height) {
+    // 仅主视图处理尺寸变化（对应原项目 if (!isMainView) return）
+    if (!widget.isMainView) return;
+
+    final newWidth = width.toInt();
+    final newHeight = height.toInt();
+
+    // 尺寸未变化则跳过
+    if (newWidth == _previousSize.width.toInt() &&
+        newHeight == _previousSize.height.toInt()) {
+      return;
+    }
+
+    // 防止重入
+    if (_isHandlingSizeChange) return;
+    _isHandlingSizeChange = true;
+
+    _previousSize = Size(newWidth.toDouble(), newHeight.toDouble());
+
+    // 调用 ChapterProvider.upViewSize（对应原项目 ChapterProvider.upViewSize(w, h)）
+    ChapterProvider.upViewSize(newWidth, newHeight);
+
+    // 重新格式化当前页面（对应原项目 textPage.format()）
+    // 使用微任务调度避免在 build 过程中同步修改状态
+    scheduleMicrotask(() {
+      _isHandlingSizeChange = false;
+      if (!mounted) return;
+      setState(() {
+        textPage = textPage.format();
+      });
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: ContentTextPainter(
-        textPage: textPage,
-        pageOffset: pageOffset.toDouble(),
-        isScroll: widget.isScroll,
-        callBack: widget.callBack,
-        repaintCounter: _repaintCounter, // 传递重绘计数器
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 检测尺寸变化并触发 onSizeChanged 回调（对应原项目 onSizeChanged）
+        if (constraints.hasBoundedWidth && constraints.hasBoundedHeight) {
+          _onSizeChanged(constraints.maxWidth, constraints.maxHeight);
+        }
+
+        return CustomPaint(
+          painter: ContentTextPainter(
+            textPage: textPage,
+            pageOffset: pageOffset.toDouble(),
+            isScroll: widget.isScroll,
+            callBack: widget.callBack,
+            repaintCounter: _repaintCounter, // 传递重绘计数器
+          ),
+        );
+      },
     );
   }
 }
