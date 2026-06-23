@@ -86,6 +86,9 @@ class BookChapter with RuleDataInterface {
   @JsonKey(name: 'title_md5')
   String? titleMD5;
 
+  // variableMap 缓存（对应原项目 by lazy 懒加载，首次访问后缓存）
+  Map<String, String>? _variableMapCache;
+
   BookChapter({
     this.url = '',
     this.bookUrl = '',
@@ -162,9 +165,10 @@ class BookChapter with RuleDataInterface {
             displayTitle = replaced;
           }
         } catch (e) {
-          // 替换出错，禁用规则并更新数据库（对应原项目 item.isEnabled = false + appDb.replaceRuleDao.update(item)）
-          if (e is RegExp || e.toString().contains('RegExp')) {
-            // 正则错误，禁用规则
+          // TODO: 原项目使用 item.regex (Pattern) 和 item.getValidTimeoutMillisecond() 进行带超时的正则替换，
+          // 捕获 RegexTimeoutException 时禁用规则并更新数据库。Flutter 无超时机制，使用 FormatException 替代识别正则错误。
+          if (e is FormatException) {
+            // 正则错误，禁用规则（对应原项目 catch (e: RegexTimeoutException)）
             rule.isEnabled = false;
             // 异步更新数据库，不阻塞当前流程（对齐原项目的同步语义）
             appDb.replaceRuleDao
@@ -261,18 +265,27 @@ class BookChapter with RuleDataInterface {
     );
   }
 
-  /// 获取变量映射表（对应原项目 variableMap）
+  /// 获取变量映射表（对应原项目 variableMap，by lazy 懒加载）
   @override
   Map<String, String> get variableMap {
+    // 使用缓存（对应原项目 by lazy，首次访问后缓存）
+    if (_variableMapCache != null) {
+      return _variableMapCache!;
+    }
+
     if (variable == null || variable!.isEmpty) {
-      return {};
+      _variableMapCache = {};
+      return _variableMapCache!;
     }
 
     try {
       final decoded = jsonDecode(variable!) as Map<String, dynamic>;
-      return decoded.map((key, value) => MapEntry(key, value.toString()));
+      _variableMapCache =
+          decoded.map((key, value) => MapEntry(key, value.toString()));
+      return _variableMapCache!;
     } catch (e) {
-      return {};
+      _variableMapCache = {};
+      return _variableMapCache!;
     }
   }
 
@@ -301,6 +314,9 @@ class BookChapter with RuleDataInterface {
 
     // 转换回 JSON 字符串
     variable = jsonEncode(vars);
+
+    // 清除 variableMap 缓存（variable 已变化，对应原项目 by lazy 缓存失效）
+    _variableMapCache = null;
 
     return keyExist;
   }

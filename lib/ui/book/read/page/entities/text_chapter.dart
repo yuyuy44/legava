@@ -1,4 +1,3 @@
-import 'column/text_column.dart';
 import 'text_page.dart';
 import 'text_paragraph.dart';
 
@@ -92,6 +91,55 @@ class TextChapter {
     return pages[clampedIndex].chapterPosition;
   }
 
+  /// 下一页位置（对应原项目 TextChapter.getNextPageLength Line 130-136）
+  ///
+  /// [length] 当前页面文字在章节中的位置
+  /// 返回下一页位置，如果没有下一页返回 -1
+  int getNextPageLength(int length) {
+    final pageIndex = getPageIndexByCharIndex(length);
+    if (pageIndex + 1 >= pageSize) {
+      return -1;
+    }
+    return getReadLength(pageIndex + 1);
+  }
+
+  /// 上一页位置（对应原项目 TextChapter.getPrevPageLength Line 142-148）
+  ///
+  /// [length] 当前页面文字在章节中的位置
+  /// 返回上一页位置，如果没有上一页返回 -1
+  int getPrevPageLength(int length) {
+    final pageIndex = getPageIndexByCharIndex(length);
+    if (pageIndex - 1 < 0) {
+      return -1;
+    }
+    return getReadLength(pageIndex - 1);
+  }
+
+  /// 获取内容（对应原项目 TextChapter.getContent Line 153-159）
+  ///
+  /// 返回所有页面的文本拼接
+  String getContent() {
+    final sb = StringBuffer();
+    for (final page in pages) {
+      sb.write(page.text);
+    }
+    return sb.toString();
+  }
+
+  /// 获取未读文字（对应原项目 TextChapter.getUnRead Line 164-172）
+  ///
+  /// [pageIndex] 起始页索引
+  /// 返回从指定页开始到最后的未读文本
+  String getUnRead(int pageIndex) {
+    final sb = StringBuffer();
+    if (pages.isNotEmpty) {
+      for (int index = pageIndex; index <= lastIndex; index++) {
+        sb.write(pages[index].text);
+      }
+    }
+    return sb.toString();
+  }
+
   /// 检查是否为最后一页索引（对应原项目 Line 101-103）
   bool isLastIndex(int index) {
     return isCompleted && index >= pages.length - 1;
@@ -102,17 +150,16 @@ class TextChapter {
     return index >= pages.length - 1;
   }
 
-  /// 清除全文搜索高亮（对应原项目 TextChapter.clearSearchResult）
+  /// 清除全文搜索高亮（对应原项目 TextChapter.clearSearchResult Line 257-266）
+  ///
+  /// 遍历每页的 searchResult 集合，清除列的 selected 和 isSearchResult，然后清空集合
   void clearSearchResult() {
     for (final page in pages) {
-      page.searchResult.clear();
-      for (final line in page.lines) {
-        for (final column in line.columns) {
-          if (column is TextColumn) {
-            column.isSearchResult = false;
-          }
-        }
+      for (final column in page.searchResult) {
+        column.selected = false;
+        column.isSearchResult = false;
       }
+      page.searchResult.clear();
     }
   }
 
@@ -185,22 +232,46 @@ class TextChapter {
 
   /// 根据字符索引获取页索引（对应原项目 TextChapter.getPageIndexByCharIndex Line 226-255）
   ///
-  /// 使用 chapterPosition 进行查找，返回最后一个 chapterPosition <= charIndex 的页面索引
-  /// 对齐原项目的二分搜索逻辑
+  /// 使用 fastBinarySearchBy 二分搜索 chapterPosition
   int getPageIndexByCharIndex(int charIndex) {
-    if (pages.isEmpty) return 0;
-
-    // 线性搜索：找到最后一个 chapterPosition <= charIndex 的页面
-    // 对应原项目 binarySearch 逻辑：abs(bIndex + 1) - 1
-    var result = 0;
-    for (int i = 0; i < pages.length; i++) {
-      if (pages[i].chapterPosition <= charIndex) {
-        result = i;
-      } else {
-        break;
+    final pageSize = pages.length;
+    if (pageSize == 0) {
+      return -1;
+    }
+    // 对应原项目 fastBinarySearchBy 二分搜索
+    final bIndex = _binarySearchByChapterPosition(charIndex);
+    final index = (bIndex + 1).abs() - 1;
+    // 判断是否已经排版到 charIndex ，没有则返回 -1
+    if (!isCompleted && index == pageSize - 1) {
+      final page = pages[index];
+      final pageEndPos = page.chapterPosition + page.charSize;
+      if (charIndex > pageEndPos) {
+        return -1;
       }
     }
-    return result;
+    return index;
+  }
+
+  /// 二分搜索 chapterPosition（对应原项目 CollectionExtensions.fastBinarySearchBy）
+  ///
+  /// 返回值与 Kotlin binarySearch 一致：
+  /// - 找到则返回索引
+  /// - 未找到则返回 -(insertionPoint + 1)
+  int _binarySearchByChapterPosition(int charIndex) {
+    var low = 0;
+    var high = pages.length - 1;
+    while (low <= high) {
+      final mid = (low + high) >>> 1;
+      final midVal = pages[mid].chapterPosition;
+      if (midVal < charIndex) {
+        low = mid + 1;
+      } else if (midVal > charIndex) {
+        high = mid - 1;
+      } else {
+        return mid;
+      }
+    }
+    return -(low + 1);
   }
 
   /// 添加页（对应原项目 Line 129-132）
@@ -224,5 +295,5 @@ class TextChapter {
     position: 0,
     title: '',
     chaptersSize: 0,
-  );
+  )..isCompleted = true;
 }

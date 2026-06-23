@@ -22,7 +22,7 @@ class TextPage {
   // 计算属性
   List<TextLine> get lines => textLines;
   int get lineSize => textLines.length;
-  int get charSize => text.length.clamp(1, text.length);
+  int get charSize => text.length < 1 ? 1 : text.length;
   int get chapterPosition =>
       textLines.isNotEmpty ? textLines.first.chapterPosition : 0;
 
@@ -54,8 +54,18 @@ class TextPage {
     canvasRecorder = CanvasRecorder();
   }
 
+  /// 段落缓存（对应原项目 by lazy，只计算一次）
+  List<TextParagraph>? _paragraphsCache;
+
   /// 段落列表（对应原项目 Line 65-81）
+  ///
+  /// 使用 by lazy 只计算一次，缓存结果
   List<TextParagraph> get paragraphs {
+    return _paragraphsCache ??= _computeParagraphs();
+  }
+
+  /// 计算段落列表（对应原项目 paragraphsInternal Line 69-81）
+  List<TextParagraph> _computeParagraphs() {
     final paragraphs = <TextParagraph>[];
     final filteredLines = textLines
         .where((line) => line.paragraphNum > 0)

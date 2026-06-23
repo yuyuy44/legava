@@ -105,11 +105,14 @@ class AnalyzeRule {
   JsBridge? _jsBridge;
 
   /// 构造函数
+  ///
+  /// [preUpdateJs] 是否为预更新JS模式（对应原项目 AnalyzeRule(book, bookSource, true) 的第三个参数），
+  /// 仅在 preUpdateJs 中调用 reGetBook() 和 refreshTocUrl() 时需要设为 true
   AnalyzeRule({
     RuleDataInterface? ruleData,
     dynamic source,
-    this._preUpdateJs = false,
-  }) {
+    bool preUpdateJs = false,
+  }) : _preUpdateJs = preUpdateJs {
     _ruleData = ruleData;
     _source = source;
   }

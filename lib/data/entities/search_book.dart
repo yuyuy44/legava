@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'dart:convert';
+import 'dart:collection'; // LinkedHashSet
 import 'book.dart';
 import '../../models/analyze_rule/rule_data_interface.dart';
 import '../../constants/constants.dart';
@@ -22,8 +23,8 @@ class SearchBook with RuleDataInterface {
   @JsonKey(name: 'origin_name', defaultValue: '')
   String originName;
 
-  // 书籍类型
-  @JsonKey(name: 'type', defaultValue: 0)
+  // 书籍类型（对应原项目 type: Int = BookType.text）
+  @JsonKey(name: 'type', defaultValue: BookType.text)
   int type;
 
   // 书名
@@ -94,7 +95,7 @@ class SearchBook with RuleDataInterface {
     this.bookUrl = '',
     this.origin = '',
     this.originName = '',
-    this.type = 0,
+    this.type = BookType.text,
     this.name = '',
     this.author = '',
     this.kind,
@@ -265,12 +266,12 @@ class SearchBook with RuleDataInterface {
 
   // ==================== 原项目其他方法 ====================
 
-  /// 多书源集合（对应原项目 origins）
-  Set<String>? _origins;
+  /// 多书源集合（对应原项目 origins，使用 LinkedHashSet 保持插入顺序）
+  LinkedHashSet<String>? _origins;
 
-  /// 获取多书源集合（懒加载）
-  Set<String> get origins {
-    _origins ??= {origin};
+  /// 获取多书源集合（懒加载，对应原项目 LinkedHashSet<String> by lazy）
+  LinkedHashSet<String> get origins {
+    _origins ??= LinkedHashSet<String>.from([origin]);
     return _origins!;
   }
 

@@ -616,6 +616,22 @@ class ExportBookService {
       // 创建 ZIP 归档（EPUB 本质上是 ZIP 文件）
       final archive = Archive();
 
+      // 预计算章节显示标题（对应原项目 chapter.getDisplayTitle(contentProcessor.getTitleReplaceRules(), useReplace)）
+      // 在生成 TOC/manifest/章节HTML前统一计算，确保标题一致
+      final contentProcessor = ContentProcessor.get(book);
+      final useReplace =
+          AppConfig.instance.exportUseReplace && book.getUseReplaceRule();
+      final displayTitles = <String>[];
+      for (final chapter in chapters) {
+        // 不导出vip标识（对应原项目 chapter.isVip = false）
+        chapter.isVip = false;
+        final title = chapter.getDisplayTitle(
+          replaceRules: contentProcessor.getTitleReplaceRules(),
+          useReplace: useReplace,
+        );
+        displayTitles.add(title);
+      }
+
       // 1. 添加 mimetype 文件（必须是第一个文件，且不压缩）
       final mimetypeData = utf8.encode('application/epub+zip');
       final mimetypeFile = ArchiveFile(
@@ -650,7 +666,7 @@ class ExportBookService {
       );
 
       // 4. 创建 OEBPS/toc.ncx（导航文件）
-      final tocNcx = _generateTocNcx(book, chapters);
+      final tocNcx = _generateTocNcx(book, chapters, displayTitles);
       final ncxData = utf8.encode(tocNcx);
       archive.addFile(ArchiveFile('OEBPS/toc.ncx', ncxData.length, ncxData));
 
@@ -680,7 +696,7 @@ class ExportBookService {
       );
 
       // 9. 创建章节 HTML 文件（包含图片嵌入 fixPic）
-      await _generateChapters(book, chapters, archive);
+      await _generateChapters(book, chapters, archive, displayTitles);
 
       // 10. 编码为 ZIP 字节（对应原项目 EpubWriter().write）
       final encoder = ZipEncoder();
@@ -905,7 +921,14 @@ class ExportBookService {
   }
 
   /// 生成 toc.ncx 文件（导航文件）
-  String _generateTocNcx(Book book, List<BookChapter> chapters) {
+  ///
+  /// [displayTitles] 预计算的章节显示标题（对应原项目 chapter.getDisplayTitle 结果）
+  /// 支持父子章节结构：isVolume 为 true 的章节作为父节点，后续非卷章节作为子节点
+  String _generateTocNcx(
+    Book book,
+    List<BookChapter> chapters,
+    List<String> displayTitles,
+  ) {
     final buffer = StringBuffer();
     buffer.writeln('<?xml version="1.0" encoding="UTF-8"?>');
     buffer.writeln(
@@ -913,7 +936,7 @@ class ExportBookService {
     );
     buffer.writeln('  <head>');
     buffer.writeln('    <meta name="dtb:uid" content="${book.bookUrl}"/>');
-    buffer.writeln('    <meta name="dtb:depth" content="1"/>');
+    buffer.writeln('    <meta name="dtb:depth" content="2"/>');
     buffer.writeln('    <meta name="dtb:totalPageCount" content="0"/>');
     buffer.writeln('    <meta name="dtb:maxPageNumber" content="0"/>');
     buffer.writeln('  </head>');
@@ -923,15 +946,59 @@ class ExportBookService {
     );
     buffer.writeln('  <navMap>');
 
+    // 父子章节结构（对应原项目 setEpubContent 中的 parentSection 逻辑）
+    // isVolume 为 true 的章节作为父节点，后续非卷章节作为子节点
+    bool inParent = false;
+    int navPointId = 1;
+
     for (int i = 0; i < chapters.length; i++) {
       final chapter = chapters[i];
-      buffer.writeln(
-        '    <navPoint id="navPoint-${i + 1}" playOrder="${i + 1}">',
-      );
-      buffer.writeln(
-        '      <navLabel><text>${_escapeXml(chapter.title)}</text></navLabel>',
-      );
-      buffer.writeln('      <content src="Text/chapter_$i.html"/>');
+      final title = displayTitles[i];
+
+      if (chapter.isVolume) {
+        // 卷章节：关闭上一个父节点，开启新的父节点
+        // 对应原项目: parentSection = epubBook.addSection(title, chapterResource)
+        if (inParent) {
+          buffer.writeln('    </navPoint>');
+        }
+        buffer.writeln(
+          '    <navPoint id="navPoint-$navPointId" playOrder="$navPointId">',
+        );
+        buffer.writeln(
+          '      <navLabel><text>${_escapeXml(title)}</text></navLabel>',
+        );
+        buffer.writeln('      <content src="Text/chapter_$i.html"/>');
+        inParent = true;
+        navPointId++;
+      } else if (inParent) {
+        // 非卷章节且有父节点：作为子节点
+        // 对应原项目: epubBook.addSection(parentSection, title, chapterResource)
+        buffer.writeln(
+          '      <navPoint id="navPoint-$navPointId" playOrder="$navPointId">',
+        );
+        buffer.writeln(
+          '        <navLabel><text>${_escapeXml(title)}</text></navLabel>',
+        );
+        buffer.writeln('        <content src="Text/chapter_$i.html"/>');
+        buffer.writeln('      </navPoint>');
+        navPointId++;
+      } else {
+        // 非卷章节且无父节点：作为顶层节点
+        // 对应原项目: epubBook.addSection(title, chapterResource)
+        buffer.writeln(
+          '    <navPoint id="navPoint-$navPointId" playOrder="$navPointId">',
+        );
+        buffer.writeln(
+          '      <navLabel><text>${_escapeXml(title)}</text></navLabel>',
+        );
+        buffer.writeln('      <content src="Text/chapter_$i.html"/>');
+        buffer.writeln('    </navPoint>');
+        navPointId++;
+      }
+    }
+
+    // 关闭最后一个未关闭的父节点
+    if (inParent) {
       buffer.writeln('    </navPoint>');
     }
 
@@ -1005,6 +1072,7 @@ p {
     Book book,
     List<BookChapter> chapters,
     Archive archive,
+    List<String> displayTitles,
   ) async {
     final contentProcessor = ContentProcessor.get(book);
     final useReplace =
@@ -1038,6 +1106,7 @@ p {
               globalIndex,
               contentProcessor,
               useReplace,
+              displayTitles[globalIndex],
             );
           }),
         );
@@ -1072,6 +1141,7 @@ p {
           i,
           contentProcessor,
           useReplace,
+          displayTitles[i],
         );
 
         if (result != null) {
@@ -1096,6 +1166,7 @@ p {
     int index,
     ContentProcessor contentProcessor,
     bool useReplace,
+    String displayTitle,
   ) async {
     try {
       // 获取章节内容
@@ -1126,17 +1197,20 @@ p {
         reSegment: false,
       );
 
+      // 章节标题：移除VIP锁图标（对应原项目 title.replace("\uD83D\uDD12", "")）
+      final chapterTitle = displayTitle.replaceAll('\uD83D\uDD12', '');
+
       // 生成 HTML
       final html =
           '''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
-  <title>${_escapeXml(chapter.title)}</title>
+  <title>${_escapeXml(chapterTitle)}</title>
   <link rel="stylesheet" type="text/css" href="../styles/main.css"/>
 </head>
 <body>
-  <h2>${_escapeXml(chapter.title)}</h2>
+  <h2>${_escapeXml(chapterTitle)}</h2>
   ${processedContent.toString().replaceAll('\n', '<br/>\n  ')}
 </body>
 </html>''';

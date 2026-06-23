@@ -247,6 +247,12 @@ class _ReadMenuState extends State<ReadMenu>
   bool get _isPageMode =>
       AppConfig.instance.progressBarBehavior == 'page';
 
+  /// 自动亮度判断（对应原项目 brightnessAuto()）
+  /// 当 brightnessView 不显示时，视为自动亮度开启（短路逻辑）
+  bool get _brightnessAuto =>
+      AppConfig.instance.brightnessAuto ||
+      !AppConfig.instance.showBrightnessView;
+
   @override
   void initState() {
     super.initState();
@@ -255,7 +261,7 @@ class _ReadMenuState extends State<ReadMenu>
     _initAnimations();
     _updateImmersiveColors();
 
-    if (_isBrightnessAuto) {
+    if (_brightnessAuto) {
       _startSystemBrightnessListener();
     }
 
@@ -405,7 +411,7 @@ class _ReadMenuState extends State<ReadMenu>
         .onSystemScreenBrightnessChanged
         .listen((double systemBrightness) {
       if (!mounted) return;
-      if (_isBrightnessAuto) {
+      if (_brightnessAuto) {
         setState(() {
           _brightness = systemBrightness;
         });
@@ -994,11 +1000,11 @@ class _ReadMenuState extends State<ReadMenu>
             iconColor: fabIconColor,
           ),
           // 夜间模式按钮（对应原项目 fabNightMode）
-          // 原项目：夜间模式用 ic_brightness（月亮图标），日间模式用 ic_daytime（太阳图标）
+          // 原项目：夜间模式用 ic_daytime（太阳图标），日间模式用 ic_brightness（月亮图标）
           _buildMiniFab(
             icon: AppConfig.instance.isNightTheme
-                ? Icons.dark_mode  // 夜间模式时显示月亮图标
-                : Icons.light_mode, // 日间模式时显示太阳图标
+                ? Icons.light_mode  // 夜间模式时显示太阳图标（ic_daytime）
+                : Icons.dark_mode,  // 日间模式时显示月亮图标（ic_brightness）
             onPressed: widget.onNightMode,
             fabColor: fabColor,
             iconColor: fabIconColor,

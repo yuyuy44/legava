@@ -20,6 +20,7 @@ import '../../data/entities/rule/book_list_rule.dart'; // BookListRule
 import '../../data/app_database.dart'; // appDb
 import '../../data/dao/book_source_dao.dart'; // BookSourceDao
 import '../analyze_rule/analyze_url.dart'; // AnalyzeUrl
+import '../analyze_rule/analyze_rule_tool.dart'; // AnalyzeRule
 import '../analyze_rule/rule_data.dart'; // RuleData
 import '../../helpers/http/str_response.dart'; // StrResponse
 import 'book_content.dart'; // BookContentParser
@@ -27,7 +28,6 @@ import 'book_list.dart'; // BookListParser
 import 'book_info.dart'; // BookInfoParser
 import 'book_chapter_list.dart'; // BookChapterListParser
 import '../debug.dart'; // Debug
-import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import '../../constants/app_log.dart'; // AppLog
 
 /// 网络书籍状态
@@ -267,6 +267,8 @@ class WebBook {
       ruleLastChapter: ruleAsInterface.lastChapter ?? '',
       baseUrl: res.url,
       isSearch: true,
+      // 检测是否为重定向响应（对应原项目 isRedirect = res.raw.priorResponse?.isRedirect == true）
+      isRedirect: res.dioResponse?.redirects.isNotEmpty == true,
       variable: ruleData.getAllVariablesAsJson(), // 传递变量 JSON 字符串
       filter: filter,
       shouldBreak: shouldBreak,
@@ -545,30 +547,26 @@ class WebBook {
   /// 执行预更新 JS（对应原项目 WebBook.kt Line 211-223: runPreUpdateJs）
   ///
   /// 在更新目录前执行书源的 preUpdateJs 规则
+  /// 使用 AnalyzeRule 传递 book 和 bookSource 上下文（对应原项目 AnalyzeRule(book, bookSource, true)）
   static Future<void> runPreUpdateJs(BookSource bookSource, Book book) async {
     final preUpdateJs = bookSource.ruleToc?.preUpdateJs;
     if (preUpdateJs != null && preUpdateJs.isNotEmpty) {
       try {
-        // 创建 JS 引擎管理器
-        final manager = await JsEngineManager.create();
-
-        // 创建 JS 引擎并注册扩展
-        final runtime = manager.createEngine('preUpdateJs', source: bookSource);
-
-        // 执行 preUpdateJs（使用 evaluate 方法）
-        runtime.evaluate(preUpdateJs);
-
-        // 释放资源
-        await manager.dispose();
-
-        Debug.log(
-          sourceUrl: bookSource.bookSourceUrl,
-          msg: '✅ preUpdateJs 执行成功',
+        // 使用 AnalyzeRule 传递 book 和 bookSource 上下文（对应原项目 AnalyzeRule(book, bookSource, true)）
+        final analyzeRule = AnalyzeRule(
+          ruleData: book,
+          source: bookSource,
+          preUpdateJs: true,
         );
+        // 设置协程超时上下文（对应原项目 .setCoroutineContext(coroutineContext)）
+        analyzeRule.setCoroutineContext();
+        // 执行 preUpdateJs（使用异步版本，因为可能包含 ajax/webView 等异步调用）
+        await analyzeRule.evalJSAsync(preUpdateJs);
       } catch (e) {
-        Debug.log(
-          sourceUrl: bookSource.bookSourceUrl,
-          msg: '❌ preUpdateJs 执行失败: $e',
+        // 对应原项目 AppLog.put("执行preUpdateJs规则失败 书源:${bookSource.bookSourceName}", it)
+        AppLog().put(
+          '执行preUpdateJs规则失败 书源:${bookSource.bookSourceName}',
+          error: e,
         );
         rethrow;
       }

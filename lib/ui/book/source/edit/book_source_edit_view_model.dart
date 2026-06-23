@@ -3,11 +3,13 @@ library;
 
 import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/data/entities/rule/toc_rule.dart';
+import 'package:legado_flutter/exceptions/no_stack_trace_exception.dart';
 import 'package:legado_flutter/helpers/config/source_config.dart';
 import 'package:legado_flutter/helpers/crash_handler.dart';
 import 'package:legado_flutter/helpers/http/cookie_store.dart';
@@ -16,6 +18,7 @@ import 'package:legado_flutter/helpers/source/book_source_extensions.dart';
 import 'package:legado_flutter/helpers/source/source_help.dart';
 import 'package:legado_flutter/helpers/storage/import_old_data.dart';
 import 'package:legado_flutter/models/shared_js_scope.dart';
+import 'package:legado_flutter/ui/app_router.dart';
 
 /// 编辑字段定义
 class EditFieldDef {
@@ -682,14 +685,28 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
 
   // ==================== 业务方法 ====================
 
+  /// 在 UI 上显示错误提示（对应原项目 context.toastOnUi）
+  void _toastOnUi(String message) {
+    final context = navigatorKey.currentContext;
+    if (context != null) {
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
   /// 保存书源（对应原项目 save Line 52-83）
   Future<BookSource?> save() async {
     try {
       final source = state.buildSource();
 
-      // 验证必填字段
+      // 验证必填字段（对应原项目 throw NoStackTraceException(context.getString(R.string.non_null_name_url))）
       if (source.bookSourceUrl.isEmpty || source.bookSourceName.isEmpty) {
-        return null;
+        throw NoStackTraceException('书源名称和URL不能为空');
       }
 
       // 更新时间戳
@@ -726,6 +743,8 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
 
       return source;
     } catch (e) {
+      // 对应原项目 onError: context.toastOnUi(it.localizedMessage)
+      _toastOnUi(e is NoStackTraceException ? e.message : e.toString());
       CrashHandler().talker.error('保存书源失败: $e');
       return null;
     }
@@ -736,8 +755,9 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
     try {
       final data = await Clipboard.getData(Clipboard.kTextPlain);
       final text = data?.text;
+      // 对应原项目 throw NoStackTraceException("剪贴板为空")
       if (text == null || text.trim().isEmpty) {
-        return null;
+        throw NoStackTraceException('剪贴板为空');
       }
 
       final source = await importSource(text);
@@ -747,6 +767,8 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
       }
       return null;
     } catch (e) {
+      // 对应原项目 onError: context.toastOnUi(it.localizedMessage ?: "Error")
+      _toastOnUi(e is NoStackTraceException ? e.message : e.toString());
       CrashHandler().talker.warning('粘贴书源失败: $e');
       return null;
     }
@@ -801,8 +823,11 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
       }
 
       // 其他格式不支持
-      CrashHandler().talker.warning('导入书源格式不对: $trimmed');
+      // 对应原项目 else -> throw NoStackTraceException("格式不对")
+      throw NoStackTraceException('格式不对');
     } catch (e) {
+      // 对应原项目 onError: context.toastOnUi(it.localizedMessage ?: "Error")
+      _toastOnUi(e is NoStackTraceException ? e.message : e.toString());
       CrashHandler().talker.warning('导入书源解析失败: $e');
     }
     return null;
