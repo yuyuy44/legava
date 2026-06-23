@@ -219,7 +219,9 @@ class TocNotifier extends StateNotifier<TocState> {
 
   /// 倒序章节列表（对应原项目 TocViewModel.reverseToc Line 55-68）
   /// 原项目在数据库中真正反转章节顺序（修改每个 BookChapter.index），是持久化的
-  Future<void> reverseToc() async {
+  ///
+  /// [success] 成功回调，参数为更新后的书籍（对应原项目 success: (book: Book) -> Unit）
+  Future<void> reverseToc({void Function(Book book)? success}) async {
     final book = state.book;
     if (book == null) return;
 
@@ -248,13 +250,18 @@ class TocNotifier extends StateNotifier<TocState> {
 
       // 6. 更新显示标题
       _updateDisplayTitles(newToc, 0);
+
+      // 7. 成功回调（对应原项目 .onSuccess { it?.let(success) }）
+      success?.call(book);
     } catch (e) {
       AppLog().put('Toc: 倒序章节异常', error: e, toast: true);
     }
   }
 
   /// 更新书籍和目录规则（对应原项目 TocActivity.upBookAndToc Line 180-192）
-  Future<void> upBookAndToc(Book book) async {
+  ///
+  /// 返回：null 表示成功，Exception 表示失败（对应原项目 complete: (Throwable?) -> Unit）
+  Future<Exception?> upBookAndToc(Book book) async {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
@@ -263,9 +270,11 @@ class TocNotifier extends StateNotifier<TocState> {
 
       // 刷新目录
       await refreshToc();
+      return null;
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '更新目录失败: $e');
       AppLog().put('Toc: 更新目录异常', error: e, toast: true);
+      return e is Exception ? e : Exception(e.toString());
     }
   }
 
@@ -343,6 +352,15 @@ class TocNotifier extends StateNotifier<TocState> {
   /// 更新章节列表（供 ChapterListFragment 使用）
   void updateChapterList(List<BookChapter> chapters) {
     state = state.copyWith(chapterList: chapters);
+  }
+
+  /// 添加缓存文件名（对应原项目 ChapterListAdapter.cacheFileNames.add）
+  ///
+  /// 用于 SAVE_CONTENT 事件监听，当章节内容保存后更新缓存状态
+  void addCacheFileName(String fileName) {
+    if (state.cacheFileNames.contains(fileName)) return;
+    final newSet = <String>{...state.cacheFileNames, fileName};
+    state = state.copyWith(cacheFileNames: newSet);
   }
 
   /// 清空搜索

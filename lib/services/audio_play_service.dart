@@ -444,6 +444,37 @@ class AudioPlayService {
     eventBus.emit(event_constants.EventBus.audioSpeed, _playSpeed);
   }
 
+  // ==================== 播放器事件回调（对应原项目 Player.Listener）====================
+
+  /// 播放器错误回调（对应原项目 onPlayerError(error: PlaybackException)）
+  ///
+  /// 播放错误时设置状态为STOP、发送事件、停止loading、显示错误信息
+  // TODO: [AudioPlayNotifier] 需在 _player.stream.error 监听中调用此方法
+  void onPlayerError(Object error) {
+    // 设置 AudioPlay 状态为 stop（对应原项目 AudioPlay.status = Status.STOP）
+    eventBus.emit(event_constants.EventBus.audioState, Status.stop);
+    // 停止 loading（对应原项目 AudioPlay.upLoading(false)）
+    _audioPlay?.upLoading(false);
+    // 显示错误信息（对应原项目 toastOnUi(errorMsg)）
+    final errorMsg = '音频播放出错\n$error';
+    AppLog().put(errorMsg, error: error, toast: true);
+  }
+
+  /// 播放完成回调（对应原项目 onPlaybackStateChanged STATE_ENDED）
+  ///
+  /// 播放结束时取消进度上报、保存最终位置
+  /// 自动播放下一曲由 AudioPlayNotifier 的 completed 流监听处理（对应原项目 AudioPlay.next()）
+  // TODO: [AudioPlayNotifier] 需在 _player.stream.completed 监听中调用此方法
+  void onPlaybackEnded() {
+    _upPlayProgressJob?.cancel();
+    _upPlayProgressJob = null;
+    final audioPlay = _audioPlay;
+    if (audioPlay != null) {
+      // 保存最终播放位置（对应原项目 AudioPlay.playPositionChanged(exoPlayer.duration.toInt())）
+      audioPlay.playPositionChanged(audioPlay.currentState.durAudioSize);
+    }
+  }
+
   // ==================== 定时器功能（对应原项目 doDs）====================
 
   /// 设置定时器（对应原项目 setTimer(minute: Int)）
@@ -482,7 +513,7 @@ class AudioPlayService {
         if (timeMinute == 0) {
           // 定时到达，停止播放（对应原项目 AudioPlay.stop()）
           final audioPlay = _audioPlay;
-          audioPlay?.pause();
+          audioPlay?.stop();
           eventBus.emit(event_constants.EventBus.audioDs, timeMinute);
           timer.cancel();
         }
@@ -496,11 +527,11 @@ class AudioPlayService {
 
   /// 播放进度上报（对应原项目 upPlayProgress()）
   ///
-  /// 定期自动保存到数据库（每 5 秒），保存到 Book 的 durChapterIndex 和 durChapterPos
+  /// 每隔1秒发送播放进度，保存到 Book 的 durChapterIndex 和 durChapterPos
   void _upPlayProgress() {
     _upPlayProgressJob?.cancel();
     _upPlayProgressJob = Timer.periodic(
-      const Duration(seconds: 5),
+      const Duration(seconds: 1),
       (timer) async {
         final audioPlay = _audioPlay;
         if (audioPlay == null) return;
@@ -508,7 +539,12 @@ class AudioPlayService {
         // 更新播放进度到数据库
         await _upPlayProgressToDb();
 
-        // 发送进度事件（对应原项目 postEvent）
+        // 发送缓冲进度事件（对应原项目 postEvent(EventBus.AUDIO_BUFFER_PROGRESS, exoPlayer.bufferedPosition)）
+        eventBus.emit(
+          event_constants.EventBus.audioBufferProgress,
+          audioPlay.currentState.bufferProgress,
+        );
+        // 发送进度事件（对应原项目 postEvent(EventBus.AUDIO_PROGRESS, AudioPlay.durChapterPos)）
         eventBus.emit(
           event_constants.EventBus.audioProgress,
           audioPlay.currentState.durChapterPos,

@@ -10,7 +10,14 @@ class WaitDialog extends StatelessWidget {
   /// 提示文字
   final String message;
 
-  const WaitDialog({super.key, this.message = '加载中...'});
+  /// 取消回调（可选，提供时显示取消按钮，对应原项目 setOnCancelListener）
+  final VoidCallback? onCancel;
+
+  const WaitDialog({
+    super.key,
+    this.message = '加载中...',
+    this.onCancel,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +26,13 @@ class WaitDialog extends StatelessWidget {
         children: [
           const CircularProgressIndicator(),
           const SizedBox(width: 16),
-          Text(message),
+          Expanded(child: Text(message)),
+          // 取消按钮（对应原项目 setOnCancelListener，桌面端无返回键时使用）
+          if (onCancel != null)
+            TextButton(
+              onPressed: onCancel,
+              child: const Text('取消'),
+            ),
         ],
       ),
     );
@@ -32,17 +45,34 @@ Future<void> showWaitDialog(
   String message = '加载中...',
   VoidCallback? onCancel, // 取消回调（对应原项目 setOnCancelListener）
 }) async {
+  // 防止重复触发取消回调（返回键和取消按钮可能同时触发）
+  var cancelled = false;
+  void handleCancel() {
+    if (cancelled) return;
+    cancelled = true;
+    onCancel?.call();
+  }
+
   showDialog(
     context: context,
-    barrierDismissible: false, // 对应原项目不可点击外部关闭
+    barrierDismissible: false, // 对应原项目 setCanceledOnTouchOutside(false)
     builder: (dialogContext) => PopScope(
-      canPop: false, // 不允许返回键关闭
+      // 允许返回键/Escape关闭对话框（对应原项目 setOnCancelListener）
+      canPop: true,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) {
-          onCancel?.call();
+          handleCancel();
         }
       },
-      child: WaitDialog(message: message),
+      child: WaitDialog(
+        message: message,
+        onCancel: onCancel != null
+            ? () {
+                Navigator.of(dialogContext).pop();
+                handleCancel();
+              }
+            : null,
+      ),
     ),
   );
 }

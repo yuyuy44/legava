@@ -33,6 +33,7 @@ import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart';
 import 'package:legado_flutter/ui/book/group/group_edit_dialog.dart';
 import 'package:legado_flutter/ui/book/read/open_read_book.dart';
+import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legado_flutter/utils/time_utils.dart' as legado_time;
 
 /// 样式2书架 Fragment（对应原项目 BookshelfFragment2.kt）
@@ -70,14 +71,14 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// EventBus 事件取消订阅回调列表
   final List<Function()> _eventUnsubscribes = [];
 
-  /// 搜索关键词（对应原项目 SearchView.OnQueryTextListener 的 query）
-  String _searchQuery = '';
-
   /// 是否显示搜索框
   bool _isSearching = false;
 
   /// 搜索控制器
   final TextEditingController _searchController = TextEditingController();
+
+  /// 列表滚动控制器（对应原项目 binding.rvBookshelf）
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
@@ -103,14 +104,17 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   }
 
   /// 注册 EventBus 事件监听（对应原项目 observeLiveBus）
-  /// - UP_BOOKSHELF → 单本书刷新
-  /// - BOOKSHELF_REFRESH → 整体刷新
+  /// - UP_BOOKSHELF → 单本书局部刷新（对应原项目 booksAdapter.notification(it)）
+  /// - BOOKSHELF_REFRESH → 整体刷新（对应原项目 booksAdapter.notifyDataSetChanged()）
   /// - RECREATE → 布局变更后重建界面
   void _setupEventListeners() {
     _eventUnsubscribes.add(observeEvent(EventBus.upBookShelf, (data) {
-      ref.read(bookshelfProvider.notifier).loadBooks();
+      // 对应原项目 observeEvent<String>(EventBus.UP_BOOKSHELF) { booksAdapter.notification(it) }
+      // data 为 bookUrl，局部刷新对应书籍
+      _refreshBookByBookUrl(data);
     }));
     _eventUnsubscribes.add(observeEvent(EventBus.bookshelfRefresh, (data) {
+      // 对应原项目 observeEvent(EventBus.BOOKSHELF_REFRESH) { booksAdapter.notifyDataSetChanged() }
       ref.read(bookshelfProvider.notifier).loadBooks();
     }));
     _eventUnsubscribes.add(observeEvent(EventBus.recreate, (_) {
@@ -120,10 +124,55 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     }));
   }
 
+  /// 局部刷新单本书（对应原项目 BaseBooksAdapter.notification(bookUrl)）
+  ///
+  /// 根据 bookUrl 从数据库重新加载该书数据，仅更新 _currentBooks 中对应项
+  /// 若 bookUrl 为空则回退到全量刷新
+  Future<void> _refreshBookByBookUrl(dynamic bookUrl) async {
+    if (bookUrl == null || (bookUrl is String && bookUrl.isEmpty)) {
+      // bookUrl 为空，回退到全量刷新
+      ref.read(bookshelfProvider.notifier).loadBooks();
+      return;
+    }
+    final url = bookUrl as String;
+    // 从数据库重新获取该书数据
+    final book = await appDb.bookDao.getBook(url);
+    if (!mounted) return;
+    if (book == null) {
+      // 书籍已被删除，回退到全量刷新
+      ref.read(bookshelfProvider.notifier).loadBooks();
+      return;
+    }
+    // 在 _currentBooks 中查找匹配 bookUrl 的项并更新
+    final index = _currentBooks.indexWhere((item) => item.bookUrl == url);
+    if (index >= 0) {
+      final updatedItem = BookItem(
+        bookUrl: book.bookUrl,
+        name: book.name,
+        author: book.author,
+        coverUrl: book.coverUrl,
+        durChapterIndex: book.durChapterIndex,
+        totalChapterNum: book.totalChapterNum,
+        isLocal: book.isLocal,
+        durChapterTitle: book.durChapterTitle,
+        latestChapterTitle: book.latestChapterTitle,
+        durChapterTime: book.durChapterTime,
+        latestChapterTime: book.latestChapterTime,
+        lastCheckCount: book.lastCheckCount,
+        group: book.group,
+      );
+      setState(() {
+        _currentBooks[index] = updatedItem;
+        books = _currentBooks;
+      });
+    }
+  }
+
   @override
   void dispose() {
     _lastUpdateTimeTimer?.cancel();
     _searchController.dispose();
+    _scrollController.dispose();
     // 取消 EventBus 事件监听
     for (final unsubscribe in _eventUnsubscribes) {
       unsubscribe();
@@ -166,21 +215,12 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
   /// 获取混合列表项（对应原项目 getItems）
   /// 根级别返回 bookGroups + books，子分组只返回 books
-  /// 支持搜索过滤（对应原项目 SearchView.OnQueryTextListener）
+  /// 对应原项目 onQueryTextChange 返回 false（不做本地过滤），搜索提交跳转 SearchActivity
   List<dynamic> _getItems() {
-    List<BookItem> filteredBooks = _currentBooks;
-    if (_searchQuery.isNotEmpty) {
-      final query = _searchQuery.toLowerCase();
-      filteredBooks = _currentBooks.where((book) {
-        return book.name.toLowerCase().contains(query) ||
-            book.author.toLowerCase().contains(query);
-      }).toList();
-    }
-
     if (_currentGroupId == BookGroup.idRoot) {
-      return [..._bookGroups, ...filteredBooks];
+      return [..._bookGroups, ..._currentBooks];
     }
-    return filteredBooks;
+    return _currentBooks;
   }
 
   /// 返回上级分组（对应原项目 back()）
@@ -369,6 +409,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 child: TextField(
                   controller: _searchController,
                   autofocus: true,
+                  textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
                     hintText: '搜索书架',
                     prefixIcon: const Icon(Icons.search),
@@ -377,7 +418,6 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       onPressed: () {
                         _searchController.clear();
                         setState(() {
-                          _searchQuery = '';
                           _isSearching = false;
                         });
                       },
@@ -388,10 +428,21 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  onChanged: (value) {
-                    setState(() {
-                      _searchQuery = value;
-                    });
+                  // 对应原项目 onQueryTextSubmit: SearchActivity.start(requireContext(), query)
+                  // onQueryTextChange 返回 false（不做本地过滤）
+                  onSubmitted: (query) {
+                    final key = query.trim();
+                    if (key.isNotEmpty) {
+                      _searchController.clear();
+                      setState(() {
+                        _isSearching = false;
+                      });
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => SearchScreen(query: key),
+                        ),
+                      );
+                    }
                   },
                 ),
               ),
@@ -629,6 +680,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     if (canReorder) {
       return ReorderableListView.builder(
         buildDefaultDragHandles: false,
+        scrollController: _scrollController,
         itemCount: items.length,
         onReorderItem: (oldIndex, newIndex) {
           _onReorder(items, oldIndex, newIndex);
@@ -652,6 +704,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     }
 
     return ListView.builder(
+      controller: _scrollController,
       itemCount: items.length,
       itemBuilder: (context, index) {
         final item = items[index];
@@ -676,6 +729,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     }
 
     return GridView.builder(
+      controller: _scrollController,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
         childAspectRatio: 0.65,
@@ -698,6 +752,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// 构建可拖拽排序的网格视图（对应原项目 ItemTouchHelper + GridLayoutManager）
   Widget _buildReorderableGridView(List<dynamic> items, int crossAxisCount) {
     return GridView.builder(
+      controller: _scrollController,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
         childAspectRatio: 0.65,
@@ -1096,7 +1151,18 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
   @override
   void gotoTop() {
-    // 对应原项目 Line 202-208: binding.rvBookshelf.smoothScrollToPosition(0)
+    // 对应原项目 Line 202-208: 区分 EInk 模式
+    // EInk 模式使用 scrollToPosition（jumpTo），非 EInk 使用 smoothScrollToPosition（animateTo）
+    if (!_scrollController.hasClients) return;
+    if (AppConfig.instance.isEInkMode) {
+      _scrollController.jumpTo(0);
+    } else {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
   }
 
   @override

@@ -91,7 +91,10 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
   final Map<String, List<BookChapter>> _tocMap = {};
 
   /// 书籍缓存（对应原项目 bookMap: `ConcurrentHashMap<String, Book>`）
-  final Map<String, Book> _bookMap = {};
+  ///
+  /// 公开访问以供 Dialog 在 changeSource 时优先使用缓存（对应原项目
+  /// `viewModel.bookMap[searchBook.primaryStr()] ?: searchBook.toBook()`）
+  final Map<String, Book> bookMap = {};
 
   /// tocMap 中缓存的总章节数（对应原项目 tocMapChapterCount）
   int _tocMapChapterCount = 0;
@@ -155,7 +158,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
         _searchBooks.clear();
       }
       _tocMap.clear();
-      _bookMap.clear();
+      bookMap.clear();
       _tocMapChapterCount = 0;
 
       // 2. 获取书源列表（根据分组筛选，对应原项目 startSearch 中 searchGroup 逻辑）
@@ -353,7 +356,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       }
 
       // 缓存书籍（对应原项目 bookMap）
-      _bookMap[primaryStr] = book;
+      bookMap[primaryStr] = book;
       book.releaseHtmlData();
 
       final loadWordCount = AppConfig.instance.changeSourceLoadWordCount;

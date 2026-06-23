@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -10,6 +11,12 @@ import 'package:legado_flutter/constants/event_bus.dart'
     as event_bus; // EventBus
 import 'package:legado_flutter/utils/event_bus_extensions.dart'; // eventBus
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/constants/book_type.dart'; // BookType
+import 'package:legado_flutter/helpers/book/book_extensions.dart'; // isImage, removeType
+import 'package:legado_flutter/receivers/network_changed_listener.dart'; // NetworkChangedListener
+import 'package:legado_flutter/helpers/storage/backup.dart'; // Backup
+import 'package:legado_flutter/utils/network_utils.dart'; // NetworkUtils
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import 'config/manga_footer_setting_dialog.dart'; // MangaFooterSettingDialog
 import 'config/manga_footer_config.dart'; // MangaFooterConfig
 import 'config/manga_color_filter_dialog.dart'; // MangaColorFilterDialog
@@ -36,7 +43,8 @@ class ReadMangaActivity extends ConsumerStatefulWidget {
   ConsumerState<ReadMangaActivity> createState() => _ReadMangaActivityState();
 }
 
-class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
+class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
+    with WidgetsBindingObserver {
   // 事件订阅者（用于清理）
   final List<void Function()> _unsubscribers = [];
 
@@ -85,6 +93,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
   // 是否启用灰度模式（对应原项目 AppConfig.enableMangaGray）
   bool _enableMangaGray = false;
 
+  // 电子墨水阈值（对应原项目 AppConfig.mangaEInkThreshold，用于 ColorFilter.matrix 计算）
+  int _mangaEInkThreshold = 150;
+
   // 自动翻页定时器（对应原项目 autoPageTimer）
   Timer? _autoPageTimer;
 
@@ -94,9 +105,18 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
   // 音量键翻页事件处理器注册标记
   bool _keyHandlerRegistered = false;
 
+  // 网络状态监听器（对应原项目 networkChangedListener Line 252-254）
+  final NetworkChangedListener _networkChangedListener = NetworkChangedListener();
+
+  // 是否刚初始化数据（对应原项目 justInitData Line 255）
+  bool _justInitData = false;
+
   @override
   void initState() {
     super.initState();
+
+    // 注册生命周期观察者（对应原项目 onResume/onPause）
+    WidgetsBinding.instance.addObserver(this);
 
     // 初始化底部信息栏配置（对应原项目 Line 177-179）
     _loadMangaFooterConfig();
@@ -110,6 +130,8 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
     _hideMangaTitle = AppConfig.instance.hideMangaTitle;
     _enableMangaEInk = AppConfig.instance.enableMangaEInk;
     _enableMangaGray = AppConfig.instance.enableMangaGray;
+    // 初始化电子墨水阈值（对应原项目 AppConfig.mangaEInkThreshold）
+    _mangaEInkThreshold = AppConfig.instance.mangaEInkThreshold;
 
     // 初始化（对应原项目 onPostCreate Line 248-252）
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -129,6 +151,12 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
 
   @override
   void dispose() {
+    // 取消生命周期观察者
+    WidgetsBinding.instance.removeObserver(this);
+
+    // 取消网络监听（对应原项目 onPause Line 379: networkChangedListener.unRegister()）
+    _networkChangedListener.unRegister();
+
     // 取消事件监听（对应原项目 ReadManga.unregister(this) Line 398）
     for (final unsubscribe in _unsubscribers) {
       unsubscribe();
@@ -153,6 +181,80 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
     super.dispose();
   }
 
+  /// 生命周期变化处理（对应原项目 onResume/onPause Line 346-382）
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed) {
+      _onResume();
+    } else if (state == AppLifecycleState.paused) {
+      _onPause();
+    }
+  }
+
+  /// 应用回到前台（对应原项目 onResume Line 346-361）
+  void _onResume() {
+    // 注册网络监听器（对应原项目 Line 348）
+    _networkChangedListener.register();
+    // 网络变化时同步进度（对应原项目 Line 349-354）
+    _networkChangedListener.onNetworkChanged = () async {
+      if (AppConfig.instance.syncBookProgressPlus &&
+          await NetworkUtils.isAvailable() &&
+          !_justInitData &&
+          ref.read(readMangaProvider).inBookshelf) {
+        ref.read(readMangaProvider.notifier).syncProgress(
+              newProgressAction: (progress) {
+                if (mounted) sureNewProgress(progress);
+              },
+            );
+      }
+    };
+    // 恢复自动翻页（对应原项目 Line 355-357）
+    if (_enableAutoPage) {
+      _startAutoPageTimer();
+    }
+    // 恢复自动滚动（对应原项目 Line 358-360）
+    if (_enableAutoScroll) {
+      _startAutoScrollTimer();
+    }
+  }
+
+  /// 应用进入后台（对应原项目 onPause Line 363-382）
+  void _onPause() {
+    final notifier = ref.read(readMangaProvider.notifier);
+    final state = ref.read(readMangaProvider);
+
+    // 保存进度并同步（对应原项目 Line 365-374）
+    if (state.inBookshelf) {
+      notifier.saveProgress();
+      if (!kDebugMode) {
+        if (AppConfig.instance.syncBookProgressPlus) {
+          notifier.syncProgress();
+        } else {
+          notifier.uploadProgress();
+        }
+      }
+    }
+
+    // 自动备份（对应原项目 Line 375-377）
+    if (!kDebugMode) {
+      Backup.autoBackup();
+    }
+
+    // 取消预下载任务（对应原项目 Line 378）
+    notifier.cancelPreDownloadTask();
+
+    // 取消网络监听（对应原项目 Line 379）
+    _networkChangedListener.unRegister();
+
+    // 暂停自动翻页和自动滚动（对应原项目 Line 380-381）
+    _autoPageTimer?.cancel();
+    _autoScrollTimer?.cancel();
+
+    // 初始化已完成，允许下次 onResume 时网络监听触发同步（对应原项目 justInitData = false Line 380）
+    _justInitData = false;
+  }
+
   /// 加载底部信息栏配置（对应原项目 Line 177-179）
   void _loadMangaFooterConfig() {
     final configJson = AppConfig.instance.mangaFooterConfig;
@@ -170,10 +272,26 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
 
   /// 初始化数据（对应原项目 viewModel.initData）
   Future<void> _initData() async {
+    // 标记初始化中（对应原项目 justInitData = true Line 251）
+    // 在网络监听器中判断，初始化中不再触发同步进度
+    _justInitData = true;
+
     final notifier = ref.read(readMangaProvider.notifier);
-    // 先从数据库获取书籍
-    final book = await notifier.openBookFromUrl(widget.bookUrl);
+    // 先从数据库获取书籍（对应原项目 ReadManga.inBookshelf = inBookshelf）
+    final book = await notifier.openBookFromUrl(
+      widget.bookUrl,
+      inBookshelf: widget.inBookshelf,
+    );
     if (book != null && !mounted) return;
+
+    // 如果在书架内，初始化时同步进度（对应原项目 onResume 中 justInitData 判断）
+    if (widget.inBookshelf && mounted) {
+      await notifier.syncProgress(
+        newProgressAction: (progress) {
+          if (mounted) sureNewProgress(progress);
+        },
+      );
+    }
   }
 
   /// 注册事件监听器（对应原项目 Callback 接口）
@@ -281,14 +399,119 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
           : SystemUiMode.immersiveSticky,
     );
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: state.isLoading && state.currentChapter == null
-          ? _buildLoadingView(state)
-          : state.error != null && state.currentChapter == null
-              ? _buildErrorView(state)
-              : _buildMangaReader(state),
+    // 使用 PopScope 拦截返回键（对应原项目 onBackPressedDispatcher / finish() Line 781-802）
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        await _handleBackPress();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: state.isLoading && state.currentChapter == null
+            ? _buildLoadingView(state)
+            : state.error != null && state.currentChapter == null
+                ? _buildErrorView(state)
+                : _buildMangaReader(state),
+      ),
     );
+  }
+
+  /// 处理返回键 / finish（对应原项目 finish() Line 781-802）
+  ///
+  /// 逻辑：
+  /// 1. 如果没有书籍，直接退出
+  /// 2. 如果已在书架内，直接退出
+  /// 3. 如果不显示加入书架提示，从书架移除并退出
+  /// 4. 如果显示加入书架提示，弹出对话框：
+  ///    - 确认：移除 notShelf 类型，保存，标记为已在书架，返回 RESULT_OK
+  ///    - 取消：从书架移除并退出
+  Future<void> _handleBackPress() async {
+    final state = ref.read(readMangaProvider);
+    final book = state.book;
+
+    // 1. 没有书籍，直接退出（对应原项目 Line 782）
+    if (book == null) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+
+    // 2. 已在书架内，直接退出（对应原项目 Line 784-786）
+    if (state.inBookshelf) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+
+    // 3. 不显示加入书架提示，从书架移除并退出（对应原项目 Line 788-789）
+    if (!AppConfig.instance.showAddToShelfAlert) {
+      await _removeFromBookshelfAndExit();
+      return;
+    }
+
+    // 4. 显示加入书架提示对话框（对应原项目 Line 790-801）
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('加入书架'),
+        content: Text('是否将《${book.name}》加入书架？'),
+        actions: [
+          // noButton（对应原项目 Line 799）
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _removeFromBookshelfAndExit();
+            },
+            child: const Text('取消'),
+          ),
+          // okButton（对应原项目 Line 793-798）
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _addToBookshelf();
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 加入书架（对应原项目 okButton Line 793-798）
+  ///
+  /// 移除 notShelf 类型，保存书籍，标记为已在书架
+  Future<void> _addToBookshelf() async {
+    final notifier = ref.read(readMangaProvider.notifier);
+    final state = ref.read(readMangaProvider);
+    final book = state.book;
+    if (book == null) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+
+    // 移除 notShelf 类型（对应原项目 Line 794: book.removeType(BookType.notShelf)）
+    book.removeType([BookType.notShelf]);
+    // 保存书籍（对应原项目 Line 795: book.save()）
+    await book.update();
+    // 标记为已在书架（对应原项目 Line 796: ReadManga.inBookshelf = true）
+    notifier.setInBookshelf(true);
+
+    // 对应原项目 Line 797: setResult(RESULT_OK)
+    if (mounted) Navigator.of(context).pop(true);
+  }
+
+  /// 从书架移除并退出（对应原项目 noButton Line 799: viewModel.removeFromBookshelf { super.finish() }）
+  Future<void> _removeFromBookshelfAndExit() async {
+    final state = ref.read(readMangaProvider);
+    final book = state.book;
+    if (book != null) {
+      try {
+        await book.delete();
+      } catch (e) {
+        AppLog().put('从书架移除失败: $e');
+      }
+    }
+    if (mounted) Navigator.of(context).pop();
   }
 
   /// 构建加载视图（对应原项目 binding.flLoading）
@@ -456,12 +679,18 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
     }
 
     // 电子墨水模式（对应原项目 enableMangaEInk），高对比度黑白近似二值化
+    // 使用阈值进行二值化：factor = 255 / (255 - threshold), offset = -threshold * factor
+    // 对应原项目 mAdapter.updateThreshold(value) 中的 ColorMatrix 计算
     if (_enableMangaEInk) {
+      final threshold = _mangaEInkThreshold.toDouble();
+      // 避免除零：当 threshold = 255 时，所有像素都会变成黑色
+      final factor = threshold < 255.0 ? 255.0 / (255.0 - threshold) : 255.0;
+      final offset = -threshold * factor;
       imageWidget = ColorFiltered(
-        colorFilter: const ColorFilter.matrix(<double>[
-          3.0, 3.0, 3.0, 0, -384,
-          3.0, 3.0, 3.0, 0, -384,
-          3.0, 3.0, 3.0, 0, -384,
+        colorFilter: ColorFilter.matrix(<double>[
+          factor * 0.299, factor * 0.587, factor * 0.114, 0, offset,
+          factor * 0.299, factor * 0.587, factor * 0.114, 0, offset,
+          factor * 0.299, factor * 0.587, factor * 0.114, 0, offset,
           0, 0, 0, 1, 0,
         ]),
         child: imageWidget,
@@ -729,7 +958,8 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
                   elevation: 0,
                   leading: IconButton(
                     icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    onPressed: () => Navigator.maybePop(context),
+                    // 调用 finish 处理（对应原项目 finish() Line 781-802）
+                    onPressed: () => _handleBackPress(),
                   ),
                   title: Text(
                     state.book?.name ?? '漫画阅读',
@@ -1539,8 +1769,12 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
       context: context,
       builder: (context) => MangaEpaperDialog(
         onThresholdChanged: (value) {
-          // 实时更新电子墨水阈值（对应原项目 Callback.updateEepaper）
-          if (mounted) setState(() {});
+          // 实时更新电子墨水阈值（对应原项目 Callback.updateEepaper Line 853-855）
+          // 原项目逻辑: mAdapter.updateThreshold(value)
+          // Flutter 中通过更新 _mangaEInkThreshold 触发 ColorFilter.matrix 重新计算
+          setState(() {
+            _mangaEInkThreshold = value;
+          });
         },
       ),
     );
@@ -1599,14 +1833,23 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity> {
     if (!mounted) return;
 
     if (result != null) {
-      // 用户选择了新书源，重新加载（对应原项目 changeTo Line 445-452）
-      final notifier = ref.read(readMangaProvider.notifier);
-      await notifier.openBook(result);
+      // 检查新书源是否为漫画源（对应原项目 changeTo Line 445-452）
+      // 原项目逻辑: if (book.isImage) { viewModel.changeTo(book, toc) } else { toastOnUi("所选择的源不是漫画源") }
+      if (result.isImage) {
+        // 用户选择了新书源，重新加载（对应原项目 changeTo Line 447-448）
+        final notifier = ref.read(readMangaProvider.notifier);
+        await notifier.openBook(result);
 
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('换源成功，正在加载新内容...')),
-      );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('换源成功，正在加载新内容...')),
+        );
+      } else {
+        // 所选源不是漫画源（对应原项目 Line 450: toastOnUi("所选择的源不是漫画源")）
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('所选择的源不是漫画源')),
+        );
+      }
     }
   }
 

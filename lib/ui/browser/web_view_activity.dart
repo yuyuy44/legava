@@ -12,10 +12,12 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/http/cookie_store.dart';
 import 'package:legado_flutter/helpers/source/source_verification_help.dart';
 import 'package:legado_flutter/helpers/source/source_help.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_url.dart';
+import 'package:legado_flutter/models/download.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/ui/association/on_line_import_activity.dart';
 import 'package:legado_flutter/ui/browser/web_view_model.dart';
@@ -43,6 +45,12 @@ class WebViewVerificationPage extends StatefulWidget {
   /// 请求头（对应原项目 WebViewModel.headerMap）
   final Map<String, String> headerMap;
 
+  /// HTML 内容（对应原项目 WebViewModel.html）
+  ///
+  /// 当为 POST 请求时，viewModel.initData 会获取 HTML 内容
+  /// 如果 html 不为空，使用 loadDataWithBaseURL 加载（对应原项目 Line 78）
+  final String? html;
+
   const WebViewVerificationPage({
     super.key,
     required this.url,
@@ -52,6 +60,7 @@ class WebViewVerificationPage extends StatefulWidget {
     this.saveResult = false,
     this.refetchAfterSuccess = true,
     this.headerMap = const {},
+    this.html,
   });
 
   @override
@@ -193,7 +202,21 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
           // WebView
           Expanded(
             child: InAppWebView(
-              initialUrlRequest: URLRequest(url: WebUri(widget.url)),
+              // 修复2b: loadDataWithBaseURL（对应原项目 Line 75-79）
+              // 原项目逻辑: 如果 html 不为空，使用 loadDataWithBaseURL 加载；否则使用 loadUrl
+              // Flutter 中: 如果 html 不为空，使用 initialData 加载；否则使用 initialUrlRequest
+              initialData: (widget.html != null && widget.html!.isNotEmpty)
+                  ? InAppWebViewInitialData(
+                      data: widget.html!,
+                      baseUrl: WebUri(widget.url),
+                      mimeType: 'text/html',
+                      encoding: 'utf-8',
+                    )
+                  : null,
+              initialUrlRequest: URLRequest(
+                url: WebUri(widget.url),
+                headers: widget.headerMap,
+              ),
               initialSettings: InAppWebViewSettings(
                 javaScriptEnabled: true,
                 useShouldOverrideUrlLoading: true,
@@ -204,6 +227,25 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                 supportZoom: true,
                 builtInZoomControls: true,
                 displayZoomControls: false,
+                // 修复2d: 补全 WebSettings 配置（对应原项目 Line 162-179）
+                // 对应原项目 setDarkeningAllowed(AppConfig.isNightTheme) Line 167
+                // Flutter 中使用 forceDark 实现夜间模式暗化
+                forceDark: AppConfig.instance.isNightTheme
+                    ? ForceDark.ON
+                    : ForceDark.OFF,
+                // 对应原项目 mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW Line 168
+                // Flutter 中使用 MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW 允许混合内容
+                mixedContentMode: MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
+                // 对应原项目 domStorageEnabled = true Line 169
+                domStorageEnabled: true,
+                // 对应原项目 allowContentAccess = true Line 170
+                allowContentAccess: true,
+                // 对应原项目 useWideViewPort = true Line 171
+                useWideViewPort: true,
+                // 对应原项目 loadWithOverviewMode = true Line 172
+                loadWithOverviewMode: true,
+                // 修复2a: 启用下载监听（对应原项目 setDownloadListener Line 203-209）
+                useOnDownloadStart: true,
               ),
               onWebViewCreated: (controller) {
                 _controller = controller;
@@ -282,8 +324,16 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                 if (url != null) {
                   final scheme = url.scheme.toLowerCase();
                   // 对应原项目 shouldOverrideUrlLoading Line 312-331
+                  if (scheme == 'http' || scheme == 'https') {
+                    // http/https 协议，允许加载（对应原项目 Line 314-316）
+                    setState(() {
+                      _currentUrl = url.toString();
+                    });
+                    return NavigationActionPolicy.ALLOW;
+                  }
                   if (scheme == 'legado' || scheme == 'yuedu') {
                     // 拦截 legado:// 和 yuedu:// scheme，跳转到 OnLineImportActivity
+                    // （对应原项目 Line 318-323）
                     if (mounted) {
                       Navigator.of(context).push(
                         MaterialPageRoute(
@@ -294,23 +344,61 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                     }
                     return NavigationActionPolicy.CANCEL;
                   }
-                  if (scheme != 'http' && scheme != 'https') {
-                    // 非 http/https 协议，尝试用外部浏览器打开
-                    try {
-                      final uri = Uri.parse(url.toString());
-                      if (await canLaunchUrl(uri)) {
-                        await launchUrl(uri, mode: LaunchMode.externalApplication);
-                      }
-                    } catch (e) {
-                      AppLog().put('WebView: 打开外部链接失败: $e');
-                    }
-                    return NavigationActionPolicy.CANCEL;
+                  // 修复2c: 非 http/https 协议，弹出确认对话框（对应原项目 Line 325-330）
+                  // 原项目逻辑: binding.root.longSnackbar(R.string.jump_to_another_app, R.string.confirm) { openUrl(url) }
+                  if (mounted) {
+                    _showJumpConfirmSnackBar(url.toString());
                   }
-                  setState(() {
-                    _currentUrl = url.toString();
-                  });
+                  return NavigationActionPolicy.CANCEL;
                 }
                 return NavigationActionPolicy.ALLOW;
+              },
+              // 修复2a: 下载监听（对应原项目 setDownloadListener Line 203-209）
+              // 原项目逻辑:
+              //   var fileName = URLUtil.guessFileName(downloadUrl, contentDisposition, null)
+              //   fileName = URLDecoder.decode(fileName, "UTF-8")
+              //   binding.llView.longSnackbar(fileName, getString(R.string.action_download)) {
+              //     Download.start(this, downloadUrl, fileName)
+              //   }
+              onDownloadStartRequest: (controller, request) async {
+                final downloadUrl = request.url.toString();
+                // 对应原项目 URLUtil.guessFileName(downloadUrl, contentDisposition, null)
+                var fileName = request.suggestedFilename ??
+                    Uri.tryParse(downloadUrl)?.pathSegments.lastOrNull ??
+                    downloadUrl;
+                // 对应原项目 URLDecoder.decode(fileName, "UTF-8")
+                try {
+                  fileName = Uri.decodeComponent(fileName);
+                } catch (_) {
+                  // 解码失败使用原始文件名
+                }
+                if (!mounted) return;
+                // 对应原项目 binding.llView.longSnackbar(fileName, getString(R.string.action_download)) { Download.start(...) }
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(fileName),
+                    duration: const Duration(seconds: 10),
+                    action: SnackBarAction(
+                      label: '下载',
+                      onPressed: () {
+                        // 对应原项目 Download.start(this, downloadUrl, fileName)
+                        Download().start(
+                          url: downloadUrl,
+                          fileName: fileName,
+                          onProgress: (progress) {
+                            AppLog().put('WebView: 下载进度 $progress%');
+                          },
+                          onComplete: (path) {
+                            AppLog().put('WebView: 下载完成 $path');
+                          },
+                          onError: (error) {
+                            AppLog().put('WebView: 下载失败 $error');
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                );
               },
               // 对应原项目 onReceivedSslError handler?.proceed() Line 334-341
               onReceivedServerTrustAuthRequest: (controller, challenge) async {
@@ -460,6 +548,39 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     if (mounted) {
       Navigator.of(context).pop();
     }
+  }
+
+  /// 显示跳转外部应用确认 SnackBar（对应原项目 Line 325-330）
+  ///
+  /// 原项目逻辑: binding.root.longSnackbar(R.string.jump_to_another_app, R.string.confirm) { openUrl(url) }
+  /// Flutter 中使用 SnackBar 实现长按提示，用户点击"确认"后用外部浏览器打开
+  void _showJumpConfirmSnackBar(String url) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('跳转到其他应用'),
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(
+          label: '确认',
+          onPressed: () async {
+            // 对应原项目 openUrl(url)
+            try {
+              final uri = Uri.parse(url);
+              if (await canLaunchUrl(uri)) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              } else {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('无法打开链接: $url')),
+                  );
+                }
+              }
+            } catch (e) {
+              AppLog().put('WebView: 打开外部链接失败: $e');
+            }
+          },
+        ),
+      ),
+    );
   }
 
   /// 菜单选择处理（对应原项目 WebViewActivity.onCompatOptionsItemSelected Line 112-146）
@@ -695,6 +816,8 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
 /// [sourceName] 源名称
 /// [saveResult] 是否保存结果
 /// [refetchAfterSuccess] 成功后是否重新获取
+/// [headerMap] 请求头
+/// [html] HTML 内容（POST 请求时使用，对应原项目 loadDataWithBaseURL Line 78）
 Future<void> navigateToWebViewVerification({
   required BuildContext context,
   required String url,
@@ -704,6 +827,7 @@ Future<void> navigateToWebViewVerification({
   bool? saveResult = false,
   bool? refetchAfterSuccess = true,
   Map<String, String> headerMap = const {},
+  String? html,
 }) async {
   await Navigator.of(context).push(
     MaterialPageRoute(
@@ -715,6 +839,7 @@ Future<void> navigateToWebViewVerification({
         saveResult: saveResult,
         refetchAfterSuccess: refetchAfterSuccess,
         headerMap: headerMap,
+        html: html,
       ),
     ),
   );

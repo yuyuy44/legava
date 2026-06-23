@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
-import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/source_config.dart';
-import 'package:legado_flutter/models/web_book/web_book.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart';
 import 'change_source_adapter.dart';
@@ -30,6 +29,12 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
   bool _loadInfo = false; // 是否加载详情
   bool _loadToc = false; // 是否加载目录
   bool _loadWordCount = true; // 是否加载字数
+
+  /// 换源操作是否已取消（对应原项目 coroutine.cancel()）
+  bool _changeSourceCancelled = false;
+
+  /// 上一次搜索结果列表的第一项 bookUrl（用于检测新项插入到顶部）
+  String? _previousFirstBookUrl;
 
   /// EventBus 取消订阅函数列表
   final List<void Function()> _eventUnsubscribes = [];
@@ -134,62 +139,151 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
     await notifier.init(widget.currentBook.bookUrl);
   }
 
-  /// 选择书源并换源（对应原项目 changeTo）
+  /// 选择书源并换源（对应原项目 changeTo L329-348）
+  ///
+  /// 检查书籍类型，不同类型时显示确认对话框
   Future<void> _selectSource(SearchBook searchBook) async {
+    // 获取当前书籍的 type（对应原项目 callBack?.oldBook?.type ?: 0）
+    final oldBookType = widget.currentBook.type;
+
+    // 检查 searchBook 的类型是否相同（对应原项目 sameBookTypeLocal(oldBookType)）
+    if (searchBook.sameBookTypeLocal(oldBookType)) {
+      // 同类型，直接换源
+      await _changeSource(searchBook);
+    } else {
+      // 不同类型，显示确认对话框（对应原项目 alert(titleResource = R.string.book_type_different, ...)）
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('书籍类型不同'),
+          content: const Text('是否确认换源？'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('确定'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed == true && mounted) {
+        await _changeSource(searchBook);
+      }
+    }
+  }
+
+  /// 执行换源操作（对应原项目 changeSource L388-403）
+  ///
+  /// 显示等待对话框，获取目录，调用换源回调。
+  /// 支持取消操作（对应原项目 waitDialog.setOnCancelListener { coroutine.cancel() }）
+  Future<void> _changeSource(SearchBook searchBook) async {
+    _changeSourceCancelled = false;
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final viewModel = ref.read(changeSourceViewModelProvider.notifier);
 
     // 显示 WaitDialog（对应原项目 waitDialog.setText(R.string.load_toc); waitDialog.show()）
-    showWaitDialog(context, message: '加载目录中...');
+    showWaitDialog(
+      context,
+      message: '加载目录中...',
+      onCancel: () {
+        // 对应原项目 waitDialog.setOnCancelListener { coroutine.cancel() }
+        _changeSourceCancelled = true;
+      },
+    );
 
     try {
-      // 获取书源
-      final bookSource = await appDb.bookSourceDao.getBookSource(
-        searchBook.origin,
-      );
-      if (bookSource == null) {
-        if (mounted) {
-          hideWaitDialog(context);
-          messenger.showSnackBar(
-            const SnackBar(content: Text('书源不存在')),
-          );
-        }
-        return;
-      }
+      // 优先使用缓存中的 Book（对应原项目 viewModel.bookMap[searchBook.primaryStr()] ?: searchBook.toBook()）
+      final book = viewModel.bookMap[searchBook.primaryStr()] ??
+          searchBook.toBook();
 
-      // 获取书籍详细信息
-      final book = searchBook.toBook();
-      final updatedBook = await WebBook.getBookInfoAwait(bookSource, book);
+      // 获取目录（对应原项目 viewModel.getToc(book, onSuccess, onError)）
+      final result = await viewModel.getToc(book);
 
-      // 获取章节列表
-      final chapterList = await WebBook.getChapterListAwait(
-        bookSource,
-        updatedBook,
-      );
+      // 检查是否已取消（对应原项目 coroutine.cancel() 后操作被中止）
+      if (_changeSourceCancelled) return;
+      if (!mounted) return;
 
-      if (mounted) {
-        hideWaitDialog(context);
+      // 关闭 WaitDialog（对应原项目 waitDialog.dismiss()）
+      hideWaitDialog(context);
 
-        // 调用换源
+      if (result.isSuccess && result.data != null) {
+        final toc = result.data!.first;
+        final source = result.data!.second;
+
+        // 调用换源（对应原项目 callBack?.changeTo(source, book, toc)）
         final bookInfoNotifier = ref.read(bookInfoProvider.notifier);
-        await bookInfoNotifier.changeToSource(bookSource, updatedBook, chapterList);
+        await bookInfoNotifier.changeToSource(source, book, toc);
 
         if (!mounted) return;
 
-        // 关闭对话框
+        // 关闭对话框（对应原项目 onSuccess?.invoke() -> dismissAllowingStateLoss()）
         navigator.pop(true);
 
         messenger.showSnackBar(
           const SnackBar(content: Text('换源成功')),
         );
-      }
-    } catch (e) {
-      if (mounted) {
-        hideWaitDialog(context);
+      } else {
+        // 获取目录失败（对应原项目 AppLog.put("换源获取目录出错\n$it", it, true)）
+        AppLog().put('换源获取目录出错\n${result.error}', error: result.error);
         messenger.showSnackBar(
-          SnackBar(content: Text('换源失败: $e')),
+          SnackBar(content: Text('换源失败: ${result.error}')),
         );
       }
+    } catch (e) {
+      if (_changeSourceCancelled) return;
+      if (!mounted) return;
+      hideWaitDialog(context);
+      AppLog().put('换源获取目录出错\n$e', error: e);
+      messenger.showSnackBar(
+        SnackBar(content: Text('换源失败: $e')),
+      );
+    }
+  }
+
+  /// 搜索结果变化时自动滚动到顶部
+  /// （对应原项目 AdapterDataObserver.onItemRangeInserted / onItemRangeMoved L144-160）
+  void _onSearchResultsChanged(
+    List<SearchBook> previous,
+    List<SearchBook> next,
+  ) {
+    if (!_scrollController.hasClients) return;
+
+    final wasEmpty = previous.isEmpty;
+    final isNotEmpty = next.isNotEmpty;
+
+    // 情况1: 列表从空变为非空
+    // （对应原项目 onItemRangeInserted positionStart == 0）
+    if (wasEmpty && isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollController.hasClients) {
+          _scrollController.jumpTo(0);
+        }
+      });
+      _previousFirstBookUrl = next.first.bookUrl;
+      return;
+    }
+
+    // 情况2: 新项被插入到顶部
+    // （对应原项目 onItemRangeMoved toPosition == 0）
+    if (isNotEmpty) {
+      final newFirstBookUrl = next.first.bookUrl;
+      if (newFirstBookUrl != _previousFirstBookUrl) {
+        // 检查新顶部项是否是新插入的（之前不在列表中）
+        final wasInList =
+            previous.any((s) => s.bookUrl == newFirstBookUrl);
+        if (!wasInList) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (_scrollController.hasClients) {
+              _scrollController.jumpTo(0);
+            }
+          });
+        }
+      }
+      _previousFirstBookUrl = newFirstBookUrl;
     }
   }
 
@@ -197,6 +291,15 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
   Widget build(BuildContext context) {
     final state = ref.watch(changeSourceViewModelProvider);
     final notifier = ref.read(changeSourceViewModelProvider.notifier);
+
+    // 监听搜索结果变化，自动滚动到顶部
+    // （对应原项目 initRecyclerView 中注册 AdapterDataObserver L144-160）
+    ref.listen(
+      changeSourceViewModelProvider.select((s) => s.searchResults),
+      (previous, next) {
+        _onSearchResultsChanged(previous ?? [], next);
+      },
+    );
 
     return Dialog(
       child: SizedBox(
@@ -576,15 +679,22 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
             ListTile(
               leading: const Icon(Icons.edit),
               title: const Text('编辑源'),
-              onTap: () {
+              onTap: () async {
                 Navigator.pop(context);
-                Navigator.of(this.context).push(
+                // 对应原项目 editSourceResult 回调
+                final origin = await Navigator.of(this.context).push<String>(
                   MaterialPageRoute(
                     builder: (context) => BookSourceEditActivity(
                       bookSourceUrl: searchBook.origin,
                     ),
                   ),
                 );
+                // 编辑源后重新搜索该源（对应原项目 viewModel.startSearch(origin)）
+                if (origin != null && mounted) {
+                  ref
+                      .read(changeSourceViewModelProvider.notifier)
+                      .searchByOrigin(origin);
+                }
               },
             ),
             const Divider(),

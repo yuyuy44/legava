@@ -12,9 +12,11 @@ import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/app_database.dart';
+import '../../helpers/book/book_help.dart';
 import '../../helpers/config/app_config.dart';
 import '../../constants/event_bus.dart' as event_bus;
 import '../utils/event_bus_extensions.dart';
+import 'read_book.dart';
 import 'web_book/web_book.dart';
 
 /// 缓存任务状态（对应原项目 waitDownloadSet/onDownloadSet）
@@ -609,7 +611,37 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
       return '章节已在下载中';
     }
 
-    // 2. 添加到正在下载集合（对应原项目 Line 383-384）
+    // 2. 检查是否是卷名章节（对应原项目 L322-327）
+    // 卷名章节不需要下载正文，发送 SAVE_CONTENT 事件通知 UI 更新缓存状态
+    if (chapter.isVolume) {
+      // 发送 SAVE_CONTENT 事件（对应原项目 postEvent(EventBus.SAVE_CONTENT, Pair(book, chapter))）
+      eventBus.emit(event_bus.EventBus.saveContent, {
+        'book': task.book,
+        'chapter': chapter,
+      });
+      // 修正下载计数：从等待列表移除
+      task.waitDownloadSet.remove(chapter.index);
+
+      final updatedMap0 = Map<String, CacheTask>.from(state.cacheBookMap);
+      updatedMap0[bookUrl] = task;
+      state = state.copyWith(cacheBookMap: updatedMap0);
+
+      return '';
+    }
+
+    // 3. 检查图片内容是否完整（对应原项目 L328-331）
+    // 如果图片内容已完整，说明章节已缓存完毕，跳过下载
+    if (await BookHelp.hasImageContent(task.book, chapter)) {
+      task.waitDownloadSet.remove(chapter.index);
+
+      final updatedMap0 = Map<String, CacheTask>.from(state.cacheBookMap);
+      updatedMap0[bookUrl] = task;
+      state = state.copyWith(cacheBookMap: updatedMap0);
+
+      return '';
+    }
+
+    // 4. 添加到正在下载集合（对应原项目 Line 383-384）
     task.onDownloadSet.add(chapter.index);
     task.waitDownloadSet.remove(chapter.index);
 
@@ -618,7 +650,48 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
     state = state.copyWith(cacheBookMap: updatedMap);
 
     try {
-      // 3. 调用 WebBook 获取内容（对应原项目 Line 387）
+      // 5. 检查是否已有内容（对应原项目 L334-354）
+      // 已有内容则只下载图片，不重新获取正文
+      if (await BookHelp.hasContent(task.book, chapter)) {
+        final cachedContent = await BookHelp.getContent(task.book, chapter);
+        if (cachedContent != null) {
+          // 只下载图片（对应原项目 BookHelp.saveImages(bookSource, book, chapter, it, 1)）
+          await BookHelp.saveImages(
+            task.bookSource,
+            task.book,
+            chapter,
+            cachedContent,
+            concurrency: 1,
+          );
+        }
+
+        // 下载成功处理
+        task.onSuccess(chapter);
+
+        // 更新成功下载集合（对应原项目 ReadBook.downloadedChapters）
+        final successSet = <String>{...state.successDownloadSet};
+        successSet.add('${chapter.bookUrl}_${chapter.index}');
+
+        // 从错误集合中移除（对应原项目 ReadBook.downloadFailChapters.remove）
+        final errorMap = Map<String, int>.from(state.errorDownloadMap);
+        errorMap.remove('${chapter.bookUrl}_${chapter.index}');
+
+        final updatedMapCached = Map<String, CacheTask>.from(state.cacheBookMap);
+        updatedMapCached[bookUrl] = task;
+        state = state.copyWith(
+          cacheBookMap: updatedMapCached,
+          successDownloadSet: successSet,
+          errorDownloadMap: errorMap,
+        );
+
+        // 通知 ReadBook 内容加载完成（对应原项目 downloadFinish）
+        _downloadFinish(task.book, chapter, cachedContent ?? '',
+            resetPageOffset: false);
+
+        return cachedContent ?? '';
+      }
+
+      // 6. 调用 WebBook 获取内容（对应原项目 Line 387）
       final content = await WebBook.getContentAwait(
         task.bookSource,
         task.book,
@@ -626,66 +699,107 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
         needSave: true, // 自动保存到缓存
       );
 
-      // 4. 下载成功（对应原项目 Line 388-390）
+      // 7. 下载成功（对应原项目 Line 388-390）
       task.onSuccess(chapter);
 
-      // 5. 更新成功下载集合（对应原项目 ReadBook.downloadedChapters）
+      // 8. 更新成功下载集合（对应原项目 ReadBook.downloadedChapters）
       final successSet = <String>{...state.successDownloadSet};
       successSet.add('${chapter.bookUrl}_${chapter.index}');
 
-      // 6. 从错误集合中移除（对应原项目 ReadBook.downloadFailChapters.remove）
+      // 9. 从错误集合中移除（对应原项目 ReadBook.downloadFailChapters.remove）
       final errorMap = Map<String, int>.from(state.errorDownloadMap);
       errorMap.remove('${chapter.bookUrl}_${chapter.index}');
 
-      final updatedMap = Map<String, CacheTask>.from(state.cacheBookMap);
-      updatedMap[bookUrl] = task;
+      final updatedMap2 = Map<String, CacheTask>.from(state.cacheBookMap);
+      updatedMap2[bookUrl] = task;
       state = state.copyWith(
-        cacheBookMap: updatedMap,
+        cacheBookMap: updatedMap2,
         successDownloadSet: successSet,
         errorDownloadMap: errorMap,
       );
 
+      // 通知 ReadBook 内容加载完成（对应原项目 downloadFinish L443-456）
+      _downloadFinish(task.book, chapter, content, resetPageOffset: false);
+
       return content;
     } catch (e) {
-      // 7. 下载失败（对应原项目 Line 392-399）
+      // 10. 下载失败（对应原项目 Line 392-399）
 
-      // 8. 检查是否是取消异常（对应原项目 Line 393-395）
+      // 11. 检查是否是取消异常（对应原项目 Line 393-395）
       if (e is Exception && e.toString().contains('cancelled')) {
         task.onCancel(chapter.index);
       } else {
-        // 9. 获取重试次数（对应原项目 Line 397-398）
+        // 12. 获取重试次数（对应原项目 Line 397-398）
         final chapterKey = '${chapter.bookUrl}_${chapter.index}';
         final retryCount = state.errorDownloadMap[chapterKey] ?? 0;
 
-        // 10. 错误处理（对应原项目 Line 396）
-        task.onError(chapter, retryCount);
+        // 13. 错误前置处理（对应原项目 onPreError）
+        task.onPreError(chapter);
 
-        // 11. 更新错误集合（对应原项目 Line 397-398）
+        // 14. 错误重试延迟（对应原项目 L269-280: delay(1000)）
+        // 出现错误等待一秒后重新加入待下载列表
+        await Future.delayed(Duration(seconds: 1));
+
+        // 15. 错误后置处理（对应原项目 onPostError）
+        task.onPostError(chapter, retryCount);
+
+        // 16. 更新错误集合（对应原项目 Line 397-398）
         final errorMap = Map<String, int>.from(state.errorDownloadMap);
         errorMap[chapterKey] = retryCount + 1;
 
-        final updatedMap = Map<String, CacheTask>.from(state.cacheBookMap);
-        updatedMap[bookUrl] = task;
+        final updatedMap3 = Map<String, CacheTask>.from(state.cacheBookMap);
+        updatedMap3[bookUrl] = task;
         state = state.copyWith(
-          cacheBookMap: updatedMap,
+          cacheBookMap: updatedMap3,
           errorDownloadMap: errorMap,
+        );
+
+        // 通知 ReadBook 下载失败（对应原项目 downloadFinish with error message L371）
+        _downloadFinish(
+          task.book,
+          chapter,
+          '获取正文失败\n$e',
+          resetPageOffset: false,
         );
       }
 
       return '获取正文失败\n$e';
     } finally {
-      // 12. 完成处理（对应原项目 Line 400-402）
+      // 17. 完成处理（对应原项目 Line 400-402）
       task.onFinally();
 
-      final updatedMap = Map<String, CacheTask>.from(state.cacheBookMap);
-      updatedMap[bookUrl] = task;
-      state = state.copyWith(cacheBookMap: updatedMap);
+      final updatedMap4 = Map<String, CacheTask>.from(state.cacheBookMap);
+      updatedMap4[bookUrl] = task;
+      state = state.copyWith(cacheBookMap: updatedMap4);
 
-      // 13. 发送更新事件（对应原项目 postEvent(EventBus.UP_DOWNLOAD)）
-      // 注意：这是可选的 UI 通知功能，用于实时更新下载进度
-      // 如需实现，请在 event_bus.dart 中添加 UP_DOWNLOAD 事件
-      // eventBus.emit(EventBus.upDownload, bookUrl);
+      // 18. 发送 UP_DOWNLOAD 事件（对应原项目 postEvent(EventBus.UP_DOWNLOAD, book.bookUrl)）
+      eventBus.emit(event_bus.EventBus.upDownload, bookUrl);
     }
+  }
+
+  /// 下载完成通知 ReadBook（对应原项目 CacheBookModel.downloadFinish L443-456）
+  ///
+  /// 当下载完成后，如果当前正在阅读同一本书，通知 ReadBook 内容已加载完成
+  ///
+  /// [book] 书籍实体
+  /// [chapter] 章节实体
+  /// [content] 章节内容
+  /// [resetPageOffset] 是否重置页面偏移
+  void _downloadFinish(
+    Book book,
+    BookChapter chapter,
+    String content, {
+    bool resetPageOffset = false,
+  }) {
+    // 检查 ReadBook 是否正在阅读同一本书（对应原项目 ReadBook.book?.bookUrl == book.bookUrl）
+    final readBook = ReadBookNotifier.instance;
+    if (readBook == null) return;
+    if (readBook.book?.bookUrl != book.bookUrl) return;
+
+    // 通知 ReadBook 内容加载完成（对应原项目 ReadBook.contentLoadFinish）
+    // Flutter 中调用 contentLoadFinishAwait 等待章节加载任务完成
+    // TODO: ReadBook.contentLoadFinishAwait 当前仅等待 Completer，完整的内容处理逻辑需对齐原项目 contentLoadFinish
+    readBook.contentLoadFinishAwait(chapter.index);
   }
 }
 

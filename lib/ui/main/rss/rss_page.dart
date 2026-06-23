@@ -207,12 +207,10 @@ class _RssPageState extends ConsumerState<RssPage> {
           ),
         ],
       ),
-      body: GridView.builder(
-        padding: const EdgeInsets.all(8),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 4, // 对应原项目 spanCount=4
-          mainAxisExtent: 120, // 固定条目高度
-        ),
+      // 对应原项目 RecyclerView + LinearLayoutManager（列表布局）
+      // 规则订阅入口作为 header item（index == 0）
+      body: ListView.builder(
+        padding: const EdgeInsets.symmetric(vertical: 8),
         itemCount: _sources.length + 1, // +1 为规则订阅入口
         itemBuilder: (context, index) {
           // 规则订阅入口（对应原项目 initRecyclerView 中的 addHeaderView Line 129-137）
@@ -229,7 +227,7 @@ class _RssPageState extends ConsumerState<RssPage> {
 
   /// 构建规则订阅入口（对应原项目 addHeaderView Line 129-137）
   /// 原项目使用 ItemRssBinding 布局：图标(image_legado) + 名称(规则订阅)
-  /// 纵向布局：图标居中在上，名称居中在下
+  /// 列表项横向布局：图标在左，名称在右
   Widget _buildRuleSubEntry() {
     return InkWell(
       onTap: () {
@@ -238,29 +236,27 @@ class _RssPageState extends ConsumerState<RssPage> {
         ).push(MaterialPageRoute(builder: (_) => const RuleSubActivity()));
       },
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
           children: [
             // 图标（对应原项目 ivIcon: image_legado）
             Container(
-              width: 50,
-              height: 50,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(8),
                 color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
               ),
-              child: const Icon(Icons.subscriptions, size: 28),
+              child: const Icon(Icons.subscriptions, size: 24),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(width: 16),
             // 名称（对应原项目 tvName: 规则订阅）
-            const Flexible(
+            const Expanded(
               child: Text(
                 '规则订阅',
-                maxLines: 2,
-                textAlign: TextAlign.center,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13),
+                style: TextStyle(fontSize: 15),
               ),
             ),
           ],
@@ -272,46 +268,44 @@ class _RssPageState extends ConsumerState<RssPage> {
   /// 构建订阅源列表项
   ///
   /// 对应原项目 RssAdapter + ItemRssBinding
-  /// 纵向布局：图标居中在上（50x50，圆角12dp），名称居中在下（最多2行，13sp）
+  /// 列表项横向布局：图标在左（40x40，圆角8dp），名称在右（最多1行，15sp）
   /// 长按弹出菜单（对应原项目 rss_main_item.xml: 置顶/编辑/禁用/删除）
   Widget _buildRssSourceItem(RssSource source, RssViewModel notifier) {
     return InkWell(
       onTap: () => _openRss(source, notifier),
       onLongPress: () => _showItemMenu(source, notifier),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
           children: [
-            // 图标（对应原项目 ivIcon: 50x50dp，圆角12dp，加载 sourceIcon，默认 image_rss）
+            // 图标（对应原项目 ivIcon: 加载 sourceIcon，默认 image_rss）
             ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(8),
               child: SizedBox(
-                width: 50,
-                height: 50,
+                width: 40,
+                height: 40,
                 child: source.sourceIcon.isNotEmpty
                     ? Image.network(
                         source.sourceIcon,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => const Icon(
                           Icons.rss_feed,
-                          size: 28,
+                          size: 24,
                           color: Colors.grey,
                         ),
                       )
-                    : const Icon(Icons.rss_feed, size: 28, color: Colors.grey),
+                    : const Icon(Icons.rss_feed, size: 24, color: Colors.grey),
               ),
             ),
-            const SizedBox(height: 8),
-            // 名称（对应原项目 tvName: 居中，最多2行，13sp）
-            Flexible(
+            const SizedBox(width: 16),
+            // 名称（对应原项目 tvName: 最多1行，15sp）
+            Expanded(
               child: Text(
                 source.sourceName,
-                maxLines: 2,
-                textAlign: TextAlign.center,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 15,
                   color: source.enabled ? null : Colors.grey,
                 ),
               ),

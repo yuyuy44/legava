@@ -7,7 +7,9 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/constants/book_type.dart';
 import 'package:legado_flutter/helpers/app_webdav.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/local_config.dart';
+import 'package:legado_flutter/models/book_cover.dart';
 import 'package:legado_flutter/ui/book/read/open_read_book.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legado_flutter/ui/book/toc/toc_activity_result.dart';
@@ -36,6 +38,13 @@ class BookInfoActivity extends ConsumerStatefulWidget {
 }
 
 class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
+  /// 简介 FocusNode（对应原项目 binding.tvIntro）
+  /// 用于 dispatchTouchEvent 中清除焦点逻辑
+  final FocusNode _introFocusNode = FocusNode();
+
+  /// 简介是否有选中文本（对应原项目 binding.tvIntro.hasSelection()）
+  bool _introHasSelection = false;
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +64,12 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         ref.read(bookInfoProvider.notifier).loadGroup(next.book!.group);
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _introFocusNode.dispose();
+    super.dispose();
   }
 
   @override
@@ -100,9 +115,17 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     }
 
     return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: () => ref.read(bookInfoProvider.notifier).refreshBook(book),
-        child: CustomScrollView(
+      body: Listener(
+        // 对应原项目 dispatchTouchEvent Line 295-304
+        // 当用户点击屏幕时，如果简介有焦点且有选中文本，清除焦点
+        onPointerDown: (_) {
+          if (_introFocusNode.hasFocus && _introHasSelection) {
+            _introFocusNode.unfocus();
+          }
+        },
+        child: RefreshIndicator(
+          onRefresh: () => ref.read(bookInfoProvider.notifier).refreshBook(book),
+          child: CustomScrollView(
           slivers: [
             // 折叠工具栏
             SliverAppBar(
@@ -112,23 +135,18 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 background: Stack(
                   fit: StackFit.expand,
                   children: [
-                    // 背景模糊图
-                    book.coverUrl != null && book.coverUrl!.isNotEmpty
-                        ? Image.network(
-                            book.coverUrl!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Container(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.surfaceContainerHighest,
-                              );
-                            },
-                          )
-                        : Container(
+                    // 背景模糊图（对应原项目 BookCover.loadBlur Line 372）
+                    // 原项目: if (!AppConfig.isEInkMode) { BookCover.loadBlur(...) }
+                    AppConfig.instance.isEInkMode
+                        ? Container(
                             color: Theme.of(
                               context,
                             ).colorScheme.surfaceContainerHighest,
+                          )
+                        : BookCover.loadBlur(
+                            book.getDisplayCover(),
+                            loadOnlyWifi: false,
+                            sourceOrigin: book.origin,
                           ),
                     // 渐变遮罩
                     DecoratedBox(
@@ -378,6 +396,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           ],
         ),
       ),
+      ),
       // 底部操作栏（对应原项目 fl_action，包含 tvShelf + tvRead）
       bottomNavigationBar: BottomAppBar(
         padding: EdgeInsets.zero,
@@ -448,6 +467,12 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
           child: SingleChildScrollView(
             child: SelectableText(
               book.getDisplayIntro() ?? '暂无简介',
+              focusNode: _introFocusNode,
+              // 对应原项目 binding.tvIntro.hasSelection()
+              // 用于 dispatchTouchEvent 中判断是否有选中文本
+              onSelectionChanged: (selection, cause) {
+                _introHasSelection = !selection.isCollapsed;
+              },
               style: TextStyle(
                 fontSize: 14,
                 color: Theme.of(

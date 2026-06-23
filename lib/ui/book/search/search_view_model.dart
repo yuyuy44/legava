@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
@@ -64,12 +65,31 @@ class SearchViewModel extends StateNotifier<SearchState> {
   final SearchModelNotifier _searchModel;
   SearchScope? _searchScope;
 
+  /// 搜索会话标识（对应原项目 searchID Line 34）
+  /// 用于标识搜索会话，取消旧搜索
+  int _searchId = 0;
+
+  /// 防抖 Timer（对应原项目 ConflateLiveData<List<SearchBook>>(1000) Line 28）
+  /// 搜索结果延迟 1000ms 后再通知 UI
+  Timer? _debounceTimer;
+
+  /// 待通知的搜索结果（防抖期间缓存的最新结果）
+  List<SearchBook> _pendingResults = [];
+
   SearchScope get searchScope => _searchScope!;
 
   SearchViewModel(this._searchModel) : super(const SearchState()) {
     _searchScope = SearchScope(AppConfig().searchScope);
     _loadBookshelf();
     _loadSearchHistory();
+  }
+
+  @override
+  void dispose() {
+    // 对应原项目 onCleared Line 157-160: searchModel.close()
+    _debounceTimer?.cancel();
+    _searchModel.close();
+    super.dispose();
   }
 
   /// 更新搜索范围（对应原项目 SearchActivity.receiptIntent Line 329-331）
@@ -120,6 +140,15 @@ class SearchViewModel extends StateNotifier<SearchState> {
   Future<void> search(String key) async {
     if (key.isEmpty) return;
 
+    // 对应原项目 Line 101-102: searchModel.cancelSearch() + searchID 递增
+    _searchModel.cancel();
+    _searchId++;
+    final currentSearchId = _searchId;
+
+    // 取消待执行的防抖 Timer（对应原项目 ConflateLiveData 重置）
+    _debounceTimer?.cancel();
+    _pendingResults = [];
+
     state = state.copyWith(
       searchKey: key,
       searchResults: [],
@@ -128,11 +157,38 @@ class SearchViewModel extends StateNotifier<SearchState> {
       error: null,
     );
 
+    // 设置搜索回调（对应原项目 SearchModel.CallBack Line 35-62）
+    // 在回调中检查 searchID，确保只处理当前搜索会话的结果
+    _searchModel.onSearchStart = () {
+      if (currentSearchId != _searchId) return;
+      state = state.copyWith(isSearching: true);
+    };
+    _searchModel.onSearchSuccess = (books) {
+      if (currentSearchId != _searchId) return;
+      _scheduleDebounce(books);
+    };
+    _searchModel.onSearchFinish = (isEmpty, hasMore) {
+      if (currentSearchId != _searchId) return;
+      _debounceTimer?.cancel();
+      // 搜索完成时立即刷新结果（对应原项目 ConflateLiveData 最终通知）
+      state = state.copyWith(
+        searchResults: _searchModel.state.results,
+        isSearching: false,
+        hasMore: hasMore,
+      );
+    };
+    _searchModel.onSearchCancel = (exception) {
+      if (currentSearchId != _searchId) return;
+      _debounceTimer?.cancel();
+      state = state.copyWith(isSearching: false);
+    };
+
     try {
       // 获取搜索范围对应的书源列表（对应原项目 Line 110）
       final sources = await searchScope.getBookSourceParts();
 
       if (sources.isEmpty) {
+        if (currentSearchId != _searchId) return;
         state = state.copyWith(isSearching: false, error: '没有可用的书源');
         return;
       }
@@ -145,12 +201,26 @@ class SearchViewModel extends StateNotifier<SearchState> {
         precision: AppConfig().precisionSearch, // 精确搜索模式
       );
 
+      // 检查是否为当前搜索会话（对应原项目 searchID 检查）
+      if (currentSearchId != _searchId) return;
+
       // 保存搜索关键字
       await _saveSearchKey(key);
     } catch (e) {
+      if (currentSearchId != _searchId) return;
       state = state.copyWith(isSearching: false, error: '搜索失败: $e');
       AppLog().put('Search: 搜索失败\n${e.toString()}', error: e);
     }
+  }
+
+  /// 防抖通知 UI（对应原项目 ConflateLiveData<List<SearchBook>>(1000) Line 28）
+  /// 搜索结果延迟 1000ms 后再通知 UI。如果在此期间有新结果，取消旧 Timer。
+  void _scheduleDebounce(List<SearchBook> books) {
+    _pendingResults = books;
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 1000), () {
+      state = state.copyWith(searchResults: _pendingResults);
+    });
   }
 
   /// 停止搜索（对应原项目 stop Line 117-119）

@@ -459,7 +459,9 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
   }
 
   /// 从 bookUrl 打开漫画书籍（对应原项目 ReadMangaActivity.initData）
-  Future<Book?> openBookFromUrl(String bookUrl) async {
+  ///
+  /// [inBookshelf] 是否从书架打开（对应原项目 ReadManga.inBookshelf）
+  Future<Book?> openBookFromUrl(String bookUrl, {bool inBookshelf = false}) async {
     try {
       final book = await appDb.bookDao.getBook(bookUrl);
       if (book == null) {
@@ -467,13 +469,20 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
         return null;
       }
 
-      await openBook(book, chapterIndex: book.durChapterIndex);
+      await openBook(book, chapterIndex: book.durChapterIndex, inBookshelf: inBookshelf);
       return book;
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '打开漫画失败: $e');
       AppLog().put('打开漫画失败', error: e);
       return null;
     }
+  }
+
+  /// 设置是否在书架内（对应原项目 ReadManga.inBookshelf = value）
+  ///
+  /// 在 finish 加入书架提示中，用户选择加入书架时调用
+  void setInBookshelf(bool value) {
+    state = state.copyWith(inBookshelf: value);
   }
 
   /// 打开漫画书籍（对应原项目 ReadManga.resetData Line 71-90）

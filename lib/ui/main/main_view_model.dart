@@ -3,8 +3,10 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show min;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legado_flutter/constants/app_const.dart'; // AppConst
 import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/constants/book_type.dart'; // BookType
 import 'package:legado_flutter/constants/event_bus.dart'; // EventBus, postEvent
@@ -41,17 +43,33 @@ class MainState {
 /// 主界面 ViewModel
 class MainViewModel extends StateNotifier<MainState> {
   MainViewModel() : super(const MainState()) {
+    _threadCount = AppConfig.instance.threadCount;
+    _poolSize = min(_threadCount, AppConst.maxThread);
     _init();
   }
 
-  /// 等待更新的书籍队列
+  /// 线程数（对应原项目 threadCount）
+  int _threadCount = 16;
+
+  /// 线程池大小（对应原项目 poolSize，取 threadCount 和 AppConst.maxThread 的较小值）
+  int _poolSize = 9;
+
+  /// 等待更新的书籍队列（对应原项目 waitUpTocBooks）
   final List<String> _waitUpTocBooks = [];
 
-  /// 正在更新的书籍集合
+  /// 正在更新的书籍集合（对应原项目 onUpTocBooks）
   final Set<String> _onUpTocBooks = {};
 
-  /// 更新目录任务
-  Timer? _upTocTimer;
+  /// 更新目录任务是否正在运行（对应原项目 upTocJob）
+  bool _isUpTocRunning = false;
+
+  /// 缓存书籍任务是否正在运行（对应原项目 cacheBookJob）
+  bool _isCacheBookRunning = false;
+
+  /// 缓存书籍 Notifier 实例
+  /// TODO: [CacheBookNotifier] 应使用全局共享实例，当前每个 MainViewModel 持有独立实例，
+  /// 状态无法与 ReadBookNotifier 等其他模块共享。需在 CacheBookNotifier 中实现单例模式。
+  CacheBookNotifier? _cacheBookNotifier;
 
   /// 初始化
   Future<void> _init() async {
@@ -90,21 +108,30 @@ class MainViewModel extends StateNotifier<MainState> {
   ///
   /// 对应原项目: MainViewModel.kt Line 72-84 (upPool)
   ///
-  /// 注意：Flutter 使用 Semaphore 而非线程池，Semaphore 在使用时创建，
-  /// 因此不需要显式更新"池"。此方法主要用于确保配置已读取。
+  /// Flutter 使用 Semaphore 控制并发，而非线程池。
+  /// 此方法更新 threadCount 和 poolSize 字段，
+  /// poolSize 将在 _startUpTocJob 中创建 Semaphore 时使用。
   void upPool() {
     // 读取线程数配置（对应原项目 Line 73）
-    // 注意：Flutter 使用 Semaphore，配置在需要时读取
+    _threadCount = AppConfig.instance.threadCount;
 
     // 检查是否有正在运行的任务（对应原项目 Line 74-76）
-    if (_upTocTimer != null) {
-      // 如果有正在运行的定时任务，不中断
+    if (_isUpTocRunning || _isCacheBookRunning) {
       return;
     }
 
-    // Flutter 中使用 Semaphore 控制并发，Semaphore 在使用时创建
-    // 因此不需要像原项目那样关闭和重建线程池
-    // threadCount 将在 _startUpTocJob 等方法中使用时读取
+    // 计算新的池大小（对应原项目 Line 77）
+    final newPoolSize = min(_threadCount, AppConst.maxThread);
+
+    // 如果池大小未变化，直接返回（对应原项目 Line 78-80）
+    if (_poolSize == newPoolSize) {
+      return;
+    }
+
+    // 更新池大小（对应原项目 Line 81-83）
+    // Flutter 中使用 Semaphore 在使用时创建，因此不需要关闭和重建线程池
+    // 只需更新 poolSize 字段，下次创建 Semaphore 时会使用新值
+    _poolSize = newPoolSize;
   }
 
   /// 检查书籍是否正在更新
@@ -130,7 +157,7 @@ class MainViewModel extends StateNotifier<MainState> {
   }
 
   /// 更新指定书籍目录（对应原项目 Line 96-104: upToc）
-  Future<void> upToc(List<dynamic> books) async {
+  Future<void> upToc(List<Book> books) async {
     try {
       // 过滤本地书籍和不可更新的书籍（对应原项目 Line 98-100）
       final filteredBooks = books.where((book) {
@@ -149,17 +176,22 @@ class MainViewModel extends StateNotifier<MainState> {
   }
 
   /// 添加到等待更新队列
-  void addToWaitUp(List<dynamic> books) {
+  ///
+  /// 对应原项目: MainViewModel.kt Line 106-116 (addToWaitUp)
+  ///
+  /// 原项目使用 @Synchronized 保证线程安全，
+  /// Dart 单线程模型下无需显式同步。
+  void addToWaitUp(List<Book> books) {
     for (final book in books) {
-      final bookUrl = _getBookUrl(book);
+      final bookUrl = book.bookUrl;
       if (!_waitUpTocBooks.contains(bookUrl) &&
           !_onUpTocBooks.contains(bookUrl)) {
         _waitUpTocBooks.add(bookUrl);
       }
     }
 
-    // 启动更新任务
-    if (_upTocTimer == null) {
+    // 启动更新任务（对应原项目 Line 113-115: if (upTocJob == null) startUpTocJob()）
+    if (!_isUpTocRunning) {
       _startUpTocJob();
     }
   }
@@ -167,22 +199,43 @@ class MainViewModel extends StateNotifier<MainState> {
   /// 启动更新目录任务
   ///
   /// 对应原项目: MainViewModel.kt Line 118-147 (startUpTocJob)
+  ///
+  /// 使用 Future 并发处理所有待更新的书籍，
+  /// 通过 Semaphore 控制并发数（对应原项目 onEachParallel(threadCount)）。
   Future<void> _startUpTocJob() async {
     upPool();
     _postUpBooksLiveData();
 
-    // 创建信号量控制并发（对应原项目 Line 126: onEachParallel(threadCount)）
-    final semaphore = LocalSemaphore(AppConfig.instance.threadCount);
+    // 标记任务正在运行（对应原项目 upTocJob = viewModelScope.launch(...)）
+    _isUpTocRunning = true;
 
-    // 启动异步任务处理所有待更新的书籍
-    _processAllBooks(semaphore)
-        .then((_) {
-          // 所有目录更新完后，开始缓存章节（对应原项目 Line 139-142）
-          _cacheBook();
-        })
-        .catchError((e) {
-          AppLog().put('更新目录出错\n$e', error: e);
-        });
+    // 创建信号量控制并发（对应原项目 Line 126: onEachParallel(threadCount)）
+    final semaphore = LocalSemaphore(_poolSize);
+
+    try {
+      // 启动异步任务处理所有待更新的书籍
+      await _processAllBooks(semaphore);
+
+      // 所有目录更新完后，开始缓存章节（对应原项目 Line 139-142）
+      // onCompletion: if (it == null && cacheBookJob == null && !CacheBookService.isRun) cacheBook()
+      if (!_isCacheBookRunning) {
+        _cacheBook();
+      }
+    } catch (e) {
+      // 对应原项目 Line 143-144: catch { AppLog.put(...) }
+      AppLog().put('更新目录出错\n$e', error: e);
+    } finally {
+      // 对应原项目 Line 135: upTocJob = null
+      _isUpTocRunning = false;
+      _postUpBooksLiveData();
+
+      // 对应原项目 Line 136-138: if (waitUpTocBooks.isNotEmpty) startUpTocJob()
+      // 如果在处理过程中有新的书籍加入队列，重新启动任务
+      if (_waitUpTocBooks.isNotEmpty) {
+        // 不等待递归调用，对应原项目 startUpTocJob() 非阻塞调用
+        unawaited(_startUpTocJob());
+      }
+    }
   }
 
   /// 处理所有待更新的书籍（并发）
@@ -204,11 +257,16 @@ class MainViewModel extends StateNotifier<MainState> {
   }
 
   /// 处理单本书籍（带信号量）
+  ///
+  /// 对应原项目:
+  /// - onEachParallel 块: onUpTocBooks.add(it) + postEvent + updateToc
+  /// - onEach 块: onUpTocBooks.remove(it) + postEvent + postUpBooksLiveData
   Future<void> _processBookWithSemaphore(
     String bookUrl,
     LocalSemaphore semaphore,
   ) async {
     try {
+      // 对应原项目 onEachParallel 块
       _onUpTocBooks.add(bookUrl);
 
       // 发送事件通知 UI 更新（对应原项目 Line 128: postEvent(EventBus.UP_BOOKSHELF, it)）
@@ -217,9 +275,14 @@ class MainViewModel extends StateNotifier<MainState> {
       // 更新目录
       await _updateToc(bookUrl);
     } catch (e) {
-      // 原项目无对应日志（原项目在 updateToc 内部处理错误）
+      // 原项目在 updateToc 内部处理错误
     } finally {
+      // 对应原项目 onEach 块
       _onUpTocBooks.remove(bookUrl);
+
+      // 再次发送事件通知 UI 更新（对应原项目 Line 132: postEvent(EventBus.UP_BOOKSHELF, it)）
+      postEvent(EventBus.upBookShelf, bookUrl);
+
       _postUpBooksLiveData();
 
       // 释放信号量
@@ -289,13 +352,15 @@ class MainViewModel extends StateNotifier<MainState> {
       ReadBookNotifier.instance?.onChapterListUpdated(book);
 
       // 11. 添加预下载任务（对应原项目 Line 178）
-      addDownload(source, book);
+      await addDownload(source, book);
     } catch (e) {
       // 异常处理（对应原项目 Line 179-187）
       AppLog().put('${book?.name ?? bookUrl} 更新目录失败\n$e', error: e);
 
-      // 重新获取书籍并标记为更新错误
-      final currentBook = await appDb.bookDao.getBook(bookUrl);
+      // 这里可能因为时间太长书籍信息已经更改,所以重新获取
+      // 对应原项目 Line 183: appDb.bookDao.getBook(book.bookUrl)
+      // 使用 book.bookUrl（可能已被 WebBook 修改）而非传入的 bookUrl
+      final currentBook = await appDb.bookDao.getBook(book?.bookUrl ?? bookUrl);
       if (currentBook != null) {
         currentBook.addType([BookType.updateError]);
         await appDb.bookDao.updateBook(book: currentBook);
@@ -362,7 +427,14 @@ class MainViewModel extends StateNotifier<MainState> {
   /// 添加预下载任务
   ///
   /// 对应原项目: MainViewModel.kt Line 198-207 (addDownload)
-  void addDownload(BookSource source, Book book) {
+  ///
+  /// 原项目使用 @Synchronized 保证线程安全，
+  /// Dart 单线程模型下无需显式同步。
+  ///
+  /// 原项目 CacheBook.getOrCreate 是同步方法，
+  /// Flutter 中 CacheBookNotifier.getOrCreate 是异步方法（涉及状态更新），
+  /// 因此此方法为 async。
+  Future<void> addDownload(BookSource source, Book book) async {
     if (AppConfig.instance.preDownloadNum == 0) return;
 
     // 计算结束章节索引（对应原项目 Line 201-204）
@@ -372,20 +444,73 @@ class MainViewModel extends StateNotifier<MainState> {
         ? book.totalChapterNum - 1
         : book.durChapterIndex + AppConfig.instance.preDownloadNum;
 
-    // 获取或创建 CacheBookNotifier 实例并添加下载任务（对应原项目 Line 205-206）
-    final cacheBookNotifier = CacheBookNotifier();
-    cacheBookNotifier.addDownload(book.bookUrl, book.durChapterIndex, endIndex);
+    // 获取或创建缓存任务，并添加下载任务（对应原项目 Line 205-206）
+    final cacheBookNotifier = _getCacheBookNotifier();
+    // 先调用 getOrCreate 确保任务存在（对应原项目 CacheBook.getOrCreate(source, book)）
+    await cacheBookNotifier.getOrCreate(source, book);
+    // 添加下载任务（对应原项目 cacheBook.addDownload(...)）
+    await cacheBookNotifier.addDownload(
+      book.bookUrl,
+      book.durChapterIndex,
+      endIndex,
+    );
   }
 
   /// 缓存书籍
   ///
   /// 对应原项目: MainViewModel.kt Line 212-225 (cacheBook)
+  ///
+  /// 原项目使用 cacheBookJob 跟踪任务，这里使用 _isCacheBookRunning 标志。
+  /// 原项目通过 cacheBookJob?.cancel() 取消旧任务，
+  /// Dart 中无法直接取消 Future，使用标志位防止重复启动。
   void _cacheBook() {
     if (AppConfig.instance.preDownloadNum == 0) return;
 
-    // 启动缓存处理任务（对应原项目 Line 223: CacheBook.startProcessJob）
-    final cacheBookNotifier = CacheBookNotifier();
-    cacheBookNotifier.startProcessJob();
+    // 对应原项目 Line 214: cacheBookJob?.cancel()
+    // Dart 中无法直接取消 Future，通过标志位防止重复启动
+    if (_isCacheBookRunning) return;
+
+    // 标记任务正在运行（对应原项目 Line 215: cacheBookJob = viewModelScope.launch(...)）
+    _isCacheBookRunning = true;
+
+    final cacheBookNotifier = _getCacheBookNotifier();
+
+    // 启动异步任务（对应原项目 viewModelScope.launch(upTocPool) { ... }）
+    // 不等待，对应原项目 cacheBookJob 在后台运行
+    unawaited(
+      Future.wait([
+        // 子任务1: 工作状态循环（对应原项目 Line 216-222）
+        _workingStateLoop(cacheBookNotifier),
+        // 子任务2: 启动缓存处理任务（对应原项目 Line 223: CacheBook.startProcessJob(upTocPool)）
+        cacheBookNotifier.startProcessJob(),
+      ]).then((_) {
+        // 任务完成后重置标志
+        _isCacheBookRunning = false;
+      }).catchError((e) {
+        _isCacheBookRunning = false;
+        AppLog().put('缓存书籍出错\n$e', error: e);
+      }),
+    );
+  }
+
+  /// 工作状态循环
+  ///
+  /// 对应原项目: MainViewModel.kt Line 216-222 (cacheBook 内的 launch 块)
+  ///
+  /// 有目录更新时不缓存，优先更新目录（现在更多网站限制并发）。
+  /// 通过设置工作状态来控制缓存任务的暂停/恢复。
+  Future<void> _workingStateLoop(CacheBookNotifier cacheBookNotifier) async {
+    // 对应原项目: while (isActive && CacheBook.isRun)
+    while (cacheBookNotifier.state.isAnyRunning) {
+      // 对应原项目 Line 219: CacheBook.setWorkingState(waitUpTocBooks.isEmpty() && onUpTocBooks.isEmpty())
+      // TODO: [CacheBookNotifier] 需实现 setWorkingState 方法，
+      // 用于在有目录更新时暂停缓存，优先更新目录。
+      // 当前 CacheBookNotifier 未实现 setWorkingState，此循环仅用于等待。
+      // CacheBookNotifier.setWorkingState(_waitUpTocBooks.isEmpty && _onUpTocBooks.isEmpty);
+
+      // 对应原项目 Line 220: delay(1000)
+      await Future.delayed(const Duration(seconds: 1));
+    }
   }
 
   /// 恢复 WebDav 备份
@@ -430,10 +555,15 @@ class MainViewModel extends StateNotifier<MainState> {
     }
   }
 
-  /// 获取书籍 URL
-  String _getBookUrl(Book book) {
-    // Book.bookUrl 是 String 类型，直接返回（对应原项目 book.bookUrl）
-    return book.bookUrl;
+  /// 获取 CacheBookNotifier 实例
+  ///
+  /// 懒加载创建 CacheBookNotifier 实例，确保整个 MainViewModel 使用同一实例。
+  ///
+  /// TODO: [CacheBookNotifier] 应使用全局共享实例（单例模式或通过 Riverpod Provider），
+  /// 当前 MainViewModel 持有独立实例，状态无法与 ReadBookNotifier 等其他模块共享。
+  CacheBookNotifier _getCacheBookNotifier() {
+    _cacheBookNotifier ??= CacheBookNotifier();
+    return _cacheBookNotifier!;
   }
 }
 

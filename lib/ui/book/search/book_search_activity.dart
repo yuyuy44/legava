@@ -18,8 +18,9 @@ import 'search_scope_dialog.dart'; // SearchScopeDialog
 /// 书籍搜索界面 - 对应原 Android 项目的 SearchActivity
 class SearchScreen extends ConsumerStatefulWidget {
   final String? searchScope; // 搜索范围（对应原项目 Line 329-331）
+  final String? query; // 搜索关键字（对应原项目 SearchActivity.start(context, key) 的 intent extra "key"）
 
-  const SearchScreen({super.key, this.searchScope});
+  const SearchScreen({super.key, this.searchScope, this.query});
 
   @override
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
@@ -68,6 +69,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
     // 监听滚动到底部事件（对应原项目 SearchActivity Line 247-268）
     _scrollController.addListener(_onScroll);
+
+    // 对应原项目 SearchActivity.receiptIntent Line 333-339:
+    // val key = intent?.getStringExtra("key")
+    // if (key.isNullOrBlank()) { searchView.requestFocus() }
+    // else { searchView.setQuery(key, true) }
+    if (widget.query != null && widget.query!.trim().isNotEmpty) {
+      _searchController.text = widget.query!.trim();
+      // setQuery(key, true) → 填充搜索框并立即搜索
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _performSearch(widget.query!.trim());
+        }
+      });
+    }
   }
 
   /// 滚动事件处理（对应原项目 SearchActivity Line 247-268）

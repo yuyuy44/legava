@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/event_bus.dart' as event_bus;
+import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/models/read_book.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'package:legado_flutter/ui/book/toc/rule/txt_toc_rule_dialog.dart';
+import 'package:legado_flutter/utils/event_bus_extensions.dart';
 import 'toc_view_model.dart';
 import 'bookmark_fragment.dart';
 import 'toc_activity_result.dart';
@@ -294,7 +300,7 @@ class _TocScreenState extends ConsumerState<TocScreen>
         if (result != null && book != null) {
           // 对应原项目 onTocRegexDialogResult
           book.tocUrl = result;
-          await notifier.upBookAndToc(book);
+          await _upBookAndToc(book, notifier);
         }
         break;
 
@@ -304,26 +310,33 @@ class _TocScreenState extends ConsumerState<TocScreen>
         if (book != null) {
           final newValue = !book.getSplitLongChapter();
           book.setSplitLongChapter(newValue);
-          await notifier.upBookAndToc(book);
+          await _upBookAndToc(book, notifier);
         }
         break;
 
       // 倒序（对应原项目 Line 141-147）
       case 'reverse':
-        await notifier.reverseToc();
-        // 对应原项目 reverseToc 后 setResult(RESULT_OK, ...) 回传当前章节索引
-        // 倒序后需要回传结果，让阅读页更新章节位置
-        final tocState = ref.read(tocViewModelProvider);
-        if (tocState.currentChapterIndex != null && mounted) {
-          Navigator.pop(
-            context,
-            TocActivityResult(
-              index: tocState.currentChapterIndex!,
-              chapterPos: 0,
-              chapterChanged: true,
-            ),
-          );
-        }
+        // 对应原项目 viewModel.reverseToc { ... }
+        // 回调中调用 chapterListCallBack?.upChapterList 和 setResult
+        await notifier.reverseToc(
+          success: (book) {
+            // 对应原项目 viewModel.chapterListCallBack?.upChapterList(searchView?.query?.toString())
+            // Flutter 中通过 refreshChapterDisplay 刷新章节列表显示
+            notifier.refreshChapterDisplay();
+
+            // 对应原项目 setResult(RESULT_OK, Intent().apply { putExtra("index", it.durChapterIndex) ... })
+            if (mounted) {
+              Navigator.pop(
+                context,
+                TocActivityResult(
+                  index: book.durChapterIndex,
+                  chapterPos: 0,
+                  chapterChanged: true,
+                ),
+              );
+            }
+          },
+        );
         break;
 
       // 使用替换规则（对应原项目 Line 149-153，checkable 切换）
@@ -362,6 +375,60 @@ class _TocScreenState extends ConsumerState<TocScreen>
     }
   }
 
+  /// 更新书籍和目录（对应原项目 TocActivity.upBookAndToc Line 180-192）
+  ///
+  /// 显示等待对话框，调用 upBookAndToc，完成后隐藏对话框并通知 ReadBook
+  Future<void> _upBookAndToc(Book book, TocNotifier notifier) async {
+    // 显示等待对话框（对应原项目 waitDialog.show()）
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const PopScope(
+        canPop: false,
+        child: Dialog(
+          child: Padding(
+            padding: EdgeInsets.all(20),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(width: 20),
+                Text('正在更新目录...'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    try {
+      // 调用 upBookAndToc（对应原项目 viewModel.upBookTocRule(book) { ... }）
+      final error = await notifier.upBookAndToc(book);
+
+      // 隐藏等待对话框（对应原项目 waitDialog.dismiss()）
+      if (mounted) {
+        Navigator.of(context).pop();
+
+        // 通知 ReadBook（对应原项目 if (ReadBook.book == book) { ... }）
+        final readBook = ReadBookNotifier.instance;
+        if (readBook != null && readBook.book?.bookUrl == book.bookUrl) {
+          if (error == null) {
+            // 成功（对应原项目 ReadBook.upMsg(null)）
+            readBook.upMsg(null);
+          } else {
+            // 失败（对应原项目 ReadBook.upMsg("LoadTocError:${it.localizedMessage}")）
+            readBook.upMsg('LoadTocError:${error.toString()}');
+          }
+        }
+      }
+    } catch (e) {
+      // 隐藏等待对话框
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    }
+  }
+
 }
 
 /// 章节列表标签页 - 对应 ChapterListFragment
@@ -381,14 +448,42 @@ class _ChapterListTabState extends ConsumerState<_ChapterListTab> {
   final _scrollController = ScrollController();
   bool _hasScrolledToCurrent = false;
 
+  /// SAVE_CONTENT 事件订阅（对应原项目 ChapterListFragment.observeLiveBus）
+  StreamSubscription? _saveContentSub;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToCurrentChapter());
+
+    // 监听 SAVE_CONTENT 事件（对应原项目 ChapterListFragment.observeLiveBus L101-118）
+    // 当章节内容保存后，更新 adapter.cacheFileNames 并刷新对应项
+    _saveContentSub = eventBus.listen(
+      event_bus.EventBus.saveContent,
+      (data) {
+        // 事件数据格式：{'book': Book, 'chapter': BookChapter}
+        if (data is! Map) return;
+        final eventBook = data['book'];
+        final chapter = data['chapter'];
+        if (eventBook is! Book || chapter is! BookChapter) return;
+
+        // 检查是否是当前书籍（对应原项目 viewModel.bookData.value?.bookUrl?.let { bookUrl -> if (book.bookUrl == bookUrl) ... }）
+        final currentBook = ref.read(tocViewModelProvider).book;
+        if (currentBook == null || eventBook.bookUrl != currentBook.bookUrl) {
+          return;
+        }
+
+        // 添加缓存文件名（对应原项目 adapter.cacheFileNames.add(chapter.getFileName())）
+        ref.read(tocViewModelProvider.notifier).addCacheFileName(
+          chapter.getFileName(),
+        );
+      },
+    );
   }
 
   @override
   void dispose() {
+    _saveContentSub?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
