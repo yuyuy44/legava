@@ -22,7 +22,7 @@ class TextPage {
   // 计算属性
   List<TextLine> get lines => textLines;
   int get lineSize => textLines.length;
-  int get charSize => text.length < 1 ? 1 : text.length;
+  int get charSize => text.isEmpty ? 1 : text.length;
   int get chapterPosition =>
       textLines.isNotEmpty ? textLines.first.chapterPosition : 0;
 

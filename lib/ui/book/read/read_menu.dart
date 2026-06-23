@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
 import 'dart:async';
-import 'package:screen_brightness/screen_brightness.dart';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/utils/color_utils.dart';
+import 'package:screen_brightness/screen_brightness.dart';
 
 /// 阅读菜单 - 对应原 Android 项目的 ReadMenu.kt
 ///
@@ -22,16 +24,22 @@ class ReadMenu extends StatefulWidget {
   final VoidCallback? onSourceDisable;
   final VoidCallback? onPreviousChapter;
   final VoidCallback? onNextChapter;
+
   /// 按页模式：跳转到指定页（对应原项目 ReadBook.skipToPage）
   final ValueChanged<int>? onSkipToPage;
+
   /// 按章节模式：跳转到指定章节（对应原项目 callBack.skipToChapter）
   final ValueChanged<int>? onSkipToChapter;
+
   /// 当前章节内的总页数（按页模式使用）
   final int pageSize;
+
   /// 当前章节内的页码索引（按页模式使用，从0开始）
   final int currentPageIndex;
+
   /// 模拟章节总数（对应原项目 ReadBook.simulatedChapterSize）
   final int simulatedChapterSize;
+
   /// 当前章节索引（从0开始）
   final int currentChapterIndex;
   final VoidCallback? onCatalog;
@@ -48,82 +56,118 @@ class ReadMenu extends StatefulWidget {
   final bool isAutoPaging;
   final VoidCallback? onReadAloudLongPress;
   final bool hasVipChapter;
+
   /// 书源是否有loginUrl（对应原项目 !ReadBook.bookSource?.loginUrl.isNullOrEmpty()）
   final bool hasLoginUrl;
   final VoidCallback? onChapterPay;
   final VoidCallback? onChapterNameTap;
+
   /// 换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_change_source
   final VoidCallback? onChangeSource;
+
   /// 章节换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_chapter_change_source
   final VoidCallback? onChangeChapterSource;
 
   // ========== OptionsMenu 回调 - 对应原项目 book_read.xml 菜单项 ==========
   /// 刷新当前章节 - menu_refresh / menu_refresh_dur
   final VoidCallback? onRefreshCurrent;
+
   /// 刷新后续章节 - menu_refresh_after
   final VoidCallback? onRefreshAfter;
+
   /// 刷新全部 - menu_refresh_all
   final VoidCallback? onRefreshAll;
+
   /// 添加书签 - menu_add_bookmark
   final VoidCallback? onAddBookmark;
+
   /// 编辑内容 - menu_edit_content
   final VoidCallback? onEditContent;
+
   /// 翻页动画 - menu_page_anim
   final VoidCallback? onPageAnim;
+
   /// 替换规则开关 - menu_enable_replace
   final VoidCallback? onToggleReplaceRule;
+
   /// 重新分段 - menu_re_segment
   final VoidCallback? onReSegment;
+
   /// 更新目录 - menu_update_toc
   final VoidCallback? onUpdateToc;
+
   /// 生效替换 - menu_effective_replaces
   final VoidCallback? onEffectiveReplaces;
+
   /// 浏览器打开 - 对应原项目 ReadMenu 章节名点击
   final VoidCallback? onOpenInBrowser;
+
   /// 繁简转换 - 对应原项目 ChineseConverter
   final VoidCallback? onChineseConvert;
+
   /// 复制URL - 对应原项目 ReadMenu 章节URL长按
   final VoidCallback? onCopyUrl;
+
   /// 下载 - menu_download
   final VoidCallback? onDownload;
+
   /// 模拟阅读 - menu_simulated_reading
   final VoidCallback? onSimulatedReading;
+
   /// 编码设置 - menu_set_charset（本地书籍）
   final VoidCallback? onSetCharset;
+
   /// 倒序内容 - menu_reverse_content
   final VoidCallback? onReverseContent;
+
   /// 删除ruby标签 - menu_del_ruby_tag
   final VoidCallback? onDelRubyTag;
+
   /// 删除h标签 - menu_del_h_tag
   final VoidCallback? onDelHTag;
+
   /// 获取进度 - menu_get_progress
   final VoidCallback? onGetProgress;
+
   /// 覆盖进度 - menu_cover_progress
   final VoidCallback? onCoverProgress;
+
   /// 移除重复标题 - menu_same_title_removed
   final VoidCallback? onSameTitleRemoved;
+
   /// 图片样式 - menu_image_style
   final VoidCallback? onImageStyle;
+
   /// 目录正则 - menu_toc_regex（本地TXT书籍）
   final VoidCallback? onTocRegex;
+
   /// 日志 - menu_log
   final VoidCallback? onLog;
+
   /// 帮助 - menu_help
   final VoidCallback? onHelp;
+
   /// 是否为本地TXT书籍（对应原项目 menu_group_text 可见性）
   final bool isLocalTxt;
+
   /// 是否为EPUB书籍（对应原项目 menu_group_epub 可见性）
   final bool isEpub;
+
   /// 是否启用替换规则（对应原项目 menu_enable_replace checked 状态）
   final bool isReplaceRuleChecked;
+
   /// 是否启用重新分段（对应原项目 menu_re_segment checked 状态）
   final bool isReSegmentChecked;
+
   /// 是否删除ruby标签（对应原项目 menu_del_ruby_tag checked 状态）
   final bool isDelRubyTagChecked;
+
   /// 是否删除h标签（对应原项目 menu_del_h_tag checked 状态）
   final bool isDelHTagChecked;
+
   /// 是否移除重复标题（对应原项目 menu_same_title_removed checked 状态）
   final bool isSameTitleRemovedChecked;
+
   /// 是否在书架中且WebDAV可用（对应原项目 menu_get_progress/cover_progress 可见性）
   final bool canSyncProgress;
 
@@ -207,8 +251,7 @@ class ReadMenu extends StatefulWidget {
   State<ReadMenu> createState() => _ReadMenuState();
 }
 
-class _ReadMenuState extends State<ReadMenu>
-    with TickerProviderStateMixin {
+class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   double _brightness = 0.5;
   bool _isBrightnessAuto = false;
   StreamSubscription<double>? _systemBrightnessSubscription;
@@ -244,8 +287,7 @@ class _ReadMenuState extends State<ReadMenu>
   Color _textColor = Colors.white;
 
   // 进度条模式: true=按页, false=按章节
-  bool get _isPageMode =>
-      AppConfig.instance.progressBarBehavior == 'page';
+  bool get _isPageMode => AppConfig.instance.progressBarBehavior == 'page';
 
   /// 自动亮度判断（对应原项目 brightnessAuto()）
   /// 当 brightnessView 不显示时，视为自动亮度开启（短路逻辑）
@@ -346,7 +388,8 @@ class _ReadMenuState extends State<ReadMenu>
 
   /// 更新沉浸式菜单颜色（对应原项目 ReadMenu.kt Line 79-92）
   void _updateImmersiveColors() {
-    final immersiveMenu = AppConfig.instance.readBarStyleFollowPage &&
+    final immersiveMenu =
+        AppConfig.instance.readBarStyleFollowPage &&
         ReadBookConfig.durConfig.curBgType() == 0;
 
     if (immersiveMenu) {
@@ -379,6 +422,16 @@ class _ReadMenuState extends State<ReadMenu>
 
   /// 加载当前亮度
   Future<void> _loadBrightness() async {
+    // 桌面平台不支持 ScreenBrightness
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      final readBrightness = AppConfig.instance.readBrightness;
+      if (mounted) {
+        setState(() {
+          _brightness = readBrightness / 255.0;
+        });
+      }
+      return;
+    }
     try {
       final brightness = await ScreenBrightness().application;
       if (mounted) {
@@ -406,18 +459,20 @@ class _ReadMenuState extends State<ReadMenu>
 
   /// 启动系统亮度监听
   void _startSystemBrightnessListener() {
+    // 桌面平台不支持 ScreenBrightness
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) return;
     _systemBrightnessSubscription?.cancel();
     _systemBrightnessSubscription = ScreenBrightness()
         .onSystemScreenBrightnessChanged
         .listen((double systemBrightness) {
-      if (!mounted) return;
-      if (_brightnessAuto) {
-        setState(() {
-          _brightness = systemBrightness;
+          if (!mounted) return;
+          if (_brightnessAuto) {
+            setState(() {
+              _brightness = systemBrightness;
+            });
+            ScreenBrightness().setApplicationScreenBrightness(systemBrightness);
+          }
         });
-        ScreenBrightness().setApplicationScreenBrightness(systemBrightness);
-      }
-    });
   }
 
   void _stopSystemBrightnessListener() {
@@ -427,13 +482,15 @@ class _ReadMenuState extends State<ReadMenu>
 
   /// 设置亮度（对应原项目 ReadMenu.kt Line 275-287）
   Future<void> _setBrightness(double value) async {
+    // 保存亮度值 0-255
+    AppConfig.instance.readBrightness = (value * 255).round().clamp(0, 255);
+    setState(() {
+      _brightness = value;
+    });
+    // 桌面平台不支持 ScreenBrightness
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) return;
     try {
       await ScreenBrightness().setApplicationScreenBrightness(value);
-      setState(() {
-        _brightness = value;
-      });
-      // 保存亮度值 0-255
-      AppConfig.instance.readBrightness = (value * 255).round().clamp(0, 255);
     } catch (e) {
       // 亮度设置失败
     }
@@ -504,7 +561,10 @@ class _ReadMenuState extends State<ReadMenu>
       ),
       items: [
         const PopupMenuItem(value: 'change_source', child: Text('换源')),
-        const PopupMenuItem(value: 'chapter_change_source', child: Text('换章节源')),
+        const PopupMenuItem(
+          value: 'chapter_change_source',
+          child: Text('换章节源'),
+        ),
       ],
     ).then((value) {
       if (value != null) {
@@ -567,7 +627,9 @@ class _ReadMenuState extends State<ReadMenu>
         return GestureDetector(
           onTap: widget.onDismiss,
           child: Container(
-            color: Colors.black54.withValues(alpha: _bgOpacityAnim.value * 0.54),
+            color: Colors.black54.withValues(
+              alpha: _bgOpacityAnim.value * 0.54,
+            ),
             child: Column(
               children: [
                 // 顶部工具栏 - 从顶部滑入
@@ -637,9 +699,7 @@ class _ReadMenuState extends State<ReadMenu>
       decoration: isEInkMode
           ? BoxDecoration(
               color: Colors.white,
-              border: Border(
-                bottom: BorderSide(color: Colors.black, width: 1),
-              ),
+              border: Border(bottom: BorderSide(color: Colors.black, width: 1)),
             )
           : BoxDecoration(color: _bgColor),
       child: SafeArea(
@@ -807,7 +867,9 @@ class _ReadMenuState extends State<ReadMenu>
             GestureDetector(
               onTap: widget.onChapterNameTap,
               // 长按章节名弹出对话框选择浏览器打开方式（对应原项目 ReadMenu.kt Line 349-363）
-              onLongPress: widget.isLocalBook ? null : _showChapterViewLongPressDialog,
+              onLongPress: widget.isLocalBook
+                  ? null
+                  : _showChapterViewLongPressDialog,
               child: Text(
                 widget.chapterName!,
                 style: TextStyle(fontSize: 13, color: lightTextColor),
@@ -929,11 +991,7 @@ class _ReadMenuState extends State<ReadMenu>
             width: 40,
             height: 40,
             child: IconButton(
-              icon: Icon(
-                Icons.swap_horiz,
-                size: 24,
-                color: _textColor,
-              ),
+              icon: Icon(Icons.swap_horiz, size: 24, color: _textColor),
               padding: const EdgeInsets.all(8),
               onPressed: _toggleBrightnessPosition,
               tooltip: '调整位置',
@@ -950,9 +1008,7 @@ class _ReadMenuState extends State<ReadMenu>
       decoration: isEInkMode
           ? BoxDecoration(
               color: Colors.white,
-              border: Border(
-                top: BorderSide(color: Colors.black, width: 1),
-              ),
+              border: Border(top: BorderSide(color: Colors.black, width: 1)),
             )
           : BoxDecoration(color: _bgColor),
       child: SafeArea(
@@ -1003,8 +1059,9 @@ class _ReadMenuState extends State<ReadMenu>
           // 原项目：夜间模式用 ic_daytime（太阳图标），日间模式用 ic_brightness（月亮图标）
           _buildMiniFab(
             icon: AppConfig.instance.isNightTheme
-                ? Icons.light_mode  // 夜间模式时显示太阳图标（ic_daytime）
-                : Icons.dark_mode,  // 日间模式时显示月亮图标（ic_brightness）
+                ? Icons
+                      .light_mode // 夜间模式时显示太阳图标（ic_daytime）
+                : Icons.dark_mode, // 日间模式时显示月亮图标（ic_brightness）
             onPressed: widget.onNightMode,
             fabColor: fabColor,
             iconColor: fabIconColor,
@@ -1073,10 +1130,7 @@ class _ReadMenuState extends State<ReadMenu>
           GestureDetector(
             onTap: hasPrev ? widget.onPreviousChapter : null,
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 10,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               child: Text(
                 '上一章',
                 style: TextStyle(
@@ -1098,23 +1152,18 @@ class _ReadMenuState extends State<ReadMenu>
                 data: SliderThemeData(
                   activeTrackColor: accentColor,
                   thumbColor: accentColor,
-                  inactiveTrackColor:
-                      textColor.withValues(alpha: 0.3),
-                  overlayColor:
-                      accentColor.withValues(alpha: 0.12),
+                  inactiveTrackColor: textColor.withValues(alpha: 0.3),
+                  overlayColor: accentColor.withValues(alpha: 0.12),
                 ),
                 child: Slider(
                   // 对应原项目 SeekBar 的 max 和 progress
-                  value: _draggingProgress ??
+                  value:
+                      _draggingProgress ??
                       (_seekBarMax > 0
-                          ? _seekBarProgress
-                              .clamp(0, _seekBarMax)
-                              .toDouble()
+                          ? _seekBarProgress.clamp(0, _seekBarMax).toDouble()
                           : 0.0),
                   min: 0,
-                  max: _seekBarMax > 0
-                      ? _seekBarMax.toDouble()
-                      : 1.0,
+                  max: _seekBarMax > 0 ? _seekBarMax.toDouble() : 1.0,
                   divisions: _seekBarMax > 0 ? _seekBarMax : null,
                   // 对应原项目：拖动过程中不实时跳转（onProgressChanged未覆写）
                   onChanged: (value) {
@@ -1139,10 +1188,7 @@ class _ReadMenuState extends State<ReadMenu>
           GestureDetector(
             onTap: hasNext ? widget.onNextChapter : null,
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 10,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               child: Text(
                 '下一章',
                 style: TextStyle(
@@ -1320,7 +1366,9 @@ class _ReadMenuState extends State<ReadMenu>
 
     // 倒序内容 - 对应原项目 menu_reverse_content（仅在线书籍可见）
     if (!widget.isLocalBook) {
-      items.add(const PopupMenuItem(value: 'reverse_content', child: Text('倒序内容')));
+      items.add(
+        const PopupMenuItem(value: 'reverse_content', child: Text('倒序内容')),
+      );
     }
 
     items.addAll([
@@ -1508,6 +1556,7 @@ class _SourcePopupMenu extends StatelessWidget {
   final VoidCallback onDismiss;
   final String? sourceName;
   final bool hasVipChapter;
+
   /// 书源是否有loginUrl（对应原项目 !ReadBook.bookSource?.loginUrl.isNullOrEmpty()）
   final bool hasLoginUrl;
 
@@ -1606,7 +1655,11 @@ class _SourcePopupMenu extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: Theme.of(context).colorScheme.onSurface),
+            Icon(
+              icon,
+              size: 18,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
             const SizedBox(width: 12),
             Text(
               label,

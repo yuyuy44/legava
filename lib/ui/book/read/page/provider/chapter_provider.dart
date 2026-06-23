@@ -407,6 +407,10 @@ class ChapterProvider {
   static void notifyViewSizeChange(int width, int height) {
     viewWidth = width;
     viewHeight = height;
+    // 确保 TextPainter 已初始化（首次进入阅读页时 upStyle 尚未被调用）
+    if (contentPaint == null) {
+      upStyle();
+    }
     upLayout();
     postEvent(EventBus.upConfig, [5]);
   }

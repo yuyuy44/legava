@@ -1,24 +1,28 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/app_database.dart'; // appDb
-import 'package:legado_flutter/data/entities/book.dart';
-import 'package:legado_flutter/data/dao/book_chapter_dao.dart';
-import 'package:legado_flutter/data/dao/book_source_dao.dart'; // BookSourceDao
-import 'package:legado_flutter/data/dao/book_dao.dart'; // BookDao
-import 'package:legado_flutter/data/dao/bookmark_dao.dart'; // BookmarkDao
 import 'package:legado_flutter/constants/constants.dart';
-import 'package:legado_flutter/models/local_book/text_file.dart';
-import 'package:legado_flutter/models/local_book/epub_file.dart';
-import 'package:legado_flutter/models/local_book/pdf_file.dart';
-import 'package:legado_flutter/models/local_book/mobi_file.dart';
-import 'package:legado_flutter/models/local_book/umd_file.dart';
+import 'package:legado_flutter/data/app_database.dart'; // appDb
+import 'package:legado_flutter/data/dao/book_chapter_dao.dart';
+import 'package:legado_flutter/data/dao/book_dao.dart'; // BookDao
+import 'package:legado_flutter/data/dao/book_source_dao.dart'; // BookSourceDao
+import 'package:legado_flutter/data/dao/bookmark_dao.dart'; // BookmarkDao
+import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
-import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/models/local_book/epub_file.dart';
+import 'package:legado_flutter/models/local_book/mobi_file.dart';
+import 'package:legado_flutter/models/local_book/pdf_file.dart';
+import 'package:legado_flutter/models/local_book/text_file.dart';
+import 'package:legado_flutter/models/local_book/umd_file.dart';
 import 'package:legado_flutter/models/read_aloud.dart';
-import 'package:screen_brightness/screen_brightness.dart'; // ScreenBrightness
+import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook
 import 'package:legado_flutter/ui/book/bookmark/bookmark_dialog.dart'; // BookmarkDialog
-import 'package:legado_flutter/ui/book/read/config/read_style_dialog.dart'; // ReadStyleDialog
 import 'package:legado_flutter/ui/book/read/config/read_aloud_dialog.dart';
+import 'package:legado_flutter/ui/book/read/config/read_style_dialog.dart'; // ReadStyleDialog
+import 'package:screen_brightness/screen_brightness.dart'; // ScreenBrightness
+
 import '../toc/toc_activity_result.dart'; // TocActivityResult
 
 /// 文本阅读器界面 - 对应原 Android 项目的 BookReadActivity
@@ -547,14 +551,14 @@ class _TextReaderActivityState extends ConsumerState<TextReaderActivity> {
   }
 
   ReadAloudDialogCallBack get _readAloudCallBack => ReadAloudDialogCallBack(
-        showMenuBar: () {
-          if (!mounted) return;
-          setState(() => _showMenu = true);
-        },
-        openChapterList: _openToc,
-        onClickReadAloud: _onClickReadAloud,
-        finish: _exitReaderWhileAloud,
-      );
+    showMenuBar: () {
+      if (!mounted) return;
+      setState(() => _showMenu = true);
+    },
+    openChapterList: _openToc,
+    onClickReadAloud: _onClickReadAloud,
+    finish: _exitReaderWhileAloud,
+  );
 
   /// 显示朗读对话框（对应原项目 ReadBookActivity.showReadAloudDialog）
   void _showReadAloudDialog() {
@@ -574,9 +578,9 @@ class _TextReaderActivityState extends ConsumerState<TextReaderActivity> {
     if (!aloud.isSpeaking) {
       if (_content.trim().isEmpty) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('内容为空，无法朗读')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('内容为空，无法朗读')));
         return;
       }
       await notifier.start(
@@ -711,72 +715,95 @@ class _TextReaderActivityState extends ConsumerState<TextReaderActivity> {
       _showMenu = false;
     });
 
-    try {
-      // 获取当前应用亮度（使用新 API）
-      final currentBrightness = await ScreenBrightness().application;
+    // 桌面平台不支持 ScreenBrightness，使用配置值
+    double currentBrightness;
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      currentBrightness = AppConfig.instance.readBrightness / 255.0;
+    } else {
+      try {
+        currentBrightness = await ScreenBrightness().application;
+      } catch (e) {
+        currentBrightness = AppConfig.instance.readBrightness / 255.0;
+      }
+    }
 
-      if (!mounted) return;
+    if (!mounted) return;
 
-      // 显示亮度调节对话框
-      await showDialog(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) {
-            double brightness = currentBrightness;
+    // 显示亮度调节对话框
+    await showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          double brightness = currentBrightness;
 
-            return AlertDialog(
-              title: const Text('屏幕亮度'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Slider(
-                    value: brightness,
-                    min: 0.0,
-                    max: 1.0,
-                    divisions: 10,
-                    label: '${(brightness * 100).round()}%',
-                    onChanged: (value) async {
-                      setDialogState(() {
-                        brightness = value;
-                      });
-                      // 设置应用屏幕亮度（使用新 API）
+          return AlertDialog(
+            title: const Text('屏幕亮度'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Slider(
+                  value: brightness,
+                  min: 0.0,
+                  max: 1.0,
+                  divisions: 10,
+                  label: '${(brightness * 100).round()}%',
+                  onChanged: (value) async {
+                    setDialogState(() {
+                      brightness = value;
+                    });
+                    // 保存亮度值
+                    AppConfig.instance.readBrightness = (value * 255)
+                        .round()
+                        .clamp(0, 255);
+                    // 桌面平台不支持 ScreenBrightness
+                    if (Platform.isWindows ||
+                        Platform.isLinux ||
+                        Platform.isMacOS) {
+                      return;
+                    }
+                    try {
                       await ScreenBrightness().setApplicationScreenBrightness(
                         value,
                       );
-                    },
-                  ),
-                  Text(
-                    '${(brightness * 100).round()}%',
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () async {
-                    // 重置为系统亮度（使用新 API）
-                    await ScreenBrightness().resetApplicationScreenBrightness();
-                    // 对话框关闭时 dialogContext 会自动失效，无需 mounted 检查
-                    if (dialogContext.mounted) {
-                      Navigator.of(dialogContext).pop();
+                    } catch (e) {
+                      // 忽略
                     }
                   },
-                  child: const Text('重置'),
                 ),
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('确定'),
+                Text(
+                  '${(brightness * 100).round()}%',
+                  style: const TextStyle(fontSize: 16),
                 ),
               ],
-            );
-          },
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('亮度调节失败: $e')));
-    }
+            ),
+            actions: [
+              TextButton(
+                onPressed: () async {
+                  // 桌面平台不支持 ScreenBrightness
+                  if (!(Platform.isWindows ||
+                      Platform.isLinux ||
+                      Platform.isMacOS)) {
+                    try {
+                      await ScreenBrightness()
+                          .resetApplicationScreenBrightness();
+                    } catch (e) {
+                      // 忽略
+                    }
+                  }
+                  if (dialogContext.mounted) {
+                    Navigator.of(dialogContext).pop();
+                  }
+                },
+                child: const Text('重置'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('确定'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 }

@@ -106,13 +106,13 @@ class AnalyzeRule {
 
   /// 构造函数
   ///
-  /// [preUpdateJs] 是否为预更新JS模式（对应原项目 AnalyzeRule(book, bookSource, true) 的第三个参数），
+  /// [_preUpdateJs] 是否为预更新JS模式（对应原项目 AnalyzeRule(book, bookSource, true) 的第三个参数），
   /// 仅在 preUpdateJs 中调用 reGetBook() 和 refreshTocUrl() 时需要设为 true
   AnalyzeRule({
     RuleDataInterface? ruleData,
     dynamic source,
-    bool preUpdateJs = false,
-  }) : _preUpdateJs = preUpdateJs {
+    this._preUpdateJs = false,
+  }) {
     _ruleData = ruleData;
     _source = source;
   }
@@ -2072,11 +2072,7 @@ class AnalyzeRule {
 
     // 对应原项目 withTimeout(1800000) = 30 分钟
     // 使用 _coroutineTimeout（可通过 setCoroutineContext 设置）实现超时
-    await WebBook.getBookInfoAwait(
-      bookSource,
-      book,
-      canReName: false,
-    ).timeout(
+    await WebBook.getBookInfoAwait(bookSource, book, canReName: false).timeout(
       _coroutineTimeout,
       onTimeout: () {
         throw NoStackTraceException('refreshTocUrl 超时');

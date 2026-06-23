@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:io';
 import 'package:screen_brightness/screen_brightness.dart'; // ScreenBrightness
 import 'package:legado_flutter/data/entities/book.dart'; // Book
 import 'package:legado_flutter/data/entities/book_progress.dart'; // BookProgress
@@ -106,7 +107,8 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   bool _keyHandlerRegistered = false;
 
   // 网络状态监听器（对应原项目 networkChangedListener Line 252-254）
-  final NetworkChangedListener _networkChangedListener = NetworkChangedListener();
+  final NetworkChangedListener _networkChangedListener =
+      NetworkChangedListener();
 
   // 是否刚初始化数据（对应原项目 justInitData Line 255）
   bool _justInitData = false;
@@ -202,7 +204,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
           await NetworkUtils.isAvailable() &&
           !_justInitData &&
           ref.read(readMangaProvider).inBookshelf) {
-        ref.read(readMangaProvider.notifier).syncProgress(
+        ref
+            .read(readMangaProvider.notifier)
+            .syncProgress(
               newProgressAction: (progress) {
                 if (mounted) sureNewProgress(progress);
               },
@@ -306,12 +310,11 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     _unsubscribers.add(() => showLoadingUnsubscribe.cancel());
 
     // 监听 upContent 事件（对应原项目 mCallback?.upContent() Line 254-290）
-    final upContentUnsubscribe = eventBus.listen(
-      event_bus.EventBus.upContent,
-      (_) {
-        _upContent();
-      },
-    );
+    final upContentUnsubscribe = eventBus.listen(event_bus.EventBus.upContent, (
+      _,
+    ) {
+      _upContent();
+    });
     _unsubscribers.add(() => upContentUnsubscribe.cancel());
 
     // 监听底部配置更新事件（对应原项目 observeLiveBus Line 182-188）
@@ -394,9 +397,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
 
     // 全屏沉浸式（对应原项目 upSystemUiVisibility）
     SystemChrome.setEnabledSystemUIMode(
-      _isMenuVisible
-          ? SystemUiMode.edgeToEdge
-          : SystemUiMode.immersiveSticky,
+      _isMenuVisible ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky,
     );
 
     // 使用 PopScope 拦截返回键（对应原项目 onBackPressedDispatcher / finish() Line 781-802）
@@ -411,8 +412,8 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
         body: state.isLoading && state.currentChapter == null
             ? _buildLoadingView(state)
             : state.error != null && state.currentChapter == null
-                ? _buildErrorView(state)
-                : _buildMangaReader(state),
+            ? _buildErrorView(state)
+            : _buildMangaReader(state),
       ),
     );
   }
@@ -632,10 +633,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
       child: Center(
         child: Text(
           page.chapterName,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-          ),
+          style: const TextStyle(color: Colors.white, fontSize: 16),
           textAlign: TextAlign.center,
         ),
       ),
@@ -669,10 +667,26 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     if (_enableMangaGray) {
       imageWidget = ColorFiltered(
         colorFilter: const ColorFilter.matrix(<double>[
-          0.299, 0.587, 0.114, 0, 0,
-          0.299, 0.587, 0.114, 0, 0,
-          0.299, 0.587, 0.114, 0, 0,
-          0, 0, 0, 1, 0,
+          0.299,
+          0.587,
+          0.114,
+          0,
+          0,
+          0.299,
+          0.587,
+          0.114,
+          0,
+          0,
+          0.299,
+          0.587,
+          0.114,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
         ]),
         child: imageWidget,
       );
@@ -688,10 +702,26 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
       final offset = -threshold * factor;
       imageWidget = ColorFiltered(
         colorFilter: ColorFilter.matrix(<double>[
-          factor * 0.299, factor * 0.587, factor * 0.114, 0, offset,
-          factor * 0.299, factor * 0.587, factor * 0.114, 0, offset,
-          factor * 0.299, factor * 0.587, factor * 0.114, 0, offset,
-          0, 0, 0, 1, 0,
+          factor * 0.299,
+          factor * 0.587,
+          factor * 0.114,
+          0,
+          offset,
+          factor * 0.299,
+          factor * 0.587,
+          factor * 0.114,
+          0,
+          offset,
+          factor * 0.299,
+          factor * 0.587,
+          factor * 0.114,
+          0,
+          offset,
+          0,
+          0,
+          0,
+          1,
+          0,
         ]),
         child: imageWidget,
       );
@@ -707,9 +737,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     if (book == null) return null;
 
     // 对应原项目 ReadManga.book?.origin 的 Referer 头
-    return {
-      'Referer': book.bookUrl,
-    };
+    return {'Referer': book.bookUrl};
   }
 
   /// 构建图片加载占位符（对应原项目 binding.loading / binding.progress）
@@ -746,10 +774,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
           children: [
             const Icon(Icons.error_outline, color: Colors.white54, size: 48),
             const SizedBox(height: 8),
-            const Text(
-              '图片加载失败',
-              style: TextStyle(color: Colors.white54),
-            ),
+            const Text('图片加载失败', style: TextStyle(color: Colors.white54)),
             const SizedBox(height: 8),
             TextButton(
               onPressed: () {
@@ -785,15 +810,11 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(Colors.white),
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                       ),
                     ),
                     SizedBox(width: 8),
-                    Text(
-                      '加载中...',
-                      style: TextStyle(color: Colors.white),
-                    ),
+                    Text('加载中...', style: TextStyle(color: Colors.white)),
                   ],
                 )
               : const Row(
@@ -801,10 +822,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                   children: [
                     Icon(Icons.arrow_downward, color: Colors.white),
                     SizedBox(width: 8),
-                    Text(
-                      '点击加载下一章',
-                      style: TextStyle(color: Colors.white),
-                    ),
+                    Text('点击加载下一章', style: TextStyle(color: Colors.white)),
                   ],
                 ),
         ),
@@ -818,10 +836,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
       height: 48,
       color: const Color(0x1A000000),
       child: const Center(
-        child: Text(
-          '暂无章节了！',
-          style: TextStyle(color: Colors.white54),
-        ),
+        child: Text('暂无章节了！', style: TextStyle(color: Colors.white54)),
       ),
     );
   }
@@ -912,12 +927,12 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     } else if (imageCount == 0) {
       return '${((chapterIndex + 1.0) / chapterSize * 100).toStringAsFixed(1)}%';
     } else {
-      var percent = (chapterIndex * 1.0 / chapterSize +
+      var percent =
+          (chapterIndex * 1.0 / chapterSize +
               1.0 / chapterSize * (chapterPos + 1) / imageCount) *
           100;
       if (percent >= 100.0 &&
-          (chapterIndex + 1 != chapterSize ||
-              chapterPos + 1 != imageCount)) {
+          (chapterIndex + 1 != chapterSize || chapterPos + 1 != imageCount)) {
         percent = 99.9;
       }
       return '${percent.toStringAsFixed(1)}%';
@@ -1051,8 +1066,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                             children: [
                               Icon(Icons.swap_horiz, color: Colors.white),
                               SizedBox(width: 8),
-                              Text('换源',
-                                  style: TextStyle(color: Colors.white)),
+                              Text('换源', style: TextStyle(color: Colors.white)),
                             ],
                           ),
                         ),
@@ -1062,8 +1076,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                             children: [
                               Icon(Icons.refresh, color: Colors.white),
                               SizedBox(width: 8),
-                              Text('刷新',
-                                  style: TextStyle(color: Colors.white)),
+                              Text('刷新', style: TextStyle(color: Colors.white)),
                             ],
                           ),
                         ),
@@ -1072,13 +1085,11 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                           value: 'pre_manga_number',
                           child: Row(
                             children: [
-                              const Icon(Icons.download,
-                                  color: Colors.white),
+                              const Icon(Icons.download, color: Colors.white),
                               const SizedBox(width: 8),
                               Text(
                                 '预下载${AppConfig.instance.mangaPreDownloadNum}页',
-                                style:
-                                    const TextStyle(color: Colors.white),
+                                style: const TextStyle(color: Colors.white),
                               ),
                             ],
                           ),
@@ -1125,15 +1136,19 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                         CheckedPopupMenuItem<String>(
                           value: 'toggle_auto_page',
                           checked: _enableAutoPage,
-                          child: const Text('开启自动翻页',
-                              style: TextStyle(color: Colors.white)),
+                          child: const Text(
+                            '开启自动翻页',
+                            style: TextStyle(color: Colors.white),
+                          ),
                         ),
                         // 自动滚动（对应原项目 menu_enable_auto_scroll）
                         CheckedPopupMenuItem<String>(
                           value: 'toggle_auto_scroll',
                           checked: _enableAutoScroll,
-                          child: const Text('开启滚动',
-                              style: TextStyle(color: Colors.white)),
+                          child: const Text(
+                            '开启滚动',
+                            style: TextStyle(color: Colors.white),
+                          ),
                         ),
                         // 自动翻页速度（对应原项目 menu_manga_auto_page_speed，仅当自动翻页启用时显示）
                         if (_enableAutoPage)
@@ -1141,13 +1156,11 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                             value: 'manga_auto_page_speed',
                             child: Row(
                               children: [
-                                const Icon(Icons.speed,
-                                    color: Colors.white),
+                                const Icon(Icons.speed, color: Colors.white),
                                 const SizedBox(width: 8),
                                 Text(
                                   '翻页速度 ${AppConfig.instance.mangaAutoPageSpeed}',
-                                  style: const TextStyle(
-                                      color: Colors.white),
+                                  style: const TextStyle(color: Colors.white),
                                 ),
                               ],
                             ),
@@ -1175,28 +1188,34 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                         if (_isHorizontal && !_disableMangaPageAnim)
                           CheckedPopupMenuItem<String>(
                             value: 'toggle_horizontal_page_snap',
-                            checked: _disableHorizontalPageSnap ||
+                            checked:
+                                _disableHorizontalPageSnap ||
                                 _disableMangaPageAnim,
-                            child: const Text('禁用水平翻页效果',
-                                style: TextStyle(color: Colors.white)),
+                            child: const Text(
+                              '禁用水平翻页效果',
+                              style: TextStyle(color: Colors.white),
+                            ),
                           ),
                         // 禁用翻页动画（对应原项目 menu_disable_manga_page_anim）
                         CheckedPopupMenuItem<String>(
                           value: 'toggle_manga_page_anim',
                           checked: _disableMangaPageAnim,
-                          child: const Text('禁用翻页动画',
-                              style: TextStyle(color: Colors.white)),
+                          child: const Text(
+                            '禁用翻页动画',
+                            style: TextStyle(color: Colors.white),
+                          ),
                         ),
                         // 漫画底部配置（对应原项目 menu_manga_footer_config）
                         const PopupMenuItem<String>(
                           value: 'manga_footer_config',
                           child: Row(
                             children: [
-                              Icon(Icons.settings_display,
-                                  color: Colors.white),
+                              Icon(Icons.settings_display, color: Colors.white),
                               SizedBox(width: 8),
-                              Text('底部信息栏设置',
-                                  style: TextStyle(color: Colors.white)),
+                              Text(
+                                '底部信息栏设置',
+                                style: TextStyle(color: Colors.white),
+                              ),
                             ],
                           ),
                         ),
@@ -1205,11 +1224,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                           value: 'manga_color_filter',
                           child: Row(
                             children: [
-                              Icon(Icons.color_lens,
-                                  color: Colors.white),
+                              Icon(Icons.color_lens, color: Colors.white),
                               SizedBox(width: 8),
-                              Text('滤镜',
-                                  style: TextStyle(color: Colors.white)),
+                              Text('滤镜', style: TextStyle(color: Colors.white)),
                             ],
                           ),
                         ),
@@ -1217,15 +1234,19 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                         CheckedPopupMenuItem<String>(
                           value: 'toggle_hide_manga_title',
                           checked: _hideMangaTitle,
-                          child: const Text('隐藏漫画列表标题',
-                              style: TextStyle(color: Colors.white)),
+                          child: const Text(
+                            '隐藏漫画列表标题',
+                            style: TextStyle(color: Colors.white),
+                          ),
                         ),
                         // 电子墨水模式（对应原项目 menu_epaper_manga）
                         CheckedPopupMenuItem<String>(
                           value: 'toggle_epaper_manga',
                           checked: _enableMangaEInk,
-                          child: const Text('墨水屏',
-                              style: TextStyle(color: Colors.white)),
+                          child: const Text(
+                            '墨水屏',
+                            style: TextStyle(color: Colors.white),
+                          ),
                         ),
                         // 电子墨水设置（对应原项目 menu_epaper_manga_setting，仅当电子墨水模式启用时显示）
                         if (_enableMangaEInk)
@@ -1233,12 +1254,12 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                             value: 'epaper_manga_setting',
                             child: Row(
                               children: [
-                                Icon(Icons.tune,
-                                    color: Colors.white),
+                                Icon(Icons.tune, color: Colors.white),
                                 SizedBox(width: 8),
-                                Text('墨水屏设置',
-                                    style:
-                                        TextStyle(color: Colors.white)),
+                                Text(
+                                  '墨水屏设置',
+                                  style: TextStyle(color: Colors.white),
+                                ),
                               ],
                             ),
                           ),
@@ -1246,8 +1267,10 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                         CheckedPopupMenuItem<String>(
                           value: 'toggle_gray_manga',
                           checked: _enableMangaGray,
-                          child: const Text('开启图片灰色',
-                              style: TextStyle(color: Colors.white)),
+                          child: const Text(
+                            '开启图片灰色',
+                            style: TextStyle(color: Colors.white),
+                          ),
                         ),
                         const PopupMenuItem<String>(
                           value: 'remove_from_bookshelf',
@@ -1255,8 +1278,10 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                             children: [
                               Icon(Icons.delete, color: Colors.white),
                               SizedBox(width: 8),
-                              Text('从书架移除',
-                                  style: TextStyle(color: Colors.white)),
+                              Text(
+                                '从书架移除',
+                                style: TextStyle(color: Colors.white),
+                              ),
                             ],
                           ),
                         ),
@@ -1321,13 +1346,15 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                               ),
                               Expanded(
                                 child: Slider(
-                                  value: currentPage
-                                      .toDouble()
-                                      .clamp(0, (totalPages - 1).toDouble()),
+                                  value: currentPage.toDouble().clamp(
+                                    0,
+                                    (totalPages - 1).toDouble(),
+                                  ),
                                   min: 0,
                                   max: (totalPages - 1).toDouble(),
-                                  divisions:
-                                      totalPages > 1 ? totalPages - 1 : 1,
+                                  divisions: totalPages > 1
+                                      ? totalPages - 1
+                                      : 1,
                                   label: '${currentPage + 1}/$totalPages',
                                   onChanged: (value) {
                                     _skipToPage(value.toInt());
@@ -1443,8 +1470,10 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
 
     // 滚动到上一页（对应原项目 scrollPageTo(-1)）
     final viewportHeight = _scrollController.position.viewportDimension;
-    final targetOffset = (_scrollController.offset - viewportHeight)
-        .clamp(0.0, _scrollController.position.maxScrollExtent);
+    final targetOffset = (_scrollController.offset - viewportHeight).clamp(
+      0.0,
+      _scrollController.position.maxScrollExtent,
+    );
     if (_disableMangaPageAnim) {
       _scrollController.jumpTo(targetOffset);
     } else {
@@ -1477,8 +1506,10 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
 
     // 滚动到下一页（对应原项目 scrollPageTo(1)）
     final viewportHeight = _scrollController.position.viewportDimension;
-    final targetOffset = (_scrollController.offset + viewportHeight)
-        .clamp(0.0, _scrollController.position.maxScrollExtent);
+    final targetOffset = (_scrollController.offset + viewportHeight).clamp(
+      0.0,
+      _scrollController.position.maxScrollExtent,
+    );
     if (_disableMangaPageAnim) {
       _scrollController.jumpTo(targetOffset);
     } else {
@@ -1632,14 +1663,11 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   /// 启动自动滚动定时器（对应原项目 autoScrollTimer）
   void _startAutoScrollTimer() {
     _autoScrollTimer?.cancel();
-    _autoScrollTimer = Timer.periodic(
-      const Duration(milliseconds: 50),
-      (_) {
-        if (_scrollController.hasClients) {
-          _scrollController.jumpTo(_scrollController.offset + 2);
-        }
-      },
-    );
+    _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(_scrollController.offset + 2);
+      }
+    });
   }
 
   /// 显示自动翻页速度对话框（对应原项目 menu_manga_auto_page_speed Line 527-539）
@@ -1744,9 +1772,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     });
     AppConfig.instance.hideMangaTitle = _hideMangaTitle;
     // 重新加载内容以应用标题隐藏
-    ref.read(readMangaProvider.notifier).loadContent(
-          ref.read(readMangaProvider).durChapterIndex,
-        );
+    ref
+        .read(readMangaProvider.notifier)
+        .loadContent(ref.read(readMangaProvider).durChapterIndex);
   }
 
   /// 切换电子墨水模式（对应原项目 menu_epaper_manga Line 579-586）
@@ -1841,14 +1869,14 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
         await notifier.openBook(result);
 
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('换源成功，正在加载新内容...')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('换源成功，正在加载新内容...')));
       } else {
         // 所选源不是漫画源（对应原项目 Line 450: toastOnUi("所选择的源不是漫画源")）
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('所选择的源不是漫画源')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('所选择的源不是漫画源')));
       }
     }
   }
@@ -1958,11 +1986,14 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   /// 根据阅读配置调节窗口亮度
   /// [brightness] 亮度值 0-255
   Future<void> updateWindowBrightness(int brightness) async {
+    // 桌面平台不支持 ScreenBrightness
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) return;
     try {
       final normalizedBrightness = brightness.toDouble() / 255.0;
       final clampedBrightness = normalizedBrightness.clamp(0.0, 1.0);
-      await ScreenBrightness()
-          .setApplicationScreenBrightness(clampedBrightness);
+      await ScreenBrightness().setApplicationScreenBrightness(
+        clampedBrightness,
+      );
     } catch (e) {
       // 忽略亮度设置错误（某些平台可能不支持）
     }
@@ -1970,6 +2001,8 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
 
   /// 重置窗口亮度为系统默认（对应原项目退出阅读器时恢复亮度）
   Future<void> resetWindowBrightness() async {
+    // 桌面平台不支持 ScreenBrightness
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) return;
     try {
       await ScreenBrightness().resetApplicationScreenBrightness();
     } catch (e) {
@@ -1989,9 +2022,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('同步阅读进度'),
-        content: Text(
-          '云端进度（第 ${progress.durChapterIndex + 1} 章）领先于当前进度，是否跳转？',
-        ),
+        content: Text('云端进度（第 ${progress.durChapterIndex + 1} 章）领先于当前进度，是否跳转？'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
