@@ -23,6 +23,7 @@ import '../../utils/string_utils.dart'; // StringUtils
 // ArchiveUtils
 import '../../constants/event_bus.dart'; // EventBus, postEvent
 import '../../helpers/config/app_config.dart'; // AppConfig
+import 'content_processor.dart'; // ContentProcessor
 import '../../models/local_book/local_book.dart'; // LocalBookUtils
 import 'book_extensions.dart'; // Book扩展方法（isLocalTxt等）
 
@@ -61,25 +62,6 @@ class BookHelp {
 
       if (await cacheDir.exists()) {
         await cacheDir.delete(recursive: true);
-      }
-    } catch (_) {}
-  }
-
-  /// 清除指定书籍的缓存（对应原项目 BookHelp.clearCache(book) Line 71-74）
-  static Future<void> clearBookCache(Book book) async {
-    try {
-      final appDocDir = await getApplicationDocumentsDirectory();
-      final bookCacheDir = Directory(
-        path.join(
-          appDocDir.path,
-          'legado',
-          cacheFolderName,
-          _getBookFolderName(book),
-        ),
-      );
-
-      if (await bookCacheDir.exists()) {
-        await bookCacheDir.delete(recursive: true);
       }
     } catch (_) {}
   }
@@ -187,8 +169,10 @@ class BookHelp {
   /// [newBook] 新书籍对象
   static Future<void> updateCacheFolder(Book oldBook, Book newBook) async {
     try {
-      final oldFolderName = _getBookFolderName(oldBook);
-      final newFolderName = _getBookFolderName(newBook);
+      // 对应原项目: 使用 getFolderNameNoCache() 而非 getFolderName()
+      // 因为书籍改名后缓存还是旧值，需要不使用缓存重新计算
+      final oldFolderName = oldBook.getFolderNameNoCache();
+      final newFolderName = newBook.getFolderNameNoCache();
 
       if (oldFolderName == newFolderName) {
         return; // 文件夹名未变化
@@ -463,12 +447,14 @@ class BookHelp {
   /// [content] 章节内容
   /// [concurrency] 并发数（默认3）
   static Future<void> saveImages(
-    BookSource bookSource,
+    BookSource? bookSource,
     Book book,
     BookChapter chapter,
     String content, {
-    int concurrency = 3,
+    int? concurrency,
   }) async {
+    // 对应原项目: concurrency = AppConfig.threadCount
+    final threadCount = concurrency ?? AppConfig.instance.threadCount;
     // 1. 提取所有图片URL
     final imageUrls = extractImageUrls(chapter, content);
 
@@ -476,9 +462,9 @@ class BookHelp {
       return;
     }
 
-    // 2. 分批处理，每批concurrency个（对应原项目 onEachParallel）
-    for (var i = 0; i < imageUrls.length; i += concurrency) {
-      final batch = imageUrls.skip(i).take(concurrency);
+    // 2. 分批处理，每批threadCount个（对应原项目 onEachParallel）
+    for (var i = 0; i < imageUrls.length; i += threadCount) {
+      final batch = imageUrls.skip(i).take(threadCount);
       await Future.wait(
         batch.map((imageUrl) => saveImage(bookSource, book, imageUrl, chapter)),
       );
@@ -492,7 +478,7 @@ class BookHelp {
   /// [src] 图片URL
   /// [chapter] 章节对象（可选）
   static Future<void> saveImage(
-    BookSource bookSource,
+    BookSource? bookSource,
     Book book,
     String src, [
     BookChapter? chapter,
@@ -526,7 +512,12 @@ class BookHelp {
       }
 
       // 4. 下载图片（对应原项目 AnalyzeUrl.getByteArrayAwait）
-      final analyzeUrl = AnalyzeUrl(mUrl: src, source: bookSource);
+      // bookSource 为 null 时使用空 URL 构建 AnalyzeUrl
+      final analyzeUrl = AnalyzeUrl(
+        mUrl: src,
+        source: bookSource,
+        baseUrl: bookSource?.bookSourceUrl ?? '',
+      );
       final bytesList = await analyzeUrl.getByteArrayAwait();
       final bytes = Uint8List.fromList(bytesList);
 
@@ -727,11 +718,10 @@ class BookHelp {
 
   /// 获取书籍文件夹名称（对应原项目 Book.getFolderName()）
   ///
-  /// 格式：书名前9位 + MD5(bookUrl)16位
+  /// 直接复用 Book 实体的 getFolderName() 方法，保持正则一致性。
+  /// 使用缓存优化，避免重复计算。
   static String _getBookFolderName(Book book) {
-    String name = book.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '');
-    if (name.length > 9) name = name.substring(0, 9);
-    return '$name${_md5Encode16(book.bookUrl)}';
+    return book.getFolderName();
   }
 
   /// 获取图片后缀名（对应原项目 UrlUtil.getSuffix(src, "jpg")）
@@ -1226,7 +1216,7 @@ class BookHelp {
   ///
   /// [book] 书籍对象
   /// [bookChapter] 章节对象
-  /// [removeSameTitle] 是否去除重复标题
+  /// [removeSameTitleFlag] 是否去除重复标题
   static Future<void> setRemoveSameTitle(
     Book book,
     BookChapter bookChapter,
@@ -1243,14 +1233,19 @@ class BookHelp {
         fileName,
       );
 
+      // 对应原项目: 获取 ContentProcessor 实例并操作内存缓存
+      final contentProcessor = ContentProcessor.get(book);
+
       if (removeSameTitleFlag) {
-        // 启用去除重复标题：删除标记文件
+        // 启用去除重复标题：删除标记文件并清除内存缓存
+        contentProcessor.removeSameTitleCache.remove(fileName);
         final nrFile = File(nrFilePath);
         if (await nrFile.exists()) {
           await nrFile.delete();
         }
       } else {
-        // 禁用去除重复标题：创建标记文件
+        // 禁用去除重复标题：创建标记文件并添加到内存缓存
+        contentProcessor.removeSameTitleCache.add(fileName);
         final nrFile = File(nrFilePath);
         if (!await nrFile.exists()) {
           await nrFile.parent.create(recursive: true);
