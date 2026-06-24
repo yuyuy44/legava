@@ -272,6 +272,7 @@ class WebBook {
       variable: ruleData.getAllVariablesAsJson(), // 传递变量 JSON 字符串
       filter: filter,
       shouldBreak: shouldBreak,
+      analyzeUrl: analyzeUrl, // 传递 analyzeUrl 用于计算绝对 URL
     );
   }
 
@@ -339,6 +340,7 @@ class WebBook {
       baseUrl: res.url,
       isSearch: false,
       variable: ruleData.getAllVariablesAsJson(), // 传递变量 JSON 字符串
+      analyzeUrl: analyzeUrl, // 传递 analyzeUrl 用于计算绝对 URL
     );
   }
 

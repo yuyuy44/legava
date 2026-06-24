@@ -513,48 +513,48 @@ class _ReadViewState extends ConsumerState<ReadView>
   }
 
   /// 更新状态栏（对应原项目 ReadView.upStatusBar Line 276-280）
+  ///
+  /// 原项目 Android 调用 curPage/prevPage/nextPage 的 upStatusBar() 批量更新 3 个页面。
+  /// Flutter 没有 3 个页面实例，通过 setState 自动重建。
   void upStatusBar() {
-    // TODO: 批量更新 需通过状态管理实现
-    // 原项目 Android 调用 curPage/prevPage/nextPage 的 upStatusBar() 批量更新 3 个页面。
-    // Flutter 没有 3 个页面实例，通过 setState 自动重建。
     setState(() {});
   }
 
   /// 更新样式（对应原项目 ReadView.upStyle Line 605-610）
+  ///
+  /// 原项目调用 ChapterProvider.upStyle() 后批量更新 3 个页面。
+  /// Flutter 中 ChapterProvider.upStyle() 更新静态配置，setState 触发重建。
   void upStyle() {
-    // TODO: 批量更新 需通过状态管理实现
-    // 原项目调用 ChapterProvider.upStyle() 后批量更新 3 个页面。
-    // Flutter 中 ChapterProvider.upStyle() 更新静态配置，setState 触发重建。
     ChapterProvider.upStyle();
     setState(() {});
   }
 
   /// 更新背景（对应原项目 ReadView.upBg Line 615-620）
+  ///
+  /// 原项目调用 ReadBookConfig.upBg(width, height) 后批量更新 3 个页面。
+  /// Flutter 中通过 setState 自动重建。
   void upBg() {
-    // TODO: 批量更新 需通过状态管理实现
-    // 原项目调用 ReadBookConfig.upBg(width, height) 后批量更新 3 个页面。
-    // Flutter 中通过 setState 自动重建。
     setState(() {});
   }
 
   /// 更新背景透明度（对应原项目 ReadView.upBgAlpha Line 625-629）
+  ///
+  /// 原项目批量更新 3 个页面的背景透明度。Flutter 中通过 setState 自动重建。
   void upBgAlpha() {
-    // TODO: 批量更新 需通过状态管理实现
-    // 原项目批量更新 3 个页面的背景透明度。Flutter 中通过 setState 自动重建。
     setState(() {});
   }
 
   /// 更新时间信息（对应原项目 ReadView.upTime Line 634-638）
+  ///
+  /// 原项目批量更新 3 个页面的时间显示。Flutter 中通过 setState 自动重建。
   void upTime() {
-    // TODO: 批量更新 需通过状态管理实现
-    // 原项目批量更新 3 个页面的时间显示。Flutter 中通过 setState 自动重建。
     setState(() {});
   }
 
   /// 更新电量信息（对应原项目 ReadView.upBattery Line 643-647）
+  ///
+  /// 原项目批量更新 3 个页面的电量显示。Flutter 中通过 setState 自动重建。
   void upBattery(int battery) {
-    // TODO: 批量更新 需通过状态管理实现
-    // 原项目批量更新 3 个页面的电量显示。Flutter 中通过 setState 自动重建。
     curPage?.battery = battery;
     setState(() {});
   }

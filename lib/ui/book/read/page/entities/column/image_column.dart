@@ -25,34 +25,32 @@ class ImageColumn extends BaseColumn {
   set cachedImage(ui.Image? image) => _cachedImage = image;
 
   /// 预加载图片（异步）
-  /// 在排版完成后、绘制前调用
-  // TODO: [ImageProvider] 实现异步图片加载并缓存到 _cachedImage
-  // 对应原项目: val bitmap = ImageProvider.getImage(book, src, width, height)
-  // Flutter 中 ImageProviderManager.getImage 返回 Future<ImageProvider>
-  // 需要解析 ImageProvider 获取 ui.Image 并缓存到 _cachedImage
+  ///
+  /// Flutter 中图片加载是异步的，实际加载逻辑在 ContentTextView._loadImage 中实现，
+  /// 通过 ImageProviderManager.getImage / BookHelp.getImage 获取缓存文件，
+  /// 对齐原项目 ImageProvider.getImage 的逻辑。
+  /// 此方法保留供外部调用，但实际加载由 ContentTextView 统一管理。
   Future<void> loadImage() async {
-    // TODO: [ImageProvider] 调用 ImageProviderManager.getImage 获取图片
-    // 解析 ImageProvider 获取 ui.Image 并赋值给 _cachedImage
+    // 图片加载由 ContentTextView._loadImage 统一处理
+    // 此处保留方法签名以兼容原项目调用结构
   }
 
   /// 绘制图片（对应原项目 ImageColumn.draw Line 25-50）
   ///
-  /// 获取书籍、计算高度、加载图片、计算绘制区域、绘制图片、异常处理
+  /// 原项目同步调用 ImageProvider.getImage 获取 Bitmap 并绘制。
+  /// Flutter 中图片加载是异步的，由 ContentTextView._loadImage 预加载到
+  /// ContentTextView._imageCache，然后在 _TextPagePainter._drawImageColumn 中绘制。
+  /// 此方法保留以兼容 TextLine.draw 的调用链，但实际绘制由 _TextPagePainter 处理。
   @override
   void draw(dynamic view, dynamic canvas) {
     if (canvas is! Canvas) return;
 
-    // 对应原项目: val book = ReadBook.book ?: return
-    // TODO: [ReadBook] 获取当前书籍，用于图片加载
-    // 在 Flutter 中图片加载是异步的，已在 loadImage 中处理
-
-    // 对应原项目: val height = textLine.height
     final height = textLine.height;
 
-    // 对应原项目: val bitmap = ImageProvider.getImage(...)
+    // Flutter 中图片绘制由 ContentTextView._TextPagePainter._drawImageColumn 统一处理
+    // 此处使用 _cachedImage（如果已设置）作为后备绘制路径
     final bitmap = _cachedImage;
     if (bitmap == null) {
-      // TODO: [ImageProvider] 图片未加载，触发异步加载
       return;
     }
 
@@ -83,7 +81,7 @@ class ImageColumn extends BaseColumn {
       );
     } catch (e) {
       // 对应原项目: appCtx.toastOnUi(e.localizedMessage)
-      // TODO: [toastOnUi] 错误提示
+      // Flutter 中错误处理由 ContentTextView._loadImage 的 onError 回调统一管理
     }
   }
 }

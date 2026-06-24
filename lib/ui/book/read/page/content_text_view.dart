@@ -13,6 +13,8 @@ import 'provider/chapter_provider.dart'; // ChapterProvider
 import 'delegate/page_delegate.dart'; // PageDelegate
 import 'auto_pager.dart'; // AutoPager
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
+import 'package:legado_flutter/models/image_provider.dart'; // ImageProviderManager
 import 'package:legado_flutter/ui/widget/dialog/photo_dialog.dart'; // PhotoDialog
 // ReadBook
 import 'package:legado_flutter/data/entities/bookmark.dart'; // Bookmark
@@ -86,7 +88,12 @@ class _ContentTextViewState extends State<ContentTextView> {
     callBack = callback;
   }
 
-  /// 异步加载图片
+  /// 异步加载图片（对齐原项目 ImageProvider.getImage）
+  ///
+  /// 原项目通过 BookHelp.getImage(book, src) 获取缓存文件路径，
+  /// 然后解码为 Bitmap。Flutter 中需要：
+  /// 1. 先尝试从本地缓存文件加载（对应原项目 BookHelp.getImage）
+  /// 2. 如果本地文件不存在，使用 NetworkImage 加载并触发缓存
   Future<void> _loadImage(String imageUrl) async {
     if (_imageCache.containsKey(imageUrl) ||
         _loadingImages.contains(imageUrl)) {
@@ -96,8 +103,41 @@ class _ContentTextViewState extends State<ContentTextView> {
     _loadingImages.add(imageUrl);
 
     try {
-      final networkImage = NetworkImage(imageUrl);
-      final imageStream = networkImage.resolve(ImageConfiguration.empty);
+      // 获取当前书籍（对应原项目 ReadBook.book）
+      final book = callBack?.book;
+      if (book == null) {
+        _loadingImages.remove(imageUrl);
+        return;
+      }
+
+      // 通过 BookHelp.getImage 获取缓存文件路径（对应原项目 BookHelp.getImage）
+      final cacheFile = await BookHelp.getImage(book, imageUrl);
+
+      // 选择合适的 ImageProvider
+      // 对应原项目: 如果缓存文件存在则从文件解码，否则返回 errorBitmap
+      final ImageProvider<Object> imageProvider;
+      if (await cacheFile.exists()) {
+        // 本地缓存文件存在，使用 FileImage（对应原项目 BitmapUtils.decodeBitmap）
+        imageProvider = FileImage(cacheFile);
+      } else {
+        // 缓存文件不存在，尝试网络加载并缓存（对应原项目 cacheImage 逻辑）
+        // 对于本地书籍（EPUB等），BookHelp.getImage 返回的路径不存在时
+        // 会由 ImageProviderManager.cacheImage 负责提取
+        if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+          imageProvider = NetworkImage(imageUrl);
+        } else {
+          // 本地书籍图片（如 EPUB 内部图片），尝试通过 ImageProviderManager 加载
+          final provider = await ImageProviderManager.getImage(
+            book,
+            imageUrl,
+            0,
+            null,
+          );
+          imageProvider = provider;
+        }
+      }
+
+      final imageStream = imageProvider.resolve(ImageConfiguration.empty);
 
       imageStream.addListener(
         ImageStreamListener(

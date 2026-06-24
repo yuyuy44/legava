@@ -475,7 +475,6 @@ class ContentProcessor {
   /// 替换规则的使用由 Book.getUseReplaceRule() 控制（在调用方传入 useReplace 参数）。
   /// 此处保持返回 true，与原项目 BookChapter.getDisplayTitle 的行为一致
   /// （原项目 getDisplayTitle 内部不检查 getUseReplaceRule，由调用方控制）。
-  // TODO: BookChapter 实体无 useReplaceRule 字段，保持返回 true 与原项目行为一致
   bool _getUseReplaceRuleFromChapter(chapter_entities.BookChapter chapter) {
     return true;
   }

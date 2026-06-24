@@ -460,7 +460,7 @@ class BookCover {
     }
 
     // 返回占位图
-    return const AssetImage('assets/images/placeholder_cover.png');
+    return const AssetImage('assets/image_cover_default.jpg');
   }
 
   /// 清除封面缓存（对应原项目的 clearCache）

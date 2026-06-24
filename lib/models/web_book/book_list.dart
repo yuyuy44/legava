@@ -8,6 +8,7 @@ import '../../data/entities/book.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/search_book.dart';
 import '../analyze_rule/analyze_rule_tool.dart';
+import '../analyze_rule/analyze_url.dart'; // AnalyzeUrl
 import '../analyze_rule/source_rule.dart';
 import '../../helpers/html_formatter.dart';
 import '../../utils/network_utils.dart';
@@ -47,6 +48,7 @@ class BookListParser {
     String? variable,
     bool Function(String name, String author)? filter,
     bool Function(int size)? shouldBreak, // 添加 shouldBreak 参数
+    AnalyzeUrl? analyzeUrl, // 对应原项目 analyzeUrl 参数
   }) async {
     try {
       final books = <SearchBook>[];
@@ -78,6 +80,7 @@ class BookListParser {
             variable,
             isRedirect,
             filter,
+            analyzeUrl,
           );
           if (book != null) {
             book.infoHtml = html;
@@ -117,6 +120,7 @@ class BookListParser {
           variable,
           isRedirect,
           filter,
+          analyzeUrl,
         );
         if (book != null) {
           book.infoHtml = html;
@@ -206,13 +210,25 @@ class BookListParser {
     String? variable,
     bool isRedirect,
     bool Function(String name, String author)? filter,
+    AnalyzeUrl? analyzeUrl,
   ) async {
     try {
       // 创建 Book 对象（对应原项目 Line 164-172）
+      // 对应原项目: book.bookUrl = if (isRedirect) baseUrl else NetworkUtils.getAbsoluteURL(analyzeUrl.url, analyzeUrl.ruleUrl)
+      final String bookUrl;
+      if (isRedirect) {
+        bookUrl = baseUrl;
+      } else if (analyzeUrl != null) {
+        bookUrl = NetworkUtils.getAbsoluteURL(
+          analyzeUrl.url,
+          analyzeUrl.ruleUrl,
+        );
+      } else {
+        bookUrl = baseUrl;
+      }
+
       final book = Book(
-        bookUrl: isRedirect
-            ? baseUrl
-            : baseUrl, // TODO: 对齐原项目 NetworkUtils.getAbsoluteURL(analyzeUrl.url, analyzeUrl.ruleUrl) 当前缺少 analyzeUrl 参数
+        bookUrl: bookUrl,
         tocUrl: baseUrl,
         origin: source.bookSourceUrl,
         originName: source.bookSourceName,
