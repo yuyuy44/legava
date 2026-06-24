@@ -8,14 +8,27 @@ import 'package:legado_flutter/helpers/http/cookie_store.dart';
 import 'package:legado_flutter/utils/network_utils.dart';
 
 /// 请求时合并 CookieStore / 会话 Cookie；响应时写入域级 Cookie
+///
+/// 对应原项目 HttpHelper.kt 中的 network interceptor：
+/// 仅当请求头包含 `cookieJarHeader`（"CookieJar"）时才加载/保存 Cookie，
+/// 并在加载后移除该请求头。
 InterceptorsWrapper createHttpCookieInterceptor() {
   return InterceptorsWrapper(
     onRequest: (options, handler) {
-      _applyRequestCookies(options);
+      // 对应原项目: if (request.header(cookieJarHeader) != null)
+      if (options.headers.containsKey(CookieManager.cookieJarHeader)) {
+        _applyRequestCookies(options);
+        // 对应原项目: request.removeHeader(cookieJarHeader)
+        options.headers.remove(CookieManager.cookieJarHeader);
+      }
       handler.next(options);
     },
     onResponse: (response, handler) {
-      _saveResponseCookies(response);
+      // 对应原项目: 仅当请求包含 cookieJarHeader 时才保存响应 Cookie
+      if (response.requestOptions.headers
+          .containsKey(CookieManager.cookieJarHeader)) {
+        _saveResponseCookies(response);
+      }
       handler.next(response);
     },
   );

@@ -108,9 +108,13 @@ class HttpHelper {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
-          // 自动添加 User-Agent（如果未设置）
+          // 自动添加 User-Agent（对应原项目 HttpHelper.kt 行 73-77）
+          // 如果 UA 头缺失，添加默认 UA
+          // 如果 UA 头值为字符串 "null"，移除该头
           if (!options.headers.containsKey('User-Agent')) {
             options.headers['User-Agent'] = defaultUserAgent;
+          } else if (options.headers['User-Agent'] == 'null') {
+            options.headers.remove('User-Agent');
           }
           return handler.next(options);
         },

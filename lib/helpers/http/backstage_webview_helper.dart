@@ -99,8 +99,13 @@ class BackstageWebViewHelper {
       }
     }
 
-    // 等待结果
-    return await completer.future;
+    // 等待结果（对应原项目 withTimeout(60000L)）
+    return await completer.future.timeout(
+      const Duration(seconds: 60),
+      onTimeout: () {
+        throw TimeoutException('WebView 请求超时（60秒）');
+      },
+    );
   }
 
   /// 执行 WebView 请求（Flutter 优化版本，仅 URL）

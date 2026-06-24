@@ -8,6 +8,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'str_response.dart';
@@ -708,15 +709,23 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
   /// 反转义JSON字符串
   ///
   /// 对应原项目: StringEscapeUtils.unescapeJson(result)
+  ///
+  /// 使用 `json.decode` 完整支持所有 JSON 转义序列，包括 `\uXXXX` Unicode 转义。
   String _unescapeJson(String text) {
-    return text
-        .replaceAll(r'\"', '"')
-        .replaceAll(r'\\', '\\')
-        .replaceAll(r'\/', '/')
-        .replaceAll(r'\b', '\b')
-        .replaceAll(r'\f', '\f')
-        .replaceAll(r'\n', '\n')
-        .replaceAll(r'\r', '\r')
-        .replaceAll(r'\t', '\t');
+    try {
+      // 将文本作为 JSON 字符串解析，自动处理所有转义包括 \uXXXX
+      return json.decode('"$text"') as String;
+    } catch (e) {
+      // 解析失败时回退到手动处理常见转义
+      return text
+          .replaceAll(r'\"', '"')
+          .replaceAll(r'\\', '\\')
+          .replaceAll(r'\/', '/')
+          .replaceAll(r'\b', '\b')
+          .replaceAll(r'\f', '\f')
+          .replaceAll(r'\n', '\n')
+          .replaceAll(r'\r', '\r')
+          .replaceAll(r'\t', '\t');
+    }
   }
 }

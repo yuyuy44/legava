@@ -49,13 +49,14 @@ class CookieStore {
   /// 保存Cookie（对应原项目 setCookie）
   ///
   /// 同时保存到内存和数据库
+  ///
+  /// 注意: 原项目 cookie 参数为 nullable，null 时存储空字符串。
   void setCookie(String key, String cookie) {
-    if (key.isEmpty || cookie.isEmpty) return;
+    if (key.isEmpty) return;
 
     final domain = NetworkUtils.getSubDomain(key);
 
     _cookieMap[domain] = cookie;
-    _lastUpdateMap[domain] = DateTime.now().millisecondsSinceEpoch;
 
     // 对应原项目 CacheManager.putMemory("${domain}_cookie", cookie)
     cachePutMemory('${domain}_cookie', cookie);
@@ -113,7 +114,9 @@ class CookieStore {
 
       final key = pairs[0].trim();
       final value = pairs[1].trim();
-      if (value.isNotEmpty || value == 'null') {
+      // 对应原项目: if (value.isNotBlank() || value.trim() == "null")
+      // isNotBlank 排除纯空白字符串
+      if (value.trim().isNotEmpty || value == 'null') {
         cookieMap[key] = value;
       }
     }

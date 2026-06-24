@@ -18,6 +18,11 @@ class CookieManager {
   factory CookieManager() => _instance;
   CookieManager._internal();
 
+  /// Cookie Jar Header 标识（对应原项目 CookieManager.cookieJarHeader）
+  ///
+  /// 当请求头包含此字段时，才会触发 Cookie 的加载和保存。
+  static const String cookieJarHeader = 'CookieJar';
+
   /// CookieStore引用
   final CookieStore _store = CookieStore();
 
@@ -72,11 +77,29 @@ class CookieManager {
     }
   }
 
-  /// 合并多个Cookie
+  /// 合并多个Cookie（对应原项目 mergeCookies -> mergeCookiesToMap + mapToCookie）
+  ///
+  /// 将多个 Cookie 字符串合并为一个，相同 key 的值后者覆盖前者（去重）。
   ///
   /// [cookies] Cookie列表
   String mergeCookies(List<String> cookies) {
-    return cookies.where((c) => c.isNotEmpty).join('; ');
+    // 对应原项目: mergeCookiesToMap(cookies)
+    final map = <String, String>{};
+    for (final cookie in cookies) {
+      if (cookie.isEmpty) continue;
+      for (final kv in cookie.split(';')) {
+        final index = kv.indexOf('=');
+        if (index > 0) {
+          final k = kv.substring(0, index).trim();
+          final v = kv.substring(index + 1).trim();
+          if (k.isNotEmpty) {
+            map[k] = v;
+          }
+        }
+      }
+    }
+    // 对应原项目: mapToCookie()
+    return map.entries.map((e) => '${e.key}=${e.value}').join('; ');
   }
 
   /// 添加Cookie到请求头

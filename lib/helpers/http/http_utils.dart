@@ -54,17 +54,14 @@ class HttpUtils {
 
     Response<dynamic>? response;
     for (var i = 0; i <= retry; i++) {
-      try {
-        response = await dio.fetch(options);
-        if (response.statusCode != null &&
-            response.statusCode! >= 200 &&
-            response.statusCode! < 300) {
-          return response;
-        }
-      } catch (e) {
-        if (i == retry) {
-          rethrow;
-        }
+      // 对应原项目: val response = newCall(request).await()
+      // 异常直接传播，不在循环内捕获（原项目行为）
+      // 仅当响应不成功（非 2xx）时才重试
+      response = await dio.fetch(options);
+      if (response.statusCode != null &&
+          response.statusCode! >= 200 &&
+          response.statusCode! < 300) {
+        return response;
       }
     }
 
@@ -263,17 +260,20 @@ class HttpUtils {
     bool encoded = false,
   }) {
     final uri = Uri.parse(baseUrl);
-    final queryParams = <String, String>{};
 
-    queryMap.forEach((key, value) {
-      if (encoded) {
-        queryParams[key] = value;
-      } else {
-        queryParams[key] = Uri.encodeComponent(value);
-      }
-    });
-
-    return uri.replace(queryParameters: queryParams).toString();
+    if (encoded) {
+      // 对应原项目: builder.addEncodedQueryParameter(key, value)
+      // 已编码的值不应再次编码，手动拼接查询字符串
+      if (queryMap.isEmpty) return uri.toString();
+      final queryStr = queryMap.entries
+          .map((e) => '${e.key}=${e.value}')
+          .join('&');
+      return uri.replace(query: queryStr).toString();
+    } else {
+      // 对应原项目: builder.addQueryParameter(key, value)
+      // 未编码的值由 Uri 自动编码
+      return uri.replace(queryParameters: queryMap).toString();
+    }
   }
 
   /// 构建GET请求URL（带已编码的查询字符串）
@@ -310,8 +310,12 @@ class HttpUtils {
 
     form.forEach((key, value) {
       if (encoded) {
-        formData.fields.add(MapEntry(key, value));
+        // 对应原项目: builder.addEncoded(key, value)
+        // 已编码的值需要先解码，让 FormData 重新编码，避免双重编码
+        formData.fields.add(MapEntry(key, Uri.decodeComponent(value)));
       } else {
+        // 对应原项目: builder.add(key, value)
+        // 未编码的值由 FormData 自动编码
         formData.fields.add(MapEntry(key, value));
       }
     });
