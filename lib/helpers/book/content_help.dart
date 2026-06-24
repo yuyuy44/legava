@@ -76,12 +76,12 @@ class ContentHelp {
 
   /// 缓存：冒号后跟引号
   static final RegExp _regexColonQuote = RegExp(
-    "[:：]['\"'\\u2018\\u2019\\u201c\\u201d]+",
+    "[:：]['\"\\u2018\\u201c\\u201d]+",
   );
 
   /// 缓存：连续引号
   static final RegExp _regexContinuousQuotes = RegExp(
-    '["\\u201d\\u201c]+\\s*["\\u201c][\\s"\\u201d\\u201c]*',
+    '["\\u201d\\u201c]+\\s*["\\u201d\\u201c][\\s"\\u201d\\u201c]*',
   );
 
   /// 缓存：换行符和空白
@@ -106,14 +106,14 @@ class ContentHelp {
   );
 
   /// 缓存：预分段 - 说话动词+句号
-  static final RegExp _regexSpeakPeriod = RegExp('([问说喊唱叫骂道着答])[\\\\.]。]');
+  static final RegExp _regexSpeakPeriod = RegExp('([问说喊唱叫骂道着答])[\\.。]');
 
   /// 缓存：后处理 - 头部空格
   static final RegExp _regexLeadingSpace = RegExp(r'^\s+');
 
   /// 缓存：后处理 - 连续引号和空白
   static final RegExp _regexPostQuotes = RegExp(
-    '\\s*["\\u201d\\u201c]+\\s*["\\u201c][\\s"\\u201d\\u201c]*',
+    '\\s*["\\u201d\\u201c]+\\s*["\\u201d\\u201c][\\s"\\u201d\\u201c]*',
   );
 
   /// 缓存：后处理 - 冒号+引号+空白
@@ -375,26 +375,13 @@ class ContentHelp {
               remove = true;
             }
             if (remove) {
-              // 完整实现：删除中间的标点符号，合并引号内容
-              // 例如："锅"、"碗" → "锅碗"
-              chars.removeAt(i - 1); // 删除中间的标点
-              // 调整后续引号位置
-              for (var j = 0; j < arrayQuote.length; j++) {
-                if (arrayQuote[j] > i - 1) {
-                  arrayQuote[j]--;
-                }
-              }
-              // 调整已记录的换行位置
-              for (var j = 0; j < insN.length; j++) {
-                if (insN[j] > i - 1) {
-                  insN[j]--;
-                }
-              }
-              // 移除前一个引号，当前引号位置减1
+              // 对应原项目: 合并引号，不删除分隔符，仅规范化引号字符方向
+              // 例如："锅"、"碗" → 规范化引号方向，移除中间引号标记，保留分隔符
+              chars[i] = '\u201C'; // 规范化为左双引号 (对应原项目 string.setCharAt(i, '"'))
+              chars[i - 2] = '\u201D'; // 规范化为右双引号 (对应原项目 string.setCharAt(i - 2, '"'))
               arrayQuote.removeAt(size - 1);
               mod[size - 1] = 1;
               mod[size] = -1;
-              i--; // 回退一位，因为删除了字符
               continue;
             }
           }
@@ -523,10 +510,10 @@ class ContentHelp {
     var currentStr = chars.join('');
     final insN1 = <int>[];
     for (final i in insN) {
-      if (_match('"\' \u201d\u201c', currentStr[i])) {
+      if (_match('"\'\u201d\u201c', currentStr[i])) {
         final start = _seekLast(
           str,
-          '\' "\u201d\u201c',
+          '\'"\u201d\u201c',
           i - 1,
           i - wordMaxLength,
         );

@@ -441,7 +441,7 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
 
       // 使用 ContentProcessor 处理内容（对应原项目 contentProcessor.getContent）
       if (oldBook != null) {
-        final contentProcessor = ContentProcessor.get(oldBook);
+        final contentProcessor = await ContentProcessor.getAsync(oldBook);
         final processedContent = await contentProcessor.getContent(
           oldBook, bookChapter, content, includeTitle: false,
         );

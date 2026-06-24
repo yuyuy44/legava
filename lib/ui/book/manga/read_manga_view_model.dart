@@ -291,7 +291,7 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
       // 1. 迁移书籍数据（对应原项目 Line 239）
       final oldBook = state.book;
       if (oldBook != null) {
-        book.migrateTo(oldBook, toc);
+        await book.migrateTo(oldBook, toc);
       }
 
       // 2. 移除更新错误标记（对应原项目 Line 240）

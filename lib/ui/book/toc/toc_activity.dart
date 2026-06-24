@@ -319,10 +319,10 @@ class _TocScreenState extends ConsumerState<TocScreen>
         // 对应原项目 viewModel.reverseToc { ... }
         // 回调中调用 chapterListCallBack?.upChapterList 和 setResult
         await notifier.reverseToc(
-          success: (book) {
+          success: (book) async {
             // 对应原项目 viewModel.chapterListCallBack?.upChapterList(searchView?.query?.toString())
             // Flutter 中通过 refreshChapterDisplay 刷新章节列表显示
-            notifier.refreshChapterDisplay();
+            await notifier.refreshChapterDisplay();
 
             // 对应原项目 setResult(RESULT_OK, Intent().apply { putExtra("index", it.durChapterIndex) ... })
             if (mounted) {
@@ -343,14 +343,14 @@ class _TocScreenState extends ConsumerState<TocScreen>
       case 'use_replace':
         AppConfig.instance.tocUiUseReplace = !AppConfig.instance.tocUiUseReplace;
         // 刷新章节列表显示
-        notifier.refreshChapterDisplay();
+        await notifier.refreshChapterDisplay();
         break;
 
       // 加载字数（对应原项目 Line 155-158，checkable 切换）
       case 'load_word_count':
         AppConfig.instance.tocCountWords = !AppConfig.instance.tocCountWords;
         // 刷新章节列表显示
-        notifier.refreshChapterDisplay();
+        await notifier.refreshChapterDisplay();
         break;
 
       // 导出书签

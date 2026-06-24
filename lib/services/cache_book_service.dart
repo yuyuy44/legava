@@ -23,6 +23,7 @@ import '../../constants/event_bus.dart' as event_bus; // EventBus 常量
 import '../../helpers/http/http_helper.dart'; // HttpHelper
 import '../../utils/md5_utils.dart'; // MD5Utils
 import '../../utils/network_utils.dart'; // NetworkUtils.getAbsoluteURL
+import '../../utils/url_utils.dart'; // UrlUtils
 import '../utils/event_bus_extensions.dart'; // eventBus 实例
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 import '../models/web_book/web_book.dart'; // WebBook
@@ -828,39 +829,11 @@ class CacheBookService {
     return File(path.join(cacheDir, '$md5Hash.$suffix'));
   }
 
-  /// 获取图片文件后缀（对应原项目 BookHelp.getImageSuffix）
+  /// 获取图片文件后缀（对应原项目 BookHelp.getImageSuffix → UrlUtil.getSuffix）
   ///
-  /// 从 URL 中提取后缀，如果无法提取则默认为 'jpg'
+  /// 委托给 [UrlUtils.getSuffix] 正确解析 URL 路径部分获取真实后缀。
   String _getImageSuffix(String imageUrl) {
-    try {
-      // 移除查询参数
-      final urlWithoutQuery = imageUrl.split('?').first;
-
-      // 提取最后一个 . 后面的部分
-      final lastDotIndex = urlWithoutQuery.lastIndexOf('.');
-      if (lastDotIndex != -1 && lastDotIndex < urlWithoutQuery.length - 1) {
-        final suffix = urlWithoutQuery
-            .substring(lastDotIndex + 1)
-            .toLowerCase();
-
-        // 验证是否为常见图片格式
-        if ([
-          'jpg',
-          'jpeg',
-          'png',
-          'gif',
-          'webp',
-          'bmp',
-          'svg',
-        ].contains(suffix)) {
-          return suffix;
-        }
-      }
-    } catch (e) {
-      // 忽略错误，使用默认值
-    }
-
-    return 'jpg'; // 默认后缀
+    return UrlUtils.getSuffix(imageUrl, 'jpg');
   }
 }
 

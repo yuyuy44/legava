@@ -464,6 +464,9 @@ class Book with RuleDataInterface, BaseBook {
   /// 是否是 PDF 书籍（对应原项目 BookExtensions.kt Line 62-63）
   bool get isPdf => isLocal && originName.toLowerCase().endsWith('.pdf');
 
+  /// 是否是 EPUB 书籍（对应原项目 BookExtensions.kt Line 56-57）
+  bool get isEpub => isLocal && originName.toLowerCase().endsWith('.epub');
+
   /// 获取绝对URL（对应原项目 getAbsoluteURL）
   String getAbsoluteURL() {
     // 使用 NetworkUtils 统一处理 URL 解析
@@ -504,7 +507,7 @@ class Book with RuleDataInterface, BaseBook {
   /// [newBook] 新书籍对象
   /// [toc] 章节目录列表
   /// 返回更新后的新书籍对象
-  Book migrateTo(Book newBook, List<BookChapter> toc) {
+  Future<Book> migrateTo(Book newBook, List<BookChapter> toc) async {
     // 计算新的当前章节索引（对应原项目 BookHelp.getDurChapter）
     newBook.durChapterIndex = BookHelp.getDurChapter(this, toc);
 
@@ -512,7 +515,7 @@ class Book with RuleDataInterface, BaseBook {
     if (toc.isNotEmpty &&
         newBook.durChapterIndex >= 0 &&
         newBook.durChapterIndex < toc.length) {
-      final contentProcessor = ContentProcessor.get(newBook);
+      final contentProcessor = await ContentProcessor.getAsync(newBook);
       newBook.durChapterTitle = toc[newBook.durChapterIndex].getDisplayTitle(
         replaceRules: contentProcessor.getTitleReplaceRules(),
         useReplace: getUseReplaceRule(),
@@ -637,7 +640,7 @@ class Book with RuleDataInterface, BaseBook {
       return useReplaceRule;
     }
     // 图片类书源、EPUB本地默认关闭净化
-    if (isType(BookType.image) || isType(BookType.audio)) {
+    if (isImage || isEpub) {
       return false;
     }
     // 从 AppConfig 获取默认值（对应原项目 AppConfig.replaceEnableDefault）

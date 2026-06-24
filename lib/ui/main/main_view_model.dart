@@ -384,7 +384,7 @@ class MainViewModel extends StateNotifier<MainState> {
       newBook.durChapterIndex = curBook.durChapterIndex;
 
       // 获取标题替换规则（对应原项目 Line 244）
-      final contentProcessor = ContentProcessor.get(newBook);
+      final contentProcessor = await ContentProcessor.getAsync(newBook);
       final replaceRules = contentProcessor.getTitleReplaceRules();
 
       // 获取章节并更新标题（对应原项目 Line 245-247）

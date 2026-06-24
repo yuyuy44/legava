@@ -239,7 +239,7 @@ class BookController {
 
     if (content != null) {
       // 2. 使用 ContentProcessor 处理内容（对应原项目 Line 200-206）
-      final contentProcessor = ContentProcessor.get(book);
+      final contentProcessor = await ContentProcessor.getAsync(book);
       final processedContent = await contentProcessor.getContent(
         book,
         chapter,
@@ -264,7 +264,7 @@ class BookController {
         book,
         chapter,
       );
-      final contentProcessor = ContentProcessor.get(book);
+      final contentProcessor = await ContentProcessor.getAsync(book);
       final processedContent = await contentProcessor.getContent(
         book,
         chapter,

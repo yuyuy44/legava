@@ -104,7 +104,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
       // 调用 Book.migrateTo（对应原项目 Line 97）
       final oldBook = AudioPlayNotifier.instance.book;
       if (oldBook != null) {
-        book = oldBook.migrateTo(book, toc);
+        book = await oldBook.migrateTo(book, toc);
       }
 
       // 移除更新错误标记（对应原项目 book.removeType(BookType.updateError)）

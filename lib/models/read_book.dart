@@ -734,7 +734,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
           if (state.durChapterIndex >= 0 &&
               state.durChapterIndex < chapters.length) {
             final chapter = chapters[state.durChapterIndex];
-            final contentProcessor = ContentProcessor.get(book);
+            final contentProcessor = await ContentProcessor.getAsync(book);
             book.durChapterTitle = chapter.getDisplayTitle(
               replaceRules: contentProcessor.getTitleReplaceRules(),
               useReplace: book.getUseReplaceRule(),
@@ -1613,7 +1613,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       upMsg('加载中...');
 
       // 1. 迁移书籍数据到新书源（对应原项目 ReadBook.book?.migrateTo(book, toc)）
-      oldBook.migrateTo(book, toc);
+      await oldBook.migrateTo(book, toc);
 
       // 2. 移除更新错误标记（对应原项目 book.removeType(BookType.updateError)）
       book.removeType([BookType.updateError]);
@@ -1659,7 +1659,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     BookChapter chapter,
     String rawContent,
   ) async {
-    final processor = ContentProcessor.get(book);
+    final processor = await ContentProcessor.getAsync(book);
     final bookContent = await processor.getContent(book, chapter, rawContent, includeTitle: false);
     final textChapter = await ChapterProvider.getTextChapter(
       book: book,

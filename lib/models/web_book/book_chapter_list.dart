@@ -196,7 +196,7 @@ class BookChapterListParser {
     }
 
     // 应用标题替换规则（对应原项目 Line 153）
-    final replaceRules = ContentProcessor.get(book).getTitleReplaceRules();
+    final replaceRules = (await ContentProcessor.getAsync(book)).getTitleReplaceRules();
 
     // 更新书籍的最新章节信息（对应原项目 Line 154-166）
     final durChapterIndex = book.durChapterIndex;

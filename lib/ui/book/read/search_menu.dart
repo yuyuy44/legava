@@ -107,7 +107,7 @@ class _SearchMenuState extends State<SearchMenu> {
       }
 
       // 2. 应用内容处理器（对应原项目 ContentProcessor.getContent）
-      final processor = ContentProcessor.get(_book!);
+      final processor = await ContentProcessor.getAsync(_book!);
       final bookContent = await processor.getContent(
         _book!,
         chapter,

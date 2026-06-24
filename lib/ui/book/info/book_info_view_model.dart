@@ -569,7 +569,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       if (book == null) return;
 
       // 迁移数据
-      book.migrateTo(newBook, newToc);
+      await book.migrateTo(newBook, newToc);
 
       if (state.inBookshelf) {
         // 移除更新错误标记

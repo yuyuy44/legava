@@ -355,7 +355,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
             final toc = await WebBook.getChapterListAwait(source, book);
 
             // 迁移旧书籍配置到新书籍
-            dbBook.migrateTo(book, toc);
+            await dbBook.migrateTo(book, toc);
 
             // 保存新书籍
             await appDb.bookDao.insertBook(book: book);

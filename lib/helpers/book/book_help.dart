@@ -18,10 +18,12 @@ import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart';
 import '../../models/analyze_rule/analyze_url.dart';
 import '../../utils/network_utils.dart';
+import '../../utils/url_utils.dart'; // UrlUtils
 import '../../utils/image_utils.dart'; // ImageUtils
 import '../../utils/string_utils.dart'; // StringUtils
 // ArchiveUtils
 import '../../constants/event_bus.dart'; // EventBus, postEvent
+import '../../constants/app_pattern.dart'; // AppPattern
 import '../../helpers/config/app_config.dart'; // AppConfig
 import 'content_processor.dart'; // ContentProcessor
 import '../../models/local_book/local_book.dart'; // LocalBookUtils
@@ -218,11 +220,11 @@ class BookHelp {
       );
 
       if (await chapterDir.exists()) {
+        // 对应原项目: fileNames.addAll(it)
+        // 原项目使用 File.list() 返回所有条目（包括子目录），不过滤类型
         final files = await chapterDir.list().toList();
         for (final file in files) {
-          if (file is File) {
-            fileNames.add(file.uri.pathSegments.last);
-          }
+          fileNames.add(file.uri.pathSegments.last);
         }
       }
     } catch (_) {
@@ -392,13 +394,8 @@ class BookHelp {
   static List<String> extractImageUrls(BookChapter chapter, String content) {
     final imageUrls = <String>[];
 
-    // 正则表达式提取img标签的src属性（对应原项目 AppPattern.imgPattern）
-    final imgPattern = RegExp(
-      r'<img[^>]*src\s*=\s*["\x27]?([^"\x27>\s]+)["\x27]?[^>]*>',
-      caseSensitive: false,
-    );
-
-    for (final match in imgPattern.allMatches(content)) {
+    // 使用 AppPattern.imgPattern（对应原项目 AppPattern.imgPattern）
+    for (final match in AppPattern.imgPattern.allMatches(content)) {
       final src = match.group(1);
       if (src != null && src.isNotEmpty) {
         // 转换为绝对URL（对应原项目 NetworkUtils.getAbsoluteURL）
@@ -420,15 +417,11 @@ class BookHelp {
   ///
   /// 返回: 图片URL的 Stream（惰性求值，逐条产出）
   static Stream<String> flowImages(BookChapter chapter, String content) async* {
-    // 正则表达式提取img标签的src属性（对应原项目 AppPattern.imgPattern）
-    final imgPattern = RegExp(
-      r'<img[^>]*src\s*=\s*["\x27]?([^"\x27>\s]+)["\x27]?[^>]*>',
-      caseSensitive: false,
-    );
+    // 使用 AppPattern.imgPattern（对应原项目 AppPattern.imgPattern）
 
     // 对应原项目 Kotlin Flow: flow { while(matcher.find()) { emit(mSrc) } }
     // Dart 的 RegExp.allMatches 返回惰性 Iterable，配合 async* + yield 实现逐条产出
-    for (final match in imgPattern.allMatches(content)) {
+    for (final match in AppPattern.imgPattern.allMatches(content)) {
       final src = match.group(1);
       if (src != null && src.isNotEmpty) {
         // 转换为绝对URL（对应原项目 NetworkUtils.getAbsoluteURL）
@@ -489,19 +482,25 @@ class BookHelp {
     }
 
     // 2. 防止重复下载（对应原项目 downloadImages Mutex）
-    Completer<void>? completer;
+    // 原项目使用 ConcurrentHashMap<String, Mutex> + mutex.lock() 实现并发控制：
+    // - 首个调用者创建 Mutex 并 lock（成功）
+    // - 后续调用者获取同一 Mutex 并 lock（阻塞，直到首个调用者 unlock）
+    Completer<void>? existingCompleter;
+    Completer<void>? myCompleter;
     synchronized(() {
       if (_downloadingImages.containsKey(src)) {
-        completer = _downloadingImages[src];
+        // 已有下载在进行，获取已有的 Completer 用于等待
+        existingCompleter = _downloadingImages[src];
       } else {
-        completer = Completer<void>();
-        _downloadingImages[src] = completer!;
+        // 首次下载，创建新的 Completer 并注册
+        myCompleter = Completer<void>();
+        _downloadingImages[src] = myCompleter!;
       }
     });
 
     // 如果已经在下载，等待完成
-    if (completer != null && _downloadingImages[src] != completer) {
-      await completer!.future;
+    if (existingCompleter != null) {
+      await existingCompleter!.future;
       return;
     }
 
@@ -556,7 +555,7 @@ class BookHelp {
       synchronized(() {
         _downloadingImages.remove(src);
       });
-      completer?.complete();
+      myCompleter?.complete();
     }
   }
 
@@ -724,27 +723,12 @@ class BookHelp {
     return book.getFolderName();
   }
 
-  /// 获取图片后缀名（对应原项目 UrlUtil.getSuffix(src, "jpg")）
+  /// 获取图片后缀名（对应原项目 BookHelp.getImageSuffix → UrlUtil.getSuffix(src, "jpg")）
+  ///
+  /// 委托给 [UrlUtils.getSuffix] 正确解析 URL 路径部分获取真实后缀，
+  /// 避免使用 contains 误匹配查询参数或路径中的字符串。
   static String _getImageSuffix(String src) {
-    // 从URL中提取后缀
-    final lowerSrc = src.toLowerCase();
-
-    if (lowerSrc.contains('.jpg') || lowerSrc.contains('.jpeg')) {
-      return 'jpg';
-    } else if (lowerSrc.contains('.png')) {
-      return 'png';
-    } else if (lowerSrc.contains('.gif')) {
-      return 'gif';
-    } else if (lowerSrc.contains('.webp')) {
-      return 'webp';
-    } else if (lowerSrc.contains('.bmp')) {
-      return 'bmp';
-    } else if (lowerSrc.contains('.svg')) {
-      return 'svg';
-    }
-
-    // 默认返回jpg
-    return 'jpg';
+    return UrlUtils.getSuffix(src, 'jpg');
   }
 
   /// MD5编码（取中间16位）（对应原项目 MD5Utils.md5Encode16）
@@ -860,7 +844,11 @@ class BookHelp {
     final intersection = set1.intersection(set2).length;
     final union = set1.union(set2).length;
 
-    return union == 0 ? 0.0 : intersection / union;
+    // 对应原项目 Apache Commons JaccardSimilarity: Math.round(result * 100.0) / 100.0
+    // 四舍五入到 2 位小数
+    if (union == 0) return 0.0;
+    final result = intersection / union;
+    return (result * 100).round() / 100;
   }
 
   /// 提取章节号（对应原项目 getChapterNum）
@@ -1066,19 +1054,21 @@ class BookHelp {
       }
 
       // 2. 删除无效的书籍缓存文件夹（对应原项目 Line 104-108）
+      // 原项目不检查文件类型，直接删除名称不在 bookFolderNames 中的条目
       final cacheDir = Directory(path.join(legadoDir.path, cacheFolderName));
 
       if (await cacheDir.exists()) {
         final bookFiles = await cacheDir.list().toList();
         for (final bookFile in bookFiles) {
-          if (bookFile is Directory &&
-              !bookFolderNames.contains(bookFile.uri.pathSegments.last)) {
+          final name = bookFile.uri.pathSegments.last;
+          if (!bookFolderNames.contains(name)) {
             await bookFile.delete(recursive: true);
           }
         }
       }
 
       // 3. 删除无效的 EPUB 缓存文件（对应原项目 Line 109-113）
+      // 原项目不检查文件类型，直接删除名称不在 epubOriginNames 中的条目
       const cacheEpubFolderName = 'epub';
       final epubCacheDir = Directory(
         path.join(legadoDir.path, cacheFolderName, cacheEpubFolderName),
@@ -1087,9 +1077,9 @@ class BookHelp {
       if (await epubCacheDir.exists()) {
         final epubFiles = await epubCacheDir.list().toList();
         for (final epubFile in epubFiles) {
-          if (epubFile is File &&
-              !epubOriginNames.contains(epubFile.uri.pathSegments.last)) {
-            await epubFile.delete();
+          final name = epubFile.uri.pathSegments.last;
+          if (!epubOriginNames.contains(name)) {
+            await epubFile.delete(recursive: true);
           }
         }
       }
@@ -1138,11 +1128,7 @@ class BookHelp {
       for (final chapter in chapterList) {
         final content = await getContent(book, chapter);
         if (content != null) {
-          final imgPattern = RegExp(
-            r'<img[^>]*src\s*=\s*["\x27]?([^"\x27>\s]+)["\x27]?[^>]*>',
-            caseSensitive: false,
-          );
-          for (final match in imgPattern.allMatches(content)) {
+          for (final match in AppPattern.imgPattern.allMatches(content)) {
             final src = match.group(1);
             if (src != null) {
               final mSrc = NetworkUtils.getAbsoluteURL(chapter.url, src);
@@ -1234,7 +1220,7 @@ class BookHelp {
       );
 
       // 对应原项目: 获取 ContentProcessor 实例并操作内存缓存
-      final contentProcessor = ContentProcessor.get(book);
+      final contentProcessor = await ContentProcessor.getAsync(book);
 
       if (removeSameTitleFlag) {
         // 启用去除重复标题：删除标记文件并清除内存缓存

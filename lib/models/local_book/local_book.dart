@@ -127,7 +127,7 @@ class LocalBookUtils {
       }
 
       // 4. 应用替换规则（对应原项目 Line 151-156）
-      final replaceRules = ContentProcessor.get(book).getTitleReplaceRules();
+      final replaceRules = (await ContentProcessor.getAsync(book)).getTitleReplaceRules();
 
       // 5. 设置 durChapterTitle 和 latestChapterTitle（对应原项目 Line 152-158）
       final durChapterIndex = book.durChapterIndex;

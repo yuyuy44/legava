@@ -217,7 +217,7 @@ class BookshelfManageViewModel extends StateNotifier<BookshelfManageState> {
         final toc = await WebBook.getChapterListAwait(source, newBook);
         if (toc.isEmpty) continue;
 
-        book.migrateTo(newBook, toc);
+        await book.migrateTo(newBook, toc);
         newBook.removeType([BookType.updateError]);
         await _bookDao.insertBook(book: newBook);
         await _bookChapterDao.insertChapter(chaptersList: toc);

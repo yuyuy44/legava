@@ -399,7 +399,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
         if (dbBook != null) {
           // 书籍已存在，迁移数据（对应原项目 Line 77-80）
           final toc = await WebBook.getChapterListAwait(source, bookInfo);
-          dbBook.migrateTo(bookInfo, toc);
+          await dbBook.migrateTo(bookInfo, toc);
           await appDb.bookDao.insertBook(book: bookInfo);
           await appDb.bookChapterDao.insertChapter(chaptersList: toc);
         } else {

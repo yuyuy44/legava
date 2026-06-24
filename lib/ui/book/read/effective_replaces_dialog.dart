@@ -68,7 +68,7 @@ class _EffectiveReplacesDialogState
 
       if (content != null) {
         // 使用 ContentProcessor 处理内容并获取有效替换规则
-        final contentProcessor = ContentProcessor.get(book);
+        final contentProcessor = await ContentProcessor.getAsync(book);
         final processedResult = await contentProcessor.getContent(
           book,
           chapter,
@@ -105,7 +105,7 @@ class _EffectiveReplacesDialogState
 
     try {
       // 更新 ContentProcessor 的替换规则
-      final contentProcessor = ContentProcessor.get(book);
+      final contentProcessor = await ContentProcessor.getAsync(book);
       await contentProcessor.upReplaceRules();
 
       // 重新加载内容

@@ -107,7 +107,7 @@ class TocNotifier extends StateNotifier<TocState> {
       );
 
       // 6. 异步更新显示标题（对应原项目 upDisplayTitles）
-      _updateDisplayTitles(chapterList, 0);
+      await _updateDisplayTitles(chapterList, 0);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载失败: $e');
       AppLog().put('Toc: 加载异常', error: e, toast: true);
@@ -128,11 +128,11 @@ class TocNotifier extends StateNotifier<TocState> {
   }
 
   /// 更新显示标题映射（对应原项目 ChapterListAdapter.upDisplayTitles）
-  void _updateDisplayTitles(List<BookChapter> chapters, int startIndex) {
+  Future<void> _updateDisplayTitles(List<BookChapter> chapters, int startIndex) async {
     final book = state.book;
     if (book == null) return;
 
-    final contentProcessor = ContentProcessor.get(book);
+    final contentProcessor = await ContentProcessor.getAsync(book);
     final replaceRules = contentProcessor.getTitleReplaceRules();
     final useReplace = AppConfig.instance.tocUiUseReplace && book.getUseReplaceRule();
 
@@ -208,7 +208,7 @@ class TocNotifier extends StateNotifier<TocState> {
       );
 
       // 更新显示标题
-      _updateDisplayTitles(newChapterList, 0);
+      await _updateDisplayTitles(newChapterList, 0);
 
       AppLog().put('Toc: 目录刷新成功 - ${newChapterList.length} 章');
     } catch (e) {
@@ -221,7 +221,7 @@ class TocNotifier extends StateNotifier<TocState> {
   /// 原项目在数据库中真正反转章节顺序（修改每个 BookChapter.index），是持久化的
   ///
   /// [success] 成功回调，参数为更新后的书籍（对应原项目 success: (book: Book) -> Unit）
-  Future<void> reverseToc({void Function(Book book)? success}) async {
+  Future<void> reverseToc({Future<void> Function(Book book)? success}) async {
     final book = state.book;
     if (book == null) return;
 
@@ -249,10 +249,12 @@ class TocNotifier extends StateNotifier<TocState> {
       );
 
       // 6. 更新显示标题
-      _updateDisplayTitles(newToc, 0);
+      await _updateDisplayTitles(newToc, 0);
 
       // 7. 成功回调（对应原项目 .onSuccess { it?.let(success) }）
-      success?.call(book);
+      if (success != null) {
+        await success(book);
+      }
     } catch (e) {
       AppLog().put('Toc: 倒序章节异常', error: e, toast: true);
     }
@@ -280,11 +282,11 @@ class TocNotifier extends StateNotifier<TocState> {
 
   /// 刷新章节列表显示（对应原项目 chapterListCallBack?.upChapterList）
   /// 用于切换"使用替换规则"或"加载字数"后刷新显示
-  void refreshChapterDisplay() {
+  Future<void> refreshChapterDisplay() async {
     // 清除显示标题缓存（对应原项目 ChapterListAdapter.clearDisplayTitle）
     state = state.copyWith(displayTitleMap: {});
     // 重新计算显示标题（对应原项目 upDisplayTitles）
-    _updateDisplayTitles(state.chapterList, 0);
+    await _updateDisplayTitles(state.chapterList, 0);
   }
 
   /// 搜索章节
@@ -313,7 +315,7 @@ class TocNotifier extends StateNotifier<TocState> {
       state = state.copyWith(chapterList: chapterList, isLoading: false);
 
       // 更新显示标题
-      _updateDisplayTitles(chapterList, 0);
+      await _updateDisplayTitles(chapterList, 0);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '搜索失败: $e');
       AppLog().put('Toc: 搜索章节异常', error: e, toast: true);

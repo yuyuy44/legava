@@ -875,7 +875,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       final oldBook = _readState.book;
       if (oldBook != null) {
         // 迁移书籍数据到新源（对应原项目 ReadBook.book?.migrateTo(book, toc)）
-        oldBook.migrateTo(book, toc);
+        await oldBook.migrateTo(book, toc);
         // 移除更新错误标记（对应原项目 book.removeType(BookType.updateError)）
         book.removeType([BookType.updateError]);
         // 删除旧书籍记录（对应原项目 ReadBook.book?.delete()）

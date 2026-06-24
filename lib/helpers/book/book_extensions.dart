@@ -2,6 +2,7 @@
 library;
 
 import 'dart:io';
+import 'dart:convert'; // jsonEncode
 
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
@@ -251,6 +252,10 @@ $script
     variableMapCopy.removeWhere((key, value) => keysToRemove.contains(key));
     newBook.variableMap.addAll(variableMapCopy);
 
+    // 对应原项目: newBook.variable = GSON.toJson(newBook.variableMap)
+    // 将 variableMap 序列化回 variable 字段，确保持久化时数据一致
+    newBook.variable = jsonEncode(newBook.variableMap);
+
     return newBook;
   }
 
@@ -308,7 +313,7 @@ $script
     durChapterPos = curBook.durChapterPos;
     if (durChapterIndex != curBook.durChapterIndex) {
       durChapterIndex = curBook.durChapterIndex;
-      final replaceRules = ContentProcessor.get(this).getTitleReplaceRules();
+      final replaceRules = (await ContentProcessor.getAsync(this)).getTitleReplaceRules();
       final chapter = await appDb.bookChapterDao.getChapterByIndex(
         bookUrl,
         durChapterIndex,

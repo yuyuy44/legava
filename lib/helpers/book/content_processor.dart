@@ -10,7 +10,6 @@ library;
 
 import 'dart:async';
 import 'dart:collection';
-import 'dart:isolate';
 
 import 'package:legado_flutter/constants/app_log.dart';
 
@@ -20,6 +19,8 @@ import '../../data/entities/replace_rule.dart' as replace_rule;
 import '../../data/app_database.dart'; // 导入 appDb 全局变量
 import '../../utils/string_utils.dart';
 import '../../utils/chinese_utils.dart';
+import '../../utils/regex_extensions.dart'; // RegexExtensions
+import '../../exceptions/regex_timeout_exception.dart'; // RegexTimeoutException
 import '../config/app_config.dart';
 import '../config/read_book_config.dart';
 import 'book_content.dart';
@@ -56,6 +57,10 @@ class ContentProcessor {
   }
 
   /// 根据书名和来源获取处理器
+  ///
+  /// 对应原项目 ContentProcessor.getByName，原项目的 upReplaceRules() 和
+  /// upRemoveSameTitle() 都是同步方法，因此这里返回未初始化的处理器，
+  /// 调用方需在使用前 await init()。或者使用 getAsync 获取已初始化的处理器。
   static ContentProcessor getByName(String bookName, String bookOrigin) {
     final key = '$bookName$bookOrigin';
     var processor = _processors.remove(key);
@@ -63,6 +68,8 @@ class ContentProcessor {
     if (processor == null) {
       processor = ContentProcessor._(bookName, bookOrigin);
       // 首次创建时异步初始化替换规则和缓存
+      // 对应原项目 init 块中的 upReplaceRules() 和 upRemoveSameTitle()
+      // 注意：原项目这些方法是同步的，Dart 中数据库操作是异步的
       processor.init();
     }
 
@@ -70,6 +77,24 @@ class ContentProcessor {
     _processors[key] = processor;
 
     // 超过最大容量时移除最旧的条目（LRU 淘汰）
+    _evictIfNeed();
+
+    return processor;
+  }
+
+  /// 异步获取已初始化的处理器（推荐方式）
+  ///
+  /// 对应原项目 ContentProcessor.get(book)，确保规则已加载完成。
+  static Future<ContentProcessor> getAsync(Book book) async {
+    final key = '${book.name}${book.origin}';
+    var processor = _processors.remove(key);
+
+    if (processor == null) {
+      processor = ContentProcessor._(book.name, book.origin);
+      await processor.init();
+    }
+
+    _processors[key] = processor;
     _evictIfNeed();
 
     return processor;
@@ -242,15 +267,16 @@ class ContentProcessor {
           if (matcher != null) {
             mContent = mContent.substring(matcher.end);
             sameTitleRemoved = true;
-          } else if (useReplace && _getUseReplaceRule(book)) {
+          } else if (useReplace && book.getUseReplaceRule()) {
             // 第二次尝试：使用替换后的标题
+            // 直接调用 chapter.getDisplayTitle()（对齐原项目 BookChapter.getDisplayTitle）
             escapedTitle = StringUtils.escapeRegex(
-              _getDisplayTitle(
-                chapter,
-                _titleReplaceRules,
+              chapter.getDisplayTitle(
+                replaceRules: _titleReplaceRules,
+                useReplace: true,
                 chineseConvert: false,
               ),
-            );
+            ).replaceAll(RegExp(r'\s+'), r'\\s*');
 
             // 构建正则表达式模式（对应原项目 Line 121）
             pattern = RegExp(
@@ -271,7 +297,7 @@ class ContentProcessor {
       }
 
       // ==================== 2. 重新分段 ====================
-      if (reSegment && _getReSegment(book)) {
+      if (reSegment && book.getReSegment()) {
         // 使用 ContentHelp.reSegment 进行段落重排
         mContent = ContentHelp.reSegment(mContent, chapter.title);
       }
@@ -294,7 +320,7 @@ class ContentProcessor {
       }
 
       // ==================== 4. 替换净化 ====================
-      if (useReplace && _getUseReplaceRule(book)) {
+      if (useReplace && book.getUseReplaceRule()) {
         effectiveReplaceRules = [];
 
         // 先trim每一行
@@ -310,12 +336,13 @@ class ContentProcessor {
             String tmp;
 
             if (item.isRegex) {
-              // 正则替换（带超时保护，对齐原项目 item.getValidTimeoutMillisecond()）
-              tmp = await _replaceRegexWithTimeout(
+              // 正则替换（带超时保护和 @js: 支持，对齐原项目 item.getValidTimeoutMillisecond()）
+              // 复用项目已有的 RegexExtensions.replaceWithTimeout（支持 @js: 前缀和超时）
+              tmp = await RegexExtensions.replaceWithTimeout(
                 mContent,
                 item.regex,
                 item.replacement,
-                item.getValidTimeoutMillisecond(),
+                timeout: item.getValidTimeoutMillisecond(),
               );
             } else {
               // 普通文本替换
@@ -327,7 +354,7 @@ class ContentProcessor {
               effectiveReplaceRules.add(item);
               mContent = tmp;
             }
-          } on TimeoutException {
+          } on RegexTimeoutException {
             // 超时异常，禁用规则（对齐原项目 RegexTimeoutException 处理）
             item.isEnabled = false;
             // 异步更新数据库（不阻塞当前流程）
@@ -335,8 +362,12 @@ class ContentProcessor {
             // 对齐原项目: mContent = item.name + e.stackTraceStr
             mContent = '${item.name}\n替换超时,3秒后还未结束将重启应用\n替换规则${item.pattern}\n替换内容:$mContent';
           } catch (e) {
-            // 其他异常，记录日志
-            AppLog().put('替换净化规则替换出错.\n$mContent', error: e);
+            // 其他异常，记录日志（对齐原项目 AppLog.put + toastOnUi）
+            AppLog().put(
+              '替换净化: 规则 ${item.name}替换出错.\n$mContent',
+              error: e,
+              toast: true,
+            );
           }
         }
       }
@@ -344,10 +375,10 @@ class ContentProcessor {
 
     // ==================== 5. 重新添加标题 ====================
     if (includeTitle) {
-      final displayTitle = _getDisplayTitle(
-        chapter,
-        _titleReplaceRules,
-        useReplace: useReplace && _getUseReplaceRule(book),
+      // 直接调用 chapter.getDisplayTitle()（对齐原项目 BookChapter.getDisplayTitle）
+      final displayTitle = chapter.getDisplayTitle(
+        replaceRules: _titleReplaceRules,
+        useReplace: useReplace && book.getUseReplaceRule(),
       );
       mContent = '$displayTitle\n$mContent';
     }
@@ -386,98 +417,7 @@ class ContentProcessor {
     );
   }
 
-  /// 带超时保护的正则替换（对齐原项目 String.replace(regex, replacement, timeout)）
-  ///
-  /// 使用 Isolate.run 在独立线程中执行正则替换，确保超时能真正生效。
-  /// 原项目使用 Kotlin 协程 + select + onTimeout 实现超时保护，
-  /// Dart 单线程模型下同步正则会阻塞事件循环导致 timeout 失效，
-  /// 因此使用 Isolate.run 实现等效的超时保护机制。
-  ///
-  /// [content] 原始内容
-  /// [regex] 正则表达式
-  /// [replacement] 替换内容
-  /// [timeoutMs] 超时时间（毫秒），默认3000ms
-  ///
-  /// 超时后抛出 [TimeoutException]
-  Future<String> _replaceRegexWithTimeout(
-    String content,
-    RegExp regex,
-    String replacement,
-    int timeoutMs,
-  ) async {
-    try {
-      // 使用 Isolate.run 在独立线程执行正则替换，确保超时能真正触发
-      final result = await Isolate.run(() {
-        return content.replaceAll(regex, replacement);
-      }).timeout(Duration(milliseconds: timeoutMs));
-      return result;
-    } on TimeoutException {
-      // 超时后重新抛出，由调用方处理（对齐原项目 RegexTimeoutException 处理）
-      rethrow;
-    }
-  }
-
   // ==================== 辅助方法 ====================
-
-  /// 获取书籍是否使用替换规则
-  bool _getUseReplaceRule(Book book) {
-    return book.readConfig?.useReplaceRule ?? true;
-  }
-
-  /// 获取书籍是否重新分段
-  bool _getReSegment(Book book) {
-    return book.readConfig?.reSegment ?? false;
-  }
-
-  /// 获取显示标题
-  String _getDisplayTitle(
-    chapter_entities.BookChapter chapter,
-    List<replace_rule.ReplaceRule> rules, {
-    bool useReplace = true,
-    bool chineseConvert = true,
-  }) {
-    var title = chapter.title;
-
-    // 应用替换规则
-    if (useReplace && _getUseReplaceRuleFromChapter(chapter)) {
-      for (final rule in rules) {
-        if (rule.pattern.isEmpty) continue;
-
-        try {
-          if (rule.isRegex) {
-            title = title.replaceAll(RegExp(rule.pattern), rule.replacement);
-          } else {
-            title = title.replaceAll(rule.pattern, rule.replacement);
-          }
-        } catch (e) {
-          // 标题替换规则出错
-          AppLog().put('标题替换规则出错: ${rule.name}, $e');
-        }
-      }
-    }
-
-    // 简繁转换
-    if (chineseConvert) {
-      final converterType = AppConfig.instance.chineseConverterType;
-      if (converterType == 1) {
-        title = ChineseUtils.t2s(title);
-      } else if (converterType == 2) {
-        title = ChineseUtils.s2t(title);
-      }
-    }
-
-    return title;
-  }
-
-  /// 从章节获取是否使用替换规则
-  ///
-  /// 原项目 BookChapter 没有 useReplaceRule 字段，
-  /// 替换规则的使用由 Book.getUseReplaceRule() 控制（在调用方传入 useReplace 参数）。
-  /// 此处保持返回 true，与原项目 BookChapter.getDisplayTitle 的行为一致
-  /// （原项目 getDisplayTitle 内部不检查 getUseReplaceRule，由调用方控制）。
-  bool _getUseReplaceRuleFromChapter(chapter_entities.BookChapter chapter) {
-    return true;
-  }
 
   /// 异步更新替换规则（用于超时情况）
   void _updateReplaceRuleAsync(replace_rule.ReplaceRule rule) {

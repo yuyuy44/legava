@@ -27,6 +27,7 @@ import '../../helpers/html_formatter.dart'; // HtmlFormatter
 import '../../helpers/app_webdav.dart'; // AppWebDav WebDav导出
 import '../../utils/md5_utils.dart'; // MD5Utils
 import '../../utils/network_utils.dart'; // NetworkUtils
+import '../../utils/url_utils.dart'; // UrlUtils
 
 /// 导出格式
 enum ExportFormat {
@@ -370,7 +371,7 @@ class ExportBookService {
     buffer.writeln('');
 
     // 获取内容处理器（对应原项目 L277）
-    final contentProcessor = ContentProcessor.get(book);
+    final contentProcessor = await ContentProcessor.getAsync(book);
     final useReplace =
         AppConfig.instance.exportUseReplace && book.getUseReplaceRule();
     final includeTitle = !AppConfig.instance.exportNoChapterName;
@@ -618,7 +619,7 @@ class ExportBookService {
 
       // 预计算章节显示标题（对应原项目 chapter.getDisplayTitle(contentProcessor.getTitleReplaceRules(), useReplace)）
       // 在生成 TOC/manifest/章节HTML前统一计算，确保标题一致
-      final contentProcessor = ContentProcessor.get(book);
+      final contentProcessor = await ContentProcessor.getAsync(book);
       final useReplace =
           AppConfig.instance.exportUseReplace && book.getUseReplaceRule();
       final displayTitles = <String>[];
@@ -1074,7 +1075,7 @@ p {
     Archive archive,
     List<String> displayTitles,
   ) async {
-    final contentProcessor = ContentProcessor.get(book);
+    final contentProcessor = await ContentProcessor.getAsync(book);
     final useReplace =
         AppConfig.instance.exportUseReplace && book.getUseReplaceRule();
 
@@ -1278,23 +1279,9 @@ p {
     return (data.toString(), resources);
   }
 
-  /// 获取图片后缀名（对应原项目 BookHelp.getImageSuffix）
+  /// 获取图片后缀名（对应原项目 BookHelp.getImageSuffix → UrlUtil.getSuffix）
   String _getImageSuffix(String src) {
-    final lowerSrc = src.toLowerCase();
-    if (lowerSrc.contains('.jpg') || lowerSrc.contains('.jpeg')) {
-      return 'jpg';
-    } else if (lowerSrc.contains('.png')) {
-      return 'png';
-    } else if (lowerSrc.contains('.gif')) {
-      return 'gif';
-    } else if (lowerSrc.contains('.webp')) {
-      return 'webp';
-    } else if (lowerSrc.contains('.bmp')) {
-      return 'bmp';
-    } else if (lowerSrc.contains('.svg')) {
-      return 'svg';
-    }
-    return 'jpg';
+    return UrlUtils.getSuffix(src, 'jpg');
   }
 
   /// XML 转义

@@ -170,7 +170,8 @@ class ReadViewModel extends StateNotifier<ReadState> {
 
       // 3. 应用内容处理器（对应原项目 ContentProcessor.get().getContent）
       if (content != null) {
-        final processor = ContentProcessor.get(state.book!);
+        // 使用 getAsync 确保替换规则已加载完成
+        final processor = await ContentProcessor.getAsync(state.book!);
         final bookContent = await processor.getContent(
           state.book!,
           chapter,

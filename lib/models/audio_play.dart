@@ -394,8 +394,9 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
         book.durChapterIndex,
       );
       if (chapter != null) {
+        final contentProcessor = await ContentProcessor.getAsync(book);
         book.durChapterTitle = chapter.getDisplayTitle(
-          replaceRules: ContentProcessor.get(book).getTitleReplaceRules(),
+          replaceRules: contentProcessor.getTitleReplaceRules(),
           useReplace: book.getUseReplaceRule(),
         );
       }

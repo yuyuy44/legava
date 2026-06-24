@@ -111,7 +111,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
 
       if (content != null) {
         // 使用 ContentProcessor 处理内容（去除标题等）
-        final contentProcessor = ContentProcessor.get(book);
+        final contentProcessor = await ContentProcessor.getAsync(book);
         final processedContent = await contentProcessor.getContent(
           book,
           chapter,
