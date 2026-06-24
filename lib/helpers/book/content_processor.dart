@@ -19,6 +19,7 @@ import '../../data/entities/replace_rule.dart' as replace_rule;
 import '../../data/app_database.dart'; // 导入 appDb 全局变量
 import '../../utils/string_utils.dart';
 import '../../utils/chinese_utils.dart';
+import '../../utils/system_utils.dart'; // SystemUtils（Android 8.x 检测）
 import '../../utils/regex_extensions.dart'; // RegexExtensions
 import '../../exceptions/regex_timeout_exception.dart'; // RegexTimeoutException
 import '../config/app_config.dart';
@@ -48,9 +49,6 @@ class ContentProcessor {
   static final LinkedHashMap<String, ContentProcessor> _processors =
       LinkedHashMap<String, ContentProcessor>();
 
-  /// Android 8.0-8.1 特殊处理标志
-  static const bool isAndroid8 = false;
-
   /// 获取内容处理器实例（带缓存）
   static ContentProcessor get(Book book) {
     return getByName(book.name, book.origin);
@@ -61,6 +59,10 @@ class ContentProcessor {
   /// 对应原项目 ContentProcessor.getByName，原项目的 upReplaceRules() 和
   /// upRemoveSameTitle() 都是同步方法，因此这里返回未初始化的处理器，
   /// 调用方需在使用前 await init()。或者使用 getAsync 获取已初始化的处理器。
+  ///
+  /// **注意**: 此方法返回的处理器可能尚未完成初始化（数据库加载）。
+  /// [getContent] 方法会自动等待 [_initFuture] 完成，确保处理前规则已加载。
+  /// 如需在其他地方访问规则，请使用 [getAsync] 或手动 await `processor.init()`。
   static ContentProcessor getByName(String bookName, String bookOrigin) {
     final key = '$bookName$bookOrigin';
     var processor = _processors.remove(key);
@@ -70,7 +72,8 @@ class ContentProcessor {
       // 首次创建时异步初始化替换规则和缓存
       // 对应原项目 init 块中的 upReplaceRules() 和 upRemoveSameTitle()
       // 注意：原项目这些方法是同步的，Dart 中数据库操作是异步的
-      processor.init();
+      // 将 Future 存储在 _initFuture 中，getContent 会 await 它
+      processor._initFuture = processor.init();
     }
 
     // 重新写入以更新访问顺序（LRU 策略：最近访问的放在末尾）
@@ -91,7 +94,13 @@ class ContentProcessor {
 
     if (processor == null) {
       processor = ContentProcessor._(book.name, book.origin);
-      await processor.init();
+      processor._initFuture = processor.init();
+    }
+
+    // 等待初始化完成（对应原项目 init 块的同步行为）
+    final initFuture = processor._initFuture;
+    if (initFuture != null) {
+      await initFuture;
     }
 
     _processors[key] = processor;
@@ -146,11 +155,22 @@ class ContentProcessor {
   /// 已去除重复标题的章节文件缓存
   final Set<String> removeSameTitleCache = {};
 
+  /// 初始化 Future（对应原项目 init 块的同步执行）
+  ///
+  /// 原项目 Kotlin 的 `init` 块在构造函数中同步执行 `upReplaceRules()` 和
+  /// `upRemoveSameTitle()`，返回时处理器已完全初始化。
+  /// Dart 中数据库操作是异步的，因此将 init() 的 Future 存储在此字段，
+  /// 在 `getContent` 中 await 它，确保处理前规则已加载完成。
+  Future<void>? _initFuture;
+
   ContentProcessor._(this._bookName, this._bookOrigin);
 
   // ==================== 异步初始化 ====================
 
-  /// 异步初始化（推荐方式）
+  /// 异步初始化（对应原项目 init 块）
+  ///
+  /// 在 `getByName` 中调用但不 await（fire-and-forget），
+  /// 返回的 Future 同时存储在 [_initFuture] 中，供 [getContent] 等待。
   Future<void> init() async {
     await _updateReplaceRules();
     await _updateRemoveSameTitle();
@@ -239,6 +259,13 @@ class ContentProcessor {
     bool chineseConvert = true,
     bool reSegment = true,
   }) async {
+    // 等待初始化完成（对应原项目 init 块在构造函数中同步执行）
+    // 确保替换规则和去重标题缓存已加载
+    final initFuture = _initFuture;
+    if (initFuture != null) {
+      await initFuture;
+    }
+
     var mContent = content;
     var sameTitleRemoved = false;
     List<replace_rule.ReplaceRule>? effectiveReplaceRules;
@@ -354,13 +381,14 @@ class ContentProcessor {
               effectiveReplaceRules.add(item);
               mContent = tmp;
             }
-          } on RegexTimeoutException {
+          } on RegexTimeoutException catch (e, stackTrace) {
             // 超时异常，禁用规则（对齐原项目 RegexTimeoutException 处理）
             item.isEnabled = false;
             // 异步更新数据库（不阻塞当前流程）
             _updateReplaceRuleAsync(item);
             // 对齐原项目: mContent = item.name + e.stackTraceStr
-            mContent = '${item.name}\n替换超时,3秒后还未结束将重启应用\n替换规则${item.pattern}\n替换内容:$mContent';
+            // 用规则名 + 堆栈信息替换原始内容（丢弃原始内容）
+            mContent = '${item.name}$stackTrace';
           } catch (e) {
             // 其他异常，记录日志（对齐原项目 AppLog.put + toastOnUi）
             AppLog().put(
@@ -384,7 +412,8 @@ class ContentProcessor {
     }
 
     // ==================== 6. Android 8 特殊处理 ====================
-    if (isAndroid8) {
+    // 对应原项目: if (isAndroid8) { mContent = mContent.replace('\u00A0', ' ') }
+    if (SystemUtils.isAndroid8) {
       mContent = mContent.replaceAll('\u00A0', ' ');
     }
 
@@ -393,10 +422,11 @@ class ContentProcessor {
     final paragraphs = mContent.split('\n');
 
     for (final str in paragraphs) {
-      // trim空白字符和全角空格
+      // 对应原项目: str.trim { it.code <= 0x20 || it == '　' }
+      // trim 所有 code <= 0x20 的字符（包括 NUL、SOH 等控制字符）和全角空格 U+3000
       final paragraph = str
-          .replaceAll(RegExp(r'^[\s\u3000]+'), '')
-          .replaceAll(RegExp(r'[\s\u3000]+$'), '');
+          .replaceAll(RegExp(r'^[\u0000-\u0020\u3000]+'), '')
+          .replaceAll(RegExp(r'[\u0000-\u0020\u3000]+$'), '');
 
       if (paragraph.isNotEmpty) {
         if (contents.isEmpty && includeTitle) {
@@ -412,7 +442,7 @@ class ContentProcessor {
 
     return BookContent(
       sameTitleRemoved: sameTitleRemoved,
-      contents: contents,
+      textList: contents,
       effectiveReplaceRules: effectiveReplaceRules,
     );
   }

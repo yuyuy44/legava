@@ -2,7 +2,6 @@ import 'package:json_annotation/json_annotation.dart';
 import 'dart:convert';
 import '../../constants/constants.dart'; // AppPattern
 import '../../utils/json_utils.dart'; // JsonUtils
-import 'rule/explore_kind.dart';
 import 'rule/toc_rule.dart';
 import 'rule/explore_rule.dart';
 import 'rule/search_rule.dart';
@@ -436,55 +435,27 @@ class BookSource with JsExtensions, BaseSource {
     return invalidGroups.join(',');
   }
 
-  /// 获取发现分类列表（对应原项目 exploreKinds）
-  List<ExploreKind> getExploreKinds() {
-    if (exploreUrl == null || exploreUrl!.isEmpty) {
-      return [];
-    }
-
-    try {
-      var ruleStr = exploreUrl!;
-
-      // 检查是否为 JSON 数组
-      if (_isJsonArray(ruleStr)) {
-        // 解析 JSON 数组
-        final List<dynamic> jsonList = jsonDecode(ruleStr);
-        return jsonList.map((item) {
-          if (item is Map<String, dynamic>) {
-            return ExploreKind.fromJson(item);
-          }
-          return ExploreKind(title: item.toString());
-        }).toList();
-      } else {
-        // 解析字符串格式：title1::url1&&title2::url2
-        final kinds = <ExploreKind>[];
-        final kindStrs = ruleStr.split(RegExp(r'(&&|\n)+'));
-
-        for (final kindStr in kindStrs) {
-          if (kindStr.isEmpty) continue;
-
-          final kindCfg = kindStr.split('::');
-          final title = kindCfg.first;
-          final url = kindCfg.length > 1 ? kindCfg[1] : null;
-
-          kinds.add(ExploreKind(title: title, url: url));
-        }
-
-        return kinds;
-      }
-    } catch (e) {
-      // 返回错误分类
-      return [ExploreKind(title: 'ERROR:$e', url: e.toString())];
-    }
-  }
-
-  /// 获取发现页分类JSON（对应原项目 exploreKindsJson）
+  /// 获取发现页分类JSON（对应原项目 BookSourceExtensions.kt exploreKindsJson Line 107-112）
+  ///
+  /// 原项目逻辑:
+  /// ```kotlin
+  /// fun BookSource.exploreKindsJson(): String {
+  ///     val exploreKindsKey = getExploreKindsKey()
+  ///     return aCache.getAsString(exploreKindsKey)?.takeIf { it.isJsonArray() }
+  ///         ?: exploreUrl.takeIf { it.isJsonArray() }
+  ///         ?: ""
+  /// }
+  /// ```
+  ///
+  /// 注意: 此处为同步版本，不检查 ACache（ACache 在 Flutter 中为异步）。
+  /// 仅检查 exploreUrl 本身是否为 JSON 数组。
+  /// JS 脚本的缓存结果请使用 book_source_extensions.dart 中的异步 exploreKindsJson()。
   String exploreKindsJson() {
-    if (exploreUrl == null || exploreUrl!.isEmpty) {
-      return '';
+    final url = exploreUrl;
+    if (url != null && _isJsonArray(url)) {
+      return url;
     }
-
-    return exploreUrl!;
+    return '';
   }
 
   /// 检查字符串是否为 JSON 数组
@@ -492,17 +463,19 @@ class BookSource with JsExtensions, BaseSource {
     return str.trim().startsWith('[') && str.trim().endsWith(']');
   }
 
-  /// 获取书籍类型（对应原项目 getBookType）
+  /// 获取书籍类型（对应原项目 BookSourceExtensions.kt getBookType Line 114-121）
+  ///
+  /// 以二进制位区分类型，文件类型同时包含 text 和 webFile
   int getBookType() {
     switch (bookSourceType) {
-      case 1:
-        return 32; // audio
-      case 2:
-        return 64; // image
-      case 3:
-        return 128; // webFile
+      case BookSourceType.file:
+        return BookType.text | BookType.webFile; // 8 | 128 = 136
+      case BookSourceType.image:
+        return BookType.image; // 64
+      case BookSourceType.audio:
+        return BookType.audio; // 32
       default:
-        return 8; // text
+        return BookType.text; // 8
     }
   }
 

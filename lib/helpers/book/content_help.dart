@@ -13,6 +13,9 @@ class ContentHelp {
   factory ContentHelp() => _instance;
   ContentHelp._internal();
 
+  /// 共享的随机数生成器（对应原项目 Math.random() 的全局共享实例）
+  static final Random _random = Random();
+
   // ==================== 常量定义（严格对齐原项目第 608-625 行）====================
 
   /// 句子结尾的标点。因为引号可能存在误判，不包含引号。（原项目第 609-610 行）
@@ -325,7 +328,7 @@ class ContentHelp {
         if (arrayMid[j] < arrayEnd[i]) k++;
         j++;
       }
-      if (Random().nextDouble() * gain < 0.8 + k / 2.5) {
+      if (_random.nextDouble() * gain < 0.8 + k / 2.5) {
         result.add(arrayEnd[i] + offset);
         i = max(i + min, i);
       }

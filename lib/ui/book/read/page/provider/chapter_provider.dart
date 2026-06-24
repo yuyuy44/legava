@@ -428,7 +428,7 @@ class ChapterProvider {
     required BookContent bookContent,
     required int chapterSize,
   }) async {
-    final contents = bookContent.contents;
+    final contents = bookContent.textList;
     final textPages = <TextPage>[];
     final stringBuilder = StringBuffer();
 

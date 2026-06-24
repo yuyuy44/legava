@@ -23,6 +23,60 @@ import 'content_processor.dart'; // ContentProcessor
 /// 使用 Map 缓存已解析的本地书籍 URI，避免重复解析
 final Map<String, Uri> _localUriCache = {};
 
+/// 在目录中递归查找指定名称的文件（对应原项目 FileDoc.find）
+///
+/// [dirPath] 目录路径
+/// [fileName] 要查找的文件名
+/// [maxDepth] 最大递归深度（对应原项目参数 5）
+///
+/// 返回找到的文件 URI，未找到返回 null
+///
+/// **注意**: 此实现使用 `dart:io` 处理普通文件路径。
+/// Android SAF (content:// URI) 的支持需要平台特定代码。
+Future<Uri?> _findFileInDirectory(
+  String dirPath,
+  String fileName, {
+  int maxDepth = 5,
+}) async {
+  try {
+    final dir = Directory(dirPath);
+    if (!await dir.exists()) return null;
+
+    return await _findFileRecursive(dir, fileName, 0, maxDepth);
+  } catch (e) {
+    return null;
+  }
+}
+
+/// 递归查找文件的辅助方法
+Future<Uri?> _findFileRecursive(
+  Directory dir,
+  String fileName,
+  int currentDepth,
+  int maxDepth,
+) async {
+  try {
+    await for (final entity in dir.list()) {
+      if (entity is File) {
+        if (entity.uri.pathSegments.last == fileName) {
+          return entity.uri;
+        }
+      } else if (entity is Directory && currentDepth < maxDepth) {
+        final result = await _findFileRecursive(
+          entity,
+          fileName,
+          currentDepth + 1,
+          maxDepth,
+        );
+        if (result != null) return result;
+      }
+    }
+  } catch (e) {
+    // 忽略权限错误等
+  }
+  return null;
+}
+
 /// Book扩展方法
 extension BookExtensions on Book {
   /// 检查是否为本地书籍（对应原项目 isLocal）
@@ -393,33 +447,45 @@ $script
     final defaultBookDir = AppConfig.instance.defaultBookTreeUri;
     final importBookDir = AppConfig.instance.importBookPath;
 
-    // 查找书籍保存目录
+    // 查找书籍保存目录（对应原项目 Line 133-148）
     if (defaultBookDir != null && defaultBookDir.isNotEmpty) {
-      // TODO: FileDoc 需实现具体功能 - 原项目使用 FileDoc.fromUri 在目录中查找文件
-      // 当前简化实现：如果是文件路径直接检查
-      try {
-        final file = File(defaultBookDir);
-        if (await file.exists()) {
-          // 在目录中查找 originName
-          // TODO: 需实现递归查找文件功能（对应原项目 treeFileDoc.find(originName, 5, 100)）
-        }
-      } catch (e) {
+      final dir = Directory(defaultBookDir);
+      if (!await dir.exists()) {
+        // 对应原项目: appCtx.toastOnUi("书籍保存目录失效，请重新设置！")
         AppLog().put('书籍保存目录失效，请重新设置！');
+      } else {
+        // 对应原项目: treeFileDoc.find(originName, 5, 100)
+        final fileUri = await _findFileInDirectory(
+          defaultBookDir,
+          originName,
+          maxDepth: 5,
+        );
+        if (fileUri != null) {
+          _localUriCache[bookUrl] = fileUri;
+          // 更新 bookUrl 重启不用再找一遍（对应原项目 Line 143-144）
+          bookUrl = fileUri.toString();
+          await appDb.bookDao.updateBook(book: this);
+          return fileUri;
+        }
       }
     }
 
-    // 查找添加本地选择的目录
+    // 查找添加本地选择的目录（对应原项目 Line 151-165）
     if (importBookDir != null &&
         importBookDir.isNotEmpty &&
         defaultBookDir != importBookDir) {
-      // TODO: FileDoc 需实现具体功能 - 原项目使用 FileDoc.fromUri 在目录中查找文件
-      try {
-        final file = File(importBookDir);
-        if (await file.exists()) {
-          // TODO: 需实现递归查找文件功能（对应原项目 treeFileDoc.find(originName, 5, 100)）
-        }
-      } catch (e) {
-        // 查找失败，忽略
+      // 对应原项目: treeFileDoc.find(originName, 5, 100)
+      final fileUri = await _findFileInDirectory(
+        importBookDir,
+        originName,
+        maxDepth: 5,
+      );
+      if (fileUri != null) {
+        _localUriCache[bookUrl] = fileUri;
+        // 更新 bookUrl 重启不用再找一遍（对应原项目 Line 161-162）
+        bookUrl = fileUri.toString();
+        await appDb.bookDao.updateBook(book: this);
+        return fileUri;
       }
     }
 
@@ -433,16 +499,13 @@ $script
   Future<Uri?> getArchiveUri() async {
     final defaultBookDir = AppConfig.instance.defaultBookTreeUri;
     if (isArchive && defaultBookDir != null && defaultBookDir.isNotEmpty) {
-      // TODO: FileDoc 需实现具体功能 - 原项目使用 FileDoc.fromUri 查找压缩包文件
-      // 当前简化实现：尝试在目录中查找压缩包
-      try {
-        final file = File(defaultBookDir);
-        if (await file.exists()) {
-          // TODO: 需实现递归查找文件功能（对应原项目 FileDoc.fromUri(...).find(archiveName)?.uri）
-        }
-      } catch (e) {
-        return null;
-      }
+      // 对应原项目: FileDoc.fromUri(defaultBookDir.toUri(), true).find(archiveName)?.uri
+      final fileUri = await _findFileInDirectory(
+        defaultBookDir,
+        archiveName,
+        maxDepth: 5,
+      );
+      return fileUri;
     }
     return null;
   }

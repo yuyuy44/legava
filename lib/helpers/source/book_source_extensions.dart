@@ -3,6 +3,7 @@
 /// 提供发现页分类解析等辅助功能
 library;
 
+import 'dart:async'; // Completer
 import 'dart:convert';
 import 'package:crypto/crypto.dart'; // MD5
 import '../../data/entities/book_source.dart';
@@ -14,6 +15,10 @@ import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
 extension BookSourceExtensions on BookSource {
   /// 发现页分类缓存（对应原项目 exploreKindsMap）
   static final _exploreKindsCache = <String, List<ExploreKind>>{};
+
+  /// per-source Mutex（对应原项目 mutexMap）
+  /// 使用 Completer 实现简单的异步锁，防止同一书源并发执行 JS 脚本
+  static final _mutexMap = <String, Completer<void>>{};
 
   /// ACache 实例（对应原项目 aCache）- 延迟初始化
   static ACache? _aCache;
@@ -47,75 +52,102 @@ extension BookSourceExtensions on BookSource {
     }
 
     final exploreUrl = this.exploreUrl;
-    if (exploreUrl == null || exploreUrl.isEmpty) {
+    // 对应原项目: if (exploreUrl.isNullOrBlank())
+    if (exploreUrl == null || exploreUrl.trim().isEmpty) {
       return [];
     }
 
+    // 2. 获取 per-source Mutex（对应原项目 Line 48）
+    // 使用 Completer 实现简单的异步锁，防止同一书源并发执行 JS 脚本
+    final existingLock = _mutexMap[bookSourceUrl];
+    final myLock = Completer<void>();
+    _mutexMap[bookSourceUrl] = myLock;
+    if (existingLock != null) {
+      await existingLock.future;
+    }
+
     try {
-      var ruleStr = exploreUrl;
-
-      // 2. 检查是否为 JS 脚本格式（对应原项目 Line 55-70）
-      if (exploreUrl.toLowerCase().startsWith('<js>') ||
-          exploreUrl.toLowerCase().startsWith('@js:')) {
-        // 从 ACache 获取缓存（对应原项目 Line 58）
-        final aCache = await _getACache();
-        String? cachedRuleStr = await aCache.getAsString(exploreKindsKey);
-
-        if (cachedRuleStr == null || cachedRuleStr.isEmpty) {
-          // 执行 JS 脚本（对应原项目 Line 60-68）
-          final jsStr = exploreUrl.startsWith('@')
-              ? exploreUrl.substring(4)
-              : exploreUrl.substring(4, exploreUrl.lastIndexOf('<'));
-
-          // 使用 JsEngineManager 执行 JS
-          final manager = await JsEngineManager.create();
-          final engine = manager.createEngine('explore_$bookSourceUrl');
-          final result = engine.evaluate(jsStr);
-          ruleStr = result.stringResult.trim();
-          await manager.dispose();
-
-          // 保存到 ACache（对应原项目 Line 68）
-          await aCache.put(exploreKindsKey, ruleStr);
-        } else {
-          ruleStr = cachedRuleStr;
-        }
+      // 3. 双检查：可能在等待锁期间已被其他调用填充缓存
+      // 对应原项目 Line 50（第二次检查，带锁）
+      if (_exploreKindsCache.containsKey(exploreKindsKey)) {
+        return _exploreKindsCache[exploreKindsKey]!;
       }
 
-      // 3. 解析分类（对应原项目 Line 71-80）
+      // 对应原项目: val kinds = arrayListOf<ExploreKind>()
       final kinds = <ExploreKind>[];
 
-      if (_isJsonArray(ruleStr)) {
-        // JSON 数组格式
-        final List<dynamic> jsonList = jsonDecode(ruleStr);
-        for (final item in jsonList) {
-          if (item is Map<String, dynamic>) {
-            kinds.add(ExploreKind.fromJson(item));
-          } else if (item is String) {
-            kinds.add(ExploreKind(title: item));
+      // 对应原项目 withContext(Dispatchers.IO) { runCatching { ... }.onFailure { ... } }
+      try {
+        var ruleStr = exploreUrl;
+
+        // 4. 检查是否为 JS 脚本格式（对应原项目 Line 55-70）
+        if (exploreUrl.toLowerCase().startsWith('<js>') ||
+            exploreUrl.toLowerCase().startsWith('@js:')) {
+          // 从 ACache 获取缓存（对应原项目 Line 58）
+          final aCache = await _getACache();
+          String? cachedRuleStr = await aCache.getAsString(exploreKindsKey);
+
+          // 对应原项目: if (ruleStr.isNullOrBlank())
+          if (cachedRuleStr == null || cachedRuleStr.trim().isEmpty) {
+            // 执行 JS 脚本（对应原项目 Line 60-68）
+            final jsStr = exploreUrl.startsWith('@')
+                ? exploreUrl.substring(4)
+                : exploreUrl.substring(4, exploreUrl.lastIndexOf('<'));
+
+            // 使用 JsEngineManager 执行 JS
+            final manager = await JsEngineManager.create();
+            final engine = manager.createEngine('explore_$bookSourceUrl');
+            final result = engine.evaluate(jsStr);
+            ruleStr = result.stringResult.trim();
+            await manager.dispose();
+
+            // 保存到 ACache（对应原项目 Line 68）
+            await aCache.put(exploreKindsKey, ruleStr);
+          } else {
+            ruleStr = cachedRuleStr;
           }
         }
-      } else {
-        // 字符串格式：title1::url1&&title2::url2
-        final kindStrs = ruleStr.split(RegExp(r'(&&|\n)+'));
-        for (final kindStr in kindStrs) {
-          if (kindStr.isEmpty) continue;
 
-          final kindCfg = kindStr.split('::');
-          final title = kindCfg.first;
-          final url = kindCfg.length > 1 ? kindCfg[1] : null;
-          kinds.add(ExploreKind(title: title, url: url));
+        // 5. 解析分类（对应原项目 Line 71-80）
+        if (_isJsonArray(ruleStr)) {
+          // JSON 数组格式
+          // 对应原项目: GSON.fromJsonArray<ExploreKind>(ruleStr).getOrThrow()
+          final List<dynamic> jsonList = jsonDecode(ruleStr);
+          for (final item in jsonList) {
+            if (item is Map<String, dynamic>) {
+              kinds.add(ExploreKind.fromJson(item));
+            } else if (item is String) {
+              kinds.add(ExploreKind(title: item));
+            }
+          }
+        } else {
+          // 字符串格式：title1::url1&&title2::url2
+          // 对应原项目: ruleStr.split("(&&|\n)+".toRegex()).forEach { kindStr -> ... }
+          final kindStrs = ruleStr.split(RegExp(r'(&&|\n)+'));
+          for (final kindStr in kindStrs) {
+            // 对应原项目: 不跳过空字符串，直接解析
+            final kindCfg = kindStr.split('::');
+            final title = kindCfg.first;
+            final url = kindCfg.length > 1 ? kindCfg[1] : null;
+            kinds.add(ExploreKind(title: title, url: url));
+          }
         }
+      } catch (e) {
+        // 对应原项目: .onFailure { kinds.add(ExploreKind("ERROR:${it.localizedMessage}", it.stackTraceToString())) }
+        // 注意: 追加到已有 kinds 列表，不替换
+        kinds.add(ExploreKind(title: 'ERROR:$e', url: e.toString()));
       }
 
-      // 4. 保存到内存缓存（对应原项目 Line 86）
+      // 6. 保存到内存缓存（对应原项目 Line 86）
       _exploreKindsCache[exploreKindsKey] = kinds;
 
       return kinds;
-    } catch (e) {
-      // 解析发现页分类失败
-      final errorKinds = [ExploreKind(title: 'ERROR:$e', url: e.toString())];
-      _exploreKindsCache[exploreKindsKey] = errorKinds;
-      return errorKinds;
+    } finally {
+      // 7. 释放锁
+      myLock.complete();
+      if (_mutexMap[bookSourceUrl] == myLock) {
+        _mutexMap.remove(bookSourceUrl);
+      }
     }
   }
 
@@ -161,16 +193,17 @@ extension BookSourceExtensions on BookSource {
   }
 
   /// 判断字符串是否为 JSON 数组
+  ///
+  /// 对应原项目: StringExtensions.kt Line 62-66
+  /// ```kotlin
+  /// fun String?.isJsonArray(): Boolean =
+  ///     this?.run {
+  ///         val str = this.trim()
+  ///         str.startsWith("[") && str.endsWith("]")
+  ///     } ?: false
+  /// ```
   static bool _isJsonArray(String str) {
-    if (str.isEmpty) {
-      return false;
-    }
-
-    try {
-      final decoded = jsonDecode(str);
-      return decoded is List;
-    } catch (e) {
-      return false;
-    }
+    final trimmed = str.trim();
+    return trimmed.startsWith('[') && trimmed.endsWith(']');
   }
 }

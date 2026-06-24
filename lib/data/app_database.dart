@@ -196,4 +196,12 @@ class AppDb {
   Future<void> shrinkDatabase() async {
     await driftDb.customStatement('VACUUM');
   }
+
+  /// 在事务中执行操作（对应原项目 appDb.runInTransaction { }）
+  ///
+  /// 确保所有数据库操作要么全部成功，要么全部回滚。
+  /// 用于批量删除/更新等需要原子性的场景。
+  Future<T> runInTransaction<T>(Future<T> Function() action) {
+    return driftDb.transaction(action);
+  }
 }

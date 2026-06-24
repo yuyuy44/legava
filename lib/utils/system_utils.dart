@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -10,6 +11,39 @@ class SystemUtils {
   /// 平台通道名称（与 MainActivity.kt 中保持一致）
   static const MethodChannel _platformChannel =
       MethodChannel('com.legado.flutter/platform');
+
+  /// Android SDK 版本号缓存（对应原项目 Build.VERSION.SDK_INT）
+  ///
+  /// 在 [initAndroidSdkInt] 中初始化，非 Android 平台为 null。
+  static int? _androidSdkInt;
+
+  /// 获取 Android SDK 版本号（对应原项目 Build.VERSION.SDK_INT）
+  ///
+  /// 需先调用 [initAndroidSdkInt] 初始化。非 Android 平台返回 null。
+  static int? get androidSdkInt => _androidSdkInt;
+
+  /// 初始化 Android SDK 版本号（应在 main 中调用）
+  ///
+  /// 对应原项目可直接同步访问 `Build.VERSION.SDK_INT`，
+  /// Flutter 中需通过 `device_info_plus` 异步获取，因此缓存供后续同步访问。
+  static Future<void> initAndroidSdkInt() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final deviceInfo = await DeviceInfoPlugin().androidInfo;
+      _androidSdkInt = deviceInfo.version.sdkInt;
+    } catch (e) {
+      _androidSdkInt = null;
+    }
+  }
+
+  /// 是否为 Android 8.x（API 26-27）
+  ///
+  /// 对应原项目: `Build.VERSION.SDK_INT in 26..27`
+  /// 用于 Android 8.0/8.1 的特殊渲染 bug 处理（U+00A0 替换为空格）。
+  static bool get isAndroid8 {
+    final sdkInt = _androidSdkInt;
+    return sdkInt != null && sdkInt >= 26 && sdkInt <= 27;
+  }
 
   /// 获取当前平台名称
   static String get platformName {

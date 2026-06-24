@@ -116,8 +116,8 @@ class _SearchMenuState extends State<SearchMenu> {
         useReplace: true,
       );
 
-      // 3. 将 BookContent 的 contents 列表转换为字符串
-      final content = bookContent.contents.join('\n');
+      // 3. 将 BookContent 的 textList 列表转换为字符串
+      final content = bookContent.textList.join('\n');
 
       // 4. 搜索关键词在内容中的位置
       final positions = _searchPosition(content, query);

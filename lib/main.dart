@@ -34,11 +34,16 @@ import 'constants/status.dart'; // 状态常量
 import 'constants/app_log.dart'; // AppLog
 import 'utils/chinese_utils.dart'; // 中文工具类（简繁转换）
 import 'utils/log_utils.dart'; // LogUtils
+import 'utils/system_utils.dart'; // SystemUtils（Android SDK 版本检测等）
 // RuleBigDataHelp - 规则大数据帮助
 
 void main() async {
   // 确保Flutter绑定初始化
   WidgetsFlutterBinding.ensureInitialized();
+
+  // 初始化 Android SDK 版本号（对应原项目 Build.VERSION.SDK_INT）
+  // 用于 Android 8.x 特殊处理等平台判断
+  await SystemUtils.initAndroidSdkInt();
 
   // 初始化 flutter_localization（必须在 runApp 之前）
   await FlutterLocalization.instance.ensureInitialized();

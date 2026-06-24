@@ -107,15 +107,16 @@ class SourceHelp {
 
     // 插入允许的书源
     if (allowedSources.isNotEmpty) {
-      // 对应原项目: appDb.bookSourceDao.insert(*sources)
+      // 对应原项目: bookSourcesGroup[false]?.let { appDb.bookSourceDao.insert(*it.toTypedArray()) }
       await appDb.bookSourceDao.insertBookSource(
         bookSourcesList: allowedSources,
       );
-
-      // 异步调整排序序号（对应原项目: Coroutine.async { adjustSortNumber() }）
-      // 使用 unawaited 不等待，与 Android 行为一致
-      unawaited(adjustSortNumber());
     }
+
+    // 异步调整排序序号（对应原项目: Coroutine.async { adjustSortNumber() }）
+    // 注意: 原项目在 if 块外无条件调用，即使所有源被 18+ 拦截也会执行
+    // 使用 unawaited 不等待，与 Android 行为一致
+    unawaited(adjustSortNumber());
   }
 
   /// 插入订阅源（带 18+ 检测）
@@ -171,9 +172,12 @@ class SourceHelp {
   ///
   /// [sources] 书源列表
   static Future<void> deleteBookSources(List<BookSource> sources) async {
-    for (final source in sources) {
-      await _deleteBookSourceInternal(source.bookSourceUrl);
-    }
+    // 对应原项目: appDb.runInTransaction { sources.forEach { ... } }
+    await appDb.runInTransaction(() async {
+      for (final source in sources) {
+        await _deleteBookSourceInternal(source.bookSourceUrl);
+      }
+    });
     await AppCacheManager.clearSourceVariables();
   }
 
@@ -184,9 +188,12 @@ class SourceHelp {
   /// [sources] 书源部分信息列表
   static Future<void> deleteBookSourceParts(
       List<BookSourcePart> sources) async {
-    for (final source in sources) {
-      await _deleteBookSourceInternal(source.bookSourceUrl);
-    }
+    // 对应原项目: appDb.runInTransaction { sources.forEach { ... } }
+    await appDb.runInTransaction(() async {
+      for (final source in sources) {
+        await _deleteBookSourceInternal(source.bookSourceUrl);
+      }
+    });
     await AppCacheManager.clearSourceVariables();
   }
 
@@ -218,9 +225,12 @@ class SourceHelp {
   ///
   /// [sources] 订阅源列表
   static Future<void> deleteRssSources(List<RssSource> sources) async {
-    for (final source in sources) {
-      await _deleteRssSourceInternal(source.sourceUrl);
-    }
+    // 对应原项目: appDb.runInTransaction { sources.forEach { ... } }
+    await appDb.runInTransaction(() async {
+      for (final source in sources) {
+        await _deleteRssSourceInternal(source.sourceUrl);
+      }
+    });
     await AppCacheManager.clearSourceVariables();
   }
 

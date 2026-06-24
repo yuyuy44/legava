@@ -21,10 +21,8 @@ import '../cache_manager.dart';
 
 /// 源验证帮助类
 class SourceVerificationHelp {
-  /// 等待时间（毫秒）- 原项目使用 1 分钟
-  static const int _waitTimeMillis = 60 * 1000; // 1 minute in milliseconds
-
   /// 等待的 Completer 映射表（sourceKey -> Completer）
+  /// 对应原项目 IntentData 中存储的 Thread（用于 LockSupport.unpark 唤醒）
   static final Map<String, Completer<String>> _waitingCompleters = {};
 
   /// 获取验证结果缓存键
@@ -121,8 +119,8 @@ class SourceVerificationHelp {
       throw ArgumentError('getVerificationResult parameter url too long');
     }
 
-    // 清除旧结果
-    clearResult(sourceKey);
+    // 清除旧结果（对应原项目 Line 45: clearResult(source.getKey())）
+    await clearResult(sourceKey);
 
     // 创建 Completer 用于异步等待
     final completer = Completer<String>();
@@ -131,43 +129,44 @@ class SourceVerificationHelp {
     try {
       // 获取源类型（对应原项目 Line 52: source.getSourceType()）
       final sourceType = await _getSourceType(sourceKey);
+      // 获取源名称（对应原项目 Line 51/94: source.getTag()）
+      final sourceName = await _getSourceName(sourceKey);
 
-      // 显示 UI（对应原项目 Line 48-54: startActivity<VerificationCodeActivity>）
+      // 显示 UI（对应原项目 Line 47-57）
       if (!useBrowser) {
+        // 对应原项目 Line 48-54: startActivity<VerificationCodeActivity>
+        // putExtra("sourceName", source.getTag())
         await showVerificationCode(
           imageUrl: url,
           sourceOrigin: sourceKey,
-          sourceName: title,
-          sourceType: sourceType, // 从数据库获取实际类型
+          sourceName: sourceName,
+          sourceType: sourceType,
         );
       } else {
-        // 使用浏览器（对应原项目 Line 56: startBrowser(...)
-        // 获取源名称（对应原项目 Line 94: source.getTag()）
-        final sourceName = await _getSourceName(sourceKey);
+        // 使用浏览器（对应原项目 Line 56: startBrowser(source, url, title, true, refetchAfterSuccess)）
         await startBrowser(
           sourceKey: sourceKey,
           sourceName: sourceName,
           url: url,
           title: title,
+          saveResult: true,
+          refetchAfterSuccess: refetchAfterSuccess,
         );
       }
 
-      // 异步等待用户输入（对应原项目的 LockSupport.parkNanos 循环）
+      // 异步等待用户输入（对应原项目 Line 59-66: while 循环 + LockSupport.parkNanos）
+      // 原项目使用无限循环等待，parkNanos 只是单次等待时间，不是超时
       AppLog().putDebug('等待返回验证结果...');
 
-      // 设置超时（1分钟）
-      final result = await completer.future.timeout(
-        Duration(milliseconds: _waitTimeMillis),
-        onTimeout: () {
-          throw TimeoutException('验证超时（${_waitTimeMillis ~/ 1000}秒）');
-        },
-      );
+      // 无超时等待，对应原项目的 while (getResult(source.getKey()) == null) 循环
+      final result = await completer.future;
 
-      // 清除结果
-      clearResult(sourceKey);
+      // 清除结果（对应原项目 Line 69: clearResult(source.getKey())）
+      await clearResult(sourceKey);
 
-      // 验证结果不为空
-      if (result.isEmpty) {
+      // 对应原项目 Line 70-72: result.ifBlank { throw NoStackTraceException("验证结果为空") }
+      // ifBlank 检查空白字符串（包括纯空格），不仅仅是空字符串
+      if (result.trim().isEmpty) {
         throw StateError('验证结果为空');
       }
 
@@ -280,11 +279,20 @@ class SourceVerificationHelp {
 
   /// 清除验证结果
   ///
-  /// 对应原项目: fun clearResult()
+  /// 对应原项目:
+  /// ```kotlin
+  /// fun clearResult(sourceKey: String) {
+  ///     CacheManager.delete(getVerificationResultKey(sourceKey))
+  /// }
+  /// ```
+  ///
+  /// 注意: 原项目使用 `CacheManager.delete()`（删除内存+数据库+文件缓存），
+  /// 而非 `CacheManager.deleteMemory()`（仅删除内存缓存）。
   ///
   /// [sourceKey] 源的键
-  static void clearResult(String sourceKey) {
+  static Future<void> clearResult(String sourceKey) async {
     final key = _getVerificationResultKey(sourceKey);
-    cacheDeleteMemory(key);
+    // 对应原项目: CacheManager.delete() - 删除内存+数据库+文件缓存
+    await cacheDelete(key);
   }
 }

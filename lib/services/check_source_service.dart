@@ -7,6 +7,7 @@ import 'dart:async';
 import '../../data/entities/book_source_part.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book.dart';
+import '../../helpers/source/book_source_extensions.dart'; // exploreKinds extension
 import '../../models/web_book/web_book.dart';
 import '../../models/check_source.dart';
 import '../../models/debug.dart';
@@ -395,22 +396,25 @@ class CheckSourceService {
       }
     }
 
-    // 校验发现书籍（对应原项目 175-191行）
+    // 校验发现书籍（对应原项目 CheckSourceService.kt 175-191行）
+    // 对应原项目: if (CheckSource.checkDiscovery && !source.exploreUrl.isNullOrBlank())
     if (CheckSource.checkDiscovery &&
         source.exploreUrl != null &&
-        source.exploreUrl!.isNotEmpty) {
-      final exploreKinds = source.getExploreKinds();
+        source.exploreUrl!.trim().isNotEmpty) {
+      // 对应原项目: val url = source.exploreKinds().firstOrNull { !it.url.isNullOrBlank() }?.url
+      final exploreKinds = await source.exploreKinds();
 
       // 查找第一个有 URL 的分类
       String? url;
       for (final kind in exploreKinds) {
-        if (kind.url != null && kind.url!.isNotEmpty) {
+        if (kind.url != null && kind.url!.trim().isNotEmpty) {
           url = kind.url;
           break;
         }
       }
 
-      if (url == null || url.isEmpty) {
+      // 对应原项目: if (url.isNullOrBlank())
+      if (url == null || url.trim().isEmpty) {
         source.addGroup('发现规则为空');
       } else {
         source.removeGroup('发现规则为空');

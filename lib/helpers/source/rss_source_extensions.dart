@@ -5,21 +5,14 @@
 /// 提供排序 URL 解析、缓存管理等功能
 library;
 
-import 'dart:convert';
-import 'package:crypto/crypto.dart';
 import '../../data/entities/rss_source.dart';
 import '../../utils/a_cache.dart';
+import '../../utils/md5_utils.dart';
 import '../../utils/network_utils.dart';
 
 /// 订阅源扩展类
 class RssSourceExtensions {
-  /// 内存缓存：排序 URL（Flutter 额外优化，提高性能）
-  static final Map<String, List<MapEntry<String, String>>> _sortUrlsCache = {};
-
-  /// 文件缓存键前缀
-  static const String _cachePrefix = 'rssSortUrl_';
-
-  /// 文件缓存实例（对应原项目: ACache.get("rssSortUrl")）
+  /// 文件缓存实例（对应原项目: private val aCache by lazy { ACache.get("rssSortUrl") }）
   static ACache? _aCache;
 
   /// 获取 ACache 实例
@@ -29,19 +22,71 @@ class RssSourceExtensions {
   }
 
   /// 获取排序 URL 缓存键（使用 MD5）
+  ///
+  /// 对应原项目: private fun RssSource.getSortUrlsKey(): String {
+  ///   return MD5Utils.md5Encode(sourceUrl + sortUrl)
+  /// }
+  ///
+  /// 注意: Kotlin 中 `sourceUrl + sortUrl`，当 sortUrl 为 null 时，
+  /// 字符串拼接会得到 "sourceUrlnull"。Dart 的字符串插值行为一致。
   static String _getSortUrlsKey(RssSource source) {
-    final input = '${source.sourceUrl}${source.sortUrl ?? ''}';
-    final bytes = utf8.encode(input);
-    final digest = md5.convert(bytes);
-    return digest.toString();
+    return MD5Utils.md5Encode('${source.sourceUrl}${source.sortUrl}');
   }
 
   /// 解析排序 URL
   ///
-  /// 对应原项目: suspend fun RssSource.sortUrls(): List< Pair< String, String > >
+  /// 对应原项目:
+  /// ```kotlin
+  /// suspend fun RssSource.sortUrls(): List<Pair<String, String>> {
+  ///     return arrayListOf<Pair<String, String>>().apply {
+  ///         val sortUrlsKey = getSortUrlsKey()
+  ///         withContext(Dispatchers.IO) {
+  ///             kotlin.runCatching {
+  ///                 var str = sortUrl
+  ///                 if (sortUrl?.startsWith("<js>", false) == true
+  ///                     || sortUrl?.startsWith("@js:", false) == true
+  ///                 ) {
+  ///                     str = aCache.getAsString(sortUrlsKey)
+  ///                     if (str.isNullOrBlank()) {
+  ///                         val jsStr = if (sortUrl!!.startsWith("@")) {
+  ///                             sortUrl!!.substring(4)
+  ///                         } else {
+  ///                             sortUrl!!.substring(4, sortUrl!!.lastIndexOf("<"))
+  ///                         }
+  ///                         str = runScriptWithContext {
+  ///                             evalJS(jsStr).toString()
+  ///                         }
+  ///                         aCache.put(sortUrlsKey, str)
+  ///                     }
+  ///                 }
+  ///                 str?.split("(&&|\n)+".toRegex())?.forEach { sort ->
+  ///                     val name = sort.substringBefore("::")
+  ///                     val url = sort.substringAfter("::", "")
+  ///                     if (url.isNotEmpty()) {
+  ///                         if (url.startsWith("{{")) {
+  ///                             add(Pair(name, url))
+  ///                         } else {
+  ///                             add(Pair(name, NetworkUtils.getAbsoluteURL(sourceUrl, url)))
+  ///                         }
+  ///                     }
+  ///                 }
+  ///                 if (isEmpty()) {
+  ///                     add(Pair("", sourceUrl))
+  ///                 }
+  ///             }
+  ///         }
+  ///     }
+  /// }
+  /// ```
+  ///
+  /// 关键点:
+  /// - 使用 `runCatching` 语义：异常被吞掉，返回已构建的列表（可能为空）
+  /// - 默认项 `Pair("", sourceUrl)` 在 `runCatching` 内部，仅当无异常且列表为空时添加
+  /// - 缓存写入无条件执行（对应原项目 `aCache.put(sortUrlsKey, str)`）
+  /// - 不跳过空字符串分割项（对应原项目无 `part.trim().isEmpty` 判断）
   ///
   /// [source] 订阅源对象
-  /// [jsExecutor] JS 执行器（用于执行 JS）
+  /// [jsExecutor] JS 执行器（对应原项目 runScriptWithContext { evalJS(jsStr).toString() }）
   static Future<List<MapEntry<String, String>>> sortUrls(
     RssSource source, {
     Future<String> Function(String js)? jsExecutor,
@@ -50,113 +95,107 @@ class RssSourceExtensions {
 
     final cacheKey = _getSortUrlsKey(source);
 
-    // 检查内存缓存
-    if (_sortUrlsCache.containsKey(cacheKey)) {
-      return _sortUrlsCache[cacheKey]!;
-    }
-
+    // 对应原项目: kotlin.runCatching { ... }
+    // 异常被吞掉，返回已构建的 result（可能为空列表）
     try {
-      var sortUrl = source.sortUrl;
+      var str = source.sortUrl;
 
       // 如果是 JS，执行 JS 获取规则
-      if (sortUrl != null &&
-          (sortUrl.startsWith('<js>') || sortUrl.startsWith('@js:'))) {
-        // 从文件缓存读取（对应原项目: aCache.getAsString()）
+      if (str != null &&
+          (str.startsWith('<js>') || str.startsWith('@js:'))) {
+        // 从文件缓存读取（对应原项目: aCache.getAsString(sortUrlsKey)）
         final cache = await _getCache();
-        final cachedStr = await cache.getAsString('$_cachePrefix$cacheKey');
+        final cachedStr = await cache.getAsString(cacheKey);
 
-        if (cachedStr != null && cachedStr.isNotEmpty) {
-          sortUrl = cachedStr;
-        } else if (jsExecutor != null) {
-          // 执行 JS
-          final jsStr = sortUrl.startsWith('@')
-              ? sortUrl.substring(4)
-              : sortUrl.substring(4, sortUrl.lastIndexOf('<'));
+        // 对应原项目: if (str.isNullOrBlank())
+        if (cachedStr == null || cachedStr.trim().isEmpty) {
+          if (jsExecutor != null) {
+            // 对应原项目: 提取 JS 字符串
+            final jsStr = str.startsWith('@')
+                ? str.substring(4)
+                : str.substring(4, str.lastIndexOf('<'));
 
-          try {
-            sortUrl = await jsExecutor(jsStr);
+            // 对应原项目: str = runScriptWithContext { evalJS(jsStr).toString() }
+            // 异常会向上传播到外层 runCatching
+            str = await jsExecutor(jsStr);
 
-            // 保存到文件缓存（对应原项目: aCache.put()）
-            if (sortUrl.isNotEmpty) {
-              await cache.put('$_cachePrefix$cacheKey', sortUrl);
-            }
-          } catch (e) {
-            // JS 执行失败，使用原始 URL
-            sortUrl = source.sourceUrl;
+            // 对应原项目: aCache.put(sortUrlsKey, str)
+            // 无条件写入缓存
+            await cache.put(cacheKey, str);
           }
         } else {
-          // 没有 JS 执行器，使用原始 URL
-          sortUrl = source.sourceUrl;
+          str = cachedStr;
         }
       }
 
-      // 解析排序 URL 字符串
-      if (sortUrl != null && sortUrl.isNotEmpty) {
-        // 按 && 或换行符分割
-        final parts = sortUrl.split(RegExp(r'(&&|\n)+'));
+      // 对应原项目: str?.split("(&&|\n)+".toRegex())?.forEach { sort -> ... }
+      if (str != null) {
+        final parts = str.split(RegExp(r'(&&|\n)+'));
+        for (final sort in parts) {
+          // 对应原项目: val name = sort.substringBefore("::")
+          final name = _substringBefore(sort, '::');
+          // 对应原项目: val url = sort.substringAfter("::", "")
+          final url = _substringAfter(sort, '::', '');
 
-        for (final part in parts) {
-          if (part.trim().isEmpty) continue;
-
-          final name = _substringBefore(part, '::');
-          final url = _substringAfter(part, '::', '');
-
+          // 对应原项目: if (url.isNotEmpty())
           if (url.isNotEmpty) {
             if (url.startsWith('{{')) {
-              // 模板 URL，直接添加
+              // 对应原项目: add(Pair(name, url))
               result.add(MapEntry(name, url));
             } else {
-              // 普通 URL，转换为绝对 URL
-              final absoluteUrl = NetworkUtils.getAbsoluteURL(
+              // 对应原项目: add(Pair(name, NetworkUtils.getAbsoluteURL(sourceUrl, url)))
+              result.add(MapEntry(name, NetworkUtils.getAbsoluteURL(
                 source.sourceUrl,
                 url,
-              );
-              result.add(MapEntry(name, absoluteUrl));
+              )));
             }
           }
         }
       }
 
-      // 如果结果为空，添加默认项
+      // 对应原项目: if (isEmpty()) { add(Pair("", sourceUrl)) }
       if (result.isEmpty) {
         result.add(MapEntry('', source.sourceUrl));
       }
-
-      // 存入内存缓存
-      _sortUrlsCache[cacheKey] = result;
-
-      return result;
     } catch (e) {
-      // 发生错误，返回默认项
-      return [MapEntry('', source.sourceUrl)];
+      // 对应原项目: kotlin.runCatching 吞掉异常
+      // 返回已构建的 result（可能为空列表，也可能包含部分项）
     }
+
+    return result;
   }
 
   /// 清除排序缓存
   ///
-  /// 对应原项目: suspend fun RssSource.removeSortCache()
+  /// 对应原项目:
+  /// ```kotlin
+  /// suspend fun RssSource.removeSortCache() {
+  ///     withContext(Dispatchers.IO) {
+  ///         aCache.remove(getSortUrlsKey())
+  ///     }
+  /// }
+  /// ```
   ///
   /// [source] 订阅源对象
   static Future<void> removeSortCache(RssSource source) async {
     final cacheKey = _getSortUrlsKey(source);
-
-    // 清除内存缓存（Flutter 额外优化）
-    _sortUrlsCache.remove(cacheKey);
-
-    // 清除文件缓存（对应原项目: aCache.remove()）
     final cache = await _getCache();
-    await cache.remove('$_cachePrefix$cacheKey');
+    await cache.remove(cacheKey);
   }
 
   // ==================== 内部方法 ====================
 
   /// 获取分隔符之前的部分
+  ///
+  /// 对应原项目: String.substringBefore(separator)
   static String _substringBefore(String str, String separator) {
     final index = str.indexOf(separator);
     return index == -1 ? str : str.substring(0, index);
   }
 
   /// 获取分隔符之后的部分，如果没有则返回 defaultValue
+  ///
+  /// 对应原项目: String.substringAfter(separator, defaultValue)
   static String _substringAfter(
     String str,
     String separator,

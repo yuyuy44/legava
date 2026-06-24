@@ -458,7 +458,7 @@ class ChangeChapterSourceViewModel
         final processedContent = await contentProcessor.getContent(
           oldBook, bookChapter, content, includeTitle: false,
         );
-        content = processedContent.contents.join('\n');
+        content = processedContent.textList.join('\n');
       }
 
       final len = content.length;

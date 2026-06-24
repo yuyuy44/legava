@@ -179,8 +179,8 @@ class ReadViewModel extends StateNotifier<ReadState> {
           includeTitle: false,
         );
 
-        // 将 BookContent 的 contents 列表转换为字符串
-        content = bookContent.contents.join('\n');
+        // 将 BookContent 的 textList 列表转换为字符串
+        content = bookContent.textList.join('\n');
       }
 
       state = state.copyWith(content: content ?? '章节内容加载失败', isLoading: false);

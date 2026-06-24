@@ -47,6 +47,39 @@ class BookHelp {
   /// 文本缓存文件夹名称
   static const String cacheTextFolderName = 'text';
 
+  // ==================== 正则表达式（对应原项目 by lazy 只编译一次）====================
+
+  /// 空白字符正则（对应原项目 regexA）
+  static final RegExp _regexA = RegExp(r'\s');
+
+  /// 章节号匹配模式1: 第X章/节/篇/回/集/话（对应原项目 chapterNamePattern1）
+  static final RegExp _chapterNamePattern1 = RegExp(
+    r'.*?第([\d零〇一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+)[章节篇回集话]',
+  );
+
+  /// 章节号匹配模式2: 数字+标点（对应原项目 chapterNamePattern2）
+  static final RegExp _chapterNamePattern2 = RegExp(
+    r'^(?:[\d零〇一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+[,:、])*([\d零〇一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+)(?:[,:、]|\.[^\d])',
+  );
+
+  /// 章节序号正则（对应原项目 regexB）
+  /// 章节序号，排除处于结尾的状况，避免将章节名替换为空字串
+  static final RegExp _regexB = RegExp(
+    r'^.*?第(?:[\d零〇一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+)[章节篇回集话](?!$)|^(?:[\d零〇一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+[,:、])*(?:[\d零〇一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+)(?:[,:、](?!$)|\.(?=[^\d]))',
+  );
+
+  /// 前后附加内容正则（对应原项目 regexC）
+  /// 整个章节名都在括号中时只剔除首尾括号，避免将章节名替换为空字串
+  static final RegExp _regexC = RegExp(
+    r'(?!^)(?:[〖【《〔\[{(][^〖【《〔\[{()〕》】〗\]}]+)?[)〕》】〗\]}]$|^[〖【《〔\[{(](?:[^〖【《〔\[{()〕》】〗\]}]+[〕》】〗\]})])?(?!$)',
+  );
+
+  /// 非字母数字中日韩文字正则（对应原项目 regexOther）
+  /// 所有非字母数字中日韩文字 CJK区+扩展A-F区
+  static final RegExp _regexOther = RegExp(
+    r'[^\w\u4E00-\u9FEF〇\u3400-\u4DBF\u20000-\u2A6DF\u2A700-\u2EBEF]',
+  );
+
   // ==================== 并发控制 ====================
 
   /// 正在下载的图片Map（防止重复下载）
@@ -89,7 +122,8 @@ class BookHelp {
       // 2. 发送事件总线通知（对应原项目 Line 169: postEvent(EventBus.SAVE_CONTENT, Pair(book, bookChapter))）
       postEvent(EventBus.saveContent, {'book': book, 'chapter': bookChapter});
     } catch (e) {
-      AppLog().put('保存正文失败', error: e);
+      // 对应原项目: AppLog.put("保存正文失败 ${book.name} ${bookChapter.title}", e)
+      AppLog().put('保存正文失败 ${book.name} ${bookChapter.title}', error: e);
     }
   }
 
@@ -859,20 +893,16 @@ class BookHelp {
   static int _getChapterNum(String? chapterName) {
     if (chapterName == null) return -1;
 
-    // 全角转半角并去除空白
+    // 全角转半角并去除空白（对应原项目: replace(regexA, "")）
     final chapterName1 = StringUtils.fullToHalf(
       chapterName,
-    ).replaceAll(RegExp(r'\s'), '');
+    ).replaceAll(_regexA, '');
 
     // 尝试匹配模式1: 第X章/节/篇/回/集/话
-    final pattern1 = RegExp(r'.*?第([\d零〇一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+)[章节篇回集话]');
-    final match1 = pattern1.firstMatch(chapterName1);
+    final match1 = _chapterNamePattern1.firstMatch(chapterName1);
 
     // 尝试匹配模式2: 数字+标点
-    final pattern2 = RegExp(
-      r'^(?:[\d零〇一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+[,:、])*([\d零〇一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+)(?:[,:、]|\.[^\d])',
-    );
-    final match2 = pattern2.firstMatch(chapterName1);
+    final match2 = _chapterNamePattern2.firstMatch(chapterName1);
 
     final matched = match1?.group(1) ?? match2?.group(1) ?? '-1';
     return StringUtils.stringToInt(matched);
@@ -886,28 +916,21 @@ class BookHelp {
   static String _getPureChapterName(String? chapterName) {
     if (chapterName == null) return '';
 
+    // 对应原项目: StringUtils.fullToHalf(chapterName)
+    //   .replace(regexA, "").replace(regexB, "").replace(regexC, "").replace(regexOther, "")
     var result = StringUtils.fullToHalf(chapterName);
 
-    // 1. 去除空白
-    result = result.replaceAll(RegExp(r'\s'), '');
+    // 1. 去除空白（对应原项目: replace(regexA, "")）
+    result = result.replaceAll(_regexA, '');
 
-    // 2. 去除章节序号
-    final regexB = RegExp(
-      r'^.*?第(?:[\d零〇一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+)[章节篇回集话](?!$)|^(?:[\d零〇一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+[,:、])*(?:[\d零〇一二两三四五六七八九十百千万壹贰叁肆伍陆柒捌玖拾佰仟]+)(?:[,:、](?!$)|\.(?=[^\d]))',
-    );
-    result = result.replaceAll(regexB, '');
+    // 2. 去除章节序号（对应原项目: replace(regexB, "")）
+    result = result.replaceAll(_regexB, '');
 
-    // 3. 去除括号内容
-    final regexC = RegExp(
-      r'(?!^)(?:[〖【《〔\[{(][^〖【《〔\[{()〕》】〗\]}]+)?[)〕》】〗\]}]$|^[〖【《〔\[{(](?:[^〖【《〔\[{()〕》】〗\]}]+[〕》】〗\]})])?(?!$)',
-    );
-    result = result.replaceAll(regexC, '');
+    // 3. 去除括号内容（对应原项目: replace(regexC, "")）
+    result = result.replaceAll(_regexC, '');
 
-    // 4. 去除非字母数字和中日韩文字
-    final regexOther = RegExp(
-      r'[^\w\u4E00-\u9FEF〇\u3400-\u4DBF\u20000-\u2A6DF\u2A700-\u2EBEF]',
-    );
-    result = result.replaceAll(regexOther, '');
+    // 4. 去除非字母数字和中日韩文字（对应原项目: replace(regexOther, "")）
+    result = result.replaceAll(_regexOther, '');
 
     return result;
   }
@@ -1118,9 +1141,11 @@ class BookHelp {
       final endIndex = book.durChapterIndex + AppConfig().preDownloadNum;
 
       // 获取需要保留章节的图片信息
+      // 对应原项目: appDb.bookChapterDao.getChapterList(book.bookUrl, startIndex, endIndex)
+      // 注意: 原项目不裁剪负数 startIndex，DAO 层的 WHERE index >= startIndex 会自动处理
       final chapterList = await appDb.bookChapterDao.getChapterListWithRange(
         book.bookUrl,
-        startIndex < 0 ? 0 : startIndex,
+        startIndex,
         endIndex,
       );
 
