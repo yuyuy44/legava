@@ -45,7 +45,8 @@ class AppConfig {
   ///
   /// themeMode="1" → false (日间)
   /// themeMode="2" → true (夜间)
-  /// themeMode="0"/"3"/其他 → 跟随系统
+  /// themeMode="3" → false (墨水屏，视为日间)
+  /// themeMode="0"/其他 → 跟随系统
   bool get isNightTheme {
     switch (themeMode) {
       case '1':
@@ -53,8 +54,8 @@ class AppConfig {
       case '2':
         return true;
       case '3':
-        return PlatformDispatcher.instance.platformBrightness ==
-            Brightness.dark;
+        // 对应原项目 AppConfig.kt 行 106: 墨水屏视为日间主题
+        return false;
       default:
         return PlatformDispatcher.instance.platformBrightness ==
             Brightness.dark;
@@ -523,10 +524,11 @@ class AppConfig {
   /// 备份路径
   String? get backupPath => prefs.getString(PreferKey.backupPath);
   set backupPath(String? value) {
-    if (value != null) {
-      prefs.setString(PreferKey.backupPath, value);
-    } else {
+    // 对应原项目 AppConfig.kt 行 198-206: if (value.isNullOrEmpty())
+    if (value == null || value.isEmpty) {
       prefs.remove(PreferKey.backupPath);
+    } else {
+      prefs.setString(PreferKey.backupPath, value);
     }
   }
 
@@ -612,7 +614,8 @@ class AppConfig {
       prefs.setBool(PreferKey.syncBookProgress, value);
 
   /// WebDAV 子目录（对应原项目 AppConfig.webDavDir）
-  String? get webDavDir => prefs.getString(PreferKey.webDavDir);
+  /// 默认值 "legado"（对应原项目 AppConfig.kt 行 474）
+  String? get webDavDir => prefs.getString(PreferKey.webDavDir) ?? 'legado';
   set webDavDir(String? value) {
     if (value == null || value.isEmpty) {
       prefs.remove(PreferKey.webDavDir);
@@ -711,7 +714,7 @@ class AppConfig {
 
   /// 来电时暂停朗读（对应原项目 AppConfig.pauseReadAloudWhilePhoneCalls Line 64-66）
   bool get pauseReadAloudWhilePhoneCalls =>
-      prefs.getBool('pauseReadAloudWhilePhoneCalls') ?? true;
+      prefs.getBool('pauseReadAloudWhilePhoneCalls') ?? false;
   set pauseReadAloudWhilePhoneCalls(bool value) =>
       prefs.setBool('pauseReadAloudWhilePhoneCalls', value);
 
@@ -764,13 +767,13 @@ class AppConfig {
   // ==================== 书籍相关 ====================
 
   /// 目录是否显示字数（对应原项目 AppConfig.tocCountWords）
-  bool get tocCountWords => prefs.getBool(PreferKey.tocCountWords) ?? false;
+  bool get tocCountWords => prefs.getBool(PreferKey.tocCountWords) ?? true;
   set tocCountWords(bool value) =>
       prefs.setBool(PreferKey.tocCountWords, value);
 
   /// 目录是否使用替换规则（对应原项目 AppConfig.tocUiUseReplace）
   bool get tocUiUseReplace =>
-      prefs.getBool(PreferKey.tocUiUseReplace) ?? true;
+      prefs.getBool(PreferKey.tocUiUseReplace) ?? false;
   set tocUiUseReplace(bool value) =>
       prefs.setBool(PreferKey.tocUiUseReplace, value);
 
@@ -886,7 +889,7 @@ class AppConfig {
 
   /// 禁用漫画缩放（对应原项目 AppConfig.disableMangaScale）
   bool get disableMangaScale =>
-      prefs.getBool(PreferKey.disableMangaScale) ?? false;
+      prefs.getBool(PreferKey.disableMangaScale) ?? true;
   set disableMangaScale(bool value) =>
       prefs.setBool(PreferKey.disableMangaScale, value);
 
@@ -948,7 +951,7 @@ class AppConfig {
 
   /// 点击书名打开书籍详情（对应原项目 AppConfig.openBookInfoByClickTitle）
   bool get openBookInfoByClickTitle =>
-      prefs.getBool(PreferKey.openBookInfoByClickTitle) ?? false;
+      prefs.getBool(PreferKey.openBookInfoByClickTitle) ?? true;
   set openBookInfoByClickTitle(bool value) =>
       prefs.setBool(PreferKey.openBookInfoByClickTitle, value);
 
@@ -1095,7 +1098,7 @@ class AppConfig {
 
   /// 换源时加载字数（对应原项目 AppConfig.changeSourceLoadWordCount）
   bool get changeSourceLoadWordCount =>
-      prefs.getBool('changeSourceLoadWordCount') ?? true;
+      prefs.getBool('changeSourceLoadWordCount') ?? false;
   set changeSourceLoadWordCount(bool value) =>
       prefs.setBool('changeSourceLoadWordCount', value);
 
@@ -1266,10 +1269,27 @@ class AppConfig {
   // ==================== 其它设置 ====================
 
   /// 书源编辑最大行数（对应原项目 AppConfig.sourceEditMaxLine）
-  int get sourceEditMaxLine =>
-      prefs.getInt(PreferKey.sourceEditMaxLine) ?? 100;
-  set sourceEditMaxLine(int value) =>
-      prefs.setInt(PreferKey.sourceEditMaxLine, value);
+  ///
+  /// 对应原项目 AppConfig.kt 行 581-591:
+  /// ```kotlin
+  /// var sourceEditMaxLine: Int
+  ///     get() = appCtx.getPrefInt(PreferKey.sourceEditMaxLine, Int.MAX_VALUE)
+  ///     set(value) {
+  ///         if (value < 10) return
+  ///         appCtx.putPrefInt(PreferKey.sourceEditMaxLine, value)
+  ///     }
+  /// ```
+  int get sourceEditMaxLine {
+    final value = prefs.getInt(PreferKey.sourceEditMaxLine) ?? 0x7FFFFFFF;
+    // 对应原项目: if (maxLine < 10) return Int.MAX_VALUE
+    if (value < 10) return 0x7FFFFFFF;
+    return value;
+  }
+  set sourceEditMaxLine(int value) {
+    // 对应原项目: if (value < 10) return
+    if (value < 10) return;
+    prefs.setInt(PreferKey.sourceEditMaxLine, value);
+  }
 
   /// 是否启用Web服务（对应原项目 AppConfig.webServiceEnable）
   bool get webServiceEnable =>

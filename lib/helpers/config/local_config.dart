@@ -95,7 +95,8 @@ class LocalConfig {
   static bool get ruleHelpVersionIsLast => _isLastVersion(1, 'ruleHelpVersion');
 
   /// 是否需要更新HTTP TTS
-  static bool get needUpHttpTTS => !_isLastVersion(6, 'httpTTSVersion');
+  /// 对应原项目 LocalConfig.kt 行 62-63: 键名为 "httpTtsVersion"（小写 s）
+  static bool get needUpHttpTTS => !_isLastVersion(6, 'httpTtsVersion');
 
   /// 是否需要更新TXT目录规则
   static bool get needUpTxtTocRule => !_isLastVersion(3, 'txtTocRuleVersion');

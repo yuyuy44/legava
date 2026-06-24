@@ -434,8 +434,9 @@ class ReadBookConfig {
   set autoScrollSpeed(double value) =>
       _prefs.setDouble('autoScrollSpeed', value);
 
-  /// 自动阅读速度（秒/页，对应原项目 Line 78-80）
-  int get autoReadSpeed => _prefs.getInt('autoReadSpeed') ?? 3;
+  /// 自动阅读速度（秒/页，对应原项目 ReadBookConfig.kt 行 194）
+  /// 默认值 10（对应原项目）
+  int get autoReadSpeed => _prefs.getInt('autoReadSpeed') ?? 10;
   set autoReadSpeed(int value) => _prefs.setInt('autoReadSpeed', value);
 
   // ==================== 亮度调节 ====================
@@ -558,7 +559,7 @@ class ReadBookConfig {
   // ==================== 阅读提示配置 ====================
 
   /// 顶部左侧提示类型
-  int get tipHeaderLeft => _prefs.getInt('tipHeaderLeft') ?? 7; // bookName
+  int get tipHeaderLeft => _prefs.getInt('tipHeaderLeft') ?? 2; // time
   set tipHeaderLeft(int value) => _prefs.setInt('tipHeaderLeft', value);
 
   /// 顶部中间提示类型
@@ -570,7 +571,7 @@ class ReadBookConfig {
   set tipHeaderRight(int value) => _prefs.setInt('tipHeaderRight', value);
 
   /// 底部左侧提示类型
-  int get tipFooterLeft => _prefs.getInt('tipFooterLeft') ?? 5; // totalProgress
+  int get tipFooterLeft => _prefs.getInt('tipFooterLeft') ?? 1; // chapterTitle
   set tipFooterLeft(int value) => _prefs.setInt('tipFooterLeft', value);
 
   /// 底部中间提示类型
@@ -1237,10 +1238,10 @@ class Config {
     this.footerPaddingTop = 6,
     this.showHeaderLine = false,
     this.showFooterLine = true,
-    this.tipHeaderLeft = 7, // ReadTipConfig.time
+    this.tipHeaderLeft = 2, // ReadTipConfig.time
     this.tipHeaderMiddle = 0, // ReadTipConfig.none
     this.tipHeaderRight = 3, // ReadTipConfig.battery
-    this.tipFooterLeft = 5, // ReadTipConfig.chapterTitle
+    this.tipFooterLeft = 1, // ReadTipConfig.chapterTitle
     this.tipFooterMiddle = 0, // ReadTipConfig.none
     this.tipFooterRight = 6, // ReadTipConfig.pageAndTotal
     this.tipColor = 0,
@@ -1294,10 +1295,10 @@ class Config {
       footerPaddingTop: json['footerPaddingTop'] as int? ?? 6,
       showHeaderLine: json['showHeaderLine'] as bool? ?? false,
       showFooterLine: json['showFooterLine'] as bool? ?? true,
-      tipHeaderLeft: json['tipHeaderLeft'] as int? ?? 7,
+      tipHeaderLeft: json['tipHeaderLeft'] as int? ?? 2,
       tipHeaderMiddle: json['tipHeaderMiddle'] as int? ?? 0,
       tipHeaderRight: json['tipHeaderRight'] as int? ?? 3,
-      tipFooterLeft: json['tipFooterLeft'] as int? ?? 5,
+      tipFooterLeft: json['tipFooterLeft'] as int? ?? 1,
       tipFooterMiddle: json['tipFooterMiddle'] as int? ?? 0,
       tipFooterRight: json['tipFooterRight'] as int? ?? 6,
       tipColor: json['tipColor'] as int? ?? 0,
