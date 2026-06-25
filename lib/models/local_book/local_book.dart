@@ -923,11 +923,11 @@ class LocalBookUtils {
     if (externalDir == null) {
       // 降级方案：使用应用文档目录
       final docDir = await getApplicationDocumentsDirectory();
-      return FileUtils.getPath(docDir.path, 'covers', '${MD5Utils.md5Encode16(bookUrl)}.jpg');
+      return FileUtils.getPath(docDir.path, ['covers', '${MD5Utils.md5Encode16(bookUrl)}.jpg']);
     }
 
     // 2. 构建封面路径（对应原项目 FileUtils.getPath）
-    return FileUtils.getPath(externalDir.path, 'covers', '${MD5Utils.md5Encode16(bookUrl)}.jpg');
+    return FileUtils.getPath(externalDir.path, ['covers', '${MD5Utils.md5Encode16(bookUrl)}.jpg']);
   }
 }
 

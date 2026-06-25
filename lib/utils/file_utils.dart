@@ -1,15 +1,23 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:charset/charset.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:intl/intl.dart';
 import 'package:mime/mime.dart' as mime;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
 /// 文件工具类 - 对应原 Android 项目的 FileUtils.kt
+///
+/// 严格对齐原项目方法签名（同步为主），同时保留 Flutter 特有的异步便捷方法。
+/// 原项目方法采用同步实现以与 Java/Kotlin 调用方保持一致；
+/// Dart 的 File/Directory API 也提供同步变体，因此本类同步方法直接调用同步 API。
 class FileUtils {
+  // ==================== Flutter 特有方法 ====================
+
   /// 获取应用文档目录
   static Future<String> getAppDocumentsPath() async {
     final directory = await getApplicationDocumentsDirectory();
@@ -22,7 +30,7 @@ class FileUtils {
     return directory.path;
   }
 
-  /// 获取缓存目录（同步版本，需要先调用initCachePath初始化）
+  /// 缓存路径（同步版本，需先调用 [initCachePath] 初始化）
   static String? _cachedCachePath;
 
   /// 初始化缓存路径（在应用启动时调用）
@@ -38,7 +46,7 @@ class FileUtils {
     return _cachedCachePath!;
   }
 
-  /// 获取文件对象（同步版本）
+  /// 获取文件对象（同步，基于 [cachePath]）
   static File getFile(String relativePath) {
     final fullPath = path.join(cachePath, relativePath);
     return File(fullPath);
@@ -55,13 +63,15 @@ class FileUtils {
     }
   }
 
-  /// 获取文件扩展名（不含点）
+  /// 获取文件扩展名（不含点）- Flutter 特有方法
+  ///
+  /// 与 [getExtension] 区别：未找到扩展名时返回空串而非原项目的 "ext"。
   static String getSuffix(String filePath) {
     final ext = path.extension(filePath);
     return ext.isNotEmpty ? ext.substring(1) : '';
   }
 
-  /// 保存缓存文件
+  /// 保存缓存文件（异步）- Flutter 特有方法
   static Future<String> saveCacheFile(String fileName, Uint8List bytes) async {
     final filePath = path.join(await getCachePath(), fileName);
     final file = File(filePath);
@@ -69,7 +79,8 @@ class FileUtils {
     return fileName;
   }
 
-  /// 获取缓存文件路径
+  /// 获取缓存文件路径（异步）- Flutter 特有方法
+  ///
   /// 对应原项目 CacheManager：先查文件缓存，再查数据库缓存
   static Future<String?> getCacheFilePath(String key) async {
     // 1. 查找文件缓存（对应原项目 ACache.get().getAsFile(key)）
@@ -88,7 +99,7 @@ class FileUtils {
     return null;
   }
 
-  /// 检测编码并解码
+  /// 检测编码并解码 - Flutter 特有方法
   static String detectEncodingAndDecode(Uint8List bytes) {
     // 简单实现：先尝试UTF-8，失败则使用GBK
     try {
@@ -112,7 +123,637 @@ class FileUtils {
     }
   }
 
-  /// 创建目录（如果不存在）
+  // ==================== 对应原项目 FileUtils.kt 方法 ====================
+
+  /// 创建文件（如果不存在）- 对应原项目 FileUtils.createFileIfNotExist
+  ///
+  /// [filePath] 文件完整路径
+  /// 返回：File 对象
+  static File createFileIfNotExistFromPath(String filePath) {
+    final file = File(filePath);
+    try {
+      if (!file.existsSync()) {
+        // 创建父类文件夹
+        createFolderIfNotExistFromPath(file.parent.path);
+        file.createSync(recursive: false);
+      }
+    } catch (e) {
+      // 对应原项目 e.printOnDebug()
+    }
+    return file;
+  }
+
+  /// 创建文件（如果不存在）- 对应原项目 FileUtils.createFileIfNotExist(root, subDirFiles)
+  ///
+  /// [root] 根目录
+  /// [subDirFiles] 子路径分段列表
+  static File createFileIfNotExist(String root, List<String> subDirFiles) {
+    final filePath = getPath(root, subDirFiles);
+    return createFileIfNotExistFromPath(filePath);
+  }
+
+  /// 创建文件夹（如果不存在）- 对应原项目 FileUtils.createFolderIfNotExist(filePath)
+  static Directory createFolderIfNotExistFromPath(String filePath) {
+    final dir = Directory(filePath);
+    if (!dir.existsSync()) {
+      dir.createSync(recursive: true);
+    }
+    return dir;
+  }
+
+  /// 创建文件夹（如果不存在）- 对应原项目 FileUtils.createFolderIfNotExist(root, subDirs)
+  static Directory createFolderIfNotExist(
+    String root,
+    List<String> subDirs,
+  ) {
+    final filePath = getPath(root, subDirs);
+    return createFolderIfNotExistFromPath(filePath);
+  }
+
+  /// 创建文件（覆盖已存在）- 对应原项目 FileUtils.createFileWithReplace
+  ///
+  /// 如果文件已存在，先删除再创建。
+  static File createFileWithReplace(String filePath) {
+    final file = File(filePath);
+    if (!file.existsSync()) {
+      // 创建父类文件夹
+      createFolderIfNotExistFromPath(file.parent.path);
+      file.createSync();
+    } else {
+      file.deleteSync();
+      file.createSync();
+    }
+    return file;
+  }
+
+  /// 获取路径 - 对应原项目 FileUtils.getPath(rootPath, vararg subDirFiles)
+  ///
+  /// [rootPath] 根路径
+  /// [subDirFiles] 子路径分段列表（对齐 Kotlin vararg）
+  /// 返回：拼接后的完整路径
+  ///
+  /// 注意：原项目使用 `File.separator`，Flutter 使用 [Platform.pathSeparator] 以支持多平台。
+  static String getPath(String rootPath, [List<String>? subDirFiles]) {
+    final buffer = StringBuffer(rootPath);
+    final sep = Platform.pathSeparator;
+    subDirFiles?.forEach((it) {
+      if (it.isNotEmpty) {
+        if (!buffer.toString().endsWith(sep)) {
+          buffer.write(sep);
+        }
+        buffer.write(it);
+      }
+    });
+    return buffer.toString();
+  }
+
+  /// 获取 SD 卡路径 - 对应原项目 FileUtils.getSdCardPath
+  ///
+  /// **平台限制**: Flutter 无 Environment.getExternalStorageDirectory() 等价 API。
+  /// 使用 [getExternalStoragePath] 替代（异步）。
+  /// 此同步方法返回空字符串以保持调用方兼容。
+  static String getSdCardPath() {
+    return '';
+  }
+
+  /// 将目录分隔符统一为平台默认的分隔符，并为目录结尾添加分隔符
+  /// 对应原项目 FileUtils.separator
+  static String separator(String inputPath) {
+    var result = inputPath;
+    final sep = Platform.pathSeparator;
+    // 将所有反斜杠替换为平台分隔符（原项目只替换 \）
+    result = result.replaceAll('\\', sep);
+    if (!result.endsWith(sep)) {
+      result += sep;
+    }
+    return result;
+  }
+
+  /// 关闭流，忽略异常 - 对应原项目 FileUtils.closeSilently
+  ///
+  /// Dart 中可使用 `use` 自动管理，但保留此方法以对齐原项目 API。
+  static void closeSilently(dynamic c) {
+    if (c == null) return;
+    try {
+      if (c is IOSink) {
+        c.close();
+      } else if (c is StreamSubscription) {
+        c.cancel();
+      } else if (c is StreamSink) {
+        c.close();
+      }
+    } catch (_) {}
+  }
+
+  /// 列出指定目录下的所有子目录 - 对应原项目 FileUtils.listDirs
+  ///
+  /// [startDirPath] 起始目录
+  /// [excludeDirs] 排除的目录名列表
+  /// [sortType] 排序方式（默认按名称升序）
+  static List<Directory> listDirs(
+    String startDirPath, {
+    List<String>? excludeDirs,
+    int sortType = byNameAsc,
+  }) {
+    final dirList = <Directory>[];
+    final startDir = Directory(startDirPath);
+    if (!startDir.existsSync()) return dirList;
+
+    final excludeNames = excludeDirs?.toSet() ?? <String>{};
+
+    try {
+      final entities = startDir.listSync();
+      for (final entity in entities) {
+        if (entity is Directory) {
+          final name = path.basename(entity.path);
+          if (!excludeNames.contains(name)) {
+            dirList.add(entity.absolute);
+          }
+        }
+      }
+    } catch (_) {
+      return dirList;
+    }
+
+    return sortDirectories(dirList, sortType);
+  }
+
+  /// 列出指定目录下的所有子目录及文件 - 对应原项目 FileUtils.listDirsAndFiles
+  ///
+  /// [startDirPath] 起始目录
+  /// [allowExtensions] 允许的扩展名列表（null 表示全部）
+  static List<FileSystemEntity>? listDirsAndFiles(
+    String startDirPath, {
+    List<String>? allowExtensions,
+  }) {
+    final files = listFiles(startDirPath, allowExtensions: allowExtensions);
+    final dirs = listDirs(startDirPath);
+    if (files == null) return null;
+    return [...dirs.map((d) => d as FileSystemEntity), ...files];
+  }
+
+  /// 列出指定目录下的所有文件 - 对应原项目 FileUtils.listFiles(startDirPath, filterPattern, sortType)
+  ///
+  /// [startDirPath] 起始目录
+  /// [filterPattern] 文件名过滤正则（null 表示不过滤）
+  /// [sortType] 排序方式（默认按名称升序）
+  static List<File> listFilesWithPattern(
+    String startDirPath, {
+    RegExp? filterPattern,
+    int sortType = byNameAsc,
+  }) {
+    final fileList = <File>[];
+    final dir = Directory(startDirPath);
+    if (!dir.existsSync()) return fileList;
+
+    try {
+      final entities = dir.listSync();
+      for (final entity in entities) {
+        if (entity is! File) continue;
+        final name = path.basename(entity.path);
+        if (filterPattern == null || filterPattern.hasMatch(name)) {
+          fileList.add(entity.absolute);
+        }
+      }
+    } catch (_) {
+      return fileList;
+    }
+
+    return sortFiles(fileList, sortType);
+  }
+
+  /// 列出指定目录下的所有文件 - 对应原项目 FileUtils.listFiles(startDirPath, allowExtensions)
+  ///
+  /// [startDirPath] 起始目录
+  /// [allowExtensions] 允许的扩展名列表（null 表示全部）
+  static List<File>? listFiles(
+    String startDirPath, {
+    List<String>? allowExtensions,
+    int sortType = byNameAsc,
+  }) {
+    if (allowExtensions == null) {
+      return listFilesWithPattern(startDirPath, sortType: sortType);
+    }
+
+    final dir = Directory(startDirPath);
+    if (!dir.existsSync()) return [];
+
+    final fileList = <File>[];
+    try {
+      final entities = dir.listSync();
+      for (final entity in entities) {
+        if (entity is! File) continue;
+        final ext = getExtension(path.basename(entity.path));
+        if (allowExtensions.contains(ext)) {
+          fileList.add(entity.absolute);
+        }
+      }
+    } catch (_) {
+      return null;
+    }
+
+    return sortFiles(fileList, sortType);
+  }
+
+  /// 列出指定目录下的所有文件（单扩展名过滤）- 对应原项目 FileUtils.listFiles(startDirPath, allowExtension)
+  static List<File>? listFilesByExtension(
+    String startDirPath,
+    String? allowExtension,
+  ) {
+    if (allowExtension == null) {
+      return listFiles(startDirPath);
+    }
+    return listFiles(startDirPath, allowExtensions: [allowExtension]);
+  }
+
+  /// 判断文件或目录是否存在 - 对应原项目 FileUtils.exist
+  static bool exist(String path) {
+    return File(path).existsSync();
+  }
+
+  /// 删除文件或目录 - 对应原项目 FileUtils.delete(file, deleteRootDir)
+  ///
+  /// [fileOrDir] 文件或目录
+  /// [deleteRootDir] 是否删除根目录本身
+  static bool delete(FileSystemEntity fileOrDir, {bool deleteRootDir = false}) {
+    var result = false;
+    if (fileOrDir is File) {
+      // 是文件
+      result = _deleteResolveEBUSY(fileOrDir);
+    } else if (fileOrDir is Directory) {
+      // 是目录
+      try {
+        final entities = fileOrDir.listSync();
+        if (entities.isEmpty) {
+          result = deleteRootDir && _deleteResolveEBUSY(fileOrDir);
+        } else {
+          for (final entity in entities) {
+            delete(entity, deleteRootDir: deleteRootDir);
+            result = _deleteResolveEBUSY(entity);
+          }
+        }
+        if (deleteRootDir) {
+          result = _deleteResolveEBUSY(fileOrDir);
+        }
+      } catch (_) {
+        result = false;
+      }
+    }
+    return result;
+  }
+
+  /// 删除文件或目录 - 对应原项目 FileUtils.delete(path, deleteRootDir)
+  ///
+  /// [pathStr] 文件或目录路径
+  /// [deleteRootDir] 是否删除根目录本身（默认 true，对齐原项目 String 重载）
+  static bool deletePath(String pathStr, {bool deleteRootDir = true}) {
+    final entity = File(pathStr);
+    if (entity.existsSync()) {
+      return delete(entity, deleteRootDir: deleteRootDir);
+    }
+    final dir = Directory(pathStr);
+    if (dir.existsSync()) {
+      return delete(dir, deleteRootDir: deleteRootDir);
+    }
+    return false;
+  }
+
+  /// bug: open failed: EBUSY (Device or resource busy)
+  /// fix: http://stackoverflow.com/questions/11539657/open-failed-ebusy-device-or-resource-busy
+  ///
+  /// Before you delete a Directory or File: rename it!
+  /// 对应原项目 FileUtils.deleteResolveEBUSY
+  static bool _deleteResolveEBUSY(FileSystemEntity entity) {
+    final newPath = '${entity.path}${DateTime.now().millisecondsSinceEpoch}';
+    try {
+      if (entity is File) {
+        entity.renameSync(newPath);
+        final renamed = File(newPath);
+        renamed.deleteSync();
+        return true;
+      } else if (entity is Directory) {
+        entity.renameSync(newPath);
+        final renamed = Directory(newPath);
+        renamed.deleteSync(recursive: true);
+        return true;
+      }
+    } catch (_) {
+      return false;
+    }
+    return false;
+  }
+
+  /// 复制文件或目录 - 对应原项目 FileUtils.copy(src: File, tar: File)
+  ///
+  /// [src] 源
+  /// [tar] 目标
+  static Future<bool> copy(FileSystemEntity src, FileSystemEntity tar) async {
+    try {
+      if (src is File) {
+        await src.copy(tar.path);
+      } else if (src is Directory) {
+        if (!tar.existsSync()) {
+          await (tar as Directory).create(recursive: true);
+        }
+        await for (final entity in src.list()) {
+          final targetPath = path.join(tar.path, path.basename(entity.path));
+          if (entity is File) {
+            await entity.copy(targetPath);
+          } else if (entity is Directory) {
+            await copy(entity, Directory(targetPath));
+          }
+        }
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// 复制文件或目录 - 对应原项目 FileUtils.copy(src: String, tar: String)
+  static Future<bool> copyPath(String src, String tar) async {
+    final srcFile = File(src);
+    if (srcFile.existsSync()) {
+      return copy(srcFile, File(tar));
+    }
+    final srcDir = Directory(src);
+    if (srcDir.existsSync()) {
+      return copy(srcDir, Directory(tar));
+    }
+    return false;
+  }
+
+  /// 移动文件或目录 - 对应原项目 FileUtils.move(src: File, tar: File)
+  static Future<bool> move(FileSystemEntity src, FileSystemEntity tar) async {
+    return rename(src, tar);
+  }
+
+  /// 移动文件或目录 - 对应原项目 FileUtils.move(src: String, tar: String)
+  static Future<bool> movePath(String src, String tar) async {
+    return renamePath(src, tar);
+  }
+
+  /// 文件重命名 - 对应原项目 FileUtils.rename(src: File, tar: File)
+  static Future<bool> rename(FileSystemEntity src, FileSystemEntity tar) async {
+    try {
+      await src.rename(tar.path);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// 文件重命名 - 对应原项目 FileUtils.rename(oldPath, newPath)
+  static Future<bool> renamePath(String oldPath, String newPath) async {
+    final file = File(oldPath);
+    if (file.existsSync()) {
+      return rename(file, File(newPath));
+    }
+    final dir = Directory(oldPath);
+    if (dir.existsSync()) {
+      return rename(dir, Directory(newPath));
+    }
+    return false;
+  }
+
+  /// 读取文本文件 - 对应原项目 FileUtils.readText
+  ///
+  /// [filepath] 文件路径
+  /// [charset] 字符集名称（默认 utf-8）
+  /// 失败返回空串。
+  static String readText(String filepath, {String charset = 'utf-8'}) {
+    try {
+      final data = readBytes(filepath);
+      if (data != null) {
+        return _decodeBytes(data, charset).trim();
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  /// 读取文件内容 - 对应原项目 FileUtils.readBytes
+  ///
+  /// 失败返回 null。
+  static Uint8List? readBytes(String filepath) {
+    final file = File(filepath);
+    try {
+      if (!file.existsSync()) return null;
+      // 使用 readAsBytesSync，对应原项目的循环读取
+      return file.readAsBytesSync();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 保存文本内容 - 对应原项目 FileUtils.writeText
+  ///
+  /// [filepath] 文件路径
+  /// [content] 文本内容
+  /// [charset] 字符集名称（默认 utf-8）
+  static bool writeText(
+    String filepath,
+    String content, {
+    String charset = 'utf-8',
+  }) {
+    try {
+      final bytes = _encodeString(content, charset);
+      return writeBytes(filepath, bytes);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 保存文件内容 - 对应原项目 FileUtils.writeBytes
+  ///
+  /// [filepath] 文件路径
+  /// [data] 字节数据
+  static bool writeBytes(String filepath, Uint8List data) {
+    final file = File(filepath);
+    try {
+      if (!file.existsSync()) {
+        file.parent.createSync(recursive: true);
+        file.createSync();
+      }
+      final raf = file.openSync(mode: FileMode.write);
+      try {
+        raf.writeFromSync(data);
+        return true;
+      } finally {
+        raf.closeSync();
+      }
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// 保存文件内容（从输入流）- 对应原项目 FileUtils.writeInputStream(file, data)
+  ///
+  /// [file] 目标文件
+  /// [data] 输入流
+  static Future<bool> writeStream(File file, Stream<List<int>> data) async {
+    try {
+      if (!file.existsSync()) {
+        file.parent.createSync(recursive: true);
+        file.createSync();
+      }
+      final sink = file.openWrite();
+      try {
+        await for (final chunk in data) {
+          sink.add(chunk);
+        }
+        await sink.flush();
+        return true;
+      } finally {
+        await sink.close();
+      }
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// 保存文件内容（从输入流）- 对应原项目 FileUtils.writeInputStream(filepath, data)
+  static Future<bool> writeStreamToPath(
+    String filepath,
+    Stream<List<int>> data,
+  ) async {
+    return writeStream(File(filepath), data);
+  }
+
+  /// 追加文本内容 - 对应原项目 FileUtils.appendText
+  ///
+  /// 如果文件不存在则创建。以追加模式写入，不覆盖已有内容。
+  static Future<bool> appendText(String filepath, String content) async {
+    try {
+      final file = File(filepath);
+      if (!file.existsSync()) {
+        await file.create(recursive: true);
+      }
+      await file.writeAsString(content, mode: FileMode.append);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// 获取文件大小 - 对应原项目 FileUtils.getLength
+  ///
+  /// 如果文件不存在或不是文件，返回 0。
+  static int getLength(String filepath) {
+    final file = File(filepath);
+    if (!file.existsSync()) return 0;
+    try {
+      final stat = file.statSync();
+      if (stat.type != FileSystemEntityType.file) return 0;
+      return stat.size;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// 获取文件或网址的名称（包括后缀）- 对应原项目 FileUtils.getName
+  ///
+  /// [pathStr] 路径或 URL（可空）
+  /// 返回：文件名（含扩展名），路径为 null 返回空串
+  static String getName(String? pathStr) {
+    if (pathStr == null) return '';
+    final pos = pathStr.lastIndexOf(Platform.pathSeparator);
+    // 同时兼容 URL 的 / 分隔符
+    final pos2 = pathStr.lastIndexOf('/');
+    final finalPos = pos > pos2 ? pos : pos2;
+    return finalPos >= 0 ? pathStr.substring(finalPos + 1) : pathStr;
+  }
+
+  /// 获取文件名（不包括扩展名）- 对应原项目 FileUtils.getNameExcludeExtension
+  static String getNameExcludeExtension(String pathStr) {
+    try {
+      final fileName = path.basename(pathStr);
+      final lastIndexOf = fileName.lastIndexOf('.');
+      if (lastIndexOf != -1) {
+        return fileName.substring(0, lastIndexOf);
+      }
+      return fileName;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /// 获取格式化后的文件大小 - 对应原项目 FileUtils.getSize
+  ///
+  /// 调用 [formatFileSize] 格式化 [getLength] 的结果。
+  static String getSize(String filepath) {
+    return formatFileSize(getLength(filepath));
+  }
+
+  /// 获取文件后缀（不包括 "."）- 对应原项目 FileUtils.getExtension
+  ///
+  /// 未找到扩展名时返回 "ext"（对齐原项目默认值）。
+  static String getExtension(String pathOrUrl) {
+    final dotPos = pathOrUrl.lastIndexOf('.');
+    return dotPos >= 0 ? pathOrUrl.substring(dotPos + 1) : 'ext';
+  }
+
+  /// 获取文件的 MIME 类型 - 对应原项目 FileUtils.getMimeType
+  ///
+  /// Flutter 使用 `mime` 包替代 Android MimeTypeMap。
+  /// 无法识别时返回 `*/*`。
+  static String getMimeType(String pathOrUrl) {
+    return mime.lookupMimeType(pathOrUrl) ?? '*/*';
+  }
+
+  /// 获取格式化后的文件/目录最后修改时间 - 对应原项目 FileUtils.getDateTime(path, format)
+  ///
+  /// [filepath] 文件路径
+  /// [format] 时间格式（默认 'yyyy年MM月dd日HH:mm'，对齐原项目）
+  static String getDateTime(
+    String filepath, {
+    String format = 'yyyy年MM月dd日HH:mm',
+  }) {
+    final file = File(filepath);
+    return _formatDateTime(file.statSync().modified, format);
+  }
+
+  /// 获取格式化后的文件/目录最后修改时间 - 对应原项目 FileUtils.getDateTime(file, format)
+  static String getDateTimeFromFile(
+    File file, {
+    String format = 'yyyy年MM月dd日HH:mm',
+  }) {
+    return _formatDateTime(file.statSync().modified, format);
+  }
+
+  /// 比较两个文件的最后修改时间 - 对应原项目 FileUtils.compareLastModified
+  ///
+  /// 返回：1 表示 path1 较新，-1 表示 path2 较新，0 表示相同
+  static int compareLastModified(String path1, String path2) {
+    final stamp1 = File(path1).statSync().modified.millisecondsSinceEpoch;
+    final stamp2 = File(path2).statSync().modified.millisecondsSinceEpoch;
+    if (stamp1 > stamp2) return 1;
+    if (stamp1 < stamp2) return -1;
+    return 0;
+  }
+
+  /// 创建多级别的目录 - 对应原项目 FileUtils.makeDirs(path)
+  static bool makeDirs(String pathStr) {
+    try {
+      Directory(pathStr).createSync(recursive: true);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 创建多级别的目录 - 对应原项目 FileUtils.makeDirs(file)
+  static bool makeDirsFromDir(Directory dir) {
+    try {
+      dir.createSync(recursive: true);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ==================== Flutter 异步便捷方法（保留向后兼容）====================
+
+  /// 创建目录（如果不存在）- 异步便捷方法
   static Future<bool> createDirIfNotExist(String dirPath) async {
     try {
       final dir = Directory(dirPath);
@@ -125,35 +766,21 @@ class FileUtils {
     }
   }
 
-  /// 删除文件或目录
+  /// 删除文件或目录 - 异步便捷方法
+  ///
+  /// 内部调用同步 [deletePath] 以对齐原项目行为。
   static Future<bool> deleteFile(String filePath) async {
-    try {
-      final file = File(filePath);
-      if (await file.exists()) {
-        await file.delete(recursive: true);
-        return true;
-      }
-      return false;
-    } catch (e) {
-      return false;
-    }
+    return deletePath(filePath, deleteRootDir: true);
   }
 
-  /// 获取文件大小
+  /// 获取文件大小 - 异步便捷方法
+  ///
+  /// 内部调用同步 [getLength] 以对齐原项目行为。
   static Future<int> getFileSize(String filePath) async {
-    try {
-      final file = File(filePath);
-      if (await file.exists()) {
-        final stat = await file.stat();
-        return stat.size;
-      }
-      return 0;
-    } catch (e) {
-      return 0;
-    }
+    return getLength(filePath);
   }
 
-  /// 格式化文件大小
+  /// 格式化文件大小 - Flutter 便捷方法
   static String formatFileSize(int bytes) {
     if (bytes < 1024) return '$bytes B';
     if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(2)} KB';
@@ -163,7 +790,7 @@ class FileUtils {
     return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
   }
 
-  /// 检查文件是否存在
+  /// 检查文件是否存在 - 异步便捷方法
   static Future<bool> fileExists(String filePath) async {
     try {
       final file = File(filePath);
@@ -173,27 +800,32 @@ class FileUtils {
     }
   }
 
-  /// 获取文件扩展名
+  /// 获取文件扩展名（含点）- Flutter 便捷方法
+  ///
+  /// 与 [getExtension] 区别：返回值含点号（如 ".jpg"），且未找到时返回空串。
   static String getFileExtension(String filePath) {
     return path.extension(filePath).toLowerCase();
   }
 
-  /// 获取文件名（不含扩展名）
+  /// 获取文件名（不含扩展名）- Flutter 便捷方法
+  ///
+  /// 与 [getNameExcludeExtension] 等价。
   static String getFileNameWithoutExtension(String filePath) {
     return path.basenameWithoutExtension(filePath);
   }
 
-  /// 获取完整文件名
+  /// 获取完整文件名 - Flutter 便捷方法
+  ///
+  /// 与 [getName] 等价，但不处理 URL。
   static String getFileName(String filePath) {
     return path.basename(filePath);
   }
 
-  /// 复制文件
+  /// 复制文件 - 异步便捷方法
   static Future<bool> copyFile(String sourcePath, String targetPath) async {
     try {
       final source = File(sourcePath);
       if (!await source.exists()) return false;
-
       await source.copy(targetPath);
       return true;
     } catch (e) {
@@ -201,20 +833,22 @@ class FileUtils {
     }
   }
 
-  /// 移动文件
-  static Future<bool> moveFile(String sourcePath, String targetPath) async {
-    try {
-      final source = File(sourcePath);
-      if (!await source.exists()) return false;
-
-      await source.rename(targetPath);
-      return true;
-    } catch (e) {
-      return false;
-    }
+  /// 复制目录（递归）- 对应原项目 FileUtils.copy(src: File, tar: File) 中的目录复制
+  ///
+  /// [src] 源目录
+  /// [tar] 目标目录
+  static Future<bool> copyDirectory(Directory src, Directory tar) async {
+    return copy(src, tar);
   }
 
-  /// 读取文件内容为字符串
+  /// 移动文件 - 异步便捷方法
+  static Future<bool> moveFile(String sourcePath, String targetPath) async {
+    return renamePath(sourcePath, targetPath);
+  }
+
+  /// 读取文件内容为字符串 - 异步便捷方法
+  ///
+  /// 与 [readText] 区别：返回 Future，且默认不裁剪空白。
   static Future<String?> readFileAsString(String filePath) async {
     try {
       final file = File(filePath);
@@ -225,8 +859,11 @@ class FileUtils {
     }
   }
 
-  /// 写入字符串到文件
-  static Future<bool> writeStringToFile(String filePath, String content) async {
+  /// 写入字符串到文件 - 异步便捷方法
+  static Future<bool> writeStringToFile(
+    String filePath,
+    String content,
+  ) async {
     try {
       final file = File(filePath);
       await file.writeAsString(content);
@@ -236,23 +873,31 @@ class FileUtils {
     }
   }
 
-  /// 写入字节数组到文件（对应原项目 FileUtils.writeBytes）
-  static Future<bool> writeBytes(String filePath, Uint8List bytes) async {
+  /// 写入字节数组到文件 - 异步便捷方法
+  ///
+  /// 内部调用同步 [writeBytes] 以保持行为一致。
+  static Future<bool> writeBytesAsync(String filePath, Uint8List bytes) async {
+    return writeBytes(filePath, bytes);
+  }
+
+  /// 读取文件为字节数组 - 异步便捷方法
+  ///
+  /// 与 [readBytes] 区别：返回 Future。
+  static Future<Uint8List?> readBytesAsync(String filepath) async {
     try {
-      final file = File(filePath);
-      await file.writeAsBytes(bytes);
-      return true;
+      final file = File(filepath);
+      if (!await file.exists()) return null;
+      return await file.readAsBytes();
     } catch (e) {
-      return false;
+      return null;
     }
   }
 
-  /// 获取目录下所有文件
+  /// 获取目录下所有文件 - 异步便捷方法
   static Future<List<File>> getFilesInDirectory(String dirPath) async {
     try {
       final dir = Directory(dirPath);
       if (!await dir.exists()) return [];
-
       final entities = await dir.list().toList();
       return entities.whereType<File>().toList();
     } catch (e) {
@@ -260,7 +905,7 @@ class FileUtils {
     }
   }
 
-  /// 清理缓存目录
+  /// 清理缓存目录 - Flutter 特有方法
   static Future<bool> clearCache() async {
     try {
       final cacheDir = await getTemporaryDirectory();
@@ -274,20 +919,9 @@ class FileUtils {
     }
   }
 
-  /// 获取安全的文件路径（处理特殊字符）
+  /// 获取安全的文件路径（处理特殊字符）- Flutter 特有方法
   static String getSafeFilePath(String fileName) {
-    // 移除或替换不安全的字符
     return fileName.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
-  }
-
-  /// 获取路径（对应原项目 FileUtils.getPath）
-  ///
-  /// [baseDir] 基础目录
-  /// [subDirs] 子目录列表
-  /// [fileName] 文件名
-  /// 返回：完整路径
-  static String getPath(String baseDir, String subDir, String fileName) {
-    return path.join(baseDir, subDir, fileName);
   }
 
   // ==================== 排序常量（对应原项目 FileUtils.kt Line 106-117）====================
@@ -316,72 +950,9 @@ class FileUtils {
   /// 按扩展名降序
   static const int byExtensionDesc = 7;
 
-  // ==================== 补全方法（对应原项目 FileUtils.kt）===================
+  // ==================== 排序工具方法 ====================
 
-  /// 获取文件的 MIME 类型（对应原项目 FileUtils.getMimeType Line 606-610）
-  ///
-  /// 原项目使用 Android 的 MimeTypeMap，Flutter 使用 mime 包替代。
-  /// 无法识别时返回 `*/*`。
-  static String getMimeType(String pathOrUrl) {
-    return mime.lookupMimeType(pathOrUrl) ?? '*/*';
-  }
-
-  /// 复制目录（递归）（对应原项目 FileUtils.copy Line 363-385）
-  ///
-  /// 将源目录下的所有文件和子目录复制到目标目录。
-  /// [src] 源目录
-  /// [tar] 目标目录
-  /// 返回：是否成功
-  static Future<bool> copyDirectory(Directory src, Directory tar) async {
-    try {
-      if (!await src.exists()) return false;
-      if (!await tar.exists()) {
-        await tar.create(recursive: true);
-      }
-      await for (final entity in src.list()) {
-        final targetPath = path.join(tar.path, path.basename(entity.path));
-        if (entity is File) {
-          await entity.copy(targetPath);
-        } else if (entity is Directory) {
-          await copyDirectory(entity, Directory(targetPath));
-        }
-      }
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  /// 追加文本内容（对应原项目 FileUtils.appendText Line 524-539）
-  ///
-  /// 如果文件不存在则创建。以追加模式写入，不覆盖已有内容。
-  static Future<bool> appendText(String path, String content) async {
-    try {
-      final file = File(path);
-      if (!await file.exists()) {
-        await file.create(recursive: true);
-      }
-      await file.writeAsString(content, mode: FileMode.append);
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  /// 读取文件为字节数组（对应原项目 FileUtils.readBytes Line 434-456）
-  ///
-  /// 失败返回 null。
-  static Future<Uint8List?> readBytes(String filepath) async {
-    try {
-      final file = File(filepath);
-      if (!await file.exists()) return null;
-      return await file.readAsBytes();
-    } catch (e) {
-      return null;
-    }
-  }
-
-  /// 按指定方式排序文件列表（对应原项目 FileUtils.listFiles 中的排序逻辑）
+  /// 按指定方式排序文件列表 - 对应原项目 FileUtils.listFiles 中的排序逻辑
   ///
   /// [files] 待排序的文件列表
   /// [sortType] 排序类型（byNameAsc/byNameDesc/byTimeAsc 等）
@@ -412,6 +983,41 @@ class FileUtils {
         break;
       case byExtensionDesc:
         sorted.sort(_compareByExtension);
+        return sorted.reversed.toList();
+    }
+    return sorted;
+  }
+
+  /// 按指定方式排序目录列表 - 与 sortFiles 类似，但操作 Directory
+  static List<Directory> sortDirectories(
+    List<Directory> dirs,
+    int sortType,
+  ) {
+    final sorted = List<Directory>.from(dirs);
+    switch (sortType) {
+      case byNameAsc:
+        sorted.sort(_compareDirByName);
+        break;
+      case byNameDesc:
+        sorted.sort(_compareDirByName);
+        return sorted.reversed.toList();
+      case byTimeAsc:
+        sorted.sort(_compareDirByTime);
+        break;
+      case byTimeDesc:
+        sorted.sort(_compareDirByTime);
+        return sorted.reversed.toList();
+      case bySizeAsc:
+        sorted.sort(_compareDirBySize);
+        break;
+      case bySizeDesc:
+        sorted.sort(_compareDirBySize);
+        return sorted.reversed.toList();
+      case byExtensionAsc:
+        sorted.sort(_compareDirByName);
+        break;
+      case byExtensionDesc:
+        sorted.sort(_compareDirByName);
         return sorted.reversed.toList();
     }
     return sorted;
@@ -463,5 +1069,77 @@ class FileUtils {
     if (isDir1 && !isDir2) return -1;
     if (!isDir1 && isDir2) return 1;
     return f1.path.toLowerCase().compareTo(f2.path.toLowerCase());
+  }
+
+  // ==================== 私有辅助方法 ====================
+
+  /// Directory 按名称比较
+  static int _compareDirByName(Directory d1, Directory d2) {
+    return d1.path.toLowerCase().compareTo(d2.path.toLowerCase());
+  }
+
+  /// Directory 按时间比较
+  static int _compareDirByTime(Directory d1, Directory d2) {
+    final t1 = d1.statSync().modified;
+    final t2 = d2.statSync().modified;
+    return t1.isAfter(t2) ? -1 : 1;
+  }
+
+  /// Directory 按大小比较
+  static int _compareDirBySize(Directory d1, Directory d2) {
+    final s1 = d1.statSync().size;
+    final s2 = d2.statSync().size;
+    return s1 < s2 ? -1 : 1;
+  }
+
+  /// 格式化日期时间
+  ///
+  /// 使用 intl 包以支持中文格式（'yyyy年MM月dd日HH:mm'）
+  static String _formatDateTime(DateTime time, String format) {
+    try {
+      return DateFormat(format).format(time);
+    } catch (e) {
+      return time.toString();
+    }
+  }
+
+  /// 按字符集名称解码字节
+  ///
+  /// [charset] 字符集名称（utf-8/gbk/latin1 等）
+  static String _decodeBytes(Uint8List data, String charset) {
+    final name = charset.toLowerCase();
+    if (name == 'utf-8' || name == 'utf8') {
+      return utf8.decode(data);
+    }
+    if (name == 'gbk' || name == 'gb2312') {
+      return gbk.decode(data.toList());
+    }
+    if (name == 'latin1' || name == 'iso-8859-1') {
+      return latin1.decode(data);
+    }
+    // 默认使用 utf-8
+    try {
+      return utf8.decode(data);
+    } catch (_) {
+      return latin1.decode(data);
+    }
+  }
+
+  /// 按字符集名称编码字符串
+  ///
+  /// [charset] 字符集名称（utf-8/gbk/latin1 等）
+  static Uint8List _encodeString(String content, String charset) {
+    final name = charset.toLowerCase();
+    if (name == 'utf-8' || name == 'utf8') {
+      return Uint8List.fromList(utf8.encode(content));
+    }
+    if (name == 'gbk' || name == 'gb2312') {
+      return Uint8List.fromList(gbk.encode(content));
+    }
+    if (name == 'latin1' || name == 'iso-8859-1') {
+      return Uint8List.fromList(latin1.encode(content));
+    }
+    // 默认使用 utf-8
+    return Uint8List.fromList(utf8.encode(content));
   }
 }

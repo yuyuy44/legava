@@ -12,7 +12,9 @@ void main() {
       expect(book.bookUrl, '');
       expect(book.origin, '');
       expect(book.originName, '');
-      expect(book.type, 0);
+      // type 默认值为 BookType.text (= 8)，与原项目一致
+      // 原项目 SearchBook.kt: var type: Int = BookType.text (BookType.text = 0b1000 = 8)
+      expect(book.type, BookType.text);
       expect(book.name, '');
       expect(book.author, '');
       expect(book.kind, isNull);

@@ -470,10 +470,11 @@ class BookController {
   static ReturnData getWebReadConfig() {
     final returnData = ReturnData();
     final cacheManager = CacheManager();
+    // 对应原项目: CacheManager.get("webReadConfig") ?: return setErrorMsg("没有配置")
     final data = cacheManager.get('webReadConfig');
 
-    // CacheManager.get 返回空字符串表示没有配置（对应原项目 Line 319-320）
-    if (data.isEmpty) {
+    // CacheManager.get 返回 null 表示没有配置（对应原项目 ?: elvis 操作符）
+    if (data == null || data.isEmpty) {
       return returnData.setErrorMsg('没有配置');
     }
 

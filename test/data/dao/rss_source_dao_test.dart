@@ -65,6 +65,7 @@ rs.RssSource _createRssSource({
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late AppDatabase db;
   late RssSourceDao rssSourceDao;
 

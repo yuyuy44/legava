@@ -7,6 +7,7 @@ import 'dart:async'; // Completer
 import 'dart:convert';
 import 'package:crypto/crypto.dart'; // MD5
 import '../../data/entities/book_source.dart';
+import '../../data/entities/book_source_part.dart';
 import '../../data/entities/rule/explore_kind.dart';
 import '../../utils/a_cache.dart'; // ACache
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
@@ -132,10 +133,11 @@ extension BookSourceExtensions on BookSource {
             kinds.add(ExploreKind(title: title, url: url));
           }
         }
-      } catch (e) {
+      } catch (e, stackTrace) {
         // 对应原项目: .onFailure { kinds.add(ExploreKind("ERROR:${it.localizedMessage}", it.stackTraceToString())) }
         // 注意: 追加到已有 kinds 列表，不替换
-        kinds.add(ExploreKind(title: 'ERROR:$e', url: e.toString()));
+        // url 字段放置完整堆栈信息,便于调试(对齐原项目 stackTraceToString)
+        kinds.add(ExploreKind(title: 'ERROR:$e', url: stackTrace.toString()));
       }
 
       // 6. 保存到内存缓存（对应原项目 Line 86）
@@ -205,5 +207,66 @@ extension BookSourceExtensions on BookSource {
   static bool _isJsonArray(String str) {
     final trimmed = str.trim();
     return trimmed.startsWith('[') && trimmed.endsWith(']');
+  }
+}
+
+/// BookSourcePart 扩展方法 - 对应原项目 BookSourceExtensions.kt 中的 BookSourcePart 扩展
+///
+/// 原项目在 BookSourceExtensions.kt 中为 BookSourcePart 定义了三个扩展方法:
+/// - `exploreKinds()` (Line 37-39): 委托给 `getBookSource()!!.exploreKinds()`
+/// - `clearExploreKindsCache()` (Line 91-97): 委托给 BookSource 的清理逻辑
+/// - `getExploreKindsKey()` (Line 33-35, private): 委托给 BookSource 的同名私有方法
+///
+/// Flutter 实现说明:
+/// - `exploreKinds()` 和 `clearExploreKindsCache()` 直接委托给对应的 BookSource 方法,
+///   功能等价于原项目(原项目 clearExploreKindsCache 内部也是通过 exploreKindsKey
+///   操作 aCache 和 exploreKindsMap,与 BookSource.clearExploreKindsCache 完全一致)
+/// - 私有 `getExploreKindsKey()` 不单独实现,因为已被 clearExploreKindsCache 的
+///   委托调用隐式覆盖(对齐原项目的私有可见性,不暴露额外 API)
+extension BookSourcePartExtensions on BookSourcePart {
+  /// 获取发现页分类列表
+  ///
+  /// 对应原项目: BookSourceExtensions.kt Line 37-39
+  /// ```kotlin
+  /// suspend fun BookSourcePart.exploreKinds(): List<ExploreKind> {
+  ///     return getBookSource()!!.exploreKinds()
+  /// }
+  /// ```
+  ///
+  /// 委托给 [BookSource.exploreKinds]。
+  ///
+  /// 对齐原项目 `!!` 语义: 若 `getBookSource()` 返回 null 抛异常
+  /// (BookSourcePart 来自数据库视图,对应 BookSource 应存在)
+  Future<List<ExploreKind>> exploreKinds() async {
+    final source = await getBookSource();
+    if (source == null) {
+      throw StateError('BookSource not found for url: $bookSourceUrl');
+    }
+    return source.exploreKinds();
+  }
+
+  /// 清除发现页分类缓存
+  ///
+  /// 对应原项目: BookSourceExtensions.kt Line 91-97
+  /// ```kotlin
+  /// suspend fun BookSourcePart.clearExploreKindsCache() {
+  ///     withContext(Dispatchers.IO) {
+  ///         val exploreKindsKey = getExploreKindsKey()
+  ///         aCache.remove(exploreKindsKey)
+  ///         exploreKindsMap.remove(exploreKindsKey)
+  ///     }
+  /// }
+  /// ```
+  ///
+  /// 原项目通过私有 `getExploreKindsKey()` (委托 `getBookSource()!!.getExploreKindsKey()`)
+  /// 获取缓存键后操作 aCache 和 exploreKindsMap。这与 [BookSource.clearExploreKindsCache]
+  /// 的实现完全一致(同一 exploreKindsKey、同一 aCache、同一 exploreKindsMap),
+  /// 因此这里直接委托给 `BookSource.clearExploreKindsCache()`。
+  Future<void> clearExploreKindsCache() async {
+    final source = await getBookSource();
+    if (source == null) {
+      throw StateError('BookSource not found for url: $bookSourceUrl');
+    }
+    return source.clearExploreKindsCache();
   }
 }

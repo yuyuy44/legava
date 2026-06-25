@@ -46,36 +46,4 @@ class BaseSourceExtensions {
       throw ArgumentError('unknown source type: ${source.runtimeType}');
     }
   }
-
-  /// 获取源的键（唯一标识）
-  ///
-  /// 对应原项目: fun BaseSource.getKey(): String
-  ///
-  /// [source] 源对象
-  /// 返回：源的键
-  static String getKey(dynamic source) {
-    if (source is BookSource) {
-      return source.bookSourceUrl;
-    } else if (source is RssSource) {
-      return source.sourceUrl;
-    } else {
-      throw ArgumentError('unknown source type: ${source.runtimeType}');
-    }
-  }
-
-  /// 获取源的标签（名称）
-  ///
-  /// 对应原项目: fun BaseSource.getTag(): String
-  ///
-  /// [source] 源对象
-  /// 返回：源的标签/名称
-  static String getTag(dynamic source) {
-    if (source is BookSource) {
-      return source.bookSourceName;
-    } else if (source is RssSource) {
-      return source.sourceName;
-    } else {
-      throw ArgumentError('unknown source type: ${source.runtimeType}');
-    }
-  }
 }

@@ -141,7 +141,6 @@ class PreferKey {
   static const String exportNoChapterName = 'exportNoChapterName';
   static const String exportType = 'exportType';
   static const String exportPictureFile = 'exportPictureFile';
-  static const String exportBookPath = 'exportBookPath';
   static const String enableCustomExport = 'enableCustomExport';
   static const String importKeepName = 'importKeepName';
   static const String importKeepGroup = 'importKeepGroup';

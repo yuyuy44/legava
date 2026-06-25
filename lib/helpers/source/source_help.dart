@@ -163,7 +163,7 @@ class SourceHelp {
   /// [key] 书源 URL
   static Future<void> deleteBookSource(String key) async {
     await _deleteBookSourceInternal(key);
-    await AppCacheManager.clearSourceVariables();
+    appCacheClearSourceVariables();
   }
 
   /// 批量删除书源
@@ -178,7 +178,7 @@ class SourceHelp {
         await _deleteBookSourceInternal(source.bookSourceUrl);
       }
     });
-    await AppCacheManager.clearSourceVariables();
+    appCacheClearSourceVariables();
   }
 
   /// 批量删除书源（轻量级 BookSourcePart 列表版本）
@@ -194,7 +194,7 @@ class SourceHelp {
         await _deleteBookSourceInternal(source.bookSourceUrl);
       }
     });
-    await AppCacheManager.clearSourceVariables();
+    appCacheClearSourceVariables();
   }
 
   /// 内部方法：删除书源
@@ -216,7 +216,7 @@ class SourceHelp {
   /// [key] 订阅源 URL
   static Future<void> deleteRssSource(String key) async {
     await _deleteRssSourceInternal(key);
-    await AppCacheManager.clearSourceVariables();
+    appCacheClearSourceVariables();
   }
 
   /// 批量删除订阅源
@@ -231,7 +231,7 @@ class SourceHelp {
         await _deleteRssSourceInternal(source.sourceUrl);
       }
     });
-    await AppCacheManager.clearSourceVariables();
+    appCacheClearSourceVariables();
   }
 
   /// 内部方法：删除订阅源
@@ -365,16 +365,5 @@ class SourceHelp {
     if (bookSource != null) return bookSource;
 
     return await appDb.rssSourceDao.getByKey(key);
-  }
-}
-
-/// 应用缓存管理器
-class AppCacheManager {
-  /// 清除源变量缓存
-  ///
-  /// 对应原项目: AppCacheManager.clearSourceVariables()
-  static Future<void> clearSourceVariables() async {
-    // 调用全局函数
-    appCacheClearSourceVariables();
   }
 }

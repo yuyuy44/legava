@@ -65,7 +65,7 @@ void main() {
       expect(BackupConfig.ignorePrefKeys, [
         'defaultCover',
         'defaultCoverDark',
-        'backupPath',
+        'backupUri', // PreferKey.backupPath 实际值为 'backupUri'（与原项目一致）
         'defaultBookTreeUri',
         'webDavDeviceName',
         'launcherIcon',
@@ -90,15 +90,15 @@ void main() {
         'hideStatusBar',
         'hideNavigationBar',
         'autoReadSpeed',
-        'clickActionTL',
-        'clickActionTC',
-        'clickActionTR',
-        'clickActionML',
-        'clickActionMC',
-        'clickActionMR',
-        'clickActionBL',
-        'clickActionBC',
-        'clickActionBR',
+        'clickActionTopLeft',
+        'clickActionTopCenter',
+        'clickActionTopRight',
+        'clickActionMiddleLeft',
+        'clickActionMiddleCenter',
+        'clickActionMiddleRight',
+        'clickActionBottomLeft',
+        'clickActionBottomCenter',
+        'clickActionBottomRight',
       ]);
     });
 
@@ -110,18 +110,18 @@ void main() {
   group('themePrefKeys', () {
     test('contains expected keys', () {
       expect(BackupConfig.themePrefKeys, [
-        'cPrimary',
-        'cAccent',
-        'cBackground',
-        'cBBackground',
-        'bgImage',
-        'bgImageBlurring',
-        'cNPrimary',
-        'cNAccent',
-        'cNBackground',
-        'cNBBackground',
-        'bgImageN',
-        'bgImageNBlurring',
+        'colorPrimary',
+        'colorAccent',
+        'colorBackground',
+        'colorBottomBackground',
+        'backgroundImage',
+        'backgroundImageBlurring',
+        'colorPrimaryNight',
+        'colorAccentNight',
+        'colorBackgroundNight',
+        'colorBottomBackgroundNight',
+        'backgroundImageNight',
+        'backgroundImageNightBlurring',
       ]);
     });
 
@@ -194,8 +194,8 @@ void main() {
       expect(BackupConfig.keyIsNotIgnore('defaultCoverDark'), false);
     });
 
-    test('returns false for backupPath', () {
-      expect(BackupConfig.keyIsNotIgnore('backupPath'), false);
+    test('returns false for backupPath (PreferKey.backupPath = backupUri)', () {
+      expect(BackupConfig.keyIsNotIgnore('backupUri'), false);
     });
 
     test('returns false for defaultBookTreeUri', () {
@@ -253,12 +253,12 @@ void main() {
 
   group('keyIsNotIgnore - ignoreThemeConfig', () {
     test('returns true for themePrefKey when ignoreThemeConfig is false', () {
-      expect(BackupConfig.keyIsNotIgnore('cPrimary'), true);
+      expect(BackupConfig.keyIsNotIgnore('colorPrimary'), true);
     });
 
     test('returns false for themePrefKey when ignoreThemeConfig is true', () {
       BackupConfig.ignoreConfig['themeConfig'] = true;
-      expect(BackupConfig.keyIsNotIgnore('cPrimary'), false);
+      expect(BackupConfig.keyIsNotIgnore('colorPrimary'), false);
     });
 
     test('returns false for all themePrefKeys when ignoreThemeConfig is true',
@@ -438,7 +438,7 @@ void main() {
       BackupConfig.ignoreConfig['readConfig'] = true;
       BackupConfig.ignoreConfig['themeConfig'] = true;
       expect(BackupConfig.keyIsNotIgnore('readStyleSelect'), false);
-      expect(BackupConfig.keyIsNotIgnore('cPrimary'), false);
+      expect(BackupConfig.keyIsNotIgnore('colorPrimary'), false);
     });
 
     test('returns true for non-ignored key when some configs are ignored', () {
@@ -458,7 +458,7 @@ void main() {
       BackupConfig.ignoreConfig['threadCount'] = true;
 
       expect(BackupConfig.keyIsNotIgnore('readStyleSelect'), false);
-      expect(BackupConfig.keyIsNotIgnore('cPrimary'), false);
+      expect(BackupConfig.keyIsNotIgnore('colorPrimary'), false);
       expect(BackupConfig.keyIsNotIgnore('useDefaultCover'), false);
       expect(BackupConfig.keyIsNotIgnore('themeMode'), false);
       expect(BackupConfig.keyIsNotIgnore('bookshelfLayout'), false);

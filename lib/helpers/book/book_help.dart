@@ -322,11 +322,8 @@ class BookHelp {
     var ret = true;
     final content = await getContent(book, bookChapter);
     if (content != null) {
-      final imgPattern = RegExp(
-        r'<img[^>]*src\s*=\s*["\x27]?([^"\x27>\s]+)["\x27]?[^>]*>',
-        caseSensitive: false,
-      );
-      for (final match in imgPattern.allMatches(content)) {
+      // 对齐原项目 BookHelp.kt L366: val matcher = AppPattern.imgPattern.matcher(it)
+      for (final match in AppPattern.imgPattern.allMatches(content)) {
         final src = match.group(1);
         if (src != null) {
           final imageFile = await getImage(book, src);
@@ -509,6 +506,17 @@ class BookHelp {
 
   /// 保存单张图片（对应原项目 saveImage Line 219-262）
   ///
+  /// 原项目并发控制流程：
+  /// 1. Check1: isImageExist → return
+  /// 2. synchronized: getOrPut Mutex for src
+  /// 3. mutex.lock() (阻塞，等待前一个调用者完成)
+  /// 4. Check2: isImageExist → return (双重检查)
+  /// 5. 下载图片
+  /// 6. finally: downloadImages.remove(src) + mutex.unlock()
+  ///
+  /// 关键对齐点：等待中的调用者在 mutex.lock() 返回后，必须执行 Check2（双重检查）。
+  /// 如果首个下载失败，等待的调用者应成为新的 owner 重试下载。
+  ///
   /// [bookSource] 书源对象
   /// [book] 书籍对象
   /// [src] 图片URL
@@ -519,86 +527,97 @@ class BookHelp {
     String src, [
     BookChapter? chapter,
   ]) async {
-    // 1. 检查图片是否已存在
+    // 1. Check1: 检查图片是否已存在（对应原项目 Line 225-227）
     if (await isImageExist(book, src)) {
       return;
     }
 
-    // 2. 防止重复下载（对应原项目 downloadImages Mutex）
-    // 原项目使用 ConcurrentHashMap<String, Mutex> + mutex.lock() 实现并发控制：
-    // - 首个调用者创建 Mutex 并 lock（成功）
-    // - 后续调用者获取同一 Mutex 并 lock（阻塞，直到首个调用者 unlock）
-    Completer<void>? existingCompleter;
-    Completer<void>? myCompleter;
-    synchronized(() {
-      if (_downloadingImages.containsKey(src)) {
-        // 已有下载在进行，获取已有的 Completer 用于等待
-        existingCompleter = _downloadingImages[src];
-      } else {
-        // 首次下载，创建新的 Completer 并注册
-        myCompleter = Completer<void>();
-        _downloadingImages[src] = myCompleter!;
-      }
-    });
+    // 对应原项目: val mutex = synchronized(this) { downloadImages.getOrPut(src) { Mutex() } }
+    // 使用 while 循环模拟原项目的 mutex.lock() + Check2 行为：
+    // - 首次调用: 创建 Completer，成为 owner，执行 Check2 → 下载
+    // - 并发调用: 获取已有 Completer，await (阻塞等待)
+    //   - 等待结束后执行 Check2 (双重检查)
+    //   - 若 Check2 为 true (下载成功): return
+    //   - 若 Check2 为 false (下载失败): 循环回去，成为新 owner 重试
+    while (true) {
+      Completer<void>? myCompleter;
+      Future<void>? waitFuture;
 
-    // 如果已经在下载，等待完成
-    if (existingCompleter != null) {
-      await existingCompleter!.future;
-      return;
-    }
-
-    try {
-      // 3. 双重检查（防止在等待期间已被下载）
-      if (await isImageExist(book, src)) {
-        return;
-      }
-
-      // 4. 下载图片（对应原项目 AnalyzeUrl.getByteArrayAwait）
-      // bookSource 为 null 时使用空 URL 构建 AnalyzeUrl
-      final analyzeUrl = AnalyzeUrl(
-        mUrl: src,
-        source: bookSource,
-        baseUrl: bookSource?.bookSourceUrl ?? '',
-      );
-      final bytesList = await analyzeUrl.getByteArrayAwait();
-      final bytes = Uint8List.fromList(bytesList);
-
-      // 5. 图片解密（对应原项目 runScriptWithContext { ImageUtils.decode() } Line 241-253）
-      // 原项目使用 runScriptWithContext 包裹 ImageUtils.decode，确保 Rhino 上下文正确
-      // Flutter 中使用 ImageUtils.decodeAsync 异步执行解密
-      // 关键对齐：原项目中 decode 返回 null 时 ?.let 不执行，即不写入文件
-      final decodedBytes = await ImageUtils.decodeAsync(
-        src,
-        bytes,
-        false, // isCover = false，章节图片
-        bookSource,
-        book: book,
-      );
-
-      // 对应原项目 runScriptWithContext { ... }?.let { ... }
-      // 当 decodedBytes 为 null（解密失败）时，不写入文件，与原项目对齐
-      if (decodedBytes != null) {
-        // 6. 验证图片有效性（对应原项目 checkImage Line 246-250）
-        // 原项目：即使数据异常也写入文件，避免每次重新下载
-        if (!_checkImage(decodedBytes)) {
-          AppLog().put(
-            '${book.name} ${chapter?.title} 图片 $src 下载错误 数据异常',
-          );
-        }
-        // 7. 写入文件
-        await writeImage(book, src, decodedBytes);
-      }
-    } catch (e) {
-      // 对应原项目 Line 254-258: coroutineContext.ensureActive() + AppLog.put
-      AppLog().put(
-        '${book.name} ${chapter?.title} 图片 $src 下载失败\n$e',
-      );
-    } finally {
-      // 8. 移除下载标记（对应原项目 downloadImages.remove + mutex.unlock）
+      // 2. 获取或创建 Completer（对应原项目 getOrPut Mutex）
       synchronized(() {
-        _downloadingImages.remove(src);
+        if (_downloadingImages.containsKey(src)) {
+          // 已有下载在进行，获取已有的 Completer 用于等待
+          waitFuture = _downloadingImages[src]!.future;
+        } else {
+          // 首次下载（或前一个下载失败后重试），创建新的 Completer 并注册
+          myCompleter = Completer<void>();
+          _downloadingImages[src] = myCompleter!;
+        }
       });
-      myCompleter?.complete();
+
+      // 3. 如果已经在下载，等待完成（对应原项目 mutex.lock() 阻塞）
+      if (waitFuture != null) {
+        await waitFuture;
+        // 4. 双重检查（对应原项目 mutex.lock() 后的 Check2 Line 233-235）
+        // 关键对齐: 等待结束后必须检查图片是否存在，而不是直接返回
+        if (await isImageExist(book, src)) {
+          return;
+        }
+        // 首个下载可能失败，循环回去成为新的 owner 重试下载
+        continue;
+      }
+
+      // 5. 作为 owner 执行下载
+      try {
+        // Check2 (双重检查，防止在等待 Completer 创建期间已被下载)
+        if (await isImageExist(book, src)) {
+          return;
+        }
+
+        // 6. 下载图片（对应原项目 AnalyzeUrl.getByteArrayAwait）
+        final analyzeUrl = AnalyzeUrl(
+          mUrl: src,
+          source: bookSource,
+          baseUrl: bookSource?.bookSourceUrl ?? '',
+        );
+        final bytesList = await analyzeUrl.getByteArrayAwait();
+        final bytes = Uint8List.fromList(bytesList);
+
+        // 7. 图片解密（对应原项目 runScriptWithContext { ImageUtils.decode() } Line 241-253）
+        final decodedBytes = await ImageUtils.decodeAsync(
+          src,
+          bytes,
+          false, // isCover = false，章节图片
+          bookSource,
+          book: book,
+        );
+
+        // 对应原项目 runScriptWithContext { ... }?.let { ... }
+        // 当 decodedBytes 为 null（解密失败）时，不写入文件，与原项目对齐
+        if (decodedBytes != null) {
+          // 8. 验证图片有效性（对应原项目 checkImage Line 246-250）
+          // 原项目：即使数据异常也写入文件，避免每次重新下载
+          if (!_checkImage(decodedBytes)) {
+            AppLog().put(
+              '${book.name} ${chapter?.title} 图片 $src 下载错误 数据异常',
+            );
+          }
+          // 9. 写入文件
+          await writeImage(book, src, decodedBytes);
+        }
+      } catch (e) {
+        // 对应原项目 Line 254-258: coroutineContext.ensureActive() + AppLog.put
+        AppLog().put(
+          '${book.name} ${chapter?.title} 图片 $src 下载失败\n$e',
+        );
+      } finally {
+        // 10. 移除下载标记（对应原项目 downloadImages.remove + mutex.unlock）
+        synchronized(() {
+          _downloadingImages.remove(src);
+        });
+        myCompleter?.complete();
+      }
+      return;
     }
   }
 

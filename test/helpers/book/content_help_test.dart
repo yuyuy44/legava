@@ -47,8 +47,8 @@ void main() {
       const chapterName = '第一章';
       final result = ContentHelp.reSegment(input, chapterName);
 
-      // 应该保持引号完整性
-      expect(result.contains('"'), isTrue);
+      // 对齐原项目：ASCII 双引号会被统一转换为中文弯引号 \u201c/\u201d
+      expect(result.contains('"') || result.contains('\u201c'), isTrue);
       expect(result.contains('你好世界'), isTrue);
     });
 

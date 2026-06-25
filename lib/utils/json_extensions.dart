@@ -1,13 +1,15 @@
 import 'dart:convert';
+import 'package:json_path/json_path.dart';
 import 'result.dart'; // Result
 
-/// JSON 扩展工具类 - 对应原 Android 项目的 GsonExtensions.kt
+/// JSON 扩展工具类 - 对应原 Android 项目的 GsonExtensions.kt + JsonExtensions.kt
 ///
 /// 统一的 JSON 处理入口，封装了：
 /// - dart:convert 的基础功能
 /// - json_serializable 的序列化辅助
 /// - 动态 JSON 解析和安全取值
 /// - JSON 格式化、验证等工具功能
+/// - JSON Path 表达式查询（对应原项目 JsonExtensions.kt 的 jsonPath/readString/readBool/readInt/readLong）
 ///
 /// 使用本类后，只需导入这一个文件即可处理所有 JSON 相关操作
 class JsonExtensions {
@@ -310,6 +312,105 @@ class JsonExtensions {
     }
 
     return result;
+  }
+
+  // ==================== JSON Path 查询（对应原项目 JsonExtensions.kt）====================
+
+  /// 解析 JSON 字符串为可查询的上下文对象
+  ///
+  /// 对应原项目: `jsonPath.parse(json)` 返回 `ReadContext`
+  ///
+  /// 原项目使用 Jayway JsonPath 库的 `ParseContext`，配置了 `SUPPRESS_EXCEPTIONS` 选项。
+  /// Flutter 使用 `json_path` 包，返回解析后的 `Map` 或 `List` 对象，
+  /// 后续可通过 [readString]/[readBool]/[readInt]/[readLong] 按 JSON Path 表达式读取值。
+  ///
+  /// [json] JSON 字符串
+  /// 返回: 解析后的数据对象（Map 或 List），解析失败返回 null
+  static dynamic jsonPathParse(String json) {
+    if (json.isEmpty) return null;
+    try {
+      return jsonDecode(json);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 按 JSON Path 表达式读取值
+  ///
+  /// 内部辅助方法，对应原项目 `ReadContext.read(path, Class)` 的通用读取。
+  /// 使用 `json_path` 包编译路径表达式并查询。
+  ///
+  /// [context] 由 [jsonPathParse] 返回的数据对象
+  /// [path] JSON Path 表达式（如 `$.name`、`$.data.list[0]`）
+  /// 返回: 匹配到的第一个值，未匹配返回 null
+  static dynamic _readByPath(dynamic context, String path) {
+    if (context == null) return null;
+    try {
+      final jsonPath = JsonPath(path);
+      final matches = jsonPath.read(context);
+      if (matches.isEmpty) return null;
+      return matches.first.value;
+    } catch (e) {
+      // 对应原项目 Option.SUPPRESS_EXCEPTIONS: 异常时返回 null
+      return null;
+    }
+  }
+
+  /// 按 JSON Path 表达式读取字符串
+  ///
+  /// 对应原项目: `ReadContext.readString(path): String?`
+  ///
+  /// [context] 由 [jsonPathParse] 返回的数据对象
+  /// [path] JSON Path 表达式（如 `$.name`）
+  /// 返回: 字符串值，未匹配返回 null
+  static String? readString(dynamic context, String path) {
+    final value = _readByPath(context, path);
+    if (value == null) return null;
+    return value.toString();
+  }
+
+  /// 按 JSON Path 表达式读取布尔值
+  ///
+  /// 对应原项目: `ReadContext.readBool(path): Boolean?`
+  ///
+  /// [context] 由 [jsonPathParse] 返回的数据对象
+  /// [path] JSON Path 表达式（如 `$.enabled`）
+  /// 返回: 布尔值，未匹配或类型不符返回 null
+  static bool? readBool(dynamic context, String path) {
+    final value = _readByPath(context, path);
+    if (value is bool) return value;
+    if (value is String) {
+      return value.toLowerCase() == 'true';
+    }
+    return null;
+  }
+
+  /// 按 JSON Path 表达式读取整数
+  ///
+  /// 对应原项目: `ReadContext.readInt(path): Int?`
+  ///
+  /// [context] 由 [jsonPathParse] 返回的数据对象
+  /// [path] JSON Path 表达式（如 `$.order`）
+  /// 返回: 整数值，未匹配或类型不符返回 null
+  static int? readInt(dynamic context, String path) {
+    final value = _readByPath(context, path);
+    if (value is int) return value;
+    if (value is double) return value.toInt();
+    if (value is String) return int.tryParse(value);
+    return null;
+  }
+
+  /// 按 JSON Path 表达式读取长整数
+  ///
+  /// 对应原项目: `ReadContext.readLong(path): Long?`
+  ///
+  /// Dart 中 int 和 long 都是 64 位整数，此方法与 [readInt] 行为一致。
+  ///
+  /// [context] 由 [jsonPathParse] 返回的数据对象
+  /// [path] JSON Path 表达式（如 `$.id`）
+  /// 返回: 长整数值，未匹配或类型不符返回 null
+  static int? readLong(dynamic context, String path) {
+    return readInt(context, path);
   }
 }
 

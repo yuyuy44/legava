@@ -8,6 +8,7 @@ import 'package:legado_flutter/data/entities/rss_read_record.dart';
 AppDatabase createTestDb() => AppDatabase(NativeDatabase.memory());
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late AppDatabase db;
   late RssReadRecordDao dao;
 

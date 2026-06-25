@@ -50,6 +50,7 @@ BookChapter _createChapter({
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late AppDatabase db;
   late BookChapterDao dao;
 

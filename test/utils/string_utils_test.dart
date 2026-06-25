@@ -277,19 +277,20 @@ void main() {
       });
 
       test('parses Chinese number 二十', () {
-        // The algorithm processes right-to-left: 二=2(temp), 十=10 → temp=2*10=20+0=20
-        // But actual implementation: 十(10) with temp=0 → temp=1, result+=1*10=10; 二(2) temp=2, result+=2*1=2 → total=12
-        // This matches the original project's _chineseNumToInt algorithm
-        expect(StringUtils.stringToInt('二十'), 12);
+        // 算法从左到右处理: 二=2(tmp), 十=10 → result+=10*2=20
+        // 与原项目 chineseNumToInt 一致
+        expect(StringUtils.stringToInt('二十'), 20);
       });
 
       test('parses Chinese number 三十五', () {
-        // Right-to-left: 五=5(temp), 十=10 → temp=5*10=50+0=50; 三=3, result+=3*1=3 → total=53
-        expect(StringUtils.stringToInt('三十五'), 53);
+        // 三=3(tmp), 十=10 → result+=10*3=30; 五=5(tmp) → result+tmp=35
+        expect(StringUtils.stringToInt('三十五'), 35);
       });
 
-      test('empty string returns -1', () {
-        expect(StringUtils.stringToInt(''), -1);
+      test('empty string returns 0', () {
+        // 空字符串: int.tryParse 失败, chineseNumToInt 返回 0+0+0=0
+        // 与原项目一致
+        expect(StringUtils.stringToInt(''), 0);
       });
 
       test('non-numeric returns -1', () {

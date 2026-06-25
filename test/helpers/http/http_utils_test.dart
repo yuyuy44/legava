@@ -106,27 +106,26 @@ void main() {
       expect(result, contains('key='));
     });
 
-    test('with encoded=false manually encodes then Uri.replace encodes again', () {
-      // The implementation double-encodes: Uri.encodeComponent first,
-      // then Uri.replace(queryParameters:) encodes again.
+    test('with encoded=false encodes value once (aligned with addQueryParameter)', () {
+      // 对应原项目 OkHttpUtils.kt: httpBuilder.addQueryParameter(key, value)
+      // 未编码的值由 Uri.replace(queryParameters:) 自动进行单次编码，
+      // 与 OkHttp 的 addQueryParameter 单次编码行为一致。
       final result = HttpUtils.buildGetUrl(
         'https://example.com/api',
         {'q': 'hello world'},
         encoded: false,
       );
-      // 'hello world' -> Uri.encodeComponent -> 'hello%20world'
-      // -> Uri.replace -> 'hello%2520world' (double encoded)
-      expect(result, contains('q=hello%2520world'));
+      // 'hello world' -> Uri.replace(queryParameters:) -> 'hello+world' (单次编码)
+      expect(result, contains('q=hello+world'));
     });
 
-    test('encodes special characters in values by default (double-encoded)', () {
+    test('encodes special characters in values by default (single-encoded)', () {
       final result = HttpUtils.buildGetUrl(
         'https://example.com/api',
         {'q': 'a&b=c'},
       );
-      // 'a&b=c' -> Uri.encodeComponent -> 'a%26b%3Dc'
-      // -> Uri.replace -> 'a%2526b%253Dc'
-      expect(result, contains('q=a%2526b%253Dc'));
+      // 'a&b=c' -> Uri.replace(queryParameters:) -> 'a%26b%3Dc' (单次编码)
+      expect(result, contains('q=a%26b%3Dc'));
     });
 
     test('encodes Chinese characters in values', () {
@@ -165,14 +164,13 @@ void main() {
       expect(result, contains('key'));
     });
 
-    test('encodes slash character in value (double-encoded)', () {
+    test('encodes slash character in value (single-encoded)', () {
       final result = HttpUtils.buildGetUrl(
         'https://example.com/api',
         {'path': 'a/b/c'},
       );
-      // 'a/b/c' -> Uri.encodeComponent -> 'a%2Fb%2Fc'
-      // -> Uri.replace -> 'a%252Fb%252Fc'
-      expect(result, contains('path=a%252Fb%252Fc'));
+      // 'a/b/c' -> Uri.replace(queryParameters:) -> 'a%2Fb%2Fc' (单次编码)
+      expect(result, contains('path=a%2Fb%2Fc'));
     });
 
     test('simple alphanumeric values are not double-encoded', () {

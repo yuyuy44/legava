@@ -4,7 +4,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
-import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_source_part.dart';
 import 'package:legado_flutter/data/entities/rule/explore_kind.dart';
 import 'package:legado_flutter/data/entities/rule/flex_child_style.dart';
@@ -298,20 +297,19 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   }
 
   /// 刷新探索分类
+  ///
+  /// 对应原项目 ExploreAdapter 中刷新分类的逻辑:
+  /// 直接调用 BookSourcePart.clearExploreKindsCache() 扩展方法,
+  /// 内部委托给 BookSource.clearExploreKindsCache()。
   void _refreshExplore(
     BookSourcePart source,
     int index,
     ExploreViewModel viewModel,
   ) async {
     try {
-      final bookSource = await appDb.bookSourceDao.getBookSource(
-        source.bookSourceUrl,
-      );
-      if (bookSource != null) {
-        await bookSource.clearExploreKindsCache();
-      }
+      await source.clearExploreKindsCache();
     } catch (e) {
-      // 忽略
+      // 忽略(BookSource 不存在等异常)
     }
     viewModel.compressExplore();
     viewModel.toggleExpand(index);
@@ -395,27 +393,16 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
 
   /// 加载探索分类
   ///
-  /// 对应原项目 ExploreAdapter.convert() 中 exIndex == position 的逻辑
+  /// 对应原项目 ExploreAdapter.convert() 中 exIndex == position 的逻辑:
+  /// 直接调用 BookSourcePart.exploreKinds() 扩展方法,
+  /// 内部委托给 BookSource.exploreKinds()。
   Future<void> _loadExploreKinds() async {
     setState(() {
       _isLoadingKinds = true;
     });
 
     try {
-      final bookSource = await appDb.bookSourceDao.getBookSource(
-        widget.source.bookSourceUrl,
-      );
-
-      if (bookSource == null) {
-        if (!mounted) return;
-        setState(() {
-          _isLoadingKinds = false;
-          _exploreKinds = [];
-        });
-        return;
-      }
-
-      final kinds = await bookSource.exploreKinds();
+      final kinds = await widget.source.exploreKinds();
 
       if (!mounted) return;
       setState(() {

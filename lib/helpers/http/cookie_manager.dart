@@ -28,41 +28,93 @@ class CookieManager {
 
   /// 从Set-Cookie响应头解析并保存Cookie
   ///
+  /// 对应原项目: CookieManager.saveCookiesFromHeaders Line 41-50
+  ///
+  /// ```kotlin
+  /// private fun saveCookiesFromHeaders(url: HttpUrl, headers: Headers) {
+  ///     val domain = NetworkUtils.getSubDomain(url.toString())
+  ///     val cookies = Cookie.parseAll(url, headers)
+  ///
+  ///     val sessionCookie = cookies.filter { !it.persistent }.getString()
+  ///     updateSessionCookie(domain, sessionCookie)
+  ///
+  ///     val cookieString = cookies.filter { it.persistent }.getString()
+  ///     CookieStore.replaceCookie(domain, cookieString)
+  /// }
+  /// ```
+  ///
+  /// 与原项目一致地区分 session/persistent Cookie:
+  /// - session Cookie (无 expires 且无 max-age,或 max-age <= 0):
+  ///   通过 [updateSessionCookie] 存入内存 `${domain}_session_cookie`,应用重启后失效
+  /// - persistent Cookie (有 expires 或 max-age > 0):
+  ///   通过 [CookieStore.replaceCookie] 存入 `${domain}_cookie`,持久化到数据库
+  ///
   /// [url] 请求URL
-  /// [setCookieHeader] Set-Cookie响应头值
+  /// [setCookieHeader] 单个 Set-Cookie 响应头值(每次调用处理一个 Cookie)
   void saveCookieFromResponse(String url, String setCookieHeader) {
     if (setCookieHeader.isEmpty) return;
 
     try {
       final domain = NetworkUtils.getSubDomain(url);
 
-      // 解析Cookie名值对（简化版，不处理Expires/Path等属性）
-      final cookies = <String>[];
-      final parts = setCookieHeader.split(';');
+      // 解析 Cookie(对齐原项目 Cookie.parseAll,但每次只处理一个 Set-Cookie 头)
+      final parsed = _parseSetCookie(setCookieHeader);
+      if (parsed == null) return;
 
-      for (final part in parts) {
-        final trimmed = part.trim();
-        if (trimmed.contains('=')) {
-          final kv = trimmed.split('=');
-          if (kv.length >= 2 &&
-              !kv[0].toLowerCase().startsWith('path') &&
-              !kv[0].toLowerCase().startsWith('domain') &&
-              !kv[0].toLowerCase().startsWith('expires') &&
-              !kv[0].toLowerCase().startsWith('max-age') &&
-              !kv[0].toLowerCase().startsWith('secure') &&
-              !kv[0].toLowerCase().startsWith('httponly')) {
-            cookies.add('${kv[0]}=${kv.sublist(1).join('=')}');
-          }
-        }
-      }
+      final cookieStr = '${parsed.name}=${parsed.value}';
 
-      if (cookies.isNotEmpty) {
-        final cookieStr = cookies.join('; ');
-        _store.setCookie(domain, cookieStr);
+      // 区分 session/persistent Cookie(对齐原项目 Line 45-49)
+      if (parsed.persistent) {
+        // 持久 Cookie: replaceCookie 内部会合并新旧 Cookie(对齐原项目批量替换语义)
+        _store.replaceCookie(domain, cookieStr);
+      } else {
+        // 会话 Cookie: updateSessionCookie 内部会合并(对齐原项目)
+        updateSessionCookie(domain, cookieStr);
       }
     } catch (e) {
       // 解析失败，忽略
     }
+  }
+
+  /// 解析单个 Set-Cookie 头值为 [_ParsedCookie]
+  ///
+  /// 对应原项目 okhttp3.Cookie.parse(url, header)
+  ///
+  /// Set-Cookie 头格式: `name=value; Expires=...; Max-Age=...; Path=...; Domain=...; Secure; HttpOnly`
+  /// 第一段是 name=value,后续是属性(以 `;` 分隔)
+  _ParsedCookie? _parseSetCookie(String header) {
+    final parts = header.split(';');
+    if (parts.isEmpty) return null;
+
+    // 第一部分是 name=value
+    final firstPart = parts[0].trim();
+    final eqIndex = firstPart.indexOf('=');
+    if (eqIndex <= 0) return null;
+
+    final name = firstPart.substring(0, eqIndex).trim();
+    final value = firstPart.substring(eqIndex + 1).trim();
+    if (name.isEmpty) return null;
+
+    DateTime? expires;
+    int? maxAge;
+
+    // 解析属性(对齐原项目 okhttp3.Cookie 对 expires/max-age 的处理)
+    for (var i = 1; i < parts.length; i++) {
+      final attr = parts[i].trim();
+      if (attr.isEmpty) continue;
+      final lower = attr.toLowerCase();
+      if (lower.startsWith('max-age=')) {
+        maxAge = int.tryParse(attr.substring(8));
+      } else if (lower.startsWith('expires=')) {
+        try {
+          expires = HttpDate.parse(attr.substring(8).trim());
+        } catch (_) {
+          // 日期解析失败,忽略(原项目 okhttp3.Cookie.parse 也会忽略无效日期)
+        }
+      }
+    }
+
+    return _ParsedCookie(name, value, expires: expires, maxAge: maxAge);
   }
 
   /// 获取指定URL的Cookie字符串
@@ -306,3 +358,32 @@ class CookieManager {
 
 /// 全局CookieManager实例
 final cookieManager = CookieManager();
+
+/// 解析后的 Cookie 数据(对应原项目 okhttp3.Cookie 的相关属性)
+///
+/// 仅保留 [saveCookieFromResponse] 区分 session/persistent 所需的属性:
+/// - [expires]: Expires 属性(对应原项目 Cookie.expires)
+/// - [maxAge]: Max-Age 属性(对应原项目 Cookie.maxAge)
+class _ParsedCookie {
+  final String name;
+  final String value;
+  final DateTime? expires;
+  final int? maxAge;
+
+  _ParsedCookie(this.name, this.value, {this.expires, this.maxAge});
+
+  /// 是否为持久 Cookie(对应原项目 okhttp3.Cookie.persistent)
+  ///
+  /// 原项目 okhttp3.Cookie.persistent 实现:
+  /// "if either 'expires' or 'max-age' is present, the cookie is persistent"
+  ///
+  /// 对齐原项目逻辑:
+  /// - 有 max-age 且 > 0: 持久
+  /// - 有 max-age 且 <= 0: 非持久(立即过期,视为 session)
+  /// - 无 max-age 但有 expires: 持久
+  /// - 都没有: 非持久(session)
+  bool get persistent {
+    if (maxAge != null) return maxAge! > 0;
+    return expires != null;
+  }
+}

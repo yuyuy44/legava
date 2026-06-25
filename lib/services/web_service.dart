@@ -1098,11 +1098,11 @@ class WebService {
       final body = await request.readAsString();
 
       if (body.isNotEmpty) {
-        // 保存配置
-        CacheManager().put('webReadConfig', body);
+        // 保存配置（对齐原项目 CacheManager.put，写入数据库）
+        await cachePut('webReadConfig', body);
       } else {
-        // 删除配置
-        CacheManager().deleteMemory('webReadConfig');
+        // 删除配置（对齐原项目 CacheManager.delete）
+        await cacheDelete('webReadConfig');
       }
 
       return _jsonResponse({'isSuccess': true, 'data': ''});
@@ -1114,9 +1114,11 @@ class WebService {
   /// 获取 Web 阅读配置（对应原项目 BookController.getWebReadConfig Line 318-323）
   Future<shelf.Response> _handleGetWebReadConfig() async {
     try {
-      final data = CacheManager().get('webReadConfig');
+      // 对齐原项目: CacheManager.get("webReadConfig") (同步查DB)
+      // Flutter 使用异步 cacheGet 查询数据库（Dart 平台限制）
+      final data = await cacheGet('webReadConfig');
 
-      if (data.isEmpty) {
+      if (data == null || data.isEmpty) {
         return _jsonResponse({'isSuccess': false, 'errorMsg': '没有配置'});
       }
 

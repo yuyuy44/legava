@@ -1,6 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legado_flutter/helpers/html_formatter.dart';
 
+/// HtmlFormatter 单元测试
+///
+/// 测试对齐原 Android 项目 HtmlFormatter.kt 的正则替换行为：
+/// - format() 使用正则移除标签，添加 `　　`（全角空格）作为段落缩进
+/// - format() 仅移除标签本身，不删除 script/style 的文本内容
+/// - stripTags() 使用 html_parser 解析后取 .text
 void main() {
   group('HtmlFormatter', () {
     // ============================================================
@@ -15,79 +21,85 @@ void main() {
         expect(HtmlFormatter.format(''), '');
       });
 
-      test('returns trimmed plain text unchanged', () {
+      test('returns plain text unchanged when no tags and no leading whitespace', () {
         expect(HtmlFormatter.format('hello world'), 'hello world');
       });
 
-      test('strips HTML tags and returns text', () {
-        expect(HtmlFormatter.format('<p>Hello</p>'), 'Hello');
+      test('strips HTML tags and adds full-width indent', () {
+        // 对齐原项目：wrapHtmlRegex 将 <p></p> 替换为 \n，再经 indent 处理
+        expect(HtmlFormatter.format('<p>Hello</p>'), '　　Hello');
       });
 
-      test('strips nested HTML tags', () {
+      test('strips nested HTML tags and adds indent', () {
         expect(
           HtmlFormatter.format('<div><p>Hello <b>World</b></p></div>'),
-          'Hello World',
+          '　　Hello World',
         );
       });
 
-      test('removes script tag content', () {
+      test('removes script tags but keeps text content', () {
+        // 对齐原项目：otherHtmlRegex 只移除标签，不删除 script 内文本
         expect(
           HtmlFormatter.format(
             '<p>Visible</p><script>var x = 1;</script><p>Text</p>',
           ),
-          'VisibleText',
+          '　　Visible\n　　var x = 1;\n　　Text',
         );
       });
 
-      test('removes style tag content', () {
+      test('removes style tags but keeps text content', () {
         expect(
           HtmlFormatter.format(
             '<p>Content</p><style>.cls { color: red; }</style><p>More</p>',
           ),
-          'ContentMore',
+          '　　Content\n　　.cls { color: red; }\n　　More',
         );
       });
 
-      test('removes both script and style tags', () {
+      test('removes both script and style tags but keeps text', () {
         expect(
           HtmlFormatter.format(
             '<style>body{}</style><p>Hello</p><script>alert(1)</script>',
           ),
-          'Hello',
+          'body{}\n　　Hello\n　　alert(1)',
         );
       });
 
-      test('collapses multiple whitespace into single space', () {
-        // Whitespace between tags is preserved and collapsed
+      test('collapses multiple whitespace between blocks into indent newline', () {
+        // wrapHtmlRegex 将 </p> <p> 转为 \n\n，再经 indent1Regex 收敛为 \n　　
         expect(
           HtmlFormatter.format('<p>Hello</p>\n\n\n<p>World</p>'),
-          'Hello World',
+          '　　Hello\n　　World',
         );
       });
 
-      test('trims leading and trailing whitespace', () {
-        expect(HtmlFormatter.format('  <p>Hello</p>  '), 'Hello');
+      test('trims leading and trailing whitespace but adds indent', () {
+        // 对齐原项目：indent2Regex 将 ^[\n\s]+ 替换为 　　
+        expect(HtmlFormatter.format('  <p>Hello</p>  '), '　　Hello');
       });
 
-      test('handles Chinese content in HTML', () {
-        // Adjacent block elements concatenate without spaces
-        expect(HtmlFormatter.format('<p>你好世界</p><div>测试内容</div>'), '你好世界测试内容');
+      test('handles Chinese content in HTML with indent', () {
+        expect(
+          HtmlFormatter.format('<p>你好世界</p><div>测试内容</div>'),
+          '　　你好世界\n　　测试内容',
+        );
       });
 
       test('handles mixed Chinese and English content', () {
-        // Inline elements like <span> don't add spaces either
+        // </p> 被 wrapHtmlRegex 替换为 \n，<span>/</span> 被 otherHtmlRegex 移除
         expect(
           HtmlFormatter.format('<p>Hello 你好</p><span>World 世界</span>'),
-          'Hello 你好World 世界',
+          '　　Hello 你好\n　　World 世界',
         );
       });
 
-      test('handles self-closing tags', () {
-        // <br/> in html_parser doesn't produce whitespace in .text
-        expect(HtmlFormatter.format('<p>Line1<br/>Line2</p>'), 'Line1Line2');
+      test('handles self-closing tags like br', () {
+        // <br/> 被 wrapHtmlRegex 替换为 \n
+        expect(HtmlFormatter.format('<p>Line1<br/>Line2</p>'), '　　Line1\n　　Line2');
       });
 
       test('handles HTML with attributes', () {
+        // <a> 不在 wrapHtmlRegex 列表，仅被 otherHtmlRegex 移除
         expect(
           HtmlFormatter.format(
             '<a href="https://example.com" class="link">Click</a>',
@@ -96,10 +108,9 @@ void main() {
         );
       });
 
-      test('returns trimmed original on parse failure', () {
-        // Malformed input that might cause parser issues should still return
-        // something reasonable — the catch block returns html.trim()
-        expect(HtmlFormatter.format('  plain text  '), 'plain text');
+      test('returns trimmed original on plain text with whitespace', () {
+        // 无标签时，indent2Regex 将前导空白替换为 　　，lastRegex 移除尾随空白
+        expect(HtmlFormatter.format('  plain text  '), '　　plain text');
       });
     });
 
@@ -203,8 +214,9 @@ void main() {
         expect(result, contains('Text'));
         expect(result, contains('<img'));
         expect(result, contains('https://example.com/pic.png'));
-        expect(result, isNot(contains('alert')));
-        expect(result, isNot(contains('.x{}')));
+        // 对齐原项目：script/style 标签被移除，但文本内容保留（alert(1) 和 .x{} 仍在）
+        expect(result, contains('alert'));
+        expect(result, contains('.x{}'));
       });
 
       test('resolves relative img URL with redirectUrl', () {
@@ -284,7 +296,7 @@ void main() {
           HtmlFormatter.format(
             '<div><div><div><p><span><b>Deep</b></span></p></div></div></div>',
           ),
-          'Deep',
+          '　　Deep',
         );
       });
 
@@ -298,11 +310,11 @@ void main() {
       });
 
       test('format handles HTML entities in text', () {
-        // html_parser decodes common entities
+        // 对齐原项目：format() 使用正则替换，不解码 HTML 实体
         final result = HtmlFormatter.format('<p>&amp; &lt; &gt;</p>');
-        expect(result, contains('&'));
-        expect(result, contains('<'));
-        expect(result, contains('>'));
+        expect(result, contains('&amp;'));
+        expect(result, contains('&lt;'));
+        expect(result, contains('&gt;'));
       });
 
       test('stripTags handles HTML entities in text', () {
@@ -320,7 +332,7 @@ void main() {
       });
 
       test('format handles mixed content with Chinese punctuation', () {
-        expect(HtmlFormatter.format('<p>你好，世界！这是测试。</p>'), '你好，世界！这是测试。');
+        expect(HtmlFormatter.format('<p>你好，世界！这是测试。</p>'), '　　你好，世界！这是测试。');
       });
 
       test('format handles empty tags', () {
@@ -353,7 +365,7 @@ void main() {
       test('format handles large whitespace between tags', () {
         expect(
           HtmlFormatter.format('<p>A</p>     \n\n\n\t\t   <p>B</p>'),
-          'A B',
+          '　　A\n　　B',
         );
       });
 

@@ -38,8 +38,9 @@ void main() {
       final mockAnalyzer = MockAnalyzeRule();
       final rule = SourceRule(mockAnalyzer as dynamic, '@css:.title');
 
-      // @css: 前缀会被移除
-      expect(rule.rule, equals('.title'));
+      // 对齐原项目: ruleStr.startsWith("@CSS:", true) -> { mode = Mode.Default; ruleStr }
+      // @CSS: 前缀保留不去除，仅设置模式为 Default
+      expect(rule.rule, equals('@css:.title'));
       expect(rule.mode, equals(AnalyzeMode.defaultMode));
       expect(rule.replaceRegex, isEmpty);
       expect(rule.replacement, isEmpty);
@@ -120,8 +121,8 @@ void main() {
 
       rule.makeUpRule(null);
 
-      // @css: 前缀已被移除
-      expect(rule.rule, equals('.title'));
+      // 对齐原项目: @CSS: 前缀保留不去除
+      expect(rule.rule, equals('@css:.title'));
     });
 
     test('SourceRule toString returns formatted string', () {
@@ -130,7 +131,7 @@ void main() {
 
       final str = rule.toString();
       expect(str.contains('SourceRule'), isTrue);
-      // rule 字段是 .title（@css: 已移除）
+      // rule 字段保留 @css: 前缀（对齐原项目）
       expect(str.contains('.title'), isTrue);
     });
   });

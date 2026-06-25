@@ -1176,13 +1176,16 @@ class AppConfig {
     }
   }
 
-  /// 导出书籍路径（对应原项目 ACache exportBookPath）
-  String? get exportBookPath => prefs.getString(PreferKey.exportBookPath);
+  /// 导出书籍路径（对应原项目 CacheActivity.exportBookPathKey, 使用 ACache 存储）
+  ///
+  /// 注意: 原项目使用 ACache 存储此值，Flutter 无 ACache 等价物，使用 SharedPreferences 替代。
+  /// 对齐原项目 AppConfig.importBookPath 的模式: 使用字面量键名而非 PreferKey 常量。
+  String? get exportBookPath => prefs.getString('exportBookPath');
   set exportBookPath(String? value) {
     if (value == null || value.isEmpty) {
-      prefs.remove(PreferKey.exportBookPath);
+      prefs.remove('exportBookPath');
     } else {
-      prefs.setString(PreferKey.exportBookPath, value);
+      prefs.setString('exportBookPath', value);
     }
   }
 

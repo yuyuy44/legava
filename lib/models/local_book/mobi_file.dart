@@ -160,7 +160,7 @@ class MobiFile implements BaseLocalBookParse {
       // 提取封面图片
       final coverBytes = await _extractCover(mobiData);
       if (coverBytes != null && coverBytes.isNotEmpty) {
-        await FileUtils.writeBytes(coverPath, coverBytes);
+        await FileUtils.writeBytesAsync(coverPath, coverBytes);
       }
     } catch (e) {
       AppLog().put('加载书籍封面失败', error: e);
@@ -176,16 +176,14 @@ class MobiFile implements BaseLocalBookParse {
       final docDir = await getApplicationDocumentsDirectory();
       return FileUtils.getPath(
         docDir.path,
-        'covers',
-        '${MD5Utils.md5Encode16(book.bookUrl)}.jpg',
+        ['covers', '${MD5Utils.md5Encode16(book.bookUrl)}.jpg'],
       );
     }
 
     // 2. 构建封面路径（对应原项目 FileUtils.getPath）
     return FileUtils.getPath(
       externalDir.path,
-      'covers',
-      '${MD5Utils.md5Encode16(book.bookUrl)}.jpg',
+      ['covers', '${MD5Utils.md5Encode16(book.bookUrl)}.jpg'],
     );
   }
 

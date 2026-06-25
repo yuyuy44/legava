@@ -2,11 +2,20 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/helpers/book/book_extensions.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/constants/book_type.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
+
+  setUpAll(() async {
+    await AppConfig.instance.init();
+  });
+
   group('BookExtensions - 类型检查', () {
     test('isLocal - 本地书籍检测', () {
       final book = Book(

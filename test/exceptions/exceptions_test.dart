@@ -36,28 +36,23 @@ void main() {
   });
 
   group('TocEmptyException', () {
-    test('default message', () {
-      const ex = TocEmptyException();
-      expect(ex.message, '章节目录为空');
-    });
-
     test('custom message', () {
       const ex = TocEmptyException('自定义目录为空');
       expect(ex.message, '自定义目录为空');
     });
 
     test('extends NoStackTraceException', () {
-      expect(TocEmptyException(), isA<NoStackTraceException>());
+      expect(TocEmptyException('test'), isA<NoStackTraceException>());
     });
 
-    test('toString with default message', () {
-      const ex = TocEmptyException();
+    test('toString with message', () {
+      const ex = TocEmptyException('章节目录为空');
       expect(ex.toString(), 'TocEmptyException: 章节目录为空');
     });
 
     test('can be caught as NoStackTraceException', () {
       try {
-        throw TocEmptyException();
+        throw TocEmptyException('test');
       } on NoStackTraceException catch (e) {
         expect(e, isA<TocEmptyException>());
       }
@@ -134,18 +129,13 @@ void main() {
   });
 
   group('ContentEmptyException', () {
-    test('default message', () {
-      const ex = ContentEmptyException();
-      expect(ex.message, '章节内容为空');
-    });
-
     test('custom message', () {
       const ex = ContentEmptyException('no content');
       expect(ex.message, 'no content');
     });
 
     test('extends NoStackTraceException', () {
-      expect(ContentEmptyException(), isA<NoStackTraceException>());
+      expect(ContentEmptyException('test'), isA<NoStackTraceException>());
     });
   });
 

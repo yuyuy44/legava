@@ -7,6 +7,7 @@ import 'package:legado_flutter/data/entities/rss_star.dart';
 AppDatabase createTestDb() => AppDatabase(NativeDatabase.memory());
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late AppDatabase db;
   late RssStarDao dao;
 

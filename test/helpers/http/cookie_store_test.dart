@@ -187,14 +187,16 @@ void main() {
       expect(cookieStore.size, 0);
     });
 
-    test('setCookie with empty cookie does nothing', () {
+    test('setCookie with empty cookie stores empty value', () {
+      // 对齐原项目：setCookie 不检查 cookie 是否为空，原项目 cookie?:"" 也会存储空字符串
       cookieStore.setCookie('https://www.example.com', '');
-      expect(cookieStore.size, 0);
+      expect(cookieStore.size, 1);
     });
 
-    test('getCookie returns null for non-existent key', () {
+    test('getCookie returns empty string for non-existent key', () {
+      // 对齐原项目：getCookie 返回 String，无 cookie 时返回 ""（非 null）
       final result = cookieStore.getCookie('https://www.example.com');
-      expect(result, isNull);
+      expect(result, '');
     });
 
     test('setCookie overwrites existing cookie for same domain', () {
@@ -283,10 +285,11 @@ void main() {
       expect(cookieStore.hasCookie('https://www.example.com'), isFalse);
     });
 
-    test('getCookie returns null after removal', () {
+    test('getCookie returns empty string after removal', () {
+      // 对齐原项目：removeCookie 清除缓存和内存，getCookie 返回 ""（非 null）
       cookieStore.setCookie('https://www.example.com', 'key1=val1');
       cookieStore.removeCookie('https://www.example.com');
-      expect(cookieStore.getCookie('https://www.example.com'), isNull);
+      expect(cookieStore.getCookie('https://www.example.com'), '');
     });
 
     test('removing non-existent cookie does not throw', () {
@@ -313,10 +316,12 @@ void main() {
       expect(cookieStore.size, 0);
     });
 
-    test('getCookie returns null after clear', () {
+    test('getCookie returns cookie after clear (cache not cleared)', () {
+      // 对齐原项目：clear() 仅清空数据库，不清空 CacheManager 内存缓存
+      // 所以 getCookie 仍可从缓存中读取到 cookie
       cookieStore.setCookie('https://www.example.com', 'key1=val1');
       cookieStore.clear();
-      expect(cookieStore.getCookie('https://www.example.com'), isNull);
+      expect(cookieStore.getCookie('https://www.example.com'), 'key1=val1');
     });
 
     test('hasCookie returns false after clear', () {

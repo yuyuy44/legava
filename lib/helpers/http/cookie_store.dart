@@ -57,6 +57,7 @@ class CookieStore {
     final domain = NetworkUtils.getSubDomain(key);
 
     _cookieMap[domain] = cookie;
+    _lastUpdateMap[domain] = DateTime.now().millisecondsSinceEpoch;
 
     // 对应原项目 CacheManager.putMemory("${domain}_cookie", cookie)
     cachePutMemory('${domain}_cookie', cookie);

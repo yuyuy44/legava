@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/utils/string_extensions.dart';
 
 /// 网络工具类 - 对应原 Android 项目的 NetworkUtils.kt
@@ -388,52 +389,69 @@ class NetworkUtils {
   /// 将相对URL转换为绝对URL
   ///
   /// 对应原项目 NetworkUtils.getAbsoluteURL Line 160-189
-  static String getAbsoluteURL(String baseUrl, String relativeUrl) {
-    if (relativeUrl.isEmpty) return baseUrl;
+  ///
+  /// 合并原项目两个重载:
+  /// - getAbsoluteURL(String?, String): 处理可空 baseURL 和逗号分隔的 baseURL
+  /// - getAbsoluteURL(URL?, String): 实际的 URL 解析
+  static String getAbsoluteURL(String? baseUrl, String relativeUrl) {
+    // 对应原项目 Line 161: if (baseURL.isNullOrEmpty()) return relativePath.trim()
+    if (baseUrl == null || baseUrl.isEmpty) return relativeUrl.trim();
 
-    // 如果已经是绝对URL，直接返回（对应原项目 isAbsUrl）
-    if (relativeUrl.startsWith('http://') ||
-        relativeUrl.startsWith('https://')) {
-      return relativeUrl;
+    // 对应原项目 Line 164: URL(baseURL.substringBefore(","))
+    // 处理逗号分隔的 baseURL（取第一个），与原项目保持一致
+    final effectiveBaseUrl = baseUrl.contains(',')
+        ? baseUrl.substring(0, baseUrl.indexOf(','))
+        : baseUrl;
+
+    if (relativeUrl.isEmpty) return effectiveBaseUrl;
+
+    final relativeUrlTrim = relativeUrl.trim();
+
+    // 如果已经是绝对URL，直接返回（对应原项目 Line 177: isAbsUrl）
+    if (relativeUrlTrim.startsWith('http://') ||
+        relativeUrlTrim.startsWith('https://')) {
+      return relativeUrlTrim;
     }
 
     // 如果是 data: URI，直接返回（对应原项目 Line 178: isDataUrl）
-    if (relativeUrl.isDataUrl()) {
-      return relativeUrl;
+    if (relativeUrlTrim.isDataUrl()) {
+      return relativeUrlTrim;
     }
 
     // 如果是 javascript: 开头，返回空字符串（对应原项目 Line 179）
-    if (relativeUrl.startsWith('javascript')) {
+    if (relativeUrlTrim.startsWith('javascript')) {
       return '';
     }
 
     // 处理协议相对URL
-    if (relativeUrl.startsWith('//')) {
+    if (relativeUrlTrim.startsWith('//')) {
       try {
-        final uri = Uri.parse(baseUrl);
-        return '${uri.scheme}:$relativeUrl';
+        final uri = Uri.parse(effectiveBaseUrl);
+        return '${uri.scheme}:$relativeUrlTrim';
       } catch (e) {
-        return relativeUrl;
+        return relativeUrlTrim;
       }
     }
 
     // 处理根路径相对URL
-    if (relativeUrl.startsWith('/')) {
+    if (relativeUrlTrim.startsWith('/')) {
       try {
-        final uri = Uri.parse(baseUrl);
-        return '${uri.scheme}://${uri.host}$relativeUrl';
+        final uri = Uri.parse(effectiveBaseUrl);
+        return '${uri.scheme}://${uri.host}$relativeUrlTrim';
       } catch (e) {
-        return relativeUrl;
+        return relativeUrlTrim;
       }
     }
 
-    // 处理相对路径
+    // 处理相对路径（对应原项目 Line 182-184: URL(baseURL, relativePath)）
     try {
-      final baseUri = Uri.parse(baseUrl);
-      final resolved = baseUri.resolve(relativeUrl);
+      final baseUri = Uri.parse(effectiveBaseUrl);
+      final resolved = baseUri.resolve(relativeUrlTrim);
       return resolved.toString();
     } catch (e) {
-      return relativeUrl;
+      // 对应原项目 Line 186: AppLog.put("网址拼接出错\n${e.localizedMessage}", e)
+      AppLog().put('网址拼接出错\n$e');
+      return relativeUrlTrim;
     }
   }
 }

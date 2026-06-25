@@ -65,7 +65,8 @@ class AppLog {
     }
 
     // 如果超过最大数量，移除最旧的日志
-    if (_logs.length >= maxLogs) {
+    // 对齐原项目 AppLog.kt L22, L43: if (mLogs.size > 100)
+    if (_logs.length > maxLogs) {
       _logs.removeLast();
     }
 
@@ -123,7 +124,8 @@ class AppLog {
     }
 
     // 如果超过最大数量，移除最旧的日志
-    if (_logs.length >= maxLogs) {
+    // 对齐原项目 AppLog.kt L22, L43: if (mLogs.size > 100)
+    if (_logs.length > maxLogs) {
       _logs.removeLast();
     }
 
@@ -158,8 +160,13 @@ class AppLog {
   /// [error] 错误对象（可选）
   void putDebug(String? message, {Object? error}) {
     // 检查是否启用日志记录（对应原项目 L59）
-    if (AppConfig().recordLog) {
-      put(message, error: error);
+    // 使用 try/catch 避免 AppConfig 未初始化时崩溃（如在测试环境中）
+    try {
+      if (AppConfig().recordLog) {
+        put(message, error: error);
+      }
+    } catch (_) {
+      // AppConfig 未初始化时静默跳过（对应测试环境或启动早期）
     }
   }
 }

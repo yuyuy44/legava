@@ -207,27 +207,29 @@ void main() {
       expect(cacheGetFromMemory(key), 'test_value');
     });
 
-    test('get without JS bridge returns empty string', () {
+    // 对齐原项目 CacheManager.kt L82-88: get() 返回 String?,
+    // 未找到时返回 null(原项目 appDb.cacheDao.get(key) 同步查询数据库)
+    test('get without JS bridge returns null when not found', () {
       final manager = CacheManager();
-      expect(manager.get('any_key'), '');
+      expect(manager.get('any_key'), isNull);
     });
 
-    test('getInt returns null for empty string', () {
+    test('getInt returns null when not found', () {
       final manager = CacheManager();
       expect(manager.getInt('any_key'), isNull);
     });
 
-    test('getLong returns null for empty string', () {
+    test('getLong returns null when not found', () {
       final manager = CacheManager();
       expect(manager.getLong('any_key'), isNull);
     });
 
-    test('getDouble returns null for empty string', () {
+    test('getDouble returns null when not found', () {
       final manager = CacheManager();
       expect(manager.getDouble('any_key'), isNull);
     });
 
-    test('getFloat returns null for empty string', () {
+    test('getFloat returns null when not found', () {
       final manager = CacheManager();
       expect(manager.getFloat('any_key'), isNull);
     });
@@ -364,11 +366,13 @@ void main() {
       expect(cacheGetFromMemory(key), 'fallback');
     });
 
-    test('get with failing bridge returns empty string', () {
+    // 对齐原项目 CacheManager.kt: get() 在桥接失败时
+    // 回退到内存缓存,内存未命中返回 null
+    test('get with failing bridge returns null when not in memory', () {
       final manager = CacheManager();
       manager.setJsBridge(_ThrowingJsBridge());
       expect(() => manager.get('any_key'), returnsNormally);
-      expect(manager.get('any_key'), '');
+      expect(manager.get('any_key'), isNull);
     });
 
     test('delete with failing bridge still removes from memory', () {

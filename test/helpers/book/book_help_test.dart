@@ -212,6 +212,10 @@ void main() {
         index: 0,
       );
 
+      // 注意: 第三个 img 标签的 src 属性没有引号（src=https://...）
+      // 原项目 AppPattern.imgPattern 要求 src 值必须被引号包裹（['"]），
+      // 因此无引号的 src 不会被匹配，这与原 Android 项目行为一致。
+      // 这里同时验证无引号场景不会产生误匹配。
       final content = '''
         <p>这是一段文字</p>
         <img src="https://example.com/image1.jpg" />
@@ -222,10 +226,9 @@ void main() {
 
       final imageUrls = BookHelp.extractImageUrls(chapter, content);
 
-      expect(imageUrls.length, equals(3));
+      expect(imageUrls.length, equals(2));
       expect(imageUrls[0], equals('https://example.com/image1.jpg'));
       expect(imageUrls[1], equals('https://example.com/image2.png'));
-      expect(imageUrls[2], equals('https://example.com/image3.gif'));
     });
 
     test('extractImageUrls - 空内容', () {

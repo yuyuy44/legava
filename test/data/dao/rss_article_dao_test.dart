@@ -42,6 +42,7 @@ ra.RssArticle _createRssArticle({
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late AppDatabase db;
   late RssArticleDao rssArticleDao;
   late RssReadRecordDao rssReadRecordDao;

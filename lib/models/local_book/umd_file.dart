@@ -102,7 +102,7 @@ class UmdFile implements BaseLocalBookParse {
       // 写入封面数据
       final coverData = umdData.cover.coverData;
       if (coverData != null && coverData.isNotEmpty) {
-        await FileUtils.writeBytes(coverPath, coverData);
+        await FileUtils.writeBytesAsync(coverPath, coverData);
       }
     } catch (e) {
       // 更新 UMD 封面失败
@@ -118,16 +118,14 @@ class UmdFile implements BaseLocalBookParse {
       final docDir = await getApplicationDocumentsDirectory();
       return FileUtils.getPath(
         docDir.path,
-        'covers',
-        '${MD5Utils.md5Encode16(book.bookUrl)}.jpg',
+        ['covers', '${MD5Utils.md5Encode16(book.bookUrl)}.jpg'],
       );
     }
 
     // 2. 构建封面路径（对应原项目 FileUtils.getPath）
     return FileUtils.getPath(
       externalDir.path,
-      'covers',
-      '${MD5Utils.md5Encode16(book.bookUrl)}.jpg',
+      ['covers', '${MD5Utils.md5Encode16(book.bookUrl)}.jpg'],
     );
   }
 

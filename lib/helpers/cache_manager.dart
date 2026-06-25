@@ -6,6 +6,8 @@
 /// - QueryTTF专用缓存
 library;
 
+import 'dart:collection'; // LinkedHashMap
+
 import 'package:drift/drift.dart'; // Value
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:legado_flutter/data/app_database.dart';
@@ -13,18 +15,127 @@ import 'package:legado_flutter/data/app_database_schema.dart'
     show CachesCompanion; // Drift generated companion class
 import 'package:legado_flutter/utils/a_cache.dart';
 import 'package:legado_flutter/utils/log_utils.dart'; // LogUtils
+import 'package:legado_flutter/utils/string_extensions.dart'; // memorySize()
 import '../data/entities/cache.dart';
+
+// ==================== LruCache 实现（对应原项目 androidx.collection.LruCache）====================
+
+/// LRU 缓存 - 对应原项目的 `androidx.collection.LruCache<K, V>`
+///
+/// 基于 [LinkedHashMap] 实现，按访问顺序维护条目位置：
+/// - [get] 时将访问的条目提升为最近使用
+/// - [put] 时若总大小超过 [maxSize]，从最近最少使用的开始淘汰
+///
+/// 与原项目行为对齐：
+/// - 原项目使用 `LruCache<String, Any>(1024 * 1024 * 50)`
+/// - 通过 `sizeOf(key, value)` 计算每个条目占用的大小
+/// - 默认 sizeOf 返回 1（按条目数计），可重写为按字节数计
+class LruCache<K, V> {
+  /// 内部存储，使用 LinkedHashMap 维护访问顺序
+  ///
+  /// Dart 的 LinkedHashMap 默认按插入顺序，需在 [get] 时手动移除并重新插入以模拟访问顺序。
+  final LinkedHashMap<K, V> _map = LinkedHashMap<K, V>();
+
+  /// 最大容量（字节数或条目数，取决于 [sizeOf]）
+  final int maxSize;
+
+  /// 计算单个条目占用大小的函数
+  ///
+  /// 对应原项目 `LruCache.sizeOf(key, value)`，原项目默认返回 1，
+  /// `memoryLruCache` 重写为 `value.toString().memorySize()`。
+  final int Function(K key, V value) sizeOf;
+
+  /// 当前已使用容量
+  int _currentSize = 0;
+
+  LruCache(this.maxSize, {int Function(K key, V value)? sizeOf})
+      : sizeOf = sizeOf ?? _defaultSizeOf;
+
+  /// 默认 sizeOf 实现，每个条目计为 1（对齐原项目默认行为）
+  static int _defaultSizeOf(dynamic key, dynamic value) => 1;
+
+  /// 当前已使用容量（对外只读）
+  int get size => _currentSize;
+
+  /// 获取值，并将其提升为最近使用 - 对应原项目 `LruCache.get(key)`
+  ///
+  /// 如果 key 不存在返回 null。
+  /// 否则将该条目移到 LinkedHashMap 末尾（最近使用位置）。
+  V? get(K key) {
+    if (!_map.containsKey(key)) return null;
+    // LRU: 移除并重新插入，使其成为最近使用
+    final value = _map.remove(key);
+    _map[key] = value as V;
+    return value;
+  }
+
+  /// 插入值 - 对应原项目 `LruCache.put(key, value)`
+  ///
+  /// 如果单个值大小超过 [maxSize]，不缓存（对齐原项目行为）。
+  /// 否则按 LRU 策略淘汰最旧条目直到能容纳新值。
+  void put(K key, V value) {
+    final newSize = sizeOf(key, value);
+
+    // 如果已存在，先移除旧值
+    if (_map.containsKey(key)) {
+      _currentSize -= sizeOf(key, _map[key] as V);
+      _map.remove(key);
+    }
+
+    // 如果单个值超过 maxSize，不缓存（对齐原项目 trimToSize 行为）
+    if (newSize > maxSize) return;
+
+    // 按LRU策略淘汰最旧条目
+    while (_currentSize + newSize > maxSize && _map.isNotEmpty) {
+      final oldestKey = _map.keys.first;
+      final oldestValue = _map[oldestKey] as V;
+      _currentSize -= sizeOf(oldestKey, oldestValue);
+      _map.remove(oldestKey);
+    }
+
+    _map[key] = value;
+    _currentSize += newSize;
+  }
+
+  /// 删除值 - 对应原项目 `LruCache.remove(key)`
+  V? remove(K key) {
+    if (!_map.containsKey(key)) return null;
+    final value = _map.remove(key) as V;
+    _currentSize -= sizeOf(key, value);
+    return value;
+  }
+
+  /// 是否包含 key
+  bool containsKey(K key) => _map.containsKey(key);
+
+  /// 获取所有键的快照（按最近使用顺序）- 对应原项目 `LruCache.snapshot().keys`
+  Iterable<K> get keys => _map.keys.toList();
+
+  /// 清空缓存
+  void clear() {
+    _map.clear();
+    _currentSize = 0;
+  }
+}
 
 // ==================== 模块级变量（对应原项目的 private val）====================
 
-/// QueryTTF 缓存（固定大小4）- 对应原项目的 queryTTFMap
-final _queryTTFMap = <String, dynamic>{};
+/// QueryTTF 缓存（固定大小4）- 对应原项目的 `queryTTFMap = LruCache<String, QueryTTF>(4)`
+final LruCache<String, dynamic> _queryTTFMap =
+    LruCache<String, dynamic>(_queryTTFMaxSize);
 const _queryTTFMaxSize = 4;
 
-/// 内存 LRU 缓存（50MB）- 对应原项目的 memoryLruCache
-final _memoryLruCache = <String, dynamic>{};
+/// 内存 LRU 缓存（50MB）- 对应原项目的
+/// `memoryLruCache = object : LruCache<String, Any>(1024 * 1024 * 50) { override fun sizeOf ... }`
+///
+/// sizeOf 重写为 `value.toString().memorySize()`：
+/// - String 对象头（40字节）+ UTF-16 字符数据（2字节/字符）
+/// - 与原项目 `String.memorySize()` 公式 `40 + 2 * length` 一致
+final LruCache<String, dynamic> _memoryLruCache =
+    LruCache<String, dynamic>(_memoryLruMaxSize, sizeOf: (k, v) {
+  return v.toString().memorySize();
+});
 const _memoryLruMaxSize = 50 * 1024 * 1024; // 50MB
-int _memoryLruCurrentSize = 0;
 
 /// 文件缓存实例 - 对应原项目的 ACache.get()
 /// 使用 flutter_cache_manager 实现
@@ -81,9 +192,18 @@ class CacheManager {
     cacheDeleteMemory(key);
   }
 
-  /// 获取字符串缓存 - 对应原项目 CacheManager.get()
-  String get(String key) {
-    // 如果有JS桥接，尝试异步获取
+  /// 获取字符串缓存 - 对应原项目 CacheManager.get() Line 82-88
+  ///
+  /// 原项目同步查询数据库: `val cache = appDb.cacheDao.get(key)`
+  ///
+  /// **平台限制**: Dart 中 Drift ORM 数据库操作必须是异步的，无法同步查询。
+  /// 此方法采用降级策略：
+  /// 1. 先同步查询内存缓存（对应原项目 memoryLruCache）
+  /// 2. TODO: 数据库同步查询（Dart 平台限制，Drift 不支持同步数据库操作）
+  ///
+  /// 对于需要数据库结果的场景，请使用异步方法 [cacheGet]。
+  String? get(String key) {
+    // 如果有JS桥接，尝试通过桥接获取（桥接内部可能已缓存结果）
     if (_jsBridge != null) {
       try {
         final result = _jsBridge.call('cacheGet', [key]);
@@ -95,32 +215,41 @@ class CacheManager {
       }
     }
 
-    // 否则返回空字符串
-    return '';
+    // 对应原项目: val cache = appDb.cacheDao.get(key) (同步查 DB)
+    // Dart 平台限制: 无法同步查询 Drift 数据库，降级为查内存缓存
+    final memoryValue = cacheGetFromMemory(key);
+    if (memoryValue is String && memoryValue.isNotEmpty) {
+      return memoryValue;
+    }
+
+    // TODO: Dart 平台限制，无法同步查询数据库。
+    // 原项目 appDb.cacheDao.get(key) 是同步操作，Dart 中 Drift ORM 仅支持异步。
+    // 需要数据库结果的调用方应使用异步方法 cacheGet(key)。
+    return null;
   }
 
   /// 获取整数缓存 - 对应原项目 CacheManager.getInt()
   int? getInt(String key) {
     final value = get(key);
-    return value.isNotEmpty ? int.tryParse(value) : null;
+    return value != null ? int.tryParse(value) : null;
   }
 
   /// 获取长整数缓存 - 对应原项目 CacheManager.getLong()
   int? getLong(String key) {
     final value = get(key);
-    return value.isNotEmpty ? int.tryParse(value) : null;
+    return value != null ? int.tryParse(value) : null;
   }
 
   /// 获取双精度缓存 - 对应原项目 CacheManager.getDouble()
   double? getDouble(String key) {
     final value = get(key);
-    return value.isNotEmpty ? double.tryParse(value) : null;
+    return value != null ? double.tryParse(value) : null;
   }
 
   /// 获取浮点数缓存 - 对应原项目 CacheManager.getFloat()
   double? getFloat(String key) {
     final value = get(key);
-    return value.isNotEmpty ? double.tryParse(value) : null;
+    return value != null ? double.tryParse(value) : null;
   }
 
   /// 获取字节数组缓存 - 对应原项目 CacheManager.getByteArray()
@@ -178,21 +307,25 @@ class CacheManager {
 // ==================== AppCacheManager（对应原项目的 object AppCacheManager）====================
 
 /// 保存 QueryTTF - 对应原项目 AppCacheManager.put()
+///
+/// 使用 [LruCache] 自动维护 LRU 顺序，无需手动检查容量。
 void appCachePut(String key, dynamic queryTTF) {
-  if (_queryTTFMap.length >= _queryTTFMaxSize) {
-    _queryTTFMap.remove(_queryTTFMap.keys.first);
-  }
-  _queryTTFMap[key] = queryTTF;
+  _queryTTFMap.put(key, queryTTF);
 }
 
 /// 获取 QueryTTF - 对应原项目 AppCacheManager.getQueryTTF()
+///
+/// 调用 [LruCache.get] 会将该条目提升为最近使用（对齐原项目 LruCache 行为）。
 dynamic appCacheGetQueryTTF(String key) {
-  return _queryTTFMap[key];
+  return _queryTTFMap.get(key);
 }
 
 /// 清除源变量缓存 - 对应原项目 AppCacheManager.clearSourceVariables()
+///
+/// 遍历 [_memoryLruCache] 的所有键（通过 snapshot），删除符合条件的条目。
 void appCacheClearSourceVariables() {
   final keysToRemove = <String>[];
+  // 使用 keys 快照避免遍历时修改
   for (final key in _memoryLruCache.keys) {
     if (key.startsWith("v_") ||
         key.startsWith("userInfo_") ||
@@ -202,61 +335,33 @@ void appCacheClearSourceVariables() {
     }
   }
   for (final key in keysToRemove) {
-    _memoryLruRemove(key);
+    _memoryLruCache.remove(key);
   }
 }
 
 // ==================== CacheManager（对应原项目的 object CacheManager）====================
 
-/// 估算对象占用的内存（字节）- 对应原项目的 memorySize()
-int _estimateMemorySize(dynamic value) {
-  if (value is String) {
-    return value.length * 2; // UTF-16 每个字符 2 字节
-  } else if (value is List<int> || value is Uint8List) {
-    return (value as List).length;
-  }
-  return value.toString().length * 2;
-}
-
 /// 保存到内存缓存 - 对应原项目 CacheManager.putMemory()
+///
+/// 内部委托给 [LruCache.put]，自动处理：
+/// - 已存在 key 的旧值替换
+/// - 总容量超限时的 LRU 淘汰
+/// - 单值超过 maxSize 时的拒绝缓存
 void cachePutMemory(String key, dynamic value) {
-  final size = _estimateMemorySize(value);
-
-  // 如果单个值超过最大限制，不缓存
-  if (size > _memoryLruMaxSize) return;
-
-  // 移除旧值
-  if (_memoryLruCache.containsKey(key)) {
-    _memoryLruCurrentSize -= _estimateMemorySize(_memoryLruCache[key]);
-  }
-
-  // 如果超出限制，移除最旧的条目（LRU策略）
-  while (_memoryLruCurrentSize + size > _memoryLruMaxSize &&
-      _memoryLruCache.isNotEmpty) {
-    final oldestKey = _memoryLruCache.keys.first;
-    _memoryLruCurrentSize -= _estimateMemorySize(_memoryLruCache[oldestKey]);
-    _memoryLruCache.remove(oldestKey);
-  }
-
-  _memoryLruCache[key] = value;
-  _memoryLruCurrentSize += size;
+  _memoryLruCache.put(key, value);
 }
 
 /// 从内存缓存获取 - 对应原项目 CacheManager.getFromMemory()
+///
+/// 调用 [LruCache.get] 会将访问的条目提升为最近使用，
+/// 对齐原项目 `memoryLruCache[key]` 的 LRU 行为。
 dynamic cacheGetFromMemory(String key) {
-  return _memoryLruCache[key];
+  return _memoryLruCache.get(key);
 }
 
 /// 从内存缓存删除 - 对应原项目 CacheManager.deleteMemory()
-void _memoryLruRemove(String key) {
-  if (_memoryLruCache.containsKey(key)) {
-    _memoryLruCurrentSize -= _estimateMemorySize(_memoryLruCache[key]);
-    _memoryLruCache.remove(key);
-  }
-}
-
 void cacheDeleteMemory(String key) {
-  _memoryLruRemove(key);
+  _memoryLruCache.remove(key);
 }
 
 /// 保存缓存(支持过期时间) - 对应原项目 CacheManager.put()

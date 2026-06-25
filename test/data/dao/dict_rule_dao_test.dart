@@ -9,6 +9,7 @@ AppDatabase createTestDb() {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late AppDatabase db;
   late DictRuleDao dao;
 

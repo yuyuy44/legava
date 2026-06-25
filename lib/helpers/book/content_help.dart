@@ -193,9 +193,9 @@ class ContentHelp {
     final p2 = buffer
         .toString()
         .replaceAll(_regexPresegQuotes, '\u201d\n\u201c')
-        .replaceAll(_regexPresegQuoteEnd, '\u201d\$1\n\u201c')
-        .replaceAll(_regexPresegQuoteEndChar, '\u201d\$1\n\$2')
-        .replaceAll(_regexSpeakPeriod, '\$1。\n')
+        .replaceAllMapped(_regexPresegQuoteEnd, (m) => '\u201d${m[1]}\n\u201c')
+        .replaceAllMapped(_regexPresegQuoteEndChar, (m) => '\u201d${m[1]}\n${m[2]}')
+        .replaceAllMapped(_regexSpeakPeriod, (m) => '${m[1]}。\n')
         .split('\n');
 
     buffer = StringBuffer();
@@ -212,7 +212,7 @@ class ContentHelp {
         .replaceFirst(_regexLeadingSpace, '')
         .replaceAll(_regexPostQuotes, '\u201d\n\u201c')
         .replaceAll(_regexPostColon, ':\u201c')
-        .replaceAll(_regexPostNewlineQuote, '\n\$1:\u201c\$3')
+        .replaceAllMapped(_regexPostNewlineQuote, (m) => '\n${m[1]}:\u201c${m[3]}')
         .replaceAll(_regexPostNewline, '\n');
 
     return content1;

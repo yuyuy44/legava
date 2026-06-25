@@ -30,6 +30,7 @@ b.Bookmark makeBookmark({
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late AppDatabase db;
   late BookmarkDao dao;
 

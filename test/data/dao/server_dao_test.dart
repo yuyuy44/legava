@@ -7,6 +7,7 @@ import 'package:legado_flutter/data/entities/server.dart' as s;
 AppDatabase createTestDb() => AppDatabase(NativeDatabase.memory());
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late AppDatabase db;
   late ServerDao dao;
 

@@ -8,12 +8,15 @@ import 'package:legado_flutter/data/entities/keyboard_assist.dart';
 AppDatabase createTestDb() => AppDatabase(NativeDatabase.memory());
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late AppDatabase db;
   late KeyboardAssistsDao dao;
 
-  setUp(() {
+  setUp(() async {
     db = createTestDb();
     dao = KeyboardAssistsDao(db);
+    // 清空 DB 迁移期间加载的默认 keyboardAssists 数据，确保测试从空表开始
+    await db.customStatement('DELETE FROM keyboard_assists');
   });
 
   tearDown(() async {

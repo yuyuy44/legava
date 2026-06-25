@@ -85,6 +85,7 @@ b.Book _createBook({
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late AppDatabase db;
   late BookDao bookDao;
 

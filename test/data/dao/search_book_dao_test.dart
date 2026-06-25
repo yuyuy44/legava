@@ -81,6 +81,7 @@ bs.BookSource createTestBookSource({
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late AppDatabase db;
   late SearchBookDao dao;
   late BookSourceDao sourceDao;
