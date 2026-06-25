@@ -13,6 +13,7 @@ import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/helpers/default_data.dart';
 import 'package:legado_flutter/utils/md5_utils.dart';
 import 'package:legado_flutter/utils/zip_utils.dart';
+import 'bg_adapter.dart';
 
 /// 背景文本配置对话框 - 对应原 Android 项目的 BgTextConfigDialog.kt
 ///
@@ -59,6 +60,11 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     Color(0xFF3C3F43), // 深灰（夜间）
   ];
 
+  /// 背景图片适配器（对应原项目 `private val adapter by lazy { BgAdapter(...) }`）
+  ///
+  /// 管理 `assets/bg/` 目录下的背景图片文件名列表。
+  final BgAdapter _bgAdapter = BgAdapter();
+
   /// 预设文字颜色列表
   static const List<Color> _presetTextColors = [
     Color(0xFF000000), // 黑色
@@ -81,6 +87,18 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     _nameController = TextEditingController();
     _nameFocusNode = FocusNode();
     _loadConfig();
+    // 加载 assets/bg/ 目录下的背景图片文件名
+    // 对应原项目 BgTextConfigDialog.kt Line 161-163:
+    //   requireContext().assets.list("bg")?.let { adapter.setItems(it.toList()) }
+    _loadAssetBackgrounds();
+  }
+
+  /// 加载 assets/bg/ 目录下的背景图片文件名
+  Future<void> _loadAssetBackgrounds() async {
+    await _bgAdapter.loadAssetBackgrounds();
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
@@ -559,8 +577,17 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
 
   /// 构建背景图片横向列表（对应原项目 recyclerView）
   ///
-  /// 第一项是"选择图片"按钮，后续为预设背景色块
+  /// 第一项是"选择图片"按钮，后续为预设背景色块，最后为 `assets/bg/` 目录下的背景图片。
+  ///
+  /// 对应原项目 BgTextConfigDialog.kt Line 147-163:
+  /// ```kotlin
+  /// recyclerView.adapter = adapter
+  /// adapter.addHeaderView { ... }  // "选择图片"按钮
+  /// requireContext().assets.list("bg")?.let { adapter.setItems(it.toList()) }
+  /// ```
   Widget _buildBgImageList(Color textColor) {
+    final curBgType = _config.curBgType();
+    final curBgStr = _config.curBgStr();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -570,18 +597,17 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
         ),
         const SizedBox(height: 8),
         SizedBox(
-          height: 64,
+          height: 80,
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              // "选择图片"按钮（对应原项目 recyclerView 第一项）
+              // "选择图片"按钮（对应原项目 recyclerView addHeaderView）
               _buildAddImageItem(textColor),
               const SizedBox(width: 8),
               // 预设背景色块
               ..._presetBgColors.map((color) {
-                final curBgType = _config.curBgType();
-                final curBgStr = _config.curBgStr();
-                final isSelected = curBgType == 0 && _colorStrMatch(color, curBgStr);
+                final isSelected =
+                    curBgType == 0 && _colorStrMatch(color, curBgStr);
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: GestureDetector(
@@ -599,6 +625,68 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                         ),
                         borderRadius: BorderRadius.circular(4),
                       ),
+                    ),
+                  ),
+                );
+              }),
+              // assets/bg/ 目录下的背景图片（对应原项目 adapter.setItems）
+              ..._bgAdapter.bgFileNames.map((fileName) {
+                final isSelected =
+                    curBgType == 1 && curBgStr == fileName;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: GestureDetector(
+                    onTap: () => _setBgAsset(fileName),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: isSelected
+                                  ? Theme.of(context).colorScheme.primary
+                                  : textColor.withValues(alpha: 0.2),
+                              width: isSelected ? 2.5 : 1,
+                            ),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: Image.asset(
+                              BgAdapter.getAssetPath(fileName),
+                              fit: BoxFit.cover,
+                              width: 56,
+                              height: 56,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Container(
+                                width: 56,
+                                height: 56,
+                                color: const Color(0xFFEEEEEE),
+                                child: Icon(
+                                  Icons.broken_image,
+                                  size: 20,
+                                  color: textColor.withValues(alpha: 0.4),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        SizedBox(
+                          width: 56,
+                          child: Text(
+                            BgAdapter.getDisplayName(fileName),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: textColor.withValues(alpha: 0.7),
+                              fontSize: 9,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 );
@@ -719,6 +807,21 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
   void _setBgColor(Color color) {
     _setCurBgStr(_colorToHex(color));
     _setCurBgType(0);
+    _notifyConfigChanged([1, 2, 5]);
+  }
+
+  /// 设置 Assets 背景图片
+  ///
+  /// 对应原项目 BgAdapter.kt Line 42-45:
+  /// ```kotlin
+  /// ReadBookConfig.durConfig.setCurBg(1, it)  // bgType=1 表示 assets 图片
+  /// postEvent(EventBus.UP_CONFIG, arrayListOf(1))
+  /// ```
+  ///
+  /// [fileName] assets/bg/ 目录下的图片文件名
+  void _setBgAsset(String fileName) {
+    _setCurBgStr(fileName);
+    _setCurBgType(1);
     _notifyConfigChanged([1, 2, 5]);
   }
 

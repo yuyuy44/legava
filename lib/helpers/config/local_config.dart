@@ -5,20 +5,16 @@
 /// - 本地配置项读写
 /// - 版本管理
 /// - 首次启动检测
+///
+/// 对应原项目: 原项目使用独立的 SharedPreferences 文件 "local" 实现数据隔离。
+/// Flutter 平台 shared_preferences 包不支持多文件隔离，此处通过统一键前缀模拟。
 library;
 
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:legado_flutter/constants/prefer_key.dart';
 
-/// 本地配置类（单例）
+/// 本地配置类
+/// 对应原项目 Kotlin object LocalConfig
 class LocalConfig {
-  /// 单例实例
-  static final LocalConfig _instance = LocalConfig._internal();
-
-  factory LocalConfig() => _instance;
-
-  LocalConfig._internal();
-
   /// SharedPreferences实例
   static SharedPreferences? _prefs;
 
@@ -35,49 +31,60 @@ class LocalConfig {
     return _prefs!;
   }
 
+  /// 键前缀，用于隔离 LocalConfig 数据（对应原项目独立文件 "local"）
+  static const String _keyPrefix = 'LocalConfig.';
+
   // ==================== 密码配置 ====================
 
   /// 本地密码（用于备份敏感信息加密）
-  static String? get password => prefs.getString('password');
+  /// 对应原项目 LocalConfig.kt Line 22-30
+  static String? get password => prefs.getString('${_keyPrefix}password');
   static set password(String? value) {
     if (value != null) {
-      prefs.setString('password', value);
+      prefs.setString('${_keyPrefix}password', value);
     } else {
-      prefs.remove('password');
+      prefs.remove('${_keyPrefix}password');
     }
   }
 
   // ==================== 备份配置 ====================
 
   /// 上次备份时间戳
-  static int get lastBackup => prefs.getInt('lastBackup') ?? 0;
+  /// 对应原项目 LocalConfig.kt Line 32-36
+  static int get lastBackup => prefs.getInt('${_keyPrefix}lastBackup') ?? 0;
   static set lastBackup(int value) {
-    prefs.setInt('lastBackup', value);
+    prefs.setInt('${_keyPrefix}lastBackup', value);
   }
 
   // ==================== 隐私政策 ====================
 
   /// 隐私政策是否已同意
-  static bool get privacyPolicyOk => prefs.getBool('privacyPolicyOk') ?? false;
+  /// 对应原项目 LocalConfig.kt Line 38-42
+  static bool get privacyPolicyOk =>
+      prefs.getBool('${_keyPrefix}privacyPolicyOk') ?? false;
   static set privacyPolicyOk(bool value) {
-    prefs.setBool('privacyPolicyOk', value);
+    prefs.setBool('${_keyPrefix}privacyPolicyOk', value);
   }
 
   // ==================== 帮助版本管理 ====================
 
   /// 阅读帮助是否为最新版本
+  /// 对应原项目 LocalConfig.kt Line 44-45
   static bool get readHelpVersionIsLast =>
       _isLastVersion(1, 'readHelpVersion', firstOpenKey: 'firstRead');
 
   /// 备份帮助是否为最新版本
+  /// 对应原项目 LocalConfig.kt Line 47-48
   static bool get backupHelpVersionIsLast =>
       _isLastVersion(1, 'backupHelpVersion', firstOpenKey: 'firstBackup');
 
   /// 阅读菜单帮助是否为最新版本
+  /// 对应原项目 LocalConfig.kt Line 50-51
   static bool get readMenuHelpVersionIsLast =>
       _isLastVersion(1, 'readMenuHelpVersion', firstOpenKey: 'firstReadMenu');
 
   /// 书源帮助是否为最新版本
+  /// 对应原项目 LocalConfig.kt Line 53-54
   static bool get bookSourcesHelpVersionIsLast => _isLastVersion(
     1,
     'bookSourceHelpVersion',
@@ -85,6 +92,7 @@ class LocalConfig {
   );
 
   /// WebDav书籍帮助是否为最新版本
+  /// 对应原项目 LocalConfig.kt Line 56-57
   static bool get webDavBookHelpVersionIsLast => _isLastVersion(
     1,
     'webDavBookHelpVersion',
@@ -92,34 +100,40 @@ class LocalConfig {
   );
 
   /// 规则帮助是否为最新版本
+  /// 对应原项目 LocalConfig.kt Line 59-60
   static bool get ruleHelpVersionIsLast => _isLastVersion(1, 'ruleHelpVersion');
 
   /// 是否需要更新HTTP TTS
-  /// 对应原项目 LocalConfig.kt 行 62-63: 键名为 "httpTtsVersion"（小写 s）
+  /// 对应原项目 LocalConfig.kt Line 62-63: 键名为 "httpTtsVersion"（小写 s）
   static bool get needUpHttpTTS => !_isLastVersion(6, 'httpTtsVersion');
 
   /// 是否需要更新TXT目录规则
+  /// 对应原项目 LocalConfig.kt Line 65-66
   static bool get needUpTxtTocRule => !_isLastVersion(3, 'txtTocRuleVersion');
 
   /// 是否需要更新RSS书源
+  /// 对应原项目 LocalConfig.kt Line 68-69
   static bool get needUpRssSources => !_isLastVersion(6, 'rssSourceVersion');
 
   /// 是否需要更新词典规则
+  /// 对应原项目 LocalConfig.kt Line 71-72
   static bool get needUpDictRule => !_isLastVersion(2, 'needUpDictRule');
 
   // ==================== 版本管理 ====================
 
   /// 应用版本号
-  static int get versionCode => prefs.getInt('appVersionCode') ?? 0;
+  /// 对应原项目 LocalConfig.kt Line 74-78
+  static int get versionCode => prefs.getInt('${_keyPrefix}appVersionCode') ?? 0;
   static set versionCode(int value) {
-    prefs.setInt('appVersionCode', value);
+    prefs.setInt('${_keyPrefix}appVersionCode', value);
   }
 
   /// 是否首次打开应用
+  /// 对应原项目 LocalConfig.kt Line 80-87
   static bool get isFirstOpenApp {
-    final value = prefs.getBool('firstOpen') ?? true;
+    final value = prefs.getBool('${_keyPrefix}firstOpen') ?? true;
     if (value) {
-      prefs.setBool('firstOpen', false);
+      prefs.setBool('${_keyPrefix}firstOpen', false);
     }
     return value;
   }
@@ -127,29 +141,34 @@ class LocalConfig {
   // ==================== 书籍删除配置 ====================
 
   /// 书籍详情删除确认提示
+  /// 对应原项目 LocalConfig.kt Line 108-112
   static bool get bookInfoDeleteAlert =>
-      prefs.getBool('bookInfoDeleteAlert') ?? true;
+      prefs.getBool('${_keyPrefix}bookInfoDeleteAlert') ?? true;
   static set bookInfoDeleteAlert(bool value) {
-    prefs.setBool('bookInfoDeleteAlert', value);
+    prefs.setBool('${_keyPrefix}bookInfoDeleteAlert', value);
   }
 
   /// 删除书籍时是否同时删除本地原文
+  /// 对应原项目 LocalConfig.kt Line 114-118
   static bool get deleteBookOriginal =>
-      prefs.getBool(PreferKey.deleteBookOriginal) ?? false;
+      prefs.getBool('${_keyPrefix}deleteBookOriginal') ?? false;
   static set deleteBookOriginal(bool value) =>
-      prefs.setBool(PreferKey.deleteBookOriginal, value);
+      prefs.setBool('${_keyPrefix}deleteBookOriginal', value);
 
   // ==================== 崩溃标记 ====================
 
   /// 应用是否崩溃过
-  static bool get appCrash => prefs.getBool('appCrash') ?? false;
+  /// 对应原项目 LocalConfig.kt Line 120-124
+  static bool get appCrash => prefs.getBool('${_keyPrefix}appCrash') ?? false;
   static set appCrash(bool value) {
-    prefs.setBool('appCrash', value);
+    prefs.setBool('${_keyPrefix}appCrash', value);
   }
 
   // ==================== 私有方法 ====================
 
   /// 检查版本是否为最新
+  ///
+  /// 对应原项目 LocalConfig.kt Line 89-106 (isLastVersion)
   ///
   /// [lastVersion] 最新版本号
   /// [versionKey] 版本键名
@@ -161,18 +180,19 @@ class LocalConfig {
     String versionKey, {
     String? firstOpenKey,
   }) {
-    var version = prefs.getInt(versionKey) ?? 0;
+    final fullVersionKey = '$_keyPrefix$versionKey';
+    var version = prefs.getInt(fullVersionKey) ?? 0;
 
     // 如果版本为0且有首次启动键，检查是否已首次启动
     if (version == 0 && firstOpenKey != null) {
-      if (!(prefs.getBool(firstOpenKey) ?? true)) {
+      if (!(prefs.getBool('$_keyPrefix$firstOpenKey') ?? true)) {
         version = 1;
       }
     }
 
     // 如果版本低于最新版本，更新并返回false
     if (version < lastVersion) {
-      prefs.setInt(versionKey, lastVersion);
+      prefs.setInt(fullVersionKey, lastVersion);
       return false;
     }
 

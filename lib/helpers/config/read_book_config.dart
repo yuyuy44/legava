@@ -97,7 +97,7 @@ class ReadBookConfig {
   static int _readStyleSelect = 0;
   static int get readStyleSelect => _readStyleSelect;
   static set readStyleSelect(int value) {
-    _readStyleSelect = value.clamp(0, configList.length - 1);
+    _readStyleSelect = value;
     final prefs = AppConfig.instance.prefs;
     if (prefs.getInt(PreferKey.readStyleSelect) != _readStyleSelect) {
       prefs.setInt(PreferKey.readStyleSelect, _readStyleSelect);
@@ -108,7 +108,7 @@ class ReadBookConfig {
   static int _comicStyleSelect = 0;
   static int get comicStyleSelect => _comicStyleSelect;
   static set comicStyleSelect(int value) {
-    _comicStyleSelect = value.clamp(0, configList.length - 1);
+    _comicStyleSelect = value;
     final prefs = AppConfig.instance.prefs;
     if (prefs.getInt(PreferKey.comicStyleSelect) != _comicStyleSelect) {
       prefs.setInt(PreferKey.comicStyleSelect, _comicStyleSelect);
@@ -128,17 +128,19 @@ class ReadBookConfig {
   }
 
   /// 当前使用的配置（对应原项目 ReadBookConfig.durConfig Line 49-56）
-  static Config get durConfig {
-    if (configList.isEmpty) {
-      // 如果配置列表为空，返回默认配置
-      return Config();
+  static Config get durConfig => getConfig(styleSelect);
+
+  static set durConfig(Config value) {
+    configList[styleSelect] = value;
+    if (instance.shareLayout) {
+      shareConfig = value;
     }
-    return getConfig(styleSelect);
   }
 
-  /// 获取指定索引的配置（对应原项目 ReadBookConfig.getConfig Line 69-74）
+  /// 获取指定索引的配置（对应原项目 ReadBookConfig.getConfig Line 68-74）
   ///
   /// 当配置列表不足5个时，自动重置为默认配置
+  /// 索引越界时返回第一个配置
   static Config getConfig(int index) {
     if (configList.length < 5) {
       resetAll();
@@ -161,14 +163,8 @@ class ReadBookConfig {
 
     if (bgType == 0) {
       // 纯色背景，直接解析颜色值（对应原项目 Line 111-113）
-      try {
-        // 移除 # 前缀并解析
-        final colorStr = bgStr.startsWith('#') ? bgStr.substring(1) : bgStr;
-        bgMeanColor = int.parse(colorStr, radix: 16);
-      } catch (e) {
-        // 解析失败，使用默认黑色
-        bgMeanColor = 0xFF000000;
-      }
+      // 对应 Kotlin ColorDrawable.color，需包含 alpha 通道
+      bgMeanColor = _parseColor(bgStr);
     } else if (bgType == 2) {
       // 图片背景，需要加载图片并计算平均颜色（对应原项目 Line 108-110）
       try {
@@ -192,6 +188,31 @@ class ReadBookConfig {
     } else {
       // 其他类型（如 assets 图片），使用默认黑色
       bgMeanColor = 0xFF000000;
+    }
+  }
+
+  /// 解析颜色字符串为 ARGB int 值
+  ///
+  /// 对应 Kotlin Color.parseColor，支持 #RGB、#RRGGBB、#AARRGGBB 等格式
+  /// 6 位 hex 自动补全 alpha 通道为 0xFF
+  static int _parseColor(String colorStr) {
+    try {
+      final hex = colorStr.startsWith('#') ? colorStr.substring(1) : colorStr;
+      if (hex.length == 3) {
+        // #RGB -> #RRGGBB
+        final r = hex[0];
+        final g = hex[1];
+        final b = hex[2];
+        final expanded = '$r$r$g$g$b$b';
+        return 0xFF000000 | int.parse(expanded, radix: 16);
+      } else if (hex.length == 6) {
+        // #RRGGBB，补全 alpha 通道
+        return 0xFF000000 | int.parse(hex, radix: 16);
+      }
+      // 8 位 #AARRGGBB 或其他长度，直接解析
+      return int.parse(hex, radix: 16);
+    } catch (e) {
+      return 0xFF000000;
     }
   }
 
@@ -285,11 +306,8 @@ class ReadBookConfig {
 
   /// 文字颜色（对应原项目 ReadBookConfig.textColor Line 61）
   ///
-  /// 代理到 config.curTextColor() / config.setCurTextColor(value)
-  int get textColor => config.curTextColor();
-  set textColor(int value) {
-    config.setCurTextColor(value);
-  }
+  /// Kotlin 中为只读 val，始终从 durConfig 读取
+  int get textColor => durConfig.curTextColor();
 
   /// 底部内边距（对应原项目 ReadBookConfig.paddingBottom Line 336-340）
   ///
@@ -415,9 +433,10 @@ class ReadBookConfig {
       _prefs.setBool('showBottomProgress', value);
 
   /// 文本底部对齐（对应原项目 ReadBookConfig.textBottomJustify Line 238）
-  bool get textBottomJustify => _prefs.getBool('textBottomJustify') ?? true;
+  bool get textBottomJustify =>
+      _prefs.getBool(PreferKey.textBottomJustify) ?? true;
   set textBottomJustify(bool value) =>
-      _prefs.setBool('textBottomJustify', value);
+      _prefs.setBool(PreferKey.textBottomJustify, value);
 
   /// 进度条位置 (0=底部, 1=顶部)
   int get progressPosition => _prefs.getInt('progressPosition') ?? 0;
@@ -436,8 +455,8 @@ class ReadBookConfig {
 
   /// 自动阅读速度（秒/页，对应原项目 ReadBookConfig.kt 行 194）
   /// 默认值 10（对应原项目）
-  int get autoReadSpeed => _prefs.getInt('autoReadSpeed') ?? 10;
-  set autoReadSpeed(int value) => _prefs.setInt('autoReadSpeed', value);
+  int get autoReadSpeed => _prefs.getInt(PreferKey.autoReadSpeed) ?? 10;
+  set autoReadSpeed(int value) => _prefs.setInt(PreferKey.autoReadSpeed, value);
 
   // ==================== 亮度调节 ====================
 
@@ -527,15 +546,17 @@ class ReadBookConfig {
   bool get isMiddleTitle => titleMode == 1;
 
   /// 文本两端对齐（对应原项目 ReadBookConfig.textFullJustify Line 233）
-  bool get textFullJustify => _prefs.getBool('textFullJustify') ?? true;
-  set textFullJustify(bool value) => _prefs.setBool('textFullJustify', value);
+  bool get textFullJustify =>
+      _prefs.getBool(PreferKey.textFullJustify) ?? true;
+  set textFullJustify(bool value) =>
+      _prefs.setBool(PreferKey.textFullJustify, value);
 
   /// 是否共享排版（对应原项目 ReadBookConfig.shareLayout Line 222-227）
   /// 共享排版时，文字大小/间距/边距等共用 shareConfig
-  bool get shareLayout => _prefs.getBool('shareLayout') ?? false;
+  bool get shareLayout => _prefs.getBool(PreferKey.shareLayout) ?? false;
   set shareLayout(bool value) {
-    if (_prefs.getBool('shareLayout') != value) {
-      _prefs.setBool('shareLayout', value);
+    if (_prefs.getBool(PreferKey.shareLayout) != value) {
+      _prefs.setBool(PreferKey.shareLayout, value);
     }
   }
 
@@ -558,29 +579,28 @@ class ReadBookConfig {
 
   // ==================== 阅读提示配置 ====================
 
-  /// 顶部左侧提示类型
+  /// 顶部左侧提示类型（对应原项目 Config.tipHeaderLeft = ReadTipConfig.time = 2）
   int get tipHeaderLeft => _prefs.getInt('tipHeaderLeft') ?? 2; // time
   set tipHeaderLeft(int value) => _prefs.setInt('tipHeaderLeft', value);
 
-  /// 顶部中间提示类型
-  int get tipHeaderMiddle => _prefs.getInt('tipHeaderMiddle') ?? 2; // time
+  /// 顶部中间提示类型（对应原项目 Config.tipHeaderMiddle = ReadTipConfig.none = 0）
+  int get tipHeaderMiddle => _prefs.getInt('tipHeaderMiddle') ?? 0; // none
   set tipHeaderMiddle(int value) => _prefs.setInt('tipHeaderMiddle', value);
 
-  /// 顶部右侧提示类型
+  /// 顶部右侧提示类型（对应原项目 Config.tipHeaderRight = ReadTipConfig.battery = 3）
   int get tipHeaderRight => _prefs.getInt('tipHeaderRight') ?? 3; // battery
   set tipHeaderRight(int value) => _prefs.setInt('tipHeaderRight', value);
 
-  /// 底部左侧提示类型
+  /// 底部左侧提示类型（对应原项目 Config.tipFooterLeft = ReadTipConfig.chapterTitle = 1）
   int get tipFooterLeft => _prefs.getInt('tipFooterLeft') ?? 1; // chapterTitle
   set tipFooterLeft(int value) => _prefs.setInt('tipFooterLeft', value);
 
-  /// 底部中间提示类型
-  int get tipFooterMiddle =>
-      _prefs.getInt('tipFooterMiddle') ?? 6; // pageAndTotal
+  /// 底部中间提示类型（对应原项目 Config.tipFooterMiddle = ReadTipConfig.none = 0）
+  int get tipFooterMiddle => _prefs.getInt('tipFooterMiddle') ?? 0; // none
   set tipFooterMiddle(int value) => _prefs.setInt('tipFooterMiddle', value);
 
-  /// 底部右侧提示类型
-  int get tipFooterRight => _prefs.getInt('tipFooterRight') ?? 0; // none
+  /// 底部右侧提示类型（对应原项目 Config.tipFooterRight = ReadTipConfig.pageAndTotal = 6）
+  int get tipFooterRight => _prefs.getInt('tipFooterRight') ?? 6; // pageAndTotal
   set tipFooterRight(int value) => _prefs.setInt('tipFooterRight', value);
 
   /// 顶部显示模式 (0=状态栏显示时隐藏, 1=始终显示, 2=始终隐藏)
@@ -591,12 +611,12 @@ class ReadBookConfig {
   int get footerMode => _prefs.getInt('footerMode') ?? 0;
   set footerMode(int value) => _prefs.setInt('footerMode', value);
 
-  /// 提示文字颜色
-  int get tipColor => _prefs.getInt('tipColor') ?? 0xFF888888;
+  /// 提示文字颜色（对应原项目 Config.tipColor = 0）
+  int get tipColor => _prefs.getInt('tipColor') ?? 0;
   set tipColor(int value) => _prefs.setInt('tipColor', value);
 
-  /// 分隔线颜色
-  int get tipDividerColor => _prefs.getInt('tipDividerColor') ?? 0x33000000;
+  /// 提示分割线颜色（对应原项目 Config.tipDividerColor = -1）
+  int get tipDividerColor => _prefs.getInt('tipDividerColor') ?? -1;
   set tipDividerColor(int value) => _prefs.setInt('tipDividerColor', value);
 
   // ==================== 工具方法 ====================
@@ -728,7 +748,7 @@ class ReadBookConfig {
     return list;
   }
 
-  /// 删除当前配置（对应原项目 ReadBookConfig.deleteDur Line 133-143）
+  /// 删除当前配置（对应原项目 ReadBookConfig.deleteDur Line 150-163）
   ///
   /// 只有当配置数量大于5时才允许删除，保留至少5个默认配置
   /// 删除后分别调整 readStyleSelect 和 comicStyleSelect 索引
@@ -738,11 +758,12 @@ class ReadBookConfig {
     if (configList.length > 5) {
       final removeIndex = styleSelect;
       configList.removeAt(removeIndex);
-      if (removeIndex <= _readStyleSelect) {
-        _readStyleSelect = (_readStyleSelect - 1).clamp(0, configList.length - 1);
+      // 对应原项目: 通过 setter 赋值，自动持久化到 SharedPreferences
+      if (removeIndex <= readStyleSelect) {
+        readStyleSelect = readStyleSelect - 1;
       }
-      if (removeIndex <= _comicStyleSelect) {
-        _comicStyleSelect = (_comicStyleSelect - 1).clamp(0, configList.length - 1);
+      if (removeIndex <= comicStyleSelect) {
+        comicStyleSelect = comicStyleSelect - 1;
       }
       return true;
     }

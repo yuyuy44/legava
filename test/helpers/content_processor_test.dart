@@ -62,10 +62,10 @@ Future<void> testContentProcessor() async {
   );
 
   print('✅ 处理成功');
-  print('   - 段落数: ${result1.contents.length}');
-  print('   - 第一段: ${result1.contents[0]}');
-  if (result1.contents.length > 1) {
-    print('   - 第二段: ${result1.contents[1]}');
+  print('   - 段落数: ${result1.textList.length}');
+  print('   - 第一段: ${result1.textList[0]}');
+  if (result1.textList.length > 1) {
+    print('   - 第二段: ${result1.textList[1]}');
   }
   print('   - 是否去除标题: ${result1.sameTitleRemoved}');
   print('');
@@ -90,9 +90,9 @@ Future<void> testContentProcessor() async {
 
   print('✅ 处理成功');
   print('   - 是否去除标题: ${result2.sameTitleRemoved}');
-  print('   - 段落数: ${result2.contents.length}');
-  if (result2.contents.isNotEmpty) {
-    print('   - 第一段: ${result2.contents[0]}');
+  print('   - 段落数: ${result2.textList.length}');
+  if (result2.textList.isNotEmpty) {
+    print('   - 第一段: ${result2.textList[0]}');
   }
   print('');
 
@@ -117,8 +117,8 @@ Future<void> testContentProcessor() async {
 
   print('✅ 处理成功');
   print('   - 原始内容: $traditionalContent');
-  if (result3.contents.isNotEmpty) {
-    print('   - 转换后: ${result3.contents.join('\n')}');
+  if (result3.textList.isNotEmpty) {
+    print('   - 转换后: ${result3.textList.join('\n')}');
   }
 
   // 重置配置
@@ -144,9 +144,9 @@ Future<void> testContentProcessor() async {
   );
 
   print('✅ 处理成功');
-  print('   - 段落数: ${result4.contents.length}');
-  for (var i = 0; i < result4.contents.length; i++) {
-    final para = result4.contents[i];
+  print('   - 段落数: ${result4.textList.length}');
+  for (var i = 0; i < result4.textList.length; i++) {
+    final para = result4.textList[i];
     final hasIndent = para.startsWith('\u3000\u3000');
     print(
       '   - 第${i + 1}段: "${para.substring(0, para.length > 20 ? 20 : para.length)}..." (有缩进: $hasIndent)',
@@ -173,10 +173,10 @@ Future<void> testContentProcessor() async {
   );
 
   print('✅ 处理成功');
-  print('   - 段落数: ${result5.contents.length}');
+  print('   - 段落数: ${result5.textList.length}');
   print('   - 生效规则数: ${result5.effectiveReplaceRules?.length ?? 0}');
-  if (result5.contents.isNotEmpty) {
-    print('   - 内容: ${result5.contents.join('\n')}');
+  if (result5.textList.isNotEmpty) {
+    print('   - 内容: ${result5.textList.join('\n')}');
   }
   print('');
 

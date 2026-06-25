@@ -15,7 +15,6 @@ import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/data/entities/book_progress.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/helpers/app_webdav.dart';
-import 'package:legado_flutter/helpers/book/book_extensions.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
@@ -105,7 +104,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   bool? _confirmRestoreProcess;
 
   // 网络状态监听器（对应原项目 networkChangedListener Line 252-254）
-  final NetworkChangedListener _networkChangedListener = NetworkChangedListener();
+  final NetworkChangedListener _networkChangedListener =
+      NetworkChangedListener();
 
   // 是否刚初始化数据（对应原项目 justInitData Line 255）
   bool _justInitData = false;
@@ -243,10 +243,13 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _cancelAloudStateListener = observeEvent(EventBus.aloudState, (data) {
       if (data is int) {
         // 朗读停止或暂停时，移除朗读高亮
-        if (data == 2 || data == 3) { // Status.STOP=2, Status.PAUSE=3
+        if (data == 2 || data == 3) {
+          // Status.STOP=2, Status.PAUSE=3
           final curTextChapter = _readState.curTextChapter;
           if (curTextChapter != null) {
-            final page = curTextChapter.getPageByReadPos(_readState.durChapterPos);
+            final page = curTextChapter.getPageByReadPos(
+              _readState.durChapterPos,
+            );
             if (page != null) {
               page.removePageAloudSpan();
               setState(() {});
@@ -266,9 +269,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       _upScreenTimeOut();
     });
     // 监听菜单栏更新事件 - 对应原项目 ReadBookActivity.observeLiveBus UPDATE_READ_ACTION_BAR Line 1694-1696
-    _cancelUpdateReadActionBarListener = observeEvent(EventBus.updateReadActionBar, (data) {
-      if (mounted) setState(() {});
-    });
+    _cancelUpdateReadActionBarListener = observeEvent(
+      EventBus.updateReadActionBar,
+      (data) {
+        if (mounted) setState(() {});
+      },
+    );
     // 监听进度条更新事件 - 对应原项目 ReadBookActivity.observeLiveBus UP_SEEK_BAR Line 1697-1699
     _cancelUpSeekBarListener = observeEvent(EventBus.upSeekBar, (data) {
       if (mounted) setState(() {});
@@ -281,7 +287,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       // 重新加载当前书籍的章节列表
       final bookUrl = data is String ? data : null;
       final currentBook = _readState.book;
-      if (currentBook != null && (bookUrl == null || bookUrl == currentBook.bookUrl)) {
+      if (currentBook != null &&
+          (bookUrl == null || bookUrl == currentBook.bookUrl)) {
         _readNotifier.loadChapterList(currentBook.bookUrl);
       }
     });
@@ -294,7 +301,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       setState(() {});
     });
     // 监听电量变化事件 - 对应原项目 observeEvent<Int>(EventBus.BATTERY_CHANGED) { readView.upBattery(it) }
-    _cancelBatteryChangedListener = observeEvent(EventBus.batteryChanged, (data) {
+    _cancelBatteryChangedListener = observeEvent(EventBus.batteryChanged, (
+      data,
+    ) {
       if (!mounted) return;
       if (data is int) {
         try {
@@ -369,7 +378,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     autoPageStop();
     _readNotifier.saveProgress();
     // 对应原项目 onDestroy Line 1625-1627: Backup.autoBack(this)
-    Backup.autoBackup();
+    Backup.autoBack();
     super.dispose();
   }
 
@@ -383,7 +392,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       _backupTimer?.cancel();
       _readNotifier.saveProgress();
       // 对应原项目 onPause Line 377-379: if (!BuildConfig.DEBUG) { Backup.autoBack(this) }
-      Backup.autoBackup();
+      Backup.autoBack();
       // 对应原项目 onPause Line 381: networkChangedListener.unRegister()
       _networkChangedListener.unRegister();
       _justInitData = false;
@@ -391,7 +400,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       // 对应原项目 onResume Line 333-360
       if (_bookChanged) {
         _bookChanged = false;
-        _readNotifier.initBookForRead(_readState.book!, inBookshelf: widget.inBookshelf);
+        _readNotifier.initBookForRead(
+          _readState.book!,
+          inBookshelf: widget.inBookshelf,
+        );
         _justInitData = true;
       }
       // 对应原项目 onResume Line 352-359: 网络监听，当从无网切换到网络环境时同步进度
@@ -514,7 +526,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       return;
     }
     // 拦截返回供恢复阅读进度（对应原项目 Line 275-278）
-    if (_readNotifier.lastBookProgress != null && _confirmRestoreProcess != false) {
+    if (_readNotifier.lastBookProgress != null &&
+        _confirmRestoreProcess != false) {
       restoreLastBookProcess();
       return;
     }
@@ -673,7 +686,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       onSourceEdit: _openSourceEdit,
       onSourceDisable: _disableSource,
       hasVipChapter: _hasVipChapter(),
-      hasLoginUrl: _readState.bookSource?.loginUrl != null &&
+      hasLoginUrl:
+          _readState.bookSource?.loginUrl != null &&
           _readState.bookSource!.loginUrl!.isNotEmpty,
       onChapterPay: _chapterPay,
       // 换源回调 - 对应原项目 ReadBookActivity.onCompatOptionsItemSelected menu_change_source
@@ -716,7 +730,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       isReSegmentChecked: book?.getReSegment() ?? false,
       isDelRubyTagChecked: book?.getDelTag(Book.rubyTag) ?? false,
       isDelHTagChecked: book?.getDelTag(Book.hTag) ?? false,
-      isSameTitleRemovedChecked: _readState.curTextChapter?.sameTitleRemoved ?? false,
+      isSameTitleRemovedChecked:
+          _readState.curTextChapter?.sameTitleRemoved ?? false,
       canSyncProgress: widget.inBookshelf && _canSyncProgress,
     );
   }
@@ -789,10 +804,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => ChapterWebViewPage(
-            url: absoluteUrl,
-            title: chapter?.title ?? '',
-          ),
+          builder: (_) =>
+              ChapterWebViewPage(url: absoluteUrl, title: chapter?.title ?? ''),
         ),
       );
     }
@@ -865,7 +878,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   /// 原项目逻辑：
   /// - 普通文本书籍：调用 readNotifier.changeTo(book, toc) 切换到新源
   /// - 音频书籍：停止朗读，迁移书籍数据到新源，删除旧书籍记录，打开新的阅读界面
-  Future<void> changeTo(BookSource source, Book book, List<BookChapter> toc) async {
+  Future<void> changeTo(
+    BookSource source,
+    Book book,
+    List<BookChapter> toc,
+  ) async {
     if (!book.isAudio) {
       // 普通文本书籍：直接切换到新源
       await _readNotifier.changeTo(book, toc);
@@ -889,7 +906,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => ReadBookActivity(book: book, inBookshelf: widget.inBookshelf),
+            builder: (_) =>
+                ReadBookActivity(book: book, inBookshelf: widget.inBookshelf),
           ),
         );
       }
@@ -1098,17 +1116,17 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     try {
       final bookSource = _readState.bookSource;
       if (bookSource == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('无书源信息')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('无书源信息')));
         return;
       }
 
       final payAction = bookSource.ruleContent?.payAction;
       if (payAction == null || payAction.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('书源未配置付费规则')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('书源未配置付费规则')));
         return;
       }
 
@@ -1130,19 +1148,19 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       } else if (result.toLowerCase() == 'true') {
         // 购买成功，刷新目录和内容
         _readNotifier.loadChapterList(book.bookUrl);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('购买成功')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('购买成功')));
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('付费操作返回: $result')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('付费操作返回: $result')));
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('执行购买操作出错: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('执行购买操作出错: $e')));
     }
   }
 
@@ -1366,10 +1384,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ReplaceEditActivity(
-          pattern: text,
-          scope: scopes.join(';'),
-        ),
+        builder: (_) =>
+            ReplaceEditActivity(pattern: text, scope: scopes.join(';')),
       ),
     );
   }
@@ -1474,35 +1490,54 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final addLine = positions[3];
     final charIndex2 = positions[4];
 
-    _readNotifier.skipToPage(pageIndex, success: () {
-      _isSelectingSearchResult = true;
-      try {
-        // 对应原项目 binding.readView.curPage.selectStartMoveIndex(0, lineIndex, charIndex)
-        (_readViewKey.currentState as dynamic)?.curPage?.selectStartMoveIndex(
-          TextPos(relativePagePos: 0, lineIndex: lineIndex, columnIndex: charIndex),
-        );
-        // 对应原项目 selectEndMoveIndex 逻辑
-        if (addLine == 0) {
-          // 同一行内选中
-          (_readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
-            TextPos(relativePagePos: 0, lineIndex: lineIndex, columnIndex: charIndex + _searchContentQuery.length - 1),
+    _readNotifier.skipToPage(
+      pageIndex,
+      success: () {
+        _isSelectingSearchResult = true;
+        try {
+          // 对应原项目 binding.readView.curPage.selectStartMoveIndex(0, lineIndex, charIndex)
+          (_readViewKey.currentState as dynamic)?.curPage?.selectStartMoveIndex(
+            TextPos(
+              relativePagePos: 0,
+              lineIndex: lineIndex,
+              columnIndex: charIndex,
+            ),
           );
-        } else if (addLine == 1) {
-          // 跨下一行选中
-          (_readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
-            TextPos(relativePagePos: 0, lineIndex: lineIndex + 1, columnIndex: charIndex2),
-          );
-        } else if (addLine == -1) {
-          // 跨页选中
-          (_readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
-            TextPos(relativePagePos: 1, lineIndex: 0, columnIndex: charIndex2),
-          );
+          // 对应原项目 selectEndMoveIndex 逻辑
+          if (addLine == 0) {
+            // 同一行内选中
+            (_readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
+              TextPos(
+                relativePagePos: 0,
+                lineIndex: lineIndex,
+                columnIndex: charIndex + _searchContentQuery.length - 1,
+              ),
+            );
+          } else if (addLine == 1) {
+            // 跨下一行选中
+            (_readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
+              TextPos(
+                relativePagePos: 0,
+                lineIndex: lineIndex + 1,
+                columnIndex: charIndex2,
+              ),
+            );
+          } else if (addLine == -1) {
+            // 跨页选中
+            (_readViewKey.currentState as dynamic)?.curPage?.selectEndMoveIndex(
+              TextPos(
+                relativePagePos: 1,
+                lineIndex: 0,
+                columnIndex: charIndex2,
+              ),
+            );
+          }
+        } catch (_) {
+          // TODO: [ContentTextView] selectStartMoveIndex/selectEndMoveIndex 字符级定位需要底层支持
         }
-      } catch (_) {
-        // TODO: [ContentTextView] selectStartMoveIndex/selectEndMoveIndex 字符级定位需要底层支持
-      }
-      _isSelectingSearchResult = false;
-    });
+        _isSelectingSearchResult = false;
+      },
+    );
   }
 
   /// 计算搜索结果在文本章节中的位置（对应原项目 ReadBookViewModel.searchResultPositions）
@@ -1513,7 +1548,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   /// - charIndex: 起始字符索引
   /// - addLine: 0=同行, 1=下一行, -1=下一页
   /// - charIndex2: 结束字符索引（跨行/跨页时使用）
-  List<int> _searchResultPositions(dynamic curTextChapter, SearchResult result) {
+  List<int> _searchResultPositions(
+    dynamic curTextChapter,
+    SearchResult result,
+  ) {
     try {
       final pageIndex = curTextChapter.getPageIndexByCharIndex(
         result.queryIndexInChapter,
@@ -1552,10 +1590,22 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         return [pageIndex, lineIndex, charIndex, 0, 0];
       } else if (lineIndex + 1 < lines.length) {
         // 跨下一行
-        return [pageIndex, lineIndex, charIndex, 1, queryLength - remainingCharsInLine];
+        return [
+          pageIndex,
+          lineIndex,
+          charIndex,
+          1,
+          queryLength - remainingCharsInLine,
+        ];
       } else {
         // 跨页
-        return [pageIndex, lineIndex, charIndex, -1, queryLength - remainingCharsInLine];
+        return [
+          pageIndex,
+          lineIndex,
+          charIndex,
+          -1,
+          queryLength - remainingCharsInLine,
+        ];
       }
     } catch (_) {
       // 降级：仅使用页面索引
@@ -1679,7 +1729,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _readNotifier.updateDurChapterPos(chapterStart);
 
     final pageIndex = _readState.durPageIndex;
-    final aloudSpanStart = chapterStart - curTextChapter.getReadLength(pageIndex);
+    final aloudSpanStart =
+        chapterStart - curTextChapter.getReadLength(pageIndex);
     final page = curTextChapter.getPage(pageIndex);
     if (page != null) {
       page.upPageAloudSpan(aloudSpanStart);
@@ -1701,12 +1752,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       // Flutter 无法直接获取 sysScreenOffTime，使用简化逻辑
       keepScreenOn(true);
       _screenOffTimer?.cancel();
-      _screenOffTimer = Timer(
-        Duration(milliseconds: _screenTimeOut),
-        () {
-          keepScreenOn(false);
-        },
-      );
+      _screenOffTimer = Timer(Duration(milliseconds: _screenTimeOut), () {
+        keepScreenOn(false);
+      });
     } else {
       // 0 表示不保持亮亮（对应原项目 t <= 0 -> keepScreenOn(false)）
       keepScreenOn(false);
@@ -1754,7 +1802,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     required bool upContent,
     required bool upContentInPlace,
   }) {
-    _readNotifier.moveToPrevChapter(false, toLast: false, upContentInPlace: upContentInPlace);
+    _readNotifier.moveToPrevChapter(
+      false,
+      toLast: false,
+      upContentInPlace: upContentInPlace,
+    );
   }
 
   @override
@@ -1764,7 +1816,12 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   int get durChapterIndex => _readState.durChapterIndex;
 
   @override
-  void loadContent(int chapterIndex, {required bool upContent, required bool resetPageOffset, bool forceReload = false}) {
+  void loadContent(
+    int chapterIndex, {
+    required bool upContent,
+    required bool resetPageOffset,
+    bool forceReload = false,
+  }) {
     _readNotifier.loadContentAwait(
       chapterIndex,
       upContent: upContent,
@@ -1850,11 +1907,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
               child: src.startsWith('http')
                   ? Image.network(src, fit: BoxFit.contain)
                   : src.startsWith('data:')
-                      ? Image.memory(
-                          _decodeBase64Image(src),
-                          fit: BoxFit.contain,
-                        )
-                      : Image.file(File(src), fit: BoxFit.contain),
+                  ? Image.memory(_decodeBase64Image(src), fit: BoxFit.contain)
+                  : Image.file(File(src), fit: BoxFit.contain),
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -2170,17 +2224,17 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final book = _readState.book;
     if (book == null) return;
     if (book.isLocal) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('本地书籍无需下载')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('本地书籍无需下载')));
       return;
     }
 
     final chapterList = _readState.chapterList;
     if (chapterList.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('章节列表为空')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('章节列表为空')));
       return;
     }
 
@@ -2235,14 +2289,16 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       await cacheBookNotifier.startProcessJob();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('开始缓存 ${book.name}，从第${start + 1}章到第${end + 1}章')),
+          SnackBar(
+            content: Text('开始缓存 ${book.name}，从第${start + 1}章到第${end + 1}章'),
+          ),
         );
       }
     } else {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('无法创建缓存任务，请检查书源')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('无法创建缓存任务，请检查书源')));
       }
     }
   }
@@ -2324,7 +2380,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         }
         // 自动翻到下一页（对应原项目 ReadBook.moveToNextPage）
         try {
-          (_readViewKey.currentState as dynamic).keyTurnPage(PageDirection.next);
+          (_readViewKey.currentState as dynamic).keyTurnPage(
+            PageDirection.next,
+          );
         } catch (_) {}
       },
     );
@@ -2362,9 +2420,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     final book = _readState.book;
     if (book == null) return;
     if (!book.isLocalTxt) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('仅本地TXT书籍支持编码设置')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('仅本地TXT书籍支持编码设置')));
       return;
     }
 
@@ -2411,7 +2469,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
             child: Row(
               children: [
                 Icon(
-                  isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                  isSelected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
                   size: 20,
                 ),
                 const SizedBox(width: 8),
@@ -2557,10 +2617,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   /// 日志 - 对应原项目 menu_log
   void _showAppLogDialog() {
     setState(() => _showMenu = false);
-    showDialog(
-      context: context,
-      builder: (_) => const AppLogDialog(),
-    );
+    showDialog(context: context, builder: (_) => const AppLogDialog());
   }
 
   /// 帮助 - 对应原项目 menu_help -> showHelp("readMenuHelp")
@@ -2613,7 +2670,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         // 对应原项目 it.update()
         await appDb.bookDao.updateBook(book: book);
         // 对应原项目 Backup.autoBack(this@ReadBookActivity)
-        await Backup.autoBackup();
+        await Backup.autoBack();
       } catch (_) {
         // 备份失败不影响阅读
       }

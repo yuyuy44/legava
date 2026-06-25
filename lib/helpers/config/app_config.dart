@@ -106,7 +106,8 @@ class AppConfig {
   set colorPrimary(int value) => prefs.setInt(PreferKey.cPrimary, value);
 
   /// 日间强调色（对应原项目 AppConfig.colorAccent）
-  int get colorAccent => prefs.getInt(PreferKey.cAccent) ?? 0xFFD32F2F;
+  /// 默认值 md_red_600 (#E53935)
+  int get colorAccent => prefs.getInt(PreferKey.cAccent) ?? 0xFFE53935;
   set colorAccent(int value) => prefs.setInt(PreferKey.cAccent, value);
 
   /// 日间背景色（对应原项目 AppConfig.colorBackground）
@@ -126,7 +127,8 @@ class AppConfig {
   set colorPrimaryNight(int value) => prefs.setInt(PreferKey.cNPrimary, value);
 
   /// 夜间强调色（对应原项目 AppConfig.colorAccentNight）
-  int get colorAccentNight => prefs.getInt(PreferKey.cNAccent) ?? 0xFFBF360C;
+  /// 默认值 md_deep_orange_800 (#D84315)
+  int get colorAccentNight => prefs.getInt(PreferKey.cNAccent) ?? 0xFFD84315;
   set colorAccentNight(int value) => prefs.setInt(PreferKey.cNAccent, value);
 
   /// 夜间背景色（对应原项目 AppConfig.colorBackgroundNight）

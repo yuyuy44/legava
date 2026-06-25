@@ -98,7 +98,8 @@ class _MainActivityState extends ConsumerState<MainActivity>
     // 对应原项目 onDestroy: 清除无效缓存
     BookHelp.clearInvalidCache();
     // 对应原项目 onDestroy: 自动备份（非 DEBUG 模式）
-    Backup.autoBackup();
+    // 原项目方法名为 autoBack（对应原项目 Backup.kt Line 104）
+    Backup.autoBack();
     super.dispose();
   }
 
@@ -292,7 +293,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
       // 非 DEBUG 模式，显示更新日志（对应原项目 updateLog.md）
       String logText;
       try {
-        logText = await rootBundle.loadString('assets/updateLog.md');
+        logText = await rootBundle.loadString('assets/docs/updateLog.md');
       } catch (e) {
         logText = '暂无更新日志';
       }
@@ -398,7 +399,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
     String privacyPolicyText;
     try {
       privacyPolicyText = await rootBundle.loadString(
-        'assets/privacyPolicy.md',
+        'assets/docs/privacyPolicy.md',
       );
     } catch (e) {
       // 如果加载失败，使用默认文本

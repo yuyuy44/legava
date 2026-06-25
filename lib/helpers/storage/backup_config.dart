@@ -8,6 +8,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import '../../constants/prefer_key.dart';
 
 /// 备份配置类
 class BackupConfig {
@@ -18,24 +19,35 @@ class BackupConfig {
   static final Map<String, bool> ignoreConfig = {};
 
   /// 配置键常量
+  ///
+  /// 对应原项目 BackupConfig.kt Line 23-26:
+  ///   private const val readConfigKey = "readConfig"
+  ///   private const val themeConfigKey = "themeConfig"
+  ///   private const val coverConfigKey = "coverConfig"
+  ///   private const val localBookKey = "localBook"
   static const String readConfigKey = 'readConfig';
   static const String themeConfigKey = 'themeConfig';
   static const String coverConfigKey = 'coverConfig';
   static const String localBookKey = 'localBook';
 
   /// 配置忽略键列表
+  ///
+  /// 对应原项目 BackupConfig.kt Line 28-38: 使用 PreferKey 常量而非字面量
   static const List<String> ignoreKeys = [
     readConfigKey,
-    'themeMode',
+    PreferKey.themeMode,
     themeConfigKey,
     coverConfigKey,
-    'bookshelfLayout',
-    'showRss',
-    'threadCount',
+    PreferKey.bookshelfLayout,
+    PreferKey.showRss,
+    PreferKey.threadCount,
     localBookKey,
   ];
 
   /// 配置忽略标题列表
+  ///
+  /// 对应原项目 BackupConfig.kt Line 41-50: appCtx.getString(R.string.xxx)
+  /// Flutter 暂使用硬编码中文（i18n 资源未完全对齐），TODO: 后续切换为 AppLocalizations
   static const List<String> ignoreTitle = [
     '阅读配置',
     '主题模式',
@@ -48,62 +60,72 @@ class BackupConfig {
   ];
 
   /// 自动忽略的偏好键
+  ///
+  /// 对应原项目 BackupConfig.kt Line 53-64: 使用 PreferKey 常量。
+  /// **注意**: PreferKey.backupPath 实际值为 'backupUri'（与原项目一致），
+  /// 不要使用字面量 'backupPath'，否则会导致过滤逻辑失效。
   static const List<String> ignorePrefKeys = [
-    'defaultCover',
-    'defaultCoverDark',
-    'backupPath',
-    'defaultBookTreeUri',
-    'webDavDeviceName',
-    'launcherIcon',
-    'bitmapCacheSize',
-    'webServiceWakeLock',
-    'readAloudWakeLock',
-    'audioPlayWakeLock',
+    PreferKey.defaultCover,
+    PreferKey.defaultCoverDark,
+    PreferKey.backupPath,
+    PreferKey.defaultBookTreeUri,
+    PreferKey.webDavDeviceName,
+    PreferKey.launcherIcon,
+    PreferKey.bitmapCacheSize,
+    PreferKey.webServiceWakeLock,
+    PreferKey.readAloudWakeLock,
+    PreferKey.audioPlayWakeLock,
   ];
 
   /// 阅读相关偏好键
+  ///
+  /// 对应原项目 BackupConfig.kt Line 67-83
   static const List<String> readPrefKeys = [
-    'readStyleSelect',
-    'comicStyleSelect',
-    'shareLayout',
-    'hideStatusBar',
-    'hideNavigationBar',
-    'autoReadSpeed',
-    'clickActionTL',
-    'clickActionTC',
-    'clickActionTR',
-    'clickActionML',
-    'clickActionMC',
-    'clickActionMR',
-    'clickActionBL',
-    'clickActionBC',
-    'clickActionBR',
+    PreferKey.readStyleSelect,
+    PreferKey.comicStyleSelect,
+    PreferKey.shareLayout,
+    PreferKey.hideStatusBar,
+    PreferKey.hideNavigationBar,
+    PreferKey.autoReadSpeed,
+    PreferKey.clickActionTL,
+    PreferKey.clickActionTC,
+    PreferKey.clickActionTR,
+    PreferKey.clickActionML,
+    PreferKey.clickActionMC,
+    PreferKey.clickActionMR,
+    PreferKey.clickActionBL,
+    PreferKey.clickActionBC,
+    PreferKey.clickActionBR,
   ];
 
   /// 主题相关偏好键
+  ///
+  /// 对应原项目 BackupConfig.kt Line 85-98
   static const List<String> themePrefKeys = [
-    'cPrimary',
-    'cAccent',
-    'cBackground',
-    'cBBackground',
-    'bgImage',
-    'bgImageBlurring',
-    'cNPrimary',
-    'cNAccent',
-    'cNBackground',
-    'cNBBackground',
-    'bgImageN',
-    'bgImageNBlurring',
+    PreferKey.cPrimary,
+    PreferKey.cAccent,
+    PreferKey.cBackground,
+    PreferKey.cBBackground,
+    PreferKey.bgImage,
+    PreferKey.bgImageBlurring,
+    PreferKey.cNPrimary,
+    PreferKey.cNAccent,
+    PreferKey.cNBackground,
+    PreferKey.cNBBackground,
+    PreferKey.bgImageN,
+    PreferKey.bgImageNBlurring,
   ];
 
   /// 封面相关偏好键
+  ///
+  /// 对应原项目 BackupConfig.kt Line 100-107
   static const List<String> coverPrefKeys = [
-    'useDefaultCover',
-    'loadCoverOnlyWifi',
-    'coverShowName',
-    'coverShowAuthor',
-    'coverShowNameN',
-    'coverShowAuthorN',
+    PreferKey.useDefaultCover,
+    PreferKey.loadCoverOnlyWifi,
+    PreferKey.coverShowName,
+    PreferKey.coverShowAuthor,
+    PreferKey.coverShowNameN,
+    PreferKey.coverShowAuthorN,
   ];
 
   /// 初始化配置
@@ -146,6 +168,8 @@ class BackupConfig {
   }
 
   /// 检查键是否不应该被忽略
+  ///
+  /// 对应原项目 BackupConfig.kt Line 109-121: 使用 PreferKey 常量精确匹配。
   static bool keyIsNotIgnore(String key) {
     if (ignorePrefKeys.contains(key)) {
       return false;
@@ -163,19 +187,23 @@ class BackupConfig {
       return false;
     }
 
-    if (key == 'themeMode' && ignoreThemeMode) {
+    // 对应原项目: PreferKey.themeMode == key && ignoreThemeMode
+    if (PreferKey.themeMode == key && ignoreThemeMode) {
       return false;
     }
 
-    if (key == 'bookshelfLayout' && ignoreBookshelfLayout) {
+    // 对应原项目: PreferKey.bookshelfLayout == key && ignoreBookshelfLayout
+    if (PreferKey.bookshelfLayout == key && ignoreBookshelfLayout) {
       return false;
     }
 
-    if (key == 'showRss' && ignoreShowRss) {
+    // 对应原项目: PreferKey.showRss == key && ignoreShowRss
+    if (PreferKey.showRss == key && ignoreShowRss) {
       return false;
     }
 
-    if (key == 'threadCount' && ignoreThreadCount) {
+    // 对应原项目: PreferKey.threadCount == key && ignoreThreadCount
+    if (PreferKey.threadCount == key && ignoreThreadCount) {
       return false;
     }
 
@@ -183,27 +211,45 @@ class BackupConfig {
   }
 
   /// 是否忽略阅读配置
+  ///
+  /// 对应原项目 BackupConfig.kt Line 123-124
   static bool get ignoreReadConfig => ignoreConfig[readConfigKey] == true;
 
   /// 是否忽略主题模式
-  static bool get ignoreThemeMode => ignoreConfig['themeMode'] == true;
+  ///
+  /// 对应原项目 BackupConfig.kt Line 125-126: ignoreConfig[PreferKey.themeMode]
+  static bool get ignoreThemeMode =>
+      ignoreConfig[PreferKey.themeMode] == true;
 
   /// 是否忽略主题配置
+  ///
+  /// 对应原项目 BackupConfig.kt Line 127-128
   static bool get ignoreThemeConfig => ignoreConfig[themeConfigKey] == true;
 
   /// 是否忽略封面配置
+  ///
+  /// 对应原项目 BackupConfig.kt Line 129-130
   static bool get ignoreCoverConfig => ignoreConfig[coverConfigKey] == true;
 
   /// 是否忽略书架布局
+  ///
+  /// 对应原项目 BackupConfig.kt Line 131-132: ignoreConfig[PreferKey.bookshelfLayout]
   static bool get ignoreBookshelfLayout =>
-      ignoreConfig['bookshelfLayout'] == true;
+      ignoreConfig[PreferKey.bookshelfLayout] == true;
 
   /// 是否忽略RSS显示
-  static bool get ignoreShowRss => ignoreConfig['showRss'] == true;
+  ///
+  /// 对应原项目 BackupConfig.kt Line 133-134: ignoreConfig[PreferKey.showRss]
+  static bool get ignoreShowRss => ignoreConfig[PreferKey.showRss] == true;
 
   /// 是否忽略线程数量
-  static bool get ignoreThreadCount => ignoreConfig['threadCount'] == true;
+  ///
+  /// 对应原项目 BackupConfig.kt Line 135-136: ignoreConfig[PreferKey.threadCount]
+  static bool get ignoreThreadCount =>
+      ignoreConfig[PreferKey.threadCount] == true;
 
   /// 是否忽略本地书籍
+  ///
+  /// 对应原项目 BackupConfig.kt Line 137-138
   static bool get ignoreLocalBook => ignoreConfig[localBookKey] == true;
 }

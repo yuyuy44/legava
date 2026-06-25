@@ -211,9 +211,21 @@ flutter:
     - assets/defaultData/themeConfig.json
     - assets/defaultData/txtTocRule.json
     # 隐私协议
-    - assets/privacyPolicy.md
+    - assets/docs/privacyPolicy.md
     # 更新日志
-    - assets/updateLog.md
+    - assets/docs/updateLog.md
+    # 许可证
+    - assets/docs/LICENSE.md
+    # 免责声明
+    - assets/docs/disclaimer.md
+    # 存储帮助
+    - assets/docs/storageHelp.md
+    # 18+ 网站黑名单
+    - assets/18PlusList.txt
+    # 字体文件（已在下方 fonts 部分声明为字体系列）
+    # - assets/font/number.ttf
+    # 阅读背景图片
+    - assets/bg/
     # Web UI 静态资源（AssetsWeb 服务）
     # Flutter 目录声明只包含直接子文件，需显式声明每个子目录
     - assets/web/
@@ -235,6 +247,12 @@ flutter:
     - assets/i18n/
     # 应用图标资源
     - assets/icons/
+
+  # 自定义字体
+  fonts:
+    - family: number
+      fonts:
+        - asset: assets/font/number.ttf
 
 # flutter_launcher_icons 配置（运行 dart run flutter_launcher_icons 生成图标）
 flutter_launcher_icons:

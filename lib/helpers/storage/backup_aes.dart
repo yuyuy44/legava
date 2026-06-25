@@ -9,21 +9,44 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:pointycastle/export.dart';
 import 'package:crypto/crypto.dart' as crypto;
+import '../config/local_config.dart';
 
 /// 备份 AES 加密类（对应原项目: io.legado.app.help.storage.BackupAES）
+///
+/// 对应原项目 BackupAES.kt Line 7-8:
+///   class BackupAES : AES(
+///       MD5Utils.md5Encode(LocalConfig.password ?: "").encodeToByteArray(0, 16)
+///   )
+///
+/// 构造时自动从 LocalConfig 读取密码（与原项目行为一致）；
+/// 可通过 [password] 参数显式覆盖（用于测试）。
 class BackupAES {
   /// 密钥长度（字节）
   static const int keyLength = 16;
 
-  /// 密码（从 LocalConfig 获取，当前使用空字符串作为默认值）
+  /// 密码（默认从 LocalConfig.password 读取；为 null 时取 LocalConfig.password，否则空字符串）
   final String _password;
 
   /// AES 引擎
   late final BlockCipher _aesEngine;
 
   /// 构造函数
-  BackupAES({this._password = ''}) {
+  ///
+  /// [password] 显式指定密码；不传时从 LocalConfig.password 读取（对应原项目默认行为）
+  BackupAES({String? password})
+      : _password = password ?? _readLocalPassword() {
     _initCipher();
+  }
+
+  /// 读取 LocalConfig.password（对应原项目 LocalConfig.password ?: ""）
+  ///
+  /// 在 LocalConfig 未初始化时（如单元测试）返回空字符串，避免抛出异常。
+  static String _readLocalPassword() {
+    try {
+      return LocalConfig.password ?? '';
+    } catch (e) {
+      return '';
+    }
   }
 
   /// 初始化加密器
@@ -43,26 +66,27 @@ class BackupAES {
   }
 
   /// 加密并返回 Base64 字符串（对应原项目的 encryptBase64）
+  ///
+  /// 对应原项目 Hutool AES.encryptBase64：加密失败时抛出异常，由调用方决定回退策略。
   String encryptBase64(String data) {
-    try {
-      final dataBytes = utf8.encode(data);
-      final encrypted = _encrypt(dataBytes);
-      return base64Encode(encrypted);
-    } catch (e) {
-      return data; // 加密失败时返回原文
-    }
+    final dataBytes = utf8.encode(data);
+    final encrypted = _encrypt(dataBytes);
+    return base64Encode(encrypted);
   }
 
-  /// 解密 Base64 字符串
-  String decryptBase64(String encryptedData) {
-    try {
-      final encryptedBytes = base64Decode(encryptedData);
-      final decrypted = _decrypt(encryptedBytes);
-      return utf8.decode(decrypted);
-    } catch (e) {
-      return encryptedData; // 解密失败时返回原文
-    }
+  /// 解密 Base64 字符串并返回明文（对应原项目的 decryptStr）
+  ///
+  /// 对应原项目 Hutool AES.decryptStr：解密失败时抛出异常，由调用方决定回退策略。
+  String decryptStr(String encryptedData) {
+    final encryptedBytes = base64Decode(encryptedData);
+    final decrypted = _decrypt(encryptedBytes);
+    return utf8.decode(decrypted);
   }
+
+  /// 解密 Base64 字符串（旧接口，保留以向后兼容）
+  ///
+  /// @deprecated 请使用 [decryptStr] 以对齐原项目命名。
+  String decryptBase64(String encryptedData) => decryptStr(encryptedData);
 
   /// 加密数据
   ///

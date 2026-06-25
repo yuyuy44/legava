@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/data/entities/rule/toc_rule.dart';
 import 'package:legado_flutter/helpers/rule_big_data_help.dart';
+import 'package:legado_flutter/helpers/source/book_source_extensions.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -189,14 +190,14 @@ void main() {
       expect(source.getBookType(), 64);
     });
 
-    test('getBookType maps type 3 to webFile(128)', () {
+    test('getBookType maps type 3 to text|webFile(136)', () {
       final source = BookSource(bookSourceType: 3);
-      expect(source.getBookType(), 128);
+      expect(source.getBookType(), 136);
     });
 
-    test('getExploreKinds with && separator and :: format', () {
+    test('getExploreKinds with && separator and :: format', () async {
       final source = BookSource(exploreUrl: '玄幻::xuanhuan\n武侠::wuxia');
-      final kinds = source.getExploreKinds();
+      final kinds = await source.exploreKinds();
       expect(kinds.length, 2);
       expect(kinds[0].title, '玄幻');
       expect(kinds[0].url, 'xuanhuan');
@@ -204,25 +205,25 @@ void main() {
       expect(kinds[1].url, 'wuxia');
     });
 
-    test('getExploreKinds with JSON array format', () {
+    test('getExploreKinds with JSON array format', () async {
       final source = BookSource(
         exploreUrl:
             '[{"title":"玄幻","url":"xuanhuan"},{"title":"武侠","url":"wuxia"}]',
       );
-      final kinds = source.getExploreKinds();
+      final kinds = await source.exploreKinds();
       expect(kinds.length, 2);
       expect(kinds[0].title, '玄幻');
       expect(kinds[1].title, '武侠');
     });
 
-    test('getExploreKinds with null exploreUrl', () {
+    test('getExploreKinds with null exploreUrl', () async {
       final source = BookSource();
-      expect(source.getExploreKinds(), []);
+      expect(await source.exploreKinds(), []);
     });
 
-    test('getExploreKinds with empty exploreUrl', () {
+    test('getExploreKinds with empty exploreUrl', () async {
       final source = BookSource(exploreUrl: '');
-      expect(source.getExploreKinds(), []);
+      expect(await source.exploreKinds(), []);
     });
 
     test('equality based on bookSourceUrl', () {

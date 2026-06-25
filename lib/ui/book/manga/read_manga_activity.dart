@@ -242,7 +242,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
 
     // 自动备份（对应原项目 Line 375-377）
     if (!kDebugMode) {
-      Backup.autoBackup();
+      Backup.autoBack();
     }
 
     // 取消预下载任务（对应原项目 Line 378）

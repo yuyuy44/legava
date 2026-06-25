@@ -8,6 +8,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:legado_flutter/constants/app_const.dart';
 import 'package:legado_flutter/data/app_database.dart';
 
 import '../../constants/book_type.dart';
@@ -150,26 +151,28 @@ class ImportOldData {
           continue;
         }
 
-        // 解析书籍信息
+        // 解析书籍信息（对应原项目 jsonPath: 缺失字段返回 null，仍继续填充其他字段）
         final bookInfo = jsonItem['bookInfoBean'] as Map<String, dynamic>?;
-        if (bookInfo == null) continue;
 
-        book.name = bookInfo['name'] as String? ?? '';
+        // 基础字段（不依赖 bookInfoBean）
+        book.name = bookInfo?['name'] as String? ?? '';
         book.origin = jsonItem['tag'] as String? ?? '';
-        book.originName = bookInfo['origin'] as String? ?? '';
-        book.author = bookInfo['author'] as String? ?? '';
+        book.originName = bookInfo?['origin'] as String? ?? '';
+        book.author = bookInfo?['author'] as String? ?? '';
 
         // 判断书籍类型
         final local = book.origin == 'loc_book' ? BookType.local : 0;
-        final isAudio = bookInfo['bookSourceType'] == 'AUDIO';
+        final isAudio = bookInfo?['bookSourceType'] == 'AUDIO';
         book.type = local | (isAudio ? BookType.audio : BookType.text);
 
         // 解析其他字段
-        book.tocUrl = bookInfo['chapterUrl'] as String? ?? book.bookUrl;
-        book.coverUrl = bookInfo['coverUrl'] as String?;
+        book.tocUrl = bookInfo?['chapterUrl'] as String? ?? book.bookUrl;
+        book.coverUrl = bookInfo?['coverUrl'] as String?;
         book.customCoverUrl = jsonItem['customCoverPath'] as String?;
-        book.lastCheckTime = bookInfo['finalRefreshData'] as int? ?? 0;
-        book.canUpdate = jsonItem['allowUpdate'] as bool? ?? true;
+        book.lastCheckTime = bookInfo?['finalRefreshData'] as int? ?? 0;
+        // 对应原项目 Restore.kt Line 146: book.canUpdate = jsonItem.readBool("$.allowUpdate") == true
+        // 即 null 时为 false（与原项目行为一致）
+        book.canUpdate = jsonItem['allowUpdate'] as bool? ?? false;
         book.totalChapterNum = jsonItem['chapterListSize'] as int? ?? 0;
         book.durChapterIndex = jsonItem['durChapter'] as int? ?? 0;
         book.durChapterTitle = jsonItem['durChapterName'] as String?;
@@ -178,7 +181,7 @@ class ImportOldData {
         book.durChapterTime = jsonItem['finalDate'] as int? ?? 0;
 
         // 补全缺失字段（对应原项目 fromOldBooks）
-        book.intro = bookInfo['introduce'] as String?;
+        book.intro = bookInfo?['introduce'] as String?;
         book.latestChapterTitle = jsonItem['lastChapterName'] as String?;
         book.lastCheckCount = jsonItem['newChapters'] as int? ?? 0;
         book.order = jsonItem['serialNumber'] as int? ?? 0;
@@ -197,6 +200,9 @@ class ImportOldData {
   /// 从旧格式解析书源列表
   ///
   /// 对应原项目: private fun fromOldBookSources(json: String): List< BookSource >
+  ///
+  /// 对应原项目 ImportOldData.kt Line 163-172: 遍历 items 时调用 fromOldBookSource
+  /// 进行旧格式到新格式的转换（**关键**: 不能直接用 BookSource.fromJson）。
   static List<BookSource> _fromOldBookSources(String json) {
     final sources = <BookSource>[];
 
@@ -206,12 +212,12 @@ class ImportOldData {
       for (final item in items) {
         final jsonItem = item as Map<String, dynamic>;
 
-        // 尝试解析为 BookSource
+        // 调用 fromOldBookSource 进行旧格式转换（对应原项目 Line 168）
         try {
-          final source = BookSource.fromJson(jsonItem);
+          final source = fromOldBookSource(jsonItem);
           sources.add(source);
         } catch (e) {
-          // 原项目无对应日志，忽略
+          // 对应原项目无对应日志，忽略格式错误的书源
         }
       }
     } catch (e) {
@@ -343,7 +349,11 @@ class ImportOldData {
 
     if (!_isSpecialRule(newRule)) {
       if (newRule.contains('#') && !newRule.contains('##')) {
-        newRule = newRule.replaceAll('#', '##');
+        // 对应原项目 ImportOldData.kt Line 271-272:
+        //   newRule = oldRule.replace("#", "##")
+        // 注意: 原项目此处使用 oldRule（包含 +/- 前缀）做替换，疑似 bug；
+        // 此处按"一致性 > 可用性"原则对齐原项目行为。
+        newRule = oldRule.replaceAll('#', '##');
       }
       if (newRule.contains('|') && !newRule.contains('||')) {
         if (newRule.contains('##')) {
@@ -415,8 +425,11 @@ class ImportOldData {
 
     final map = <String, String>{};
 
-    // 处理 header（对应原项目 headerPattern）
-    final headerMatch = RegExp(r'@Header:\{.*?\}').firstMatch(url);
+    // 处理 header（对应原项目 headerPattern，Pattern.CASE_INSENSITIVE）
+    final headerMatch = RegExp(
+      r'@Header:\{.*?\}',
+      caseSensitive: false,
+    ).firstMatch(url);
     if (headerMatch != null) {
       final header = headerMatch.group(0)!;
       url = url.replaceAll(header, '');
@@ -480,10 +493,11 @@ class ImportOldData {
   }
 
   /// UA 转 Header（对应原项目 uaToHeader Line 367-371）
+  ///
+  /// 使用 AppConst.uaName 常量，与原项目 AppConst.UA_NAME 对齐。
   static String? _uaToHeader(String? ua) {
     if (ua == null || ua.isEmpty) return null;
-    const uaName = 'User-Agent';
-    final map = {uaName: ua};
+    final map = {AppConst.uaName: ua};
     return jsonEncode(map);
   }
 }

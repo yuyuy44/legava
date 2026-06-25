@@ -253,7 +253,7 @@
   "content": "Nội dung",
   "copy_text": "Sao chép",
   "download_all": "Tải tất cả",
-  "content_sl": "Đây là một đoạn văn bản thử nghiệm, \n\\u3000\\u3000 chỉ để cho bạn thấy hiệu ứng",
+  "content_sl": "Đây là một đoạn văn bản thử nghiệm, \n\u3000\u3000 chỉ để cho bạn thấy hiệu ứng",
   "text_bg_style": "Màu và nền (nhấn giữ để tùy chỉnh)",
   "immersion_status_bar": "Thanh trạng thái chìm",
   "un_download": "Còn lại %d chương",

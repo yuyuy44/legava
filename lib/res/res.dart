@@ -26,6 +26,7 @@ export 'values/app_dimens.dart';
 
 // 导出数组资源
 export 'values/app_arrays.dart';
+export 'values/app_arrays_localized.dart';
 
 // 导出 ID 资源（参考用）
 export 'values/app_ids.dart';

@@ -39,13 +39,22 @@ class BookHelp {
   // ==================== 常量定义（对应原项目 companion object）====================
 
   /// 缓存文件夹名称
+  ///
+  /// 对应原项目 BookHelp.kt Line 58: `private const val cacheFolderName = "book_cache"`
   static const String cacheFolderName = 'book_cache';
 
   /// 图片缓存文件夹名称
+  ///
+  /// 对应原项目 BookHelp.kt Line 59: `private const val cacheImageFolderName = "images"`
   static const String cacheImageFolderName = 'images';
 
-  /// 文本缓存文件夹名称
-  static const String cacheTextFolderName = 'text';
+  /// EPUB 缓存文件夹名称
+  ///
+  /// 对应原项目 BookHelp.kt Line 60: `private const val cacheEpubFolderName = "epub"`
+  ///
+  /// **关键**: epub 目录与 book_cache **同级**（对应原项目 Line 111: `downloadDir.getFile(cacheEpubFolderName)`），
+  /// 不要嵌套在 book_cache 内部。
+  static const String cacheEpubFolderName = 'epub';
 
   // ==================== 正则表达式（对应原项目 by lazy 只编译一次）====================
 
@@ -948,37 +957,47 @@ class BookHelp {
   /// [book] 书籍对象
   ///
   /// 返回: ZIP文件对象（用于读取EPUB内容）
+  ///
+  /// 对应原项目 BookHelp.kt Line 287-306:
+  ///   private fun getEpubFile(book: Book): Archive? {
+  ///       val cacheFile = downloadDir.getFile(cacheEpubFolderName, book.originName)
+  ///           ?: throw NoStackTraceException("epub文件不存在")
+  ///       return ZipUtils.getArchive(cacheFile)
+  ///   }
+  ///
+  /// **关键**: epub 缓存目录与 book_cache **同级**（对应原项目 `downloadDir.getFile(cacheEpubFolderName, ...)`），
+  /// 不应嵌套在 book_cache 内部。
   static Future<Archive?> getEpubFile(Book book) async {
-    try {
-      if (!book.isEpub) {
-        return null;
-      }
+    if (!book.isEpub) {
+      return null;
+    }
 
-      final appDocDir = await getApplicationDocumentsDirectory();
-      final epubCacheDir = Directory(
-        path.join(appDocDir.path, 'legado', cacheFolderName, 'epub'),
-      );
+    final appDocDir = await getApplicationDocumentsDirectory();
+    // 对应原项目: downloadDir.getFile(cacheEpubFolderName) - 与 book_cache 同级
+    final epubCacheDir = Directory(
+      path.join(appDocDir.path, 'legado', cacheEpubFolderName),
+    );
 
-      // 创建缓存目录
-      if (!await epubCacheDir.exists()) {
-        await epubCacheDir.create(recursive: true);
-      }
+    // 创建缓存目录
+    if (!await epubCacheDir.exists()) {
+      await epubCacheDir.create(recursive: true);
+    }
 
+    // 对应原项目: downloadDir.getFile(cacheEpubFolderName, book.originName)
+    final cacheFile = File(path.join(epubCacheDir.path, book.originName));
+    if (!await cacheFile.exists()) {
+      // 缓存不存在则从原始路径读取
       final epubFile = File(book.bookUrl);
-
-      // 检查文件是否存在
       if (!await epubFile.exists()) {
         throw FileSystemException('EPUB文件不存在', book.bookUrl);
       }
-
-      // 读取ZIP文件
-      final bytes = await epubFile.readAsBytes();
-      final archive = ZipDecoder().decodeBytes(bytes);
-
-      return archive;
-    } catch (_) {
-      return null;
+      // 复制到缓存目录（对应原项目缓存机制）
+      await epubFile.copy(cacheFile.path);
     }
+
+    // 读取ZIP文件
+    final bytes = await cacheFile.readAsBytes();
+    return ZipDecoder().decodeBytes(bytes);
   }
 
   /// 获取书籍文件路径（对应原项目 getBookPFD）
@@ -1018,28 +1037,26 @@ class BookHelp {
 
   /// 格式化书名（对应原项目 formatBookName Line 477-481）
   ///
-  /// 使用原项目 AppPattern.nameRegex 正则：`\s+作\s*者.*|\s+\S+\s+著`
+  /// 使用 AppPattern.nameRegex 正则（对应原项目 AppPattern.nameRegex）：
+  /// `\s+作\s*者.*|\s+\S+\s+著`
   ///
   /// [name] 原始书名
   ///
   /// 返回: 格式化后的书名
   static String formatBookName(String name) {
-    // 对应原项目 AppPattern.nameRegex: \s+作\s*者.*|\s+\S+\s+著
-    final nameRegex = RegExp(r'\s+作\s*者.*|\s+\S+\s+著');
-    return name.replaceAll(nameRegex, '').trim();
+    return name.replaceAll(AppPattern.nameRegex, '').trim();
   }
 
   /// 格式化作者（对应原项目 formatBookAuthor Line 486-490）
   ///
-  /// 使用原项目 AppPattern.authorRegex 正则：`^\s*作\s*者[:：\s]+|\s+著`
+  /// 使用 AppPattern.authorRegex 正则（对应原项目 AppPattern.authorRegex）：
+  /// `^\s*作\s*者[:：\s]+|\s+著`
   ///
   /// [author] 原始作者名
   ///
   /// 返回: 格式化后的作者名
   static String formatBookAuthor(String author) {
-    // 对应原项目 AppPattern.authorRegex: ^\s*作\s*者[:：\s]+|\s+著
-    final authorRegex = RegExp(r'^\s*作\s*者[:：\s]+|\s+著');
-    return author.replaceAll(authorRegex, '').trim();
+    return author.replaceAll(AppPattern.authorRegex, '').trim();
   }
 
   /// 清除无效缓存（对应原项目 BookHelp.clearInvalidCache() Line 96-123）
@@ -1065,7 +1082,7 @@ class BookHelp {
 
       for (final book in books) {
         // 清除漫画缓存（对应原项目 Line 100）
-        await clearComicCache(book);
+        await _clearComicCache(book);
 
         // 收集书籍文件夹名称（对应原项目 Line 101）
         bookFolderNames.add(book.getFolderName());
@@ -1091,10 +1108,13 @@ class BookHelp {
       }
 
       // 3. 删除无效的 EPUB 缓存文件（对应原项目 Line 109-113）
-      // 原项目不检查文件类型，直接删除名称不在 epubOriginNames 中的条目
-      const cacheEpubFolderName = 'epub';
+      //
+      // 对应原项目 BookHelp.kt Line 109-113:
+      //   downloadDir.getFile(cacheEpubFolderName)?.let { ... }
+      //
+      // **关键**: epub 目录与 book_cache 同级，路径为 `<legado>/epub`
       final epubCacheDir = Directory(
-        path.join(legadoDir.path, cacheFolderName, cacheEpubFolderName),
+        path.join(legadoDir.path, cacheEpubFolderName),
       );
 
       if (await epubCacheDir.exists()) {
@@ -1124,12 +1144,14 @@ class BookHelp {
 
   /// 清除漫画缓存（对应原项目 clearComicCache Line 126-158）
   ///
+  /// 私有方法（对应原项目 `private fun clearComicCache`）。
+  ///
   /// 基于imageRetainNum/preDownloadNum的选择性清理：
   /// - 只处理漫画（isImage）书籍
   /// - imageRetainNum为0时不清除已缓存数据
   /// - 向前保留imageRetainNum章，向后保留preDownloadNum章
   /// - 保留范围内的图片，删除范围外的图片
-  static Future<void> clearComicCache(Book book) async {
+  static Future<void> _clearComicCache(Book book) async {
     try {
       // 只处理漫画，imageRetainNum为0时不清除已缓存数据
       if (!book.isImage || AppConfig().imageRetainNum == 0) {

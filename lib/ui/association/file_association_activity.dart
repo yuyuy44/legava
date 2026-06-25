@@ -10,6 +10,8 @@ library;
 
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:legado_flutter/ui/association/import_book_source_dialog.dart';
@@ -377,22 +379,43 @@ class _FileAssociationActivityState
   /// 显示目录选择对话框
   ///
   /// 对应原项目: FileAssociationActivity.localBookTreeSelect L41-52
+  ///
+  /// 原项目逻辑:
+  /// - 用户选择目录树(treeUri)成功 -> 保存 defaultBookTreeUri, 调用 importBook(treeUri, uri)
+  /// - 用户未选择目录树(treeUri == null) -> 读取 storageHelp.md 作为 toastOnUi 提示, 调用 importBook(null, uri)
+  ///
+  /// Flutter 实现: 由于跨平台目录选择器需要 FilePickerDialog, 此处先显示 storageHelp.md 内容的
+  /// 确认对话框, 用户确认后通过 path_provider 获取应用文档目录作为默认存储位置.
   Future<bool> _showDirectorySelectionDialog() async {
+    // 加载 storageHelp.md 内容（对应原项目 Line 47: String(assets.open("storageHelp.md").readBytes())）
+    final storageHelp = await _loadStorageHelp();
+
+    if (!mounted) return false;
+
     final result = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('选择书籍文件夹'),
-        content: const Text(
-          '请选择一个文件夹用于保存导入的书籍文件。\n\n'
-          '注意：跨平台版本暂不支持自定义目录选择，将使用系统默认目录。',
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 240,
+          child: SingleChildScrollView(
+            child: MarkdownBody(
+              data: storageHelp,
+              selectable: true,
+              styleSheet: MarkdownStyleSheet(
+                p: const TextStyle(fontSize: 14),
+              ),
+            ),
+          ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('取消'),
           ),
           TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('继续'),
           ),
         ],
@@ -400,5 +423,17 @@ class _FileAssociationActivityState
     );
 
     return result ?? false;
+  }
+
+  /// 加载 storageHelp.md 内容（对应原项目 assets.open("storageHelp.md").readBytes()）
+  ///
+  /// 加载失败时返回兜底提示文本
+  Future<String> _loadStorageHelp() async {
+    try {
+      return await rootBundle.loadString('assets/docs/storageHelp.md');
+    } catch (_) {
+      return '由于安卓的存储访问限制，阅读需要设置**公共目录下的子目录**来实现书籍拷贝、下载，例如Documents/Books、Download/Books\n\n'
+          '* 如不设置，将无法正常使用本地书籍、webDav书籍的相关功能';
+    }
   }
 }

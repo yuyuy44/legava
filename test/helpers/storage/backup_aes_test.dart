@@ -321,12 +321,23 @@ void main() {
     // ==================== encryptBase64 error handling ====================
 
     group('encryptBase64 error handling', () {
-      test('decryptBase64 with invalid Base64 returns input', () {
+      test('decryptStr with invalid Base64 throws (对应原项目行为)', () {
+        // 对齐原项目 Hutool AES.decryptStr：解密失败抛出异常，由调用方决定回退
         final aes = BackupAES(password: 'testPassword');
         const invalidBase64 = 'not-valid-base64!!!';
-        final result = aes.decryptBase64(invalidBase64);
-        // On failure, decryptBase64 returns the input string
-        expect(result, equals(invalidBase64));
+        expect(
+          () => aes.decryptStr(invalidBase64),
+          throwsA(anything),
+        );
+      });
+
+      test('decryptBase64 别名与 decryptStr 行为一致', () {
+        final aes = BackupAES(password: 'testPassword');
+        const invalidBase64 = 'not-valid-base64!!!';
+        expect(
+          () => aes.decryptBase64(invalidBase64),
+          throwsA(anything),
+        );
       });
     });
   });

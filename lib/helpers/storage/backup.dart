@@ -19,7 +19,9 @@ import '../../helpers/config/read_book_config.dart';
 import '../../helpers/config/theme_config.dart';
 import '../../helpers/config/app_config.dart';
 import '../../constants/app_log.dart';
+import '../../constants/prefer_key.dart';
 import '../../models/book_cover.dart';
+import '../../utils/string_extensions.dart';
 
 /// 备份类（对应原项目的 object Backup）
 class Backup {
@@ -80,17 +82,19 @@ class Backup {
   }
 
   /// 生成当前 ZIP 文件名（对应原项目的 getNowZipFileName）
+  ///
+  /// 对应原项目 Backup.kt Line 88-97: 末尾调用 `.normalizeFileName()` 过滤非法字符。
   static String getNowZipFileName() {
     final now = DateTime.now();
     final backupDate =
         '${now.year}-${_twoDigits(now.month)}-${_twoDigits(now.day)}';
     final deviceName = AppConfig.instance.webDavDeviceName;
 
-    if (deviceName.isNotEmpty) {
-      return 'backup$backupDate-$deviceName.zip';
-    } else {
-      return 'backup$backupDate.zip';
-    }
+    final fileName = deviceName.isNotEmpty
+        ? 'backup$backupDate-$deviceName.zip'
+        : 'backup$backupDate.zip';
+    // 对应原项目: .normalizeFileName()
+    return fileName.normalizeFileName();
   }
 
   /// 格式化两位数字
@@ -101,8 +105,10 @@ class Backup {
 
   /// 自动备份（对应原项目的 autoBack）
   ///
-  /// [context] BuildContext（用于显示提示）
-  static Future<void> autoBackup() async {
+  /// 对应原项目 Backup.kt Line 104-121: autoBack(context: Context)
+  /// 原项目方法名为 `autoBack`，为保持一致性此处重命名。
+  /// Flutter 无需 context 参数（无 Toast 提示），平台差异保留。
+  static Future<void> autoBack() async {
     if (!shouldBackup()) {
       return;
     }
@@ -126,6 +132,11 @@ class Backup {
       AppLog().put('自动备份失败\n$e');
     }
   }
+
+  /// 兼容旧调用方的别名（已弃用，请使用 [autoBack]）
+  ///
+  /// @deprecated 请使用 [autoBack] 以对齐原项目方法名。
+  static Future<void> autoBackup() => autoBack();
 
   /// 检查是否应该备份（对应原项目的 shouldBackup）
   ///
@@ -327,10 +338,14 @@ class Backup {
     }
 
     // Step 13: 上传到 WebDAV（仅上传已有 ZIP 文件，不重新执行备份）
-    // 当 onlyLatestBackup 为 true 时，WebDAV 上传也使用 backup.zip 作为文件名
-    // （对应原项目 onlyLatestBackup 对 WebDAV 文件名的影响）
+    //
+    // 对应原项目 Backup.kt Line 231: `AppWebDav.backUpWebDav(zipFileName)`
+    //
+    // **关键**: WebDAV 上传文件名**始终使用 zipFileName**（带日期），
+    // 不受 onlyLatestBackup 影响。onlyLatestBackup 只影响本地保存的文件名。
+    // 这样可保证 hasBackUp 检测逻辑正确（按日期查找），同时本地保留单文件。
     try {
-      await AppWebDav().backUpWebDav(backupFileName);
+      await AppWebDav().backUpWebDav(zipFileName);
     } catch (e) {
       AppLog().put('上传备份至webdav失败\n$e', error: e);
     }
@@ -341,10 +356,30 @@ class Backup {
     onProgress?.call(1.0);
 
     // Step 15: 上传背景图片到 WebDAV
+    //
+    // 对应原项目 Backup.kt Line 239-247:
+    //   ReadBookConfig.getAllPicBgStr().map {
+    //       if (it.contains(File.separator)) File(it)
+    //       else appCtx.externalFiles.getFile("bg", it)
+    //   }
+    //
+    // **关键**: getAllPicBgStr 返回的可能是绝对路径（含分隔符）或纯文件名。
+    // 纯文件名需拼接 bg 目录的绝对路径，否则 File(path) 会指向进程当前工作目录。
     try {
       final bgFiles = ReadBookConfig.getAllPicBgStr();
       if (bgFiles.isNotEmpty) {
-        final files = bgFiles.map((path) => File(path)).toList();
+        // 获取 bg 目录路径（对应原项目 appCtx.externalFiles/bg）
+        final externalFilesDir = await getApplicationSupportDirectory();
+        final bgDirPath = '${externalFilesDir.path}/bg';
+
+        final files = bgFiles.map((bgPath) {
+          // 对应原项目: if (it.contains(File.separator)) File(it) else ...getFile("bg", it)
+          if (bgPath.contains('/') || bgPath.contains('\\')) {
+            return File(bgPath);
+          } else {
+            return File('$bgDirPath/$bgPath');
+          }
+        }).toList();
         await AppWebDav.upBgs(files);
       }
     } catch (e) {
@@ -440,15 +475,18 @@ class Backup {
         String type;
 
         // 4. 加密敏感配置
-        if (key.contains('password') || key.contains('Password')) {
-          // 加密敏感数据
+        //
+        // 对应原项目 Backup.kt Line 185-189: **仅对 PreferKey.webDavPassword 加密**
+        // 不要使用 `key.contains('password')` 之类的模糊匹配，避免误伤其他偏好项。
+        if (key == PreferKey.webDavPassword) {
+          // 加密 webDavPassword（与原项目行为一致）
           try {
             xmlValue = aes.encryptBase64(value.toString());
-            type = 'encrypted-string';
           } catch (e) {
             xmlValue = value.toString();
-            type = 'string';
           }
+          // 对应原项目: 仍以 <string> 标签存储加密后的 Base64 字符串
+          type = 'string';
         } else if (value is bool) {
           xmlValue = value ? 'true' : 'false';
           type = 'boolean';

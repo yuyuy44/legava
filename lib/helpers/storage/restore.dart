@@ -13,7 +13,6 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/models/local_book/local_book.dart';
 import 'package:legado_flutter/ui/app_router.dart';
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/bookmark.dart';
 import '../../data/entities/book_group.dart';
@@ -38,7 +37,6 @@ import '../config/local_config.dart';
 import '../config/read_book_config.dart';
 import '../config/theme_config.dart';
 import '../direct_link_upload.dart';
-import '../app_webdav.dart'; // AppWebDav
 import '../../models/book_cover.dart';
 import '../../utils/a_cache.dart'; // ACache
 import '../../constants/app_log.dart';
@@ -187,8 +185,13 @@ class Restore {
     // Step 24: 更新最后备份时间
     LocalConfig.lastBackup = DateTime.now().millisecondsSinceEpoch;
 
-    // Step 25: 从 WebDAV 下载背景图片（对应原项目 Restore.kt 中的 AppWebDav.downBgs()）
-    await AppWebDav.downBgs();
+    // Step 25: 从 WebDAV 下载背景图片
+    //
+    // 对应原项目 Restore.kt Line 244: `//AppWebDav.downBgs()`
+    //
+    // **关键**: 原项目此处为**注释禁用**状态。为保持一致性，此处也注释禁用。
+    // 若需启用，请在原项目同步启用后此处再启用。
+    // await AppWebDav.downBgs();
 
     // Step 26: 应用阅读配置（对应原项目 Restore.kt Line 277-284:
     //   ReadBookConfig.apply {
@@ -216,9 +219,10 @@ class Restore {
     ReadBookConfig.instance.hideNavigationBar =
         prefs.getBool(PreferKey.hideNavigationBar) ??
         ReadBookConfig.instance.hideNavigationBar;
+    // 对应原项目: appCtx.getPrefInt(PreferKey.autoReadSpeed, 46)
+    // **关键**: 原项目默认值为 46，而非 ReadBookConfig.instance.autoReadSpeed。
     ReadBookConfig.instance.autoReadSpeed =
-        prefs.getInt(PreferKey.autoReadSpeed) ??
-        ReadBookConfig.instance.autoReadSpeed;
+        prefs.getInt(PreferKey.autoReadSpeed) ?? 46;
 
     // Step 27: 恢复成功提示（对应原项目 Restore.kt Line 285:
     //   appCtx.toastOnUi(R.string.restore_success)
@@ -311,14 +315,23 @@ class Restore {
   }
 
   /// 恢复书籍数据（对应原项目的 bookshelf.json 恢复逻辑）
+  ///
+  /// 对应原项目 Restore.kt Line 102-127:
+  ///   it.forEach { book -> book.upType() }
+  ///   it.filter { book -> book.isLocal }
+  ///       .forEach { book -> book.coverUrl = LocalBook.getCoverPath(book) }
+  ///   ...
+  ///   if (appDb.bookDao.has(book.bookUrl)) {
+  ///       try { appDb.bookDao.update(book) }
+  ///       catch (_: SQLiteConstraintException) { appDb.bookDao.insert(book) }
+  ///   } else {
+  ///       newBooks.add(book)
+  ///   }
+  ///   appDb.bookDao.insert(*newBooks.toTypedArray())
   static Future<void> _restoreBooks(String dir, bool incremental) async {
     final books = await _fileToList(dir, 'bookshelf.json', Book.fromJson);
     if (books == null || books.isEmpty) return;
 
-    // 对应原项目 Restore.kt Line 104-109:
-    // it.forEach { book -> book.upType() }
-    // it.filter { book -> book.isLocal }
-    //     .forEach { book -> book.coverUrl = LocalBook.getCoverPath(book) }
     for (final book in books) {
       // 类型升级（对应原项目 book.upType()）
       book.upType();
@@ -340,8 +353,20 @@ class Restore {
       // 检查是否已存在
       final existing = await appDb.bookDao.getBook(book.bookUrl);
       if (existing != null) {
-        // 更新现有书籍
-        await appDb.bookDao.updateBook(book: book);
+        // 更新现有书籍；如遇约束异常则降级为 insert
+        // 对应原项目 Restore.kt Line 117-121:
+        //   try { appDb.bookDao.update(book) }
+        //   catch (_: SQLiteConstraintException) { appDb.bookDao.insert(book) }
+        try {
+          await appDb.bookDao.updateBook(book: book);
+        } catch (e) {
+          // SQLiteConstraintException 等约束异常时降级为 insert
+          try {
+            await appDb.bookDao.insertBook(booksList: [book]);
+          } catch (_) {
+            // 插入也失败则忽略该书
+          }
+        }
       } else {
         // 添加到新列表
         newBooks.add(book);
@@ -558,7 +583,7 @@ class Restore {
 
       // 如果不是 JSON 数组，说明是加密的
       if (!json.trim().startsWith('[')) {
-        json = aes.decryptBase64(json);
+        json = aes.decryptStr(json);
       }
 
       final servers = jsonDecode(json) as List;
@@ -593,20 +618,28 @@ class Restore {
   }
 
   /// 恢复主题配置（对应原项目的 ThemeConfig.configFileName 恢复逻辑）
+  ///
+  /// 对应原项目 Restore.kt Line 206-214:
+  ///   FileUtils.delete(ThemeConfig.configFilePath)
+  ///   copyTo(File(ThemeConfig.configFilePath))
+  ///   ThemeConfig.upConfig()
+  ///
+  /// **关键**: 必须使用 `ThemeConfig.configFilePath` 而非硬编码路径，
+  /// 否则在 Windows/macOS/Linux 桌面端会写到错误位置。
   static Future<void> _restoreThemeConfig(String dir) async {
     try {
       final srcFile = File('$dir/${ThemeConfig.configFileName}');
       if (!await srcFile.exists()) return;
 
-      // 获取目标文件路径
-      final appDocDir = await getApplicationDocumentsDirectory();
-      final destPath = path.join(
-        appDocDir.path,
-        'legado',
-        'config',
-        ThemeConfig.configFileName,
-      );
+      // 获取目标文件路径（直接复用 ThemeConfig 提供的路径，保证桌面端兼容）
+      final destPath = await ThemeConfig.configFilePath;
       final destFile = File(destPath);
+
+      // 确保父目录存在
+      final destDir = path.dirname(destPath);
+      if (!Directory(destDir).existsSync()) {
+        await Directory(destDir).create(recursive: true);
+      }
 
       // 删除旧配置文件并复制新文件
       if (await destFile.exists()) {
@@ -725,7 +758,7 @@ class Restore {
         if (key == PreferKey.webDavPassword) {
           // 解密密码
           try {
-            final decrypted = aes.decryptBase64(value);
+            final decrypted = aes.decryptStr(value);
             await prefs.setString(key, decrypted);
           } catch (e) {
             // 解密失败，检查是否已有密码

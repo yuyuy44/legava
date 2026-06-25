@@ -290,8 +290,11 @@ class DefaultData {
   ///
   /// 对应原项目: DefaultData.upVersion() L24-43
   ///
-  /// 检查版本号，如果当前版本低于应用版本，则更新需要的默认数据
-  /// 原项目使用 Coroutine.async + onError { it.printOnDebug() } 捕获异常
+  /// 检查版本号，如果当前版本低于应用版本，则更新需要的默认数据。
+  /// 原项目使用 Coroutine.async + onError { it.printOnDebug() } 捕获整个异步块异常；
+  /// Flutter 中使用 try/catch 对应 onError 行为。
+  ///
+  /// **注意**: 导入方法不捕获异常，错误向上传播到此处的 try/catch。
   static Future<void> upVersion() async {
     try {
       final currentVersion = await AppConst.versionCode;
@@ -300,25 +303,25 @@ class DefaultData {
       if (savedVersion < currentVersion) {
         AppLog().put('检测到版本升级: $savedVersion -> $currentVersion');
 
-        // 更新 HTTP TTS
+        // 更新 HTTP TTS（对应原项目 L27-29）
         if (LocalConfig.needUpHttpTTS) {
           AppLog().put('更新默认 HTTP TTS...');
           await importDefaultHttpTts();
         }
 
-        // 更新 TXT 目录规则
+        // 更新 TXT 目录规则（对应原项目 L30-32）
         if (LocalConfig.needUpTxtTocRule) {
           AppLog().put('更新默认 TXT 目录规则...');
           await importDefaultTocRules();
         }
 
-        // 更新订阅源
+        // 更新订阅源（对应原项目 L33-35）
         if (LocalConfig.needUpRssSources) {
           AppLog().put('更新默认订阅源...');
           await importDefaultRssSources();
         }
 
-        // 更新词典规则
+        // 更新词典规则（对应原项目 L36-38）
         if (LocalConfig.needUpDictRule) {
           AppLog().put('更新默认词典规则...');
           await importDefaultDictRules();
@@ -328,29 +331,10 @@ class DefaultData {
         // versionCode 由 MainActivity._upVersion() 写入，避免竞态条件
         AppLog().put('版本升级数据处理完成');
       }
-
-      // 安全网：确保关键默认数据存在（防止竞态条件导致数据丢失）
-      await _ensureDefaultDataExists();
     } catch (e, stackTrace) {
       // 对应原项目: .onError { it.printOnDebug() }
       AppLog().put('DefaultData.upVersion 错误', error: e);
       AppLog().putDebug('DefaultData.upVersion 堆栈信息', error: stackTrace);
-    }
-  }
-
-  /// 确保关键默认数据存在
-  ///
-  /// 防止因竞态条件或异常导致默认数据未被导入
-  static Future<void> _ensureDefaultDataExists() async {
-    try {
-      // 检查字典规则
-      final dictRules = await appDb.dictRuleDao.all;
-      if (dictRules.isEmpty) {
-        AppLog().put('安全网：字典规则为空，强制导入默认数据');
-        await importDefaultDictRules();
-      }
-    } catch (e) {
-      AppLog().put('安全网检查失败', error: e);
     }
   }
 
@@ -359,82 +343,55 @@ class DefaultData {
   /// 导入默认 HTTP TTS
   ///
   /// 对应原项目: DefaultData.importDefaultHttpTTS() L113-116
+  ///
+  /// **不捕获异常**：错误向上传播到 `upVersion` 的 try/catch（对应原项目 onError）。
   static Future<void> importDefaultHttpTts() async {
-    try {
-      // 删除默认数据
-      await appDb.httpTTSDao.deleteDefault();
+    // 删除默认数据（对应原项目 L114）
+    await appDb.httpTTSDao.deleteDefault();
 
-      // 插入新数据
-      final data = await httpTTS;
-      for (final item in data) {
-        await appDb.httpTTSDao.insertHttpTTS(tts: item);
-      }
-
-      AppLog().put('已导入 ${data.length} 条默认 HTTP TTS');
-    } catch (e, stackTrace) {
-      AppLog().put('导入默认 HTTP TTS 失败', error: e);
-      AppLog().putDebug('导入默认 HTTP TTS 堆栈信息', error: stackTrace);
-    }
+    // 批量插入新数据（对应原项目 L115: appDb.httpTTSDao.insert(*httpTTS.toTypedArray())）
+    final data = await httpTTS;
+    await appDb.httpTTSDao.insertHttpTTS(ttsList: data);
   }
 
   /// 导入默认 TXT 目录规则
   ///
   /// 对应原项目: DefaultData.importDefaultTocRules() L118-121
+  ///
+  /// **不捕获异常**：错误向上传播到 `upVersion` 的 try/catch（对应原项目 onError）。
   static Future<void> importDefaultTocRules() async {
-    try {
-      // 删除默认数据
-      await appDb.txtTocRuleDao.deleteDefault();
+    // 删除默认数据（对应原项目 L119）
+    await appDb.txtTocRuleDao.deleteDefault();
 
-      // 插入新数据
-      final data = await txtTocRules;
-      for (final item in data) {
-        await appDb.txtTocRuleDao.insertTxtTocRule(rule: item);
-      }
-
-      AppLog().put('已导入 ${data.length} 条默认 TXT 目录规则');
-    } catch (e, stackTrace) {
-      AppLog().put('导入默认 TXT 目录规则失败', error: e);
-      AppLog().putDebug('导入默认 TXT 目录规则堆栈信息', error: stackTrace);
-    }
+    // 批量插入新数据（对应原项目 L120: appDb.txtTocRuleDao.insert(*txtTocRules.toTypedArray())）
+    final data = await txtTocRules;
+    await appDb.txtTocRuleDao.insertTxtTocRule(ruleList: data);
   }
 
   /// 导入默认订阅源
   ///
   /// 对应原项目: DefaultData.importDefaultRssSources() L123-126
+  ///
+  /// **不捕获异常**：错误向上传播到 `upVersion` 的 try/catch（对应原项目 onError）。
   static Future<void> importDefaultRssSources() async {
-    try {
-      // 删除默认数据
-      await appDb.rssSourceDao.deleteDefault();
+    // 删除默认数据（对应原项目 L124）
+    await appDb.rssSourceDao.deleteDefault();
 
-      // 插入新数据
-      final data = await rssSources;
-      for (final item in data) {
-        await appDb.rssSourceDao.insertRssSource(rssSource: item);
-      }
-
-      AppLog().put('已导入 ${data.length} 条默认订阅源');
-    } catch (e, stackTrace) {
-      AppLog().put('导入默认订阅源失败', error: e);
-      AppLog().putDebug('导入默认订阅源堆栈信息', error: stackTrace);
-      rethrow;
-    }
+    // 批量插入新数据（对应原项目 L125: appDb.rssSourceDao.insert(*rssSources.toTypedArray())）
+    final data = await rssSources;
+    await appDb.rssSourceDao.insertRssSource(rssSourcesList: data);
   }
 
   /// 导入默认词典规则
   ///
   /// 对应原项目: DefaultData.importDefaultDictRules() L128-130
+  ///
+  /// **注意**: 原项目不调用 `deleteDefault()`，直接插入。
+  ///
+  /// **不捕获异常**：错误向上传播到 `upVersion` 的 try/catch（对应原项目 onError）。
   static Future<void> importDefaultDictRules() async {
-    try {
-      // 插入新数据（不删除旧的，因为原项目也没有 deleteDefault）
-      final data = await dictRules;
-      for (final item in data) {
-        await appDb.dictRuleDao.insertDictRule(dictRule: item);
-      }
-
-      AppLog().put('已导入 ${data.length} 条默认词典规则');
-    } catch (e, stackTrace) {
-      AppLog().put('导入默认词典规则失败', error: e);
-      AppLog().putDebug('导入默认词典规则堆栈信息', error: stackTrace);
-    }
+    // 批量插入新数据（对应原项目 L129: appDb.dictRuleDao.insert(*dictRules.toTypedArray())）
+    final data = await dictRules;
+    await appDb.dictRuleDao.insertDictRule(dictRuleList: data);
   }
 }

@@ -131,7 +131,7 @@ class _BatteryViewState extends State<BatteryView> {
         displayText,
         style: TextStyle(
           color: color,
-          fontFamily: 'font/number.ttf', // 自定义字体（对应原项目 batteryTypeface）
+          fontFamily: 'number', // 自定义字体（对应原项目 batteryTypeface）
         ),
       ),
     );
@@ -165,7 +165,7 @@ class _BatteryPainter extends CustomPainter {
     final beforeBatteryPainter = TextPainter(
       text: TextSpan(
         text: textBeforeBattery,
-        style: const TextStyle(fontFamily: 'font/number.ttf'),
+        style: const TextStyle(fontFamily: 'number'),
       ),
       textDirection: TextDirection.ltr,
     );
@@ -174,7 +174,7 @@ class _BatteryPainter extends CustomPainter {
     final batteryNumberPainter = TextPainter(
       text: TextSpan(
         text: batteryStr,
-        style: const TextStyle(fontFamily: 'font/number.ttf'),
+        style: const TextStyle(fontFamily: 'number'),
       ),
       textDirection: TextDirection.ltr,
     );

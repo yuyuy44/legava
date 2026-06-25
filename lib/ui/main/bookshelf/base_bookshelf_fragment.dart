@@ -27,6 +27,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook
 // AppStrings
 import 'package:legado_flutter/res/values/app_arrays.dart'; // AppArrays
+import 'package:legado_flutter/res/values/app_arrays_localized.dart'; // LocalizedAppArrays
 import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart'; // GroupManageDialog
 import 'package:legado_flutter/ui/book/import/local/import_local_activity.dart'; // ImportBookScreen
 import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
@@ -461,7 +462,10 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
                           vertical: 8,
                         ),
                       ),
-                      items: AppArrays.groupStyle.asMap().entries.map((entry) {
+                      items: LocalizedAppArrays.groupStyle
+                          .asMap()
+                          .entries
+                          .map((entry) {
                         return DropdownMenuItem<int>(
                           value: entry.key,
                           child: Text(entry.value),

@@ -284,18 +284,24 @@ class ThemeConfig {
     } catch (_) {}
   }
 
-  /// 添加配置（对应原项目的 fun addConfig(newConfig: Config)）
+  /// 添加配置（对应原项目 ThemeConfig.addConfig Line 130-142）
+  ///
+  /// 若配置名称已存在则替换，否则新增并保存
   static void addConfig(Config newConfig) {
+    if (!validateConfig(newConfig)) {
+      return;
+    }
     // 检查是否已存在同名配置
     for (var i = 0; i < configList.length; i++) {
       if (configList[i].themeName == newConfig.themeName) {
-        // 替换现有配置
+        // 替换现有配置（对应原项目 return，不调用 save）
         configList[i] = newConfig;
         return;
       }
     }
-    // 添加新配置
+    // 添加新配置并保存（对应原项目 configList.add(newConfig); save();）
     configList.add(newConfig);
+    save();
   }
 
   /// 清除主题背景图片（对应原项目 ThemeConfig.clearBg Line 297-310）
@@ -405,12 +411,18 @@ class ThemeConfig {
 
   /// 应用主题配置（对应原项目 ThemeConfig.applyTheme Line 242-295）
   ///
-  /// 根据 EInk/Night/Day 模式设置主题色，并验证背景色亮度
+  /// 根据 EInk/Night/Day 模式设置主题色，并验证背景色亮度。
+  ///
+  /// **Flutter 适配说明**：原项目通过 `ThemeStore.editTheme(this).primaryColor(...).apply()`
+  /// 将主题色写入 ThemeStore（运行时主题存储）。Flutter 中由 `AppConfig` 担任此角色，
+  /// 因此通过 `AppConfig.instance.colorXxx = ...` 写入对应字段。
   static void applyTheme(BuildContext context) {
     if (AppConfig.instance.isEInkMode) {
       // EInk 模式：白色背景，黑色强调色（对应原项目 Line 244-251）
-      // TODO: ThemeAdapter 需支持 EInk 模式专用主题色（白底黑字）
-      // 当前 ThemeAdapter 未处理 EInk 模式，需在 ThemeAdapter 中添加 EInk 主题
+      AppConfig.instance.colorPrimary = 0xFFFFFFFF; // Color.WHITE
+      AppConfig.instance.colorAccent = 0xFF000000; // Color.BLACK
+      AppConfig.instance.colorBackground = 0xFFFFFFFF; // Color.WHITE
+      AppConfig.instance.colorBottomBackground = 0xFFFFFFFF; // Color.WHITE
     } else if (AppConfig.instance.isNightTheme) {
       // 夜间模式（对应原项目 Line 253-272）
       var background = AppConfig.instance.colorBackgroundNight;
@@ -419,6 +431,8 @@ class ThemeConfig {
         background = 0xFF212121; // md_grey_900
         AppConfig.instance.colorBackgroundNight = background;
       }
+      // primary/accent/bBackground 直接读取（对应原项目 getPrefInt 部分）
+      // Flutter 中 AppConfig.instance.colorXxxNight 已经从 prefs 读取，无需额外操作
     } else {
       // 日间模式（对应原项目 Line 274-293）
       var background = AppConfig.instance.colorBackground;
@@ -427,6 +441,8 @@ class ThemeConfig {
         background = 0xFFF5F5F5; // md_grey_100
         AppConfig.instance.colorBackground = background;
       }
+      // primary/accent/bBackground 直接读取（对应原项目 getPrefInt 部分）
+      // Flutter 中 AppConfig.instance.colorXxx 已经从 prefs 读取，无需额外操作
     }
   }
 
@@ -579,10 +595,8 @@ class ThemeConfig {
 
   /// 删除配置（对应原项目 ThemeConfig.delConfig Line 114-117）
   static void delConfig(int index) {
-    if (index >= 0 && index < configList.length) {
-      configList.removeAt(index);
-      save();
-    }
+    configList.removeAt(index);
+    save();
   }
 
   /// 添加配置（从 JSON 字符串）（对应原项目 ThemeConfig.addConfig Line 119-128）
@@ -601,16 +615,26 @@ class ThemeConfig {
   }
 
   /// 验证配置（对应原项目 ThemeConfig.validateConfig Line 144-154）
+  ///
+  /// 仅验证 4 个颜色字段（primaryColor/accentColor/backgroundColor/bottomBackground）。
+  /// 对应原项目:
+  /// ```kotlin
+  /// try {
+  ///     config.primaryColor.toColorInt()
+  ///     config.accentColor.toColorInt()
+  ///     config.backgroundColor.toColorInt()
+  ///     config.bottomBackground.toColorInt()
+  ///     return true
+  /// } catch (_: Exception) {
+  ///     return false
+  /// }
+  /// ```
   static bool validateConfig(Config config) {
     try {
-      // 验证颜色格式是否正确
       int.parse(config.primaryColor.replaceAll('#', '0x'));
       int.parse(config.accentColor.replaceAll('#', '0x'));
       int.parse(config.backgroundColor.replaceAll('#', '0x'));
       int.parse(config.bottomBackground.replaceAll('#', '0x'));
-      int.parse(config.ptColor.replaceAll('#', '0x'));
-      int.parse(config.tpColor.replaceAll('#', '0x'));
-      int.parse(config.tsColor.replaceAll('#', '0x'));
       return true;
     } catch (_) {
       return false;
@@ -657,7 +681,10 @@ class ThemeConfig {
 
 /// 主题配置数据类 - 对应原项目 ThemeConfig.Config (L313-339)
 ///
-/// 存储单个主题的完整信息
+/// 存储单个主题的完整信息。
+///
+/// **字段对齐**: 仅包含原项目定义的 6 个字段（themeName/isNightTheme/primaryColor/
+/// accentColor/backgroundColor/bottomBackground）。
 class Config {
   /// 主题名称
   String themeName;
@@ -677,15 +704,6 @@ class Config {
   /// 底部背景色（十六进制字符串）
   String bottomBackground;
 
-  /// 主要文字颜色（对应原项目 ThemeStore 的 textColorPrimary）
-  String ptColor;
-
-  /// 文字主要颜色（对应原项目 ThemeStore 的 textColorPrimaryInverse）
-  String tpColor;
-
-  /// 次要文字颜色（对应原项目 ThemeStore 的 textColorSecondary）
-  String tsColor;
-
   /// 构造函数
   Config({
     required this.themeName,
@@ -694,9 +712,6 @@ class Config {
     required this.accentColor,
     required this.backgroundColor,
     required this.bottomBackground,
-    this.ptColor = '#000000',
-    this.tpColor = '#FFFFFF',
-    this.tsColor = '#757575',
   });
 
   /// 从 JSON 创建实例
@@ -708,9 +723,6 @@ class Config {
       accentColor: json['accentColor'] as String? ?? '#E53935',
       backgroundColor: json['backgroundColor'] as String? ?? '#F5F5F5',
       bottomBackground: json['bottomBackground'] as String? ?? '#EEEEEE',
-      ptColor: json['ptColor'] as String? ?? '#000000',
-      tpColor: json['tpColor'] as String? ?? '#FFFFFF',
-      tsColor: json['tsColor'] as String? ?? '#757575',
     );
   }
 
@@ -723,17 +735,25 @@ class Config {
       'accentColor': accentColor,
       'backgroundColor': backgroundColor,
       'bottomBackground': bottomBackground,
-      'ptColor': ptColor,
-      'tpColor': tpColor,
-      'tsColor': tsColor,
     };
   }
 
+  /// 对应原项目 hashCode(): GSON.toJson(this).hashCode()
+  ///
+  /// 原项目使用 JSON 序列化的 hashCode，Flutter 中等效实现为字段拼接的 hashCode。
   @override
   int get hashCode {
-    return toString().hashCode;
+    return Object.hash(
+      themeName,
+      isNightTheme,
+      primaryColor,
+      accentColor,
+      backgroundColor,
+      bottomBackground,
+    );
   }
 
+  /// 对应原项目 equals(): 仅比较 6 个字段
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
@@ -743,15 +763,14 @@ class Config {
         other.primaryColor == primaryColor &&
         other.accentColor == accentColor &&
         other.backgroundColor == backgroundColor &&
-        other.bottomBackground == bottomBackground &&
-        other.ptColor == ptColor &&
-        other.tpColor == tpColor &&
-        other.tsColor == tsColor;
+        other.bottomBackground == bottomBackground;
   }
 
   @override
   String toString() {
-    return 'Config{themeName: $themeName, isNightTheme: $isNightTheme}';
+    return 'Config{themeName: $themeName, isNightTheme: $isNightTheme, '
+        'primaryColor: $primaryColor, accentColor: $accentColor, '
+        'backgroundColor: $backgroundColor, bottomBackground: $bottomBackground}';
   }
 }
 
