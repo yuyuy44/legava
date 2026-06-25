@@ -21,6 +21,7 @@ import '../../helpers/http/cookie_store.dart';
 import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
 import '../../utils/json_extensions.dart';
+import '../../utils/map_extensions.dart';
 import '../../utils/string_extensions.dart';
 import '../web_book/web_book.dart'; // WebBook
 import 'analyze_by_jsonpath.dart';
@@ -1133,21 +1134,10 @@ class AnalyzeRule {
   /// [rule] 规则字符串
   /// 返回：包含单个 SourceRule 的列表
   List<SourceRule> getOrCreateSingleSourceRule(String rule) {
-    // 检查缓存
-    if (_stringRuleCache.containsKey(rule)) {
-      return _stringRuleCache[rule]!;
-    }
-
-    // 创建新的 SourceRule
-    final sourceRule = SourceRule(this, rule, isJSON: _isJSON);
-    final rules = [sourceRule];
-
-    // 缓存（限制最多 16 个）
-    if (_stringRuleCache.length < 16) {
-      _stringRuleCache[rule] = rules;
-    }
-
-    return rules;
+    // 使用 getOrPutLimit 限制缓存大小为 16（对应原项目 stringRuleCache.getOrPutLimit）
+    return _stringRuleCache.getOrPutLimit(rule, 16, () {
+      return [SourceRule(this, rule, isJSON: _isJSON)];
+    });
   }
 
   // ==================== 内部方法 ====================
@@ -1814,37 +1804,13 @@ class AnalyzeRule {
   /// 使用 getOrPutLimit 限制缓存大小为 16，避免内存泄漏
   /// 同时缓存编译失败的正则（null），避免重复尝试编译
   RegExp? _compileRegexCache(String regexStr) {
-    return _getOrPutLimit(_regexCache, regexStr, 16, () {
+    return _regexCache.getOrPutLimit(regexStr, 16, () {
       try {
         return RegExp(regexStr);
       } catch (e) {
         return null;
       }
     });
-  }
-
-  /// 带大小限制的 getOrPut（对应原项目 MapExtensions.getOrPutLimit）
-  ///
-  /// [map] 缓存 Map
-  /// [key] 缓存键
-  /// [maxSize] 最大缓存大小
-  /// [defaultValue] 默认值计算函数
-  ///
-  /// 返回: 缓存值或新计算的值
-  V _getOrPutLimit<K, V>(
-    Map<K, V> map,
-    K key,
-    int maxSize,
-    V Function() defaultValue,
-  ) {
-    if (map.containsKey(key)) {
-      return map[key] as V;
-    }
-    final value = defaultValue();
-    if (map.length < maxSize) {
-      map[key] = value;
-    }
-    return value;
   }
 
   /// 存储变量

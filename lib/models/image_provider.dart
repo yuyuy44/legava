@@ -188,7 +188,7 @@ class ImageProviderManager {
 
     // 如果文件不存在，返回错误图片（对应原项目 Line 191）
     if (!vFile.existsSync()) {
-      return const AssetImage('assets/images/image_loading_error.png');
+      return const AssetImage('assets/image_loading_error.png');
     }
 
     // 检查缓存（对应原项目 Line 194-195）
@@ -208,14 +208,14 @@ class ImageProviderManager {
   }) {
     // 如果路径为空，返回错误图片
     if (path == null || path.isEmpty) {
-      return const AssetImage('assets/images/image_loading_error.png');
+      return const AssetImage('assets/image_loading_error.png');
     }
 
     // 如果是本地文件
     if (path.isUri() || path.startsWith('/')) {
       final file = File(path);
       if (!file.existsSync()) {
-        return const AssetImage('assets/images/image_loading_error.png');
+        return const AssetImage('assets/image_loading_error.png');
       }
       return FileImage(file);
     }
