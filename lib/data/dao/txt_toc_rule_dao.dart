@@ -128,6 +128,9 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
   /// - 单个插入：insertTxtTocRule(rule: rule1)
   /// - 批量插入：insertTxtTocRule(ruleList: [rule1, rule2])
   /// - 同时传入：insertTxtTocRule(rule: r1, ruleList: [r2, r3]) - 都执行
+  ///
+  /// 冲突策略对齐原项目 @Insert(onConflict = OnConflictStrategy.REPLACE)（L34-35）:
+  /// 单条和批量均使用 insertOrReplace，确保行为一致。
   Future<void> insertTxtTocRule({
     ttr.TxtTocRule? rule,
     List<ttr.TxtTocRule>? ruleList,
@@ -137,14 +140,15 @@ class TxtTocRuleDao extends DatabaseAccessor<AppDatabase>
       if (rule != null) {
         await into(
           txtTocRules,
-        ).insert(_txtTocRuleToCompanion(rule), mode: InsertMode.replace);
+        ).insert(_txtTocRuleToCompanion(rule), mode: InsertMode.insertOrReplace);
       }
 
       if (ruleList != null && ruleList.isNotEmpty) {
         await batch((b) {
-          b.insertAllOnConflictUpdate(
+          b.insertAll(
             txtTocRules,
             ruleList.map((item) => _txtTocRuleToCompanion(item)).toList(),
+            mode: InsertMode.insertOrReplace,
           );
         });
       }

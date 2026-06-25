@@ -24,10 +24,13 @@ class AppConst {
   static const int defaultWebdavId = -1;
 
   // 官方签名和Beta签名（用于验证应用完整性）
-  static const String officialSignature = '';
-  //'8DACBF25EC667C9B1374DB1450C1A866C2AAA1173016E80BF6AD2F06FABDDC08'
-  static const String betaSignature = '';
-  //'93A28468B0F69E8D14C8A99AB45841CEF902BBBA3761BBFEE02E67CBA801563E'
+  // 对应原项目 AppConst.kt L29-32 OFFICIAL_SIGNATURE / BETA_SIGNATURE
+  // 注意：Flutter 端无法通过 PackageManager 获取 APK 签名，
+  // 这些常量仅用于参考对齐，实际签名校验逻辑暂不可用（TODO: 平台限制）
+  static const String officialSignature =
+      '8DACBF25EC667C9B1374DB1450C1A866C2AAA1173016E80BF6AD2F06FABDDC08';
+  static const String betaSignature =
+      '93A28468B0F69E8D14C8A99AB45841CEF902BBBA3761BBFEE02E67CBA801563E';
 
   // QQ 群 key（对应原项目 AboutFragment.joinQQGroup(key) 的 key 参数）
   static const String qqGroupKey = 'YOUR_QQ_GROUP_KEY';
@@ -111,20 +114,28 @@ class AppConst {
 
   /// 应用变体（对应原项目: appInfo.appVariant）
   ///
-  /// 根据包名判断应用变体：
-  /// - io.legado.app → official
-  /// - io.legado.app.beta → betaRelease
-  /// - io.legado.app.debug → betaReleaseA
+  /// 原项目 L68-73 根据包名和签名判断:
+  /// - it.packageName.contains("releaseA") -> AppVariant.BETA_RELEASEA
+  /// - isBeta -> AppVariant.BETA_RELEASE
+  /// - isOfficial -> AppVariant.OFFICIAL
+  /// - else -> AppVariant.UNKNOWN
+  ///
+  /// Flutter 端无法获取 APK 签名（平台限制），仅通过包名判断。
+  /// 未知包名返回 [AppVariant.unknown]（对齐原项目 else 分支）。
   static Future<AppVariant> get appVariant async {
     final info = await packageInfo;
     final packageName = info.packageName.toLowerCase();
 
-    if (packageName.contains('beta')) {
-      return AppVariant.betaRelease;
-    } else if (packageName.contains('debug') || packageName.contains('test')) {
+    if (packageName.contains('releasea')) {
       return AppVariant.betaReleaseA;
-    } else {
+    } else if (packageName.contains('beta') ||
+        packageName.contains('debug') ||
+        packageName.contains('test')) {
+      return AppVariant.betaRelease;
+    } else if (packageName.contains('io.legado.app')) {
       return AppVariant.official;
+    } else {
+      return AppVariant.unknown;
     }
   }
 }

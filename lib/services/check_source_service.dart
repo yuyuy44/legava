@@ -7,6 +7,8 @@ import 'dart:async';
 import '../../data/entities/book_source_part.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book.dart';
+import '../../exceptions/content_empty_exception.dart'; // ContentEmptyException
+import '../../exceptions/toc_empty_exception.dart'; // TocEmptyException
 import '../../helpers/source/book_source_extensions.dart'; // exploreKinds extension
 import '../../models/web_book/web_book.dart';
 import '../../models/check_source.dart';
@@ -481,10 +483,6 @@ class CheckSourceService {
           .take(2)
           .toList();
 
-      if (filteredToc.isEmpty) {
-        throw Exception('目录为空');
-      }
-
       final nextChapterUrl = filteredToc.length > 1
           ? filteredToc[1].url
           : filteredToc.first.url;
@@ -494,23 +492,21 @@ class CheckSourceService {
         return;
       }
 
-      final content = await WebBook.getContentAwait(
+      // 依赖 WebBook.getContentAwait 内部抛出 ContentEmptyException
+      // 对应原项目 Line 223-229: WebBook.getContentAwait(...) 会自行抛 ContentEmptyException
+      await WebBook.getContentAwait(
         source,
         book,
         filteredToc.first,
         nextChapterUrl: nextChapterUrl,
         needSave: false,
       );
-
-      if (content.isEmpty) {
-        throw Exception('正文内容为空');
-      }
     } catch (e) {
-      // 错误分类（对应原项目 230-241行）
+      // 错误分类（对应原项目 230-241行: when (it) { is ContentEmptyException -> ...; is TocEmptyException -> ...; else -> throw it }）
       final bookType = isSearchBook ? '搜索' : '发现';
-      if (e.toString().contains('正文') || e.toString().contains('内容')) {
+      if (e is ContentEmptyException) {
         source.addGroup('$bookType正文失效');
-      } else if (e.toString().contains('目录') || e.toString().contains('章节')) {
+      } else if (e is TocEmptyException) {
         source.addGroup('$bookType目录失效');
       } else {
         rethrow;

@@ -104,28 +104,47 @@ class MediaButtonReceiver {
   }
 
   /// 处理上一曲按钮（对应原项目 Line 50-56）
+  ///
+  /// 对应原项目:
+  ///   if (context.getPrefBoolean("mediaButtonPerNext", false)) {
+  ///       ReadBook.moveToPrevChapter(true)
+  ///   } else {
+  ///       ReadAloud.prevParagraph(context)
+  ///   }
+  ///
+  /// 回调未注册时静默返回（避免空指针崩溃）
   static Future<void> _handlePreviousButton() async {
     final config = AppConfig();
 
     if (config.mediaButtonPerNext) {
       // 切换到上一章（对应原项目 ReadBook.moveToPrevChapter(true)）
-      await onReadBookMoveToPrevChapter!(true);
+      if (onReadBookMoveToPrevChapter != null) {
+        await onReadBookMoveToPrevChapter!(true);
+      }
     } else {
       // 上一段（对应原项目 ReadAloud.prevParagraph(context)）
-      await onReadAloudPrevParagraph!();
+      if (onReadAloudPrevParagraph != null) {
+        await onReadAloudPrevParagraph!();
+      }
     }
   }
 
   /// 处理下一曲按钮（对应原项目 Line 58-64）
+  ///
+  /// 回调未注册时静默返回（避免空指针崩溃）
   static Future<void> _handleNextButton() async {
     final config = AppConfig();
 
     if (config.mediaButtonPerNext) {
       // 切换到下一章（对应原项目 ReadBook.moveToNextChapter(true)）
-      await onReadBookMoveToNextChapter!(true);
+      if (onReadBookMoveToNextChapter != null) {
+        await onReadBookMoveToNextChapter!(true);
+      }
     } else {
       // 下一段（对应原项目 ReadAloud.nextParagraph(context)）
-      await onReadAloudNextParagraph!();
+      if (onReadAloudNextParagraph != null) {
+        await onReadAloudNextParagraph!();
+      }
     }
   }
 

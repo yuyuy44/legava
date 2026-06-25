@@ -1,4 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
+import '../../constants/app_log.dart';
+import '../../exceptions/no_stack_trace_exception.dart';
 import '../../utils/json_utils.dart';
 
 part 'replace_rule.g.dart';
@@ -88,6 +90,8 @@ class ReplaceRule {
   }
 
   /// 验证规则是否有效
+  ///
+  /// 对应原项目 ReplaceRule.isValid() L88-106
   bool isValid() {
     if (pattern.isEmpty) {
       return false;
@@ -98,10 +102,13 @@ class ReplaceRule {
       try {
         RegExp(pattern);
       } catch (e) {
+        // 对应原项目 L97: AppLog.put("正则语法错误或不支持：${ex.localizedMessage}", ex)
+        AppLog().put('正则语法错误或不支持：$e', error: e);
         return false;
       }
 
       // 检查是否有未转义的末尾 |
+      // 对应原项目 L100-102: pattern.endsWith('|') && !pattern.endsWith("\\|")
       if (pattern.endsWith('|') && !pattern.endsWith('\\|')) {
         return false;
       }
@@ -131,12 +138,14 @@ class ReplaceRule {
     return _regex!;
   }
 
-  /// 检查规则是否有效，无效则抛出异常（对应原项目 checkValid）
+  /// 检查规则是否有效，无效则抛出异常（对应原项目 checkValid L108-113）
   ///
-  /// 如果规则无效，抛出 [Exception]
+  /// 对应原项目: @Throws(NoStackTraceException::class) fun checkValid()
+  /// 原项目: throw NoStackTraceException(appCtx.getString(R.string.replace_rule_invalid))
+  /// Flutter 暂未实现 AppStrings，使用硬编码中文（待 AppStrings 实现后迁移）
   void checkValid() {
     if (!isValid()) {
-      throw Exception('替换规则无效');
+      throw NoStackTraceException('替换规则无效');
     }
   }
 

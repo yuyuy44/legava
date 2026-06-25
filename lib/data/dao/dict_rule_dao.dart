@@ -74,6 +74,8 @@ class DictRuleDao extends DatabaseAccessor<AppDatabase>
     List<dr.DictRule>? dictRuleList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Insert + vararg）
+    // 冲突策略对齐原项目 @Insert(onConflict = OnConflictStrategy.REPLACE)（L23-24）:
+    // 单条和批量均使用 insertOrReplace，确保行为一致。
     await transaction(() async {
       if (dictRule != null) {
         await into(dictRules).insert(
@@ -84,9 +86,10 @@ class DictRuleDao extends DatabaseAccessor<AppDatabase>
 
       if (dictRuleList != null && dictRuleList.isNotEmpty) {
         await batch((b) {
-          b.insertAllOnConflictUpdate(
+          b.insertAll(
             dictRules,
             dictRuleList.map((rule) => _dictRuleToCompanion(rule)).toList(),
+            mode: InsertMode.insertOrReplace,
           );
         });
       }

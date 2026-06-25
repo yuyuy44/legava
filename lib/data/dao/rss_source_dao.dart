@@ -126,6 +126,8 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
     List<rs.RssSource>? rssSourcesList,
   }) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
+    // 冲突策略对齐原项目 @Insert(onConflict = OnConflictStrategy.REPLACE)（L104-105）:
+    // 单条和批量均使用 insertOrReplace，确保行为一致。
     await transaction(() async {
       if (rssSource != null) {
         // 单个插入
@@ -138,9 +140,10 @@ class RssSourceDao extends DatabaseAccessor<AppDatabase>
       if (rssSourcesList != null && rssSourcesList.isNotEmpty) {
         // 批量插入
         await batch((b) {
-          b.insertAllOnConflictUpdate(
+          b.insertAll(
             rssSources,
             rssSourcesList.map(_rssSourceToCompanion).toList(),
+            mode: InsertMode.insertOrReplace,
           );
         });
       }

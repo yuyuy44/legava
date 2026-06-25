@@ -90,6 +90,9 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
   /// - 单个插入：insertHttpTTS(tts: tts1)
   /// - 批量插入：insertHttpTTS(ttsList: [tts1, tts2])
   /// - 同时传入：insertHttpTTS(tts: t1, ttsList: [t2, t3]) - 都执行
+  ///
+  /// 冲突策略对齐原项目 @Insert(onConflict = OnConflictStrategy.REPLACE)（L25-26）:
+  /// 单条和批量均使用 insertOrReplace，确保行为一致。
   Future<void> insertHttpTTS({
     ht.HttpTTS? tts,
     List<ht.HttpTTS>? ttsList,
@@ -104,9 +107,10 @@ class HttpTTSDao extends DatabaseAccessor<AppDatabase> with _$HttpTTSDaoMixin {
 
       if (ttsList != null && ttsList.isNotEmpty) {
         await batch((b) {
-          b.insertAllOnConflictUpdate(
+          b.insertAll(
             httpTTS,
             ttsList.map((item) => _httpTTSToCompanion(item)).toList(),
+            mode: InsertMode.insertOrReplace,
           );
         });
       }

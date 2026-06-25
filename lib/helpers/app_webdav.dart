@@ -98,17 +98,29 @@ class AppWebDav {
   /// [password] 密码
   ///
   /// 返回: 是否初始化成功
+  ///
+  /// 对应原项目 rootWebDavUrl getter L61-72:
+  ///   configUrl = appCtx.getPrefString(PreferKey.webDavUrl)?.trim()
+  ///   url = if (configUrl.isNullOrEmpty()) defaultWebDavUrl else configUrl
+  ///   if (!url.endsWith("/")) url = "${url}/"
+  ///   AppConfig.webDavDir?.trim()?.let { if (it.isNotEmpty()) url = "${url}${it}/" }
   Future<bool> init({
     String? url,
     required String username,
     required String password,
   }) async {
     try {
-      // 构建根URL
+      // 构建根URL（对应原项目 rootWebDavUrl getter）
       var rootUrl = (url?.trim().isNotEmpty == true)
           ? url!.trim()
           : defaultWebDavUrl;
       if (!rootUrl.endsWith('/')) rootUrl = '$rootUrl/';
+
+      // 拼接 webDavDir 子路径（对应原项目 L66-70: AppConfig.webDavDir?.trim()?.let）
+      final webDavDir = AppConfig.instance.webDavDir?.trim();
+      if (webDavDir != null && webDavDir.isNotEmpty) {
+        rootUrl = '$rootUrl$webDavDir/';
+      }
 
       _rootWebDavUrl = rootUrl;
 

@@ -8,6 +8,7 @@ import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/replace_rule.dart'; // 添加 ReplaceRule
 import '../../data/app_database.dart'; // appDb
+import '../../exceptions/toc_empty_exception.dart'; // TocEmptyException
 import '../analyze_rule/analyze_rule_tool.dart';
 import '../analyze_rule/analyze_url.dart'; // AnalyzeUrl
 import '../../helpers/book/content_processor.dart'; // 添加 ContentProcessor
@@ -128,7 +129,7 @@ class BookChapterListParser {
     }
 
     if (chapterList.isEmpty) {
-      throw Exception('章节列表为空');
+      throw TocEmptyException('章节目录为空');
     }
 
     // 反转（对应原项目 Line 119-121）

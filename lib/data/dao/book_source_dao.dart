@@ -909,10 +909,20 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
 
   /// 流式获取发现书源的分组列表（对应原项目 flowExploreGroupsUnProcessed）
   Stream<List<String>> flowExploreGroupsUnProcessed() {
-    // 对应原项目 BookSourceDao.kt Line 152-155
+    // 对应原项目 BookSourceDao.kt L138-145:
+    //   select distinct bookSourceGroup from book_sources
+    //   where enabledExplore = 1
+    //   and trim(exploreUrl) <> ''
+    //   and trim(bookSourceGroup) <> ''
+    //   order by customOrder
     // 注意：Drift 将驼峰命名转换为下划线命名
     final query = customSelect(
-      'SELECT DISTINCT book_source_group FROM book_sources WHERE enabled_explore = 1 AND book_source_group IS NOT NULL AND TRIM(book_source_group) <> \'\'',
+      'SELECT DISTINCT book_source_group FROM book_sources '
+      'WHERE enabled_explore = 1 '
+      'AND TRIM(explore_url) <> \'\' '
+      'AND book_source_group IS NOT NULL '
+      'AND TRIM(book_source_group) <> \'\' '
+      'ORDER BY custom_order',
       readsFrom: {bookSources},
     );
 

@@ -6,6 +6,7 @@ library;
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart'; // BookSource (包含ContentRule)
+import '../../exceptions/content_empty_exception.dart'; // ContentEmptyException
 import '../analyze_rule/analyze_rule_tool.dart'; // AnalyzeRule
 import '../analyze_rule/analyze_rule.dart'; // AnalyzeUrl (通过export)
 import '../../helpers/html_formatter.dart';
@@ -225,7 +226,7 @@ class BookContentParser {
 
       // 检查内容是否为空
       if (!chapter.isVolume && contentStr.trim().isEmpty) {
-        throw Exception('内容为空');
+        throw ContentEmptyException('内容为空');
       }
 
       // 保存章节内容（对应原项目 Line 152-154: BookHelp.saveContent）

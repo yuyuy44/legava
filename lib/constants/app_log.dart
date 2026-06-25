@@ -96,6 +96,10 @@ class AppLog {
   ///
   /// 对应原项目: AppLog.putNotSave() L38-51
   ///
+  /// 与 [put] 的关键区别（对齐原项目）：
+  /// - [put] 调用 `LogUtils.d` 持久化日志到磁盘（Flutter 用 print 模拟）
+  /// - [putNotSave] **不**调用 `LogUtils.d`，仅保留内存列表和 DEBUG 输出
+  ///
   /// [message] 日志消息
   /// [error] 错误对象（可选）
   /// [toast] 是否显示Toast提示
@@ -123,7 +127,7 @@ class AppLog {
       _logs.removeLast();
     }
 
-    // 添加新日志到开头
+    // 添加新日志到开头（内存列表保留，对应原项目 L46: mLogs.add）
     final entry = LogEntry(
       timestamp: DateTime.now(),
       message: message,
@@ -131,12 +135,12 @@ class AppLog {
     );
     _logs.insert(0, entry);
 
-    // 输出到控制台
-    print('[AppLog] $message');
-
-    // Debug模式下输出更详细的堆栈信息
+    // 注意：此处不对齐原项目 L26-29 的 LogUtils.d 调用（即不持久化到磁盘），
+    // 但在 Debug 模式下输出堆栈信息以便调试（对应原项目 L47-50: BuildConfig.DEBUG）
     if (const bool.fromEnvironment('dart.vm.product') == false) {
       final stackTrace = StackTrace.current;
+      // DEBUG 模式下输出到控制台（仅用于开发调试，不视为持久化）
+      print('[AppLog-NotSave] $message');
       print('[AppLog-Debug] $stackTrace');
     }
   }
