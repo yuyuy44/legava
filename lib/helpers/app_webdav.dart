@@ -795,7 +795,10 @@ class AppWebDav {
 
       // 调用成功回调
       onSuccess?.call();
-    } catch (_) {}
+    } catch (e) {
+      // 对应原项目: AppLog.put("上传进度失败\n${e.localizedMessage}", e)
+      AppLog().put('上传进度失败', error: e);
+    }
   }
 
   /// 下载书籍进度（内部方法）

@@ -477,7 +477,7 @@ class TtsReadAloudService extends BaseReadAloudController {
   @override
   Future<void> upSpeechRate({bool reset = false}) async {
     // 对应原项目 if (AppConfig.ttsFlowSys)
-    if (AppConfig.instance.ttsFollowSys) {
+    if (AppConfig.instance.ttsFlowSys) {
       if (reset) {
         await clearTts();
         await initTts();

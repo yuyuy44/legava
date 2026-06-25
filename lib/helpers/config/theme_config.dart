@@ -12,7 +12,6 @@ import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/constants/prefer_key.dart';
@@ -58,170 +57,19 @@ class ThemeConfig {
 
   ThemeConfig._();
 
-  SharedPreferences get _prefs => AppConfig.instance.prefs;
-
   // ==================== 主题色 ====================
 
-  /// 主色调（对应原项目 md_brown_500 #795548）
-  int get primaryColor => _prefs.getInt('primaryColor') ?? 0xFF795548;
-  set primaryColor(int value) => _prefs.setInt('primaryColor', value);
-
-  /// 强调色（对应原项目 md_red_600 #E53935）
-  int get accentColor => _prefs.getInt('accentColor') ?? 0xFFE53935;
-  set accentColor(int value) => _prefs.setInt('accentColor', value);
-
-  // ==================== 浅色主题 ====================
-
-  /// 浅色主题背景色（对应原项目 md_grey_100 #F5F5F5）
-  int get lightBackgroundColor =>
-      _prefs.getInt('lightBackgroundColor') ?? 0xFFF5F5F5;
-  set lightBackgroundColor(int value) =>
-      _prefs.setInt('lightBackgroundColor', value);
-
-  /// 浅色主题文字颜色
-  int get lightTextColor => _prefs.getInt('lightTextColor') ?? 0xFF000000;
-  set lightTextColor(int value) => _prefs.setInt('lightTextColor', value);
-
-  /// 浅色主题次要文字颜色
-  int get lightTextSecondaryColor =>
-      _prefs.getInt('lightTextSecondaryColor') ?? 0xFF757575;
-  set lightTextSecondaryColor(int value) =>
-      _prefs.setInt('lightTextSecondaryColor', value);
-
-  // ==================== 深色主题 ====================
-
-  /// 深色主题背景色（对应原项目 md_grey_900 #212121）
-  int get darkBackgroundColor =>
-      _prefs.getInt('darkBackgroundColor') ?? 0xFF212121;
-  set darkBackgroundColor(int value) =>
-      _prefs.setInt('darkBackgroundColor', value);
-
-  /// 深色主题文字颜色
-  int get darkTextColor => _prefs.getInt('darkTextColor') ?? 0xFFFFFFFF;
-  set darkTextColor(int value) => _prefs.setInt('darkTextColor', value);
-
-  /// 深色主题次要文字颜色
-  int get darkTextSecondaryColor =>
-      _prefs.getInt('darkTextSecondaryColor') ?? 0xFFB0B0B0;
-  set darkTextSecondaryColor(int value) =>
-      _prefs.setInt('darkTextSecondaryColor', value);
-
-  // ==================== 墨水屏主题 ====================
-
-  /// 墨水屏背景色
-  int get eInkBackgroundColor =>
-      _prefs.getInt('eInkBackgroundColor') ?? 0xFFFFFFFF;
-  set eInkBackgroundColor(int value) =>
-      _prefs.setInt('eInkBackgroundColor', value);
-
-  /// 墨水屏文字颜色
-  int get eInkTextColor => _prefs.getInt('eInkTextColor') ?? 0xFF000000;
-  set eInkTextColor(int value) => _prefs.setInt('eInkTextColor', value);
-
-  // ==================== 阅读背景预设 ====================
-
-  /// 当前使用的阅读背景索引
-  int get readBackgroundIndex => _prefs.getInt('readBackgroundIndex') ?? 0;
-  set readBackgroundIndex(int value) =>
-      _prefs.setInt('readBackgroundIndex', value);
-
-  /// 阅读背景列表（颜色或图片路径）
-  List<String> get readBackgrounds {
-    final list = _prefs.getStringList('readBackgrounds');
-    if (list != null && list.isNotEmpty) {
-      return list;
+  /// 获取当前主题的强调色（对应原项目 ThemeStore.accentColor()）
+  ///
+  /// 原项目通过 ThemeStore.accentColor() 读取当前生效的强调色（由 applyTheme 写入）。
+  /// Flutter 中由 AppConfig 分别存储日间/夜间强调色，此方法根据当前主题返回对应值。
+  static int getAccentColor() {
+    if (AppConfig.instance.isEInkMode) {
+      return 0xFF000000; // EInk 模式: 黑色（对应 applyTheme EInk 分支）
     }
-    // 默认背景
-    return [
-      '#FFFFFF', // 白色
-      '#F5F5DC', // 米色
-      '#E8F5E9', // 浅绿
-      '#FFF8E1', // 浅黄
-      '#E3F2FD', // 浅蓝
-      '#FCE4EC', // 浅粉
-    ];
-  }
-
-  set readBackgrounds(List<String> value) {
-    _prefs.setStringList('readBackgrounds', value);
-  }
-
-  // ==================== 图标主题 ====================
-
-  /// 是否使用彩色图标
-  bool get useColoredIcons => _prefs.getBool('useColoredIcons') ?? true;
-  set useColoredIcons(bool value) => _prefs.setBool('useColoredIcons', value);
-
-  /// 图标大小倍数
-  double get iconSizeMultiplier =>
-      _prefs.getDouble('iconSizeMultiplier') ?? 1.0;
-  set iconSizeMultiplier(double value) =>
-      _prefs.setDouble('iconSizeMultiplier', value);
-
-  // ==================== 工具方法 ====================
-
-  /// 根据主题模式获取背景色
-  int getBackgroundColor(String themeMode) {
-    switch (themeMode) {
-      case '1': // 浅色
-        return lightBackgroundColor;
-      case '2': // 深色
-        return darkBackgroundColor;
-      case '3': // 墨水屏
-        return eInkBackgroundColor;
-      default: // 跟随系统或其他
-        return AppConfig.instance.isNightTheme
-            ? darkBackgroundColor
-            : lightBackgroundColor;
-    }
-  }
-
-  /// 根据主题模式获取文字颜色
-  int getTextColor(String themeMode) {
-    switch (themeMode) {
-      case '1': // 浅色
-        return lightTextColor;
-      case '2': // 深色
-        return darkTextColor;
-      case '3': // 墨水屏
-        return eInkTextColor;
-      default: // 跟随系统或其他
-        return AppConfig.instance.isNightTheme ? darkTextColor : lightTextColor;
-    }
-  }
-
-  /// 根据主题模式获取次要文字颜色
-  int getTextSecondaryColor(String themeMode) {
-    switch (themeMode) {
-      case '1': // 浅色
-        return lightTextSecondaryColor;
-      case '2': // 深色
-        return darkTextSecondaryColor;
-      case '3': // 墨水屏
-        return eInkTextColor.withOpacity(0.7);
-      default: // 跟随系统或其他
-        return AppConfig.instance.isNightTheme
-            ? darkTextSecondaryColor
-            : lightTextSecondaryColor;
-    }
-  }
-
-  /// 重置为默认主题
-  Future<void> resetToDefaults() async {
-    await _prefs.remove('primaryColor');
-    await _prefs.remove('accentColor');
-    await _prefs.remove('lightBackgroundColor');
-    await _prefs.remove('lightTextColor');
-    await _prefs.remove('lightTextSecondaryColor');
-    await _prefs.remove('darkBackgroundColor');
-    await _prefs.remove('darkTextColor');
-    await _prefs.remove('darkTextSecondaryColor');
-    await _prefs.remove('eInkBackgroundColor');
-    await _prefs.remove('eInkTextColor');
-    await _prefs.remove('readBackgroundIndex');
-    await _prefs.remove('readBackgrounds');
-    await _prefs.remove('useColoredIcons');
-    await _prefs.remove('iconSizeMultiplier');
+    return AppConfig.instance.isNightTheme
+        ? AppConfig.instance.colorAccentNight
+        : AppConfig.instance.colorAccent;
   }
 
   // ==================== 配置文件管理（对应原项目的 upConfig）====================
@@ -771,14 +619,5 @@ class Config {
     return 'Config{themeName: $themeName, isNightTheme: $isNightTheme, '
         'primaryColor: $primaryColor, accentColor: $accentColor, '
         'backgroundColor: $backgroundColor, bottomBackground: $bottomBackground}';
-  }
-}
-
-/// 扩展方法：颜色透明度
-extension ColorOpacity on int {
-  /// 设置颜色透明度
-  int withOpacity(double opacity) {
-    final alpha = (opacity * 255).round().clamp(0, 255);
-    return (this & 0x00FFFFFF) | (alpha << 24);
   }
 }

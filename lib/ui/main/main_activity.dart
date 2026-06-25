@@ -111,13 +111,13 @@ class _MainActivityState extends ConsumerState<MainActivity>
 
   /// 构建动态 Tab 列表（对应原项目 upBottomMenu）
   ///
-  /// 根据 AppConfig.showDiscovery 和 AppConfig.showRss 动态构建
+  /// 根据 AppConfig.showDiscovery 和 AppConfig.showRSS 动态构建
   List<MainTab> get _visibleTabs {
     final tabs = <MainTab>[MainTab.bookshelf];
     if (AppConfig.instance.showDiscovery) {
       tabs.add(MainTab.explore);
     }
-    if (AppConfig.instance.showRss) {
+    if (AppConfig.instance.showRSS) {
       tabs.add(MainTab.rss);
     }
     tabs.add(MainTab.my);
@@ -134,7 +134,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
     if (AppConfig.instance.showDiscovery) {
       pages.add(const ExplorePage());
     }
-    if (AppConfig.instance.showRss) {
+    if (AppConfig.instance.showRSS) {
       pages.add(const RssPage());
     }
     pages.add(const MyPage());
@@ -162,7 +162,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
           if (targetIndex < 0) targetIndex = 0;
         }
       case 'rss':
-        if (AppConfig.instance.showRss) {
+        if (AppConfig.instance.showRSS) {
           targetIndex = tabs.indexOf(MainTab.rss);
           if (targetIndex < 0) targetIndex = 0;
         }
@@ -224,7 +224,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
     _backupSync();
 
     // 自动更新书籍（对应原项目 autoRefreshBook）
-    if (AppConfig.instance.autoRefresh) {
+    if (AppConfig.instance.autoRefreshBook) {
       Future.delayed(const Duration(seconds: 1), () {
         if (!mounted) return;
         ref.read(mainViewModelProvider.notifier).upAllBookToc();

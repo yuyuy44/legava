@@ -34,7 +34,7 @@ class ReadAloudDialog extends ConsumerStatefulWidget {
 class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   late int _ttsSpeechRate;
   late int _ttsTimer;
-  late bool _ttsFollowSys;
+  late bool _ttsFlowSys;
   late final List<void Function()> _disposeListeners;
 
   @override
@@ -42,7 +42,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     super.initState();
     _ttsSpeechRate = AppConfig.instance.ttsSpeechRate;
     _ttsTimer = AppConfig.instance.ttsTimer;
-    _ttsFollowSys = AppConfig.instance.ttsFollowSys;
+    _ttsFlowSys = AppConfig.instance.ttsFlowSys;
     _disposeListeners = [
       observeEvent(EventBus.aloudState, (_) {
         if (mounted) setState(() {});
@@ -77,7 +77,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   Widget build(BuildContext context) {
     final readAloudState = ref.watch(readAloudProvider);
     final isPlaying = readAloudState.isSpeaking;
-    final speechRateEnabled = !_ttsFollowSys;
+    final speechRateEnabled = !_ttsFlowSys;
     final speechRateLabel = ((_ttsSpeechRate + 5) / 10).toStringAsFixed(1);
     final isLight = Theme.of(context).brightness == Brightness.light;
     final bgColor =
@@ -195,12 +195,12 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         title: const Text('跟随系统语速'),
-                        value: _ttsFollowSys,
+                        value: _ttsFlowSys,
                         onChanged: (value) {
                           if (value == null) return;
                           setState(() {
-                            _ttsFollowSys = value;
-                            AppConfig.instance.ttsFollowSys = value;
+                            _ttsFlowSys = value;
+                            AppConfig.instance.ttsFlowSys = value;
                           });
                           ref
                               .read(readAloudProvider.notifier)

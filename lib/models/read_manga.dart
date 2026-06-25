@@ -1270,9 +1270,12 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
           progress.durChapterIndex < book.durChapterIndex ||
           (progress.durChapterIndex == book.durChapterIndex &&
               progress.durChapterPos < book.durChapterPos)) {
-        await AppWebDav.uploadBookProgress(book);
+        // 对应原项目: AppWebDav.uploadBookProgress(BookProgress(book), uploadSuccessAction)
+        await AppWebDav.uploadBookProgressWithCallback(
+          BookProgress.fromBook(book),
+          onSuccess: uploadSuccessAction,
+        );
         await appDb.bookDao.updateBook(book: book);
-        uploadSuccessAction?.call();
       } else if (progress.durChapterIndex > book.durChapterIndex ||
           progress.durChapterPos > book.durChapterPos) {
         // 进度比服务器慢，执行传入动作（对应原项目 Line 525-529）
@@ -1291,8 +1294,8 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     if (book == null) return;
 
     try {
-      await AppWebDav.uploadBookProgress(book);
-      successAction?.call();
+      // 对应原项目: AppWebDav.uploadBookProgress(it) { successAction?.invoke() }
+      await AppWebDav.uploadBookProgress(book, onSuccess: successAction);
       await appDb.bookDao.updateBook(book: book);
     } catch (e) {
       AppLog().put('上传漫画阅读进度失败', error: e);

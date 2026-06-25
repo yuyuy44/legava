@@ -56,10 +56,10 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         SwitchListTile(
           title: const Text('自动刷新'),
           subtitle: const Text('打开软件时自动更新书籍'),
-          value: AppConfig.instance.autoRefresh,
+          value: AppConfig.instance.autoRefreshBook,
           onChanged: (value) {
             setState(() {
-              AppConfig.instance.autoRefresh = value;
+              AppConfig.instance.autoRefreshBook = value;
             });
           },
         ),
@@ -92,10 +92,10 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
         // 显示订阅源（对应原项目 XML Line 39-43）
         SwitchListTile(
           title: const Text('显示订阅'),
-          value: AppConfig.instance.showRss,
+          value: AppConfig.instance.showRSS,
           onChanged: (value) {
             setState(() {
-              AppConfig.instance.showRss = value;
+              AppConfig.instance.showRSS = value;
             });
             // 通知主界面刷新（对应原项目 OtherConfigFragment.kt Line 200）
             postEvent(EventBus.notifyMain, true);

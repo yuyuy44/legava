@@ -29,21 +29,38 @@ class NetworkUtils {
     }
   }
 
-  /// 获取 IP 地址
-  static Future<String?> getIpAddress() async {
+  /// 获取本地 IP 地址列表（对应原项目 NetworkUtils.getLocalIPAddress Line 247-269）
+  ///
+  /// 原项目返回 `List<InetAddress>`，Flutter 中返回 `List<String>`（IPv4 地址字符串列表）。
+  ///
+  /// 原项目逻辑:
+  /// 1. 遍历所有 NetworkInterface
+  /// 2. 遍历每个接口的 InetAddress
+  /// 3. 过滤掉 loopback 地址，只保留 IPv4 地址
+  static Future<List<String>> getLocalIPAddress() async {
     try {
       final interfaces = await NetworkInterface.list();
-      for (var interface in interfaces) {
-        for (var addr in interface.addresses) {
-          if (addr.type == InternetAddressType.IPv4) {
-            return addr.address;
+      final addressList = <String>[];
+      for (final nif in interfaces) {
+        for (final addr in nif.addresses) {
+          // 对应原项目: !address.isLoopbackAddress && isIPv4Address(address.hostAddress)
+          if (!addr.isLoopback && addr.type == InternetAddressType.IPv4) {
+            addressList.add(addr.address);
           }
         }
       }
+      return addressList;
     } catch (e) {
-      return null;
+      return [];
     }
-    return null;
+  }
+
+  /// 获取第一个本地 IP 地址（便捷方法）
+  ///
+  /// 对应原项目 getLocalIPAddress().firstOrNull() 的常见用法。
+  static Future<String?> getIpAddress() async {
+    final addresses = await getLocalIPAddress();
+    return addresses.isEmpty ? null : addresses.first;
   }
 
   /// 检查 URL 是否有效
@@ -56,13 +73,20 @@ class NetworkUtils {
     }
   }
 
-  /// 获取域名
-  static String? getDomain(String url) {
+  /// 获取域名（对应原项目 NetworkUtils.getDomain Line 237-242）
+  ///
+  /// 处理失败返回传入的 url 或 baseUrl（与原项目一致，不返回 null）。
+  ///
+  /// 原项目逻辑:
+  /// 1. val baseUrl = getBaseUrl(url) ?: return url
+  /// 2. URL(baseUrl).host,失败返回 baseUrl
+  static String getDomain(String url) {
+    final baseUrl = getBaseUrl(url);
+    if (baseUrl == null) return url;
     try {
-      final uri = Uri.parse(url);
-      return uri.host;
-    } catch (e) {
-      return null;
+      return Uri.parse(baseUrl).host;
+    } catch (_) {
+      return baseUrl;
     }
   }
 
@@ -112,6 +136,8 @@ class NetworkUtils {
   /// 原项目使用 okhttp3 的 PublicSuffixDatabase.get().getEffectiveTldPlusOne(host)
   /// 处理域名，覆盖完整的 Public Suffix List。Flutter 中无对应 pub.dev 依赖，
   /// 此处扩展常见后缀列表以覆盖原项目支持的主要后缀。
+  // TODO: 缺少第三方依赖(pub.dev 中无 Public Suffix List 完整实现),使用硬编码后缀列表替代,
+  // 无法覆盖完整 PSL,部分域名可能解析不正确。待有完整依赖后替换为真正实现。
   static const List<String> _multiPartPublicSuffixes = [
     // 中国大陆
     'com.cn', 'net.cn', 'org.cn', 'gov.cn', 'edu.cn', 'ac.cn', 'mil.cn',
@@ -371,19 +397,26 @@ class NetworkUtils {
     }
   }
 
-  /// 获取 URL 的 base URL（协议 + 域名）
+  /// 获取 URL 的 base URL（协议 + 域名 + 端口）
   ///
-  /// 对应原项目: NetworkUtils.getBaseUrl()
+  /// 对应原项目: NetworkUtils.getBaseUrl() Line 191-202
+  ///
+  /// 使用字符串操作（与原项目一致），保留端口号。
+  /// 原项目逻辑:
+  /// 1. 判断是否以 http:// 或 https:// 开头（大小写不敏感）
+  /// 2. 查找位置 9 之后的第一个 "/"
+  /// 3. 未找到 "/" 返回完整 url，找到则截取到 "/" 之前
+  /// 4. 不以 http:// 或 https:// 开头返回 null
   static String? getBaseUrl(String url) {
-    try {
-      final uri = Uri.parse(url);
-      if (uri.scheme.isEmpty || uri.host.isEmpty) {
-        return null;
+    final lowerUrl = url.toLowerCase();
+    if (lowerUrl.startsWith('http://') || lowerUrl.startsWith('https://')) {
+      final index = url.indexOf('/', 9);
+      if (index == -1) {
+        return url;
       }
-      return '${uri.scheme}://${uri.host}';
-    } catch (e) {
-      return null;
+      return url.substring(0, index);
     }
+    return null;
   }
 
   /// 将相对URL转换为绝对URL

@@ -52,7 +52,7 @@ class TextColumn extends BaseColumn {
     final int textColor;
     if (textLine.isReadAloud || isSearchResult) {
       // 对应原项目 ThemeStore.accentColor
-      textColor = ThemeConfig().accentColor;
+      textColor = ThemeConfig.getAccentColor();
     } else {
       // 对应原项目 ReadBookConfig.textColor
       textColor = ReadBookConfig().textColor;

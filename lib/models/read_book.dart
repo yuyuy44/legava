@@ -1177,9 +1177,12 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
           progress.durChapterIndex < book.durChapterIndex ||
           (progress.durChapterIndex == book.durChapterIndex &&
               progress.durChapterPos < book.durChapterPos)) {
-        await AppWebDav.uploadBookProgress(book);
+        // 对应原项目: AppWebDav.uploadBookProgress(BookProgress(book), uploadSuccessAction)
+        await AppWebDav.uploadBookProgressWithCallback(
+          BookProgress.fromBook(book),
+          onSuccess: uploadSuccessAction,
+        );
         await _bookDao.updateBook(book: book);
-        uploadSuccessAction?.call();
       } else if (progress.durChapterIndex > book.durChapterIndex ||
           progress.durChapterPos > book.durChapterPos) {
         newProgressAction?.call(progress);
@@ -1309,9 +1312,9 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     if (book == null) return;
 
     // 对应原项目: AppWebDav.uploadBookProgress(it, toast) { successAction?.invoke() }
-    final progress = BookProgress.fromBook(book);
-    await AppWebDav.uploadBookProgressWithCallback(
-      progress,
+    await AppWebDav.uploadBookProgress(
+      book,
+      toast: toast,
       onSuccess: successAction,
     );
 

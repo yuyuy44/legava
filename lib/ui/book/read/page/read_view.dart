@@ -1112,7 +1112,7 @@ class _ReadViewState extends ConsumerState<ReadView>
                         startPos: selectionStartHandlePos!,
                         endPos: selectionEndHandlePos!,
                         handleSize: _handleSize,
-                        color: Color(ThemeConfig().accentColor),
+                        color: Color(ThemeConfig.getAccentColor()),
                       )
                     : null,
               ),

@@ -9,6 +9,7 @@ import 'dart:ui' show Brightness, Locale, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../constants/app_log.dart';
 import '../../constants/prefer_key.dart';
 import '../../data/app_database.dart';
 
@@ -289,13 +290,17 @@ class AppConfig {
   int get clickActionBR => prefs.getInt(PreferKey.clickActionBR) ?? 1;
   set clickActionBR(int value) => prefs.setInt(PreferKey.clickActionBR, value);
 
-  /// 检测点击区域配置（对应原项目 AppConfig.detectClickArea）
-  /// 如果所有区域都没有配置菜单（值为0），则自动恢复中间区域为菜单
+  /// 检测点击区域配置（对应原项目 AppConfig.detectClickArea Line 605-613）
+  ///
+  /// 如果所有区域都没有配置菜单（值为0），则自动恢复中间区域为菜单，
+  /// 并显示 toast 提示用户。
   void detectClickArea() {
     if (clickActionTL * clickActionTC * clickActionTR
         * clickActionML * clickActionMC * clickActionMR
         * clickActionBL * clickActionBC * clickActionBR != 0) {
       clickActionMC = 0;
+      // 对应原项目: appCtx.toastOnUi("当前没有配置菜单区域,自动恢复中间区域为菜单.")
+      AppLog().put('当前没有配置菜单区域,自动恢复中间区域为菜单.', toast: true);
     }
   }
 
@@ -376,9 +381,10 @@ class AppConfig {
 
   // ==================== 主界面设置 ====================
 
-  /// 自动刷新（对应原项目 AppConfig.autoRefresh）
-  bool get autoRefresh => prefs.getBool(PreferKey.autoRefresh) ?? false;
-  set autoRefresh(bool value) => prefs.setBool(PreferKey.autoRefresh, value);
+  /// 自动刷新（对应原项目 AppConfig.autoRefreshBook）
+  bool get autoRefreshBook => prefs.getBool(PreferKey.autoRefresh) ?? false;
+  set autoRefreshBook(bool value) =>
+      prefs.setBool(PreferKey.autoRefresh, value);
 
   /// 默认打开上次阅读（对应原项目 AppConfig.defaultToRead）
   bool get defaultToRead => prefs.getBool(PreferKey.defaultToRead) ?? false;
@@ -390,9 +396,9 @@ class AppConfig {
   set showDiscovery(bool value) =>
       prefs.setBool(PreferKey.showDiscovery, value);
 
-  /// 显示订阅源（对应原项目 AppConfig.showRss）
-  bool get showRss => prefs.getBool(PreferKey.showRss) ?? true;
-  set showRss(bool value) => prefs.setBool(PreferKey.showRss, value);
+  /// 显示订阅源（对应原项目 AppConfig.showRSS）
+  bool get showRSS => prefs.getBool(PreferKey.showRss) ?? true;
+  set showRSS(bool value) => prefs.setBool(PreferKey.showRss, value);
 
   // ==================== 启动页设置 ====================
 
@@ -751,11 +757,11 @@ class AppConfig {
   set ttsSpeechRate(int value) => prefs.setInt(PreferKey.ttsSpeechRate, value);
 
   /// 跟随系统语速（对应原项目 AppConfig.ttsFlowSys）
-  bool get ttsFollowSys => prefs.getBool(PreferKey.ttsFollowSys) ?? true;
-  set ttsFollowSys(bool value) => prefs.setBool(PreferKey.ttsFollowSys, value);
+  bool get ttsFlowSys => prefs.getBool(PreferKey.ttsFollowSys) ?? true;
+  set ttsFlowSys(bool value) => prefs.setBool(PreferKey.ttsFollowSys, value);
 
   /// 实际播放语速档位（对应原项目 speechRatePlay）
-  int get speechRatePlay => ttsFollowSys ? defaultSpeechRate : ttsSpeechRate;
+  int get speechRatePlay => ttsFlowSys ? defaultSpeechRate : ttsSpeechRate;
 
   /// 漫画 UI 模式（对应原项目 AppConfig.showMangaUi）
   bool get showMangaUi => prefs.getBool(PreferKey.showMangaUi) ?? true;

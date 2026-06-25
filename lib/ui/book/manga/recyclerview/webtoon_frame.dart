@@ -11,18 +11,40 @@ class WebtoonFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 实现图片加载和显示（对应原项目 Line 14-16）
+    // TODO: 原项目使用 Glide + OkHttp + ProgressManager 加载漫画图片,
+    // 支持书源 headers 和 cookie。当前 Flutter 使用 Image.network 直接加载,
+    // 缺少书源 headers/cookie 支持和 ProgressManager 集成。
+    // 待迁移到 CachedNetworkImage + HttpHelper 后完善。
     return Center(
       child: Image.network(
         imageUrl,
         fit: BoxFit.contain,
         loadingBuilder: (context, child, loadingProgress) {
           if (loadingProgress == null) return child;
+          // 对应原项目: mProgress.text = "$percentage%"
+          final percentage =
+              loadingProgress.expectedTotalBytes != null
+                  ? (loadingProgress.cumulativeBytesLoaded *
+                          100 /
+                        loadingProgress.expectedTotalBytes!)
+                      .round()
+                  : null;
           return Center(
-            child: CircularProgressIndicator(
-              value: loadingProgress.expectedTotalBytes != null
-                  ? loadingProgress.cumulativeBytesLoaded /
-                        loadingProgress.expectedTotalBytes!
-                  : null,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(
+                  value: loadingProgress.expectedTotalBytes != null
+                      ? loadingProgress.cumulativeBytesLoaded /
+                            loadingProgress.expectedTotalBytes!
+                      : null,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  percentage != null ? '$percentage%' : '加载中...',
+                  style: TextStyle(color: Colors.grey[600]),
+                ),
+              ],
             ),
           );
         },

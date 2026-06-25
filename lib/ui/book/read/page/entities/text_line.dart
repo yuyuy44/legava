@@ -249,7 +249,7 @@ class TextLine {
     final int textColor;
     if (isReadAloud) {
       // 对应原项目 ThemeStore.accentColor
-      textColor = ThemeConfig().accentColor;
+      textColor = ThemeConfig.getAccentColor();
     } else {
       // 对应原项目 ReadBookConfig.textColor
       textColor = ReadBookConfig.instance.textColor;

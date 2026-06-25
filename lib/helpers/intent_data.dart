@@ -17,16 +17,16 @@ library;
 /// 全局数据存储器（单例）
 ///
 /// 对应原项目: object IntentData
-class GlobalDataStore {
+class IntentData {
   /// 单例实例
-  static final GlobalDataStore _instance = GlobalDataStore._internal();
+  static final IntentData _instance = IntentData._internal();
 
-  factory GlobalDataStore() => _instance;
+  factory IntentData() => _instance;
 
-  GlobalDataStore._internal();
+  IntentData._internal();
 
   /// 标签（对齐原项目命名风格）
-  static const String tag = 'GlobalDataStore';
+  static const String tag = 'IntentData';
 
   /// 数据存储 Map
   ///
@@ -39,9 +39,9 @@ class GlobalDataStore {
   ///
   /// **示例**:
   /// ```dart
-  /// final key = GlobalDataStore().put('myKey', largeObject);
+  /// final key = IntentData().put('myKey', largeObject);
   /// // 在另一个地方获取
-  /// final data = GlobalDataStore().get<MyType>(key);
+  /// final data = IntentData().get<MyType>(key);
   /// ```
   String put(String key, dynamic data) {
     if (data != null) {
@@ -56,9 +56,9 @@ class GlobalDataStore {
   ///
   /// **示例**:
   /// ```dart
-  /// final key = GlobalDataStore().put(largeObject);
+  /// final key = IntentData().put(largeObject);
   /// // 在另一个地方获取
-  /// final data = GlobalDataStore().get<MyType>(key);
+  /// final data = IntentData().get<MyType>(key);
   /// ```
   String putAuto(dynamic data) {
     // 使用时间戳作为 key（对齐原项目 System.currentTimeMillis()）
@@ -79,7 +79,7 @@ class GlobalDataStore {
   ///
   /// **示例**:
   /// ```dart
-  /// final data = GlobalDataStore().get<MyType>('myKey');
+  /// final data = IntentData().get<MyType>('myKey');
   /// if (data != null) {
   ///   // 使用数据
   /// }
@@ -112,7 +112,7 @@ class GlobalDataStore {
   ///
   /// **示例**:
   /// ```dart
-  /// final data = GlobalDataStore().peek<MyType>('myKey');
+  /// final data = IntentData().peek<MyType>('myKey');
   /// // 数据仍然保留在存储中
   /// ```
   T? peek<T>(String? key) {
@@ -139,7 +139,7 @@ class GlobalDataStore {
   ///
   /// **示例**:
   /// ```dart
-  /// GlobalDataStore().remove('myKey');
+  /// IntentData().remove('myKey');
   /// ```
   void remove(String key) {
     _dataStore.remove(key);
@@ -151,7 +151,7 @@ class GlobalDataStore {
   ///
   /// **示例**:
   /// ```dart
-  /// GlobalDataStore().clear();
+  /// IntentData().clear();
   /// ```
   void clear() {
     _dataStore.clear();
@@ -188,15 +188,15 @@ class GlobalDataStore {
 
 /// 存储数据（自定义 key）
 String intentDataPut(String key, dynamic data) {
-  return GlobalDataStore().put(key, data);
+  return IntentData().put(key, data);
 }
 
 /// 存储数据（自动生成 key）
 String intentDataPutAuto(dynamic data) {
-  return GlobalDataStore().putAuto(data);
+  return IntentData().putAuto(data);
 }
 
 /// 获取并删除数据
 T? intentDataGet<T>(String? key) {
-  return GlobalDataStore().get<T>(key);
+  return IntentData().get<T>(key);
 }
