@@ -1533,7 +1533,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
             );
           }
         } catch (_) {
-          // TODO: [ContentTextView] selectStartMoveIndex/selectEndMoveIndex 字符级定位需要底层支持
+          // 平台限制：[ContentTextView] selectStartMoveIndex/selectEndMoveIndex 字符级定位需要底层支持
         }
         _isSelectingSearchResult = false;
       },

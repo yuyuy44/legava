@@ -165,8 +165,8 @@ class BookChapter with RuleDataInterface {
             displayTitle = replaced;
           }
         } catch (e) {
-          // TODO: 原项目使用 item.regex (Pattern) 和 item.getValidTimeoutMillisecond() 进行带超时的正则替换，
-          // 捕获 RegexTimeoutException 时禁用规则并更新数据库。Flutter 无超时机制，使用 FormatException 替代识别正则错误。
+          // 平台限制：原项目使用 item.regex (Pattern) 和 item.getValidTimeoutMillisecond() 进行带超时的正则替换，
+          // 捕获 RegexTimeoutException 时禁用规则并更新数据库。Dart RegExp 无超时机制，使用 FormatException 替代识别正则错误。
           if (e is FormatException) {
             // 正则错误，禁用规则（对应原项目 catch (e: RegexTimeoutException)）
             rule.isEnabled = false;

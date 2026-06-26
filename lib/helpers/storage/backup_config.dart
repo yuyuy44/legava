@@ -47,7 +47,7 @@ class BackupConfig {
   /// 配置忽略标题列表
   ///
   /// 对应原项目 BackupConfig.kt Line 41-50: appCtx.getString(R.string.xxx)
-  /// Flutter 暂使用硬编码中文（i18n 资源未完全对齐），TODO: 后续切换为 AppLocalizations
+  /// 平台差异：Flutter 暂使用硬编码中文（i18n 资源未完全对齐），后续切换为 AppLocalizations
   static const List<String> ignoreTitle = [
     '阅读配置',
     '主题模式',

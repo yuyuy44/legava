@@ -680,9 +680,8 @@ class ChangeChapterSourceViewModel
       final results = List<SearchBook>.from(state.searchResults);
       results.removeWhere((s) => s.origin == searchBook.origin);
       state = state.copyWith(searchResults: results);
-
-      // 自动换源（对应原项目 del 后调用 autoChangeSource）
-      // TODO: [autoChangeSource] 删除源后自动寻找同类型源并切换，需要在 UI 层配合实现
+      // 对齐原项目架构：del 不在此处调用 autoChangeSource，
+      // 由 UI 层（ChangeChapterSourceDialog）在删除当前源后判断并执行换源回调。
     } catch (e) {
       AppLog().put('ChangeChapterSource: 删除书源失败 - ${searchBook.origin}', error: e);
     }

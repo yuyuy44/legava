@@ -116,7 +116,7 @@ class _BatteryViewState extends State<BatteryView> {
     }
 
     // 电池模式，使用 CustomPaint 绘制电池图标
-    // TODO: [canvasRecorder] 原项目使用 canvasRecorder.recordIfNeededThenDraw 进行渲染优化
+    // 平台限制：[canvasRecorder] 原项目使用 canvasRecorder.recordIfNeededThenDraw 进行渲染优化
     // 原项目 Line 77-87: AppConfig.optimizeRender 时使用 CanvasRecorder 缓存绘制结果
     // Flutter 的 CustomPainter 已通过 shouldRepaint 机制实现类似优化，
     // 但原项目的 CanvasRecorder 可缓存整个绘制序列，Flutter 暂无直接等价方案

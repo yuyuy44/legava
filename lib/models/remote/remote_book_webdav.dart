@@ -6,7 +6,7 @@ library;
 import 'dart:io';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
-import 'package:webdav_client_plus/webdav_client_plus.dart';
+import 'package:webdav_plus/webdav_plus.dart';
 import '../../data/entities/book.dart';
 import '../../data/app_database.dart'; // appDb
 import '../local_book/local_book.dart';
@@ -31,6 +31,9 @@ class RemoteBookWebDav implements RemoteBookManager {
   final int? serverID;
   late WebdavClient _client;
 
+  /// 默认超时时间（8秒，与原项目一致）
+  static const Duration _timeout = Duration(seconds: 8);
+
   RemoteBookWebDav({
     required this.rootBookUrl,
     required this.authorization,
@@ -41,20 +44,18 @@ class RemoteBookWebDav implements RemoteBookManager {
 
   /// 初始化 WebDAV 客户端（对应原项目 Line 26-30）
   void _initClient() {
-    // 使用 basicAuth 创建客户端
-    _client = WebdavClient.basicAuth(
-      url: rootBookUrl,
-      user: authorization.username,
-      pwd: authorization.password,
+    // 使用 withCredentials 创建客户端
+    // isPreemptive: true 是流式上传（putFileStream）的必要条件
+    _client = WebdavClient.withCredentials(
+      authorization.username,
+      authorization.password,
+      baseUrl: rootBookUrl,
+      isPreemptive: true,
     );
 
-    // 设置超时（毫秒）
-    _client.setConnectTimeout(8000);
-    _client.setSendTimeout(8000);
-    _client.setReceiveTimeout(8000);
-
-    // 设置请求头
-    _client.setHeaders({'Connection': 'keep-alive'});
+    // webdav_plus 基于 package:http，默认支持 HTTP 连接复用（keep-alive 连接池），
+    // 无需显式设置 'Connection': 'keep-alive' 头
+    // 超时通过 Future.timeout 在每次调用处统一控制（与原项目 8 秒超时一致）
   }
 
   @override
@@ -68,21 +69,27 @@ class RemoteBookWebDav implements RemoteBookManager {
 
     try {
       // 读取文件列表（对应原项目 Line 38）
-      final files = await _client.readDir(filePath);
+      // webdav_plus 使用 list 进行 PROPFIND depth=1
+      final resources = await _client.list(filePath).timeout(_timeout);
 
       // 转化远程文件信息到本地对象（对应原项目 Line 40-48）
-      for (final file in files) {
-        final fileName = file.name;
-        final isDir = file.isDir; // 布尔值，非可空
+      for (final resource in resources) {
+        // 跳过集合自身（PROPFIND depth=1 会包含目录本身）
+        if (resource.path == filePath || resource.path == '$filePath/') {
+          continue;
+        }
+
+        final fileName = resource.displayName ?? resource.name;
+        final isDir = resource.isDirectory; // 布尔值
 
         // 扩展名符合阅读的格式则认为是书籍
         if (isDir || _isBookFile(fileName)) {
           final remoteBook = RemoteBook(
             filename: fileName,
             path: '$filePath/$fileName',
-            size: file.size ?? 0,
+            size: resource.contentLength,
             lastModify:
-                file.modified?.millisecondsSinceEpoch ?? 0, // modified 而非 mTime
+                resource.modified?.millisecondsSinceEpoch ?? 0,
             contentType: isDir
                 ? 'folder'
                 : path.extension(fileName).substring(1),
@@ -134,24 +141,27 @@ class RemoteBookWebDav implements RemoteBookManager {
     try {
       // 获取文件信息（对应原项目 Line 54-56）
       // 先检查文件是否存在
-      final exists = await _client.exists(filePath);
+      final exists = await _client.exists(filePath).timeout(_timeout);
       if (!exists) {
         return null;
       }
 
-      // 读取文件属性
-      final props = await _client.readProps(filePath);
-      if (props == null) {
+      // 读取文件属性（使用 PROPFIND depth=0 获取资源自身属性）
+      final resources = await _client
+          .listWithDepth(filePath, 0)
+          .timeout(_timeout);
+      if (resources.isEmpty) {
         return null;
       }
+      final props = resources.first;
 
       final fileName = path.basename(filePath);
-      final isDir = props.isDir;
+      final isDir = props.isDirectory;
 
       final remoteBook = RemoteBook(
         filename: fileName,
         path: filePath,
-        size: props.size ?? 0,
+        size: props.contentLength,
         lastModify: props.modified?.millisecondsSinceEpoch ?? 0,
         contentType: isDir ? 'folder' : path.extension(fileName).substring(1),
       );
@@ -187,10 +197,10 @@ class RemoteBookWebDav implements RemoteBookManager {
       final saveDir = await _getSaveDir();
       final saveFilePath = path.join(saveDir, remoteBook.filename);
 
-      await _client.readFile(
-        remoteBook.path,
-        saveFilePath,
-      );
+      // 使用 downloadToFile 直接下载到磁盘（流式，内存友好）
+      await _client
+          .downloadToFile(remoteBook.path, saveFilePath)
+          .timeout(_timeout);
 
       return saveFilePath;
     } catch (e) {
@@ -234,8 +244,10 @@ class RemoteBookWebDav implements RemoteBookManager {
       // 上传文件（对应原项目 Line 71-82）
       final putUrl = '$rootBookUrl${book.originName}';
 
-      // 使用 writeFile 上传本地文件到远程
-      await _client.writeFile(book.bookUrl, putUrl);
+      // 使用 putFileStream 流式上传本地文件到远程（内存友好，支持大文件）
+      await _client
+          .putFileStream(putUrl, File(book.bookUrl))
+          .timeout(_timeout);
 
       // 更新书籍 origin 字段（对应原项目 Line 79-82）
       // 格式：webdav://putUrl?serverID=xxx
@@ -262,7 +274,7 @@ class RemoteBookWebDav implements RemoteBookManager {
       final deleteUrl = remoteBookUrl.endsWith('/')
           ? remoteBookUrl
           : '$remoteBookUrl/';
-      await _client.remove(deleteUrl);
+      await _client.delete(deleteUrl).timeout(_timeout);
     } catch (e) {
       rethrow;
     }

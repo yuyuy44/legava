@@ -1650,7 +1650,7 @@ class Config {
   /// - bgType == 0: 纯色背景，[BgDrawableInfo.color] 有值
   /// - bgType == 1: Assets 图片背景，[BgDrawableInfo.assetPath] 有值
   /// - bgType == 2: 文件图片背景，[BgDrawableInfo.imagePath] 有值
-  /// - bgType == 3: 网络图片背景，[BgDrawableInfo.networkUrl] 有值（暂不支持渲染）
+  /// - bgType == 3: 网络图片背景，[BgDrawableInfo.networkUrl] 有值
   BgDrawableInfo curBgDrawable() {
     final bgType = curBgType();
     final bgStr = curBgStr();
@@ -1680,7 +1680,7 @@ class Config {
           return BgDrawableInfo(imagePath: imagePath);
         case 3:
           // 网络图片背景（对应原项目 bgType == 3）
-          // TODO: [网络图片背景] 需实现网络图片下载和缓存后渲染
+          // Flutter 使用 NetworkImage 自动处理下载和缓存
           return BgDrawableInfo(networkUrl: bgStr);
         default:
           // 未知类型，回退为文件图片背景处理

@@ -718,6 +718,9 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                 style: TextStyle(color: Theme.of(this.context).colorScheme.error),
               ),
               onTap: () async {
+                // 提前捕获 Navigator/ScaffoldMessenger，避免跨 await 使用 BuildContext
+                final navigator = Navigator.of(context);
+                final messenger = ScaffoldMessenger.of(context);
                 Navigator.pop(context);
                 // 确认删除
                 final confirmed = await showDialog<bool>(
@@ -740,8 +743,40 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     ],
                   ),
                 );
-                if (confirmed == true) {
-                  notifier.deleteSource(searchBook);
+                if (confirmed != true || !mounted) return;
+                // 对应原项目 ChangeBookSourceDialog.deleteSource Line 346-353:
+                // viewModel.del(searchBook)
+                // if (oldBookUrl == searchBook.bookUrl) {
+                //     viewModel.autoChangeSource(callBack?.oldBook?.type) { book, toc, source ->
+                //         callBack?.changeTo(source, book, toc)
+                //     }
+                // }
+                await notifier.deleteSource(searchBook);
+                if (!mounted) return;
+                // 删除的是当前正在使用的源时，自动换源
+                if (widget.currentBook.bookUrl == searchBook.bookUrl) {
+                  final result = await notifier.autoChangeSource(
+                    widget.currentBook.type,
+                  );
+                  if (!mounted) return;
+                  if (result != null &&
+                      result.isSuccess &&
+                      result.data != null) {
+                    final newBook = result.data!.first;
+                    final toc = result.data!.second.first;
+                    final source = result.data!.second.second;
+                    // 对应原项目 callBack?.changeTo(source, book, toc)
+                    final bookInfoNotifier = ref.read(
+                      bookInfoProvider.notifier,
+                    );
+                    await bookInfoNotifier.changeToSource(source, newBook, toc);
+                    if (!mounted) return;
+                    navigator.pop(true);
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('没有可用的同类型源')),
+                    );
+                  }
                 }
               },
             ),

@@ -69,7 +69,7 @@ class SearchViewModel extends StateNotifier<SearchState> {
   /// 用于标识搜索会话，取消旧搜索
   int _searchId = 0;
 
-  /// 防抖 Timer（对应原项目 ConflateLiveData<List<SearchBook>>(1000) Line 28）
+  /// 防抖 Timer（对应原项目 `ConflateLiveData<List<SearchBook>>`(1000) Line 28）
   /// 搜索结果延迟 1000ms 后再通知 UI
   Timer? _debounceTimer;
 
@@ -213,7 +213,7 @@ class SearchViewModel extends StateNotifier<SearchState> {
     }
   }
 
-  /// 防抖通知 UI（对应原项目 ConflateLiveData<List<SearchBook>>(1000) Line 28）
+  /// 防抖通知 UI（对应原项目 `ConflateLiveData<List<SearchBook>>`(1000) Line 28）
   /// 搜索结果延迟 1000ms 后再通知 UI。如果在此期间有新结果，取消旧 Timer。
   void _scheduleDebounce(List<SearchBook> books) {
     _pendingResults = books;

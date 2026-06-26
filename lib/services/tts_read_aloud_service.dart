@@ -209,19 +209,8 @@ class TtsReadAloudService extends BaseReadAloudController {
       _statusController.add(_status);
     });
 
-    // TODO: [onRangeStart] flutter_tts 目前不支持 progressHandler 的精确位置回调
-    // 原项目 TTSUtteranceListener.onRangeStart 提供了 start/end 参数用于精确跟踪朗读位置
-    // flutter_tts 的 progressHandler 只提供 utteranceId, 不提供 start/end
-    // 需要等待 flutter_tts 插件支持或通过 Platform Channel 实现
-    // 对应原项目 Line 217-231:
-    // onRangeStart(utteranceId, start, end, frame) {
-    //   if (pageIndex + 1 < it.pageSize
-    //       && readAloudNumber + start > it.getReadLength(pageIndex + 1)) {
-    //     pageIndex++
-    //     ReadBook.moveToNextPage()
-    //     upTtsProgress(readAloudNumber + start)
-    //   }
-    // }
+    // 进度回调（对应原项目 TTSUtteranceListener.onRangeStart Line 217-231）
+    // flutter_tts 4.2.5 的 ProgressHandler 提供 start/end 参数，对齐原项目 onRangeStart
     _flutterTts.setProgressHandler((String utteranceId, int start, int end, String word) {
       _onTtsProgress(start, end);
     });

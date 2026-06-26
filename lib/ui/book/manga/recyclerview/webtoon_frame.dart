@@ -1,43 +1,44 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 /// 条漫帧容器 - 对应原 Android 项目的 WebtoonFrame.kt
 ///
 /// 用于包裹单个漫画页面，处理图片加载和显示
+///
+/// 使用 CachedNetworkImage 替代原项目的 Glide + OkHttp + ProgressManager，
+/// 通过 httpHeaders 参数支持书源 headers 和 cookie（对齐原项目 Glide 定制配置）。
 class WebtoonFrame extends StatelessWidget {
   final String imageUrl;
 
-  const WebtoonFrame({super.key, required this.imageUrl});
+  /// HTTP 请求头（对应原项目书源 headers/cookie 配置）
+  final Map<String, String>? headers;
+
+  const WebtoonFrame({
+    super.key,
+    required this.imageUrl,
+    this.headers,
+  });
 
   @override
   Widget build(BuildContext context) {
-    // 实现图片加载和显示（对应原项目 Line 14-16）
-    // TODO: 原项目使用 Glide + OkHttp + ProgressManager 加载漫画图片,
-    // 支持书源 headers 和 cookie。当前 Flutter 使用 Image.network 直接加载,
-    // 缺少书源 headers/cookie 支持和 ProgressManager 集成。
-    // 待迁移到 CachedNetworkImage + HttpHelper 后完善。
+    // 使用 CachedNetworkImage 加载图片（对应原项目 Line 14-16 Glide + OkHttp + ProgressManager）
+    // httpHeaders 支持书源 headers 和 cookie，对齐原项目定制 Glide 配置
     return Center(
-      child: Image.network(
-        imageUrl,
+      child: CachedNetworkImage(
+        imageUrl: imageUrl,
         fit: BoxFit.contain,
-        loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) return child;
+        httpHeaders: headers,
+        progressIndicatorBuilder: (context, url, downloadProgress) {
           // 对应原项目: mProgress.text = "$percentage%"
-          final percentage =
-              loadingProgress.expectedTotalBytes != null
-                  ? (loadingProgress.cumulativeBytesLoaded *
-                          100 /
-                        loadingProgress.expectedTotalBytes!)
-                      .round()
-                  : null;
+          final percentage = downloadProgress.progress != null
+              ? (downloadProgress.progress! * 100).round()
+              : null;
           return Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 CircularProgressIndicator(
-                  value: loadingProgress.expectedTotalBytes != null
-                      ? loadingProgress.cumulativeBytesLoaded /
-                            loadingProgress.expectedTotalBytes!
-                      : null,
+                  value: downloadProgress.progress,
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -48,7 +49,7 @@ class WebtoonFrame extends StatelessWidget {
             ),
           );
         },
-        errorBuilder: (context, error, stackTrace) {
+        errorWidget: (context, url, error) {
           return Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

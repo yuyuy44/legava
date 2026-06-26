@@ -331,16 +331,15 @@ abstract class BaseReadAloudController {
   /// - 来电结束后根据 needResumeOnCallStateIdle 恢复朗读
   /// - 仅在 ignoreAudioFocus && pauseReadAloudWhilePhoneCalls 时启用
   void initPhoneStateListener() {
-    // TODO: [来电暂停] 需要集成 phone_state 或 telephony 插件实现来电监听
-    // 原项目逻辑（BaseReadAloudService.kt Line 697-772）：
-    // 1. 仅在 ignoreAudioFocus && pauseReadAloudWhilePhoneCalls 时注册监听
-    // 2. CALL_STATE_RINGING → 暂停朗读，needResumeOnCallStateIdle = true
-    // 3. CALL_STATE_IDLE → 如果 needResumeOnCallStateIdle 则恢复朗读
-    // 4. CALL_STATE_OFFHOOK → 不做处理
+    // 平台差异：来电暂停功能受平台限制
+    // - Android: 可通过 phone_state 插件实现精确来电监听（需 READ_PHONE_STATE 权限）
+    // - iOS: 不允许应用监听电话状态（CallKit 仅限 VoIP 应用）
+    // - Windows: 无来电概念，不需要监听
     //
     // 当前实现：通过音频焦点间接处理来电中断
     // Android 上来电会导致音频焦点丢失，_onAudioInterruption 会处理暂停
     // 来电结束后音频焦点恢复，会自动恢复朗读
+    // onPhoneRinging()/onPhoneIdle() 供外部 Platform Channel 调用实现精确控制
     final needRegister = AppConfig.instance.ignoreAudioFocus &&
         AppConfig.instance.pauseReadAloudWhilePhoneCalls;
     if (needRegister) {

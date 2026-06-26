@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
@@ -6,6 +7,41 @@ import 'package:legado_flutter/utils/string_extensions.dart';
 
 /// 网络工具类 - 对应原 Android 项目的 NetworkUtils.kt
 class NetworkUtils {
+  /// WiFi 连接状态的同步缓存（对应原项目 ConnectivityManager 的同步读取）
+  ///
+  /// 原项目 `appCtx.isWifiConnect` 是同步属性，直接从 ConnectivityManager 读取缓存状态。
+  /// Flutter 中 connectivity_plus 仅提供异步 API，因此维护一个同步缓存供 `BookCover.loadBlur`
+  /// 等同步方法使用。缓存通过 [initWifiConnectListener] 初始化并随网络变化自动更新。
+  static bool _isWifiCached = false;
+
+  /// WiFi 监听订阅
+  static StreamSubscription<List<ConnectivityResult>>? _wifiSubscription;
+
+  /// 同步获取 WiFi 连接状态（对应原项目 `appCtx.isWifiConnect`）
+  ///
+  /// 返回缓存的 WiFi 连接状态。在调用 [initWifiConnectListener] 后自动更新。
+  /// 用于 `BookCover.loadBlur` 等无法 await 的同步方法。
+  static bool get isWifiConnectSync => _isWifiCached;
+
+  /// 初始化 WiFi 连接状态监听（对应原项目注册 ConnectivityManager.NetworkCallback）
+  ///
+  /// 应在应用启动时调用一次，之后 [isWifiConnectSync] 会自动反映实时状态。
+  /// 同时立即触发一次状态查询以初始化缓存。
+  static void initWifiConnectListener() {
+    _wifiSubscription?.cancel();
+    // 立即查询一次以初始化缓存
+    isWifiConnect().then((connected) => _isWifiCached = connected);
+    _wifiSubscription = Connectivity().onConnectivityChanged.listen((results) {
+      _isWifiCached = results.any((result) => result == ConnectivityResult.wifi);
+    });
+  }
+
+  /// 释放 WiFi 监听订阅
+  static void disposeWifiConnectListener() {
+    _wifiSubscription?.cancel();
+    _wifiSubscription = null;
+  }
+
   /// 检查网络连接是否可用
   ///
   /// 对应原项目 NetworkUtils.isAvailable()
@@ -24,6 +60,27 @@ class NetworkUtils {
             result == ConnectivityResult.ethernet ||
             result == ConnectivityResult.vpn,
       );
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// 检查是否通过 WiFi 连接（对应原项目 Context.isWifiConnect）
+  ///
+  /// 对应原项目 `ContextExtensions.kt` Line 389-394:
+  /// ```kotlin
+  /// val Context.isWifiConnect: Boolean
+  ///     get() {
+  ///         val info = connectivityManager.getNetworkInfo(ConnectivityManager.TYPE_WIFI)
+  ///         return info?.isConnected == true
+  ///     }
+  /// ```
+  ///
+  /// 用于 `BookCover.loadOnlyWifi` 等场景：仅在 WiFi 下加载图片，避免消耗移动数据。
+  static Future<bool> isWifiConnect() async {
+    try {
+      final results = await Connectivity().checkConnectivity();
+      return results.any((result) => result == ConnectivityResult.wifi);
     } catch (e) {
       return false;
     }
@@ -136,8 +193,8 @@ class NetworkUtils {
   /// 原项目使用 okhttp3 的 PublicSuffixDatabase.get().getEffectiveTldPlusOne(host)
   /// 处理域名，覆盖完整的 Public Suffix List。Flutter 中无对应 pub.dev 依赖，
   /// 此处扩展常见后缀列表以覆盖原项目支持的主要后缀。
-  // TODO: 缺少第三方依赖(pub.dev 中无 Public Suffix List 完整实现),使用硬编码后缀列表替代,
-  // 无法覆盖完整 PSL,部分域名可能解析不正确。待有完整依赖后替换为真正实现。
+  // 平台限制：缺少第三方依赖(pub.dev 中无 Public Suffix List 完整实现),使用硬编码后缀列表替代,
+  // 无法覆盖完整 PSL,部分域名可能解析不正确。
   static const List<String> _multiPartPublicSuffixes = [
     // 中国大陆
     'com.cn', 'net.cn', 'org.cn', 'gov.cn', 'edu.cn', 'ac.cn', 'mil.cn',

@@ -743,7 +743,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   }
 
   /// 获取配置背景图片（对应原项目 item.curBgDrawable(100, 150)）
-  /// bgType=1 为 Assets 图片，bgType=2 为本地文件图片
+  /// bgType=1 为 Assets 图片，bgType=2 为本地文件图片，bgType=3 为网络图片
   ImageProvider _getConfigBgImage(Config config) {
     final bgType = config.curBgType();
     final bgStr = config.curBgStr();
@@ -753,6 +753,9 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     } else if (bgType == 2 && bgStr.isNotEmpty) {
       // 本地文件图片
       return FileImage(File(bgStr));
+    } else if (bgType == 3 && bgStr.isNotEmpty) {
+      // 网络图片（Flutter 的 NetworkImage 自动处理下载和缓存）
+      return NetworkImage(bgStr);
     }
     // 回退到默认颜色
     return const AssetImage('');

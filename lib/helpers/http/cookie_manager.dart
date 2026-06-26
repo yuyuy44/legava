@@ -6,11 +6,11 @@
 library;
 
 import 'dart:io';
-import 'cookie_store.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart' as inappwebview;
 import '../../utils/network_utils.dart';
 import '../../utils/string_extensions.dart';
 import '../cache_manager.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart' as inapp;
+import 'cookie_store.dart';
 
 /// Cookie管理器
 class CookieManager {
@@ -272,7 +272,7 @@ class CookieManager {
     }
 
     // 从CookieStore内存读取（Flutter等效方案，对应原项目数据库回退 Line 138-139）
-    // TODO: 数据库异步读取无法在同步方法中完成，依赖 CookieStore.initFromDb() 预加载
+    // 平台限制：数据库异步读取无法在同步方法中完成，依赖 CookieStore.initFromDb() 预加载
     final storeCookie = _store.getCookieNoSessionFromMemory(domain);
     if (storeCookie.isNotEmpty) {
       return storeCookie;
@@ -328,12 +328,10 @@ class CookieManager {
     final cookies = cookie.splitNotBlank(';');
     if (cookies.isEmpty) return;
 
-    // flutter_inappwebview 的 CookieManager 仅支持 Android/iOS
-    // TODO: Windows/macOS/Linux 平台 WebView Cookie 管理需平台特定实现
-    if (!Platform.isAndroid && !Platform.isIOS) return;
-
     try {
-      final cookieManager = inapp.CookieManager.instance();
+      // flutter_inappwebview 6.x 的 CookieManager 支持 Android/iOS/Windows/macOS/Linux
+      // 注意：若使用自定义 WebViewEnvironment，需在调用 instance() 时传入 webViewEnvironment 参数
+      final cookieManager = inappwebview.CookieManager.instance();
       // 对应原项目 cookieManager.removeSessionCookies(null)
       await cookieManager.deleteAllCookies();
 
@@ -343,7 +341,7 @@ class CookieManager {
         final parts = c.split('=');
         if (parts.length >= 2) {
           await cookieManager.setCookie(
-            url: inapp.WebUri(baseUrl),
+            url: inappwebview.WebUri(baseUrl),
             name: parts[0].trim(),
             value: parts.sublist(1).join('='),
             domain: '.${uri.host}',

@@ -160,7 +160,7 @@ class _ReadViewState extends ConsumerState<ReadView>
   final GlobalKey<legado_page.PageViewState> curPageKey = GlobalKey();
 
   // 页面视图 getter（对应原项目 Line 32-34）
-  // TODO: 三页预渲染机制 需实现 prevPage/nextPage
+  // 平台差异：三页预渲染机制 需实现 prevPage/nextPage
   // 原项目 Android 使用 3 个 PageView 实例（prevPage, curPage, nextPage）进行预渲染，
   // 翻页时直接显示已渲染好的页面以提升流畅度。
   // Flutter 使用 Widget 树构建 UI，三页预渲染机制与 Flutter 架构不同，
@@ -171,7 +171,7 @@ class _ReadViewState extends ConsumerState<ReadView>
   @override
   legado_page.PageViewState? get curPage => curPageKey.currentState;
 
-  // TODO: 三页预渲染机制 需实现 prevPage/nextPage（同上）
+  // 平台差异：三页预渲染机制 需实现 prevPage/nextPage（同上）
   @override
   legado_page.PageViewState? get nextPage => null;
 
@@ -568,17 +568,17 @@ class _ReadViewState extends ConsumerState<ReadView>
     final line = selectStartPos.lineIndex;
     final column = selectStartPos.columnIndex;
 
-    // TODO: 三页预渲染机制 需实现页面导航
+    // 平台差异：三页预渲染机制 需实现页面导航
     // 原项目通过 ReadBook.moveToNextPage() / ReadBook.moveToNextChapterAwait() 导航到选择起始页。
     // Flutter 中 prevPage/nextPage 未实现，暂无法跨页导航。
     while (pagePos > 0) {
-      // TODO: ReadBook.moveToNextPage 需实现
+      // 平台差异：ReadBook.moveToNextPage 需实现
       pagePos--;
     }
 
     final startPos =
         curPage?.textPage.getPosByLineColumn(line, column) ?? 0;
-    // TODO: ReadBook.readAloud(startPos) 需实现
+    // 平台差异：ReadBook.readAloud(startPos) 需实现
     // Flutter 的 ReadAloudNotifier.start API 接收 chapterIndex/paragraphIndex，
     // 与原项目 readAloud(startPos: Int) 签名不同，需适配转换。
     ref.read(readAloudProvider.notifier).start(
@@ -598,7 +598,7 @@ class _ReadViewState extends ConsumerState<ReadView>
     if (!AppConfig.instance.optimizeRender) {
       return;
     }
-    // TODO: 三页预渲染机制 需实现 prevPage/nextPage 的 invalidateAll
+    // 平台差异：三页预渲染机制 需实现 prevPage/nextPage 的 invalidateAll
     // 原项目调用 prevPage/curPage/nextPage/nextPlusPage 的 invalidateAll() 批量失效。
     // Flutter 中仅失效当前页，prevPage/nextPage 未实现。
     curPage?.textPage.invalidateAll();

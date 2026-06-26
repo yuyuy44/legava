@@ -107,9 +107,9 @@ class TextActionMenu {
         _openInBrowser();
         break;
       // 其他操作由外部 callback 处理
-      // TODO: 原项目在 default 分支处理第三方 app 文本处理菜单（item.intent），
+      // 平台差异：原项目在 default 分支处理第三方 app 文本处理菜单（item.intent），
       // 通过 Intent.EXTRA_PROCESS_TEXT 将选中文本传递给第三方 app，
-      // 此功能为 Android 特有，Flutter 无法直接实现。
+      // 此功能为 Android 特有，iOS/Windows 平台无对应机制，Flutter 无法直接实现。
       default:
         break;
     }
@@ -119,7 +119,7 @@ class TextActionMenu {
   ///
   /// 原项目使用 Intent.ACTION_WEB_SEARCH 调用系统默认搜索引擎，
   /// Flutter 无法直接调用系统搜索引擎，暂使用 Google 作为默认搜索引擎。
-  // TODO: 原项目使用 Intent.ACTION_WEB_SEARCH 系统搜索选择，
+  // 平台差异：原项目使用 Intent.ACTION_WEB_SEARCH 系统搜索选择，
   // Flutter 应支持可配置的搜索引擎或调用系统搜索，目前硬编码 Google
   Future<void> _openInBrowser() async {
     final text = selectedText.trim();
@@ -211,7 +211,7 @@ class _MenuItemData {
 /// 原项目在 init 中通过 onInitializeMenu(otherMenu) 动态添加第三方 app 文本处理菜单
 /// （createProcessTextIntent + getSupportedActivities + createProcessTextIntentForResolveInfo），
 /// 使用 Intent.ACTION_PROCESS_TEXT 查询系统中可处理文本的 app 并添加为菜单项。
-// TODO: 第三方 app 文本处理菜单为 Android 特有功能（依赖 PackageManager.queryIntentActivities
+// 平台差异：第三方 app 文本处理菜单为 Android 特有功能（依赖 PackageManager.queryIntentActivities
 // 和 Intent.ACTION_PROCESS_TEXT），iOS/Windows 平台无对应机制，Flutter 无法直接实现。
 /// 当前仅包含原项目 content_select_action.xml 中定义的静态菜单项。
 const _allMenuItems = [

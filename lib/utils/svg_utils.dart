@@ -1,12 +1,13 @@
 /// SVG 工具类 - 对应原项目的 utils/SvgUtils.kt
 ///
 /// 原项目使用 com.caverock.androidsvg.SVG 库解析和渲染 SVG。
-/// Flutter 中使用 xml 包解析 SVG 提取尺寸信息；
-/// SVG 渲染到 Bitmap 需要 flutter_svg 依赖（当前未添加，已标记 TODO）。
+/// Flutter 中使用 flutter_svg 解析 SVG 并配合 PictureRecorder + Canvas 渲染到图片。
 library;
 
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:xml/xml.dart';
 
 /// SVG 尺寸信息（对应原项目 android.util.Size）
@@ -93,42 +94,35 @@ class SvgUtils {
       final bitmapWidth = (size.width / ratio).round();
       final bitmapHeight = (size.height / ratio).round();
 
-      // TODO: [flutter_svg] 需添加 flutter_svg 依赖以支持 SVG 渲染到图片
-      // 原项目使用 com.caverock.androidsvg.SVG.renderToCanvas(Canvas(bitmap)) 渲染 SVG
-      // Flutter 中需使用 flutter_svg 解析 SVG 并配合 PictureRecorder + Canvas 绘制
-      // 当前 pubspec.yaml 中没有 flutter_svg 依赖，暂无法实现完整的 SVG 渲染
-      //
-      // 实现方案（添加 flutter_svg 后）：
-      // ```dart
-      // import 'dart:ui' as ui;
-      // import 'package:flutter_svg/flutter_svg.dart';
-      // import 'package:vector_graphics/vector_graphics.dart';
-      //
-      // final pictureRecorder = ui.PictureRecorder();
-      // final canvas = ui.Canvas(pictureRecorder);
-      // final pictureInfo = await vg.loadPicture(
-      //   ByteData.sublistView(bytes),
-      //   null,
-      //   onError: (e) => debugPrint('SvgUtils: SVG 解析失败: $e'),
-      // );
-      // canvas.scale(
-      //   bitmapWidth / pictureInfo.size.width,
-      //   bitmapHeight / pictureInfo.size.height,
-      // );
-      // canvas.drawPicture(pictureInfo.picture);
-      // final picture = pictureRecorder.endRecording();
-      // final image = await picture.toImage(bitmapWidth, bitmapHeight);
-      // final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      // picture.dispose();
-      // image.dispose();
-      // return byteData?.buffer.asUint8List();
-      // ```
-
-      debugPrint(
-        'SvgUtils: SVG 渲染需要 flutter_svg 依赖，当前未实现 '
-        '(目标尺寸: ${bitmapWidth}x$bitmapHeight)',
+      // 使用 flutter_svg 解析 SVG 并渲染到图片
+      // 对应原项目: com.caverock.androidsvg.SVG.renderToCanvas(Canvas(bitmap))
+      final pictureInfo = await vg.loadPicture(
+        SvgBytesLoader(bytes),
+        null,
+        onError: (e, stackTrace) =>
+            debugPrint('SvgUtils: SVG 解析失败: $e\n$stackTrace'),
       );
-      return null;
+
+      // 使用 PictureRecorder + Canvas 绘制 SVG 到指定尺寸
+      final pictureRecorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(pictureRecorder);
+      canvas.scale(
+        bitmapWidth / pictureInfo.size.width,
+        bitmapHeight / pictureInfo.size.height,
+      );
+      canvas.drawPicture(pictureInfo.picture);
+      final picture = pictureRecorder.endRecording();
+
+      // 转换为 ui.Image 再编码为 PNG 字节
+      final image = await picture.toImage(bitmapWidth, bitmapHeight);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+
+      // 释放资源
+      pictureInfo.picture.dispose();
+      picture.dispose();
+      image.dispose();
+
+      return byteData?.buffer.asUint8List();
     } catch (e) {
       debugPrint('SvgUtils: 从字节数组创建图片失败: $e');
       return null;

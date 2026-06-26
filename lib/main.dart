@@ -34,6 +34,7 @@ import 'constants/status.dart'; // 状态常量
 import 'constants/app_log.dart'; // AppLog
 import 'utils/chinese_utils.dart'; // 中文工具类（简繁转换）
 import 'utils/log_utils.dart'; // LogUtils
+import 'utils/network_utils.dart'; // NetworkUtils（WiFi 状态监听）
 import 'utils/system_utils.dart'; // SystemUtils（Android SDK 版本检测等）
 // RuleBigDataHelp - 规则大数据帮助
 
@@ -85,6 +86,10 @@ void main() async {
 
   // 初始化图片提供者（缓存管理）
   ImageProviderManager.init();
+
+  // 初始化 WiFi 连接状态监听（对应原项目 ConnectivityManager 的同步读取）
+  // 为 BookCover.loadBlur 等同步方法提供 WiFi 状态缓存
+  NetworkUtils.initWifiConnectListener();
 
   // 初始化共享 JS 作用域
   await SharedJsScope.init();
@@ -447,7 +452,7 @@ void _cleanupTempDirsOnStartup() {
 ///
 /// 注意：
 /// - 通知渠道仅在 Android 平台生效，iOS/Windows 为 no-op。
-/// - TODO: flutter_local_notifications 的 AndroidNotificationChannel 未暴露
+/// - 平台差异：flutter_local_notifications 的 AndroidNotificationChannel 未暴露
 ///   lockscreenVisibility 设置（原项目 NotificationChannel.lockscreenVisibility
 ///   = VISIBILITY_PUBLIC），需在 AndroidNotificationDetails 中按通知设置 visibility。
 Future<void> _createNotificationChannels() async {

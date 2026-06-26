@@ -53,7 +53,7 @@ class LauncherIconHelp {
   /// key 对应 AndroidManifest.xml 中 activity-alias 的 android:name
   /// key 对应 Info.plist 中 CFBundleAlternateIcons 的键名
   ///
-  // TODO: 资源文件缺失 - 原项目使用 Android vector drawable (ic_launcher1~7.xml) 作为
+  // 平台差异：资源文件缺失 - 原项目使用 Android vector drawable (ic_launcher1~7.xml) 作为
   // 各图标变体,Flutter 中需要对应的 PNG/SVG 资源文件。当前所有图标预览都使用同一个
   // ic_launcher.png,实际图标切换功能通过原生平台配置正常工作,仅 UI 预览显示相同图标。
   // 待补充各图标变体的 PNG 资源文件后,更新 assetPath 指向各自文件:

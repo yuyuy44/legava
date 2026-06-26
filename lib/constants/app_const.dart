@@ -25,8 +25,8 @@ class AppConst {
 
   // 官方签名和Beta签名（用于验证应用完整性）
   // 对应原项目 AppConst.kt L29-32 OFFICIAL_SIGNATURE / BETA_SIGNATURE
-  // 注意：Flutter 端无法通过 PackageManager 获取 APK 签名，
-  // 这些常量仅用于参考对齐，实际签名校验逻辑暂不可用（TODO: 平台限制）
+  // 平台限制：Flutter 端无法通过 PackageManager 获取 APK 签名，
+  // 这些常量仅用于参考对齐，实际签名校验逻辑暂不可用
   static const String officialSignature =
       '8DACBF25EC667C9B1374DB1450C1A866C2AAA1173016E80BF6AD2F06FABDDC08';
   static const String betaSignature =

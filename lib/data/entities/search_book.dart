@@ -269,7 +269,7 @@ class SearchBook with RuleDataInterface {
   /// 多书源集合（对应原项目 origins，使用 LinkedHashSet 保持插入顺序）
   LinkedHashSet<String>? _origins;
 
-  /// 获取多书源集合（懒加载，对应原项目 LinkedHashSet<String> by lazy）
+  /// 获取多书源集合（懒加载，对应原项目 `LinkedHashSet<String>` by lazy）
   LinkedHashSet<String> get origins {
     _origins ??= LinkedHashSet<String>.from([origin]);
     return _origins!;

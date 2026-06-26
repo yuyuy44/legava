@@ -150,6 +150,14 @@ class AudioPlayService {
     // 更新媒体会话播放状态
     _upMediaSessionPlaybackState(isPlaying: true);
 
+    // 注册播放器事件回调（对应原项目 exoPlayer.addListener(this)）
+    // 将 AudioPlayNotifier 的 _player.stream 事件转发到服务层处理
+    final audioPlay = _audioPlay;
+    if (audioPlay != null) {
+      audioPlay.setOnError(onPlayerError);
+      audioPlay.setOnPlaybackEnded(onPlaybackEnded);
+    }
+
     // 启动定时器
     doDs();
 
@@ -310,10 +318,10 @@ class AudioPlayService {
       url = playUrl;
 
       // 通过 AnalyzeUrl 解析媒体地址（处理重定向和 Header）
-      await _resolveMediaItem(playUrl);
+      final headers = await _resolveMediaItem(playUrl);
 
-      // 调用 AudioPlayNotifier 播放
-      await audioPlay.play();
+      // 调用 AudioPlayNotifier 播放（传递解析后的 Header）
+      await audioPlay.play(headers: headers);
 
       // 启动进度上报
       _upPlayProgress();
@@ -325,18 +333,21 @@ class AudioPlayService {
 
   /// 通过 AnalyzeUrl 解析媒体地址（对应原项目 AnalyzeUrl.getMediaItem()）
   ///
-  /// 处理重定向和 Header，构造媒体源
-  Future<void> _resolveMediaItem(String playUrl) async {
+  /// 处理重定向和 Header，返回解析后的 HTTP 请求头供 [AudioPlayNotifier._doPlay] 使用。
+  /// 对应原项目 `exoPlayer.setMediaItem(analyzeUrl.getMediaItem())` 中的 Header 传递。
+  ///
+  /// 返回 null 表示无需 Header（book/bookSource/chapter 缺失或解析失败时回退到无 Header 播放）。
+  Future<Map<String, String>?> _resolveMediaItem(String playUrl) async {
     final audioPlay = _audioPlay;
-    if (audioPlay == null) return;
+    if (audioPlay == null) return null;
 
     final book = audioPlay.currentState.book;
     final bookSource = audioPlay.currentState.bookSource;
     final chapter = audioPlay.currentState.currentChapter;
 
     if (book == null || bookSource == null || chapter == null) {
-      // TODO: [AnalyzeUrl] 缺少 book/bookSource/chapter，无法解析媒体源 Header
-      return;
+      // 无书源信息时无法解析 Header，回退到无 Header 播放（对应原项目会抛 NPE，Flutter 容错）
+      return null;
     }
 
     try {
@@ -353,17 +364,16 @@ class AudioPlayService {
       url = analyzeUrl.url;
       final headers = analyzeUrl.headerMap;
 
-      // TODO: [AnalyzeUrl] AudioPlayNotifier 的 _doPlay() 使用 media_kit 的 Media(url)
-      //       不支持自定义 Header 传递。需要扩展 AudioPlayNotifier 以支持 httpHeaders 参数：
-      //       await _player.open(Media(url, httpHeaders: headers));
-      //       当前仅记录 Header 信息，实际播放仍使用原始 URL
       if (headers.isNotEmpty) {
         AppLog().putDebug(
           'AnalyzeUrl 解析到 Header: ${headers.keys.join(", ")}',
         );
+        return headers;
       }
+      return null;
     } catch (e) {
       AppLog().put('AnalyzeUrl 解析媒体地址出错\n$e', error: e);
+      return null;
     }
   }
 
@@ -448,9 +458,9 @@ class AudioPlayService {
 
   /// 播放器错误回调（对应原项目 onPlayerError(error: PlaybackException)）
   ///
-  /// 播放错误时设置状态为STOP、发送事件、停止loading、显示错误信息
-  // TODO: [AudioPlayNotifier] 需在 _player.stream.error 监听中调用此方法
-  void onPlayerError(Object error) {
+  /// 播放错误时设置状态为STOP、发送事件、停止loading、显示错误信息。
+  /// 由 [AudioPlayNotifier._errorSub] 在 `_player.stream.error` 触发时调用。
+  void onPlayerError(String error) {
     // 设置 AudioPlay 状态为 stop（对应原项目 AudioPlay.status = Status.STOP）
     eventBus.emit(event_constants.EventBus.audioState, Status.stop);
     // 停止 loading（对应原项目 AudioPlay.upLoading(false)）
@@ -462,9 +472,10 @@ class AudioPlayService {
 
   /// 播放完成回调（对应原项目 onPlaybackStateChanged STATE_ENDED）
   ///
-  /// 播放结束时取消进度上报、保存最终位置
-  /// 自动播放下一曲由 AudioPlayNotifier 的 completed 流监听处理（对应原项目 AudioPlay.next()）
-  // TODO: [AudioPlayNotifier] 需在 _player.stream.completed 监听中调用此方法
+  /// 播放结束时取消进度上报、保存最终位置。
+  /// 由 [AudioPlayNotifier._completedSub] 在 `_player.stream.completed` 触发时、
+  /// 自动下一曲之前调用。自动播放下一曲由 AudioPlayNotifier 的 completed 流监听继续处理
+  /// （对应原项目 AudioPlay.next()）。
   void onPlaybackEnded() {
     _upPlayProgressJob?.cancel();
     _upPlayProgressJob = null;

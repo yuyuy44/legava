@@ -131,7 +131,7 @@ class ContentProcessor {
   /// 更新所有处理器的替换规则
   ///
   /// 对应原项目 ContentProcessor.companion.upReplaceRules() (Line 41-45)
-  // TODO: Dart 语言限制,不允许静态方法与实例方法同名(原项目 Kotlin 允许
+  // 平台限制：Dart 语言限制,不允许静态方法与实例方法同名(原项目 Kotlin 允许
   // companion upReplaceRules() 与实例 upReplaceRules() 同名),此处改名为
   // updateAllReplaceRules,实例方法保留原名 upReplaceRules。
   static Future<void> updateAllReplaceRules() async {

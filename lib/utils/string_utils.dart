@@ -412,7 +412,7 @@ class StringUtils {
   /// @param pattern 正则表达式
   /// @param replacement 替换字符串
   /// @param timeout 超时时间（毫秒）
-  // TODO: timeout 参数未实现(Dart 语言限制,RegExp 不支持超时控制),
+  // 平台限制：timeout 参数未实现(Dart 语言限制,RegExp 不支持超时控制),
   // 原项目使用 java.util.regex 的超时机制,Dart 无对应 API。
   static String replaceWithRegex(
     String text,

@@ -262,8 +262,72 @@ class CacheBookState {
 }
 
 /// 缓存服务 Notifier（对应原项目 CacheBook object）
+///
+/// 对齐原项目 `object CacheBook` 单例语义：通过 [instance] 静态 getter
+/// 暴露当前活动实例，供 MainViewModel、ReadBookNotifier 等模块共享状态。
 class CacheBookNotifier extends StateNotifier<CacheBookState> {
-  CacheBookNotifier() : super(CacheBookState());
+  /// 当前活动实例（对应原项目 CacheBook object 的全局单例）
+  static CacheBookNotifier? _instance;
+
+  /// 获取当前活动的 CacheBookNotifier 实例（对应原项目 CacheBook 全局访问）
+  ///
+  /// 在 Riverpod 创建 CacheBookNotifier 时自动设置，dispose 时自动清除。
+  /// 供 ReadBookNotifier、MainViewModel 等外部模块访问同一实例。
+  static CacheBookNotifier? get instance => _instance;
+
+  /// 工作状态（对应原项目 `workingState: MutableStateFlow<Boolean>`）
+  ///
+  /// true: 允许缓存任务执行；false: 暂停缓存任务（有目录更新时优先更新目录）。
+  /// 通过 [setWorkingState] 修改，[startProcessJob] 在每轮迭代中检查此状态。
+  bool _workingState = true;
+
+  /// 工作状态恢复 Completer
+  ///
+  /// 当 _workingState 为 false 时，此 Completer 用于暂停 startProcessJob 的迭代，
+  /// 直到 setWorkingState(true) 被调用将其 complete。
+  Completer<void>? _workingStateCompleter;
+
+  CacheBookNotifier() : super(CacheBookState()) {
+    _instance = this;
+  }
+
+  @override
+  void dispose() {
+    if (_instance == this) {
+      _instance = null;
+    }
+    super.dispose();
+  }
+
+  /// 设置工作状态（对应原项目 CacheBook.setWorkingState Line 123-125）
+  ///
+  /// [value] true: 恢复缓存任务；false: 暂停缓存任务（优先更新目录）
+  void setWorkingState(bool value) {
+    if (_workingState == value) return;
+    _workingState = value;
+    if (value) {
+      // 恢复执行：complete 暂停中的 Completer
+      final completer = _workingStateCompleter;
+      _workingStateCompleter = null;
+      if (completer != null && !completer.isCompleted) {
+        completer.complete();
+      }
+    } else {
+      // 暂停执行：创建新的 Completer 供 await
+      _workingStateCompleter = Completer<void>();
+    }
+  }
+
+  /// 等待工作状态恢复（对应原项目 workingState.first { it }）
+  ///
+  /// 当工作状态为 false 时暂停调用方，直到 setWorkingState(true) 被调用。
+  Future<void> waitForWorkingState() async {
+    if (_workingState) return;
+    final completer = _workingStateCompleter;
+    if (completer != null && !completer.isCompleted) {
+      await completer.future;
+    }
+  }
 
   /// 获取或创建缓存任务（对应原项目 getOrCreate Line 50-64）
   Future<CacheTask?> getOrCreateByBookUrl(String bookUrl) async {
@@ -462,6 +526,11 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
 
       // 循环处理所有缓存任务（对应原项目 Line 130-144）
       while (state.cacheBookMap.isNotEmpty) {
+        // 对应原项目 Line 138: workingState.first { it }
+        // 工作状态为 false 时暂停（有目录更新时优先更新目录）
+        await waitForWorkingState();
+        if (!mounted) return;
+
         var hasTask = false;
 
         // 遍历所有缓存任务（对应原项目 Line 133-139）
@@ -797,9 +866,16 @@ class CacheBookNotifier extends StateNotifier<CacheBookState> {
     if (readBook.book?.bookUrl != book.bookUrl) return;
 
     // 通知 ReadBook 内容加载完成（对应原项目 ReadBook.contentLoadFinish）
-    // Flutter 中调用 contentLoadFinishAwait 等待章节加载任务完成
-    // TODO: ReadBook.contentLoadFinishAwait 当前仅等待 Completer，完整的内容处理逻辑需对齐原项目 contentLoadFinish
-    readBook.contentLoadFinishAwait(chapter.index);
+    // 调用公共 contentLoadFinish，将 book/chapter/content 传递给阅读器
+    // 进行 TextChapter 构建、状态更新、进度保存等完整处理
+    unawaited(
+      readBook.contentLoadFinish(
+        book,
+        chapter,
+        content,
+        resetPageOffset: resetPageOffset,
+      ),
+    );
   }
 }
 

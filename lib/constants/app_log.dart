@@ -80,16 +80,16 @@ class AppLog {
 
     // 输出到控制台（对应原项目 LogUtils.d L26-29）
     if (error == null) {
-      print('[AppLog] $message');
+      debugPrint('[AppLog] $message');
     } else {
-      print('[AppLog] $message\n$error');
+      debugPrint('[AppLog] $message\n$error');
     }
 
     // Debug模式下输出更详细的堆栈信息（对应原项目 L31-34）
     if (const bool.fromEnvironment('dart.vm.product') == false) {
       // 非生产模式（即Debug模式）
       final stackTrace = StackTrace.current;
-      print('[AppLog-Debug] $stackTrace');
+      debugPrint('[AppLog-Debug] $stackTrace');
     }
   }
 
@@ -142,8 +142,8 @@ class AppLog {
     if (const bool.fromEnvironment('dart.vm.product') == false) {
       final stackTrace = StackTrace.current;
       // DEBUG 模式下输出到控制台（仅用于开发调试，不视为持久化）
-      print('[AppLog-NotSave] $message');
-      print('[AppLog-Debug] $stackTrace');
+      debugPrint('[AppLog-NotSave] $message');
+      debugPrint('[AppLog-Debug] $stackTrace');
     }
   }
 

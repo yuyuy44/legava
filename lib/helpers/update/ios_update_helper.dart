@@ -23,7 +23,7 @@ class IOSUpdateHelper {
   ///
   /// [updateInfo] 更新信息（包含版本号、下载链接等）
   static Future<void> openAppStore(UpdateInfo updateInfo) async {
-    // TODO: Legado 发布 iOS 版本后，从配置中获取 App Store ID 并实现跳转逻辑
+    // 平台差异：Legado 发布 iOS 版本后，从配置中获取 App Store ID 并实现跳转逻辑
     // 当前 Legado 没有 iOS 版本，这是跨项目级的外部限制
 
     throw Exception(

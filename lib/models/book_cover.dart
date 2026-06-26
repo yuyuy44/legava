@@ -23,6 +23,7 @@ import '../helpers/cache_manager.dart'; // cacheGet, cachePut, cacheDelete
 import '../helpers/default_data.dart'; // DefaultData
 import '../helpers/image_loader.dart'; // ImageLoader
 import '../helpers/config/app_config.dart'; // AppConfig
+import '../utils/network_utils.dart'; // NetworkUtils
 
 /// 封面规则数据类（对应原项目的 data class CoverRule）
 ///
@@ -327,12 +328,16 @@ class BookCover {
     if (url == null || url.isEmpty) {
       return null;
     }
+    // 仅 WiFi 加载限制（对应原项目 OkHttpStreamFetcher Line 61-64:
+    // if (loadOnlyWifi && !appCtx.isWifiConnect) { callback.onLoadFailed(...); return }
+    if (loadOnlyWifi && !await NetworkUtils.isWifiConnect()) {
+      return null;
+    }
     // 构建请求头（对应原项目 sourceOriginOption -> Referer）
     Map<String, String>? headers;
     if (sourceOrigin != null) {
       headers = {'Referer': sourceOrigin};
     }
-    // TODO: [loadOnlyWifi] Flutter 未实现仅 WiFi 加载限制
     return ImageLoader().load(url, headers: headers);
   }
 
@@ -351,12 +356,15 @@ class BookCover {
     if (url == null || url.isEmpty) return;
 
     try {
+      // 仅 WiFi 加载限制（对应原项目 OkHttpStreamFetcher Line 61-64）
+      if (loadOnlyWifi && !await NetworkUtils.isWifiConnect()) {
+        return;
+      }
       // 构建请求头（对应原项目 sourceOriginOption -> Referer）
       Map<String, String>? headers;
       if (sourceOrigin != null) {
         headers = {'Referer': sourceOrigin};
       }
-      // TODO: [loadOnlyWifi] Flutter 未实现仅 WiFi 加载限制
       // 使用 ImageLoader 加载图片字节并保存到缓存（对应原项目 Glide.downloadOnly()）
       final bytes = await ImageLoader().load(url, headers: headers);
       if (bytes != null) {
@@ -398,7 +406,17 @@ class BookCover {
       );
     }
 
-    // TODO: [loadOnlyWifi] Flutter 未实现仅 WiFi 加载限制
+    // 仅 WiFi 加载限制（对应原项目 OkHttpStreamFetcher Line 61-64:
+    // loadOnlyWifi 且非 WiFi 时加载失败，回退到默认封面模糊效果）
+    // loadBlur 为同步方法，使用 NetworkUtils.isWifiConnectSync 同步缓存判断
+    if (loadOnlyWifi && !NetworkUtils.isWifiConnectSync) {
+      return _buildBlurWidget(
+        _getDefaultImageProvider(),
+        width: width,
+        height: height,
+      );
+    }
+
     // 构建请求头（对应原项目 sourceOriginOption -> Referer）
     Map<String, String>? headers;
     if (sourceOrigin != null) {

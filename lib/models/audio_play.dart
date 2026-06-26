@@ -203,6 +203,28 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   StreamSubscription? _playingSub;
   StreamSubscription? _bufferSub;
   StreamSubscription? _completedSub;
+  StreamSubscription<String>? _errorSub;
+
+  /// 播放错误回调（对应原项目 Player.Listener.onPlayerError）
+  ///
+  /// 由 [AudioPlayService] 注册，在 `_player.stream.error` 触发时调用。
+  void Function(String error)? _onPlayerError;
+
+  /// 播放完成回调（对应原项目 Player.Listener.onPlaybackStateChanged STATE_ENDED）
+  ///
+  /// 由 [AudioPlayService] 注册，在 `_player.stream.completed` 触发时、
+  /// 自动下一曲之前调用，用于取消进度上报并保存最终位置。
+  void Function()? _onPlaybackEnded;
+
+  /// 注册播放错误回调（由 AudioPlayService.onCreate 调用）
+  void setOnError(void Function(String error)? callback) {
+    _onPlayerError = callback;
+  }
+
+  /// 注册播放完成回调（由 AudioPlayService.onCreate 调用）
+  void setOnPlaybackEnded(void Function()? callback) {
+    _onPlaybackEnded = callback;
+  }
 
   /// 正在加载的章节索引集合（对应原项目 AudioPlay.loadingChapters）
   final Set<int> _loadingChapters = {};
@@ -300,11 +322,20 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       }
     });
 
-    // 监听播放完成
+    // 监听播放完成（对应原项目 onPlaybackStateChanged STATE_ENDED）
     _completedSub = _player.stream.completed.listen((completed) {
       if (!mounted || !completed) return;
-      // 播放完成，自动下一曲
+      // 先通知 AudioPlayService 保存最终位置并取消进度上报
+      // （对应原项目 Line 352-353: upPlayProgressJob?.cancel() + playPositionChanged）
+      _onPlaybackEnded?.call();
+      // 播放完成，自动下一曲（对应原项目 Line 354: AudioPlay.next()）
       next();
+    });
+
+    // 监听播放错误（对应原项目 onPlayerError(error: PlaybackException)）
+    _errorSub = _player.stream.error.listen((error) {
+      if (!mounted) return;
+      _onPlayerError?.call(error);
     });
   }
 
@@ -550,7 +581,11 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   }
 
   /// 播放（对应原项目 play）
-  Future<void> play() async {
+  ///
+  /// [headers] 由 AudioPlayService 通过 AnalyzeUrl 解析得到的 HTTP 请求头
+  /// （对应原项目 `exoPlayer.setMediaItem(analyzeUrl.getMediaItem())` 中的 Header）。
+  /// 直接调用此方法的 UI 层可不传 headers，此时使用原始 URL 无 Header 播放。
+  Future<void> play({Map<String, String>? headers}) async {
     if (state.book == null) {
       state = state.copyWith(error: '未设置播放书籍');
       return;
@@ -562,11 +597,13 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
       return;
     }
 
-    await _doPlay();
+    await _doPlay(headers: headers);
   }
 
   /// 实际执行播放（内部方法，打开媒体并播放）
-  Future<void> _doPlay() async {
+  ///
+  /// [headers] HTTP 请求头，由 [play] 传入，对应原项目 AnalyzeUrl.getMediaItem() 的 Header
+  Future<void> _doPlay({Map<String, String>? headers}) async {
     final playUrl = state.currentPlayUrl;
     if (playUrl == null || playUrl.isEmpty) return;
 
@@ -574,7 +611,9 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     eventBus.emit(event_constants.EventBus.audioState, Status.stop);
 
     try {
-      await _player.open(Media(playUrl));
+      // 对应原项目 exoPlayer.setMediaItem(analyzeUrl.getMediaItem())
+      // media_kit 的 Media 构造函数支持 httpHeaders 参数传递自定义请求头
+      await _player.open(Media(playUrl, httpHeaders: headers));
       await _player.setRate(state.speed);
       _updateAudioPlayNotification(isPlaying: true);
       _updateWakeLock(true);
@@ -963,6 +1002,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
     _playingSub?.cancel();
     _bufferSub?.cancel();
     _completedSub?.cancel();
+    _errorSub?.cancel();
     _timer?.cancel();
     _updateWakeLock(false);
     _player.dispose();

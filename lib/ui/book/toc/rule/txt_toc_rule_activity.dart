@@ -249,7 +249,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           },
           onLongPress: () {
             // 长按进入选择模式并选中当前项
-            // TODO: [DragSelectTouchHelper] 原项目使用 DragSelectTouchHelper 实现区间选择
+            // 平台差异：[DragSelectTouchHelper] 原项目使用 DragSelectTouchHelper 实现区间选择
             // 长按后滑动可选择区间内的所有项（checkSelectedInterval）
             // Flutter 中 ReorderableListView 不支持区间滑动选择，需自定义实现
             if (!_isSelectionMode) {

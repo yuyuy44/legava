@@ -6,6 +6,7 @@ import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
 import 'package:legado_flutter/helpers/book/content_processor.dart'; // ContentProcessor
 import 'package:legado_flutter/models/local_book/local_book.dart'; // LocalBookUtils
+import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook
 
 /// 阅读状态
 class ReadState {
@@ -95,6 +96,7 @@ class ReadViewModel extends StateNotifier<ReadState> {
   /// 对齐原项目逻辑：
   /// - 如果数据库中没有章节（chapterSize == 0），则重新解析并保存
   /// - 本地书籍：调用 LocalBookUtils.getChapterList() 解析文件
+  /// - 网络书籍：通过书源调用 WebBook.getChapterListAwait 获取目录
   /// - 解析后先删除旧章节，再插入新章节，最后更新书籍信息
   Future<bool> _loadChapterListAwait(Book book) async {
     if (book.isLocal) {
@@ -110,8 +112,40 @@ class ReadViewModel extends StateNotifier<ReadState> {
         return false;
       }
     }
-    // TODO: 网络书籍的章节加载（WebBook.getChapterListAwait）
-    return true;
+    // 网络书籍：通过书源加载目录（对应原项目 Line 212-232）
+    // 获取书源（对应原项目 ReadBook.bookSource）
+    final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
+    if (bookSource == null) {
+      // 没有书源，无法加载目录，对应原项目 ReadBook.bookSource?.let 为空时直接 return true
+      return true;
+    }
+    // 保存旧书籍快照（对应原项目 val oldBook = book.copy()）
+    // WebBook.getChapterListAwait 会原地修改 book 的字段（如 bookUrl、tocUrl）
+    final oldBook = book.copyWith();
+    try {
+      // 调用书源获取章节列表，runPreJs=true 对应原项目第三个参数
+      final chapterList = await WebBook.getChapterListAwait(
+        bookSource,
+        book,
+        runPreJs: true,
+      );
+      // 根据书籍 URL 是否变化决定更新策略（对应原项目 Line 217-222）
+      if (oldBook.bookUrl == book.bookUrl) {
+        await appDb.bookDao.updateBookDirect(book);
+      } else {
+        // bookUrl 变化：replace 旧书籍并更新缓存文件夹
+        await appDb.bookDao.replaceBook(oldBook, book);
+        await BookHelp.updateCacheFolder(oldBook, book);
+      }
+      // 删除旧章节并插入新章节（对应原项目 Line 223-224）
+      await appDb.bookChapterDao.deleteByBook(oldBook.bookUrl);
+      await appDb.bookChapterDao.insertChapter(chaptersList: chapterList);
+      return true;
+    } catch (e) {
+      // 对应原项目 onFailure: ReadBook.upMsg(context.getString(R.string.error_load_toc))
+      debugPrint('error_load_toc: $e');
+      return false;
+    }
   }
 
   /// 加载章节（从数据库读取，如果为空则重新解析）

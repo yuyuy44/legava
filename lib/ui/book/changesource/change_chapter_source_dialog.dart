@@ -5,6 +5,7 @@ import 'package:legado_flutter/data/entities/search_book.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/source_config.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
+import '../info/book_info_view_model.dart';
 import 'change_chapter_source_view_model.dart';
 import 'change_chapter_toc_adapter.dart';
 import 'change_source_adapter.dart';
@@ -708,6 +709,9 @@ class _ChangeChapterSourceDialogState
                     TextStyle(color: Theme.of(this.context).colorScheme.error),
               ),
               onTap: () async {
+                // 提前捕获 Navigator/ScaffoldMessenger，避免跨 await 使用 BuildContext
+                final navigator = Navigator.of(context);
+                final messenger = ScaffoldMessenger.of(context);
                 Navigator.pop(context);
                 // 确认删除
                 final confirmed = await showDialog<bool>(
@@ -730,8 +734,40 @@ class _ChangeChapterSourceDialogState
                     ],
                   ),
                 );
-                if (confirmed == true) {
-                  notifier.deleteSource(searchBook);
+                if (confirmed != true || !mounted) return;
+                // 对应原项目 ChangeChapterSourceDialog.deleteSource Line 346-353:
+                // viewModel.del(searchBook)
+                // if (oldBookUrl == searchBook.bookUrl) {
+                //     viewModel.autoChangeSource(callBack?.oldBook?.type) { book, toc, source ->
+                //         callBack?.changeTo(source, book, toc)
+                //     }
+                // }
+                await notifier.deleteSource(searchBook);
+                if (!mounted) return;
+                // 删除的是当前章节所使用的源时，自动换源
+                if (widget.bookUrl == searchBook.bookUrl) {
+                  // bookType 使用被删除源的 type（与原项目 oldBook.type 语义一致：
+                  // 查找同类型的其他源作为替代）
+                  final result = await notifier.autoChangeSource(searchBook.type);
+                  if (!mounted) return;
+                  if (result != null) {
+                    // 对应原项目 callBack?.changeTo(source, book, toc)
+                    // 章节换源中 changeTo 迁移整本书到新源
+                    final bookInfoNotifier = ref.read(
+                      bookInfoProvider.notifier,
+                    );
+                    await bookInfoNotifier.changeToSource(
+                      result.source,
+                      result.book,
+                      result.toc,
+                    );
+                    if (!mounted) return;
+                    navigator.pop(true);
+                  } else {
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('没有可用的同类型源')),
+                    );
+                  }
                 }
               },
             ),

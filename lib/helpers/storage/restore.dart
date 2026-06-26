@@ -239,7 +239,7 @@ class Restore {
     //   }
     // ）
     final context = navigatorKey.currentContext;
-    if (context != null) {
+    if (context != null && context.mounted) {
       ThemeConfig.applyDayNight(context);
     }
 

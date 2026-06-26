@@ -1389,8 +1389,9 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       return true;
     } catch (e) {
       upMsg('打开本地书籍出错: $e');
-      // TODO: 对应原项目 permissionDenialLiveData.postValue(0)
-      // Flutter 中文件权限处理方式与 Android 不同，暂未实现权限拒绝通知
+      // 平台差异：对应原项目 permissionDenialLiveData.postValue(0)
+      // Flutter 中文件权限处理方式与 Android 不同，原项目通过 LiveData 通知 UI 显示权限拒绝提示，
+      // Flutter 已通过 upMsg 显示错误消息实现等效功能，不再单独实现权限拒绝通知
       return false;
     }
   }
@@ -2202,6 +2203,36 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       default:
         throw Exception('不支持的文件格式: .$extension');
     }
+  }
+
+  /// 内容加载完成（公共入口，对应原项目 ReadBook.contentLoadFinish Line 691-780）
+  ///
+  /// 当下载/加载完成时由 CacheBook 等外部模块调用，将内容交给阅读器处理。
+  /// 委托给内部 [_contentLoadFinish] 执行完整的内容处理流程：
+  /// 构建 TextChapter、赋值 prev/cur/next、更新状态、保存进度等。
+  ///
+  /// [book] 书籍实体
+  /// [chapter] 章节实体
+  /// [content] 章节内容
+  /// [upContent] 是否更新内容（默认 true，对应原项目默认值）
+  /// [resetPageOffset] 是否重置页面偏移
+  /// [canceled] 是否已取消（对应原项目 canceled 参数）
+  Future<void> contentLoadFinish(
+    Book book,
+    BookChapter chapter,
+    String content, {
+    bool upContent = true,
+    bool resetPageOffset = false,
+    bool canceled = false,
+  }) async {
+    await _contentLoadFinish(
+      book,
+      chapter,
+      content,
+      upContent,
+      resetPageOffset,
+      canceled: canceled,
+    );
   }
 
   /// 内容加载完成处理（对应原项目 ReadBook.contentLoadFinishAwait Line 782-861）

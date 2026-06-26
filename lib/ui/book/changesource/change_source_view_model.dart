@@ -588,6 +588,10 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
   }
 
   /// 删除书源（对应原项目 del）
+  ///
+  /// 仅删除书源并从搜索结果中移除，不在此处调用 autoChangeSource。
+  /// 对齐原项目架构：del 与 autoChangeSource 分离，由 UI 层（对话框）
+  /// 在删除当前源后判断是否需要 autoChangeSource 并执行换源回调。
   Future<void> deleteSource(SearchBook searchBook) async {
     try {
       await SourceHelp.deleteBookSource(searchBook.origin);
@@ -598,9 +602,6 @@ class ChangeSourceViewModel extends StateNotifier<ChangeSourceState> {
       final results = List<SearchBook>.from(state.searchResults);
       results.removeWhere((s) => s.origin == searchBook.origin);
       state = state.copyWith(searchResults: results);
-
-      // 自动换源（对应原项目 del 后调用 autoChangeSource）
-      // TODO: [autoChangeSource] 删除源后自动寻找同类型源并切换，需要在 UI 层配合实现
     } catch (e) {
       AppLog().put('ChangeSource: 删除书源失败 - ${searchBook.origin}', error: e);
     }

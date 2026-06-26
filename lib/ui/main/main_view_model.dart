@@ -67,8 +67,9 @@ class MainViewModel extends StateNotifier<MainState> {
   bool _isCacheBookRunning = false;
 
   /// 缓存书籍 Notifier 实例
-  /// TODO: [CacheBookNotifier] 应使用全局共享实例，当前每个 MainViewModel 持有独立实例，
-  /// 状态无法与 ReadBookNotifier 等其他模块共享。需在 CacheBookNotifier 中实现单例模式。
+  ///
+  /// 优先使用 [CacheBookNotifier.instance] 全局共享实例（对应原项目 `object CacheBook` 单例），
+  /// 通过 [_getCacheBookNotifier] 统一访问，确保状态与 ReadBookNotifier 等模块共享。
   CacheBookNotifier? _cacheBookNotifier;
 
   /// 初始化
@@ -503,10 +504,10 @@ class MainViewModel extends StateNotifier<MainState> {
     // 对应原项目: while (isActive && CacheBook.isRun)
     while (cacheBookNotifier.state.isAnyRunning) {
       // 对应原项目 Line 219: CacheBook.setWorkingState(waitUpTocBooks.isEmpty() && onUpTocBooks.isEmpty())
-      // TODO: [CacheBookNotifier] 需实现 setWorkingState 方法，
-      // 用于在有目录更新时暂停缓存，优先更新目录。
-      // 当前 CacheBookNotifier 未实现 setWorkingState，此循环仅用于等待。
-      // CacheBookNotifier.setWorkingState(_waitUpTocBooks.isEmpty && _onUpTocBooks.isEmpty);
+      // 有目录更新任务时暂停缓存（workingState=false），无目录更新时恢复缓存（workingState=true）
+      cacheBookNotifier.setWorkingState(
+        _waitUpTocBooks.isEmpty && _onUpTocBooks.isEmpty,
+      );
 
       // 对应原项目 Line 220: delay(1000)
       await Future.delayed(const Duration(seconds: 1));
@@ -557,13 +558,12 @@ class MainViewModel extends StateNotifier<MainState> {
 
   /// 获取 CacheBookNotifier 实例
   ///
-  /// 懒加载创建 CacheBookNotifier 实例，确保整个 MainViewModel 使用同一实例。
-  ///
-  /// TODO: [CacheBookNotifier] 应使用全局共享实例（单例模式或通过 Riverpod Provider），
-  /// 当前 MainViewModel 持有独立实例，状态无法与 ReadBookNotifier 等其他模块共享。
+  /// 优先使用 [CacheBookNotifier.instance] 全局共享实例（对应原项目 `object CacheBook` 单例）。
+  /// 若全局实例尚未初始化（如应用启动初期），创建并缓存本地实例，
+  /// 构造函数会自动将其注册为 [CacheBookNotifier.instance]，供 ReadBookNotifier 等模块共享。
   CacheBookNotifier _getCacheBookNotifier() {
-    _cacheBookNotifier ??= CacheBookNotifier();
-    return _cacheBookNotifier!;
+    return _cacheBookNotifier ??=
+        CacheBookNotifier.instance ?? CacheBookNotifier();
   }
 }
 

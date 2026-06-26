@@ -19,6 +19,7 @@ import '../../models/local_book/pdf_file.dart'; // PdfFile解析器
 import '../../models/local_book/mobi_file.dart'; // MobiFile解析器
 import '../../models/local_book/umd_file.dart'; // UmdFile解析器
 import '../../models/local_book/local_book.dart'; // LocalBookUtils本地书籍章节刷新
+import '../../models/read_book.dart'; // ReadBookNotifier
 import '../../helpers/book/book_help.dart'; // BookHelp获取章节内容
 import '../../helpers/book/book_extensions.dart'; // BookExtensions getExportFileName
 import '../../helpers/book/content_processor.dart'; // ContentProcessor内容处理
@@ -352,7 +353,8 @@ class ExportBookService {
       await appDb.bookChapterDao.insertChaptersDirect(chapters);
       await appDb.bookDao.updateBook(book: book);
       // 对应原项目 L225: ReadBook.onChapterListUpdated(book)
-      // TODO: ReadBook.onChapterListUpdated 需实现具体功能（阅读状态同步）
+      // 通知阅读器章节列表已更新，同步阅读状态（如调整章节索引、刷新 TextChapter 等）
+      ReadBookNotifier.instance?.onChapterListUpdated(book);
     } catch (e) {
       AppLog().put('刷新章节列表失败: ${book.name}', error: e);
     }

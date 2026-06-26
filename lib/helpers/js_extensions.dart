@@ -94,7 +94,7 @@ mixin JsExtensions {
   /// 注意：QuickJS 中无法执行真正的同步IO，同步版本返回null
   /// 请使用 ajaxAllAsync 异步版本
   List<StrResponse>? ajaxAll(List<String> urlList) {
-    // TODO: QuickJS 同步方法无法执行真正的同步IO，使用 ajaxAllAsync 替代
+    // 平台限制：QuickJS 同步方法无法执行真正的同步IO，使用 ajaxAllAsync 替代
     return null;
   }
 
@@ -145,7 +145,7 @@ mixin JsExtensions {
   /// 注意：QuickJS 中无法执行真正的同步IO，同步版本返回null
   /// 请使用 connectAsync 异步版本
   StrResponse? connect(String urlStr, [String? header]) {
-    // TODO: QuickJS 同步方法无法执行真正的同步IO，使用 connectAsync 替代
+    // 平台限制：QuickJS 同步方法无法执行真正的同步IO，使用 connectAsync 替代
     return null;
   }
 
@@ -212,9 +212,39 @@ mixin JsExtensions {
   ///
   /// 对应原项目: JsExtensions.base64Encode(str, flags) L490-492
   String base64EncodeWithFlags(String str, int flags) {
-    // TODO: flags 参数对应 Android Base64 flags (如 NO_PADDING=1, NO_WRAP=2, URL_SAFE=8, CRLF=4)
-    // Dart 的 base64 不支持 flags，当前忽略 flags 参数，默认使用 NO_WRAP 行为
-    return base64Encode(str);
+    const noPadding = 1; // NO_PADDING
+    const noWrap = 2; // NO_WRAP
+    const crlf = 4; // CRLF
+    const urlSafe = 8; // URL_SAFE
+
+    final bytes = utf8.encode(str);
+    String encoded;
+
+    if ((flags & urlSafe) != 0) {
+      // URL_SAFE: 使用 - 和 _ 替代 + 和 /
+      encoded = base64Url.encode(bytes);
+    } else {
+      encoded = base64.encode(bytes);
+    }
+
+    if ((flags & noPadding) != 0) {
+      // NO_PADDING: 移除末尾的 =
+      encoded = encoded.replaceAll('=', '');
+    }
+
+    // NO_WRAP 是 Dart 默认行为
+    // CRLF: 每 76 字符插入 \r\n（仅当未设置 NO_WRAP 时）
+    if ((flags & noWrap) == 0 && (flags & crlf) != 0) {
+      final buffer = StringBuffer();
+      for (var i = 0; i < encoded.length; i += 76) {
+        if (i > 0) buffer.write('\r\n');
+        final end = i + 76 > encoded.length ? encoded.length : i + 76;
+        buffer.write(encoded.substring(i, end));
+      }
+      encoded = buffer.toString();
+    }
+
+    return encoded;
   }
 
   /// Base64解码
@@ -253,9 +283,12 @@ mixin JsExtensions {
   ///
   /// 对应原项目: JsExtensions.base64Decode(str, flags) L468-470
   String base64DecodeWithFlags(String str, int flags) {
-    // TODO: flags 参数对应 Android Base64 flags (如 URL_SAFE=8, NO_PADDING=1)
-    // Dart 的 base64 不支持 flags，当前忽略 flags 参数
-    return base64Decode(str);
+    try {
+      final bytes = _base64DecodeWithFlags(str, flags);
+      return utf8.decode(bytes);
+    } catch (e) {
+      return '';
+    }
   }
 
   /// Base64编码（字节数组）
@@ -288,12 +321,37 @@ mixin JsExtensions {
     if (str == null || str.trim().isEmpty) {
       return null;
     }
-    // TODO: flags 参数对应 Android Base64 flags，Dart 不支持
     try {
-      return base64DecodeToBytes(str);
+      return Uint8List.fromList(_base64DecodeWithFlags(str, flags));
     } catch (_) {
       return null;
     }
+  }
+
+  /// 带 flags 的 Base64 解码内部实现
+  ///
+  /// 处理 Android Base64 flags:
+  /// - URL_SAFE (8): 将 - 替换为 +，_ 替换为 /
+  /// - NO_PADDING (1): 添加 = 填充
+  /// - 移除换行符（CRLF 等）
+  List<int> _base64DecodeWithFlags(String str, int flags) {
+    const noPadding = 1;
+    const urlSafe = 8;
+
+    var processed = str.replaceAll(RegExp(r'\s'), '');
+
+    // URL_SAFE: 将 - 替换为 +，_ 替换为 /
+    if ((flags & urlSafe) != 0) {
+      processed = processed.replaceAll('-', '+').replaceAll('_', '/');
+    }
+
+    // NO_PADDING 或长度不是 4 的倍数时，添加 = 填充
+    if ((flags & noPadding) != 0 || processed.length % 4 != 0) {
+      final padding = (4 - processed.length % 4) % 4;
+      processed = processed + '=' * padding;
+    }
+
+    return base64.decode(processed);
   }
 
   /// MD5哈希
@@ -1742,7 +1800,8 @@ mixin JsExtensions {
         }
       } catch (_) {}
 
-      // TODO: RAR 格式需要 LibArchiveUtils 等第三方支持，当前仅支持 ZIP 兼容格式
+      // 平台限制：RAR 格式需要 LibArchiveUtils 等第三方支持，
+      // pub.dev 的 rar 包不支持 Windows 平台，当前仅支持 ZIP 兼容格式
       log('getRarByteArrayContent: RAR 格式支持有限');
       return null;
     } catch (e) {
@@ -1768,7 +1827,8 @@ mixin JsExtensions {
         }
       } catch (_) {}
 
-      // TODO: 7z 格式需要 LibArchiveUtils 等第三方支持，当前仅支持 ZIP 兼容格式
+      // 平台限制：7z 格式需要 LibArchiveUtils 等第三方支持，
+      // pub.dev 中无 7z 解压包，当前仅支持 ZIP 兼容格式
       log('get7zByteArrayContent: 7z 格式支持有限');
       return null;
     } catch (e) {

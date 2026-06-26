@@ -199,7 +199,7 @@ class CacheManager {
   /// **平台限制**: Dart 中 Drift ORM 数据库操作必须是异步的，无法同步查询。
   /// 此方法采用降级策略：
   /// 1. 先同步查询内存缓存（对应原项目 memoryLruCache）
-  /// 2. TODO: 数据库同步查询（Dart 平台限制，Drift 不支持同步数据库操作）
+  /// 2. 平台限制：数据库同步查询（Dart 平台限制，Drift 不支持同步数据库操作）
   ///
   /// 对于需要数据库结果的场景，请使用异步方法 [cacheGet]。
   String? get(String key) {
@@ -222,7 +222,7 @@ class CacheManager {
       return memoryValue;
     }
 
-    // TODO: Dart 平台限制，无法同步查询数据库。
+    // 平台限制：Dart 平台限制，无法同步查询数据库。
     // 原项目 appDb.cacheDao.get(key) 是同步操作，Dart 中 Drift ORM 仅支持异步。
     // 需要数据库结果的调用方应使用异步方法 cacheGet(key)。
     return null;

@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_js/flutter_js.dart'; // JavascriptRuntime
+import '../models/analyze_rule/query_ttf.dart';
 import './js_extensions.dart';
 
 /// JsExtensions 的包装类，用于实例化
@@ -22,6 +23,16 @@ class _JsExtensionsWrapper with JsExtensions {
 class JsBridge {
   final dynamic _engine; // 支持JavascriptRuntime或其他引擎
   final JsExtensions jsExt; // 公开访问
+
+  /// 对象引用存储（对应原项目 Rhino JS 引擎直接传递 Java 对象的能力）
+  ///
+  /// QuickJS 无法直接在 JS 与 Dart 之间传递复杂对象（如 QueryTTF），
+  /// 使用此 Map 存储 Dart 对象，返回引用 ID 给 JS。
+  /// JS 端通过引用 ID 检索原始 Dart 对象。
+  final Map<int, dynamic> _objectStore = {};
+
+  /// 下一个对象引用 ID
+  int _nextObjectId = 0;
 
   JsBridge(this._engine, {JsExtensions? jsExt})
     : jsExt = jsExt ?? _JsExtensionsWrapper();
@@ -96,7 +107,7 @@ class JsBridge {
 
     // connect - 访问网络，返回StrResponse
     // 同步版本无法执行真正的同步IO，仅注册异步版本
-    // TODO: QuickJS 同步方法无法执行真正的同步IO，同步版本返回null
+    // 平台限制：QuickJS 同步方法无法执行真正的同步IO，同步版本返回null
     _registerAsync('connect', (args) async {
       final urlStr = _getNullableString(args, 0) ?? '';
       final header = _getNullableString(args, 1);
@@ -374,15 +385,18 @@ class JsBridge {
     // queryBase64TTF - 查询 Base64 TTF（已过时）
     _register('queryBase64TTF', (args) {
       final data = _getNullableString(args, 0);
-      return jsExt.queryBase64TTF(data);
+      final result = jsExt.queryBase64TTF(data);
+      return result != null ? _storeObject(result) : null;
     });
 
     // queryTTF - 查询 TTF 字体（2个重载）
+    // 返回对象引用 ID，JS 端将其作为不透明字符串传递给 replaceFont
     _register('queryTTF', (args) {
       final data = _getArgAt(args, 0);
       final useCacheArg = _getArgAt(args, 1);
       final useCache = useCacheArg is bool ? useCacheArg : true;
-      return jsExt.queryTTF(data, useCache);
+      final result = jsExt.queryTTF(data, useCache);
+      return result != null ? _storeObject(result) : null;
     });
 
     // queryTTFAsync - 异步版本
@@ -390,17 +404,19 @@ class JsBridge {
       final data = _getArgAt(args, 0);
       final useCacheArg = _getArgAt(args, 1);
       final useCache = useCacheArg is bool ? useCacheArg : true;
-      return await jsExt.queryTTFAsync(data, useCache);
+      final result = await jsExt.queryTTFAsync(data, useCache);
+      return result != null ? _storeObject(result) : null;
     });
 
     // replaceFont - 替换字体（2个重载）
+    // 从参数中检索 QueryTTF 对象引用，对应原项目直接传递 QueryTTF Java 对象
     _register('replaceFont', (args) {
       final text = _getNullableString(args, 0) ?? '';
-      // QueryTTF 对象通过 JS 传递较复杂，当前仅支持基本调用
-      // TODO: QueryTTF 对象在 JS 与 Dart 之间的传递需要进一步完善
+      final errorQueryTTF = _retrieveObject(_getArgAt(args, 1)) as QueryTTF?;
+      final correctQueryTTF = _retrieveObject(_getArgAt(args, 2)) as QueryTTF?;
       final filterArg = _getArgAt(args, 3);
       final filter = filterArg is bool ? filterArg : false;
-      return jsExt.replaceFont(text, null, null, filter);
+      return jsExt.replaceFont(text, errorQueryTTF, correctQueryTTF, filter);
     });
   }
 
@@ -762,6 +778,32 @@ class JsBridge {
       if (value.containsKey(0)) return _getInt(value[0]);
     }
     return 0;
+  }
+
+  /// 存储 Dart 对象，返回引用 ID 字符串
+  ///
+  /// 对应原项目 Rhino JS 引擎直接传递 Java 对象的能力。
+  /// QuickJS 无法直接传递复杂对象，使用引用 ID 机制替代。
+  /// 返回格式: `___OBJ___<id>`，JS 端将其作为不透明字符串传递。
+  String _storeObject(dynamic obj) {
+    final id = _nextObjectId++;
+    _objectStore[id] = obj;
+    return '___OBJ___$id';
+  }
+
+  /// 从参数中检索 Dart 对象
+  ///
+  /// 如果参数是 `___OBJ___<id>` 格式的字符串，从 [_objectStore] 检索原始对象。
+  /// 否则返回 null。
+  dynamic _retrieveObject(dynamic arg) {
+    if (arg is String && arg.startsWith('___OBJ___')) {
+      final idStr = arg.substring(8);
+      final id = int.tryParse(idStr);
+      if (id != null) {
+        return _objectStore[id];
+      }
+    }
+    return null;
   }
 
   /// 获取指定索引的原始参数值

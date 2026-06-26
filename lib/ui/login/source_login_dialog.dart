@@ -65,7 +65,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
     // 解析 loginUi 配置（对应原项目 Line 58: source.loginUi()）
     // 注意: 因 Dart 不允许 getter 和方法同名，方法名保留为 parseLoginUi
-    // 详见 base_source.dart 中的 TODO 说明
+    // 详见 base_source.dart 中的平台限制说明
     final loginUi = source.parseLoginUi();
     final loginInfo = source.getLoginInfoMap();
 
@@ -269,7 +269,7 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       child: result,
     );
 
-    // TODO: layout_wrapBefore 在 Flutter 中无直接等价物，FlexboxLayout 的换行前属性无法直接映射
+    // 平台差异：layout_wrapBefore 在 Flutter 中无直接等价物，FlexboxLayout 的换行前属性无法直接映射
 
     return result;
   }

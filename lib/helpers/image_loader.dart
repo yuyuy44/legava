@@ -103,9 +103,9 @@ class ImageLoader {
             return pngBytes;
           }
         }
-        // TODO: [flutter_svg] SvgUtils 渲染依赖 flutter_svg，未就绪时返回原始 SVG 字节
+        // SvgUtils.createImageFromBytes 渲染失败时返回原始 SVG 字节
         // 调用方可使用 SvgPicture 组件直接渲染原始 SVG 字节
-        debugPrint('ImageLoader: SVG 渲染未就绪，返回原始 SVG 字节');
+        debugPrint('ImageLoader: SVG 渲染失败，返回原始 SVG 字节');
         return uint8Bytes;
       }
 

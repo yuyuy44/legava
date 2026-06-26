@@ -203,11 +203,11 @@ class SystemUtils {
   /// **平台差异**：
   /// - Android: 通过平台通道调用 DisplayManager 精确检测
   /// - iOS: 平台限制，无法直接获取屏幕开关状态，返回 true
-  ///   // TODO: iOS 平台屏幕亮灭检测受系统限制，暂无可靠 API
+  ///   平台限制：iOS 平台屏幕亮灭检测受系统限制，暂无可靠 API
   /// - Windows/Desktop: 桌面端应用运行时屏幕默认亮起，返回 true
   static Future<bool> isScreenOn() async {
     if (!Platform.isAndroid) {
-      // TODO: iOS 平台屏幕亮灭检测受系统限制，暂无可靠 API；桌面端默认返回 true
+      // 平台限制：iOS 平台屏幕亮灭检测受系统限制，暂无可靠 API；桌面端默认返回 true
       return true;
     }
     try {
