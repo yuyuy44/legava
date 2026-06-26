@@ -32,6 +32,7 @@ import 'models/read_book.dart'; // 阅读器核心
 import 'data/app_database.dart'; // 数据库
 import 'constants/status.dart'; // 状态常量
 import 'constants/app_log.dart'; // AppLog
+import 'utils/app_i18n.dart'; // AppI18n（全局国际化访问器）
 import 'utils/chinese_utils.dart'; // 中文工具类（简繁转换）
 import 'utils/log_utils.dart'; // LogUtils
 import 'utils/network_utils.dart'; // NetworkUtils（WiFi 状态监听）
@@ -76,6 +77,10 @@ void main() async {
 
   // 初始化配置管理
   await AppConfig.instance.init();
+
+  // 初始化全局国际化访问器（对应原项目 appCtx 持有配置好 locale 的 Context）
+  // 预加载当前语言的 JSON 资源到内存，使 Service/ViewModel/Model 层可无 BuildContext 访问字符串
+  await AppI18n.init(AppConfig.instance.localeNotifier.value);
 
   // 初始化阅读配置（对应原项目 ReadBookConfig.init 块中的 initConfigs + initShareConfig）
   await ReadBookConfig.initConfigs();

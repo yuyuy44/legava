@@ -1351,6 +1351,16 @@ class AppConfig {
   final ValueNotifier<Locale> localeNotifier = ValueNotifier(Locale('zh'));
 
   /// 从语言设置值获取 Locale
+  ///
+  /// 对齐原项目 res/values-* 目录支持的语言：
+  /// - zh / zh_rCN: 简体中文（values-zh）
+  /// - zh_rTW: 繁体中文-台湾（values-zh-rTW）
+  /// - zh_rHK: 繁体中文-香港（values-zh-rHK）
+  /// - en: 英语（values 默认）
+  /// - ja: 日语（values-ja-rJP）
+  /// - vi: 越南语（values-vi）
+  /// - pt: 葡萄牙语（values-pt-rBR）
+  /// - es: 西班牙语（values-es-rES）
   static Locale _getLocaleFromLanguage(String language) {
     switch (language) {
       case 'zh':
@@ -1358,21 +1368,21 @@ class AppConfig {
         return const Locale('zh');
       case 'zh_rTW':
         return const Locale('zh', 'TW');
+      case 'zh_rHK':
+        return const Locale('zh', 'HK');
       case 'en':
         return const Locale('en');
       case 'ja':
         return const Locale('ja');
-      case 'ko':
-        return const Locale('ko');
       case 'vi':
         return const Locale('vi');
-      case 'th':
-        return const Locale('th');
-      case 'ru':
-        return const Locale('ru');
+      case 'pt':
+        return const Locale('pt');
+      case 'es':
+        return const Locale('es');
       case 'auto':
       default:
-        // 跟随系统，返回空 Locale 让 Flutter 自动选择
+        // 跟随系统，返回简体中文作为兜底
         return const Locale('zh');
     }
   }

@@ -1,6 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 import '../../constants/app_log.dart';
 import '../../exceptions/no_stack_trace_exception.dart';
+import '../../utils/app_i18n.dart';
 import '../../utils/json_utils.dart';
 
 part 'replace_rule.g.dart';
@@ -142,10 +143,9 @@ class ReplaceRule {
   ///
   /// 对应原项目: @Throws(NoStackTraceException::class) fun checkValid()
   /// 原项目: throw NoStackTraceException(appCtx.getString(R.string.replace_rule_invalid))
-  /// Flutter 暂未实现 AppStrings，使用硬编码中文（待 AppStrings 实现后迁移）
   void checkValid() {
     if (!isValid()) {
-      throw NoStackTraceException('替换规则无效');
+      throw NoStackTraceException(AppI18n.t('replace_rule_invalid'));
     }
   }
 

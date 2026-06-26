@@ -6,7 +6,12 @@
 /// **对应原项目**:
 /// - `values/arrays.xml` → `AppArrays`（英文默认值，自动生成）
 /// - `values-zh/arrays.xml` → 此文件中的 `_zh` 字典（中文翻译）
-/// - `values-zh-rTW/arrays.xml` → 此文件中的 `_zhTW` 字典（繁体中文翻译）
+/// - `values-zh-rTW/arrays.xml` → 此文件中的 `_zhTW` 字典（繁体中文-台湾翻译）
+/// - `values-zh-rHK/arrays.xml` → 此文件中的 `_zhHK` 字典（繁体中文-香港翻译）
+/// - `values-vi/arrays.xml` → 此文件中的 `_vi` 字典（越南语翻译）
+/// - `values-pt-rBR/arrays.xml` → 此文件中的 `_pt` 字典（葡萄牙语-巴西翻译）
+/// - `values-es-rES/arrays.xml` → 此文件中的 `_es` 字典（西班牙语-西班牙翻译）
+/// - `values-ja-rJP/` 无 arrays.xml，日语数组回退到英文默认值
 ///
 /// 使用方式:
 /// ```dart
@@ -56,7 +61,7 @@ class LocalizedAppArrays {
     'tipDividerColor': ['默认', '跟随内容', '自定义'],
   };
 
-  /// 中文繁体翻译（对应 values-zh-rTW/arrays.xml）
+  /// 中文繁体-台湾翻译（对应 values-zh-rTW/arrays.xml）
   static const Map<String, List<String>> _zhTW = {
     'bookType': ['文本', '音頻', '圖片', '文件'],
     'groupStyle': ['標籤', '文件夾'],
@@ -87,6 +92,176 @@ class LocalizedAppArrays {
     'tipDividerColor': ['預設', '跟隨內容', '自訂'],
   };
 
+  /// 中文繁体-香港翻译（对应 values-zh-rHK/arrays.xml）
+  /// 注意：香港粤语用词与台湾不同（如「同埋」vs「及」）
+  static const Map<String, List<String>> _zhHK = {
+    'bookType': ['文本', '音頻', '图片', '文件'],
+    'groupStyle': ['標籤', '文件夾'],
+    'themeMode': ['跟隨系統', '亮色主題', '暗色主題', 'E-Ink(墨水螢幕)'],
+    'navBarColors': ['自動', '黑色', '白色', '跟隨背景'],
+    'screenTimeOut': ['默認', '1分鐘', '5分鐘', '10分鐘', '常亮'],
+    'chineseMode': ['關閉', '繁體轉簡體', '簡體轉繁體'],
+    'systemTypefaces': ['系統默認字體', '系統襯線字體', '系統等寬字體'],
+    'readTip': [
+      '無',
+      '書名',
+      '標題',
+      '時間',
+      '電量',
+      '電量%',
+      '頁數',
+      '進度(%)',
+      '進度(xx/yyy)',
+      '頁數同埋進度',
+      '時間同埋電量',
+      '時間同埋電量%',
+    ],
+    'textFontWeight': ['正常', '粗體', '細體'],
+    'language': ['跟隨系統', '簡體中文', '繁體中文', '英文'],
+    'ruleType': ['書源', '訂閲源', '替換規則'],
+  };
+
+  /// 越南语翻译（对应 values-vi/arrays.xml）
+  static const Map<String, List<String>> _vi = {
+    'bookType': ['Văn bản', 'Âm thanh', 'Hình ảnh', 'Tập tin'],
+    'groupStyle': ['Thẻ', 'Thư mục'],
+    'themeMode': ['Theo hệ thống', 'Chế độ sáng', 'Chế độ tối', 'Chế độ E-Ink'],
+    'navBarColors': ['Tự động', 'Đen', 'Trắng', 'Theo nền'],
+    'screenTimeOut': ['Mặc định', '1 phút', '5 phút', '10 phút', 'Luôn sáng'],
+    'doublePageTitle': [
+      'Toàn cục một trang',
+      'Toàn cục hai trang',
+      'Hai trang khi xoay ngang',
+      'Máy tính bảng/Xoay ngang hai trang',
+    ],
+    'chineseMode': ['Tắt', 'Phồn thể sang Giản thể', 'Giản thể sang Phồn thể'],
+    'systemTypefaces': [
+      'Phông chữ mặc định hệ thống',
+      'Phông chữ Serif hệ thống',
+      'Phông chữ Monospace hệ thống',
+    ],
+    'readTip': [
+      'Trống',
+      'Tên sách',
+      'Tiêu đề',
+      'Thời gian',
+      'Pin',
+      'Pin %',
+      'Số trang',
+      'Tiến độ (%)',
+      'Tiến độ (xx/yyy)',
+      'Số trang và Tiến độ',
+      'Thời gian và Pin',
+      'Thời gian và Pin %',
+    ],
+    'textFontWeight': ['Thường', 'Đậm', 'Nhạt'],
+    'language': [
+      'Theo hệ thống',
+      'Tiếng Trung (Giản thể)',
+      'Tiếng Trung (Phồn thể)',
+      'Tiếng Anh',
+    ],
+    'ruleType': ['Nguồn sách', 'Nguồn RSS', 'Quy tắc thay thế'],
+  };
+
+  /// 葡萄牙语-巴西翻译（对应 values-pt-rBR/arrays.xml）
+  static const Map<String, List<String>> _pt = {
+    'bookType': ['Texto', 'Áudio', 'Image', 'File'],
+    'groupStyle': ['Aba', 'Pasta'],
+    'themeMode': [
+      'Adaptar do sistema',
+      'Tema Claro',
+      'Tema Escuro',
+      'Tema E-Ink',
+    ],
+    'navBarColors': ['Autom.', 'Escuro', 'Claro', 'Adaptado'],
+    'screenTimeOut': ['Padrão', '1 min', '5 min', '10 min', 'Sempre'],
+    'chineseMode': [
+      'Desativado',
+      'Tradicional a Simplificado',
+      'Simplificado a Tradicional',
+    ],
+    'systemTypefaces': [
+      'Fonte padrão',
+      'Fonte Serif',
+      'Fonte Monospaced',
+    ],
+    'readTip': [
+      'Em branco',
+      'Nome do livro',
+      'Título',
+      'Tempo',
+      'Bateria',
+      'Bateria%',
+      'Páginas',
+      'Progresso(%)',
+      'Progresso(xx/yyy)',
+      'Páginas e progresso',
+      'Tempo e Bateria',
+      'Tempo e Bateria%',
+    ],
+    'textFontWeight': ['Normal', 'Negrito', 'Claro'],
+    'language': [
+      'Autom.',
+      'Chinês simplificado',
+      'Chinês tradicional',
+      'Inglês',
+    ],
+    'ruleType': ['FonteLivro', 'FonteRSS', 'SubstituirRegra'],
+  };
+
+  /// 西班牙语-西班牙翻译（对应 values-es-rES/arrays.xml）
+  static const Map<String, List<String>> _es = {
+    'bookType': ['Texto', 'Audio', 'Image', 'File'],
+    'groupStyle': ['Pestaña', 'Carpeta'],
+    'themeMode': [
+      'Adaptar do sistema',
+      'Tema Claro',
+      'Tema Oscuro',
+      'Tema E-Ink',
+    ],
+    'navBarColors': ['Autom.', 'Oscuro', 'Claro', 'Adaptado'],
+    'screenTimeOut': [
+      'Predeterminado',
+      '1 min',
+      '5 min',
+      '10 min',
+      'Siempre',
+    ],
+    'chineseMode': [
+      'Desativado',
+      'Tradicional a Simplificado',
+      'Simplificado a Tradicional',
+    ],
+    'systemTypefaces': [
+      'Fuente predeterminado',
+      'Fuente Serif',
+      'Fuente Monoespaciado',
+    ],
+    'readTip': [
+      'En blanco',
+      'Nombre del libro',
+      'Título',
+      'Tiempo',
+      'Batería',
+      'Batería%',
+      'Páginas',
+      'Avance(%)',
+      'Avance(xx/yyy)',
+      'Páginas y avance',
+      'Tiempo y Batería',
+      'Tiempo y Batería%',
+    ],
+    'textFontWeight': ['Normal', 'Oscuro', 'Claro'],
+    'language': [
+      'Autom.',
+      'Chino simplificado',
+      'Chino tradicional',
+      'Inglés',
+    ],
+    'ruleType': ['FuenteLibro', 'FuenteRSS', 'SustituirRegla'],
+  };
+
   /// 获取当前语言代码
   static String get _languageCode {
     try {
@@ -96,19 +271,47 @@ class LocalizedAppArrays {
     }
   }
 
+  /// 获取当前语言的国家代码
+  static String get _countryCode {
+    try {
+      return FlutterLocalization.instance.currentLocale?.countryCode ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   /// 获取当前语言的翻译字典
+  ///
+  /// 对齐原项目 res/values-* 目录：
+  /// - zh + TW → _zhTW（繁体中文-台湾）
+  /// - zh + HK → _zhHK（繁体中文-香港）
+  /// - zh → _zh（简体中文）
+  /// - vi → _vi（越南语）
+  /// - pt → _pt（葡萄牙语-巴西）
+  /// - es → _es（西班牙语-西班牙）
+  /// - 其他（en/ja 等）→ null，回退到英文默认值 AppArrays
   static Map<String, List<String>>? get _currentDict {
     final code = _languageCode;
     if (code == 'zh') {
-      // 检查是否为繁体中文
-      final countryCode =
-          FlutterLocalization.instance.currentLocale?.countryCode ?? '';
-      if (countryCode == 'TW' || countryCode == 'HK') {
+      final country = _countryCode;
+      if (country == 'TW') {
         return _zhTW;
+      }
+      if (country == 'HK') {
+        return _zhHK;
       }
       return _zh;
     }
-    return null; // 其他语言使用默认英文
+    if (code == 'vi') {
+      return _vi;
+    }
+    if (code == 'pt') {
+      return _pt;
+    }
+    if (code == 'es') {
+      return _es;
+    }
+    return null; // en/ja 等使用默认英文
   }
 
   /// 获取本地化数组

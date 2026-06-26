@@ -1,8 +1,12 @@
 /// 应用常量 - 对应原 Android 项目的 AppConst.kt
 library;
 
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../helpers/crypto/signature_verifier.dart';
 import '../helpers/update/app_release_info.dart';
 
 class AppConst {
@@ -23,10 +27,9 @@ class AppConst {
   // 默认 WebDAV ID
   static const int defaultWebdavId = -1;
 
-  // 官方签名和Beta签名（用于验证应用完整性）
+  // 官方签名和Beta签名（用于判定 AppVariant）
   // 对应原项目 AppConst.kt L29-32 OFFICIAL_SIGNATURE / BETA_SIGNATURE
-  // 平台限制：Flutter 端无法通过 PackageManager 获取 APK 签名，
-  // 这些常量仅用于参考对齐，实际签名校验逻辑暂不可用
+  // 由 SignatureVerifier 计算 APK 签名证书 SHA256 后与此常量比对
   static const String officialSignature =
       '8DACBF25EC667C9B1374DB1450C1A866C2AAA1173016E80BF6AD2F06FABDDC08';
   static const String betaSignature =
@@ -114,21 +117,42 @@ class AppConst {
 
   /// 应用变体（对应原项目: appInfo.appVariant）
   ///
-  /// 原项目 L68-73 根据包名和签名判断:
-  /// - it.packageName.contains("releaseA") -> AppVariant.BETA_RELEASEA
-  /// - isBeta -> AppVariant.BETA_RELEASE
-  /// - isOfficial -> AppVariant.OFFICIAL
-  /// - else -> AppVariant.UNKNOWN
+  /// 对应原项目 AppConst.kt L68-73 判定逻辑：
+  /// ```kotlin
+  /// appInfo.appVariant = when {
+  ///     it.packageName.contains("releaseA") -> AppVariant.BETA_RELEASEA
+  ///     isBeta -> AppVariant.BETA_RELEASE
+  ///     isOfficial -> AppVariant.OFFICIAL
+  ///     else -> AppVariant.UNKNOWN
+  /// }
+  /// ```
   ///
-  /// Flutter 端无法获取 APK 签名（平台限制），仅通过包名判断。
-  /// 未知包名返回 [AppVariant.unknown]（对齐原项目 else 分支）。
+  /// 跨平台策略：
+  /// - Android: 通过 [SignatureVerifier] 获取 APK 签名 SHA256 与常量比对，
+  ///   对齐原项目 isOfficial/isBeta 判定（package_name 仅用于 releaseA 分支）
+  /// - iOS/Windows: APK 签名概念不适用（平台限制），回退到包名启发式判定
   static Future<AppVariant> get appVariant async {
     final info = await packageInfo;
     final packageName = info.packageName.toLowerCase();
 
+    // releaseA 分支：所有平台一致（对齐原项目 it.packageName.contains("releaseA")）
     if (packageName.contains('releasea')) {
       return AppVariant.betaReleaseA;
-    } else if (packageName.contains('beta') ||
+    }
+
+    // Android: 使用真实签名校验（对齐原项目 isBeta/isOfficial）
+    if (Platform.isAndroid) {
+      if (await SignatureVerifier.isBeta) {
+        return AppVariant.betaRelease;
+      }
+      if (await SignatureVerifier.isOfficial) {
+        return AppVariant.official;
+      }
+      return AppVariant.unknown;
+    }
+
+    // iOS/Windows 平台限制：APK 签名概念不适用，回退到包名启发式
+    if (kDebugMode || packageName.contains('beta') ||
         packageName.contains('debug') ||
         packageName.contains('test')) {
       return AppVariant.betaRelease;

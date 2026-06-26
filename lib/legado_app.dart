@@ -4,6 +4,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/ui/app_router.dart';
 import 'package:legado_flutter/ui/theme_adapter.dart';
 import 'package:legado_flutter/ui/localization_config.dart';
+import 'package:legado_flutter/utils/app_i18n.dart';
 
 /// Legado 应用主 Widget
 class LegadoApp extends StatefulWidget {
@@ -52,6 +53,8 @@ class _LegadoAppState extends State<LegadoApp> {
     final locale = AppConfig.instance.localeNotifier.value;
     // 使用 flutter_localization 切换语言（会自动触发 onTranslatedLanguage 回调）
     AppLocalizationsConfig.changeLanguage(locale.languageCode);
+    // 同步全局 AppI18n 资源（供无 BuildContext 的业务层访问）
+    AppI18n.changeLocale(locale);
   }
 
   @override

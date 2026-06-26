@@ -385,12 +385,7 @@ class _AboutActivityState extends State<AboutActivity> {
       // 显示更新对话框（有新版本）
       showDialog(
         context: context,
-        builder: (context) => UpdateDialog(
-          newVersion: updateInfo.tagName,
-          updateLog: updateInfo.updateLog,
-          downloadUrl: updateInfo.downloadUrl,
-          fileName: updateInfo.fileName,
-        ),
+        builder: (context) => UpdateDialog(updateInfo: updateInfo),
       );
     } catch (e) {
       if (!context.mounted) return;

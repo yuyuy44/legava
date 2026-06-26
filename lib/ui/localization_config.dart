@@ -5,7 +5,7 @@
 /// 功能：
 /// - 配置多语言支持（使用 JSON Asset 方式）
 /// - 提供本地化代理
-/// - 支持中文、英文等 8 种语言
+/// - 支持中文、英文等 8 种语言（对齐原项目 res/values-* 目录）
 /// - 按需加载语言数据（由 flutter_localization 自动管理）
 library;
 
@@ -15,29 +15,39 @@ import 'package:flutter_localization/flutter_localization.dart';
 import 'package:intl/intl.dart';
 
 /// 语言资源路径常量
+///
+/// 对齐原项目 res/values-* 目录：
+/// - values(默认英文) → en.json
+/// - values-zh → zh.json
+/// - values-zh-rTW → zh_TW.json
+/// - values-zh-rHK → zh_HK.json
+/// - values-vi → vi.json
+/// - values-pt-rBR → pt.json
+/// - values-es-rES → es.json
+/// - values-ja-rJP → ja.json
 class AppLocaleAssets {
   static const String en = 'assets/i18n/en.json';
   static const String zh = 'assets/i18n/zh.json';
   static const String zhTW = 'assets/i18n/zh_TW.json';
+  static const String zhHK = 'assets/i18n/zh_HK.json';
   static const String ja = 'assets/i18n/ja.json';
-  static const String ko = 'assets/i18n/ko.json';
   static const String vi = 'assets/i18n/vi.json';
-  static const String th = 'assets/i18n/th.json';
-  static const String ru = 'assets/i18n/ru.json';
+  static const String pt = 'assets/i18n/pt.json';
+  static const String es = 'assets/i18n/es.json';
 }
 
 /// 国际化配置
 class AppLocalizationsConfig {
   /// 支持的語言列表（对齐原项目 res/values-* 目录）
   static const List<Locale> supportedLocales = [
-    Locale('en'), // 英语
-    Locale('zh'), // 简体中文
-    Locale('zh', 'TW'), // 繁体中文
-    Locale('ja'), // 日语
-    Locale('ko'), // 韩语
-    Locale('vi'), // 越南语
-    Locale('th'), // 泰语
-    Locale('ru'), // 俄语
+    Locale('en'), // 英语（默认，对应 values/）
+    Locale('zh'), // 简体中文（对应 values-zh/）
+    Locale('zh', 'TW'), // 繁体中文-台湾（对应 values-zh-rTW/）
+    Locale('zh', 'HK'), // 繁体中文-香港（对应 values-zh-rHK/）
+    Locale('ja'), // 日语（对应 values-ja-rJP/）
+    Locale('vi'), // 越南语（对应 values-vi/）
+    Locale('pt'), // 葡萄牙语-巴西（对应 values-pt-rBR/）
+    Locale('es'), // 西班牙语-西班牙（对应 values-es-rES/）
   ];
 
   /// 本地化代理
@@ -58,7 +68,7 @@ class AppLocalizationsConfig {
   static void init({Locale defaultLocale = const Locale('en')}) {
     final localization = FlutterLocalization.instance;
 
-    // 配置所有语言的 JSON 文件路径
+    // 配置所有语言的 JSON 文件路径（对齐原项目 res/values-* 目录）
     // flutter_localization 会自动按需加载和缓存
     localization.init(
       initLanguageCode: defaultLocale.languageCode,
@@ -67,11 +77,11 @@ class AppLocalizationsConfig {
         JsonLocale('en', AppLocaleAssets.en),
         JsonLocale('zh', AppLocaleAssets.zh),
         JsonLocale('zh_TW', AppLocaleAssets.zhTW),
+        JsonLocale('zh_HK', AppLocaleAssets.zhHK),
         JsonLocale('ja', AppLocaleAssets.ja),
-        JsonLocale('ko', AppLocaleAssets.ko),
         JsonLocale('vi', AppLocaleAssets.vi),
-        JsonLocale('th', AppLocaleAssets.th),
-        JsonLocale('ru', AppLocaleAssets.ru),
+        JsonLocale('pt', AppLocaleAssets.pt),
+        JsonLocale('es', AppLocaleAssets.es),
       ],
     );
 

@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import '../../constants/prefer_key.dart';
+import '../../utils/app_i18n.dart';
 
 /// 备份配置类
 class BackupConfig {
@@ -47,17 +48,17 @@ class BackupConfig {
   /// 配置忽略标题列表
   ///
   /// 对应原项目 BackupConfig.kt Line 41-50: appCtx.getString(R.string.xxx)
-  /// 平台差异：Flutter 暂使用硬编码中文（i18n 资源未完全对齐），后续切换为 AppLocalizations
-  static const List<String> ignoreTitle = [
-    '阅读配置',
-    '主题模式',
-    '主题配置',
-    '封面配置',
-    '书架布局',
-    '显示RSS',
-    '线程数量',
-    '本地书籍',
-  ];
+  /// 使用 AppI18n 全局访问器获取当前语言翻译（对齐原项目 appCtx.getString）
+  static List<String> get ignoreTitle => [
+        AppI18n.t('read_config'),
+        AppI18n.t('theme_mode'),
+        AppI18n.t('theme_config'),
+        AppI18n.t('cover_config'),
+        AppI18n.t('bookshelf_layout'),
+        AppI18n.t('show_rss'),
+        AppI18n.t('thread_count'),
+        AppI18n.t('local_book'),
+      ];
 
   /// 自动忽略的偏好键
   ///

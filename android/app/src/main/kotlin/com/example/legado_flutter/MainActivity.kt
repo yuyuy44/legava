@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
@@ -15,6 +16,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
 
@@ -47,6 +49,9 @@ class MainActivity : FlutterActivity() {
                     }
                     "isScreenOn" -> {
                         result.success(isScreenOn())
+                    }
+                    "getApkSignatureSha256" -> {
+                        result.success(getApkSignatureSha256())
                     }
                     else -> result.notImplemented()
                 }
@@ -112,6 +117,47 @@ class MainActivity : FlutterActivity() {
                 ?: return true
         return displayManager.displays.filterNotNull().any {
             it.state != Display.STATE_OFF
+        }
+    }
+
+    /**
+     * 获取 APK 签名证书的 SHA256（大写十六进制字符串）
+     *
+     * 对应原项目 AppConst.kt L85-94:
+     *   private val sha256Signature: String by lazy {
+     *       val packageInfo = appCtx.packageManager.getPackageInfo(
+     *           appCtx.packageName, PackageManager.GET_SIGNATURES)
+     *       DigestUtil.sha256Hex(packageInfo.signatures!![0].toByteArray()).uppercase()
+     *   }
+     *
+     * 实现：
+     * - API 28+ 使用 GET_SIGNING_CERTIFICATES + signingInfo.apkContentsSigners
+     * - 低版本回退 GET_SIGNATURES + packageInfo.signatures（已废弃但兼容）
+     * - 计算 SHA256 大写十六进制（对齐原项目 DigestUtil.sha256Hex + uppercase）
+     */
+    private fun getApkSignatureSha256(): String? {
+        return try {
+            val pm = packageManager
+            val signatureBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                // API 28+: 使用新的签名信息 API
+                val packageInfo = pm.getPackageInfo(
+                    packageName, PackageManager.GET_SIGNING_CERTIFICATES
+                )
+                packageInfo.signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()
+            } else {
+                // API < 28: 回退到已废弃的 GET_SIGNATURES
+                @Suppress("DEPRECATION")
+                val packageInfo = pm.getPackageInfo(
+                    packageName, PackageManager.GET_SIGNATURES
+                )
+                @Suppress("DEPRECATION")
+                packageInfo.signatures?.firstOrNull()?.toByteArray()
+            }
+            if (signatureBytes == null) return null
+            val digest = MessageDigest.getInstance("SHA-256").digest(signatureBytes)
+            digest.joinToString("") { "%02X".format(it) }
+        } catch (_: Throwable) {
+            null
         }
     }
 

@@ -59,7 +59,7 @@ class RssParserDefault {
         // 备选：使用 localName + namespaceUri 查找
         thumbnail ??= item
             .findElements('thumbnail',
-                namespace: 'http://search.yahoo.com/mrss/')
+                namespaceUri: 'http://search.yahoo.com/mrss/')
             .firstOrNull;
         if (thumbnail != null) {
           currentArticle.image = thumbnail.getAttribute('url');
@@ -96,7 +96,7 @@ class RssParserDefault {
         final contentEncodedAlt = contentEncoded ??
             item
                 .findElements('encoded',
-                    namespace: 'http://purl.org/rss/1.0/modules/content/')
+                    namespaceUri: 'http://purl.org/rss/1.0/modules/content/')
                 .firstOrNull
                 ?.innerText;
         final contentAtom =
