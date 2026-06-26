@@ -359,18 +359,15 @@ class LocalBookUtils {
     String fileName,
   ) async {
     try {
-      // 1. 获取应用文档目录（对应原项目使用 getExternalFilesDir 或内部存储）
-      final appDir = await getApplicationDocumentsDirectory();
+      // 1. 获取书籍保存目录（对齐原项目 AppConfig.defaultBookTreeUri 配置）
+      // 若用户配置了 defaultBookTreeUri 则使用配置值，否则使用平台默认路径：
+      // - 桌面平台：可执行文件所在目录下的 book 子目录
+      // - 移动平台：应用文档目录下的 book 子目录
+      final bookDir = await _getBooksSaveDir();
 
-      // 2. 创建书籍文件夹（对应原项目 books 目录）
-      final bookDir = Directory('${appDir.path}/books');
-      if (!await bookDir.exists()) {
-        await bookDir.create(recursive: true);
-      }
-
-      // 3. 生成唯一的文件名（避免冲突，对应原项目 Line 295-301）
+      // 2. 生成唯一的文件名（避免冲突，对应原项目 Line 295-301）
       String safeFileName = fileName;
-      final filePath = '${bookDir.path}/$safeFileName';
+      final filePath = path.join(bookDir.path, safeFileName);
       var counter = 1;
 
       while (await File(filePath).exists()) {
@@ -381,9 +378,9 @@ class LocalBookUtils {
         counter++;
       }
 
-      final finalFilePath = '${bookDir.path}/$safeFileName';
+      final finalFilePath = path.join(bookDir.path, safeFileName);
 
-      // 4. 写入文件流（对应原项目 FileOutputStream.write）
+      // 3. 写入文件流（对应原项目 FileOutputStream.write）
       final file = File(finalFilePath);
       final sink = file.openWrite();
       await sink.addStream(fileStream);
@@ -393,6 +390,41 @@ class LocalBookUtils {
     } catch (e) {
       rethrow;
     }
+  }
+
+  /// 获取书籍保存目录
+  ///
+  /// 优先使用用户配置的 `defaultBookTreeUri`（对应原项目 AppConfig.defaultBookTreeUri），
+  /// 未配置时回退到平台默认路径：
+  /// - 桌面平台（Windows/Linux/macOS）：可执行文件所在目录下的 book 子目录
+  /// - 移动平台：应用文档目录下的 book 子目录
+  static Future<Directory> _getBooksSaveDir() async {
+    final defaultBookTreeUri = AppConfig.instance.prefs
+        .getString('defaultBookTreeUri');
+    if (defaultBookTreeUri != null && defaultBookTreeUri.isNotEmpty) {
+      // 用户已配置书籍保存位置
+      final dir = Directory(defaultBookTreeUri);
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
+      }
+      return dir;
+    }
+
+    // 使用平台默认路径
+    Directory booksDir;
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      // 桌面平台：可执行文件所在目录下的 book 子目录
+      final executablePath = Platform.resolvedExecutable;
+      booksDir = Directory(path.join(path.dirname(executablePath), 'book'));
+    } else {
+      // 移动平台：应用文档目录下的 book 子目录
+      final appDir = await getApplicationDocumentsDirectory();
+      booksDir = Directory(path.join(appDir.path, 'book'));
+    }
+    if (!await booksDir.exists()) {
+      await booksDir.create(recursive: true);
+    }
+    return booksDir;
   }
 
   /// 导入书籍文件（对应原项目 Line 231-260: LocalBook.importFile）
@@ -680,12 +712,8 @@ class LocalBookUtils {
     String fileName, {
     dynamic source,
   }) async {
-    // 检查默认书籍保存位置（对应原项目 AppConfig.defaultBookTreeUri）
-    final defaultBookTreeUri = AppConfig.instance.prefs
-        .getString('defaultBookTreeUri');
-    if (defaultBookTreeUri == null || defaultBookTreeUri.isEmpty) {
-      throw Exception('没有设置书籍保存位置!');
-    }
+    // saveBookFile 内部已处理 defaultBookTreeUri 配置和默认路径回退，
+    // 此处无需重复检查。
 
     Stream<List<int>> inputStream;
 

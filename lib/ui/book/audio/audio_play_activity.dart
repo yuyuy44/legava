@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -262,28 +261,32 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
         ),
         body: Stack(
           children: [
-            // 封面模糊背景（对应原项目 ivBg，使用封面图片 + BackdropFilter 模糊效果）
+            // 封面模糊背景（对应原项目 ivBg，使用封面图片模糊效果）
+            // 使用极小尺寸解码 + GPU 双线性插值放大实现模糊，避免 ImageFilter.blur 在软件渲染下阻塞主线程
             if (audioState.book != null &&
                 (audioState.book!.coverUrl?.isNotEmpty ?? false))
               Positioned.fill(
-                child: Image.network(
-                  audioState.book!.coverUrl!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const SizedBox.shrink(),
+                child: RepaintBoundary(
+                  child: Image(
+                    image: ResizeImage(
+                      NetworkImage(audioState.book!.coverUrl!),
+                      width: 15,
+                    ),
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const SizedBox.shrink(),
+                  ),
                 ),
               ),
-            // 模糊遮罩层
+            // 半透明遮罩层
             if (audioState.book != null &&
                 (audioState.book!.coverUrl?.isNotEmpty ?? false))
               Positioned.fill(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
-                  child: Container(
-                    color: Theme.of(context)
-                        .scaffoldBackgroundColor
-                        .withValues(alpha: 0.6),
-                  ),
+                child: Container(
+                  color: Theme.of(context)
+                      .scaffoldBackgroundColor
+                      .withValues(alpha: 0.6),
                 ),
               ),
             // 加载进度指示器（对应原项目 progressLoading，通过 upLoading 回调控制显示/隐藏）

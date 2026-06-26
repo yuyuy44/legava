@@ -52,6 +52,10 @@ class PreferKey {
   static const String coverShowAuthorN = 'coverShowAuthorN';
   static const String bookshelfLayout = 'bookshelfLayout';
   static const String bookshelfSort = 'bookshelfSort';
+  /// 订阅源管理布局样式（Flutter 优化：原项目无此功能，仅列表布局）
+  /// 0 - 网格视图（grid，默认）
+  /// 1 - 列表视图（list）
+  static const String rssSourceLayout = 'rssSourceLayout';
   static const String showBookshelfFastScroller = 'showBookshelfFastScroller';
   static const String autoRefresh = 'auto_refresh';
   static const String defaultToRead = 'defaultToRead';

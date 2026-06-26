@@ -252,6 +252,10 @@ flutter:
     - assets/i18n/
     # 应用图标资源
     - assets/icons/
+    # 默认封面图片（预加载到内存，避免 AssetImage 触发 rootBundle.load 被 drift 阻塞）
+    - assets/image_cover_default.jpg
+    # 图片加载错误占位图（同样预加载到内存避免 drift 阻塞）
+    - assets/image_loading_error.png
 
   # 自定义字体
   fonts:

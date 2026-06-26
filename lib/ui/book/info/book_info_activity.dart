@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,9 +52,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     super.initState();
     // 初始化数据
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
-          .read(bookInfoProvider.notifier)
-          .initData(
+      ref.read(bookInfoProvider.notifier).initData(
             bookUrl: widget.bookUrl,
             name: widget.name,
             author: widget.author,
@@ -114,6 +114,17 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       );
     }
 
+    final blurWidget = AppConfig.instance.isEInkMode
+        ? Container(
+            color: Theme.of(
+              context,
+            ).colorScheme.surfaceContainerHighest,
+          )
+        : BookCover.loadBlur(
+            book.getDisplayCover(),
+            loadOnlyWifi: false,
+            sourceOrigin: book.origin,
+          );
     return Scaffold(
       body: Listener(
         // 对应原项目 dispatchTouchEvent Line 295-304
@@ -137,17 +148,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                   children: [
                     // 背景模糊图（对应原项目 BookCover.loadBlur Line 372）
                     // 原项目: if (!AppConfig.isEInkMode) { BookCover.loadBlur(...) }
-                    AppConfig.instance.isEInkMode
-                        ? Container(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHighest,
-                          )
-                        : BookCover.loadBlur(
-                            book.getDisplayCover(),
-                            loadOnlyWifi: false,
-                            sourceOrigin: book.origin,
-                          ),
+                    blurWidget,
                     // 渐变遮罩
                     DecoratedBox(
                       decoration: BoxDecoration(
@@ -197,6 +198,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                           ? Image.network(
                                               book.coverUrl!,
                                               fit: BoxFit.cover,
+                                              cacheWidth: 240,
                                               errorBuilder: (context, error, stackTrace) {
                                                 return Container(
                                                   color: Colors.white24,

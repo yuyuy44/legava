@@ -971,6 +971,14 @@ class AppConfig {
   set bookshelfLayout(int value) =>
       prefs.setInt(PreferKey.bookshelfLayout, value);
 
+  /// 订阅源管理布局样式（Flutter 优化：原项目仅列表布局）
+  ///
+  /// 0 - 网格视图（grid，默认）
+  /// 1 - 列表视图（list）
+  int get rssSourceLayout => prefs.getInt(PreferKey.rssSourceLayout) ?? 0;
+  set rssSourceLayout(int value) =>
+      prefs.setInt(PreferKey.rssSourceLayout, value);
+
   /// 保存标签页位置（对应原项目 AppConfig.saveTabPosition）
   ///
   /// 原项目为 Int 类型，存储书架 Tab 的位置索引，默认 0

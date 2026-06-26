@@ -6,6 +6,7 @@ import 'dart:collection';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'rss_view_model.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
@@ -47,9 +48,14 @@ class _RssPageState extends ConsumerState<RssPage> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
 
+  /// 布局模式（Flutter 优化：原项目仅列表布局）
+  /// true - 网格视图（默认）；false - 列表视图
+  bool _isGridView = true;
+
   @override
   void initState() {
     super.initState();
+    _isGridView = AppConfig.instance.rssSourceLayout == 0;
     _initGroupData();
     _upRssFlowJob();
   }
@@ -167,6 +173,17 @@ class _RssPageState extends ConsumerState<RssPage> {
           ),
         ),
         actions: [
+          // 布局切换按钮（Flutter 优化：原项目无此功能）
+          IconButton(
+            icon: Icon(_isGridView ? Icons.view_list : Icons.grid_view),
+            tooltip: _isGridView ? '切换为列表' : '切换为网格',
+            onPressed: () {
+              setState(() {
+                _isGridView = !_isGridView;
+                AppConfig.instance.rssSourceLayout = _isGridView ? 0 : 1;
+              });
+            },
+          ),
           // 收藏按钮（对应原项目 menu_rss_star: ic_star, showAsAction=always）
           IconButton(
             icon: const Icon(Icons.star),
@@ -208,19 +225,105 @@ class _RssPageState extends ConsumerState<RssPage> {
         ],
       ),
       // 对应原项目 RecyclerView + LinearLayoutManager（列表布局）
-      // 规则订阅入口作为 header item（index == 0）
-      body: ListView.builder(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        itemCount: _sources.length + 1, // +1 为规则订阅入口
-        itemBuilder: (context, index) {
-          // 规则订阅入口（对应原项目 initRecyclerView 中的 addHeaderView Line 129-137）
-          if (index == 0) {
-            return _buildRuleSubEntry();
-          }
+      // Flutter 优化：支持网格/列表切换（原项目仅列表布局）
+      body: _isGridView
+          ? _buildGridView(notifier)
+          : _buildListView(notifier),
+    );
+  }
 
-          final source = _sources[index - 1];
-          return _buildRssSourceItem(source, notifier);
-        },
+  /// 构建列表视图（对应原项目 RecyclerView + LinearLayoutManager）
+  Widget _buildListView(RssViewModel notifier) {
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      itemCount: _sources.length + 1, // +1 为规则订阅入口
+      itemBuilder: (context, index) {
+        // 规则订阅入口（对应原项目 initRecyclerView 中的 addHeaderView Line 129-137）
+        if (index == 0) {
+          return _buildRuleSubEntry();
+        }
+
+        final source = _sources[index - 1];
+        return _buildRssSourceItem(source, notifier);
+      },
+    );
+  }
+
+  /// 构建网格视图（Flutter 优化：原项目无此功能）
+  Widget _buildGridView(RssViewModel notifier) {
+    return CustomScrollView(
+      slivers: [
+        // 规则订阅入口（对应原项目 addHeaderView）
+        SliverToBoxAdapter(child: _buildRuleSubEntry()),
+        const SliverPadding(padding: EdgeInsets.only(top: 4)),
+        // 订阅源网格
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 120,
+              childAspectRatio: 0.85,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) {
+                final source = _sources[index];
+                return _buildRssSourceGridItem(source, notifier);
+              },
+              childCount: _sources.length,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 构建订阅源网格项（Flutter 优化：原项目无此功能）
+  Widget _buildRssSourceGridItem(RssSource source, RssViewModel notifier) {
+    return InkWell(
+      onTap: () => _openRss(source, notifier),
+      onLongPress: () => _showItemMenu(source, notifier),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // 图标（对应原项目 ivIcon: 加载 sourceIcon，默认 image_rss）
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: source.sourceIcon.isNotEmpty
+                      ? Image.network(
+                          source.sourceIcon,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.rss_feed,
+                            size: 24,
+                            color: Colors.grey,
+                          ),
+                        )
+                      : const Icon(Icons.rss_feed, size: 24, color: Colors.grey),
+                ),
+              ),
+              const SizedBox(height: 8),
+              // 名称（对应原项目 tvName，网格模式最多2行）
+              Text(
+                source.sourceName,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: source.enabled ? null : Colors.grey,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

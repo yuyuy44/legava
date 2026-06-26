@@ -1,27 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
+import 'package:legado_flutter/constants/app_pattern.dart';
+import 'package:legado_flutter/constants/book_type.dart';
+import 'package:legado_flutter/constants/event_bus.dart'; // postEvent
 import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/models/read_book.dart';
-import 'package:legado_flutter/ui/book/manga/read_manga_view_model.dart'
-    as manga_vm;
+import 'package:legado_flutter/data/dao/book_chapter_dao.dart';
+import 'package:legado_flutter/data/dao/book_dao.dart';
+import 'package:legado_flutter/data/dao/book_source_dao.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/data/entities/book_source.dart';
-import 'package:legado_flutter/constants/book_type.dart';
-import 'package:legado_flutter/constants/app_pattern.dart';
-import 'package:legado_flutter/data/dao/book_dao.dart';
-import 'package:legado_flutter/data/dao/book_chapter_dao.dart';
-import 'package:legado_flutter/data/dao/book_source_dao.dart';
-import 'package:legado_flutter/models/web_book/web_book.dart';
-import 'package:legado_flutter/models/local_book/local_book.dart';
-import 'package:legado_flutter/models/analyze_rule/analyze_url.dart';
-import 'package:legado_flutter/helpers/book/book_help.dart';
-import 'package:legado_flutter/helpers/book/book_extensions.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/constants/app_log.dart'; // AppLog
-import 'package:legado_flutter/constants/event_bus.dart'; // postEvent
-import 'package:legado_flutter/models/book_cover.dart'; // BookCover
 import 'package:legado_flutter/exceptions/no_books_dir_exception.dart';
+import 'package:legado_flutter/helpers/book/book_extensions.dart';
+import 'package:legado_flutter/helpers/book/book_help.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/models/analyze_rule/analyze_url.dart';
+import 'package:legado_flutter/models/book_cover.dart'; // BookCover
+import 'package:legado_flutter/models/local_book/local_book.dart';
+import 'package:legado_flutter/models/read_book.dart';
+import 'package:legado_flutter/models/web_book/web_book.dart';
+import 'package:legado_flutter/ui/book/manga/read_manga_view_model.dart'
+    as manga_vm;
 import 'package:legado_flutter/utils/url_utils.dart';
 
 /// 书籍详情状态
@@ -136,6 +138,9 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
   }
 
   /// 加载书籍信息
+  ///
+  /// 注意：章节列表加载在封面搜索之前执行，避免 searchCover + saveBook 的 drift
+  /// 查询与 getChapterList 产生资源争用导致主线程永久阻塞。
   Future<void> _loadBook(Book book) async {
     try {
       // 检查是否在书架上
@@ -147,32 +152,31 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
         bookSource = await _sourceDao.getBookSource(book.origin);
       }
 
+      // 加载章节列表（优先加载，避免 _upCoverByRule 的 drift 查询导致 getChapterList 阻塞）
+      List<BookChapter> chapterList = const [];
+      if (book.tocUrl.isEmpty && !book.isLocal) {
+        // 在线书籍且没有目录 URL，需要加载书籍信息
+        await loadBookInfo(book, runPreUpdateJs: inBookshelf);
+        chapterList = state.chapterList;
+      } else {
+        // 已有目录 URL 或本地书籍，直接加载章节
+        chapterList = await _chapterDao.getChapterList(book.bookUrl);
+      }
+
+      // 一次性设置 state（book + chapterList + isLoading:false），避免多次 state 变化触发多次 build
       state = state.copyWith(
         book: book,
         bookSource: bookSource,
         inBookshelf: inBookshelf,
         isLoading: false,
+        chapterList: chapterList,
       );
 
-      // 加载封面（如果需要）
+      // 加载封面（如果需要）— 放在章节列表加载之后，避免 drift 查询资源争用
       await _upCoverByRule(book);
-
-      // 加载章节列表
-      if (book.tocUrl.isEmpty && !book.isLocal) {
-        // 在线书籍且没有目录 URL，需要加载书籍信息
-        await loadBookInfo(book, runPreUpdateJs: inBookshelf);
-      } else {
-        // 已有目录 URL 或本地书籍，直接加载章节
-        final chapterList = await _chapterDao.getChapterList(book.bookUrl);
-        if (chapterList.isNotEmpty) {
-          state = state.copyWith(chapterList: chapterList);
-        } else {
-          await loadChapter(book);
-        }
-      }
-    } catch (e) {
+    } catch (e, s) {
       state = state.copyWith(isLoading: false, error: '加载书籍信息失败: $e');
-      AppLog().put('BookInfo: 加载书籍信息异常', error: e);
+      AppLog().put('BookInfo: _loadBook 异常\n$s', error: e);
     }
   }
 
@@ -642,13 +646,11 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       final List<WebFile> files = [];
       for (final url in downloadUrls) {
         // 对应原项目: val analyzeUrl = AnalyzeUrl(it, source = bookSource, ...)
-        final analyzeUrl = AnalyzeUrl(
-          mUrl: url,
-          source: state.bookSource,
-        );
+        final analyzeUrl = AnalyzeUrl(mUrl: url, source: state.bookSource);
         // 对应原项目: val mFileName = UrlUtil.getFileName(analyzeUrl)
         //   ?: "${fileNameNoExtension}.${analyzeUrl.type}"
-        final mFileName = UrlUtils.getFileName(analyzeUrl.url) ??
+        final mFileName =
+            UrlUtils.getFileName(analyzeUrl.url) ??
             '$fileNameNoExtension.${analyzeUrl.type ?? 'ext'}';
         files.add(WebFile(url: url, name: mFileName));
       }
@@ -701,8 +703,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       }
     } catch (e) {
       // 对应原项目: is NoBooksDirException -> actionLive.postValue("selectBooksDir")
-      if (e is NoBooksDirException ||
-          e.toString().contains('没有设置书籍保存位置')) {
+      if (e is NoBooksDirException || e.toString().contains('没有设置书籍保存位置')) {
         state = state.copyWith(action: 'selectBooksDir');
       } else {
         AppLog().put('ImportWebFileError\n$e', error: e);

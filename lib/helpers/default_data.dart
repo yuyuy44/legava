@@ -208,6 +208,7 @@ class DefaultData {
       );
 
       final Map<String, dynamic> jsonMap = jsonDecode(jsonString);
+
       _coverRuleCache = CoverRule.fromJson(jsonMap);
 
       return _coverRuleCache!;

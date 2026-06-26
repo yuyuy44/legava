@@ -456,11 +456,6 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
                       onPressed: _onConfirm,
                       child: const Text('确定'),
                     ),
-                    const SizedBox(width: 8),
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('取消'),
-                    ),
                   ],
                 ),
               ),

@@ -14,15 +14,17 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle, Uint8List;
 import '../helpers/config/app_config.dart';
 import '../utils/string_extensions.dart';
 import '../data/entities/book.dart'; // Book
 import '../data/entities/book_source.dart'; // BookSource
 import '../helpers/book/book_help.dart'; // BookHelp
+import '../constants/app_log.dart'; // AppLog
 // BookExtensions (isEpub, isPdf, isMobi)
 import '../models/local_book/epub_file.dart'; // EpubFile
 import '../models/local_book/pdf_file.dart'; // PdfFile
-import '../models/local_book/mobi_file.dart'; // MobiFile
+import '../models/local_book/mobi_file.dart'; // MobiFile;
 
 /// 图片提供者管理器（单例 object）
 class ImageProviderManager {
@@ -32,8 +34,40 @@ class ImageProviderManager {
   /// 最大缓存大小（MB）
   static int _maxCacheSizeMB = 50;
 
+  /// 图片加载错误占位图字节缓存（避免 AssetImage 触发 rootBundle.load 被 drift 阻塞）
+  static Uint8List? _errorImageBytes;
+
   /// 获取 Flutter 的图片缓存
   static ImageCache get imageCache => PaintingBinding.instance.imageCache;
+
+  /// 预加载图片加载错误占位图字节（必须在 drift 初始化之前调用）
+  ///
+  /// 原因：与 BookCover.preloadDefaultCover 同理，AssetImage 解析时调用
+  /// rootBundle.load()，会被 drift 的 NativeDatabase.createInBackground 后台
+  /// Isolate 干扰导致永久阻塞。预加载字节后，getErrorImageProvider() 改用
+  /// MemoryImage 返回缓存字节。
+  static Future<void> preloadErrorImage() async {
+    if (_errorImageBytes != null) return;
+    try {
+      final byteData = await rootBundle.load('assets/image_loading_error.png');
+      _errorImageBytes = byteData.buffer.asUint8List(
+        byteData.offsetInBytes,
+        byteData.lengthInBytes,
+      );
+    } catch (e) {
+      AppLog().put('ImageProviderManager.preloadErrorImage 加载失败', error: e);
+    }
+  }
+
+  /// 获取图片加载错误占位图 ImageProvider
+  ///
+  /// 优先使用预加载的字节（MemoryImage），未预加载时回退到 AssetImage。
+  static ImageProvider getErrorImageProvider() {
+    if (_errorImageBytes != null) {
+      return MemoryImage(_errorImageBytes!);
+    }
+    return const AssetImage('assets/image_loading_error.png');
+  }
 
   /// 初始化
   static Future<void> init() async {
@@ -188,7 +222,7 @@ class ImageProviderManager {
 
     // 如果文件不存在，返回错误图片（对应原项目 Line 191）
     if (!vFile.existsSync()) {
-      return const AssetImage('assets/image_loading_error.png');
+      return getErrorImageProvider();
     }
 
     // 检查缓存（对应原项目 Line 194-195）
@@ -208,14 +242,14 @@ class ImageProviderManager {
   }) {
     // 如果路径为空，返回错误图片
     if (path == null || path.isEmpty) {
-      return const AssetImage('assets/image_loading_error.png');
+      return getErrorImageProvider();
     }
 
     // 如果是本地文件
     if (path.isUri() || path.startsWith('/')) {
       final file = File(path);
       if (!file.existsSync()) {
-        return const AssetImage('assets/image_loading_error.png');
+        return getErrorImageProvider();
       }
       return FileImage(file);
     }

@@ -1132,9 +1132,22 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
   }
 
   /// 获取内部存储的书籍存放目录
+  ///
+  /// 桌面平台（Windows/Linux/macOS）：使用可执行文件所在目录下的 book 子目录
+  /// （对应原项目 Android 默认保存到应用内部存储，桌面端对齐 app_database.dart
+  /// 的路径策略，统一存放于安装目录下的 data/db 同级 book/ 目录）
+  /// 移动平台：使用应用文档目录下的 book 子目录
   Future<Directory> _getInternalBooksDir() async {
-    final docsDir = await getApplicationDocumentsDirectory();
-    final booksDir = Directory(path.join(docsDir.path, 'imported_books'));
+    Directory booksDir;
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      // 桌面平台：使用可执行文件所在目录下的 book 子目录
+      final executablePath = Platform.resolvedExecutable;
+      booksDir = Directory(path.join(path.dirname(executablePath), 'book'));
+    } else {
+      // 移动平台：使用应用文档目录下的 book 子目录
+      final docsDir = await getApplicationDocumentsDirectory();
+      booksDir = Directory(path.join(docsDir.path, 'book'));
+    }
     if (!await booksDir.exists()) {
       await booksDir.create(recursive: true);
     }

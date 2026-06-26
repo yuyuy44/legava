@@ -8,6 +8,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/models/book_cover.dart';
+import 'package:legado_flutter/models/image_provider.dart';
 
 /// 封面图片视图组件
 class CoverImageView extends StatelessWidget {
@@ -75,9 +77,9 @@ class CoverImageView extends StatelessWidget {
     if (placeholder != null) {
       return Image(image: placeholder!, fit: fit);
     }
-    // 使用 assets 中的默认封面图片
-    return Image.asset(
-      'assets/image_cover_default.jpg',
+    // 使用预加载字节的默认封面（避免 AssetImage 触发 rootBundle.load 被 drift 阻塞）
+    return Image(
+      image: BookCover.getDefaultCoverProvider(),
       fit: fit,
       errorBuilder: (context, error, stackTrace) {
         // 如果图片加载失败，回退到灰色背景 + 图标
@@ -94,9 +96,9 @@ class CoverImageView extends StatelessWidget {
     if (errorImage != null) {
       return Image(image: errorImage!, fit: fit);
     }
-    // 使用 assets 中的错误图片
-    return Image.asset(
-      'assets/image_loading_error.png',
+    // 使用预加载字节的错误图片（避免 AssetImage 触发 rootBundle.load 被 drift 阻塞）
+    return Image(
+      image: ImageProviderManager.getErrorImageProvider(),
       fit: fit,
       errorBuilder: (context, error, stackTrace) {
         // 如果图片加载失败，回退到灰色背景 + 图标

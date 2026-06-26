@@ -99,6 +99,19 @@ void main() async {
   // 初始化共享 JS 作用域
   await SharedJsScope.init();
 
+  // 预加载 DefaultData 资源（必须在 drift 初始化之前）
+  // 原因：drift 的 NativeDatabase.createInBackground 后台 Isolate 会干扰
+  // rootBundle.loadString 的平台通道，导致 rootBundle.loadString 在 drift 查询后永久阻塞。
+  // 在 drift 初始化之前预加载，可确保 _coverRuleCache 等缓存已设置，
+  // 后续 getCoverRule 调用时直接从内存缓存返回，不再触发 rootBundle.loadString。
+  await DefaultData.coverRule;
+  await DefaultData.dictRules;
+  await DefaultData.httpTTS;
+  // 预加载默认封面图片字节（避免 AssetImage 触发 rootBundle.load 被 drift 阻塞）
+  await BookCover.preloadDefaultCover();
+  // 预加载图片加载错误占位图字节（同上原因）
+  await ImageProviderManager.preloadErrorImage();
+
   // 初始化 Drift 数据库
   await initDriftDatabase();
   AppLog().put('Drift 数据库初始化完成');

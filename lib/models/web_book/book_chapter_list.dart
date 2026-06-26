@@ -261,7 +261,7 @@ class BookChapterListParser {
     // 获取目录列表（对应原项目 Line 186-189）
     final chapterList = <BookChapter>[];
     Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌获取目录列表', print: log);
-    final elements = analyzeRule.getElements(listRule);
+    final elements = await analyzeRule.getElementsAsync(listRule);
     Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '└列表大小:${elements.length}', print: log);
 
     // 获取下一页链接（对应原项目 Line 191-207）
@@ -269,7 +269,10 @@ class BookChapterListParser {
     final nextTocRule = tocRule.nextTocUrl;
     if (getNextUrl && nextTocRule != null && nextTocRule.isNotEmpty) {
       Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌获取目录下一页列表', print: log);
-      final nextUrls = analyzeRule.getStringList(nextTocRule, isUrl: true);
+      final nextUrls = await analyzeRule.getStringListAsync(
+        nextTocRule,
+        isUrl: true,
+      );
       if (nextUrls != null) {
         for (final item in nextUrls) {
           if (item != redirectUrl) {
@@ -298,11 +301,11 @@ class BookChapterListParser {
           baseUrl: redirectUrl,
         );
         analyzeRule.setChapter(bookChapter);
-        bookChapter.title = analyzeRule.getStringFromRules(nameRule);
-        bookChapter.url = analyzeRule.getStringFromRules(urlRule);
-        bookChapter.tag = analyzeRule.getStringFromRules(upTimeRule);
+        bookChapter.title = await analyzeRule.getStringFromRulesAsync(nameRule);
+        bookChapter.url = await analyzeRule.getStringFromRulesAsync(urlRule);
+        bookChapter.tag = await analyzeRule.getStringFromRulesAsync(upTimeRule);
 
-        final isVolume = analyzeRule.getStringFromRules(isVolumeRule);
+        final isVolume = await analyzeRule.getStringFromRulesAsync(isVolumeRule);
         bookChapter.isVolume = _isTrue(isVolume);
 
         if (bookChapter.url.isEmpty) {
@@ -322,8 +325,8 @@ class BookChapterListParser {
         }
 
         if (bookChapter.title.isNotEmpty) {
-          final isVip = analyzeRule.getStringFromRules(vipRule);
-          final isPay = analyzeRule.getStringFromRules(payRule);
+          final isVip = await analyzeRule.getStringFromRulesAsync(vipRule);
+          final isPay = await analyzeRule.getStringFromRulesAsync(payRule);
           if (_isTrue(isVip)) {
             bookChapter.isVip = true;
           }

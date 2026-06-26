@@ -10,25 +10,27 @@
 /// - book_content.dart     - 章节内容解析
 library;
 
-import 'package:flutter_riverpod/legacy.dart';
 import 'dart:async'; // Completer
+
+import 'package:flutter_riverpod/legacy.dart';
+
+import '../../constants/app_log.dart'; // AppLog
+import '../../data/app_database.dart'; // appDb
+import '../../data/dao/book_source_dao.dart'; // BookSourceDao
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart';
-import '../../data/entities/search_book.dart';
 import '../../data/entities/rule/book_list_rule.dart'; // BookListRule
-import '../../data/app_database.dart'; // appDb
-import '../../data/dao/book_source_dao.dart'; // BookSourceDao
-import '../analyze_rule/analyze_url.dart'; // AnalyzeUrl
-import '../analyze_rule/analyze_rule_tool.dart'; // AnalyzeRule
-import '../analyze_rule/rule_data.dart'; // RuleData
+import '../../data/entities/search_book.dart';
 import '../../helpers/http/str_response.dart'; // StrResponse
-import 'book_content.dart'; // BookContentParser
-import 'book_list.dart'; // BookListParser
-import 'book_info.dart'; // BookInfoParser
-import 'book_chapter_list.dart'; // BookChapterListParser
+import '../analyze_rule/analyze_rule_tool.dart'; // AnalyzeRule
+import '../analyze_rule/analyze_url.dart'; // AnalyzeUrl
+import '../analyze_rule/rule_data.dart'; // RuleData
 import '../debug.dart'; // Debug
-import '../../constants/app_log.dart'; // AppLog
+import 'book_chapter_list.dart'; // BookChapterListParser
+import 'book_content.dart'; // BookContentParser
+import 'book_info.dart'; // BookInfoParser
+import 'book_list.dart'; // BookListParser
 
 /// 网络书籍状态
 class WebBookState {
@@ -238,7 +240,9 @@ class WebBook {
     // 检测书源是否已登录（对应原项目 Line 71-75）
     final loginCheckJs = bookSource.loginCheckJs;
     if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
-      res = await analyzeUrl.evalJSAsync(loginCheckJs, result: res) as StrResponse;
+      res =
+          await analyzeUrl.evalJSAsync(loginCheckJs, result: res)
+              as StrResponse;
     }
 
     // 检查重定向（对应原项目 Line 76）
@@ -310,7 +314,9 @@ class WebBook {
     // 检测书源是否已登录（对应原项目 Line 121-125）
     final loginCheckJs = bookSource.loginCheckJs;
     if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
-      res = await analyzeUrl.evalJSAsync(loginCheckJs, result: res) as StrResponse;
+      res =
+          await analyzeUrl.evalJSAsync(loginCheckJs, result: res)
+              as StrResponse;
     }
 
     // 检查重定向（对应原项目 Line 126）
@@ -382,7 +388,9 @@ class WebBook {
     // 检测书源是否已登录（对应原项目 Line 172-176）
     final loginCheckJs = bookSource.loginCheckJs;
     if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
-      res = await analyzeUrl.evalJSAsync(loginCheckJs, result: res) as StrResponse;
+      res =
+          await analyzeUrl.evalJSAsync(loginCheckJs, result: res)
+              as StrResponse;
     }
 
     // 检查重定向（对应原项目 Line 177）
@@ -394,7 +402,7 @@ class WebBook {
       source: bookSource,
       book: book,
       html: res.body ?? '',
-      baseUrl: book.bookUrl,  // 与原项目一致，使用 book.bookUrl 作为 baseUrl
+      baseUrl: book.bookUrl, // 与原项目一致，使用 book.bookUrl 作为 baseUrl
       redirectUrl: res.url,
       canReName: canReName,
     );
@@ -421,13 +429,14 @@ class WebBook {
     if (book.bookUrl == book.tocUrl &&
         book.tocHtml != null &&
         book.tocHtml!.isNotEmpty) {
-      return await BookChapterListParser.parseChapterList(
+      final result = await BookChapterListParser.parseChapterList(
         source: bookSource,
         book: book,
         html: book.tocHtml!,
         baseUrl: book.bookUrl,
         redirectUrl: book.bookUrl,
       );
+      return result;
     }
 
     // 构建 AnalyzeUrl（对应原项目 Line 210-217）
@@ -444,20 +453,23 @@ class WebBook {
     // 检测书源是否已登录（对应原项目 Line 220-224）
     final loginCheckJs = bookSource.loginCheckJs;
     if (loginCheckJs != null && loginCheckJs.isNotEmpty) {
-      res = await analyzeUrl.evalJSAsync(loginCheckJs, result: res) as StrResponse;
+      res =
+          await analyzeUrl.evalJSAsync(loginCheckJs, result: res)
+              as StrResponse;
     }
 
     // 检查重定向（对应原项目 Line 225）
     _checkRedirect(bookSource, res);
 
     // 调用 BookChapterListParser.parseChapterList 解析结果（对应原项目 Line 226-266）
-    return await BookChapterListParser.parseChapterList(
+    final result = await BookChapterListParser.parseChapterList(
       source: bookSource,
       book: book,
       html: res.body ?? '',
       baseUrl: res.url,
       redirectUrl: res.url,
     );
+    return result;
   }
 
   /// 获取章节内容（对应原项目 getContentAwait）

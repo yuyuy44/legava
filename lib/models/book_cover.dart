@@ -8,8 +8,7 @@ library;
 
 import 'dart:io';
 import 'dart:convert'; // jsonDecode
-import 'dart:typed_data'; // Uint8List
-import 'dart:ui' as ui; // ImageFilter
+import 'package:flutter/services.dart'; // rootBundle, Uint8List
 import '../utils/json_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -24,6 +23,7 @@ import '../helpers/default_data.dart'; // DefaultData
 import '../helpers/image_loader.dart'; // ImageLoader
 import '../helpers/config/app_config.dart'; // AppConfig
 import '../utils/network_utils.dart'; // NetworkUtils
+import '../constants/app_log.dart'; // AppLog
 
 /// 封面规则数据类（对应原项目的 data class CoverRule）
 ///
@@ -121,6 +121,27 @@ class BookCover {
 
   /// 默认封面路径
   static String? _defaultCoverPath;
+
+  /// 默认封面图片字节缓存（避免 AssetImage 触发 rootBundle.load 被 drift 阻塞）
+  static Uint8List? _defaultCoverBytes;
+
+  /// 预加载默认封面图片字节（必须在 drift 初始化之前调用）
+  ///
+  /// 原因：AssetImage 解析时调用 rootBundle.load()，会被 drift 的
+  /// NativeDatabase.createInBackground 后台 Isolate 干扰导致永久阻塞。
+  /// 预加载字节后，_getDefaultImageProvider() 改用 MemoryImage 返回缓存字节。
+  static Future<void> preloadDefaultCover() async {
+    if (_defaultCoverBytes != null) return;
+    try {
+      final byteData = await rootBundle.load('assets/image_cover_default.jpg');
+      _defaultCoverBytes = byteData.buffer.asUint8List(
+        byteData.offsetInBytes,
+        byteData.lengthInBytes,
+      );
+    } catch (e) {
+      AppLog().put('BookCover.preloadDefaultCover 加载失败', error: e);
+    }
+  }
 
   /// 初始化
   static Future<void> init() async {
@@ -378,10 +399,10 @@ class BookCover {
   /// 加载模糊封面（对应原项目 loadBlur Line 183-203）
   ///
   /// 返回模糊处理的封面 Widget。原项目使用 BlurTransformation(25) + CenterCrop。
-  /// Flutter 使用 dart:ui 的 ImageFilter.blur + BackdropFilter 实现模糊效果。
+  /// Flutter 使用 dart:ui 的 ImageFilter.blur + ImageFiltered 实现模糊效果。
   ///
   /// 注意：与原项目返回 `RequestBuilder<Drawable>` 不同，Flutter 端返回 Widget，
-  /// 因为 Flutter 的模糊效果在 Widget 层通过 BackdropFilter 实现，
+  /// 因为 Flutter 的模糊效果在 Widget 层通过 ImageFiltered 实现，
   /// 无法直接在 ImageProvider 层应用模糊。
   ///
   /// [url] 图片路径/URL
@@ -438,34 +459,30 @@ class BookCover {
 
   /// 构建模糊封面 Widget（对应原项目 BlurTransformation(25) + CenterCrop）
   ///
-  /// 使用 BackdropFilter + ImageFilter.blur(sigmaX: 25, sigmaY: 25) 实现模糊效果。
+  /// 使用极小尺寸解码 + GPU 双线性插值放大实现模糊效果。
   /// BoxFit.cover 对应原项目的 CenterCrop。
+  ///
+  /// **Flutter 优化历程**：
+  /// 1. BackdropFilter(sigma=25) — 每帧捕获并模糊背景层，多次重建导致卡死
+  /// 2. ImageFiltered(ImageFilter.blur(sigma=25)) — paint 时 CPU 计算高斯模糊，
+  ///    在软件渲染模式下会阻塞主线程导致永久卡死
+  /// 3. 当前方案：ResizeImage(width: 15) 极小解码 + GPU 放大，无 ImageFilter.blur
+  ///    利用 GPU 双线性插值实现自然模糊，零 CPU 开销
   static Widget _buildBlurWidget(
     ImageProvider imageProvider, {
     double? width,
     double? height,
   }) {
-    return SizedBox(
-      width: width,
-      height: height,
-      child: ClipRect(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // 底层图片（对应原项目 CenterCrop）
-            Image(
-              image: imageProvider,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-            ),
-            // 模糊层（对应原项目 BlurTransformation(25)）
-            BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 25, sigmaY: 25),
-              child: Container(
-                color: Colors.black.withValues(alpha: 0),
-              ),
-            ),
-          ],
+    return RepaintBoundary(
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: ClipRect(
+          child: Image(
+            image: ResizeImage(imageProvider, width: 15),
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+          ),
         ),
       ),
     );
@@ -477,9 +494,19 @@ class BookCover {
       return FileImage(File(_defaultCoverPath!));
     }
 
+    // 优先使用预加载的字节（避免 AssetImage 触发 rootBundle.load 被 drift 阻塞）
+    if (_defaultCoverBytes != null) {
+      return MemoryImage(_defaultCoverBytes!);
+    }
+
     // 返回占位图
     return const AssetImage('assets/image_cover_default.jpg');
   }
+
+  /// 获取默认封面 ImageProvider（公开接口，供外部组件使用）
+  ///
+  /// 优先使用预加载字节避免 AssetImage 触发 rootBundle.load 被 drift 阻塞。
+  static ImageProvider getDefaultCoverProvider() => _getDefaultImageProvider();
 
   /// 清除封面缓存（对应原项目的 clearCache）
   static Future<void> clearCache() async {
@@ -538,15 +565,16 @@ class BookCover {
         key: book.name,
         source: config,
       );
-
       final response = await analyzeUrl.getStrResponseAwait();
 
       // 3. 创建 AnalyzeRule 并解析封面 URL（对应原项目 Line 227-231）
       final analyzeRule = AnalyzeRule(ruleData: book);
       analyzeRule.setContent(response.body);
       analyzeRule.setRedirectUrl(response.url);
-
-      final coverUrl = analyzeRule.getString(config.coverRule, isUrl: true);
+      final coverUrl = await analyzeRule.getStringAsync(
+        config.coverRule,
+        isUrl: true,
+      );
 
       if (coverUrl.isNotEmpty) {
         return coverUrl;
@@ -566,7 +594,10 @@ class BookCover {
   /// - 否则返回默认配置（从 assets/defaultData/coverRule.json 加载）
   static Future<CoverRule> getCoverRule() async {
     final config = await getCoverRuleConfig();
-    return config ?? await DefaultData.coverRule;
+    if (config != null) {
+      return config;
+    }
+    return DefaultData.coverRule;
   }
 
   /// 获取封面规则配置（对应原项目 getConfig Line 209-212）

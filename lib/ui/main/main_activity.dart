@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/constants/app_const.dart';
@@ -271,22 +272,10 @@ class _MainActivityState extends ConsumerState<MainActivity>
       if (!mounted) return;
       await showDialog(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('帮助'),
-          content: SizedBox(
-            width: MediaQuery.of(context).size.width * 0.8,
-            child: TextDialog(
-              title: '帮助',
-              content: helpText,
-              mode: TextDialogMode.md,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('关闭'),
-            ),
-          ],
+        builder: (context) => TextDialog(
+          title: '帮助',
+          content: helpText,
+          mode: TextDialogMode.md,
         ),
       );
     } else if (!kDebugMode) {
@@ -300,22 +289,10 @@ class _MainActivityState extends ConsumerState<MainActivity>
       if (!mounted) return;
       await showDialog(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('更新日志'),
-          content: SizedBox(
-            width: MediaQuery.of(context).size.width * 0.8,
-            child: TextDialog(
-              title: '更新日志',
-              content: logText,
-              mode: TextDialogMode.md,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('关闭'),
-            ),
-          ],
+        builder: (context) => TextDialog(
+          title: '更新日志',
+          content: logText,
+          mode: TextDialogMode.md,
         ),
       );
     }
@@ -420,10 +397,17 @@ class _MainActivityState extends ConsumerState<MainActivity>
           title: const Text('隐私政策'),
           content: SizedBox(
             width: MediaQuery.of(context).size.width * 0.8,
-            child: TextDialog(
-              title: '隐私政策',
-              content: privacyPolicyText,
-              mode: TextDialogMode.md,
+            height: 400,
+            child: SingleChildScrollView(
+              child: MarkdownBody(
+                data: privacyPolicyText,
+                selectable: true,
+                styleSheet: MarkdownStyleSheet.fromTheme(
+                  Theme.of(context),
+                ).copyWith(
+                  p: const TextStyle(fontFamily: 'monospace'),
+                ),
+              ),
             ),
           ),
           actions: [
