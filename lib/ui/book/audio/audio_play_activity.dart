@@ -312,8 +312,11 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                     child:
                         audioState.book != null &&
                             (audioState.book!.coverUrl?.isNotEmpty ?? false)
-                        ? Image.network(
-                            audioState.book!.coverUrl!,
+                        ? Image(
+                            image: ResizeImage(
+                              NetworkImage(audioState.book!.coverUrl!),
+                              width: 600,
+                            ),
                             fit: BoxFit.contain,
                             errorBuilder: (context, error, stackTrace) {
                               return const Icon(Icons.music_note, size: 100);

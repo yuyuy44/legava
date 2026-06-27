@@ -125,6 +125,7 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
                       borderRadius: BorderRadius.circular(4),
                       child: Image.network(
                         book.getDisplayCover() ?? '',
+                        cacheWidth: 180,
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) {
                           return const Center(

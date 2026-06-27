@@ -60,6 +60,8 @@ class CoverImageView extends StatelessWidget {
 
     return Image.network(
       imageUrl!,
+      cacheWidth: width != null ? (width! * 2).round() : null,
+      cacheHeight: height != null ? (height! * 2).round() : null,
       fit: fit,
       loadingBuilder: (context, child, loadingProgress) {
         if (loadingProgress == null) return child;

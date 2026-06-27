@@ -115,6 +115,7 @@ class _VerificationCodeDialogState
                 borderRadius: BorderRadius.circular(4),
                 child: Image.network(
                   state.imageUrl,
+                  cacheHeight: 300,
                   fit: BoxFit.contain,
                   errorBuilder: (context, error, stackTrace) {
                     return Center(

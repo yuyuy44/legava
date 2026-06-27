@@ -63,8 +63,11 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
                 // 封面
                 Positioned.fill(
                   child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                      ? Image.network(
-                          book.coverUrl!,
+                      ? Image(
+                          image: ResizeImage(
+                            NetworkImage(book.coverUrl!),
+                            width: 360,
+                          ),
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) {
                             return Container(

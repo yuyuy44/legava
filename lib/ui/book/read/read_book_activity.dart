@@ -177,6 +177,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 监听 UP_CONFIG 事件 - 对应原项目 ReadBookActivity.observeLiveBus Line 1640-1656
     _cancelUpConfigListener = observeEvent(EventBus.upConfig, (data) {
       if (data is List) {
+        var needsRebuild = false;
         for (final value in data) {
           switch (value) {
             case 0: // upSystemUiVisibility
@@ -184,11 +185,11 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
               break;
             case 1: // upBg
               ReadBookConfig.upBg();
-              setState(() {});
+              needsRebuild = true;
               break;
             case 2: // upStyle
               ChapterProvider.upStyle();
-              setState(() {});
+              needsRebuild = true;
               break;
             case 5: // loadContent
               if (_readState.isInitFinish) {
@@ -208,13 +209,13 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
               );
               break;
             case 7: // textSelectAble
-              setState(() {});
+              needsRebuild = true;
               break;
             case 8: // upTextLetterSpacing/lineSpacingExtra/paragraphSpacing
               ChapterProvider.upStyle();
               break;
             case 9: // upTextBold
-              setState(() {});
+              needsRebuild = true;
               break;
             case 10: // upPadding/upLayout
               ChapterProvider.upLayout();
@@ -229,13 +230,17 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
               }
               break;
             case 11: // upUnderline
-              setState(() {});
+              needsRebuild = true;
               break;
             case 12: // upPageAnim - 翻页动画变更
               (_readViewKey.currentState as dynamic)?.upPageAnim();
-              setState(() {});
+              needsRebuild = true;
               break;
           }
+        }
+        // 合并多次 setState 为一次，避免循环内重复重建（对齐原项目 observeLiveBus 单事件刷新）
+        if (needsRebuild) {
+          setState(() {});
         }
       }
     });
@@ -293,14 +298,17 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       }
     });
     // 监听时间变化事件 - 对应原项目 observeEvent<String>(EventBus.TIME_CHANGED) { readView.upTime() }
+    // 注意: 不调用 Activity setState，readView.upTime() 内部已通过自身 setState 重建阅读视图，
+    // 对齐原项目仅刷新 readView 的精细度，避免整页重建（原项目 ReadBookActivity 无 recreate 调用）。
     _cancelTimeChangedListener = observeEvent(EventBus.timeChanged, (data) {
       if (!mounted) return;
       try {
         (_readViewKey.currentState as dynamic)?.upTime();
       } catch (_) {}
-      setState(() {});
     });
     // 监听电量变化事件 - 对应原项目 observeEvent<Int>(EventBus.BATTERY_CHANGED) { readView.upBattery(it) }
+    // 注意: 不调用 Activity setState，readView.upBattery() 内部已通过自身 setState 重建阅读视图，
+    // 对齐原项目仅刷新 readView 的精细度，避免整页重建。
     _cancelBatteryChangedListener = observeEvent(EventBus.batteryChanged, (
       data,
     ) {
@@ -310,7 +318,6 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
           (_readViewKey.currentState as dynamic)?.upBattery(data);
         } catch (_) {}
       }
-      setState(() {});
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focusNode.requestFocus();
@@ -2445,25 +2452,24 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         children: charsetOptions.map((charset) {
           final isSelected = charset == currentCharset;
           return SimpleDialogOption(
-            onPressed: () {
+            onPressed: () async {
               Navigator.of(ctx).pop();
               if (charset != currentCharset) {
                 book.charset = charset;
-                appDb.bookDao.updateBook(book: book);
+                await appDb.bookDao.updateBook(book: book);
                 // 重新加载当前章节内容以应用新编码
                 _readNotifier.loadContentAwait(
                   _readState.durChapterIndex,
                   upContent: true,
                   resetPageOffset: false,
                 );
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('编码已切换为 $charset，正在重新加载...'),
-                      duration: const Duration(seconds: 1),
-                    ),
-                  );
-                }
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('编码已切换为 $charset，正在重新加载...'),
+                    duration: const Duration(seconds: 1),
+                  ),
+                );
               }
             },
             child: Row(

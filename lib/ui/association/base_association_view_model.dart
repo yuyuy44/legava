@@ -5,10 +5,10 @@
 /// - 被所有 Import*Notifier 继承
 library;
 
-import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:legado_flutter/constants/app_log.dart'; // AppLog
+import '../../utils/json_extensions.dart'; // JsonExtensions
 
 /// 基础关联 Notifier
 abstract class BaseAssociationViewModel<T> extends StateNotifier<T> {
@@ -27,12 +27,10 @@ abstract class BaseAssociationViewModel<T> extends StateNotifier<T> {
 
       final json = await file.readAsString();
 
-      // 解析 JSON
-      dynamic parsed;
-      try {
-        parsed = jsonDecode(json);
-      } catch (e) {
-        throw Exception('JSON 格式错误: $e');
+      // 解析 JSON（批量导入场景在 isolate 中解码大 JSON，避免阻塞 UI）
+      final parsed = await JsonExtensions.decodeInIsolate(json);
+      if (parsed == null) {
+        throw Exception('JSON 格式错误');
       }
 
       // 判断是数组还是对象

@@ -42,6 +42,7 @@ class CoverAdapter extends StatelessWidget {
                         searchBook.coverUrl!.isNotEmpty
                     ? Image.network(
                         searchBook.coverUrl!,
+                        cacheWidth: 120,
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) {
                           return _buildPlaceholder(context);

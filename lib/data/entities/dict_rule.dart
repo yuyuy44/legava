@@ -82,6 +82,6 @@ class DictRule {
 
     // 4. 使用 AnalyzeRule 解析结果（对应原项目 Line 46-47）
     final analyzeRule = AnalyzeRule();
-    return analyzeRule.getString(showRule, mContent: body);
+    return await analyzeRule.getStringAsync(showRule, mContent: body);
   }
 }

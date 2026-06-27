@@ -66,6 +66,7 @@ class _RssAdapterState extends State<RssAdapter> {
                 ? Image.network(
                     source.sourceIcon!,
                     fit: BoxFit.cover,
+                    cacheWidth: 80,
                     errorBuilder: (context, error, stackTrace) {
                       return const Icon(Icons.rss_feed, color: Colors.grey);
                     },

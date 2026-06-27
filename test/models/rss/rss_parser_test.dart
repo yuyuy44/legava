@@ -318,7 +318,7 @@ void main() {
   // ==================== RssParserByRule 测试 ====================
 
   group('RssParserByRule - 规则解析', () {
-    test('ruleArticles 为空时回退到默认解析器', () {
+    test('ruleArticles 为空时回退到默认解析器', () async {
       const rssXml = '''
 <?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
@@ -337,7 +337,7 @@ void main() {
         // ruleArticles 为空
       );
 
-      final (articles, _) = RssParserByRule.parseXML(
+      final (articles, _) = await RssParserByRule.parseXML(
         sortName: '测试',
         sortUrl: 'https://example.com/rss',
         redirectUrl: '',
@@ -368,7 +368,7 @@ void main() {
       );
     });
 
-    test('ruleArticles 以 - 开头时反转列表', () {
+    test('ruleArticles 以 - 开头时反转列表', () async {
       const html = '''
 <html>
 <body>
@@ -387,7 +387,7 @@ void main() {
         ruleLink: '@css:a@href',
       );
 
-      final (articles, _) = RssParserByRule.parseXML(
+      final (articles, _) = await RssParserByRule.parseXML(
         sortName: '测试',
         sortUrl: 'https://example.com',
         redirectUrl: '',
@@ -401,7 +401,7 @@ void main() {
       expect(articles[2].title, equals('文章1'));
     });
 
-    test('ruleNextPage 为 PAGE 时使用 sortUrl', () {
+    test('ruleNextPage 为 PAGE 时使用 sortUrl', () async {
       const html = '''
 <html>
 <body>
@@ -419,7 +419,7 @@ void main() {
         ruleNextPage: 'PAGE',
       );
 
-      final (_, nextUrl) = RssParserByRule.parseXML(
+      final (_, nextUrl) = await RssParserByRule.parseXML(
         sortName: '测试',
         sortUrl: 'https://example.com/list',
         redirectUrl: '',
@@ -430,7 +430,7 @@ void main() {
       expect(nextUrl, equals('https://example.com/list'));
     });
 
-    test('variable 传递给 RssArticle', () {
+    test('variable 传递给 RssArticle', () async {
       const html = '''
 <html>
 <body>
@@ -451,7 +451,7 @@ void main() {
       final ruleData = RuleData('', null);
       ruleData.putVariable('testKey', 'testValue');
 
-      final (articles, _) = RssParserByRule.parseXML(
+      final (articles, _) = await RssParserByRule.parseXML(
         sortName: '测试',
         sortUrl: 'https://example.com',
         redirectUrl: '',
@@ -467,7 +467,7 @@ void main() {
       expect(variableMap['testKey'], equals('testValue'));
     });
 
-    test('ruleDescription 为空时 description 设为 null', () {
+    test('ruleDescription 为空时 description 设为 null', () async {
       const html = '''
 <html>
 <body>
@@ -485,7 +485,7 @@ void main() {
         // ruleDescription 为空
       );
 
-      final (articles, _) = RssParserByRule.parseXML(
+      final (articles, _) = await RssParserByRule.parseXML(
         sortName: '测试',
         sortUrl: 'https://example.com',
         redirectUrl: '',
@@ -498,7 +498,7 @@ void main() {
       expect(articles[0].description, isNull);
     });
 
-    test('link 使用 NetworkUtils.getAbsoluteURL 转换相对路径', () {
+    test('link 使用 NetworkUtils.getAbsoluteURL 转换相对路径', () async {
       const html = '''
 <html>
 <body>
@@ -515,7 +515,7 @@ void main() {
         ruleLink: '@css:a@href',
       );
 
-      final (articles, _) = RssParserByRule.parseXML(
+      final (articles, _) = await RssParserByRule.parseXML(
         sortName: '测试',
         sortUrl: 'https://example.com/list',
         redirectUrl: '',
@@ -528,7 +528,7 @@ void main() {
       expect(articles[0].link, equals('https://example.com/articles/a1'));
     });
 
-    test('nextUrl 使用 NetworkUtils.getAbsoluteURL 转换', () {
+    test('nextUrl 使用 NetworkUtils.getAbsoluteURL 转换', () async {
       const html = '''
 <html>
 <body>
@@ -547,7 +547,7 @@ void main() {
         ruleNextPage: '@css:a.next@href',
       );
 
-      final (_, nextUrl) = RssParserByRule.parseXML(
+      final (_, nextUrl) = await RssParserByRule.parseXML(
         sortName: '测试',
         sortUrl: 'https://example.com/list',
         redirectUrl: '',

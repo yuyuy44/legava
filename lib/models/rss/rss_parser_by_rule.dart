@@ -24,14 +24,14 @@ class RssParserByRule {
   /// [ruleData] 规则数据（对应原项目 RuleData，用于变量传递）
   ///
   /// 返回: (文章列表, 下一页URL)
-  static (List<RssArticle>, String?) parseXML({
+  static Future<(List<RssArticle>, String?)> parseXML({
     required String sortName,
     required String sortUrl,
     required String redirectUrl,
     required String? body,
     required RssSource rssSource,
     RuleData? ruleData,
-  }) {
+  }) async {
     final sourceUrl = rssSource.sourceUrl;
     String? nextUrl;
 
@@ -73,7 +73,7 @@ class RssParserByRule {
 
     // 使用AnalyzeRule获取文章列表元素（对应原项目 Line 52）
     Debug.log(sourceUrl: sourceUrl, msg: '┌获取列表');
-    final collections = analyzeRule.getElements(ruleArticles);
+    final collections = await analyzeRule.getElementsAsync(ruleArticles);
     Debug.log(sourceUrl: sourceUrl, msg: '└列表大小:${collections.length}');
 
     if (collections.isEmpty) {
@@ -86,7 +86,7 @@ class RssParserByRule {
       if (rssSource.ruleNextPage!.toUpperCase() == 'PAGE') {
         nextUrl = sortUrl;
       } else {
-        nextUrl = analyzeRule.getString(rssSource.ruleNextPage!);
+        nextUrl = await analyzeRule.getStringAsync(rssSource.ruleNextPage!);
         if (nextUrl.isNotEmpty) {
           nextUrl = NetworkUtils.getAbsoluteURL(sortUrl, nextUrl);
         }
@@ -107,7 +107,7 @@ class RssParserByRule {
     // 遍历每个文章项（对应原项目 Line 76-88）
     for (var index = 0; index < collections.length; index++) {
       final item = collections[index];
-      final article = _getItem(
+      final article = await _getItem(
         sourceUrl: sourceUrl,
         item: item,
         analyzeRule: analyzeRule,
@@ -139,7 +139,7 @@ class RssParserByRule {
   }
 
   /// 获取单个文章项（对应原项目 RssParserByRule.getItem）
-  static RssArticle? _getItem({
+  static Future<RssArticle?> _getItem({
     required String sourceUrl,
     required dynamic item,
     required AnalyzeRule analyzeRule,
@@ -151,7 +151,7 @@ class RssParserByRule {
     required List<SourceRule> ruleLink,
     bool log = false,
     String? sourceUrlForLog,
-  }) {
+  }) async {
     // 创建 RssArticle 并继承 variable（对应原项目 Line 97: RssArticle(variable = variable)）
     final rssArticle = RssArticle(variable: variable);
 
@@ -163,14 +163,14 @@ class RssParserByRule {
     analyzeRule.setContent(item);
 
     // 获取标题（对应原项目 Line 101）
-    rssArticle.title = analyzeRule.getStringFromRules(ruleTitle);
+    rssArticle.title = await analyzeRule.getStringFromRulesAsync(ruleTitle);
     if (log) {
       Debug.log(sourceUrl: sourceUrlForLog, msg: '┌标题');
       Debug.log(sourceUrl: sourceUrlForLog, msg: '└${rssArticle.title}');
     }
 
     // 获取发布时间（对应原项目 Line 103）
-    rssArticle.pubDate = analyzeRule.getStringFromRules(rulePubDate);
+    rssArticle.pubDate = await analyzeRule.getStringFromRulesAsync(rulePubDate);
     if (log) {
       Debug.log(sourceUrl: sourceUrlForLog, msg: '┌时间');
       Debug.log(sourceUrl: sourceUrlForLog, msg: '└${rssArticle.pubDate}');
@@ -181,7 +181,7 @@ class RssParserByRule {
       // 规则为空时设为null，后续会通过 ruleContent 获取内容
       rssArticle.description = null;
     } else {
-      rssArticle.description = analyzeRule.getStringFromRules(ruleDescription);
+      rssArticle.description = await analyzeRule.getStringFromRulesAsync(ruleDescription);
     }
     if (log) {
       Debug.log(sourceUrl: sourceUrlForLog, msg: '┌描述');
@@ -189,7 +189,7 @@ class RssParserByRule {
     }
 
     // 获取图片URL（对应原项目 Line 111: isUrl = true）
-    rssArticle.image = analyzeRule.getStringFromRules(ruleImage, isUrl: true);
+    rssArticle.image = await analyzeRule.getStringFromRulesAsync(ruleImage, isUrl: true);
     if (log) {
       Debug.log(sourceUrl: sourceUrlForLog, msg: '┌图片');
       Debug.log(sourceUrl: sourceUrlForLog, msg: '└${rssArticle.image}');
@@ -198,7 +198,7 @@ class RssParserByRule {
     // 获取文章链接（对应原项目 Line 113-114:
     //   rssArticle.link = NetworkUtils.getAbsoluteURL(sourceUrl, analyzeRule.getString(ruleLink))
     // ）
-    final link = analyzeRule.getStringFromRules(ruleLink);
+    final link = await analyzeRule.getStringFromRulesAsync(ruleLink);
     rssArticle.link = NetworkUtils.getAbsoluteURL(sourceUrl, link);
     if (log) {
       Debug.log(sourceUrl: sourceUrlForLog, msg: '┌链接');

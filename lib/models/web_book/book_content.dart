@@ -80,7 +80,7 @@ class BookContentParser {
       final titleRule = contentRule['title'];
       if (titleRule != null && titleRule.isNotEmpty) {
         try {
-          final title = analyzeRule.getString(titleRule);
+          final title = await analyzeRule.getStringAsync(titleRule);
           if (title.isNotEmpty) {
             chapter.title = title;
             chapter.titleMD5 = null;
@@ -203,7 +203,7 @@ class BookContentParser {
 
         // 2. 使用规则进行替换
         try {
-          contentStr = analyzeRule.getString(
+          contentStr = await analyzeRule.getStringAsync(
             replaceRegex,
             mContent: contentStr,
           );
@@ -306,7 +306,7 @@ class BookContentParser {
 
     // 获取正文 - 对应原项目 analyzeRule.getString(contentRule.content, unescape = false)
     // unescape=false 避免在规则解析阶段错误解码HTML实体，后续由 _unescapeHtml 统一处理
-    var content = analyzeRule.getString(contentRule['content'] ?? '', unescape: false);
+    var content = await analyzeRule.getStringAsync(contentRule['content'] ?? '', unescape: false);
 
     // 格式化HTML（保持图片）- 对应原项目 HtmlFormatter.formatKeepImg
     content = HtmlFormatter.formatKeepImg(content, redirectUrl: redirectUrl);
@@ -321,7 +321,7 @@ class BookContentParser {
       final nextUrlRule = contentRule['nextContentUrl'];
       if (nextUrlRule != null && nextUrlRule.isNotEmpty) {
         if (printLog) Debug.log(sourceUrl: bookSource.bookSourceUrl, msg: '┌获取正文下一页链接');
-        final nextUrls = analyzeRule.getStringList(nextUrlRule, isUrl: true);
+        final nextUrls = await analyzeRule.getStringListAsync(nextUrlRule, isUrl: true);
         if (nextUrls != null) {
           nextUrlList.addAll(nextUrls);
         }

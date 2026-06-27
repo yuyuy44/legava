@@ -84,6 +84,7 @@ class _RssArticlesAdapter1State extends State<RssArticlesAdapter1> {
                 borderRadius: BorderRadius.circular(4),
                 child: Image.network(
                   article.image!,
+                  cacheHeight: 440,
                   width: double.infinity,
                   height: 220,
                   fit: BoxFit.cover,

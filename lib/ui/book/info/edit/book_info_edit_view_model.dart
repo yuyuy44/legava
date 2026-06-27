@@ -54,7 +54,7 @@ class BookInfoEditViewModel extends StateNotifier<BookInfoEditState> {
       // }
 
       // 更新数据库
-      appDb.bookDao.updateBook(book: book);
+      await appDb.bookDao.updateBook(book: book);
 
       state = state.copyWith(book: book, isLoading: false);
     } catch (e) {

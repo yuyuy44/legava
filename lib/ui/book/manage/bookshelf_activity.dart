@@ -209,8 +209,11 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
                 fit: StackFit.expand,
                 children: [
                   book.getCoverUrl() != null && book.getCoverUrl()!.isNotEmpty
-                      ? Image.network(
-                          book.getCoverUrl()!,
+                      ? Image(
+                          image: ResizeImage(
+                            NetworkImage(book.getCoverUrl()!),
+                            width: 360,
+                          ),
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) {
                             return Container(
@@ -305,6 +308,7 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
         child: book.getCoverUrl() != null && book.getCoverUrl()!.isNotEmpty
             ? Image.network(
                 book.getCoverUrl()!,
+                cacheWidth: 120,
                 width: 60,
                 height: 80,
                 fit: BoxFit.cover,

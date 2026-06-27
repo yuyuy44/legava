@@ -1,6 +1,17 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:json_path/json_path.dart';
 import 'result.dart'; // Result
+
+/// 顶层函数：在 isolate 中执行 jsonDecode（compute 要求顶层或静态函数）
+/// 对应原项目 GSON.fromJsonArray 在 Dispatchers.IO 中执行
+dynamic _jsonDecodeInIsolate(String source) {
+  try {
+    return jsonDecode(source);
+  } catch (_) {
+    return null;
+  }
+}
 
 /// JSON 扩展工具类 - 对应原 Android 项目的 GsonExtensions.kt + JsonExtensions.kt
 ///
@@ -43,6 +54,22 @@ class JsonExtensions {
     } catch (e) {
       return null;
     }
+  }
+
+  /// 在 isolate 中解码大 JSON 字符串（批量导入场景，对齐原项目 Dispatchers.IO）
+  ///
+  /// 小文本（< [threshold] 字符）直接在主 isolate 解码，避免 compute 的 isolate 启动开销；
+  /// 大文本在独立 isolate 中解码，避免阻塞 UI 事件循环。
+  /// 失败返回 null（与 [decode] 行为一致）。
+  static Future<dynamic> decodeInIsolate(
+    String source, {
+    int threshold = 50000,
+  }) async {
+    if (source.isEmpty) return null;
+    if (source.length < threshold) {
+      return decode(source);
+    }
+    return compute(_jsonDecodeInIsolate, source);
   }
 
   // ==================== 动态 JSON 解析 ====================

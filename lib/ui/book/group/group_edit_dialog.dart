@@ -139,6 +139,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
                         borderRadius: BorderRadius.circular(8),
                         child: Image.file(
                           File(_cover!),
+                          cacheWidth: 240,
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) {
                             return const Center(

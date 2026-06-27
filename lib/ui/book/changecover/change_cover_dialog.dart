@@ -127,8 +127,11 @@ class ChangeCoverDialog extends ConsumerWidget {
                                         )
                                       : searchBook.coverUrl != null &&
                                             searchBook.coverUrl!.isNotEmpty
-                                      ? Image.network(
-                                          searchBook.coverUrl!,
+                                      ? Image(
+                                          image: ResizeImage(
+                                            NetworkImage(searchBook.coverUrl!),
+                                            width: 360,
+                                          ),
                                           fit: BoxFit.cover,
                                           errorBuilder:
                                               (context, error, stackTrace) {

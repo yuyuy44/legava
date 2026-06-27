@@ -851,6 +851,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       child: book.coverUrl != null && book.coverUrl!.isNotEmpty
                           ? Image.network(
                               book.coverUrl!,
+                              cacheWidth: 160,
                               fit: BoxFit.cover,
                               errorBuilder: (context, error, stackTrace) {
                                 return Container(

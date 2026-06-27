@@ -7,13 +7,12 @@
 /// - 导入到数据库
 library;
 
-import 'dart:convert';
-
 import 'package:flutter_riverpod/legacy.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book_source_part.dart';
 import '../../helpers/config/app_config.dart';
+import '../../utils/json_extensions.dart'; // JsonExtensions
 import 'association_import_helper.dart';
 
 /// 书源状态
@@ -114,7 +113,7 @@ class ImportBookSourceViewModel extends StateNotifier<ImportBookSourceState> {
       if (_isJsonObject(trimmedText)) {
         // JSON 对象 - 先尝试 sourceUrls，再尝试单个书源
         // 对应原项目 L134-150: 使用 JsonPath $.sourceUrls 提取 URL 列表
-        final sourceUrls = _tryExtractSourceUrls(trimmedText);
+        final sourceUrls = await _tryExtractSourceUrls(trimmedText);
         if (sourceUrls != null && sourceUrls.isNotEmpty) {
           // 从 sourceUrls 列表中的每个 URL 导入
           for (final url in sourceUrls) {
@@ -168,9 +167,9 @@ class ImportBookSourceViewModel extends StateNotifier<ImportBookSourceState> {
   ///
   /// 对应原项目: ImportBookSourceViewModel.importSource() L134-143
   /// 使用 JsonPath $.sourceUrls 提取 URL 列表
-  List<String>? _tryExtractSourceUrls(String jsonText) {
+  Future<List<String>?> _tryExtractSourceUrls(String jsonText) async {
     try {
-      final json = jsonDecode(jsonText);
+      final json = await JsonExtensions.decodeInIsolate(jsonText);
       if (json is Map && json.containsKey('sourceUrls')) {
         final urls = json['sourceUrls'];
         if (urls is List && urls.isNotEmpty) {
@@ -188,7 +187,8 @@ class ImportBookSourceViewModel extends StateNotifier<ImportBookSourceState> {
   /// 对应原项目: ImportBookSourceViewModel.importSource() L131-187
   Future<List<BookSource>> _parseJsonToSources(String jsonText) async {
     try {
-      final decoded = _tryDecodeJson(jsonText);
+      // 批量导入场景在 isolate 中解码大 JSON，对齐原项目 Dispatchers.IO，避免阻塞 UI
+      final decoded = await JsonExtensions.decodeInIsolate(jsonText);
       if (decoded == null) {
         throw Exception('不是书源');
       }
@@ -246,14 +246,6 @@ class ImportBookSourceViewModel extends StateNotifier<ImportBookSourceState> {
     }
   }
 
-  /// 尝试解码 JSON
-  dynamic _tryDecodeJson(String jsonText) {
-    try {
-      return jsonDecode(jsonText);
-    } catch (_) {
-      return null;
-    }
-  }
 
   /// 对比现有书源
   ///

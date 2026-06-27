@@ -110,8 +110,10 @@ class RssViewModel extends StateNotifier<RssState> {
       // 设置为禁用
       rssSource.enabled = false;
 
-      // 更新数据库
-      appDb.rssSourceDao.update(rssSource);
+      // 更新数据库（对齐原项目 RssSourceDao.update(rssSource)）
+      // 注意：必须调用 updateRssSource 而非 drift 基类的 update(table)，
+      // 后者返回 UpdateStatement 而非 Future，会导致数据未持久化。
+      await appDb.rssSourceDao.updateRssSource(rssSource: rssSource as RssSource);
     } catch (e) {
       state = state.copyWith(error: e.toString());
     } finally {

@@ -299,6 +299,7 @@ class _RssPageState extends ConsumerState<RssPage> {
                   child: source.sourceIcon.isNotEmpty
                       ? Image.network(
                           source.sourceIcon,
+                          cacheWidth: 80,
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => const Icon(
                             Icons.rss_feed,
@@ -390,6 +391,7 @@ class _RssPageState extends ConsumerState<RssPage> {
                 child: source.sourceIcon.isNotEmpty
                     ? Image.network(
                         source.sourceIcon,
+                        cacheWidth: 80,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => const Icon(
                           Icons.rss_feed,

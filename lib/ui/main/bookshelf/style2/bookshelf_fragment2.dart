@@ -68,6 +68,9 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// 最后更新时间定时器（对应原项目 upLastUpdateTimeJob）
   Timer? _lastUpdateTimeTimer;
 
+  /// 最后更新时间刷新 tick（每 30 秒自增，仅触发时间文本局部重建，避免整页 setState）
+  final ValueNotifier<int> _updateTimeTick = ValueNotifier<int>(0);
+
   /// EventBus 事件取消订阅回调列表
   final List<Function()> _eventUnsubscribes = [];
 
@@ -171,6 +174,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   @override
   void dispose() {
     _lastUpdateTimeTimer?.cancel();
+    _updateTimeTick.dispose();
     _searchController.dispose();
     _scrollController.dispose();
     // 取消 EventBus 事件监听
@@ -205,9 +209,9 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       const Duration(seconds: 30),
       (_) {
         if (mounted) {
-          setState(() {
-            // 触发重建以刷新最后更新时间显示
-          });
+          // 仅自增 tick 触发时间文本的 ValueListenableBuilder 局部重建，
+          // 避免整页 setState 导致整个书架重建。
+          _updateTimeTick.value = _updateTimeTick.value + 1;
         }
       },
     );
@@ -848,6 +852,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               child: group.cover != null && group.cover!.isNotEmpty
                   ? Image.file(
                       File(group.cover!),
+                      cacheWidth: 100,
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) => Container(
                         color: Colors.grey[200],
@@ -885,8 +890,11 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
         children: [
           Expanded(
             child: group.cover != null && group.cover!.isNotEmpty
-                ? Image.file(
-                    File(group.cover!),
+                ? Image(
+                    image: ResizeImage(
+                      FileImage(File(group.cover!)),
+                      width: 360,
+                    ),
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) => Container(
                       color: Colors.grey[200],
@@ -942,6 +950,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                     child: book.coverUrl != null && book.coverUrl!.isNotEmpty
                         ? Image.network(
                             book.coverUrl!,
+                            cacheWidth: 100,
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stackTrace) {
                               return Container(
@@ -1035,10 +1044,15 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   ],
                   if (showLastUpdateTime && book.latestChapterTime > 0) ...[
                     const SizedBox(height: 2),
-                    Text(
-                      _formatTime(book.latestChapterTime),
-                      maxLines: 1,
-                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ValueListenableBuilder<int>(
+                      valueListenable: _updateTimeTick,
+                      builder: (context, _, _) {
+                        return Text(
+                          _formatTime(book.latestChapterTime),
+                          maxLines: 1,
+                          style: const TextStyle(fontSize: 11, color: Colors.grey),
+                        );
+                      },
                     ),
                   ],
                   if (showWaitUpCount && book.lastCheckCount > 0) ...[
@@ -1076,8 +1090,11 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               children: [
                 Positioned.fill(
                   child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                      ? Image.network(
-                          book.coverUrl!,
+                      ? Image(
+                          image: ResizeImage(
+                            NetworkImage(book.coverUrl!),
+                            width: 360,
+                          ),
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) {
                             return Container(

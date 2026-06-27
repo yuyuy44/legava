@@ -38,7 +38,6 @@ class _ExplosionViewState extends State<ExplosionView>
           duration: const Duration(milliseconds: 800),
         )..addListener(() {
           _animator.update();
-          setState(() {});
         });
 
     if (widget.triggerPoint != null) {
@@ -70,9 +69,14 @@ class _ExplosionViewState extends State<ExplosionView>
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _ExplosionPainter(_animator),
-      child: const SizedBox.expand(),
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return CustomPaint(
+          painter: _ExplosionPainter(_animator),
+          child: const SizedBox.expand(),
+        );
+      },
     );
   }
 }
@@ -93,6 +97,6 @@ class _ExplosionPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ExplosionPainter oldDelegate) {
-    return true;
+    return oldDelegate.animator != animator;
   }
 }

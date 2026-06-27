@@ -655,6 +655,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                             borderRadius: BorderRadius.circular(4),
                             child: Image.asset(
                               BgAdapter.getAssetPath(fileName),
+                              cacheWidth: 112,
                               fit: BoxFit.cover,
                               width: 56,
                               height: 56,

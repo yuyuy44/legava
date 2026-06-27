@@ -146,7 +146,7 @@ class DirectLinkUpload {
       // 解析下载链接（对应原项目 AnalyzeRule.getString(downloadUrlRule)）
       final analyzeRule = AnalyzeRule();
       analyzeRule.setContent(response.body ?? '', baseUrl: response.url);
-      final downloadUrl = analyzeRule.getString(uploadRule.downloadUrlRule);
+      final downloadUrl = await analyzeRule.getStringAsync(uploadRule.downloadUrlRule);
 
       if (downloadUrl.isEmpty) {
         throw Exception('上传失败,${response.body}');

@@ -83,8 +83,8 @@ class _RssArticlesAdapter2State extends State<RssArticlesAdapter2> {
             if (article.image != null && article.image!.isNotEmpty)
               AspectRatio(
                 aspectRatio: 16 / 9,
-                child: Image.network(
-                  article.image!,
+                child: Image(
+                  image: ResizeImage(NetworkImage(article.image!), width: 480),
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) {
                     return Container(

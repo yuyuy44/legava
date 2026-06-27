@@ -7,11 +7,11 @@
 /// - 导入到数据库
 library;
 
-import 'dart:convert';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../data/app_database.dart';
 import '../../data/entities/rss_source.dart';
 import '../../helpers/config/app_config.dart';
+import '../../utils/json_extensions.dart'; // JsonExtensions
 import 'association_import_helper.dart';
 
 /// 订阅源项（包含选择状态）
@@ -120,8 +120,8 @@ class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
   /// 对应原项目: ImportRssSourceViewModel.importSourceAwait() L117-158
   Future<List<RssSource>> _parseJsonToSources(String jsonText) async {
     try {
-      // 对应原项目: 先检查是否为 JSON 对象（可能包含 sourceUrls 字段）
-      final decoded = _tryDecodeJson(jsonText);
+      // 批量导入场景在 isolate 中解码大 JSON，对齐原项目 Dispatchers.IO，避免阻塞 UI
+      final decoded = await JsonExtensions.decodeInIsolate(jsonText);
       if (decoded == null) {
         throw Exception('不是订阅源');
       }
@@ -176,15 +176,6 @@ class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
         rethrow;
       }
       throw Exception('解析失败: $e');
-    }
-  }
-
-  /// 尝试解码 JSON
-  dynamic _tryDecodeJson(String jsonText) {
-    try {
-      return jsonDecode(jsonText);
-    } catch (_) {
-      return null;
     }
   }
 

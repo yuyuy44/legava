@@ -15,6 +15,7 @@ class BooksAdapterList extends BaseBooksAdapter {
     required super.books,
     required super.callback,
     this.scrollController,
+    super.updateTimeTick,
   });
 
   @override
@@ -38,6 +39,25 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
   String _formatTime(int timestamp) {
     if (timestamp <= 0) return '';
     return legado_time.TimeUtils.formatRelativeTime(timestamp);
+  }
+
+  /// 构建最后更新时间文本（对应原项目 tvLastUpdate）
+  /// 若父级提供了 updateTimeTick，则用 ValueListenableBuilder 局部重建，
+  /// 避免每 30 秒触发整页 setState；否则退化为静态 Text。
+  Widget _buildLastUpdateTime(int timestamp) {
+    final text = Text(
+      _formatTime(timestamp),
+      style: const TextStyle(fontSize: 13, color: Colors.grey),
+    );
+    final tick = widget.updateTimeTick;
+    if (tick == null) return text;
+    return ValueListenableBuilder<int>(
+      valueListenable: tick,
+      builder: (context, _, _) => Text(
+        _formatTime(timestamp),
+        style: const TextStyle(fontSize: 13, color: Colors.grey),
+      ),
+    );
   }
 
   /// 构建列表书籍项（对齐原项目 item_bookshelf_list.xml）
@@ -87,6 +107,7 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                     child: book.coverUrl != null && book.coverUrl!.isNotEmpty
                         ? Image.network(
                             book.coverUrl!,
+                            cacheWidth: 132,
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stackTrace) {
                               return Container(
@@ -185,10 +206,7 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                         ),
                         if (showLastUpdateTime && book.latestChapterTime > 0) ...[
                           const SizedBox(width: 8),
-                          Text(
-                            _formatTime(book.latestChapterTime),
-                            style: const TextStyle(fontSize: 13, color: Colors.grey),
-                          ),
+                          _buildLastUpdateTime(book.latestChapterTime),
                         ],
                       ],
                     ),

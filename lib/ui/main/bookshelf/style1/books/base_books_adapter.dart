@@ -1,6 +1,7 @@
 /// 样式1基础书籍适配器 - 对应原 Android 项目的 style1/books/BaseBooksAdapter.kt
 library;
 
+import 'package:flutter/foundation.dart'; // ValueListenable
 import 'package:flutter/material.dart';
 
 /// 书籍项数据模型
@@ -61,9 +62,14 @@ abstract class BaseBooksAdapter extends StatefulWidget {
   final List<BookItem> books;
   final BaseBooksAdapterCallback callback;
 
+  /// 最后更新时间刷新 tick（由父级 Fragment 提供，每 30 秒自增，
+  /// 触发时间文本 ValueListenableBuilder 局部重建，避免整页 setState）
+  final ValueListenable<int>? updateTimeTick;
+
   const BaseBooksAdapter({
     super.key,
     required this.books,
     required this.callback,
+    this.updateTimeTick,
   });
 }

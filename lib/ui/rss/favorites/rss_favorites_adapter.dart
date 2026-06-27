@@ -104,6 +104,7 @@ class _RssFavoritesAdapterState extends State<RssFavoritesAdapter> {
                   borderRadius: BorderRadius.circular(4),
                   child: Image.network(
                     star.image!,
+                    cacheWidth: 220,
                     width: 110,
                     height: 68,
                     fit: BoxFit.cover,

@@ -1184,7 +1184,7 @@ class WebService {
         }
 
         // 更新书籍
-        appDb.bookDao.updateBook(book: book);
+        await appDb.bookDao.updateBook(book: book);
       } else {
         // 网络书籍（对应原项目 Line 137-149）
         final bookSource = await appDb.bookSourceDao.getBookSource(book.origin);
@@ -1209,7 +1209,7 @@ class WebService {
         }
 
         // 更新书籍
-        appDb.bookDao.updateBook(book: book);
+        await appDb.bookDao.updateBook(book: book);
       }
 
       return _jsonResponse({

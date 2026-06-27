@@ -12,6 +12,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../helpers/config/read_book_config.dart';
+import '../../utils/json_extensions.dart'; // JsonExtensions
 import 'base_association_view_model.dart';
 
 /// 在线导入状态
@@ -183,11 +184,9 @@ class OnLineImportViewModel
           return null;
         }
 
-        // 解析 JSON 判断类型
-        dynamic parsed;
-        try {
-          parsed = jsonDecode(text);
-        } catch (e) {
+        // 解析 JSON 判断类型（大文本在 isolate 中解码，避免阻塞 UI）
+        final parsed = await JsonExtensions.decodeInIsolate(text);
+        if (parsed == null) {
           return null;
         }
 

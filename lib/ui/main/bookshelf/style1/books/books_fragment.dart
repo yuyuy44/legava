@@ -58,6 +58,9 @@ class BooksFragmentState extends ConsumerState<BooksFragment> {
   /// 最后更新时间定时器（对应原项目 upLastUpdateTimeJob）
   Timer? _lastUpdateTimeTimer;
 
+  /// 最后更新时间刷新 tick（每 30 秒自增，仅触发时间文本局部重建，避免整页 setState）
+  final ValueNotifier<int> _updateTimeTick = ValueNotifier<int>(0);
+
   @override
   void initState() {
     super.initState();
@@ -67,6 +70,7 @@ class BooksFragmentState extends ConsumerState<BooksFragment> {
   @override
   void dispose() {
     _scrollController.dispose();
+    _updateTimeTick.dispose();
     _lastUpdateTimeTimer?.cancel();
     super.dispose();
   }
@@ -92,9 +96,9 @@ class BooksFragmentState extends ConsumerState<BooksFragment> {
       const Duration(seconds: 30),
       (_) {
         if (mounted) {
-          setState(() {
-            // 触发重建以刷新最后更新时间显示
-          });
+          // 仅自增 tick 触发时间文本的 ValueListenableBuilder 局部重建，
+          // 避免整页 setState 导致整个书架重建。
+          _updateTimeTick.value = _updateTimeTick.value + 1;
         }
       },
     );
@@ -147,6 +151,7 @@ class BooksFragmentState extends ConsumerState<BooksFragment> {
         books: widget.books,
         callback: widget.callback,
         scrollController: _scrollController,
+        updateTimeTick: _updateTimeTick,
       );
     }
 

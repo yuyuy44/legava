@@ -273,10 +273,11 @@ class Restore {
       final filename = '$destDir/${file.name}';
 
       if (file.isFile) {
-        final outFile = File(filename)..createSync(recursive: true);
-        outFile.writeAsBytesSync(file.content as List<int>);
+        final outFile = File(filename);
+        await outFile.create(recursive: true);
+        await outFile.writeAsBytes(file.content as List<int>);
       } else {
-        Directory(filename).createSync(recursive: true);
+        await Directory(filename).create(recursive: true);
       }
     }
   }

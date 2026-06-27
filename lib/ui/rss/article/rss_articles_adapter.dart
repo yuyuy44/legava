@@ -134,6 +134,7 @@ class _RssArticlesAdapterState extends State<RssArticlesAdapter> {
                     borderRadius: BorderRadius.circular(4),
                     child: Image.network(
                       article.image!,
+                      cacheWidth: 160,
                       width: 80,
                       height: 80,
                       fit: BoxFit.cover,
@@ -171,8 +172,8 @@ class _RssArticlesAdapterState extends State<RssArticlesAdapter> {
             if (article.image != null && article.image!.isNotEmpty)
               AspectRatio(
                 aspectRatio: 16 / 9,
-                child: Image.network(
-                  article.image!,
+                child: Image(
+                  image: ResizeImage(NetworkImage(article.image!), width: 480),
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) {
                     return Container(

@@ -104,7 +104,7 @@ class BookListParser {
 
       // 获取列表元素（对应原项目 Line 97-99）
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取书籍列表');
-      final collections = analyzeRule.getElements(listRule);
+      final collections = await analyzeRule.getElementsAsync(listRule);
       Debug.log(
         sourceUrl: source.bookSourceUrl,
         msg: '└列表大小:${collections.length}',
@@ -299,7 +299,7 @@ class BookListParser {
       // 获取书名（对应原项目 Line 220）
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取书名', print: log);
       searchBook.name = BookHelp.formatBookName(
-        analyzeRule.getStringFromRules(nameRules),
+        await analyzeRule.getStringFromRulesAsync(nameRules),
       );
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '└${searchBook.name}', print: log);
 
@@ -310,7 +310,7 @@ class BookListParser {
       // 获取作者（对应原项目 Line 225）
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取作者', print: log);
       searchBook.author = BookHelp.formatBookAuthor(
-        analyzeRule.getStringFromRules(authorRules),
+        await analyzeRule.getStringFromRulesAsync(authorRules),
       );
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '└${searchBook.author}', print: log);
 
@@ -322,7 +322,7 @@ class BookListParser {
       // 获取分类
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取分类', print: log);
       try {
-        final kinds = analyzeRule.getStringListFromRules(kindRules);
+        final kinds = await analyzeRule.getStringListFromRulesAsync(kindRules);
         searchBook.kind = kinds?.join(',');
         Debug.log(sourceUrl: source.bookSourceUrl, msg: '└${searchBook.kind ?? ""}', print: log);
       } catch (e) {
@@ -332,7 +332,7 @@ class BookListParser {
       // 获取字数（对应原项目 Line 242）
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取字数', print: log);
       try {
-        final wordCountStr = analyzeRule.getStringFromRules(wordCountRules);
+        final wordCountStr = await analyzeRule.getStringFromRulesAsync(wordCountRules);
         searchBook.wordCount = StringUtils.wordCountFormatFromString(
           wordCountStr,
         );
@@ -344,7 +344,7 @@ class BookListParser {
       // 获取最新章节
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取最新章节', print: log);
       try {
-        searchBook.latestChapterTitle = analyzeRule.getStringFromRules(
+        searchBook.latestChapterTitle = await analyzeRule.getStringFromRulesAsync(
           lastChapterRules,
         );
         Debug.log(sourceUrl: source.bookSourceUrl, msg: '└${searchBook.latestChapterTitle}', print: log);
@@ -355,7 +355,7 @@ class BookListParser {
       // 获取简介
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取简介', print: log);
       try {
-        final intro = analyzeRule.getStringFromRules(introRules);
+        final intro = await analyzeRule.getStringFromRulesAsync(introRules);
         searchBook.intro = HtmlFormatter.format(intro);
         Debug.log(sourceUrl: source.bookSourceUrl, msg: '└${searchBook.intro}', print: log);
       } catch (e) {
@@ -365,7 +365,7 @@ class BookListParser {
       // 获取封面链接
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取封面链接', print: log);
       try {
-        final coverUrl = analyzeRule.getStringFromRules(coverUrlRules);
+        final coverUrl = await analyzeRule.getStringFromRulesAsync(coverUrlRules);
         if (coverUrl.isNotEmpty) {
           searchBook.coverUrl = NetworkUtils.getAbsoluteURL(baseUrl, coverUrl);
         }
@@ -376,7 +376,7 @@ class BookListParser {
 
       // 获取详情页链接
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '┌获取详情页链接', print: log);
-      searchBook.bookUrl = analyzeRule.getStringFromRules(
+      searchBook.bookUrl = await analyzeRule.getStringFromRulesAsync(
         bookUrlRules,
         isUrl: true,
       );

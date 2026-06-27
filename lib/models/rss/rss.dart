@@ -111,7 +111,7 @@ class RssNotifier extends StateNotifier<RssState> {
     checkRedirect(rssSource, res);
 
     // 解析XML/HTML（对应原项目 Line 51）
-    return RssParserByRule.parseXML(
+    return await RssParserByRule.parseXML(
       sortName: sortName,
       sortUrl: sortUrl,
       redirectUrl: res.url,
@@ -165,7 +165,7 @@ class RssNotifier extends StateNotifier<RssState> {
         .setRedirectUrl(res.url);
 
     // 提取内容
-    return analyzeRule.getString(ruleContent);
+    return await analyzeRule.getStringAsync(ruleContent);
   }
 
   /// 检测重定向（对应原项目 Rss.checkRedirect Line 94-102）
@@ -220,7 +220,7 @@ class RssNotifier extends StateNotifier<RssState> {
       _checkRedirect(rssSource, res);
 
       // 解析XML/HTML（对应原项目 Line 51）
-      final (articles, nextUrl) = RssParserByRule.parseXML(
+      final (articles, nextUrl) = await RssParserByRule.parseXML(
         sortName: rssSource.sourceName,
         sortUrl: sortUrl,
         redirectUrl: res.url,
@@ -310,7 +310,7 @@ class RssNotifier extends StateNotifier<RssState> {
           .setRedirectUrl(res.url);
 
       // 提取内容
-      final content = analyzeRule.getString(ruleContent);
+      final content = await analyzeRule.getStringAsync(ruleContent);
 
       state = state.copyWith(isLoadingContent: false, articleContent: content);
     } catch (e) {

@@ -698,7 +698,14 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
 
     if (groups.isEmpty) {
       // 对应原项目 appDb.bookGroupDao.enableGroup(BookGroup.IdAll)
-      appDb.bookGroupDao.enableGroup(BookGroup.idAll);
+      // fire-and-forget 但捕获异常避免静默丢失（对齐原项目 launch{} 协程异常处理）
+      () async {
+        try {
+          await appDb.bookGroupDao.enableGroup(BookGroup.idAll);
+        } catch (e) {
+          debugPrint('enableGroup failed: $e');
+        }
+      }();
       return;
     }
 
