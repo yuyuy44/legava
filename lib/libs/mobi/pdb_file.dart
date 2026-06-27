@@ -28,20 +28,28 @@ class PDBFile {
   /// 记录数量
   late final int recordCount;
 
-  PDBFile(this.filePath) {
-    _loadFile();
+  /// 异步创建 PDBFile（对应原项目 PDBFile 构造，但使用 async I/O 避免阻塞主 isolate）
+  ///
+  /// 原项目使用同步 FileChannel + ByteBuffer 在 Dispatchers.IO 后台线程读取；
+  /// Flutter 主 isolate 同步读取会阻塞 UI，故改为 async factory。
+  static Future<PDBFile> create(String filePath) async {
+    final pdb = PDBFile._internal(filePath);
+    await pdb._loadFile();
+    return pdb;
   }
 
-  /// 从字节数据构造（用于测试）
+  PDBFile._internal(this.filePath);
+
+  /// 从字节数据构造（用于测试，保持同步）
   PDBFile.fromData(List<int> data) : filePath = '' {
     _fileData = data;
     _parseHeader();
   }
 
-  /// 加载文件数据
-  void _loadFile() {
+  /// 加载文件数据（异步，避免阻塞主 isolate）
+  Future<void> _loadFile() async {
     final file = File(filePath);
-    _fileData = file.readAsBytesSync();
+    _fileData = await file.readAsBytes();
     _parseHeader();
   }
 

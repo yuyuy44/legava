@@ -65,10 +65,12 @@ class MobiFile implements BaseLocalBookParse {
   }
 
   /// 读取 MOBI 文件（使用 libs/mobi 模块，对应原项目 MobiReader.readMobi）
-  MobiBook? _readMobi() {
+  ///
+  /// 异步以避免 PDBFile 文件读取阻塞主 isolate
+  Future<MobiBook?> _readMobi() async {
     try {
-      // 打开 PDB 文件
-      _pdbFile = PDBFile(book.bookUrl);
+      // 打开 PDB 文件（异步读取，避免阻塞主 isolate）
+      _pdbFile = await PDBFile.create(book.bookUrl);
 
       // 创建 MobiReader 并解析
       final reader = MobiReader();
@@ -81,19 +83,19 @@ class MobiFile implements BaseLocalBookParse {
     }
   }
 
-  /// 获取 MOBI 书籍数据（懒加载）
-  MobiBook? get _mobiBookData {
+  /// 获取 MOBI 书籍数据（懒加载，异步）
+  Future<MobiBook?> get _mobiBookData async {
     if (_mobiBook != null) {
       return _mobiBook;
     }
-    _mobiBook = _readMobi();
+    _mobiBook = await _readMobi();
     return _mobiBook;
   }
 
   @override
   Future<void> upBookInfo(Book book) async {
     try {
-      final mobiData = _getInstance(book)._mobiBookData;
+      final mobiData = await _getInstance(book)._mobiBookData;
 
       if (mobiData == null) {
         // 重置单例（对应原项目 mFile = null）
@@ -194,9 +196,9 @@ class MobiFile implements BaseLocalBookParse {
   }
 
   /// 获取章节列表（对应原项目 Line 90-178）
-  List<BookChapter> _getChapterList() {
+  Future<List<BookChapter>> _getChapterList() async {
     final chapterList = <BookChapter>[];
-    final mobiData = _mobiBookData;
+    final mobiData = await _mobiBookData;
 
     if (mobiData == null) {
       return chapterList;
@@ -323,8 +325,8 @@ class MobiFile implements BaseLocalBookParse {
   }
 
   /// 获取章节内容（对应原项目 Line 180-250）
-  String? _getContent(BookChapter chapter) {
-    final mobiData = _mobiBookData;
+  Future<String?> _getContent(BookChapter chapter) async {
+    final mobiData = await _mobiBookData;
 
     if (mobiData == null) {
       return null;
@@ -453,7 +455,7 @@ class MobiFile implements BaseLocalBookParse {
 
   /// 获取图片（对应原项目 Line 258-272）
   Future<Uint8List?> _getImage(String href) async {
-    final mobiData = _mobiBookData;
+    final mobiData = await _mobiBookData;
 
     if (mobiData == null) {
       return null;

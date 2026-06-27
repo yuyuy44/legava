@@ -20,6 +20,7 @@ import '../../data/app_database.dart'; // appDb
 import '../../constants/constants.dart'; // BookType
 // AppPattern.imgPattern
 import '../../constants/event_bus.dart' as event_bus; // EventBus 常量
+import '../../helpers/config/app_config.dart'; // AppConfig
 import '../../helpers/http/http_helper.dart'; // HttpHelper
 import '../../utils/md5_utils.dart'; // MD5Utils
 import '../../utils/network_utils.dart'; // NetworkUtils.getAbsoluteURL
@@ -115,7 +116,9 @@ class CacheBookService {
 
   /// 并发控制信号量（对应原项目 CacheBookService 的线程池）
   int _activeDownloads = 0;
-  static const int _maxConcurrent = 3;
+
+  /// 最大并发数（对应原项目 AppConfig.threadCount，对齐 check_source_service.dart）
+  int get _maxConcurrent => AppConfig.instance.threadCount;
 
   /// 图片下载互斥锁映射表（对应原项目 BookHelp.downloadImages）
   /// 防止同一张图片被多次下载

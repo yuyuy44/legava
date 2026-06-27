@@ -142,6 +142,14 @@ class WebDavXmlUtils {
     return list;
   }
 
+  /// _simpleParseResponse 使用的预编译 RegExp（避免每次调用重复编译）
+  static final RegExp _responsePattern = RegExp(r'<response[^>]*>(.*?)</response>', dotAll: true);
+  static final RegExp _hrefPattern = RegExp(r'<href[^>]*>([^<]+)</href>');
+  static final RegExp _displayNamePattern = RegExp(r'<displayname[^>]*>([^<]+)</displayname>');
+  static final RegExp _contentTypePattern = RegExp(r'<getcontenttype[^>]*>([^<]*)</getcontenttype>');
+  static final RegExp _resourceTypePattern = RegExp(r'<resourcetype[^>]*>([^<]*)</resourcetype>', dotAll: true);
+  static final RegExp _contentLengthPattern = RegExp(r'<getcontentlength[^>]*>([^<]+)</getcontentlength>');
+
   /// 简单解析响应（当标准XML解析失败时使用）
   static List<WebDavFile> _simpleParseResponse(
     String content,
@@ -152,22 +160,21 @@ class WebDavXmlUtils {
 
     try {
       // 查找所有response块
-      final responsePattern = RegExp(r'<response[^>]*>(.*?)</response>', dotAll: true);
-      final matches = responsePattern.allMatches(content);
+      final matches = _responsePattern.allMatches(content);
 
       for (final match in matches) {
         final responseContent = match.group(1);
         if (responseContent == null) continue;
 
         // 提取href
-        final hrefMatch = RegExp(r'<href[^>]*>([^<]+)</href>').firstMatch(responseContent);
+        final hrefMatch = _hrefPattern.firstMatch(responseContent);
         if (hrefMatch == null) continue;
         var href = hrefMatch.group(1)!.trim();
         href = URLDecoder.decode(href, encoding: utf8);
 
         // 提取displayname
         final displayNameMatch =
-            RegExp(r'<displayname[^>]*>([^<]+)</displayname>').firstMatch(responseContent);
+            _displayNamePattern.firstMatch(responseContent);
         String displayName = displayNameMatch?.group(1)?.trim() ?? '';
         if (displayName.isEmpty) {
           displayName = href.split('/').lastWhere((s) => s.isNotEmpty, orElse: () => '');
@@ -175,18 +182,17 @@ class WebDavXmlUtils {
 
         // 提取contenttype
         final contentTypeMatch =
-            RegExp(r'<getcontenttype[^>]*>([^<]*)</getcontenttype>').firstMatch(responseContent);
+            _contentTypePattern.firstMatch(responseContent);
         final contentType = contentTypeMatch?.group(1)?.trim() ?? '';
 
         // 提取resourcetype
         final resourceTypeMatch =
-            RegExp(r'<resourcetype[^>]*>([^<]*)</resourcetype>', dotAll: true)
-                .firstMatch(responseContent);
+            _resourceTypePattern.firstMatch(responseContent);
         final resourceType = resourceTypeMatch?.group(1)?.trim() ?? '';
 
         // 提取size
         final sizeMatch =
-            RegExp(r'<getcontentlength[^>]*>([^<]+)</getcontentlength>').firstMatch(responseContent);
+            _contentLengthPattern.firstMatch(responseContent);
         final size = sizeMatch != null ? int.tryParse(sizeMatch.group(1)!) ?? 0 : 0;
 
         // 构建完整URL
