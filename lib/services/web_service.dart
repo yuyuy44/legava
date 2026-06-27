@@ -20,6 +20,7 @@ import 'package:shelf_multipart/shelf_multipart.dart'; // multipart/form-data �
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../data/app_database.dart' show appDb;
 import '../data/entities/book.dart';
+import '../data/entities/book_chapter.dart'; // BookChapter
 import '../data/entities/book_source.dart';
 import '../data/entities/book_source_part.dart'; // BookSourcePart
 import '../data/entities/rss_source.dart';
@@ -1169,7 +1170,7 @@ class WebService {
         });
       }
 
-      List<dynamic> toc;
+      List<BookChapter> toc;
 
       if (BookType.hasType(book.type, BookType.local)) {
         // 本地书籍（对应原项目 Line 131-136）
@@ -1178,10 +1179,8 @@ class WebService {
         // 删除旧章节
         await appDb.bookChapterDao.deleteByBook(book.bookUrl);
 
-        // 插入新章节
-        for (final chapter in toc) {
-          await appDb.bookChapterDao.insertChapter(chapter: chapter);
-        }
+        // 批量插入新章节（单事务，避免逐条 await 的 N 次事务开销）
+        await appDb.bookChapterDao.insertChapter(chaptersList: toc);
 
         // 更新书籍
         await appDb.bookDao.updateBook(book: book);
@@ -1203,10 +1202,8 @@ class WebService {
         // 删除旧章节
         await appDb.bookChapterDao.deleteByBook(book.bookUrl);
 
-        // 插入新章节
-        for (final chapter in toc) {
-          await appDb.bookChapterDao.insertChapter(chapter: chapter);
-        }
+        // 批量插入新章节（单事务，避免逐条 await 的 N 次事务开销）
+        await appDb.bookChapterDao.insertChapter(chaptersList: toc);
 
         // 更新书籍
         await appDb.bookDao.updateBook(book: book);
@@ -1581,10 +1578,11 @@ class WebService {
       final body = await request.readAsString();
       final dataList = jsonDecode(body) as List;
 
-      for (final data in dataList) {
-        final rssSource = RssSource.fromJson(data as Map<String, dynamic>);
-        await appDb.rssSourceDao.deleteRssSource(rssSource: rssSource);
-      }
+      // 批量删除（单事务，避免逐条 await 的 N 次事务开销）
+      final rssSources = dataList
+          .map((data) => RssSource.fromJson(data as Map<String, dynamic>))
+          .toList();
+      await appDb.rssSourceDao.deleteRssSource(rssSourcesList: rssSources);
 
       return _jsonResponse({'isSuccess': true, 'data': '已执行'});
     } catch (e) {

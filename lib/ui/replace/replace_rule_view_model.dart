@@ -154,11 +154,12 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       final minOrder = await appDb.replaceRuleDao.minOrder ?? 0;
       var newOrder = minOrder - rules.length;
 
+      // 先在内存中修改所有规则，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
       for (final rule in rules) {
         newOrder++;
         rule.order = newOrder;
-        await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
       }
+      await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: rules);
     } catch (e) {
       Debug.log(msg: '置顶选中规则失败: $e', print: false);
     }
@@ -180,11 +181,12 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
     try {
       var maxOrder = await appDb.replaceRuleDao.maxOrder ?? 0;
 
+      // 先在内存中修改所有规则，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
       for (final rule in rules) {
         rule.order = maxOrder;
         maxOrder++;
-        await appDb.replaceRuleDao.updateReplaceRule(replaceRule: rule);
       }
+      await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: rules);
     } catch (e) {
       Debug.log(msg: '置底选中规则失败: $e', print: false);
     }

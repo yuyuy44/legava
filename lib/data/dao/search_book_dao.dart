@@ -192,6 +192,17 @@ class SearchBookDao extends DatabaseAccessor<AppDatabase>
     )..where((t) => t.name.equals(name) & t.author.equals(author))).go();
   }
 
+  /// 根据书源URL删除搜索结果（对应原项目 Room ForeignKey CASCADE 删除）
+  ///
+  /// 原项目 SearchBook 实体定义了 ForeignKey(bookSource, parentColumns=["bookSourceUrl"],
+  /// childColumns=["origin"], onDelete=CASCADE)，删除书源时自动级联删除。
+  /// drift 未定义外键约束，需手动级联删除。
+  Future<void> deleteByOrigin(String origin) async {
+    await (delete(
+      searchBooks,
+    )..where((t) => t.origin.equals(origin))).go();
+  }
+
   /// 清除过期的搜索结果（对应原项目 clearExpired）
   Future<void> clearExpired(int time) async {
     // 对应原项目 SearchBookDao.kt Line 65-66

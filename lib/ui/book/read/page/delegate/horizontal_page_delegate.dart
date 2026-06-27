@@ -11,6 +11,11 @@ import 'page_delegate.dart';
 abstract class HorizontalPageDelegate extends PageDelegate {
   HorizontalPageDelegate(super.readView);
 
+  /// 背景色 Paint 缓存（避免每帧创建新 Paint 对象）
+  /// color 依赖 ReadBookConfig.backgroundColor，每次绘制只更新 color
+  /// 对应原项目 PaintPool 的复用思想（Flutter 优化方案：实例字段缓存）
+  final Paint _bgPaint = Paint();
+
   /// 获取当前页 TextPage
   TextPage? get curTextPage => readView.pageFactory.curPage;
 
@@ -25,10 +30,11 @@ abstract class HorizontalPageDelegate extends PageDelegate {
   /// 动画层直接绘制 TextPage 时，TextPage.drawPage() 只绘制文字不绘制背景色。
   /// 必须先绘制背景色覆盖下方的 curPageWidget，否则动画效果不可见。
   void drawPageBackground(Canvas canvas) {
-    final bgColor = Color(ReadBookConfig.instance.backgroundColor);
+    // 复用 _bgPaint，仅更新 color（避免每帧创建新 Paint）
+    _bgPaint.color = Color(ReadBookConfig.instance.backgroundColor);
     canvas.drawRect(
       Rect.fromLTWH(0, 0, viewWidth.toDouble(), viewHeight.toDouble()),
-      Paint()..color = bgColor,
+      _bgPaint,
     );
   }
 

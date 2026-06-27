@@ -116,12 +116,17 @@ class RssSourceController {
       return ReturnData().setErrorMsg('转换源失败');
     }
 
+    // 先过滤出有效源，再批量插入（避免循环顺序 await 造成 N 次事务开销）
+    // 对齐原项目语义：原项目在 Room 后台线程逐条 insert（Room 默认每条独立事务），
+    // Flutter drift 批量插入在单事务中完成，性能更优且结果一致。
     for (final rssSource in rssSources) {
       if (rssSource.sourceName.isEmpty || rssSource.sourceUrl.isEmpty) {
         continue;
       }
-      await appDb.rssSourceDao.insertRssSource(rssSource: rssSource);
       okSources.add(rssSource);
+    }
+    if (okSources.isNotEmpty) {
+      await appDb.rssSourceDao.insertRssSource(rssSourcesList: okSources);
     }
 
     return ReturnData().setData(okSources);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart'; // Colors, Canvas, Paint
 import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legado_flutter/helpers/config/theme_config.dart'; // ThemeConfig
+import 'package:legado_flutter/helpers/paint_pool.dart'; // PaintPool
 import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart'; // ChapterProvider
 import 'base_column.dart';
 
@@ -90,31 +91,11 @@ class TextColumn extends BaseColumn {
     painter.paint(canvas, Offset(start, y));
 
     // 如果选中，绘制背景矩形（对应原项目 Line 67-69）
+    // 使用 PaintPool.selectedPaint 复用 Paint 对象，避免每个选中字符每次 draw 创建新 Paint
     if (_selected) {
-      // 从 view 获取 selectedPaint（view 应该是 ContentTextView）
-      Paint? selectedPaint;
-      if (view != null && view is Object) {
-        try {
-          // 尝试通过反射获取 selectedPaint 字段
-          // 注意：Dart 不支持直接反射访问私有字段，这里简化处理
-          selectedPaint = Paint()
-            ..color = Colors.blue.withValues(alpha: 0.3)
-            ..style = PaintingStyle.fill;
-        } catch (e) {
-          // 如果失败，使用默认画笔
-          selectedPaint = Paint()
-            ..color = Colors.blue.withValues(alpha: 0.3)
-            ..style = PaintingStyle.fill;
-        }
-      } else {
-        selectedPaint = Paint()
-          ..color = Colors.blue.withValues(alpha: 0.3)
-          ..style = PaintingStyle.fill;
-      }
-
       canvas.drawRect(
         Rect.fromLTWH(start, y, end - start, textLine.height),
-        selectedPaint,
+        PaintPool.selectedPaint,
       );
     }
   }

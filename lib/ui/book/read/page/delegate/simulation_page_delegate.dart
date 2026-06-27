@@ -90,6 +90,19 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   // 阴影宽度常量（对应原项目中使用的 25 像素）
   static const double _shadowWidth = 25.0;
 
+  // ---- 翻页阴影 Paint 缓存（避免每帧创建新 Paint 对象）----
+  // shader 依赖 rect，每次绘制只更新 shader，复用 Paint 对象
+  // 对应原项目 PaintPool 的复用思想（Flutter 优化方案：实例字段缓存）
+  final Paint _backShadowPaint = Paint();
+  final Paint _frontShadowPaint1 = Paint();
+  final Paint _frontShadowPaint2 = Paint();
+  final Paint _folderShadowPaint = Paint();
+
+  // 背面颜色矩阵 Paint（ColorFilter 固定，配置不变，使用 static final）
+  // 对应原项目 Line 326: canvas.drawBitmap(bitmap, mMatrix, mPaint)
+  static final Paint _backColorPaint = Paint()
+    ..colorFilter = const ColorFilter.matrix(_backColorMatrix);
+
   @override
   void setViewSize(int width, int height) {
     super.setViewSize(width, height);
@@ -657,9 +670,9 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       rightX,
       mMaxLength + mBezierStart1.dy,
     );
-    final shadowPaint = Paint()
-      ..shader = backShadowGradient.createShader(shadowRect);
-    canvas.drawRect(shadowRect, shadowPaint);
+    // 复用 _backShadowPaint，仅更新 shader（避免每帧创建新 Paint）
+    _backShadowPaint.shader = backShadowGradient.createShader(shadowRect);
+    canvas.drawRect(shadowRect, _backShadowPaint);
     canvas.restore();
 
     canvas.restore();
@@ -750,9 +763,9 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       rightX1,
       mBezierControl1.dy,
     );
-    final shadowPaint1 = Paint()
-      ..shader = frontShadowGradient1.createShader(shadowRect1);
-    canvas.drawRect(shadowRect1, shadowPaint1);
+    // 复用 _frontShadowPaint1，仅更新 shader（避免每帧创建新 Paint）
+    _frontShadowPaint1.shader = frontShadowGradient1.createShader(shadowRect1);
+    canvas.drawRect(shadowRect1, _frontShadowPaint1);
     canvas.restore();
 
     // ---- 第二段阴影：沿第二条贝塞尔曲线（对应原项目 Line 392-434）----
@@ -829,7 +842,7 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
         rightX2,
       );
     }
-    final shadowPaint2 = Paint()
+    final shadowPaint2 = _frontShadowPaint2
       ..shader = frontShadowGradient2.createShader(shadowRect2);
     canvas.drawRect(shadowRect2, shadowPaint2);
     canvas.restore();
@@ -939,11 +952,10 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
 
     // ---- 绘制镜像+颜色矩阵变换后的页面内容（对应原项目 Line 326: canvas.drawBitmap(bitmap, mMatrix, mPaint)）----
     // 使用 saveLayer 应用 ColorFilter，然后通过 transform 应用镜像矩阵，再绘制页面内容
+    // 复用 static final _backColorPaint（ColorFilter 固定不变）
     canvas.save();
     canvas.transform(matrix);
-    final backPaint = Paint()
-      ..colorFilter = const ColorFilter.matrix(_backColorMatrix);
-    canvas.saveLayer(null, backPaint);
+    canvas.saveLayer(null, _backColorPaint);
     page.drawPage(this, canvas);
     canvas.restore();
     canvas.restore();
@@ -962,9 +974,9 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       folderRight,
       mBezierStart1.dy + mMaxLength,
     );
-    final folderShadowPaint = Paint()
-      ..shader = folderShadowGradient.createShader(folderShadowRect);
-    canvas.drawRect(folderShadowRect, folderShadowPaint);
+    // 复用 _folderShadowPaint，仅更新 shader（避免每帧创建新 Paint）
+    _folderShadowPaint.shader = folderShadowGradient.createShader(folderShadowRect);
+    canvas.drawRect(folderShadowRect, _folderShadowPaint);
     canvas.restore();
 
     canvas.restore();

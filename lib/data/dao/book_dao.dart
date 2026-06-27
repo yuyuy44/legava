@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
 import '../../constants/book_type.dart';
 import '../entities/book.dart' as b;
+import 'book_chapter_dao.dart';
 
 part 'book_dao.g.dart';
 
@@ -175,15 +176,24 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   /// - 单个删除：deleteBook(book: book1)
   /// - 批量删除：deleteBook(booksList: [book1, book2])
   /// - 同时传入：deleteBook(book: b1, booksList: [b2, b3]) - 都执行
+  ///
+  /// 在事务内级联删除章节（对应原项目 Room ForeignKey CASCADE：
+  /// BookChapter → Book，onDelete=CASCADE）
   Future<void> deleteBook({b.Book? book, List<b.Book>? booksList}) async {
     await transaction(() async {
       if (book != null) {
+        // 级联删除章节（drift 未定义外键约束，需手动级联）
+        await BookChapterDao(attachedDatabase).deleteByBook(book.bookUrl);
         await (delete(
           books,
         )..where((tbl) => tbl.bookUrl.equals(book.bookUrl))).go();
       }
 
       if (booksList != null && booksList.isNotEmpty) {
+        // 级联删除章节（drift 未定义外键约束，需手动级联）
+        for (final item in booksList) {
+          await BookChapterDao(attachedDatabase).deleteByBook(item.bookUrl);
+        }
         await batch((b) {
           for (final item in booksList) {
             b.delete(books, _bookToCompanion(item));

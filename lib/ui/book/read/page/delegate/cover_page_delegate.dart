@@ -4,19 +4,12 @@ import '../entities/page_direction.dart';
 
 /// 封面翻页代理 - 对应原 Android 项目的 CoverPageDelegate.kt
 class CoverPageDelegate extends HorizontalPageDelegate {
-  // 阴影效果
-  late Paint shadowPaint;
+  // 阴影 Paint 缓存（避免每帧创建新 Paint 对象）
+  // shader 依赖 viewHeight，每次绘制只更新 shader，复用 Paint 对象
+  // 对应原项目 PaintPool 的复用思想（Flutter 优化方案：实例字段缓存）
+  final Paint _shadowPaint = Paint();
 
-  CoverPageDelegate(super.readView) {
-    _initShadow();
-  }
-
-  void _initShadow() {
-    shadowPaint = Paint()
-      ..shader = LinearGradient(
-        colors: [const Color(0x66111111), const Color(0x00000000)],
-      ).createShader(const Rect.fromLTWH(0, 0, 30, 800));
-  }
+  CoverPageDelegate(super.readView);
 
   @override
   void onDraw(Canvas canvas) {
@@ -76,16 +69,16 @@ class CoverPageDelegate extends HorizontalPageDelegate {
     canvas.save();
     canvas.translate(dx, 0);
 
-    final shadowPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.centerLeft,
-        end: Alignment.centerRight,
-        colors: [const Color(0x66111111), const Color(0x00000000)],
-      ).createShader(Rect.fromLTWH(0, 0, 30, viewHeight.toDouble()));
+    // 复用 _shadowPaint，仅更新 shader（避免每帧创建新 Paint）
+    _shadowPaint.shader = LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: [const Color(0x66111111), const Color(0x00000000)],
+    ).createShader(Rect.fromLTWH(0, 0, 30, viewHeight.toDouble()));
 
     canvas.drawRect(
       Rect.fromLTWH(0, 0, 30, viewHeight.toDouble()),
-      shadowPaint,
+      _shadowPaint,
     );
 
     canvas.restore();

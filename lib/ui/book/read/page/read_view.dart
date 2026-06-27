@@ -1274,13 +1274,23 @@ class _SelectionHandlePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color;
+    // 复用 Paint 对象：fillPaint 用于 drawPath，linePaint 用于 drawLine
+    // 避免在 _drawLeftHandle/_drawRightHandle 中重复创建 Paint
+    final fillPaint = Paint()..color = color;
+    final linePaint = Paint()
+      ..color = color
+      ..strokeWidth = 2.0;
 
-    _drawLeftHandle(canvas, paint, startPos);
-    _drawRightHandle(canvas, paint, endPos);
+    _drawLeftHandle(canvas, fillPaint, linePaint, startPos);
+    _drawRightHandle(canvas, fillPaint, linePaint, endPos);
   }
 
-  void _drawLeftHandle(Canvas canvas, Paint paint, Offset pos) {
+  void _drawLeftHandle(
+    Canvas canvas,
+    Paint fillPaint,
+    Paint linePaint,
+    Offset pos,
+  ) {
     final cx = pos.dx - handleSize / 2;
     final cy = pos.dy + handleSize / 2;
     final r = handleSize / 2;
@@ -1299,18 +1309,21 @@ class _SelectionHandlePainter extends CustomPainter {
     );
     path.close();
 
-    canvas.drawPath(path, paint);
+    canvas.drawPath(path, fillPaint);
 
     canvas.drawLine(
       Offset(pos.dx, pos.dy - r),
       Offset(pos.dx, pos.dy),
-      Paint()
-        ..color = color
-        ..strokeWidth = 2.0,
+      linePaint,
     );
   }
 
-  void _drawRightHandle(Canvas canvas, Paint paint, Offset pos) {
+  void _drawRightHandle(
+    Canvas canvas,
+    Paint fillPaint,
+    Paint linePaint,
+    Offset pos,
+  ) {
     final cx = pos.dx + handleSize / 2;
     final cy = pos.dy + handleSize / 2;
     final r = handleSize / 2;
@@ -1329,14 +1342,12 @@ class _SelectionHandlePainter extends CustomPainter {
     );
     path.close();
 
-    canvas.drawPath(path, paint);
+    canvas.drawPath(path, fillPaint);
 
     canvas.drawLine(
       Offset(pos.dx, pos.dy - r),
       Offset(pos.dx, pos.dy),
-      Paint()
-        ..color = color
-        ..strokeWidth = 2.0,
+      linePaint,
     );
   }
 

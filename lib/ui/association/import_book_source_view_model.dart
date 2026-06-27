@@ -434,10 +434,8 @@ class ImportBookSourceViewModel extends StateNotifier<ImportBookSourceState> {
     }
 
     try {
-      // 批量插入数据库（循环插入）
-      for (final source in selectedSources) {
-        await appDb.bookSourceDao.insertBookSource(bookSource: source);
-      }
+      // 批量插入数据库（单事务，避免逐条 await 的 N 次事务开销）
+      await appDb.bookSourceDao.insertBookSource(bookSourcesList: selectedSources);
 
       state = state.copyWith(error: null, successCount: selectedSources.length);
     } catch (e) {

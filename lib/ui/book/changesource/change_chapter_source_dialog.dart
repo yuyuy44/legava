@@ -48,9 +48,15 @@ class _ChangeChapterSourceDialogState
   final ScrollController _tocScrollController = ScrollController();
   final FocusNode _searchFocusNode = FocusNode();
 
+  /// 保存 ChangeChapterSourceViewModel 引用，用于 dispose 中安全访问
+  /// （对应 Riverpod 规范：dispose 中不可使用 ref）
+  ChangeChapterSourceViewModel? _chapterSourceNotifier;
+
   @override
   void initState() {
     super.initState();
+    // 在 initState 中保存 notifier 引用，dispose 中不可使用 ref
+    _chapterSourceNotifier = ref.read(changeChapterSourceProvider.notifier);
 
     // 初始化
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -96,7 +102,8 @@ class _ChangeChapterSourceDialogState
     _tocScrollController.dispose();
     _searchFocusNode.dispose();
     // 对应原项目 onDestroy: 清除 searchFinishCallback
-    ref.read(changeChapterSourceProvider.notifier).searchFinishCallback = null;
+    // 使用 initState 中保存的引用，避免 dispose 中使用 ref（Riverpod 规范）
+    _chapterSourceNotifier?.searchFinishCallback = null;
     super.dispose();
   }
 

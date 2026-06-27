@@ -113,9 +113,15 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   // 是否刚初始化数据（对应原项目 justInitData Line 255）
   bool _justInitData = false;
 
+  /// 保存 ReadMangaNotifier 引用，避免在 dispose 中使用 ref（Riverpod 规范）
+  ReadMangaNotifier? _readMangaNotifier;
+
   @override
   void initState() {
     super.initState();
+
+    // 保存 ReadMangaNotifier 引用，避免在 dispose 中使用 ref（Riverpod 规范）
+    _readMangaNotifier = ref.read(readMangaProvider.notifier);
 
     // 注册生命周期观察者（对应原项目 onResume/onPause）
     WidgetsBinding.instance.addObserver(this);
@@ -178,7 +184,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
     _scrollController.dispose();
 
     // 取消预下载任务（对应原项目 ReadManga.cancelPreDownloadTask Line 378）
-    ref.read(readMangaProvider.notifier).cancelPreDownloadTask();
+    _readMangaNotifier?.cancelPreDownloadTask();
 
     super.dispose();
   }

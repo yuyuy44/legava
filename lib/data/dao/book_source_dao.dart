@@ -8,6 +8,7 @@ import 'dart:convert'; // JSON 序列化/反序列化
 import '../app_database_schema.dart';
 import '../entities/book_source.dart' as bs;
 import '../entities/book_source_part.dart'; // BookSourcePart
+import 'search_book_dao.dart'; // SearchBookDao（级联删除用）
 // 导入 Rule 类用于解析
 import '../entities/rule/explore_rule.dart';
 import '../entities/rule/search_rule.dart';
@@ -259,12 +260,22 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// 删除书源（对应原项目 delete）
+  ///
+  /// 在事务内级联删除搜索结果（对应原项目 Room ForeignKey CASCADE：
+  /// SearchBook → BookSource，onDelete=CASCADE）
   Future<void> deleteBookSource(bs.BookSource bookSource) async {
     // 对应原项目 BookSourceDao.kt Line 264-265
     // @Delete
-    await (delete(
-      bookSources,
-    )..where((tbl) => tbl.bookSourceUrl.equals(bookSource.bookSourceUrl))).go();
+    await transaction(() async {
+      // 级联删除搜索结果（drift 未定义外键约束，需手动级联）
+      await SearchBookDao(attachedDatabase).deleteByOrigin(
+        bookSource.bookSourceUrl,
+      );
+      await (delete(
+        bookSources,
+      )..where((tbl) => tbl.bookSourceUrl.equals(bookSource.bookSourceUrl)))
+          .go();
+    });
   }
 
   /// 根据 URL 删除书源（对应原项目 delete(key)）
@@ -272,6 +283,9 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 支持单个和批量删除：
   /// - 单个删除：deleteByUrl(key: url)
   /// - 批量删除：deleteByUrl(bookSourcesList: [s1, s2])
+  ///
+  /// 在事务内级联删除搜索结果（对应原项目 Room ForeignKey CASCADE：
+  /// SearchBook → BookSource，onDelete=CASCADE）
   Future<void> deleteByUrl({
     String? key,
     List<bs.BookSource>? bookSourcesList,
@@ -280,6 +294,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     await transaction(() async {
       // 单个删除
       if (key != null) {
+        // 级联删除搜索结果（drift 未定义外键约束，需手动级联）
+        await SearchBookDao(attachedDatabase).deleteByOrigin(key);
         // 对应原项目 BookSourceDao.kt Line 267-268
         // delete from book_sources where bookSourceUrl = :key
         await (delete(
@@ -289,6 +305,12 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
 
       // 批量删除
       if (bookSourcesList != null && bookSourcesList.isNotEmpty) {
+        // 级联删除搜索结果（drift 未定义外键约束，需手动级联）
+        for (final item in bookSourcesList) {
+          await SearchBookDao(attachedDatabase).deleteByOrigin(
+            item.bookSourceUrl,
+          );
+        }
         // 对应原项目 BookSourceDao.kt Line 270-275
         await batch((b) {
           for (final item in bookSourcesList) {
@@ -307,9 +329,16 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
   /// 批量删除书源（对应原项目 delete(bookSources: List< BookSourcePart >)）
   ///
   /// 对应原项目 BookSourceDao.kt Line 270-275:
+  /// 在事务内级联删除搜索结果（对应原项目 Room ForeignKey CASCADE）
   Future<void> deleteBookSources(List<BookSourcePart> sources) async {
     // 使用 transaction 确保原子性（对应原项目 @Transaction）
     await transaction(() async {
+      // 级联删除搜索结果（drift 未定义外键约束，需手动级联）
+      for (final source in sources) {
+        await SearchBookDao(attachedDatabase).deleteByOrigin(
+          source.bookSourceUrl,
+        );
+      }
       await batch((b) {
         for (final source in sources) {
           // 对应原项目 Line 273: delete(bs.bookSourceUrl)

@@ -9,6 +9,7 @@ import '../../data/entities/rss_source.dart';
 import '../../utils/a_cache.dart';
 import '../../utils/md5_utils.dart';
 import '../../utils/network_utils.dart';
+import '../../constants/app_pattern.dart'; // AppPattern
 
 /// 订阅源扩展类
 class RssSourceExtensions {
@@ -130,7 +131,7 @@ class RssSourceExtensions {
 
       // 对应原项目: str?.split("(&&|\n)+".toRegex())?.forEach { sort -> ... }
       if (str != null) {
-        final parts = str.split(RegExp(r'(&&|\n)+'));
+        final parts = str.split(AppPattern.exploreKindSplitRegex);
         for (final sort in parts) {
           // 对应原项目: val name = sort.substringBefore("::")
           final name = _substringBefore(sort, '::');

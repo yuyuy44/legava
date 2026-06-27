@@ -315,10 +315,8 @@ class ImportRssSourceViewModel extends StateNotifier<ImportRssSourceState> {
         return;
       }
 
-      // 插入数据库（循环插入）
-      for (final source in selectedSources) {
-        await appDb.rssSourceDao.insertRssSource(rssSource: source);
-      }
+      // 批量插入数据库（单事务，避免逐条 await 的 N 次事务开销）
+      await appDb.rssSourceDao.insertRssSource(rssSourcesList: selectedSources);
 
       state = state.copyWith(
         isLoading: false,

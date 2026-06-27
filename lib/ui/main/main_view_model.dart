@@ -547,10 +547,8 @@ class MainViewModel extends StateNotifier<MainState> {
       // 删除默认的 HTTP TTS 数据（对应原项目 Line 114）
       await appDb.httpTTSDao.deleteDefault();
 
-      // 插入新的 HTTP TTS 数据（对应原项目 Line 115）
-      for (final httpTTS in httpTTSList) {
-        await appDb.httpTTSDao.insertHttpTTS(tts: httpTTS);
-      }
+      // 批量插入新的 HTTP TTS 数据（单事务，对应原项目 Line 115）
+      await appDb.httpTTSDao.insertHttpTTS(ttsList: httpTTSList);
     } catch (e) {
       // 原项目无对应日志
     }

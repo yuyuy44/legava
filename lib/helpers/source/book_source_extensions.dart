@@ -11,6 +11,7 @@ import '../../data/entities/book_source_part.dart';
 import '../../data/entities/rule/explore_kind.dart';
 import '../../utils/a_cache.dart'; // ACache
 import '../../utils/js_engine/js_engine_manager.dart'; // JsEngineManager
+import '../../constants/app_pattern.dart'; // AppPattern
 
 /// BookSource 扩展
 extension BookSourceExtensions on BookSource {
@@ -124,7 +125,7 @@ extension BookSourceExtensions on BookSource {
         } else {
           // 字符串格式：title1::url1&&title2::url2
           // 对应原项目: ruleStr.split("(&&|\n)+".toRegex()).forEach { kindStr -> ... }
-          final kindStrs = ruleStr.split(RegExp(r'(&&|\n)+'));
+          final kindStrs = ruleStr.split(AppPattern.exploreKindSplitRegex);
           for (final kindStr in kindStrs) {
             // 对应原项目: 不跳过空字符串，直接解析
             final kindCfg = kindStr.split('::');

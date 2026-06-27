@@ -14,6 +14,7 @@ import 'delegate/page_delegate.dart'; // PageDelegate
 import 'auto_pager.dart'; // AutoPager
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
+import 'package:legado_flutter/helpers/paint_pool.dart'; // PaintPool
 import 'package:legado_flutter/models/image_provider.dart'; // ImageProviderManager
 import 'package:legado_flutter/ui/widget/dialog/photo_dialog.dart'; // PhotoDialog
 // ReadBook
@@ -973,9 +974,8 @@ class _ContentTextViewState extends State<ContentTextView> {
               selectStart: selectStart,
               selectEnd: selectEnd,
               isSelecting: isSelecting,
-              selectedPaint: Paint()
-                ..color = Colors.blue.withValues(alpha: 0.3)
-                ..style = PaintingStyle.fill,
+              // 复用 PaintPool.selectedPaint，避免每次重建创建新 Paint
+              selectedPaint: PaintPool.selectedPaint,
               canvasWidth: constraints.maxWidth,
               clickableAreas: _clickableAreas,
               callBack: callBack, // 传递回调接口
@@ -1127,7 +1127,6 @@ class _ContentTextViewPainter extends CustomPainter {
   /// 绘制选择手柄（对应原项目 ic_cursor_left / ic_cursor_right）
   void _drawSelectionHandles(Canvas canvas) {
     final handleRadius = ContentTextView.handleRadius;
-    final handleColor = Colors.blue;
 
     // 绘制起始手柄（左侧，对应原项目 cursorLeft）
     if (startHandlePosition != null) {
@@ -1139,21 +1138,16 @@ class _ContentTextViewPainter extends CustomPainter {
       );
 
       // 绘制连接线（从文字底部到手柄圆心）
-      final linePaint = Paint()
-        ..color = handleColor
-        ..strokeWidth = 2.0
-        ..style = PaintingStyle.stroke;
+      // 复用 PaintPool.handleLinePaint，避免每次重绘创建新 Paint
       canvas.drawLine(
         Offset(pos.dx, pos.dy),
         handleCenter,
-        linePaint,
+        PaintPool.handleLinePaint,
       );
 
       // 绘制圆形手柄
-      final handlePaint = Paint()
-        ..color = handleColor
-        ..style = PaintingStyle.fill;
-      canvas.drawCircle(handleCenter, handleRadius, handlePaint);
+      // 复用 PaintPool.handleCirclePaint，避免每次重绘创建新 Paint
+      canvas.drawCircle(handleCenter, handleRadius, PaintPool.handleCirclePaint);
     }
 
     // 绘制结束手柄（右侧，对应原项目 cursorRight）
@@ -1166,21 +1160,16 @@ class _ContentTextViewPainter extends CustomPainter {
       );
 
       // 绘制连接线（从文字底部到手柄圆心）
-      final linePaint = Paint()
-        ..color = handleColor
-        ..strokeWidth = 2.0
-        ..style = PaintingStyle.stroke;
+      // 复用 PaintPool.handleLinePaint，避免每次重绘创建新 Paint
       canvas.drawLine(
         Offset(pos.dx, pos.dy),
         handleCenter,
-        linePaint,
+        PaintPool.handleLinePaint,
       );
 
       // 绘制圆形手柄
-      final handlePaint = Paint()
-        ..color = handleColor
-        ..style = PaintingStyle.fill;
-      canvas.drawCircle(handleCenter, handleRadius, handlePaint);
+      // 复用 PaintPool.handleCirclePaint，避免每次重绘创建新 Paint
+      canvas.drawCircle(handleCenter, handleRadius, PaintPool.handleCirclePaint);
     }
   }
 
@@ -1288,19 +1277,17 @@ class _ContentTextViewPainter extends CustomPainter {
       final offsetX = rect.left + (rectWidth - scaledWidth) / 2;
       final offsetY = rect.top + (rectHeight - scaledHeight) / 2;
 
-      final paint = Paint()..filterQuality = FilterQuality.high;
+      // 复用 PaintPool.imagePaint，避免每次绘制图片创建新 Paint
       canvas.drawImageRect(
         cachedImage,
         Rect.fromLTWH(0, 0, imageWidth, imageHeight),
         Rect.fromLTWH(offsetX, offsetY, scaledWidth, scaledHeight),
-        paint,
+        PaintPool.imagePaint,
       );
     } else {
       // 加载中或加载失败：绘制占位符
-      final paint = Paint()
-        ..color = Colors.grey.withValues(alpha: 0.3)
-        ..style = PaintingStyle.fill;
-      canvas.drawRect(rect, paint);
+      // 复用 PaintPool.imagePlaceholderPaint，避免每次创建新 Paint
+      canvas.drawRect(rect, PaintPool.imagePlaceholderPaint);
 
       // 绘制占位符文本
       final textPainter = TextPainter(
@@ -1349,17 +1336,12 @@ class _ContentTextViewPainter extends CustomPainter {
     }
 
     // 绘制按钮样式矩形
-    final paint = Paint()
-      ..color = Colors.blue.withValues(alpha: 0.2)
-      ..style = PaintingStyle.fill;
-    canvas.drawRect(rect, paint);
+    // 复用 PaintPool.buttonBgPaint，避免每次创建新 Paint
+    canvas.drawRect(rect, PaintPool.buttonBgPaint);
 
     // 绘制边框
-    final borderPaint = Paint()
-      ..color = Colors.blue
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-    canvas.drawRect(rect, borderPaint);
+    // 复用 PaintPool.buttonBorderPaint，避免每次创建新 Paint
+    canvas.drawRect(rect, PaintPool.buttonBorderPaint);
   }
 
   /// 绘制段评列（对应原项目 ReviewColumn.draw）
@@ -1385,10 +1367,8 @@ class _ContentTextViewPainter extends CustomPainter {
     }
 
     // 绘制段评图标占位符
-    final paint = Paint()
-      ..color = Colors.orange.withValues(alpha: 0.2)
-      ..style = PaintingStyle.fill;
-    canvas.drawRect(rect, paint);
+    // 复用 PaintPool.reviewBgPaint，避免每次创建新 Paint
+    canvas.drawRect(rect, PaintPool.reviewBgPaint);
 
     // 绘制占位符文本
     final textPainter = TextPainter(

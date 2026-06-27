@@ -345,12 +345,13 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   /// 启用/禁用书源（对应原项目 enable）
   Future<void> enableSources(bool enable, List<BookSourcePart> sources) async {
     try {
-      for (final source in sources) {
-        await _bookSourceDao.enable(
-          bookSourceUrl: source.bookSourceUrl,
-          enable: enable,
-        );
-      }
+      // 批量更新（单事务，避免逐条 await 的 N 次事务开销）
+      await _bookSourceDao.enable(
+        enable: enable,
+        bookSourcesList: sources
+            .map((s) => BookSource(bookSourceUrl: s.bookSourceUrl))
+            .toList(),
+      );
     } catch (e) {
       AppLog().put('BookSourceManage: 启用/禁用书源失败', error: e);
     }
@@ -391,12 +392,13 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
     List<BookSourcePart> sources,
   ) async {
     try {
-      for (final source in sources) {
-        await _bookSourceDao.enableExplore(
-          bookSourceUrl: source.bookSourceUrl,
-          enable: enable,
-        );
-      }
+      // 批量更新（单事务，避免逐条 await 的 N 次事务开销）
+      await _bookSourceDao.enableExplore(
+        enable: enable,
+        bookSourcesList: sources
+            .map((s) => BookSource(bookSourceUrl: s.bookSourceUrl))
+            .toList(),
+      );
     } catch (e) {
       AppLog().put('BookSourceManage: 启用/禁用发现失败', error: e);
     }
@@ -415,14 +417,17 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   /// 添加到分组（对应原项目 selectionAddToGroups）
   Future<void> addToGroups(List<BookSourcePart> sources, String groups) async {
     try {
+      // 先在内存中修改所有源，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
+      final bookSources = <BookSource>[];
       for (final source in sources) {
         final copy = source.copyWith();
         copy.addGroup(groups);
-        await _bookSourceDao.upGroup(
+        bookSources.add(BookSource(
           bookSourceUrl: copy.bookSourceUrl,
           bookSourceGroup: copy.bookSourceGroup,
-        );
+        ));
       }
+      await _bookSourceDao.upGroup(bookSourcesList: bookSources);
     } catch (e) {
       AppLog().put('BookSourceManage: 添加到分组失败', error: e);
     }
@@ -434,14 +439,17 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
     String groups,
   ) async {
     try {
+      // 先在内存中修改所有源，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
+      final bookSources = <BookSource>[];
       for (final source in sources) {
         final copy = source.copyWith();
         copy.removeGroup(groups);
-        await _bookSourceDao.upGroup(
+        bookSources.add(BookSource(
           bookSourceUrl: copy.bookSourceUrl,
           bookSourceGroup: copy.bookSourceGroup,
-        );
+        ));
       }
+      await _bookSourceDao.upGroup(bookSourcesList: bookSources);
     } catch (e) {
       AppLog().put('BookSourceManage: 从分组移除失败', error: e);
     }

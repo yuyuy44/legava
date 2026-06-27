@@ -5,7 +5,6 @@
 /// 负责从 ZIP 备份文件恢复书籍、书源、配置等数据
 library;
 
-import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +31,7 @@ import '../book/book_extensions.dart';
 import '../storage/backup_config.dart';
 import '../storage/backup_aes.dart';
 import '../storage/backup.dart';
+import '../../utils/json_extensions.dart'; // JsonExtensions
 import '../storage/import_old_data.dart';
 import '../config/local_config.dart';
 import '../config/read_book_config.dart';
@@ -303,7 +303,8 @@ class Restore {
       }
 
       final json = await file.readAsString();
-      final list = jsonDecode(json) as List;
+      // 备份文件可能较大（含大量书源/书籍），使用 isolate 解码避免阻塞 UI
+      final list = await JsonExtensions.decodeInIsolate(json) as List;
       final result = list
           .map((item) => fromJson(item as Map<String, dynamic>))
           .toList();
@@ -389,10 +390,8 @@ class Restore {
     );
     if (bookmarks == null || bookmarks.isEmpty) return;
 
-    // BookmarkDao 没有批量插入方法，逐个插入
-    for (final bookmark in bookmarks) {
-      await appDb.bookmarkDao.insertBookmark(bookmark: bookmark);
-    }
+    // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
+    await appDb.bookmarkDao.insertBookmark(bookmarks: bookmarks);
   }
 
   /// 恢复书籍分组（对应原项目的 bookGroup.json 恢复逻辑）
@@ -400,10 +399,8 @@ class Restore {
     final groups = await _fileToList(dir, 'bookGroup.json', BookGroup.fromJson);
     if (groups == null || groups.isEmpty) return;
 
-    // BookGroupDao 没有批量插入方法，逐个插入
-    for (final group in groups) {
-      await appDb.bookGroupDao.insertBookGroup(bookGroup: group);
-    }
+    // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
+    await appDb.bookGroupDao.insertBookGroup(bookGroupList: groups);
   }
 
   /// 恢复书源（对应原项目的 bookSource.json 恢复逻辑）
@@ -444,10 +441,8 @@ class Restore {
     final stars = await _fileToList(dir, 'rssStar.json', RssStar.fromJson);
     if (stars == null || stars.isEmpty) return;
 
-    // RssStarDao 没有批量插入方法，逐个插入
-    for (final star in stars) {
-      await appDb.rssStarDao.insertRssStar(star: star);
-    }
+    // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
+    await appDb.rssStarDao.insertRssStar(starList: stars);
   }
 
   /// 恢复替换规则（对应原项目的 replaceRule.json 恢复逻辑）
@@ -459,10 +454,8 @@ class Restore {
     );
     if (rules == null || rules.isEmpty) return;
 
-    // ReplaceRuleDao 没有批量插入方法，逐个插入
-    for (final rule in rules) {
-      await appDb.replaceRuleDao.insertReplaceRule(replaceRule: rule);
-    }
+    // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
+    await appDb.replaceRuleDao.insertReplaceRule(replaceRulesList: rules);
   }
 
   /// 恢复搜索历史（对应原项目的 searchHistory.json 恢复逻辑）
@@ -474,10 +467,8 @@ class Restore {
     );
     if (keywords == null || keywords.isEmpty) return;
 
-    // SearchKeywordDao 没有批量插入方法，逐个插入
-    for (final keyword in keywords) {
-      await appDb.searchKeywordDao.insertKeyword(keyword: keyword);
-    }
+    // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
+    await appDb.searchKeywordDao.insertKeyword(keywordList: keywords);
   }
 
   /// 恢复源订阅（对应原项目的 sourceSub.json 恢复逻辑）
@@ -485,10 +476,8 @@ class Restore {
     final subs = await _fileToList(dir, 'sourceSub.json', RuleSub.fromJson);
     if (subs == null || subs.isEmpty) return;
 
-    // RuleSubDao 没有批量插入方法，逐个插入
-    for (final sub in subs) {
-      await appDb.ruleSubDao.insertRuleSub(ruleSub: sub);
-    }
+    // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
+    await appDb.ruleSubDao.insertRuleSub(ruleSubList: subs);
   }
 
   /// 恢复 TXT 目录规则（对应原项目的 txtTocRule.json 恢复逻辑）
@@ -500,10 +489,8 @@ class Restore {
     );
     if (rules == null || rules.isEmpty) return;
 
-    // TxtTocRuleDao 没有批量插入方法，逐个插入
-    for (final rule in rules) {
-      await appDb.txtTocRuleDao.insertTxtTocRule(rule: rule);
-    }
+    // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
+    await appDb.txtTocRuleDao.insertTxtTocRule(ruleList: rules);
   }
 
   /// 恢复 HTTP TTS（对应原项目的 httpTTS.json 恢复逻辑）
@@ -511,10 +498,8 @@ class Restore {
     final ttsList = await _fileToList(dir, 'httpTTS.json', HttpTTS.fromJson);
     if (ttsList == null || ttsList.isEmpty) return;
 
-    // HttpTTSDao 没有批量插入方法，逐个插入
-    for (final tts in ttsList) {
-      await appDb.httpTTSDao.insertHttpTTS(tts: tts);
-    }
+    // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
+    await appDb.httpTTSDao.insertHttpTTS(ttsList: ttsList);
   }
 
   /// 恢复词典规则（对应原项目的 dictRule.json 恢复逻辑）
@@ -522,10 +507,8 @@ class Restore {
     final rules = await _fileToList(dir, 'dictRule.json', DictRule.fromJson);
     if (rules == null || rules.isEmpty) return;
 
-    // DictRuleDao 没有批量插入方法，逐个插入
-    for (final rule in rules) {
-      await appDb.dictRuleDao.insertDictRule(dictRule: rule);
-    }
+    // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
+    await appDb.dictRuleDao.insertDictRule(dictRuleList: rules);
   }
 
   /// 恢复键盘辅助（对应原项目的 keyboardAssists.json 恢复逻辑）
@@ -537,10 +520,8 @@ class Restore {
     );
     if (assists == null || assists.isEmpty) return;
 
-    // KeyboardAssistsDao 没有批量插入方法，逐个插入
-    for (final assist in assists) {
-      await appDb.keyboardAssistsDao.insertKeyboardAssist(assist: assist);
-    }
+    // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
+    await appDb.keyboardAssistsDao.insertKeyboardAssist(assistList: assists);
   }
 
   /// 恢复阅读记录（对应原项目的 readRecord.json 恢复逻辑）
@@ -587,13 +568,11 @@ class Restore {
         json = aes.decryptStr(json);
       }
 
-      final servers = jsonDecode(json) as List;
+      final servers = await JsonExtensions.decodeInIsolate(json) as List;
       final serverList = servers.map((s) => Server.fromJson(s)).toList();
 
-      // ServerDao 没有批量插入方法，逐个插入
-      for (final server in serverList) {
-        await appDb.serverDao.insertServer(server: server);
-      }
+      // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
+      await appDb.serverDao.insertServer(serverList: serverList);
     } catch (e) {
       AppLog().put('恢复服务器配置出错\n$e', error: e);
     }

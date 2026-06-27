@@ -8,6 +8,7 @@ import 'package:legado_flutter/ui/book/read/page/provider/text_chapter_layout.da
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legado_flutter/helpers/config/theme_config.dart'; // ThemeConfig
+import 'package:legado_flutter/helpers/paint_pool.dart'; // PaintPool
 import 'package:legado_flutter/models/read_book.dart'; // ReadBookNotifier (对应原项目 ReadBook)
 
 /// 文本行实体 - 对应原 Android 项目的 TextLine.kt
@@ -219,15 +220,12 @@ class TextLine {
     // 墨水屏模式下的朗读和搜索下划线（对应原项目 Line 164-172）
     if (AppConfig.instance.isEInkMode &&
         (isReadAloud || searchResultColumnCount > 0)) {
-      final underlinePaint = Paint()
-        ..color =
-            const Color(0xFF666666) // 默认灰色，与原项目一致
-        ..strokeWidth = 1.0; // Flutter 中 1dp = 1.0
+      // 使用 PaintPool.underlinePaint 复用 Paint 对象
       final lineY = height - 1.0;
       canvas.drawLine(
         Offset(lineStart + indentWidth, lineY),
         Offset(lineEnd, lineY),
-        underlinePaint,
+        PaintPool.underlinePaint,
       );
     }
 
@@ -307,14 +305,12 @@ class TextLine {
     }
 
     // 绘制选中列的背景矩形（对应原项目 Line 207-212）
+    // 使用 PaintPool.selectedPaint 复用 Paint 对象，避免每行选中字符创建新 Paint
     for (final column in columns) {
       if (column is TextColumn && column.selected) {
-        final selectedPaint = Paint()
-          ..color = Colors.blue.withValues(alpha: 0.3)
-          ..style = PaintingStyle.fill;
         canvas.drawRect(
           Rect.fromLTWH(column.start, 0.0, column.end - column.start, height),
-          selectedPaint,
+          PaintPool.selectedPaint,
         );
       }
     }
@@ -334,15 +330,12 @@ class TextLine {
 
   /// 绘制下划线（对应原项目 TextLine.drawUnderline Line 218-227）
   void drawUnderline(Canvas canvas) {
-    final underlinePaint = Paint()
-      ..color =
-          const Color(0xFF666666) // 默认灰色，与原项目一致
-      ..strokeWidth = 1.0;
+    // 使用 PaintPool.underlinePaint 复用 Paint 对象
     final lineY = height - 1.0;
     canvas.drawLine(
       Offset(lineStart + indentWidth, lineY),
       Offset(lineEnd, lineY),
-      underlinePaint,
+      PaintPool.underlinePaint,
     );
   }
 

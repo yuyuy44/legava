@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import '../constants/app_log.dart'; // AppLog
+import '../constants/app_pattern.dart'; // AppPattern
 import '../constants/event_bus.dart' as event_constants;
 import '../utils/event_bus_extensions.dart'; // EventBus class + eventBus instance
 import '../ui/app_router.dart'; // navigatorKey, appRouter
@@ -27,7 +28,7 @@ class SharedReceiverActivity {
     }
 
     // 提取 URL（对应原项目 Line 48-53）
-    final urls = text.split(RegExp(r'\s+'));
+    final urls = text.split(AppPattern.spaceRegex);
     final result = <String>[];
 
     for (final url in urls) {

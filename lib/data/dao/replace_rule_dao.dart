@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import '../app_database_schema.dart';
 import '../entities/replace_rule.dart' as rr;
 import '../../utils/string_extensions.dart'; // cnCompare 扩展方法
+import '../../constants/app_pattern.dart'; // AppPattern
 
 part 'replace_rule_dao.g.dart';
 
@@ -406,7 +407,7 @@ class ReplaceRuleDao extends DatabaseAccessor<AppDatabase>
 
     for (final group in groups) {
       // 使用正则 [,;，；] 分割分组字符串
-      final parts = group.split(RegExp(r'[,;，；]'));
+      final parts = group.split(AppPattern.splitGroupRegex);
       for (final part in parts) {
         final trimmed = part.trim();
         if (trimmed.isNotEmpty) {

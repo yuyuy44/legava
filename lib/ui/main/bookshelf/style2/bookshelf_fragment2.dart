@@ -83,9 +83,14 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// 列表滚动控制器（对应原项目 binding.rvBookshelf）
   final ScrollController _scrollController = ScrollController();
 
+  /// 保存 BookshelfNotifier 引用，避免在 dispose 中使用 ref（Riverpod 规范）
+  BookshelfViewModel? _bookshelfNotifier;
+
   @override
   void initState() {
     super.initState();
+    // 保存 BookshelfNotifier 引用，避免在 dispose 中使用 ref（Riverpod 规范）
+    _bookshelfNotifier = ref.read(bookshelfProvider.notifier);
     groupId = BookGroup.idRoot;
     books = widget.initialBooks ?? [];
 
@@ -184,7 +189,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     }
     _eventUnsubscribes.clear();
     // 停止数据库实时监听
-    ref.read(bookshelfProvider.notifier).stopListening();
+    _bookshelfNotifier?.stopListening();
     disposeBookGroupData();
     super.dispose();
   }

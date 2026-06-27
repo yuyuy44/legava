@@ -140,9 +140,8 @@ class RssSourceViewModel extends StateNotifier<void> {
 
   /// 更新源
   Future<void> update(List<RssSource> sources) async {
-    for (final source in sources) {
-      await appDb.rssSourceDao.updateRssSource(rssSource: source);
-    }
+    // 批量更新（单事务，避免逐条 await 的 N 次事务开销）
+    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
   }
 
   /// 重新排序
@@ -156,18 +155,20 @@ class RssSourceViewModel extends StateNotifier<void> {
 
   /// 启用选中
   Future<void> enableSelection(List<RssSource> sources) async {
+    // 先在内存中修改所有源，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
     for (final source in sources) {
       source.enabled = true;
-      await appDb.rssSourceDao.updateRssSource(rssSource: source);
     }
+    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
   }
 
   /// 禁用选中
   Future<void> disableSelection(List<RssSource> sources) async {
+    // 先在内存中修改所有源，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
     for (final source in sources) {
       source.enabled = false;
-      await appDb.rssSourceDao.updateRssSource(rssSource: source);
     }
+    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
   }
 
   /// 导出选中的 RSS 源到文件（对应原项目 Line 83-95）
@@ -206,10 +207,11 @@ class RssSourceViewModel extends StateNotifier<void> {
     List<RssSource> sources,
     String group,
   ) async {
+    // 先在内存中修改所有源，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
     for (final source in sources) {
       source.addGroup(group);
-      await appDb.rssSourceDao.updateRssSource(rssSource: source);
     }
+    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
   }
 
   /// 从分组移除（对应原项目 RssSourceViewModel.selectionRemoveFromGroups）
@@ -218,10 +220,11 @@ class RssSourceViewModel extends StateNotifier<void> {
     List<RssSource> sources,
     String group,
   ) async {
+    // 先在内存中修改所有源，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
     for (final source in sources) {
       source.removeGroup(group);
-      await appDb.rssSourceDao.updateRssSource(rssSource: source);
     }
+    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
   }
 
   /// 导入默认 RSS 源（对应原项目 Line 155-159）

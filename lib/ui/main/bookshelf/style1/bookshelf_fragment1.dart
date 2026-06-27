@@ -78,9 +78,14 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   /// 搜索关键字（对应原项目 searchView.query）
   String _searchKey = '';
 
+  /// 保存 BookshelfNotifier 引用，避免在 dispose 中使用 ref（Riverpod 规范）
+  BookshelfViewModel? _bookshelfNotifier;
+
   @override
   void initState() {
     super.initState();
+    // 保存 BookshelfNotifier 引用，避免在 dispose 中使用 ref（Riverpod 规范）
+    _bookshelfNotifier = ref.read(bookshelfProvider.notifier);
     groupId = 0;
     books = widget.initialBooks ?? [];
 
@@ -124,7 +129,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     _tabController?.dispose();
     _searchController.dispose();
     // 停止数据库实时监听
-    ref.read(bookshelfProvider.notifier).stopListening();
+    _bookshelfNotifier?.stopListening();
     disposeBookGroupData();
     super.dispose();
   }

@@ -15,6 +15,7 @@ library;
 
 import '../../models/analyze_rule/rule_data_interface.dart'; // 使用已有的 RuleDataInterface
 import '../../helpers/rule_big_data_help.dart'; // RuleBigDataHelp
+import '../../constants/app_pattern.dart'; // AppPattern
 
 /// 基础书籍 Mixin
 mixin BaseBook on RuleDataInterface {
@@ -76,7 +77,7 @@ mixin BaseBook on RuleDataInterface {
     // 分割 kind（支持逗号和换行符分隔）
     if (kind != null && kind!.isNotEmpty) {
       final kinds = kind!
-          .split(RegExp(r'[,\n]'))
+          .split(AppPattern.kindSplitRegex)
           .where((s) => s.trim().isNotEmpty)
           .toList();
       kindList.addAll(kinds);

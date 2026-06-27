@@ -16,6 +16,7 @@ import '../../data/entities/book.dart';
 import '../../data/entities/book_source.dart';
 import '../../data/entities/rule/toc_rule.dart';
 import '../replace_analyzer.dart';
+import '../../utils/json_extensions.dart'; // JsonExtensions
 
 /// 导入旧数据类
 class ImportOldData {
@@ -91,7 +92,7 @@ class ImportOldData {
   /// 对应原项目: fun importOldSource(json: String): Int
   static Future<int> importOldSource(String json) async {
     try {
-      final sources = _fromOldBookSources(json);
+      final sources = await _fromOldBookSources(json);
       if (sources.isEmpty) return 0;
 
       await appDb.bookSourceDao.insertBookSource(bookSourcesList: sources);
@@ -115,10 +116,8 @@ class ImportOldData {
       final rules = result.value;
       if (rules == null || rules.isEmpty) return 0;
 
-      // ReplaceRuleDao 没有批量插入方法，逐个插入
-      for (final rule in rules) {
-        await appDb.replaceRuleDao.insertReplaceRule(replaceRule: rule);
-      }
+      // 批量插入（单事务，避免逐条 await 的 N 次事务开销）
+      await appDb.replaceRuleDao.insertReplaceRule(replaceRulesList: rules);
       return rules.length;
     } catch (e) {
       return 0;
@@ -134,7 +133,8 @@ class ImportOldData {
     final books = <Book>[];
 
     try {
-      final items = jsonDecode(json) as List;
+      // 旧版数据可能较大，使用 isolate 解码避免阻塞 UI
+      final items = await JsonExtensions.decodeInIsolate(json) as List;
       // 获取已存在的书籍 URL 集合，用于去重（对应原项目 existingBooks）
       final existingBooks = (await appDb.bookDao.allBookUrls).toSet();
 
@@ -203,11 +203,12 @@ class ImportOldData {
   ///
   /// 对应原项目 ImportOldData.kt Line 163-172: 遍历 items 时调用 fromOldBookSource
   /// 进行旧格式到新格式的转换（**关键**: 不能直接用 BookSource.fromJson）。
-  static List<BookSource> _fromOldBookSources(String json) {
+  static Future<List<BookSource>> _fromOldBookSources(String json) async {
     final sources = <BookSource>[];
 
     try {
-      final items = jsonDecode(json) as List;
+      // 旧版数据可能较大，使用 isolate 解码避免阻塞 UI
+      final items = await JsonExtensions.decodeInIsolate(json) as List;
 
       for (final item in items) {
         final jsonItem = item as Map<String, dynamic>;

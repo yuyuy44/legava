@@ -82,9 +82,8 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   /// 删除规则（对应原项目 del 方法，Line 17-21）
   Future<void> delete(List<TxtTocRule> rules) async {
     try {
-      for (final rule in rules) {
-        await appDb.txtTocRuleDao.deleteTxtTocRule(rule: rule);
-      }
+      // 批量删除（单事务，避免逐条 await 的 N 次事务开销）
+      await appDb.txtTocRuleDao.deleteTxtTocRule(ruleList: rules);
       await _loadRules();
     } catch (e) {
       // 错误处理
@@ -94,9 +93,8 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   /// 更新规则（对应原项目 update 方法，Line 23-27）
   Future<void> update(List<TxtTocRule> rules) async {
     try {
-      for (final rule in rules) {
-        await appDb.txtTocRuleDao.updateTxtTocRule(rule: rule);
-      }
+      // 批量更新（单事务，避免逐条 await 的 N 次事务开销）
+      await appDb.txtTocRuleDao.updateTxtTocRule(ruleList: rules);
       await _loadRules();
     } catch (e) {
       // 错误处理
@@ -117,11 +115,12 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   Future<void> toTop(List<TxtTocRule> rules) async {
     try {
       final minOrder = await appDb.txtTocRuleDao.minOrder;
+      // 先在内存中生成所有更新规则，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
+      final updatedRules = <TxtTocRule>[];
       for (var i = 0; i < rules.length; i++) {
-        final rule = rules[i];
-        final updatedRule = rule.copyWith(serialNumber: minOrder - 1 - i);
-        await appDb.txtTocRuleDao.updateTxtTocRule(rule: updatedRule);
+        updatedRules.add(rules[i].copyWith(serialNumber: minOrder - 1 - i));
       }
+      await appDb.txtTocRuleDao.updateTxtTocRule(ruleList: updatedRules);
       await _loadRules();
     } catch (e) {
       // 错误处理
@@ -132,11 +131,12 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   Future<void> toBottom(List<TxtTocRule> rules) async {
     try {
       final maxOrder = await appDb.txtTocRuleDao.maxOrder;
+      // 先在内存中生成所有更新规则，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
+      final updatedRules = <TxtTocRule>[];
       for (var i = 0; i < rules.length; i++) {
-        final rule = rules[i];
-        final updatedRule = rule.copyWith(serialNumber: maxOrder + 1 + i);
-        await appDb.txtTocRuleDao.updateTxtTocRule(rule: updatedRule);
+        updatedRules.add(rules[i].copyWith(serialNumber: maxOrder + 1 + i));
       }
+      await appDb.txtTocRuleDao.updateTxtTocRule(ruleList: updatedRules);
       await _loadRules();
     } catch (e) {
       // 错误处理
@@ -147,11 +147,12 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   Future<void> reorder() async {
     try {
       final rules = await appDb.txtTocRuleDao.all;
+      // 先在内存中生成所有更新规则，再批量更新（单事务，避免逐条 await 的 N 次事务开销）
+      final updatedRules = <TxtTocRule>[];
       for (var i = 0; i < rules.length; i++) {
-        final rule = rules[i];
-        final updatedRule = rule.copyWith(serialNumber: i + 1);
-        await appDb.txtTocRuleDao.updateTxtTocRule(rule: updatedRule);
+        updatedRules.add(rules[i].copyWith(serialNumber: i + 1));
       }
+      await appDb.txtTocRuleDao.updateTxtTocRule(ruleList: updatedRules);
       await _loadRules();
     } catch (e) {
       // 错误处理
@@ -161,10 +162,9 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   /// 启用选中的规则（对应原项目 enableSelection 方法，Line 65-70）
   Future<void> enableSelection(List<TxtTocRule> rules) async {
     try {
-      for (final rule in rules) {
-        final enabledRule = rule.copyWith(enable: true);
-        await appDb.txtTocRuleDao.insertTxtTocRule(rule: enabledRule);
-      }
+      // 先在内存中生成所有启用规则，再批量插入（单事务，避免逐条 await 的 N 次事务开销）
+      final enabledRules = rules.map((r) => r.copyWith(enable: true)).toList();
+      await appDb.txtTocRuleDao.insertTxtTocRule(ruleList: enabledRules);
       await _loadRules();
     } catch (e) {
       // 错误处理
@@ -174,10 +174,9 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
   /// 禁用选中的规则（对应原项目 disableSelection 方法，Line 72-77）
   Future<void> disableSelection(List<TxtTocRule> rules) async {
     try {
-      for (final rule in rules) {
-        final disabledRule = rule.copyWith(enable: false);
-        await appDb.txtTocRuleDao.insertTxtTocRule(rule: disabledRule);
-      }
+      // 先在内存中生成所有禁用规则，再批量插入（单事务，避免逐条 await 的 N 次事务开销）
+      final disabledRules = rules.map((r) => r.copyWith(enable: false)).toList();
+      await appDb.txtTocRuleDao.insertTxtTocRule(ruleList: disabledRules);
       await _loadRules();
     } catch (e) {
       // 错误处理

@@ -79,4 +79,12 @@ class AppPattern {
     r'.*\.(zip|rar|7z)$',
     caseSensitive: false,
   );
+
+  // 书籍分类分隔符匹配（对应原项目 BaseBook.getKindList 的 splitNotBlank(",", "\n")）
+  // 用于 getKindList() 分割 kind 字段，在 build 调用链中频繁使用，提取为 static final 避免重复编译
+  static final RegExp kindSplitRegex = RegExp(r'[,\n]');
+
+  // 发现规则分隔符匹配（对应原项目 "(&&|\n)+".toRegex()）
+  // 用于 book_source_extensions 和 rss_source_extensions 解析发现/分类规则
+  static final RegExp exploreKindSplitRegex = RegExp(r'(&&|\n)+');
 }

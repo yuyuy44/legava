@@ -236,10 +236,8 @@ class ImportReplaceRuleViewModel extends StateNotifier<ImportReplaceRuleState> {
         return;
       }
 
-      // 插入数据库（循环插入）
-      for (final rule in selectedRules) {
-        await appDb.replaceRuleDao.insertReplaceRule(replaceRule: rule);
-      }
+      // 批量插入数据库（单事务，避免逐条 await 的 N 次事务开销）
+      await appDb.replaceRuleDao.insertReplaceRule(replaceRulesList: selectedRules);
 
       state = state.copyWith(
         isLoading: false,

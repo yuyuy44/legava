@@ -113,12 +113,17 @@ class BookSourceController {
       return ReturnData().setErrorMsg('转换源失败');
     }
 
+    // 先过滤出有效源，再批量插入（避免循环顺序 await 造成 N 次事务开销）
+    // 对齐原项目语义：原项目在 Room 后台线程 forEach insert（Room 默认每条独立事务），
+    // Flutter drift 批量插入在单事务中完成，性能更优且结果一致。
     for (final bookSource in bookSources) {
       if (bookSource.bookSourceName.isNotEmpty &&
           bookSource.bookSourceUrl.isNotEmpty) {
-        await appDb.bookSourceDao.insertBookSource(bookSource: bookSource);
         okSources.add(bookSource);
       }
+    }
+    if (okSources.isNotEmpty) {
+      await appDb.bookSourceDao.insertBookSource(bookSourcesList: okSources);
     }
 
     return ReturnData().setData(okSources);
