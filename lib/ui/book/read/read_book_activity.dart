@@ -471,7 +471,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
           body: Stack(
             fit: StackFit.expand,
             children: [
-              buildReadContent(context),
+              if (_readState.localFileError)
+                _buildLocalFileErrorView()
+              else
+                buildReadContent(context),
               if (_showMenu && !_isShowingSearchResult)
                 Positioned.fill(child: buildReadMenu(context)!),
               if (_isShowingSearchResult)
@@ -498,6 +501,8 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   /// 是否可以直接退出（对应原项目 onBackPressedDispatcher）
   bool _canPop() {
+    // 本地文件错误状态，允许直接退出
+    if (_readState.localFileError) return true;
     // 朗读中，不能直接退出
     final aloud = ref.read(readAloudProvider);
     if (aloud.isSpeaking) return false;
@@ -609,6 +614,72 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         ],
       ),
     );
+  }
+
+  /// 本地书籍文件错误界面（文件被删除或无法访问时显示）
+  ///
+  /// 原项目通过 ReadBook.msg 将错误信息渲染为页面文本，无专门错误界面和关闭按钮。
+  /// Flutter 优化：提供专用错误界面 + 关闭按钮，提升用户体验。
+  Widget _buildLocalFileErrorView() {
+    final book = _readState.book;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.broken_image_outlined,
+              size: 80,
+              color: Theme.of(context).colorScheme.outline,
+            ),
+            const SizedBox(height: 24),
+            Text(
+              '书籍文件不存在',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _readState.msg ?? '无法访问本地书籍文件，文件可能已被删除或移动',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+            ),
+            if (book != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                book.bookUrl,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
+              ),
+            ],
+            const SizedBox(height: 32),
+            FilledButton.icon(
+              onPressed: _closeBookWithError,
+              icon: const Icon(Icons.close),
+              label: const Text('关闭'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 关闭出错的书籍（本地文件不存在时的关闭逻辑）
+  void _closeBookWithError() {
+    final book = _readState.book;
+    // 不在书架中（临时阅读），从书架移除后退出
+    if (!widget.inBookshelf && book != null) {
+      _readNotifier.removeFromBookshelf();
+    }
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override

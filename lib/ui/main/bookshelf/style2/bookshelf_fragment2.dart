@@ -163,6 +163,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
         latestChapterTime: book.latestChapterTime,
         lastCheckCount: book.lastCheckCount,
         group: book.group,
+        fileMissing: ref.read(bookshelfProvider).missingFileUrls.contains(book.bookUrl),
       );
       setState(() {
         _currentBooks[index] = updatedItem;
@@ -245,7 +246,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     final allBooks = bookshelfState.books;
 
     if (_currentGroupId == BookGroup.idRoot) {
-      _currentBooks = _mapBooks(allBooks);
+      _currentBooks = _mapBooks(allBooks, missingFileUrls: bookshelfState.missingFileUrls);
       _enableRefresh = true;
     } else {
       _currentBooks = _mapBooks(allBooks.where((book) {
@@ -263,7 +264,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
           return !book.isType(BookType.audio) && book.isLocal && (sumGroupId & book.group) == 0;
         }
         return (book.group & _currentGroupId) > 0;
-      }));
+      }), missingFileUrls: bookshelfState.missingFileUrls);
 
       final group = _bookGroups.firstWhere(
         (g) => g.groupId == _currentGroupId,
@@ -277,7 +278,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   }
 
   /// 将 Book 列表映射为 BookItem 列表
-  List<BookItem> _mapBooks(Iterable<Book> books) {
+  List<BookItem> _mapBooks(Iterable<Book> books, {Set<String>? missingFileUrls}) {
     return books.map((book) => BookItem(
       bookUrl: book.bookUrl,
       name: book.name,
@@ -292,6 +293,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       latestChapterTime: book.latestChapterTime,
       lastCheckCount: book.lastCheckCount,
       group: book.group,
+      fileMissing: missingFileUrls?.contains(book.bookUrl) ?? false,
     )).toList();
   }
 
@@ -664,14 +666,14 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     final allBooks = bookshelfState.books;
 
     if (_currentGroupId == BookGroup.idRoot) {
-      _currentBooks = _mapBooks(allBooks);
+      _currentBooks = _mapBooks(allBooks, missingFileUrls: bookshelfState.missingFileUrls);
     } else {
       _currentBooks = _mapBooks(allBooks.where((book) {
         if (_currentGroupId == BookGroup.idLocal) {
           return book.isLocal;
         }
         return book.group & _currentGroupId > 0;
-      }));
+      }), missingFileUrls: bookshelfState.missingFileUrls);
     }
     books = _currentBooks;
   }
@@ -975,6 +977,26 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                         ),
                       ),
                     ),
+                  // 文件缺失标识（本地书籍文件被删除或移动时显示）
+                  if (book.fileMissing)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 1),
+                        color: Colors.red.withValues(alpha: 0.85),
+                        child: const Text(
+                          '文件缺失',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 8,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
                   if (showUnread && book.unreadChapterNum > 0)
                     Positioned(
                       top: 2,
@@ -1138,6 +1160,32 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                         '${book.unreadChapterNum}',
                         style: const TextStyle(
                           color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                // 文件缺失标识（本地书籍文件被删除或移动时显示）
+                if (book.fileMissing)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.red.withValues(alpha: 0.85),
+                        borderRadius: const BorderRadius.only(
+                          bottomLeft: Radius.circular(4),
+                          bottomRight: Radius.circular(4),
+                        ),
+                      ),
+                      child: const Text(
+                        '文件缺失',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
                         ),
                         textAlign: TextAlign.center,
                       ),

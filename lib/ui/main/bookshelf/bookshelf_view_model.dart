@@ -31,6 +31,7 @@ class BookshelfState {
   final int groupId; // 当前分组 ID
   final int bookSort; // 排序方式（对应 AppConfig.bookshelfSort）
   final bool sortAscending; // 排序方向
+  final Set<String> missingFileUrls; // 本地书籍文件缺失的 bookUrl 集合
 
   const BookshelfState({
     this.books = const [],
@@ -40,6 +41,7 @@ class BookshelfState {
     this.groupId = -1, // 默认 -1 = 全部
     this.bookSort = 0,
     this.sortAscending = false,
+    this.missingFileUrls = const {},
   });
 
   BookshelfState copyWith({
@@ -50,6 +52,7 @@ class BookshelfState {
     int? groupId,
     int? bookSort,
     bool? sortAscending,
+    Set<String>? missingFileUrls,
   }) {
     return BookshelfState(
       books: books ?? this.books,
@@ -59,6 +62,7 @@ class BookshelfState {
       groupId: groupId ?? this.groupId,
       bookSort: bookSort ?? this.bookSort,
       sortAscending: sortAscending ?? this.sortAscending,
+      missingFileUrls: missingFileUrls ?? this.missingFileUrls,
     );
   }
 }
@@ -94,6 +98,8 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       final bookSort = await AppConfig.instance.getBookSortByGroupId(groupId);
       final sortedBooks = _sortBooks(books, bookSort, state.sortAscending);
       state = state.copyWith(books: sortedBooks, isLoading: false, bookSort: bookSort);
+      // 异步检查本地书籍文件存在性（不阻塞 UI）
+      _checkLocalBookFiles(sortedBooks);
     });
   }
 
@@ -101,6 +107,37 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   void stopListening() {
     _bookStreamSubscription?.cancel();
     _bookStreamSubscription = null;
+  }
+
+  /// 检查本地书籍文件存在性（异步，不阻塞 UI）
+  ///
+  /// 原项目书架不检查文件存在性，仅在打开阅读时检查。
+  /// Flutter 优化：书架加载后异步检查本地书籍文件，在书架标识缺失书籍，
+  /// 让用户在打开前就能发现文件丢失问题。
+  Future<void> _checkLocalBookFiles(List<Book> books) async {
+    final localBooks = books.where((b) => b.isLocal).toList();
+    if (localBooks.isEmpty) {
+      if (state.missingFileUrls.isNotEmpty) {
+        state = state.copyWith(missingFileUrls: {});
+      }
+      return;
+    }
+    final missing = <String>{};
+    for (final book in localBooks) {
+      try {
+        final file = File(book.bookUrl);
+        if (!file.existsSync()) {
+          missing.add(book.bookUrl);
+        }
+      } catch (_) {
+        missing.add(book.bookUrl);
+      }
+    }
+    // 仅在缺失集合变化时更新状态，避免不必要的重建
+    if (missing.length != state.missingFileUrls.length ||
+        !missing.containsAll(state.missingFileUrls)) {
+      state = state.copyWith(missingFileUrls: missing);
+    }
   }
 
   /// 设置分组 ID（对应原项目切换分组时更新数据）
@@ -196,6 +233,9 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
         isLoading: false,
         bookSort: bookSort,
       );
+
+      // 异步检查本地书籍文件存在性（不阻塞 UI）
+      _checkLocalBookFiles(sortedBooks);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '加载书籍失败: $e');
     } finally {

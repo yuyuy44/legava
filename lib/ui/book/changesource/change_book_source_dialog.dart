@@ -8,9 +8,10 @@ import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/source_config.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart';
+
+import '../info/book_info_view_model.dart';
 import 'change_source_adapter.dart';
 import 'change_source_view_model.dart';
-import '../info/book_info_view_model.dart';
 
 /// 换源对话框 - 对应原 Android 项目的 ChangeBookSourceDialog
 class ChangeSourceDialog extends ConsumerStatefulWidget {
@@ -39,9 +40,15 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
   /// EventBus 取消订阅函数列表
   final List<void Function()> _eventUnsubscribes = [];
 
+  /// 保存 ChangeSourceViewModel 引用，用于 dispose 中安全访问
+  /// （对应 Riverpod 规范：dispose 中不可使用 ref）
+  ChangeSourceViewModel? _changeSourceNotifier;
+
   @override
   void initState() {
     super.initState();
+    // 在 initState 中保存 notifier 引用，dispose 中不可使用 ref
+    _changeSourceNotifier = ref.read(changeSourceViewModelProvider.notifier);
     _searchController.text = widget.currentBook.name;
     // 从配置加载选项（对应原项目 initMenu Line 130-142）
     _checkAuthor = AppConfig().changeSourceCheckAuthor;
@@ -65,7 +72,8 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
     }
     _eventUnsubscribes.clear();
     // 对应原项目 onDestroy: 清除 searchFinishCallback
-    ref.read(changeSourceViewModelProvider.notifier).searchFinishCallback = null;
+    // 使用 initState 中保存的引用，避免 dispose 中使用 ref（Riverpod 规范）
+    _changeSourceNotifier?.searchFinishCallback = null;
     super.dispose();
   }
 
@@ -197,8 +205,8 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
 
     try {
       // 优先使用缓存中的 Book（对应原项目 viewModel.bookMap[searchBook.primaryStr()] ?: searchBook.toBook()）
-      final book = viewModel.bookMap[searchBook.primaryStr()] ??
-          searchBook.toBook();
+      final book =
+          viewModel.bookMap[searchBook.primaryStr()] ?? searchBook.toBook();
 
       // 获取目录（对应原项目 viewModel.getToc(book, onSuccess, onError)）
       final result = await viewModel.getToc(book);
@@ -223,9 +231,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
         // 关闭对话框（对应原项目 onSuccess?.invoke() -> dismissAllowingStateLoss()）
         navigator.pop(true);
 
-        messenger.showSnackBar(
-          const SnackBar(content: Text('换源成功')),
-        );
+        messenger.showSnackBar(const SnackBar(content: Text('换源成功')));
       } else {
         // 获取目录失败（对应原项目 AppLog.put("换源获取目录出错\n$it", it, true)）
         AppLog().put('换源获取目录出错\n${result.error}', error: result.error);
@@ -238,9 +244,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
       if (!mounted) return;
       hideWaitDialog(context);
       AppLog().put('换源获取目录出错\n$e', error: e);
-      messenger.showSnackBar(
-        SnackBar(content: Text('换源失败: $e')),
-      );
+      messenger.showSnackBar(SnackBar(content: Text('换源失败: $e')));
     }
   }
 
@@ -273,8 +277,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
       final newFirstBookUrl = next.first.bookUrl;
       if (newFirstBookUrl != _previousFirstBookUrl) {
         // 检查新顶部项是否是新插入的（之前不在列表中）
-        final wasInList =
-            previous.any((s) => s.bookUrl == newFirstBookUrl);
+        final wasInList = previous.any((s) => s.bookUrl == newFirstBookUrl);
         if (!wasInList) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (_scrollController.hasClients) {
@@ -294,12 +297,12 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
 
     // 监听搜索结果变化，自动滚动到顶部
     // （对应原项目 initRecyclerView 中注册 AdapterDataObserver L144-160）
-    ref.listen(
-      changeSourceViewModelProvider.select((s) => s.searchResults),
-      (previous, next) {
-        _onSearchResultsChanged(previous ?? [], next);
-      },
-    );
+    ref.listen(changeSourceViewModelProvider.select((s) => s.searchResults), (
+      previous,
+      next,
+    ) {
+      _onSearchResultsChanged(previous ?? [], next);
+    });
 
     return Dialog(
       child: SizedBox(
@@ -479,7 +482,10 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
             // 当前源标记（对应原项目 tvDur）
             if (widget.currentBook.originName.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
                 child: InkWell(
                   onTap: () {
                     // 点击滚动到当前源（对应原项目 scrollToDurSource）
@@ -527,7 +533,8 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                       itemCount: state.searchResults.length,
                       itemBuilder: (context, index) {
                         final searchBook = state.searchResults[index];
-                        final isChecked = searchBook.origin == widget.currentBook.origin;
+                        final isChecked =
+                            searchBook.origin == widget.currentBook.origin;
                         final bookScore = SourceConfig.getBookScore(
                           searchBook.origin,
                           searchBook.name,
@@ -618,9 +625,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
             children: [
               // 全部书源（对应原项目 R.string.all_source）
               ListTile(
-                leading: Radio<String>(
-                  value: '',
-                ),
+                leading: Radio<String>(value: ''),
                 title: const Text('全部书源'),
                 onTap: () {
                   Navigator.pop(context);
@@ -628,16 +633,16 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                 },
               ),
               // 分组列表（对应原项目 groups.forEach）
-              ...state.groups.map((group) => ListTile(
-                leading: Radio<String>(
-                  value: group,
+              ...state.groups.map(
+                (group) => ListTile(
+                  leading: Radio<String>(value: group),
+                  title: Text(group),
+                  onTap: () {
+                    Navigator.pop(context);
+                    notifier.changeGroup(group);
+                  },
                 ),
-                title: Text(group),
-                onTap: () {
-                  Navigator.pop(context);
-                  notifier.changeGroup(group);
-                },
-              )),
+              ),
             ],
           ),
         ),
@@ -715,7 +720,9 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
               ),
               title: Text(
                 '删除书源',
-                style: TextStyle(color: Theme.of(this.context).colorScheme.error),
+                style: TextStyle(
+                  color: Theme.of(this.context).colorScheme.error,
+                ),
               ),
               onTap: () async {
                 // 提前捕获 Navigator/ScaffoldMessenger，避免跨 await 使用 BuildContext

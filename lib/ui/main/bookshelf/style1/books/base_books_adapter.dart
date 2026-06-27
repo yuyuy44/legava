@@ -20,6 +20,7 @@ class BookItem {
   final int lastCheckCount; // 最近一次发现新章节的数量（>0表示有更新）
   final int group; // 书籍所属分组
   final int order; // 手动排序字段（对应原项目 Book.order）
+  final bool fileMissing; // 本地书籍文件是否缺失
 
   const BookItem({
     required this.bookUrl,
@@ -36,6 +37,7 @@ class BookItem {
     this.lastCheckCount = 0,
     this.group = 0,
     this.order = 0,
+    this.fileMissing = false,
   });
 
   /// 获取未读章节数（对应原项目 Book.getUnreadChapterNum）

@@ -486,7 +486,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   List<Widget> _buildTabViews(BookshelfState bookshelfState) {
     return _bookGroups.map((group) {
       // 根据分组过滤书籍
-      final filteredBooks = _filterBooksByGroup(bookshelfState.books, group.groupId);
+      final filteredBooks = _filterBooksByGroup(bookshelfState.books, group.groupId, missingFileUrls: bookshelfState.missingFileUrls);
 
       // 更新 mixin 中的 books 和 groupId
       if (_tabController != null &&
@@ -536,6 +536,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
         lastCheckCount: book.lastCheckCount,
         group: book.group,
         order: book.order,
+        fileMissing: bookshelfState.missingFileUrls.contains(book.bookUrl),
       );
     }).toList();
     books = allBookItems;
@@ -551,7 +552,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
 
   /// 根据分组过滤书籍（对应原项目 BookDao.flowByGroup）
   /// 支持搜索关键字过滤（对应原项目 SearchView.OnQueryTextListener）
-  List<BookItem> _filterBooksByGroup(List<Book> allBooks, int groupId) {
+  List<BookItem> _filterBooksByGroup(List<Book> allBooks, int groupId, {Set<String>? missingFileUrls}) {
     List<Book> filtered;
     if (groupId == BookGroup.idAll) {
       // 全部分组，显示所有书籍
@@ -610,6 +611,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
       lastCheckCount: book.lastCheckCount,
       group: book.group,
       order: book.order,
+      fileMissing: missingFileUrls?.contains(book.bookUrl) ?? false,
     )).toList();
   }
 
@@ -674,7 +676,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     if (_tabController != null && _tabController!.index < _bookGroups.length) {
       final group = _bookGroups[_tabController!.index];
       final bookshelfState = ref.read(bookshelfProvider);
-      final count = _filterBooksByGroup(bookshelfState.books, group.groupId).length;
+      final count = _filterBooksByGroup(bookshelfState.books, group.groupId, missingFileUrls: bookshelfState.missingFileUrls).length;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${group.groupName}($count)'),
