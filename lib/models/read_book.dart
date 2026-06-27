@@ -98,6 +98,9 @@ class ReadBookState {
   /// 当前书源（对应原项目 ReadBook.bookSource）
   final BookSource? bookSource;
 
+  /// 本地书籍文件是否存在错误（文件被删除或无法访问）
+  final bool localFileError;
+
   const ReadBookState({
     this.book,
     this.durChapterIndex = 0,
@@ -116,6 +119,7 @@ class ReadBookState {
     this.isInitFinish = false,
     this.webBookProgress,
     this.bookSource,
+    this.localFileError = false,
   });
 
   /// 内容是否加载完成（对应原项目 ReadBook.contentLoadFinish）
@@ -142,6 +146,7 @@ class ReadBookState {
     BookSource? bookSource,
     bool clearTextChapters = false,
     bool clearMsg = false,
+    bool localFileError = false,
   }) {
     return ReadBookState(
       book: book ?? this.book,
@@ -167,6 +172,7 @@ class ReadBookState {
       isInitFinish: isInitFinish ?? this.isInitFinish,
       webBookProgress: webBookProgress ?? this.webBookProgress,
       bookSource: bookSource ?? this.bookSource,
+      localFileError: localFileError,
     );
   }
 
@@ -1429,7 +1435,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     // 检查本地书籍文件是否存在（对应原项目 ReadBookViewModel.initBook Line 122-124）
     // 在 upData/resetData 之后、加载内容之前检查
     if (book.isLocal && !await checkLocalBookFileExist(book)) {
-      state = state.copyWith(isInitFinish: true);
+      state = state.copyWith(isInitFinish: true, localFileError: true);
       return;
     }
 
