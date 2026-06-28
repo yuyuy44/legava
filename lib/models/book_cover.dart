@@ -288,7 +288,8 @@ class BookCover {
         color: Colors.grey[300],
         image: _defaultCoverPath != null && _defaultCoverPath!.isNotEmpty
             ? DecorationImage(
-                image: FileImage(File(_defaultCoverPath!)),
+                // ResizeImage 限制解码尺寸，对齐原项目 Glide 自动降采样
+                image: ResizeImage(FileImage(File(_defaultCoverPath!)), width: 360),
                 fit: fit,
               )
             : null,
@@ -312,7 +313,8 @@ class BookCover {
 
     // 如果是本地文件
     if (path.startsWith('/')) {
-      return FileImage(File(path));
+      // ResizeImage 限制解码尺寸，对齐原项目 Glide 自动降采样
+      return ResizeImage(FileImage(File(path)), width: 360);
     }
 
     // 如果是网络图片
@@ -327,7 +329,7 @@ class BookCover {
     }
 
     // 其他情况，尝试作为资产图片
-    return AssetImage(path);
+    return ResizeImage(AssetImage(path), width: 360);
   }
 
   /// 加载漫画图片（对应原项目 loadManga Line 138-161）
@@ -491,7 +493,8 @@ class BookCover {
   /// 获取默认 ImageProvider
   static ImageProvider _getDefaultImageProvider() {
     if (_defaultCoverPath != null && _defaultCoverPath!.isNotEmpty) {
-      return FileImage(File(_defaultCoverPath!));
+      // ResizeImage 限制解码尺寸，对齐原项目 Glide 自动降采样
+      return ResizeImage(FileImage(File(_defaultCoverPath!)), width: 360);
     }
 
     // 优先使用预加载的字节（避免 AssetImage 触发 rootBundle.load 被 drift 阻塞）

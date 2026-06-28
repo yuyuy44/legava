@@ -808,7 +808,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       itemCount: _searchResults.length,
       itemBuilder: (context, index) {
         final book = _searchResults[index];
-        return _buildSearchResultItem(book);
+        // RepaintBoundary 隔离 item 渲染，对齐原项目 RecyclerView ViewHolder
+        return RepaintBoundary(child: _buildSearchResultItem(book));
       },
     );
   }

@@ -57,6 +57,26 @@ class AnalyzeUrl {
   /// 匹配格式：url,{"key":"value"} 中的逗号和 JSON 对象
   static final RegExp paramPattern = RegExp(r'\s*,\s*(?=\{)');
 
+  // ==================== URL 解析正则（static final 避免重复编译）====================
+
+  /// baseUrl 中 ? 或 # 起始的查询参数分隔符
+  static final RegExp _queryParamSeparatorRegex = RegExp(r'[?#]');
+
+  /// 嵌入 JS 代码：`<js>...</js>` 或 `@js(...)`
+  static final RegExp _jsEmbedPattern = RegExp(r'<js>([\s\S]*?)</js>|@js\(([\s\S]*?)\)');
+
+  /// 页数模式判断：{{1,2,3}} 格式
+  static final RegExp _pageNumbersRegex = RegExp(r'^\d+(?:,\d+)*$');
+
+  /// 页码占位符：<1,2,3> 或 {{1,2,3}}
+  static final RegExp _pagePattern = RegExp(r'<(\d+(?:,\d+)*)>|\{\{(\d+(?:,\d+)*)\}\}');
+
+  /// 中文字符检测
+  static final RegExp _chineseCharRegex = RegExp(r'[\u4e00-\u9fff]');
+
+  /// XML Content-Type 检测（application/xml 或 text/xml）
+  static final RegExp _xmlContentTypeRegex = RegExp(r'application/xml|text/xml');
+
   // ==================== 构造函数参数 ====================
 
   /// 原始 URL 规则
@@ -203,8 +223,7 @@ class AnalyzeUrl {
     }
 
     // 处理 baseUrl（移除参数部分）
-    final paramPattern = RegExp(r'[?#]');
-    final match = paramPattern.firstMatch(baseUrl);
+    final match = _queryParamSeparatorRegex.firstMatch(baseUrl);
     if (match != null) {
       baseUrl = baseUrl.substring(0, match.start);
     }
@@ -252,7 +271,7 @@ class AnalyzeUrl {
   /// 执行 @js{}, < js >< /js >
   void _analyzeJs() {
     var start = 0;
-    final jsPattern = RegExp(r'<js>([\s\S]*?)</js>|@js\(([\s\S]*?)\)');
+    final jsPattern = _jsEmbedPattern;
     var result = ruleUrl;
 
     for (final match in jsPattern.allMatches(ruleUrl)) {
@@ -303,7 +322,7 @@ class AnalyzeUrl {
           // 跳过页数模式 {{1,2,3}}，由后续 pagePattern 处理
           // 对应原项目: pagePattern 使用 <(.*?)> 格式，不会与 {{...}} 冲突
           // Flutter 兼容: {{1,2,3}} 格式由 pagePattern 处理，此处跳过
-          if (RegExp(r'^\d+(?:,\d+)*$').hasMatch(trimmedContent)) {
+          if (_pageNumbersRegex.hasMatch(trimmedContent)) {
             return null; // 返回 null，innerRule 会保留原内容
           }
 
@@ -340,7 +359,7 @@ class AnalyzeUrl {
     // Flutter 兼容: 同时匹配 <1,2,3> 和 {{1,2,3}} 格式
     if (page != null) {
       // 同时匹配 <1,2,3> 和 {{1,2,3}} 格式
-      final pagePattern = RegExp(r'<(\d+(?:,\d+)*)>|\{\{(\d+(?:,\d+)*)\}\}');
+      final pagePattern = _pagePattern;
 
       ruleUrl = ruleUrl.replaceAllMapped(pagePattern, (match) {
         // group(1) 是 <...> 格式，group(2) 是 {{...}} 格式
@@ -632,8 +651,7 @@ class AnalyzeUrl {
     }
 
     // 检查是否包含中文字符（需要编码）
-    final chinesePattern = RegExp(r'[\u4e00-\u9fff]');
-    if (chinesePattern.hasMatch(value)) {
+    if (_chineseCharRegex.hasMatch(value)) {
       return false; // 包含中文，未编码
     }
 
@@ -1225,7 +1243,7 @@ class AnalyzeUrl {
         final contentType = strResponse.headers['content-type'];
         final isXml =
             contentType != null &&
-            RegExp(r'application/xml|text/xml').hasMatch(contentType);
+            _xmlContentTypeRegex.hasMatch(contentType);
 
         if (isXml && strResponse.body?.trim().startsWith('<?xml') == false) {
           // 请求完成后保存 CookieJar 中的 Cookie

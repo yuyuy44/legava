@@ -38,6 +38,17 @@ extension ContentRuleExtension on BookSource {
 
 /// 章节内容解析器
 class BookContentParser {
+  // ==================== 静态正则（static final 避免重复编译）====================
+
+  /// HTML 标签（清理内容时移除）
+  static final RegExp _htmlTagRegex = RegExp(r'<[^>]*>');
+
+  /// 换行规范化：\r 或 \r\n → \n
+  static final RegExp _rnRegex = RegExp(r'\r\n?');
+
+  /// 3 个及以上连续换行 → 2 个
+  static final RegExp _multiNewlineRegex = RegExp(r'\n{3,}');
+
   /// 解析章节内容
   static Future<String> parseContent({
     required BookSource source,
@@ -697,7 +708,7 @@ class BookContentParser {
     var cleaned = content;
 
     // 移除HTML标签
-    cleaned = cleaned.replaceAll(RegExp(r'<[^>]*>'), '');
+    cleaned = cleaned.replaceAll(_htmlTagRegex, '');
 
     // 解码HTML实体（使用完整的HTML4实体解码）
     if (cleaned.contains('&')) {
@@ -705,8 +716,8 @@ class BookContentParser {
     }
 
     // 规范化换行
-    cleaned = cleaned.replaceAll(RegExp(r'\r\n?'), '\n');
-    cleaned = cleaned.replaceAll(RegExp(r'\n{3,}'), '\n\n');
+    cleaned = cleaned.replaceAll(_rnRegex, '\n');
+    cleaned = cleaned.replaceAll(_multiNewlineRegex, '\n\n');
 
     // 移除首尾空白
     cleaned = cleaned.trim();

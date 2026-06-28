@@ -42,6 +42,20 @@ mixin JsExtensions {
   /// 获取当前书源（由调用者设置）
   dynamic source;
 
+  // ==================== 静态正则（static final 避免重复编译）====================
+
+  /// 单个空白字符（base64 解码前清理，注意与 AppPattern.spaceRegex 的 \s+ 不同）
+  static final RegExp _whitespaceRegex = RegExp(r'\s');
+
+  /// 非十六进制字符（hex 解码前清理）
+  static final RegExp _nonHexCharRegex = RegExp(r'[^0-9a-fA-F]');
+
+  /// Unicode 转义序列 \uXXXX
+  static final RegExp _unicodeEscapeRegex = RegExp(r'\\u([0-9a-fA-F]{4})');
+
+  /// 压缩包扩展名后缀
+  static final RegExp _archiveExtensionRegex = RegExp(r'\.(zip|gz|7z|rar)$');
+
   // ==================== 网络请求 ====================
 
   /// 访问网络，返回字符串
@@ -338,7 +352,7 @@ mixin JsExtensions {
     const noPadding = 1;
     const urlSafe = 8;
 
-    var processed = str.replaceAll(RegExp(r'\s'), '');
+    var processed = str.replaceAll(_whitespaceRegex, '');
 
     // URL_SAFE: 将 - 替换为 +，_ 替换为 /
     if ((flags & urlSafe) != 0) {
@@ -412,7 +426,7 @@ mixin JsExtensions {
   ///
   /// 返回: 字节数组
   Uint8List decodeHex(String hex) {
-    final cleaned = hex.replaceAll(RegExp(r'[^0-9a-fA-F]'), '');
+    final cleaned = hex.replaceAll(_nonHexCharRegex, '');
     final bytes = <int>[];
     for (var i = 0; i < cleaned.length; i += 2) {
       final byte = int.parse(cleaned.substring(i, i + 2), radix: 16);
@@ -618,7 +632,7 @@ mixin JsExtensions {
   /// 返回: 反转义后的字符串
   String unicodeUnescape(String str) {
     return str.replaceAllMapped(
-      RegExp(r'\\u([0-9a-fA-F]{4})'),
+      _unicodeEscapeRegex,
       (match) => String.fromCharCode(int.parse(match.group(1)!, radix: 16)),
     );
   }
@@ -1658,7 +1672,7 @@ mixin JsExtensions {
       if (!zipFile.existsSync()) return '';
 
       final destPath =
-          toPath ?? zipPath.replaceAll(RegExp(r'\.(zip|gz|7z|rar)$'), '');
+          toPath ?? zipPath.replaceAll(_archiveExtensionRegex, '');
       await ArchiveUtils.unzip(zipFile.absolute.path, destPath);
 
       // 返回解压后的相对路径（对应原项目 ArchiveUtils.TEMP_FOLDER_NAME + md5）
@@ -1983,7 +1997,7 @@ mixin JsExtensions {
 
     // 尝试作为十六进制字符串解码（对应原项目 HexUtil.decodeHex）
     try {
-      final cleaned = urlOrHex.replaceAll(RegExp(r'[^0-9a-fA-F]'), '');
+      final cleaned = urlOrHex.replaceAll(_nonHexCharRegex, '');
       if (cleaned.length % 2 != 0) return null;
       final bytes = <int>[];
       for (var i = 0; i < cleaned.length; i += 2) {

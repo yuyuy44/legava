@@ -87,6 +87,14 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// 保存 BookshelfNotifier 引用，避免在 dispose 中使用 ref（Riverpod 规范）
   BookshelfViewModel? _bookshelfNotifier;
 
+  // ==================== 过滤缓存（Flutter 优化）====================
+  // 避免每次 build() 重复执行 O(M) 过滤+映射
+  // 原项目 RecyclerView 通过 DiffUtil 增量更新，Flutter 需自行缓存
+  List<Book>? _cacheBooksRef;
+  Set<String>? _cacheMissingFileUrlsRef;
+  int _cacheGroupId = BookGroup.idRoot;
+  List<BookItem>? _cacheCurrentBooks;
+
   @override
   void initState() {
     super.initState();
@@ -671,6 +679,17 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   void _updateBooksFromState(BookshelfState bookshelfState) {
     final allBooks = bookshelfState.books;
 
+    // 缓存检查：输入未变化时直接复用上次结果，避免每次 build 重复过滤+映射
+    // （原项目 RecyclerView 通过 DiffUtil 增量更新，Flutter 需自行缓存）
+    if (identical(_cacheBooksRef, allBooks) &&
+        identical(_cacheMissingFileUrlsRef, bookshelfState.missingFileUrls) &&
+        _cacheGroupId == _currentGroupId &&
+        _cacheCurrentBooks != null) {
+      _currentBooks = _cacheCurrentBooks!;
+      books = _currentBooks;
+      return;
+    }
+
     if (_currentGroupId == BookGroup.idRoot) {
       _currentBooks = _mapBooks(allBooks, missingFileUrls: bookshelfState.missingFileUrls);
     } else {
@@ -678,10 +697,16 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
         if (_currentGroupId == BookGroup.idLocal) {
           return book.isLocal;
         }
-        return book.group & _currentGroupId > 0;
+        return (book.group & _currentGroupId) > 0;
       }), missingFileUrls: bookshelfState.missingFileUrls);
     }
     books = _currentBooks;
+
+    // 更新缓存
+    _cacheBooksRef = allBooks;
+    _cacheMissingFileUrlsRef = bookshelfState.missingFileUrls;
+    _cacheGroupId = _currentGroupId;
+    _cacheCurrentBooks = _currentBooks;
   }
 
   /// 构建列表视图
@@ -707,7 +732,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
             return ReorderableDragStartListener(
               key: ValueKey('book_${item.bookUrl}'),
               index: index,
-              child: _buildBookListItem(item),
+              child: RepaintBoundary(child: _buildBookListItem(item)),
             );
           }
           return SizedBox.shrink(key: ValueKey('empty_$index'));
@@ -723,7 +748,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
         if (item is BookGroup) {
           return _buildGroupListItem(item);
         } else if (item is BookItem) {
-          return _buildBookListItem(item);
+          return RepaintBoundary(child: _buildBookListItem(item));
         }
         return const SizedBox.shrink();
       },
@@ -754,7 +779,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
         if (item is BookGroup) {
           return _buildGroupGridItem(item);
         } else if (item is BookItem) {
-          return _buildBookGridItem(item);
+          return RepaintBoundary(child: _buildBookGridItem(item));
         }
         return const SizedBox.shrink();
       },
@@ -800,7 +825,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 _onReorder(items, details.data, index);
               },
               builder: (context, candidateData, rejectedData) {
-                return _buildBookGridItem(item);
+                return RepaintBoundary(child: _buildBookGridItem(item));
               },
             ),
           );

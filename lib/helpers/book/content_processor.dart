@@ -13,6 +13,7 @@ import 'dart:collection';
 
 import 'package:legado_flutter/constants/app_log.dart';
 
+import '../../constants/app_pattern.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart' as chapter_entities;
 import '../../data/entities/replace_rule.dart' as replace_rule;
@@ -32,6 +33,14 @@ import 'content_help.dart'; // 导入 ContentHelp
 class ContentProcessor {
   /// 日志标签
   static const String tag = 'ContentProcessor';
+
+  // ==================== 静态正则（static final 避免重复编译）====================
+
+  /// 段落首部控制字符与全角空格（trim 用，对应原项目 it.code <= 0x20 || it == '　'）
+  static final RegExp _leadingCtrlSpaceRegex = RegExp(r'^[\u0000-\u0020\u3000]+');
+
+  /// 段落尾部控制字符与全角空格
+  static final RegExp _trailingCtrlSpaceRegex = RegExp(r'[\u0000-\u0020\u3000]+$');
 
   // ==================== 单例管理 ====================
 
@@ -286,7 +295,7 @@ class ContentProcessor {
           final escapedName = StringUtils.escapeRegex(book.name);
           var escapedTitle = StringUtils.escapeRegex(
             chapter.title,
-          ).replaceAll(RegExp(r'\s+'), r'\\s*');
+          ).replaceAll(AppPattern.spaceRegex, r'\\s*');
 
           // 构建正则表达式模式（对应原项目 Line 109）
           // 使用 unicode 模式以支持 \p{P} Unicode 标点属性转义
@@ -308,7 +317,7 @@ class ContentProcessor {
                 useReplace: true,
                 chineseConvert: false,
               ),
-            ).replaceAll(RegExp(r'\s+'), r'\\s*');
+            ).replaceAll(AppPattern.spaceRegex, r'\\s*');
 
             // 构建正则表达式模式（对应原项目 Line 121）
             pattern = RegExp(
@@ -430,8 +439,8 @@ class ContentProcessor {
       // 对应原项目: str.trim { it.code <= 0x20 || it == '　' }
       // trim 所有 code <= 0x20 的字符（包括 NUL、SOH 等控制字符）和全角空格 U+3000
       final paragraph = str
-          .replaceAll(RegExp(r'^[\u0000-\u0020\u3000]+'), '')
-          .replaceAll(RegExp(r'[\u0000-\u0020\u3000]+$'), '');
+          .replaceAll(_leadingCtrlSpaceRegex, '')
+          .replaceAll(_trailingCtrlSpaceRegex, '');
 
       if (paragraph.isNotEmpty) {
         if (contents.isEmpty && includeTitle) {

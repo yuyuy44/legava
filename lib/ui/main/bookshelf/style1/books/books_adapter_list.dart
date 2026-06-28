@@ -31,7 +31,8 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
       itemCount: widget.books.length,
       itemBuilder: (context, index) {
         final book = widget.books[index];
-        return _buildBookListItem(book);
+        // RepaintBoundary 隔离 item 渲染，对齐原项目 RecyclerView ViewHolder
+        return RepaintBoundary(child: _buildBookListItem(book));
       },
     );
   }
@@ -200,7 +201,7 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                     padding: const EdgeInsets.only(top: 2),
                     child: Row(
                       children: [
-                        Icon(Icons.person_outline, size: 14, color: Colors.grey),
+                        const Icon(Icons.person_outline, size: 14, color: Colors.grey),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(

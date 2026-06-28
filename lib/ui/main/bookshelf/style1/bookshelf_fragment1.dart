@@ -78,6 +78,15 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   /// 搜索关键字（对应原项目 searchView.query）
   String _searchKey = '';
 
+  // ==================== 过滤缓存（Flutter 优化）====================
+  // 避免每次 build() 对每个分组重复执行 O(M) 过滤+映射（N 分组 = O(N×M)）
+  // 原项目 RecyclerView 通过 DiffUtil 增量更新，Flutter 需自行缓存
+  List<Book>? _cacheBooksRef;
+  Set<String>? _cacheMissingFileUrlsRef;
+  String? _cacheSearchKey;
+  List<BookGroup>? _cacheGroupsRef;
+  final Map<int, List<BookItem>> _filterCache = {};
+
   /// 保存 BookshelfNotifier 引用，避免在 dispose 中使用 ref（Riverpod 规范）
   BookshelfViewModel? _bookshelfNotifier;
 
@@ -563,6 +572,21 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   /// 根据分组过滤书籍（对应原项目 BookDao.flowByGroup）
   /// 支持搜索关键字过滤（对应原项目 SearchView.OnQueryTextListener）
   List<BookItem> _filterBooksByGroup(List<Book> allBooks, int groupId, {Set<String>? missingFileUrls}) {
+    // 缓存检查：输入未变化时直接返回缓存结果，避免每次 build 重复过滤+映射
+    if (!identical(_cacheBooksRef, allBooks) ||
+        !identical(_cacheMissingFileUrlsRef, missingFileUrls) ||
+        _cacheSearchKey != _searchKey ||
+        !identical(_cacheGroupsRef, _bookGroups)) {
+      _cacheBooksRef = allBooks;
+      _cacheMissingFileUrlsRef = missingFileUrls;
+      _cacheSearchKey = _searchKey;
+      _cacheGroupsRef = _bookGroups;
+      _filterCache.clear();
+    } else {
+      final cached = _filterCache[groupId];
+      if (cached != null) return cached;
+    }
+
     List<Book> filtered;
     if (groupId == BookGroup.idAll) {
       // 全部分组，显示所有书籍
@@ -606,7 +630,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
       }).toList();
     }
 
-    return filtered.map((book) => BookItem(
+    final result = filtered.map((book) => BookItem(
       bookUrl: book.bookUrl,
       name: book.name,
       author: book.author,
@@ -623,6 +647,8 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
       order: book.order,
       fileMissing: missingFileUrls?.contains(book.bookUrl) ?? false,
     )).toList();
+    _filterCache[groupId] = result;
+    return result;
   }
 
   /// 获取所有用户分组的 groupId 之和（对应原项目 BookGroupDao.idsSum）

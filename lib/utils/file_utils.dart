@@ -959,30 +959,36 @@ class FileUtils {
   /// 返回：排序后的新列表（不修改原列表）
   static List<File> sortFiles(List<File> files, int sortType) {
     final sorted = List<File>.from(files);
+    // Flutter 优化：预缓存 statSync 数据，避免排序比较器内 O(N log N)×4 次系统调用
+    // 原项目 Java File.isDirectory()/length() 是轻量属性访问，Dart statSync() 每次做系统调用
+    final statCache = {for (final f in sorted) f.path: f.statSync()};
+    bool isDir(File f) =>
+        statCache[f.path]?.type == FileSystemEntityType.directory;
+
     switch (sortType) {
       case byNameAsc:
-        sorted.sort(_compareByName);
+        sorted.sort((f1, f2) => _compareByNameCached(f1, f2, isDir));
         break;
       case byNameDesc:
-        sorted.sort(_compareByName);
+        sorted.sort((f1, f2) => _compareByNameCached(f1, f2, isDir));
         return sorted.reversed.toList();
       case byTimeAsc:
-        sorted.sort(_compareByTime);
+        sorted.sort((f1, f2) => _compareByTimeCached(f1, f2, isDir, statCache));
         break;
       case byTimeDesc:
-        sorted.sort(_compareByTime);
+        sorted.sort((f1, f2) => _compareByTimeCached(f1, f2, isDir, statCache));
         return sorted.reversed.toList();
       case bySizeAsc:
-        sorted.sort(_compareBySize);
+        sorted.sort((f1, f2) => _compareBySizeCached(f1, f2, isDir, statCache));
         break;
       case bySizeDesc:
-        sorted.sort(_compareBySize);
+        sorted.sort((f1, f2) => _compareBySizeCached(f1, f2, isDir, statCache));
         return sorted.reversed.toList();
       case byExtensionAsc:
-        sorted.sort(_compareByExtension);
+        sorted.sort((f1, f2) => _compareByNameCached(f1, f2, isDir));
         break;
       case byExtensionDesc:
-        sorted.sort(_compareByExtension);
+        sorted.sort((f1, f2) => _compareByNameCached(f1, f2, isDir));
         return sorted.reversed.toList();
     }
     return sorted;
@@ -994,6 +1000,9 @@ class FileUtils {
     int sortType,
   ) {
     final sorted = List<Directory>.from(dirs);
+    // Flutter 优化：预缓存 statSync 数据，避免排序比较器内重复系统调用
+    final statCache = {for (final d in sorted) d.path: d.statSync()};
+
     switch (sortType) {
       case byNameAsc:
         sorted.sort(_compareDirByName);
@@ -1002,16 +1011,16 @@ class FileUtils {
         sorted.sort(_compareDirByName);
         return sorted.reversed.toList();
       case byTimeAsc:
-        sorted.sort(_compareDirByTime);
+        sorted.sort((d1, d2) => _compareDirByTimeCached(d1, d2, statCache));
         break;
       case byTimeDesc:
-        sorted.sort(_compareDirByTime);
+        sorted.sort((d1, d2) => _compareDirByTimeCached(d1, d2, statCache));
         return sorted.reversed.toList();
       case bySizeAsc:
-        sorted.sort(_compareDirBySize);
+        sorted.sort((d1, d2) => _compareDirBySizeCached(d1, d2, statCache));
         break;
       case bySizeDesc:
-        sorted.sort(_compareDirBySize);
+        sorted.sort((d1, d2) => _compareDirBySizeCached(d1, d2, statCache));
         return sorted.reversed.toList();
       case byExtensionAsc:
         sorted.sort(_compareDirByName);
@@ -1023,52 +1032,49 @@ class FileUtils {
     return sorted;
   }
 
-  /// 按名称比较（对应原项目 SortByName）
-  ///
-  /// 目录排在文件之前，同类型按名称不区分大小写比较。
-  static int _compareByName(File f1, File f2) {
-    final isDir1 = f1.statSync().type == FileSystemEntityType.directory;
-    final isDir2 = f2.statSync().type == FileSystemEntityType.directory;
+  // ==================== 缓存版比较方法（Flutter 优化） ====================
+  // 预缓存 statSync 结果，避免排序比较器内 O(N log N)×4 次系统调用
+  // 原项目 Java File.isDirectory()/length() 是轻量属性访问，Dart statSync() 每次做系统调用
+
+  /// 按名称比较（使用预缓存的 isDir 判断）
+  static int _compareByNameCached(File f1, File f2, bool Function(File) isDir) {
+    final isDir1 = isDir(f1);
+    final isDir2 = isDir(f2);
     if (isDir1 && !isDir2) return -1;
     if (!isDir1 && isDir2) return 1;
     return f1.path.toLowerCase().compareTo(f2.path.toLowerCase());
   }
 
-  /// 按时间比较（对应原项目 SortByTime）
-  ///
-  /// 目录排在文件之前，同类型按最后修改时间比较（最新优先）。
-  static int _compareByTime(File f1, File f2) {
-    final isDir1 = f1.statSync().type == FileSystemEntityType.directory;
-    final isDir2 = f2.statSync().type == FileSystemEntityType.directory;
+  /// 按时间比较（使用预缓存的 stat 数据）
+  static int _compareByTimeCached(
+    File f1,
+    File f2,
+    bool Function(File) isDir,
+    Map<String, FileStat> statCache,
+  ) {
+    final isDir1 = isDir(f1);
+    final isDir2 = isDir(f2);
     if (isDir1 && !isDir2) return -1;
     if (!isDir1 && isDir2) return 1;
-    final t1 = f1.statSync().modified;
-    final t2 = f2.statSync().modified;
+    final t1 = statCache[f1.path]?.modified ?? DateTime.fromMillisecondsSinceEpoch(0);
+    final t2 = statCache[f2.path]?.modified ?? DateTime.fromMillisecondsSinceEpoch(0);
     return t1.isAfter(t2) ? -1 : 1;
   }
 
-  /// 按大小比较（对应原项目 SortBySize）
-  ///
-  /// 目录排在文件之前，同类型按文件大小比较（从小到大）。
-  static int _compareBySize(File f1, File f2) {
-    final isDir1 = f1.statSync().type == FileSystemEntityType.directory;
-    final isDir2 = f2.statSync().type == FileSystemEntityType.directory;
+  /// 按大小比较（使用预缓存的 stat 数据）
+  static int _compareBySizeCached(
+    File f1,
+    File f2,
+    bool Function(File) isDir,
+    Map<String, FileStat> statCache,
+  ) {
+    final isDir1 = isDir(f1);
+    final isDir2 = isDir(f2);
     if (isDir1 && !isDir2) return -1;
     if (!isDir1 && isDir2) return 1;
-    final s1 = f1.statSync().size;
-    final s2 = f2.statSync().size;
+    final s1 = statCache[f1.path]?.size ?? 0;
+    final s2 = statCache[f2.path]?.size ?? 0;
     return s1 < s2 ? -1 : 1;
-  }
-
-  /// 按扩展名比较（对应原项目 SortByExtension）
-  ///
-  /// 目录排在文件之前，同类型按名称不区分大小写比较。
-  static int _compareByExtension(File f1, File f2) {
-    final isDir1 = f1.statSync().type == FileSystemEntityType.directory;
-    final isDir2 = f2.statSync().type == FileSystemEntityType.directory;
-    if (isDir1 && !isDir2) return -1;
-    if (!isDir1 && isDir2) return 1;
-    return f1.path.toLowerCase().compareTo(f2.path.toLowerCase());
   }
 
   // ==================== 私有辅助方法 ====================
@@ -1078,17 +1084,25 @@ class FileUtils {
     return d1.path.toLowerCase().compareTo(d2.path.toLowerCase());
   }
 
-  /// Directory 按时间比较
-  static int _compareDirByTime(Directory d1, Directory d2) {
-    final t1 = d1.statSync().modified;
-    final t2 = d2.statSync().modified;
+  /// Directory 按时间比较（使用预缓存的 stat 数据）
+  static int _compareDirByTimeCached(
+    Directory d1,
+    Directory d2,
+    Map<String, FileStat> statCache,
+  ) {
+    final t1 = statCache[d1.path]?.modified ?? DateTime.fromMillisecondsSinceEpoch(0);
+    final t2 = statCache[d2.path]?.modified ?? DateTime.fromMillisecondsSinceEpoch(0);
     return t1.isAfter(t2) ? -1 : 1;
   }
 
-  /// Directory 按大小比较
-  static int _compareDirBySize(Directory d1, Directory d2) {
-    final s1 = d1.statSync().size;
-    final s2 = d2.statSync().size;
+  /// Directory 按大小比较（使用预缓存的 stat 数据）
+  static int _compareDirBySizeCached(
+    Directory d1,
+    Directory d2,
+    Map<String, FileStat> statCache,
+  ) {
+    final s1 = statCache[d1.path]?.size ?? 0;
+    final s2 = statCache[d2.path]?.size ?? 0;
     return s1 < s2 ? -1 : 1;
   }
 

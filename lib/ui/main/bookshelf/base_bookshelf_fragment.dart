@@ -11,7 +11,6 @@
 library;
 
 import 'dart:async'; // StreamSubscription
-import 'dart:convert'; // jsonDecode
 import 'dart:io'; // File
 
 import 'package:flutter/material.dart';
@@ -41,6 +40,7 @@ import 'package:legado_flutter/ui/main/bookshelf/style1/bookshelf_fragment1.dart
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart'; // QrCodeResult
 import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart'; // showWaitDialog, hideWaitDialog
 import 'package:legado_flutter/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
+import 'package:legado_flutter/utils/json_extensions.dart'; // JsonExtensions.decodeInIsolate
 
 import 'style1/books/base_books_adapter.dart'; // BookItem
 import 'style1/books/books_fragment.dart'; // BooksFragment, BookshelfStyle
@@ -249,7 +249,7 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
         await viewModel.addBookByUrl(text);
         if (!ctx.mounted) return;
         hideWaitDialog(ctx);
-      } else if (_isJsonArray(text)) {
+      } else if (await _isJsonArray(text)) {
         // JSON 数组：通过 JSON 导入书架（对应原项目 importBookshelfByJson）
         await viewModel.importBookshelfByJson(text);
         if (!ctx.mounted) return;
@@ -273,9 +273,9 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
   }
 
   /// 判断是否是 JSON 数组（对应原项目 String.isJsonArray）
-  bool _isJsonArray(String text) {
+  Future<bool> _isJsonArray(String text) async {
     try {
-      final decoded = jsonDecode(text);
+      final decoded = await JsonExtensions.decodeInIsolate(text);
       return decoded is List;
     } catch (e) {
       return false;

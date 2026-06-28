@@ -12,7 +12,7 @@ import 'package:archive/archive_io.dart'; // EPUB ZIP构建
 import '../../data/entities/book.dart' hide BookExtensions;
 import '../../data/entities/book_chapter.dart';
 import '../../data/app_database.dart'; // appDb
-import '../../constants/constants.dart'; // BookType, AppLog
+import '../../constants/constants.dart'; // BookType, AppLog, AppPattern
 import '../../models/local_book/text_file.dart'; // TextFile解析器
 import '../../models/local_book/epub_file.dart'; // EpubFile解析器
 import '../../models/local_book/pdf_file.dart'; // PdfFile解析器
@@ -547,8 +547,7 @@ class ExportBookService {
   ) async {
     try {
       // 匹配图片标签（对应原项目 AppPattern.imgPattern）
-      final imgPattern = RegExp('<img[^>]+src=["\']([^"\']+)["\']', caseSensitive: false);
-      final matches = imgPattern.allMatches(content);
+      final matches = AppPattern.imgPattern.allMatches(content);
 
       for (final match in matches) {
         final src = match.group(1);
@@ -1250,11 +1249,7 @@ p {
     for (final text in content.split('\n')) {
       var text1 = text;
       // 对应原项目 L602: AppPattern.imgPattern.matcher(text)
-      final imgPattern = RegExp(
-        r'<img[^>]*src\s*=\s*["\x27]?([^"\x27>\s]+)["\x27]?[^>]*>',
-        caseSensitive: false,
-      );
-      for (final match in imgPattern.allMatches(text)) {
+      for (final match in AppPattern.imgPattern.allMatches(text)) {
         final src = match.group(1);
         if (src == null) continue;
         // 对应原项目 L605: NetworkUtils.getAbsoluteURL(chapter.url, it)

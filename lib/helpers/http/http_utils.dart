@@ -22,6 +22,12 @@ import 'str_response.dart';
 ///
 /// 对应原项目: io.legado.app.help.http.OkHttpUtils
 class HttpUtils {
+  /// 静态正则：从 Content-Type 提取 charset（static final 避免重复编译）
+  static final RegExp _charsetRegex = RegExp(
+    r'charset\s*=\s*([^;]+)',
+    caseSensitive: false,
+  );
+
   /// 表单内容类型
   static const String formContentType = 'application/x-www-form-urlencoded';
 
@@ -171,10 +177,7 @@ class HttpUtils {
   /// 从Content-Type中提取字符集
   static String? _extractCharsetFromContentType(String contentType) {
     // 例如: text/html; charset=utf-8
-    final match = RegExp(
-      r'charset\s*=\s*([^;]+)',
-      caseSensitive: false,
-    ).firstMatch(contentType);
+    final match = _charsetRegex.firstMatch(contentType);
     return match?.group(1)?.trim();
   }
 

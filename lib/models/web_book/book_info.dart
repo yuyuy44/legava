@@ -5,6 +5,7 @@ library;
 
 import '../../data/entities/book.dart';
 import '../../data/entities/book_source.dart';
+import '../../constants/app_pattern.dart';
 import '../../helpers/html_formatter.dart';
 import '../../utils/network_utils.dart';
 import '../../utils/string_utils.dart';
@@ -207,12 +208,12 @@ class BookInfoParser {
 
   /// 格式化书名
   static String _formatBookName(String name) {
-    return name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    return name.trim().replaceAll(AppPattern.spaceRegex, ' ');
   }
 
   /// 格式化作者
   static String _formatBookAuthor(String author) {
-    return author.trim().replaceAll(RegExp(r'\s+'), ' ');
+    return author.trim().replaceAll(AppPattern.spaceRegex, ' ');
   }
 
   /// 更新书籍信息

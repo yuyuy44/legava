@@ -95,7 +95,8 @@ class _ExploreActivityState extends ConsumerState<ExploreActivity> {
                 final book = state.books[index];
                 final isInShelf = notifier.isInBookshelf(book);
 
-                return _buildBookCard(book, isInShelf);
+                // RepaintBoundary 隔离 item 渲染，对齐原项目 RecyclerView ViewHolder
+                return RepaintBoundary(child: _buildBookCard(book, isInShelf));
               },
             ),
     );

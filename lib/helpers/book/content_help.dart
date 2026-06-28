@@ -93,6 +93,9 @@ class ContentHelp {
   /// 缓存：单个 Unicode 3000 空格
   static final RegExp _regexSingleUnicodeSpace = RegExp(r'[\u3000\s]');
 
+  /// 缓存：连续 Unicode 3000 空格与空白（reSegment 段落内去空格用）
+  static final RegExp _regexUnicodeSpaces = RegExp(r'[\u3000\s]+');
+
   /// 缓存：预分段 - 连续引号
   static final RegExp _regexPresegQuotes = RegExp(
     '["\\u201d\\u201c]+\\s*["\\u201d\\u201c]+',
@@ -113,6 +116,9 @@ class ContentHelp {
 
   /// 缓存：后处理 - 头部空格
   static final RegExp _regexLeadingSpace = RegExp(r'^\s+');
+
+  /// 缓存：首尾空白（_trimWhitespace 用）
+  static final RegExp _regexTrimWhitespace = RegExp(r'^\s+|\s+$');
 
   /// 缓存：后处理 - 连续引号和空白
   static final RegExp _regexPostQuotes = RegExp(
@@ -164,7 +170,7 @@ class ContentHelp {
     buffer.write('  ');
     if (_trimWhitespace(chapterName) != _trimWhitespace(p[0])) {
       // 去除段落内空格。unicode 3000 象形字间隔（中日韩符号和标点），不包含在\s内
-      buffer.write(p[0].replaceAll(RegExp(r'[\u3000\s]+'), ''));
+      buffer.write(p[0].replaceAll(_regexUnicodeSpaces, ''));
     }
 
     // 如果原文存在分段错误，需要把段落重新黏合
@@ -790,6 +796,6 @@ class ContentHelp {
 
   /// 去除空白字符（辅助方法）
   static String _trimWhitespace(String str) {
-    return str.replaceAll(RegExp(r'^\s+|\s+$'), '');
+    return str.replaceAll(_regexTrimWhitespace, '');
   }
 }

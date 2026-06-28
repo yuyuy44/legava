@@ -1697,24 +1697,47 @@ class AnalyzeRule {
     return bindingsScript.toString();
   }
 
+  // ==================== 异步调用检测/预处理正则（static final 避免重复编译）====================
+  // 原项目 Rhino 引擎使用 runBlocking 同步调用，无需检测；
+  // Flutter QuickJS 引擎不支持同步阻塞，需检测并预处理为 async/await
+
+  /// java.ajax( / java.webView( （允许 java 与方法名之间有空格）
+  static final RegExp _javaAjaxRegex = RegExp(r'java\s*\.\s*ajax\s*\(');
+  static final RegExp _javaWebViewRegex = RegExp(r'java\s*\.\s*webView\s*\(');
+
+  /// 独立 ajaxAsync( / webViewAsync( / ajax( / webView(
+  static final RegExp _ajaxAsyncRegex = RegExp(r'\bajaxAsync\s*\(');
+  static final RegExp _webViewAsyncRegex = RegExp(r'\bwebViewAsync\s*\(');
+  static final RegExp _ajaxRegex = RegExp(r'\bajax\s*\(');
+  static final RegExp _webViewRegex = RegExp(r'\bwebView\s*\(');
+
+  /// 预处理：在 java.ajax( / java.webView( 等前添加 await（避免重复添加）
+  static final RegExp _awaitJavaAjaxRegex = RegExp(r'(?<!await\s)java\.ajax\(');
+  static final RegExp _awaitJavaWebViewRegex = RegExp(r'(?<!await\s)java\.webView\(');
+  static final RegExp _awaitJavaAjaxAsyncRegex = RegExp(r'(?<!await\s)java\.ajaxAsync\(');
+  static final RegExp _awaitJavaWebViewAsyncRegex = RegExp(r'(?<!await\s)java\.webViewAsync\(');
+
+  /// 预处理：独立 ajax( / webView( / ajaxAsync( / webViewAsync(（不在 java. 后面）
+  static final RegExp _standaloneAjaxRegex = RegExp(r'(?<!\.)(?<!\w)ajax\s*\(');
+  static final RegExp _standaloneWebViewRegex = RegExp(r'(?<!\.)(?<!\w)webView\s*\(');
+  static final RegExp _standaloneAjaxAsyncRegex = RegExp(r'(?<!\.)(?<!\w)ajaxAsync\s*\(');
+  static final RegExp _standaloneWebViewAsyncRegex = RegExp(r'(?<!\.)(?<!\w)webViewAsync\s*\(');
+
   /// 检测JS脚本是否包含异步调用（ajax/webView等）
   bool _containsAsyncCall(String script) {
     // 检测 java.ajax()、java.webView() 等异步调用
     // 也检测直接的 ajax()、webView() 调用
-    // 使用简单模式匹配，避免复杂 lookbehind
-    if (script.contains(RegExp(r'java\s*\.\s*ajax\s*\('))) return true;
-    if (script.contains(RegExp(r'java\s*\.\s*webView\s*\('))) return true;
-    if (script.contains(RegExp(r'\bajaxAsync\s*\('))) return true;
-    if (script.contains(RegExp(r'\bwebViewAsync\s*\('))) return true;
+    if (script.contains(_javaAjaxRegex)) return true;
+    if (script.contains(_javaWebViewRegex)) return true;
+    if (script.contains(_ajaxAsyncRegex)) return true;
+    if (script.contains(_webViewAsyncRegex)) return true;
     // 检测独立的 ajax()/webView() 调用（不在 java. 后面的）
     // 通过排除 java.ajax 模式来检测
-    final ajaxMatches = RegExp(r'\bajax\s*\(').allMatches(script);
-    final javaAjaxMatches = RegExp(r'java\s*\.\s*ajax\s*\(').allMatches(script);
+    final ajaxMatches = _ajaxRegex.allMatches(script);
+    final javaAjaxMatches = _javaAjaxRegex.allMatches(script);
     if (ajaxMatches.length > javaAjaxMatches.length) return true;
-    final webViewMatches = RegExp(r'\bwebView\s*\(').allMatches(script);
-    final javaWebViewMatches = RegExp(
-      r'java\s*\.\s*webView\s*\(',
-    ).allMatches(script);
+    final webViewMatches = _webViewRegex.allMatches(script);
+    final javaWebViewMatches = _javaWebViewRegex.allMatches(script);
     if (webViewMatches.length > javaWebViewMatches.length) return true;
     return false;
   }
@@ -1732,50 +1755,50 @@ class AnalyzeRule {
     // 替换 java.ajax(...) 为 await java.ajax(...)
     // 注意：避免重复添加 await（已经是 await java.ajax 的情况）
     processed = processed.replaceAllMapped(
-      RegExp(r'(?<!await\s)java\.ajax\('),
+      _awaitJavaAjaxRegex,
       (match) => 'await java.ajax(',
     );
 
     // 替换 java.webView(...) 为 await java.webView(...)
     processed = processed.replaceAllMapped(
-      RegExp(r'(?<!await\s)java\.webView\('),
+      _awaitJavaWebViewRegex,
       (match) => 'await java.webView(',
     );
 
     // 替换 java.ajaxAsync(...) 为 await java.ajaxAsync(...)
     processed = processed.replaceAllMapped(
-      RegExp(r'(?<!await\s)java\.ajaxAsync\('),
+      _awaitJavaAjaxAsyncRegex,
       (match) => 'await java.ajaxAsync(',
     );
 
     // 替换 java.webViewAsync(...) 为 await java.webViewAsync(...)
     processed = processed.replaceAllMapped(
-      RegExp(r'(?<!await\s)java\.webViewAsync\('),
+      _awaitJavaWebViewAsyncRegex,
       (match) => 'await java.webViewAsync(',
     );
 
     // 替换独立的 ajax(...) 调用（不在 java. 后面的）
     // 使用负向零宽断言避免匹配 java.ajax
     processed = processed.replaceAllMapped(
-      RegExp(r'(?<!\.)(?<!\w)ajax\s*\('),
+      _standaloneAjaxRegex,
       (match) => 'await ajax(',
     );
 
     // 替换独立的 webView(...) 调用
     processed = processed.replaceAllMapped(
-      RegExp(r'(?<!\.)(?<!\w)webView\s*\('),
+      _standaloneWebViewRegex,
       (match) => 'await webView(',
     );
 
     // 替换独立的 ajaxAsync(...) 调用
     processed = processed.replaceAllMapped(
-      RegExp(r'(?<!\.)(?<!\w)ajaxAsync\s*\('),
+      _standaloneAjaxAsyncRegex,
       (match) => 'await ajaxAsync(',
     );
 
     // 替换独立的 webViewAsync(...) 调用
     processed = processed.replaceAllMapped(
-      RegExp(r'(?<!\.)(?<!\w)webViewAsync\s*\('),
+      _standaloneWebViewAsyncRegex,
       (match) => 'await webViewAsync(',
     );
 

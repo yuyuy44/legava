@@ -76,11 +76,8 @@ class SourceRule {
 
     // 处理 put 操作: @put:{"key":"value"} (JSON格式) 或 @put:key=value (简单格式)
     // 优先匹配JSON格式
-    final putJsonPattern = RegExp(r'@put:\{[^}]+\}', caseSensitive: false);
-    final putSimplePattern = RegExp(
-      r'@put:(\w+)=([^&|]+)',
-      caseSensitive: false,
-    );
+    final putJsonPattern = _putJsonPattern;
+    final putSimplePattern = _putSimplePattern;
 
     // 先处理JSON格式
     final jsonMatches = putJsonPattern.allMatches(processedRule);
@@ -124,7 +121,7 @@ class SourceRule {
     processedRule = processedRule.replaceAll(putSimplePattern, '');
 
     // 处理替换操作: ##regex##replacement 或 ##regex##replacement#first
-    final replacePattern = RegExp(r'##([^#]*)##([^#]*)(?:#(first))?');
+    final replacePattern = _replacePattern;
     final replaceMatch = replacePattern.firstMatch(processedRule);
     if (replaceMatch != null && replaceMatch.groupCount >= 2) {
       replaceRegex = replaceMatch.group(1) ?? '';
@@ -353,10 +350,7 @@ class SourceRule {
   /// 对齐原项目 SourceRule.init 中的 evalMatcher + splitRegex 逻辑
   void _parseEvalExpressions(String ruleStr) {
     // 正则表达式：匹配 @get:{...} 或 {{...}}
-    final evalPattern = RegExp(
-      r'@get:\{[^}]+\}|\{\{[\w\W]*?\}\}',
-      caseSensitive: false,
-    );
+    final evalPattern = _evalPattern;
     final matches = evalPattern.allMatches(ruleStr);
 
     if (matches.isEmpty) {
@@ -401,6 +395,29 @@ class SourceRule {
   /// 拆分 $\d{1,2} 正则分组引用
   /// 对齐原项目 SourceRule.splitRegex()
   static final RegExp _regexPattern = RegExp(r'\$\d{1,2}');
+
+  // ==================== 规则解析正则（static final 避免每次构造时重复编译）====================
+
+  /// @put:{"key":"value"} JSON 格式
+  static final RegExp _putJsonPattern = RegExp(
+    r'@put:\{[^}]+\}',
+    caseSensitive: false,
+  );
+
+  /// @put:key=value 简单格式
+  static final RegExp _putSimplePattern = RegExp(
+    r'@put:(\w+)=([^&|]+)',
+    caseSensitive: false,
+  );
+
+  /// ##regex##replacement 或 ##regex##replacement#first
+  static final RegExp _replacePattern = RegExp(r'##([^#]*)##([^#]*)(?:#(first))?');
+
+  /// @get:{...} 或 {{...}} 表达式
+  static final RegExp _evalPattern = RegExp(
+    r'@get:\{[^}]+\}|\{\{[\w\W]*?\}\}',
+    caseSensitive: false,
+  );
 
   void _splitRegex(String ruleStr) {
     var start = 0;

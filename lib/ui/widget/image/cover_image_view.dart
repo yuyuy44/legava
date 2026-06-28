@@ -164,9 +164,10 @@ class _CoverImageViewState extends State<CoverImageView> {
       final headers = sourceOrigin != null ? {'Referer': sourceOrigin} : null;
       return CachedNetworkImageProvider(path, headers: headers);
     } else if (path.startsWith('/')) {
-      return FileImage(File(path));
+      // ResizeImage 限制解码尺寸，对齐原项目 Glide 自动降采样（封面缩略图固定 360px）
+      return ResizeImage(FileImage(File(path)), width: 360);
     } else {
-      return AssetImage(path);
+      return ResizeImage(AssetImage(path), width: 360);
     }
   }
 
@@ -258,14 +259,15 @@ class _CoverImageViewState extends State<CoverImageView> {
       );
     } else if (path.startsWith('/')) {
       return Image(
-        image: FileImage(File(path)),
+        // ResizeImage 限制解码尺寸，对齐原项目 Glide 自动降采样
+        image: ResizeImage(FileImage(File(path)), width: 360),
         fit: widget.fit,
         gaplessPlayback: true,
         errorBuilder: (context, error, stackTrace) => _buildDefaultImage(),
       );
     } else {
       return Image(
-        image: AssetImage(path),
+        image: ResizeImage(AssetImage(path), width: 360),
         fit: widget.fit,
         gaplessPlayback: true,
         errorBuilder: (context, error, stackTrace) => _buildDefaultImage(),

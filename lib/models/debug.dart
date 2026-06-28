@@ -24,6 +24,10 @@ class Debug {
   /// 回调接口
   static Callback? callback;
 
+  /// 静态正则：调试符号清理（static final 避免重复编译）
+  /// 注意：与 AppPattern.debugMessageSymbolRegex 字符集不同（含 ︾︽，缺 ◇┌└）
+  static final RegExp _debugSymbolRegex = RegExp(r'[︾︽⇒≡]');
+
   /// 当前调试的书源 URL
   static String? debugSource;
 
@@ -104,7 +108,7 @@ class Debug {
         );
 
         // 移除调试符号
-        printMsg = printMsg.replaceAll(RegExp(r'[︾︽⇒≡]'), '');
+        printMsg = printMsg.replaceAll(_debugSymbolRegex, '');
 
         debugMessageMap[sourceUrl] = '$time $printMsg';
       }

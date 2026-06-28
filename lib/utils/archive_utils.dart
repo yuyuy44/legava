@@ -157,17 +157,6 @@ class ArchiveUtils {
     return archive.map((file) => file.name).toList();
   }
 
-  /// 检查是否为有效的 ZIP 文件
-  static bool isValidZip(String zipPath) {
-    try {
-      final bytes = File(zipPath).readAsBytesSync();
-      ZipDecoder().decodeBytes(bytes);
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
   /// 获取文件大小（压缩前/后）
   static Future<Map<String, int>> getCompressionRatio(String sourcePath, String zipPath) async {
     final sourceSize = await _getPathSize(sourcePath);

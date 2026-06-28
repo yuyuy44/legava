@@ -14,6 +14,7 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_source.dart'; // BookSource
 import 'package:legado_flutter/utils/string_extensions.dart'; // cnCompare
+import 'package:legado_flutter/utils/json_extensions.dart'; // JsonExtensions.decodeInIsolate
 // BookSourcePart
 import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook.preciseSearchAwait, WebBook.getBookInfoAwait, WebBook.getChapterListAwait
 import 'package:legado_flutter/helpers/book/book_help.dart';
@@ -491,7 +492,7 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       }
 
       // 判断是否是 JSON 数组
-      if (_isJsonArray(text)) {
+      if (await _isJsonArray(text)) {
         await _importBookshelfByJson(text, groupId);
       } else {
         throw Exception('格式不对');
@@ -520,7 +521,9 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
       final semaphore = LocalSemaphore(AppConfig.instance.threadCount);
 
       // 解析 JSON 数组（对应原项目 Line 160）
-      final List<dynamic> bookInfoList = jsonDecode(json);
+      // 使用 isolate 解码大 JSON，避免阻塞 UI（对齐原项目 Dispatchers.IO）
+      final List<dynamic> bookInfoList =
+          (await JsonExtensions.decodeInIsolate(json)) as List<dynamic>;
 
       // 遍历每个书籍信息
       for (final bookInfo in bookInfoList) {
@@ -587,9 +590,9 @@ class BookshelfViewModel extends StateNotifier<BookshelfState> {
   }
 
   /// 判断是否是 JSON 数组（对应原项目 String.isJsonArray）
-  bool _isJsonArray(String text) {
+  Future<bool> _isJsonArray(String text) async {
     try {
-      final decoded = jsonDecode(text);
+      final decoded = await JsonExtensions.decodeInIsolate(text);
       return decoded is List;
     } catch (e) {
       return false;

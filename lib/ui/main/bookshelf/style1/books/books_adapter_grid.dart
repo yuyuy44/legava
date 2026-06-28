@@ -41,7 +41,8 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
       itemCount: widget.books.length,
       itemBuilder: (context, index) {
         final book = widget.books[index];
-        return _buildBookGridItem(book);
+        // RepaintBoundary 隔离 item 渲染，对齐原项目 RecyclerView ViewHolder
+        return RepaintBoundary(child: _buildBookGridItem(book));
       },
     );
   }

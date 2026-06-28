@@ -61,7 +61,8 @@ class _RssArticlesAdapterState extends State<RssArticlesAdapter> {
           if (index == widget.articles.length) {
             return _buildLoadMoreFooter();
           }
-          return _buildGridItem(widget.articles[index]);
+          // RepaintBoundary 隔离 item 渲染，对齐原项目 RecyclerView ViewHolder
+          return RepaintBoundary(child: _buildGridItem(widget.articles[index]));
         },
       );
     } else {
@@ -73,7 +74,8 @@ class _RssArticlesAdapterState extends State<RssArticlesAdapter> {
           if (index == widget.articles.length) {
             return _buildLoadMoreFooter();
           }
-          return _buildListItem(widget.articles[index]);
+          // RepaintBoundary 隔离 item 渲染，对齐原项目 RecyclerView ViewHolder
+          return RepaintBoundary(child: _buildListItem(widget.articles[index]));
         },
       );
     }

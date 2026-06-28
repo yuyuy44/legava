@@ -24,10 +24,11 @@ class _WebtoonRecyclerViewState extends State<WebtoonRecyclerView> {
         // 渲染漫画页面
         final page = widget.adapter.getItem(index);
         if (page == null) {
-          return MangaVH.loading().buildWidget();
+          return RepaintBoundary(child: MangaVH.loading().buildWidget());
         }
 
-        return MangaVH.content(page).buildWidget();
+        // RepaintBoundary 隔离整页图片渲染，避免滚动时连带重绘
+        return RepaintBoundary(child: MangaVH.content(page).buildWidget());
       },
     );
   }
