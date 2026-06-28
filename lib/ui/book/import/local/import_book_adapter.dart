@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:legado_flutter/constants/app_const.dart';
 import 'import_book.dart';
 
 /// 导入书籍列表项 - 对应原 Android 项目的 item_import_book.xml
@@ -142,8 +142,8 @@ class ImportBookAdapter extends StatelessWidget {
     return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
   }
 
-  /// 格式化日期
+  /// 格式化日期（复用 AppConst.dateFormatInstance，对齐原项目 AppConst.dateFormat 单例）
   String _formatDate(DateTime date) {
-    return DateFormat('yyyy-MM-dd HH:mm').format(date);
+    return AppConst.dateFormatInstance.format(date);
   }
 }

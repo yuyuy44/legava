@@ -252,15 +252,18 @@ class ReadMenu extends StatefulWidget {
 }
 
 class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
-  double _brightness = 0.5;
+  // 亮度值用 ValueNotifier，拖动亮度滑块时仅局部重建 Slider，避免整页 setState
+  // （对应原项目 SeekBar.onProgressChanged 仅更新 SeekBar 自身，不 recreate 菜单）
+  final ValueNotifier<double> _brightnessNotifier = ValueNotifier<double>(0.5);
   bool _isBrightnessAuto = false;
   StreamSubscription<double>? _systemBrightnessSubscription;
 
   // 章节跳转确认状态（对应原项目 ReadMenu.kt Line 65）
   bool _confirmSkipToChapter = false;
 
-  // 拖动进度：拖动时跟踪手指位置，松手后重置为null
-  double? _draggingProgress;
+  // 拖动进度用 ValueNotifier，拖动进度条时仅局部重建 Slider，避免整页 setState
+  // （对应原项目 SeekBar.onProgressChanged 仅更新 SeekBar 自身，不 recreate 菜单）
+  final ValueNotifier<double?> _draggingProgressNotifier = ValueNotifier<double?>(null);
 
   // 菜单动画状态防护（对应原项目 ReadMenu.kt Line 62, 66, 98）
   // canShowMenu: 防止菜单动画期间重复触发
@@ -322,6 +325,8 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   @override
   void dispose() {
     _systemBrightnessSubscription?.cancel();
+    _brightnessNotifier.dispose();
+    _draggingProgressNotifier.dispose();
     _topAnimController.dispose();
     _bottomAnimController.dispose();
     _bgAnimController.dispose();
@@ -426,26 +431,20 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
       final readBrightness = AppConfig.instance.readBrightness;
       if (mounted) {
-        setState(() {
-          _brightness = readBrightness / 255.0;
-        });
+        _brightnessNotifier.value = readBrightness / 255.0;
       }
       return;
     }
     try {
       final brightness = await ScreenBrightness().application;
       if (mounted) {
-        setState(() {
-          _brightness = brightness;
-        });
+        _brightnessNotifier.value = brightness;
       }
     } catch (e) {
       // 使用配置中的亮度值
       final readBrightness = AppConfig.instance.readBrightness;
       if (mounted) {
-        setState(() {
-          _brightness = readBrightness / 255.0;
-        });
+        _brightnessNotifier.value = readBrightness / 255.0;
       }
     }
   }
@@ -467,9 +466,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         .listen((double systemBrightness) {
           if (!mounted) return;
           if (_brightnessAuto) {
-            setState(() {
-              _brightness = systemBrightness;
-            });
+            _brightnessNotifier.value = systemBrightness;
             ScreenBrightness().setApplicationScreenBrightness(systemBrightness);
           }
         });
@@ -484,9 +481,8 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   Future<void> _setBrightness(double value) async {
     // 保存亮度值 0-255
     AppConfig.instance.readBrightness = (value * 255).round().clamp(0, 255);
-    setState(() {
-      _brightness = value;
-    });
+    // 仅更新 ValueNotifier 触发 Slider 局部重建，避免整页 setState
+    _brightnessNotifier.value = value;
     // 桌面平台不支持 ScreenBrightness
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) return;
     try {
@@ -974,12 +970,19 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
                     thumbColor: accentColor,
                     inactiveTrackColor: accentColor.withValues(alpha: 0.3),
                   ),
-                  child: Slider(
-                    value: _brightness.clamp(0.0, 1.0),
-                    min: 0.0,
-                    max: 1.0,
-                    divisions: 255,
-                    onChanged: _isBrightnessAuto ? null : _setBrightness,
+                  // ValueListenableBuilder 仅在亮度值变化时重建 Slider，
+                  // 避免拖动亮度滑块时整页 setState（对应原项目 SeekBar 局部更新）
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _brightnessNotifier,
+                    builder: (context, brightness, _) {
+                      return Slider(
+                        value: brightness.clamp(0.0, 1.0),
+                        min: 0.0,
+                        max: 1.0,
+                        divisions: 255,
+                        onChanged: _isBrightnessAuto ? null : _setBrightness,
+                      );
+                    },
                   ),
                 ),
               ),
@@ -1155,29 +1158,31 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
                   inactiveTrackColor: textColor.withValues(alpha: 0.3),
                   overlayColor: accentColor.withValues(alpha: 0.12),
                 ),
-                child: Slider(
-                  // 对应原项目 SeekBar 的 max 和 progress
-                  value:
-                      _draggingProgress ??
-                      (_seekBarMax > 0
-                          ? _seekBarProgress.clamp(0, _seekBarMax).toDouble()
-                          : 0.0),
-                  min: 0,
-                  max: _seekBarMax > 0 ? _seekBarMax.toDouble() : 1.0,
-                  divisions: _seekBarMax > 0 ? _seekBarMax : null,
-                  // 对应原项目：拖动过程中不实时跳转（onProgressChanged未覆写）
-                  onChanged: (value) {
-                    // 更新视觉位置，使滑块跟随手指
-                    setState(() {
-                      _draggingProgress = value;
-                    });
-                  },
-                  // 对应原项目 onStopTrackingTouch：松手后才执行跳转
-                  onChangeEnd: (value) {
-                    setState(() {
-                      _draggingProgress = null;
-                    });
-                    _onSeekBarChangeEnd(value);
+                // ValueListenableBuilder 仅在拖动进度变化时重建 Slider，
+                // 避免拖动进度条时每帧整页 setState（对应原项目 SeekBar 局部更新）
+                child: ValueListenableBuilder<double?>(
+                  valueListenable: _draggingProgressNotifier,
+                  builder: (context, draggingProgress, _) {
+                    return Slider(
+                      // 对应原项目 SeekBar 的 max 和 progress
+                      value: draggingProgress ??
+                          (_seekBarMax > 0
+                              ? _seekBarProgress.clamp(0, _seekBarMax).toDouble()
+                              : 0.0),
+                      min: 0,
+                      max: _seekBarMax > 0 ? _seekBarMax.toDouble() : 1.0,
+                      divisions: _seekBarMax > 0 ? _seekBarMax : null,
+                      // 对应原项目：拖动过程中不实时跳转（onProgressChanged未覆写）
+                      onChanged: (value) {
+                        // 更新视觉位置，使滑块跟随手指（仅更新 ValueNotifier，不 setState）
+                        _draggingProgressNotifier.value = value;
+                      },
+                      // 对应原项目 onStopTrackingTouch：松手后才执行跳转
+                      onChangeEnd: (value) {
+                        _draggingProgressNotifier.value = null;
+                        _onSeekBarChangeEnd(value);
+                      },
+                    );
                   },
                 ),
               ),

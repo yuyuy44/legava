@@ -98,10 +98,12 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     );
 
     // 监听音频大小/总时长（对应原项目 observeEventSticky<AUDIO_SIZE>）
+    // Riverpod 已通过 AudioPlayNotifier._durationSub → saveDurChapter 更新 state，
+    // ref.watch(audioPlayProvider) 会自动触发重建，无需 setState（避免每秒冗余整页重建）
     _eventSubscriptions.add(
-      eventBus.listen(event_constants.EventBus.audioSize, (data) {
+      eventBus.listen(event_constants.EventBus.audioSize, (_) {
         if (!mounted) return;
-        setState(() {});
+        // setState 已移除：Riverpod state 变更自动触发重建
       }),
     );
 
@@ -149,10 +151,12 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     );
 
     // 监听缓冲进度（对应原项目 observeEventSticky<AUDIO_BUFFER_PROGRESS>）
+    // Riverpod 已通过 AudioPlayNotifier._bufferSub → state.copyWith(bufferProgress) 更新 state，
+    // ref.watch(audioPlayProvider) 会自动触发重建，无需 setState（避免冗余整页重建）
     _eventSubscriptions.add(
-      eventBus.listen(event_constants.EventBus.audioBufferProgress, (data) {
+      eventBus.listen(event_constants.EventBus.audioBufferProgress, (_) {
         if (!mounted) return;
-        setState(() {});
+        // setState 已移除：Riverpod state 变更自动触发重建
       }),
     );
   }

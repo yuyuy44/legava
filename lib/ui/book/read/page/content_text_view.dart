@@ -95,7 +95,10 @@ class _ContentTextViewState extends State<ContentTextView> {
   /// 然后解码为 Bitmap。Flutter 中需要：
   /// 1. 先尝试从本地缓存文件加载（对应原项目 BookHelp.getImage）
   /// 2. 如果本地文件不存在，使用 NetworkImage 加载并触发缓存
-  Future<void> _loadImage(String imageUrl) async {
+  ///
+  /// [targetWidth] 为目标解码宽度（物理像素），通过 ResizeImage 限制解码尺寸，
+  /// 对应原项目 Glide 自动降采样到目标 View 尺寸。
+  Future<void> _loadImage(String imageUrl, {int? targetWidth}) async {
     if (_imageCache.containsKey(imageUrl) ||
         _loadingImages.contains(imageUrl)) {
       return; // 已缓存或正在加载
@@ -138,7 +141,13 @@ class _ContentTextViewState extends State<ContentTextView> {
         }
       }
 
-      final imageStream = imageProvider.resolve(ImageConfiguration.empty);
+      // 使用 ResizeImage 限制解码尺寸，避免全分辨率解码浪费内存
+      // （对应原项目 Glide 自动降采样到目标 View 尺寸）
+      final effectiveProvider = (targetWidth != null && targetWidth > 0)
+          ? ResizeImage(imageProvider, width: targetWidth)
+          : imageProvider;
+
+      final imageStream = effectiveProvider.resolve(ImageConfiguration.empty);
 
       imageStream.addListener(
         ImageStreamListener(
@@ -164,10 +173,15 @@ class _ContentTextViewState extends State<ContentTextView> {
 
   /// 预加载页面中的图片
   void _preloadImages(TextPage page) {
+    // 获取设备像素比，用于计算图片解码目标宽度（物理像素）
+    // 对应原项目 Glide 根据 View 尺寸自动降采样
+    final dpr = MediaQuery.devicePixelRatioOf(context);
     for (final textLine in page.textLines) {
       for (final column in textLine.columns) {
         if (column is ImageColumn) {
-          _loadImage(column.imageUrl);
+          // 显示宽度（逻辑像素 column.end - column.start）× DPR = 物理像素
+          final displayWidth = ((column.end - column.start) * dpr).round();
+          _loadImage(column.imageUrl, targetWidth: displayWidth);
         }
       }
     }

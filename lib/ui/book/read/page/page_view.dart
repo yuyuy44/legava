@@ -390,20 +390,24 @@ class PageViewState extends ConsumerState<PageView> {
     // 底层为 bgMeanColor（纯色或图片主色），上层为背景图片 drawable
     final bgDrawable = ReadBookConfig.durConfig.curBgDrawable();
     final bgColor = _getBackgroundColor();
+    // 背景图按屏幕宽度降采样（对应原项目 Glide 自动降采样到 View 尺寸）
+    final bgTargetWidth =
+        (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context))
+            .round();
     DecorationImage? bgImage;
     if (bgDrawable.isAsset) {
       bgImage = DecorationImage(
-        image: AssetImage('assets/${bgDrawable.assetPath}'),
+        image: ResizeImage(AssetImage('assets/${bgDrawable.assetPath}'), width: bgTargetWidth),
         fit: BoxFit.cover,
       );
     } else if (bgDrawable.isImage) {
       bgImage = DecorationImage(
-        image: FileImage(File(bgDrawable.imagePath!)),
+        image: ResizeImage(FileImage(File(bgDrawable.imagePath!)), width: bgTargetWidth),
         fit: BoxFit.cover,
       );
     } else if (bgDrawable.isNetwork) {
       bgImage = DecorationImage(
-        image: NetworkImage(bgDrawable.networkUrl!),
+        image: ResizeImage(NetworkImage(bgDrawable.networkUrl!), width: bgTargetWidth),
         fit: BoxFit.cover,
       );
     }
@@ -862,6 +866,12 @@ class _PageViewCallBack implements CallBack {
             child: Image.network(
               imageUrl,
               fit: BoxFit.contain,
+              // 限制解码尺寸为屏幕宽度×DPR×3，保留 InteractiveViewer 缩放质量
+              // 同时避免超高清图全分辨率解码浪费内存（对应原项目 Glide 降采样）
+              cacheWidth: (MediaQuery.sizeOf(context).width *
+                      MediaQuery.devicePixelRatioOf(context) *
+                      3)
+                  .round(),
               errorBuilder: (context, error, stackTrace) {
                 return const Center(
                   child: Icon(

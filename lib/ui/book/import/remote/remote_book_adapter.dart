@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:legado_flutter/constants/app_const.dart';
 import 'package:legado_flutter/models/remote/remote_book.dart';
 
 /// 远程书籍列表项 - 对应原 Android 项目的 RemoteBookAdapter
@@ -142,9 +142,9 @@ class RemoteBookAdapter extends StatelessWidget {
     }
   }
 
-  /// 格式化日期
+  /// 格式化日期（复用 AppConst.dateFormatInstance，对齐原项目 AppConst.dateFormat 单例）
   String _formatDate(int timestamp) {
     final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
-    return DateFormat('yyyy-MM-dd HH:mm').format(date);
+    return AppConst.dateFormatInstance.format(date);
   }
 }

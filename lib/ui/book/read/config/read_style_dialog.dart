@@ -767,18 +767,19 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
 
   /// 获取配置背景图片（对应原项目 item.curBgDrawable(100, 150)）
   /// bgType=1 为 Assets 图片，bgType=2 为本地文件图片，bgType=3 为网络图片
+  /// 预览图仅 48x48 显示，使用 ResizeImage 限制解码尺寸避免全图解码浪费内存
   ImageProvider _getConfigBgImage(Config config) {
     final bgType = config.curBgType();
     final bgStr = config.curBgStr();
     if (bgType == 1 && bgStr.isNotEmpty) {
       // Assets 图片
-      return AssetImage(bgStr);
+      return ResizeImage(AssetImage(bgStr), width: 96);
     } else if (bgType == 2 && bgStr.isNotEmpty) {
       // 本地文件图片
-      return FileImage(File(bgStr));
+      return ResizeImage(FileImage(File(bgStr)), width: 96);
     } else if (bgType == 3 && bgStr.isNotEmpty) {
       // 网络图片（Flutter 的 NetworkImage 自动处理下载和缓存）
-      return NetworkImage(bgStr);
+      return ResizeImage(NetworkImage(bgStr), width: 96);
     }
     // 回退到默认颜色
     return const AssetImage('');

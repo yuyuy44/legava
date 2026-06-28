@@ -1987,28 +1987,39 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   void _showPhotoDialog(String src) {
     showDialog(
       context: context,
-      builder: (ctx) => Dialog(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 图片显示
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(ctx).size.height * 0.7,
+      builder: (ctx) {
+        // 计算显示区域物理像素尺寸，用于限制解码尺寸避免全分辨率解码浪费内存
+        // （对应原项目 Glide 自动降采样到 View 尺寸）
+        final mq = MediaQuery.of(ctx);
+        final dpr = mq.devicePixelRatio;
+        final cacheWidth = (mq.size.width * dpr).round();
+        final cacheHeight = (mq.size.height * 0.7 * dpr).round();
+        return Dialog(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 图片显示
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: mq.size.height * 0.7,
+                ),
+                child: src.startsWith('http')
+                    ? Image.network(src, fit: BoxFit.contain,
+                        cacheWidth: cacheWidth, cacheHeight: cacheHeight)
+                    : src.startsWith('data:')
+                    ? Image.memory(_decodeBase64Image(src), fit: BoxFit.contain,
+                        cacheWidth: cacheWidth, cacheHeight: cacheHeight)
+                    : Image.file(File(src), fit: BoxFit.contain,
+                        cacheWidth: cacheWidth, cacheHeight: cacheHeight),
               ),
-              child: src.startsWith('http')
-                  ? Image.network(src, fit: BoxFit.contain)
-                  : src.startsWith('data:')
-                  ? Image.memory(_decodeBase64Image(src), fit: BoxFit.contain)
-                  : Image.file(File(src), fit: BoxFit.contain),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('关闭'),
-            ),
-          ],
-        ),
-      ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('关闭'),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

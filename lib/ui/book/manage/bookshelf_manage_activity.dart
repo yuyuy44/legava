@@ -52,6 +52,11 @@ class _BookshelfManageActivityState
   String _groupName = '无分组';
   bool _canDrag = false;
   Book? _actionBook;
+  // _displayBooks 过滤结果缓存（对应原项目 RecyclerView + DiffUtil 增量更新，
+  // 仅在 _allBooks 引用变更或搜索关键词变化时重算，避免 build() 每次 O(N) 过滤）
+  List<Book>? _displayCacheRef;
+  List<Book>? _displayCacheValue;
+  String _displayCacheKey = '\x00';
 
   StreamSubscription<List<Book>>? _booksSubscription;
   StreamSubscription<List<BookGroup>>? _groupsSubscription;
@@ -156,10 +161,16 @@ class _BookshelfManageActivityState
 
   List<Book> get _displayBooks {
     final key = _searchController.text.trim();
-    if (key.isEmpty) {
-      return _allBooks;
+    if (identical(_displayCacheRef, _allBooks) &&
+        _displayCacheKey == key &&
+        _displayCacheValue != null) {
+      return _displayCacheValue!;
     }
-    return _allBooks.where((b) => b.contains(key)).toList();
+    _displayCacheRef = _allBooks;
+    _displayCacheKey = key;
+    _displayCacheValue =
+        key.isEmpty ? _allBooks : _allBooks.where((b) => b.contains(key)).toList();
+    return _displayCacheValue!;
   }
 
   BookshelfManageViewModel get _vm =>

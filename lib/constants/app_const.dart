@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../helpers/crypto/signature_verifier.dart';
@@ -42,6 +43,12 @@ class AppConst {
   static const String timeFormat = 'HH:mm';
   static const String dateFormat = 'yyyy/MM/dd HH:mm';
   static const String fileNameFormat = 'yy-MM-dd-HH-mm-ss';
+
+  // 时间格式化器（对应原项目 AppConst.kt 的 FastDateFormat lazy 单例）
+  // DateFormat 构造涉及 locale 解析，复用单例避免每次绑定时重复构造
+  static final DateFormat timeFormatInstance = DateFormat(timeFormat);
+  static final DateFormat dateFormatInstance = DateFormat(dateFormat);
+  static final DateFormat fileNameFormatInstance = DateFormat(fileNameFormat);
 
   // 图片路径键
   static const String imagePathKey = 'imagePath';

@@ -127,7 +127,14 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
                 File(_backgroundImagePath!).existsSync()
             ? BoxDecoration(
                 image: DecorationImage(
-                  image: FileImage(File(_backgroundImagePath!)),
+                  // 按屏幕宽度降采样，避免高分辨率背景图全量解码浪费内存
+                  // （对应原项目 Glide 自动降采样到 View 尺寸）
+                  image: ResizeImage(
+                    FileImage(File(_backgroundImagePath!)),
+                    width: (MediaQuery.sizeOf(context).width *
+                            MediaQuery.devicePixelRatioOf(context))
+                        .round(),
+                  ),
                   fit: BoxFit.cover,
                 ),
               )

@@ -287,6 +287,10 @@ class _NameAuthorPainter extends CustomPainter {
   final bool drawName;
   final bool drawAuthor;
   final Color accentColor;
+  // 预计算字符列表（对应原项目 Kotlin for (c in name) 无分配迭代，
+  // Dart runes.map().toList() 会分配 List+String，提取到构造函数避免 paint() 重复分配）
+  final List<String> _nameChars;
+  final List<String> _authorChars;
 
   _NameAuthorPainter({
     required this.name,
@@ -294,7 +298,8 @@ class _NameAuthorPainter extends CustomPainter {
     required this.drawName,
     required this.drawAuthor,
     required this.accentColor,
-  });
+  })  : _nameChars = name?.runes.map((r) => String.fromCharCode(r)).toList() ?? const [],
+        _authorChars = author?.runes.map((r) => String.fromCharCode(r)).toList() ?? const [];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -305,10 +310,10 @@ class _NameAuthorPainter extends CustomPainter {
     // 复用 TextPainter 避免重复创建
     final tp = TextPainter(textDirection: TextDirection.ltr);
 
-    if (drawName && name != null && name!.isNotEmpty) {
+    if (drawName && _nameChars.isNotEmpty) {
       _drawName(canvas, tp, viewWidth, viewHeight);
     }
-    if (drawAuthor && author != null && author!.isNotEmpty) {
+    if (drawAuthor && _authorChars.isNotEmpty) {
       _drawAuthor(canvas, tp, viewWidth, viewHeight);
     }
   }
@@ -320,7 +325,7 @@ class _NameAuthorPainter extends CustomPainter {
     double viewWidth,
     double viewHeight,
   ) {
-    final chars = name!.runes.map((r) => String.fromCharCode(r)).toList();
+    final chars = _nameChars;
     var startX = viewWidth * 0.2;
     var startY = viewHeight * 0.2;
     var textSize = viewWidth / 6;
@@ -382,7 +387,7 @@ class _NameAuthorPainter extends CustomPainter {
     double viewWidth,
     double viewHeight,
   ) {
-    final chars = author!.runes.map((r) => String.fromCharCode(r)).toList();
+    final chars = _authorChars;
     final textSize = viewWidth / 10;
     // 先计算单字符高度以确定起始 Y
     tp.text = TextSpan(

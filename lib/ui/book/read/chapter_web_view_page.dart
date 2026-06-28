@@ -29,7 +29,9 @@ class ChapterWebViewPage extends StatefulWidget {
 
 class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
   InAppWebViewController? _controller;
-  double _progress = 0;
+  // 进度条改用 ValueNotifier 局部重建（对应原项目 ProgressBar 视图直接更新，
+  // 避免 onProgressChanged 高频 setState 重建整个 Scaffold + InAppWebView）
+  final ValueNotifier<double> _progressNotifier = ValueNotifier<double>(0);
   String _currentUrl = '';
 
   @override
@@ -37,6 +39,12 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
     super.initState();
     // 在加载 URL 前注入 Cookie（对应原项目 CookieManager.applyToWebView）
     _applyCookiesToWebView(widget.url);
+  }
+
+  @override
+  void dispose() {
+    _progressNotifier.dispose();
+    super.dispose();
   }
 
   /// 注入 Cookie 到 WebView（对应原项目 CookieManager.applyToWebView）
@@ -112,14 +120,11 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
               _controller = controller;
             },
             onLoadStart: (controller, url) {
-              setState(() {
-                _currentUrl = url?.toString() ?? '';
-              });
+              // _currentUrl 仅在按钮 onPressed 中读取，无需 setState 重建
+              _currentUrl = url?.toString() ?? '';
             },
             onLoadStop: (controller, url) async {
-              setState(() {
-                _progress = 100;
-              });
+              _progressNotifier.value = 100;
               // 保存 Cookie（对应原项目 CookieStore.setCookie）
               try {
                 if (url != null) {
@@ -137,9 +142,7 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
               }
             },
             onProgressChanged: (controller, progress) {
-              setState(() {
-                _progress = progress / 100;
-              });
+              _progressNotifier.value = progress / 100;
             },
             onReceivedError: (controller, request, error) {
               debugPrint('ChapterWebViewPage - 加载错误: ${error.description}');
@@ -173,9 +176,8 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
                   }
                   return NavigationActionPolicy.CANCEL;
                 }
-                setState(() {
-                  _currentUrl = url.toString();
-                });
+                // _currentUrl 仅在按钮 onPressed 中读取，无需 setState 重建
+                _currentUrl = url.toString();
               }
               return NavigationActionPolicy.ALLOW;
             },
@@ -186,12 +188,17 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
               );
             },
           ),
-          // 进度条
-          if (_progress < 1.0)
-            LinearProgressIndicator(
-              value: _progress,
-              backgroundColor: Colors.transparent,
-            ),
+          // 进度条（ValueListenableBuilder 仅重建进度条，避免重建 InAppWebView）
+          ValueListenableBuilder<double>(
+            valueListenable: _progressNotifier,
+            builder: (context, progress, _) {
+              if (progress >= 1.0) return const SizedBox.shrink();
+              return LinearProgressIndicator(
+                value: progress,
+                backgroundColor: Colors.transparent,
+              );
+            },
+          ),
         ],
       ),
     );
