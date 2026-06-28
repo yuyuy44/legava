@@ -160,18 +160,19 @@ class _ReadViewState extends ConsumerState<ReadView>
   final GlobalKey<legado_page.PageViewState> curPageKey = GlobalKey();
 
   // 页面视图 getter（对应原项目 Line 32-34）
-  // 平台差异：三页预渲染机制 需实现 prevPage/nextPage
-  // 原项目 Android 使用 3 个 PageView 实例（prevPage, curPage, nextPage）进行预渲染，
+  // 架构差异：原项目 Android 使用 3 个 PageView 实例（prevPage, curPage, nextPage）进行预渲染，
   // 翻页时直接显示已渲染好的页面以提升流畅度。
-  // Flutter 使用 Widget 树构建 UI，三页预渲染机制与 Flutter 架构不同，
-  // 需使用 IndexedStack 或 PageView 实现预渲染，暂返回 null。
+  // Flutter 架构：仅使用 1 个 PageView（curPage）渲染当前页，prevPage/nextPage 的 TextPage 数据
+  // 由 pageFactory 提供，翻页动画中由 PageDelegate.onDraw 直接绘制到 Canvas（无需 PageView widget）。
+  // 因此 prevPage/nextPage 的 PageViewState 返回 null 是架构差异而非简化实现。
+  // prevPage/nextPage 的 TextPage 数据通过 pageFactory.prevPage / pageFactory.nextPage 获取，
+  // 用于：invalidateTextPage() 失效缓存、PageDelegate 翻页动画绘制。
   @override
   legado_page.PageViewState? get prevPage => null;
 
   @override
   legado_page.PageViewState? get curPage => curPageKey.currentState;
 
-  // 平台差异：三页预渲染机制 需实现 prevPage/nextPage（同上）
   @override
   legado_page.PageViewState? get nextPage => null;
 
@@ -568,19 +569,22 @@ class _ReadViewState extends ConsumerState<ReadView>
     final line = selectStartPos.lineIndex;
     final column = selectStartPos.columnIndex;
 
-    // 平台差异：三页预渲染机制 需实现页面导航
-    // 原项目通过 ReadBook.moveToNextPage() / ReadBook.moveToNextChapterAwait() 导航到选择起始页。
-    // Flutter 中 prevPage/nextPage 未实现，暂无法跨页导航。
+    // 对应原项目 Line 657-662: 翻页直到到达选择起始页
+    // ReadBook.moveToNextPage() 同章翻页返回 true，跨章返回 false 后调用 moveToNextChapterAwait
+    final notifier = ref.read(readBookProvider.notifier);
     while (pagePos > 0) {
-      // 平台差异：ReadBook.moveToNextPage 需实现
+      if (!notifier.moveToNextPage()) {
+        // 跨章节翻页（对应原项目 ReadBook.moveToNextChapterAwait(false)）
+        await notifier.nextPage();
+      }
       pagePos--;
     }
 
+    // 对应原项目 Line 663: val startPos = curPage.textPage.getPosByLineColumn(line, column)
     final startPos =
         curPage?.textPage.getPosByLineColumn(line, column) ?? 0;
-    // 平台差异：ReadBook.readAloud(startPos) 需实现
-    // Flutter 的 ReadAloudNotifier.start API 接收 chapterIndex/paragraphIndex，
-    // 与原项目 readAloud(startPos: Int) 签名不同，需适配转换。
+    // 对应原项目 Line 664: ReadBook.readAloud(startPos = startPos)
+    // Flutter 的 ReadAloudNotifier.start 通过 paragraphIndex 传递字符起始位置
     ref.read(readAloudProvider.notifier).start(
       chapterIndex: widget.callBack.durChapterIndex,
       paragraphIndex: startPos,
@@ -598,10 +602,12 @@ class _ReadViewState extends ConsumerState<ReadView>
     if (!AppConfig.instance.optimizeRender) {
       return;
     }
-    // 平台差异：三页预渲染机制 需实现 prevPage/nextPage 的 invalidateAll
-    // 原项目调用 prevPage/curPage/nextPage/nextPlusPage 的 invalidateAll() 批量失效。
-    // Flutter 中仅失效当前页，prevPage/nextPage 未实现。
+    // 对应原项目 Line 686-692: prevPage/curPage/nextPage/nextPlusPage 的 invalidateAll()
+    // Flutter 架构差异：prevPage/nextPage 不是 PageView widget 而是直接通过 pageFactory 获取 TextPage 数据
+    // 在翻页动画中由 PageDelegate.onDraw 直接绘制，因此同样需要失效其 CanvasRecorder 缓存
+    pageFactory.prevPage.invalidateAll();
     curPage?.textPage.invalidateAll();
+    pageFactory.nextPage.invalidateAll();
   }
 
   /// 显示"没有上一页/下一页"提示（对应原项目 PageDelegate.snackBar）

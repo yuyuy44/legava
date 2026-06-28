@@ -903,11 +903,11 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
 
     // ---- 绘制背景色（对应原项目 Line 325: canvas.drawColor(ReadBookConfig.bgMeanColor)）----
     // Android 的 drawColor 使用 SRC 模式直接覆盖，Flutter 需使用 BlendMode.src
-    // bgMeanColor 默认值为0（透明黑），需要使用背景色作为 fallback
+    // bgMeanColor 默认值为0（透明黑），使用白色作为 fallback
     final bgMeanColor = ReadBookConfig.bgMeanColor;
     final backColor = bgMeanColor != 0
         ? Color(bgMeanColor | 0xFF000000)
-        : Color(ReadBookConfig.instance.backgroundColor);
+        : const Color(0xFFFFFFFF);
     canvas.drawColor(backColor, BlendMode.src);
 
     // ---- 计算镜像变换矩阵（对应原项目 Line 311-324）----

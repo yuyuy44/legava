@@ -1,29 +1,29 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart'; // Clipboard, ClipboardData
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/models/read_book.dart'; // ReadBook
+import 'package:legado_flutter/data/entities/book.dart'; // Book
+import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legado_flutter/helpers/config/read_tip_config.dart'; // ReadTipConfig
-import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/data/entities/book.dart'; // Book
+import 'package:legado_flutter/models/read_book.dart'; // ReadBook
 import 'package:legado_flutter/ui/widget/battery_view.dart'; // BatteryView
+
+import 'api/data_source.dart'; // DataSource（统一接口）
+import 'delegate/page_delegate.dart';
+import 'entities/text_chapter.dart'; // TextChapter
 import 'entities/text_page.dart';
 import 'entities/text_pos.dart';
-import 'entities/text_chapter.dart'; // TextChapter
-import 'api/data_source.dart'; // DataSource（统一接口）
-import 'view/content_text_view.dart';
 import 'provider/text_page_factory.dart';
-import 'delegate/page_delegate.dart';
+import 'view/content_text_view.dart';
 
 /// 页面视图 - 对应原 Android 项目的 PageView.kt
 ///
-/// 注意：这是一个简化版本，完整功能需要以下模块支持：
-/// - BatteryView（电池显示组件）
-/// - ReadBookConfig（阅读配置）
-/// - AutoPager（自动翻页）
+/// 集成 BatteryView（电池显示）、ReadBookConfig（阅读配置）、AutoPager（自动翻页）等模块
 class PageView extends ConsumerStatefulWidget {
   final bool isMainView;
   final bool isScroll;
@@ -386,18 +386,32 @@ class PageViewState extends ConsumerState<PageView> {
     // 分隔线颜色（对应原项目 upStyle 中 tipDividerColor 逻辑）
     final tipDividerColor = _getTipDividerColor();
 
+    // 背景信息（对应原项目 PageView.upBg 的 LayerDrawable）
+    // 底层为 bgMeanColor（纯色或图片主色），上层为背景图片 drawable
+    final bgDrawable = ReadBookConfig.durConfig.curBgDrawable();
+    final bgColor = _getBackgroundColor();
+    DecorationImage? bgImage;
+    if (bgDrawable.isAsset) {
+      bgImage = DecorationImage(
+        image: AssetImage('assets/${bgDrawable.assetPath}'),
+        fit: BoxFit.cover,
+      );
+    } else if (bgDrawable.isImage) {
+      bgImage = DecorationImage(
+        image: FileImage(File(bgDrawable.imagePath!)),
+        fit: BoxFit.cover,
+      );
+    } else if (bgDrawable.isNetwork) {
+      bgImage = DecorationImage(
+        image: NetworkImage(bgDrawable.networkUrl!),
+        fit: BoxFit.cover,
+      );
+    }
+
     return RepaintBoundary(
       key: repaintKey,
       child: Container(
-        decoration: BoxDecoration(
-          color: _getBackgroundColor(),
-          image: ReadBookConfig.instance.backgroundImage != null
-              ? DecorationImage(
-                  image: AssetImage(ReadBookConfig.instance.backgroundImage!),
-                  fit: BoxFit.cover,
-                )
-              : null,
-        ),
+        decoration: BoxDecoration(color: bgColor, image: bgImage),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -657,11 +671,14 @@ class PageViewState extends ConsumerState<PageView> {
     return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
   }
 
-  /// 获取背景颜色（对应原项目 ReadBookConfig.textColor）
+  /// 获取背景颜色（对应原项目 PageView.upBg 的 bgMeanColor 底层）
+  ///
+  /// 使用 ReadBookConfig.bgMeanColor（由 upBg() 计算，纯色背景为配置颜色，
+  /// 图片背景为采样主色）。仿真翻页背面同样使用 bgMeanColor，保证一致。
   Color _getBackgroundColor() {
-    // 从 ReadBookConfig 获取背景颜色配置
-    final bgColorInt = ReadBookConfig.instance.backgroundColor;
-    return Color(bgColorInt);
+    final bgMeanColor = ReadBookConfig.bgMeanColor;
+    // bgMeanColor 为 0 时表示未初始化，使用白色作为默认值
+    return Color(bgMeanColor != 0 ? bgMeanColor : 0xFFFFFFFF);
   }
 
   /// 构建 CallBack（对应原项目 ContentTextView 需要的回调）

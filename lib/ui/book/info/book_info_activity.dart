@@ -17,6 +17,7 @@ import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legado_flutter/ui/book/toc/toc_activity_result.dart';
 import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/photo_dialog.dart';
+import 'package:legado_flutter/ui/widget/image/cover_image_view.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
 import 'package:legado_flutter/ui/book/changecover/change_cover_dialog.dart';
@@ -194,28 +195,13 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                 child: Stack(
                                   children: [
                                     Positioned.fill(
-                                      child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                                          ? Image.network(
-                                              book.coverUrl!,
-                                              fit: BoxFit.cover,
-                                              cacheWidth: 240,
-                                              errorBuilder: (context, error, stackTrace) {
-                                                return Container(
-                                                  color: Colors.white24,
-                                                  child: const Icon(
-                                                    Icons.book,
-                                                    color: Colors.white54,
-                                                  ),
-                                                );
-                                              },
-                                            )
-                                          : Container(
-                                              color: Colors.white24,
-                                              child: const Icon(
-                                                Icons.book,
-                                                color: Colors.white54,
-                                              ),
-                                            ),
+                                      child: CoverImageView(
+                                        imageUrl: book.getDisplayCover(),
+                                        name: book.name,
+                                        author: book.author,
+                                        sourceOrigin: book.origin,
+                                        radius: 4,
+                                      ),
                                     ),
                                     // 换封面提示图标
                                     Positioned(

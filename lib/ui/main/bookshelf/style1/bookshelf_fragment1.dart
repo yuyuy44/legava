@@ -454,12 +454,17 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
           ),
         ],
         // 对应原项目 TabLayout：在 AppBar bottom 添加 TabBar
+        // 原项目 view_tab_layout_min.xml 通过 android:theme="?attr/actionBarStyle" 继承 ActionBar 主题
+        // (亮色: ThemeOverlay.AppCompat.Light 深色文字; 暗色: ThemeOverlay.AppCompat.Dark 浅色文字)
+        // Flutter 无等效机制,显式设置 labelColor/unselectedLabelColor 与 AppBar foregroundColor(白色)保持一致
         bottom: _bookGroups.isNotEmpty
             ? TabBar(
                 controller: _tabController,
                 isScrollable: true, // 对应原项目 TabLayout.MODE_SCROLLABLE
                 tabAlignment: TabAlignment.start,
                 indicatorSize: TabBarIndicatorSize.label, // 对应原项目 isTabIndicatorFullWidth = false
+                labelColor: Colors.white,
+                unselectedLabelColor: Colors.white.withValues(alpha: 0.7),
                 tabs: _buildTabs(),
               )
             : null,
@@ -530,7 +535,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
         bookUrl: book.bookUrl,
         name: book.name,
         author: book.author,
-        coverUrl: book.coverUrl,
+        coverUrl: book.getDisplayCover(),
         durChapterIndex: book.durChapterIndex,
         totalChapterNum: book.totalChapterNum,
         isLocal: book.isLocal,
@@ -605,7 +610,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
       bookUrl: book.bookUrl,
       name: book.name,
       author: book.author,
-      coverUrl: book.coverUrl,
+      coverUrl: book.getDisplayCover(),
       durChapterIndex: book.durChapterIndex,
       totalChapterNum: book.totalChapterNum,
       isLocal: book.isLocal,

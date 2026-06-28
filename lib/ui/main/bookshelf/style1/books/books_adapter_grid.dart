@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/ui/widget/image/cover_image_view.dart';
 import 'base_books_adapter.dart';
 
 /// 样式1网格书籍适配器
@@ -60,30 +61,13 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
           Expanded(
             child: Stack(
               children: [
-                // 封面
+                // 封面（对应原项目 ivCover.load(item.getDisplayCover(), item.name, item.author, false, item.origin)）
                 Positioned.fill(
-                  child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                      ? Image(
-                          image: ResizeImage(
-                            NetworkImage(book.coverUrl!),
-                            width: 360,
-                          ),
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              color: Colors.grey[200],
-                              child: const Center(
-                                child: Icon(Icons.book, size: 48, color: Colors.grey),
-                              ),
-                            );
-                          },
-                        )
-                      : Container(
-                          color: Colors.grey[200],
-                          child: const Center(
-                            child: Icon(Icons.book, size: 48, color: Colors.grey),
-                          ),
-                        ),
+                  child: CoverImageView(
+                    imageUrl: book.coverUrl,
+                    name: book.name,
+                    author: book.author,
+                  ),
                 ),
                 // 更新高亮（对应原项目 lastCheckCount > 0 时高亮显示）
                 if (book.hasUpdate)

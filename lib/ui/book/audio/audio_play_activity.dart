@@ -13,6 +13,7 @@ import 'package:legado_flutter/ui/login/source_login_dialog.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/book/toc/toc_activity.dart';
 import 'package:legado_flutter/ui/book/audio/audio_play_view_model.dart';
+import 'package:legado_flutter/ui/app_router.dart';
 import 'package:legado_flutter/utils/event_bus_extensions.dart';
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
 
@@ -51,6 +52,19 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
     super.initState();
     _inBookshelf = widget.inBookshelf;
     _initEventListeners();
+    // 监听换源后跳转阅读界面（对应原项目非音频分支 startActivityForBook + finish）
+    ref.listen<AudioPlayActivityState>(audioPlayViewModelProvider, (previous, next) {
+      final bookUrl = next.navigateToReaderBookUrl;
+      if (bookUrl != null && bookUrl.isNotEmpty) {
+        // 清除标记，避免重复跳转
+        ref.read(audioPlayViewModelProvider.notifier).clearNavigateToReader();
+        if (!mounted) return;
+        // 跳转阅读界面（对应原项目 startActivityForBook(book)）
+        context.goToReader(bookUrl);
+        // 关闭音频播放页（对应原项目 finish()）
+        Navigator.of(context).pop();
+      }
+    });
   }
 
   @override

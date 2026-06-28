@@ -339,11 +339,11 @@ class ContentProcessor {
         try {
           final converterType = AppConfig.instance.chineseConverterType;
           if (converterType == 1) {
-            // 繁体转简体
-            mContent = ChineseUtils.t2s(mContent);
+            // 繁体转简体（使用完整异步转换，对应原项目 ChineseUtils.t2s）
+            mContent = await ChineseUtils.t2sConvert(mContent);
           } else if (converterType == 2) {
-            // 简体转繁体
-            mContent = ChineseUtils.s2t(mContent);
+            // 简体转繁体（使用完整异步转换，对应原项目 ChineseUtils.s2t）
+            mContent = await ChineseUtils.s2tConvert(mContent);
           }
         } catch (e) {
           // 简繁转换出错

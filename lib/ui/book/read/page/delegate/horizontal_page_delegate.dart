@@ -25,13 +25,16 @@ abstract class HorizontalPageDelegate extends PageDelegate {
   /// 获取上一页 TextPage
   TextPage? get prevTextPage => readView.pageFactory.prevPage;
 
-  /// 绘制页面背景色（对应原项目截图包含背景色）
+  /// 绘制页面背景色（对应原项目 PageView.upBg 的 bgMeanColor 底层）
   ///
   /// 动画层直接绘制 TextPage 时，TextPage.drawPage() 只绘制文字不绘制背景色。
   /// 必须先绘制背景色覆盖下方的 curPageWidget，否则动画效果不可见。
+  /// 使用 bgMeanColor 与主页面背景、仿真翻页背面保持一致。
   void drawPageBackground(Canvas canvas) {
     // 复用 _bgPaint，仅更新 color（避免每帧创建新 Paint）
-    _bgPaint.color = Color(ReadBookConfig.instance.backgroundColor);
+    final bgMeanColor = ReadBookConfig.bgMeanColor;
+    _bgPaint.color =
+        Color(bgMeanColor != 0 ? bgMeanColor : 0xFFFFFFFF);
     canvas.drawRect(
       Rect.fromLTWH(0, 0, viewWidth.toDouble(), viewHeight.toDouble()),
       _bgPaint,

@@ -5,6 +5,8 @@ import 'package:wakelock_plus/wakelock_plus.dart'; // 保持屏幕常亮
 import 'read_view_model.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legado_flutter/constants/event_bus.dart'; // EventBus, postEvent
+import 'package:legado_flutter/receivers/time_battery_receiver.dart'; // TimeBatteryReceiver
 
 /// 基础阅读器界面 - 对应原 Android 项目的 BaseReadBookActivity
 ///
@@ -20,6 +22,11 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     extends ConsumerState<T> {
   final bool _menuLayoutIsVisible = false;
   int _bottomDialog = 0;
+
+  /// 时间和电量监听器（对应原项目 BaseReadBookActivity.onResume 中注册 TimeBatteryReceiver）
+  ///
+  /// 原项目在 onResume 注册、onPause 注销;Flutter 在 initState 注册、dispose 注销
+  final TimeBatteryReceiver _timeBatteryReceiver = TimeBatteryReceiver();
 
   /// 菜单布局是否可见（对应原项目 Line 60-61）
   bool get menuLayoutIsVisible => _menuLayoutIsVisible || _bottomDialog > 0;
@@ -192,10 +199,21 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     setOrientation();
     // 适配刘海屏
     upLayoutInDisplayCutoutMode();
+    // 注册时间和电量监听器（对应原项目 onResume 中 registerReceiver）
+    // 回调发送 EventBus 事件,ReadBookActivity 中 observeEvent 监听并调用 readView.upTime()/upBattery()
+    _timeBatteryReceiver.onTimeChanged = () {
+      postEvent(EventBus.timeChanged, null);
+    };
+    _timeBatteryReceiver.onBatteryChanged = (level) {
+      postEvent(EventBus.batteryChanged, level);
+    };
+    _timeBatteryReceiver.register();
   }
 
   @override
   void dispose() {
+    // 注销时间和电量监听器（对应原项目 onPause 中 unregisterReceiver）
+    _timeBatteryReceiver.unRegister();
     // 恢复默认屏幕方向
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     super.dispose();

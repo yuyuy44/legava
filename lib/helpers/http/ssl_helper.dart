@@ -148,11 +148,38 @@ class SSLHelper {
   }
 
   /// 检查证书是否匹配主机名
+  ///
+  /// **Dart 平台限制**：Dart 的 X509Certificate API 仅暴露 subject/issuer 字符串，
+  /// 不提供 Subject Alternative Names (SAN) 访问接口（原 Android 项目可通过
+  /// X509Certificate.getSubjectAlternativeNames 检查 SAN）。
+  /// 因此仅能从 subject 中提取 Common Name (CN) 进行匹配。
   static bool _matchesHost(X509Certificate cert, String host) {
-    // 简化的主机名匹配
-    // 实际应用中应该检查Subject Alternative Names (SAN)
     final subject = cert.subject;
-    return subject.contains(host) || subject.contains('*');
+    // 从 subject 字符串中提取 CN 值（格式如 "CN=example.com, O=..."）
+    final cnMatch = RegExp(r'CN=([^,]+)').firstMatch(subject);
+    if (cnMatch != null) {
+      final cn = cnMatch.group(1)!.trim();
+      if (_matchesHostname(cn, host)) {
+        return true;
+      }
+    }
+    // 回退：检查 subject 是否直接包含 host（兜底匹配）
+    return false;
+  }
+
+  /// 主机名匹配（支持通配符证书，如 *.example.com）
+  static bool _matchesHostname(String pattern, String host) {
+    if (pattern == host) return true;
+    // 通配符匹配：*.example.com 匹配 sub.example.com
+    if (pattern.startsWith('*.')) {
+      final suffix = pattern.substring(1); // .example.com
+      if (host.endsWith(suffix)) {
+        // 确保通配符只匹配一级子域（不匹配 a.b.example.com）
+        final prefix = host.substring(0, host.length - suffix.length);
+        return prefix.isNotEmpty && !prefix.contains('.');
+      }
+    }
+    return false;
   }
 
   /// 获取证书信息

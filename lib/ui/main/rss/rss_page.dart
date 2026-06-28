@@ -127,9 +127,14 @@ class _RssPageState extends ConsumerState<RssPage> {
             decoration: InputDecoration(
               // 对应原项目 queryHint = "订阅"
               hintText: '订阅',
-              hintStyle: const TextStyle(fontSize: 14),
+              // 原项目 SearchView 通过 android:theme="?attr/actionBarStyle" 继承 ActionBar 主题色
+              // Flutter AppBarTheme.foregroundColor 不会被嵌套 TextField 继承,显式设置白色保证对比度
+              hintStyle: TextStyle(
+                fontSize: 14,
+                color: Colors.white.withValues(alpha: 0.6),
+              ),
               // 对应原项目 searchHintIcon = ic_search_hint
-              prefixIcon: const Icon(Icons.search, size: 16),
+              prefixIcon: Icon(Icons.search, size: 16, color: Colors.white.withValues(alpha: 0.7)),
               prefixIconConstraints: const BoxConstraints(
                 minWidth: 28,
                 minHeight: 0,
@@ -141,7 +146,7 @@ class _RssPageState extends ConsumerState<RssPage> {
                         _searchKey = '';
                         _upRssFlowJob();
                       },
-                      child: const Icon(Icons.clear, size: 16),
+                      child: Icon(Icons.clear, size: 16, color: Colors.white.withValues(alpha: 0.7)),
                     )
                   : null,
               suffixIconConstraints: const BoxConstraints(
@@ -165,7 +170,7 @@ class _RssPageState extends ConsumerState<RssPage> {
                 borderSide: BorderSide.none,
               ),
             ),
-            style: const TextStyle(fontSize: 14),
+            style: TextStyle(fontSize: 14, color: Colors.white),
             onChanged: (value) {
               _searchKey = value;
               _upRssFlowJob(value);

@@ -1373,14 +1373,22 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
 
     items.addAll([
       const PopupMenuItem(value: 'simulated_reading', child: Text('模拟阅读')),
-      // 替换规则 - 对应原项目 menu_enable_replace（checkable，显示勾选状态）
+      // 替换规则 - 对应原项目 menu_enable_replace（checkable，显示复选框方框）
       PopupMenuItem(
         value: 'toggle_replace',
         child: Row(
           children: [
             Expanded(child: const Text('替换规则')),
-            if (widget.isReplaceRuleChecked)
-              Icon(Icons.check, size: 18, color: _getAccentColor()),
+            SizedBox(
+              width: 24,
+              height: 24,
+              child: Checkbox(
+                value: widget.isReplaceRuleChecked,
+                onChanged: null,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
           ],
         ),
       ),
@@ -1390,8 +1398,16 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         child: Row(
           children: [
             Expanded(child: const Text('移除重复标题')),
-            if (widget.isSameTitleRemovedChecked)
-              Icon(Icons.check, size: 18, color: _getAccentColor()),
+            SizedBox(
+              width: 24,
+              height: 24,
+              child: Checkbox(
+                value: widget.isSameTitleRemovedChecked,
+                onChanged: null,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
           ],
         ),
       ),
@@ -1401,8 +1417,16 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         child: Row(
           children: [
             Expanded(child: const Text('重新分段')),
-            if (widget.isReSegmentChecked)
-              Icon(Icons.check, size: 18, color: _getAccentColor()),
+            SizedBox(
+              width: 24,
+              height: 24,
+              child: Checkbox(
+                value: widget.isReSegmentChecked,
+                onChanged: null,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
           ],
         ),
       ),
@@ -1418,8 +1442,16 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           child: Row(
             children: [
               Expanded(child: const Text('删除ruby标签')),
-              if (widget.isDelRubyTagChecked)
-                Icon(Icons.check, size: 18, color: _getAccentColor()),
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: Checkbox(
+                  value: widget.isDelRubyTagChecked,
+                  onChanged: null,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
             ],
           ),
         ),
@@ -1429,8 +1461,16 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           child: Row(
             children: [
               Expanded(child: const Text('删除h标签')),
-              if (widget.isDelHTagChecked)
-                Icon(Icons.check, size: 18, color: _getAccentColor()),
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: Checkbox(
+                  value: widget.isDelHTagChecked,
+                  onChanged: null,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
             ],
           ),
         ),

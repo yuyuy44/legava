@@ -254,22 +254,6 @@ class CookieStore {
 
   /// 获取Cookie数量
   int get size => _cookieMap.length;
-
-  /// 清理过期Cookie（简化版，实际应根据Cookie的Expires属性）
-  void cleanExpiredCookies({int maxAge = 86400000}) {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final expiredKeys = <String>[];
-
-    _lastUpdateMap.forEach((key, timestamp) {
-      if (now - timestamp > maxAge) {
-        expiredKeys.add(key);
-      }
-    });
-
-    for (final key in expiredKeys) {
-      removeCookie(key);
-    }
-  }
 }
 
 /// 全局CookieStore实例

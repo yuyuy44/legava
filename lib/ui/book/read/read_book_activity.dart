@@ -19,6 +19,7 @@ import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/helpers/intent_help.dart';
+import 'package:legado_flutter/helpers/screen_off_time_helper.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
 import 'package:legado_flutter/models/read_aloud.dart';
 import 'package:legado_flutter/models/read_book.dart';
@@ -1285,12 +1286,14 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   @override
   void addBookmark() {
     final book = _readState.book;
-    if (book == null) return;
+    final page = _readState.curTextChapter?.getPage(_readState.durPageIndex);
+    if (book == null || page == null) return;
 
     final bookmark = book.createBookMark();
     bookmark.chapterIndex = _readState.durChapterIndex;
     bookmark.chapterPos = _readState.durChapterPos;
-    bookmark.chapterName = _readState.currentChapter?.title ?? '';
+    bookmark.chapterName = page.title;
+    bookmark.bookText = page.text.trim();
 
     showDialog(
       context: context,
@@ -1819,23 +1822,34 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   @override
   void screenOffTimerStart() {
     // 对应原项目 ReadBookActivity.screenOffTimerStart Line 1711-1726
+    // 原项目使用 handler.post { ... } 异步执行，Flutter 同样异步调用以保持一致
+    _doScreenOffTimerStart();
+  }
+
+  /// 实际执行屏幕超时逻辑（对应原项目 screenOffTimerStart 的 handler.post { ... } 体内逻辑）
+  Future<void> _doScreenOffTimerStart() async {
     if (_screenTimeOut < 0) {
       // 负值表示常亮（对应原项目 screenTimeOut < 0 -> keepScreenOn(true)）
-      keepScreenOn(true);
+      await keepScreenOn(true);
       return;
     }
     if (_screenTimeOut > 0) {
-      // 正值表示保持亮屏一段时间后关闭
       // 对应原项目: val t = screenTimeOut - sysScreenOffTime; if (t > 0) { keepScreenOn(true); handler.postDelayed(...) }
-      // Flutter 无法直接获取 sysScreenOffTime，使用简化逻辑
-      keepScreenOn(true);
-      _screenOffTimer?.cancel();
-      _screenOffTimer = Timer(Duration(milliseconds: _screenTimeOut), () {
-        keepScreenOn(false);
-      });
+      final sysScreenOffTime = await ScreenOffTimeHelper.sysScreenOffTime;
+      final t = _screenTimeOut - sysScreenOffTime;
+      if (t > 0) {
+        await keepScreenOn(true);
+        _screenOffTimer?.cancel();
+        _screenOffTimer = Timer(Duration(milliseconds: _screenTimeOut), () {
+          keepScreenOn(false);
+        });
+      } else {
+        // t <= 0：用户偏好时间小于系统息屏时间，不保持亮屏（对应原项目 keepScreenOn(false)）
+        await keepScreenOn(false);
+      }
     } else {
-      // 0 表示不保持亮亮（对应原项目 t <= 0 -> keepScreenOn(false)）
-      keepScreenOn(false);
+      // 0 表示不保持亮屏（对应原项目 screenTimeOut == 0 -> keepScreenOn(false)）
+      await keepScreenOn(false);
     }
   }
 

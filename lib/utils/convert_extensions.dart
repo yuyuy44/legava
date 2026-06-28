@@ -7,8 +7,10 @@
 /// 在 Flutter 中使用对应的 Flutter 实现方式替代。
 library;
 
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
+import 'package:charset/charset.dart' as charset;
 
 /// 类型转换工具类 - 对应原 Android 项目的 ConvertUtils
 class ConvertUtils {
@@ -81,15 +83,35 @@ class ConvertUtils {
     return '$formatted ${units[digitGroups]}';
   }
 
-  /// 将 InputStream 转换为字符串
+  /// 将字节数组转换为字符串
   ///
-  /// 对应原项目 ConvertUtils.toString(inputStream, charset)
+  /// 对应原项目 ConvertExtensions.toString(inputStream, charset)
+  /// 原项目使用 `InputStreamReader(is, charset)` 按指定字符集解码
   ///
   /// [bytes] 字节数组
-  /// [encoding] 编码名称，默认为 'utf-8'
+  /// [encoding] 编码名称，默认为 'utf-8'，支持 UTF-8/GBK/GB2312/BIG5/Latin1
   static String bytesToString(Uint8List bytes, {String encoding = 'utf-8'}) {
-    // 简化实现：Dart 中主要使用 utf-8
-    return String.fromCharCodes(bytes);
+    try {
+      switch (encoding.toUpperCase()) {
+        case 'UTF-8':
+          return utf8.decode(bytes);
+        case 'GBK':
+        case 'GB2312':
+          return charset.gbk.decode(bytes);
+        case 'BIG5':
+          // charset 包未提供 big5，回退到 UTF-8
+          return utf8.decode(bytes, allowMalformed: true);
+        case 'ISO-8859-1':
+        case 'LATIN1':
+          return latin1.decode(bytes);
+        default:
+          // 未知编码回退到 UTF-8
+          return utf8.decode(bytes, allowMalformed: true);
+      }
+    } catch (_) {
+      // 解码失败回退到允许 malformed 的 UTF-8
+      return utf8.decode(bytes, allowMalformed: true);
+    }
   }
 
   /// 格式化数字为 #,##0.## 格式

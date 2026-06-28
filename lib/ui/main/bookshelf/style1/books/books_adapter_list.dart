@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/ui/widget/image/cover_image_view.dart';
 import 'package:legado_flutter/utils/time_utils.dart' as legado_time;
 import 'base_books_adapter.dart';
 
@@ -102,28 +103,13 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
               height: 90,
               child: Stack(
                 children: [
-                  // 封面
+                  // 封面（对应原项目 ivCover.load(item.getDisplayCover(), item.name, item.author, false, item.origin)）
                   Positioned.fill(
-                    child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                        ? Image.network(
-                            book.coverUrl!,
-                            cacheWidth: 132,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Container(
-                                color: Colors.grey[200],
-                                child: const Icon(
-                                  Icons.book,
-                                  size: 36,
-                                  color: Colors.grey,
-                                ),
-                              );
-                            },
-                          )
-                        : Container(
-                            color: Colors.grey[200],
-                            child: const Icon(Icons.book, size: 36, color: Colors.grey),
-                          ),
+                    child: CoverImageView(
+                      imageUrl: book.coverUrl,
+                      name: book.name,
+                      author: book.author,
+                    ),
                   ),
                   // 更新高亮边框（对应原项目 lastCheckCount > 0 时高亮显示）
                   if (book.hasUpdate)

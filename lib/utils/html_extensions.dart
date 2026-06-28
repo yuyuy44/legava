@@ -137,7 +137,7 @@ class HtmlExtensions {
     return document.body?.innerHtml ?? html;
   }
 
-  /// 提取正文内容（简化版）
+  /// 提取正文内容（启发式实现，无原项目对应方法）
   static String extractContent(dom.Document document) {
     // 尝试查找 article、main、content 等常见容器
     final containers = [

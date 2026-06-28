@@ -94,9 +94,14 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
             decoration: InputDecoration(
               // 对应原项目 queryHint = "屏幕查找"
               hintText: '屏幕查找',
-              hintStyle: const TextStyle(fontSize: 14),
+              // 原项目 SearchView 通过 android:theme="?attr/actionBarStyle" 继承 ActionBar 主题色
+              // Flutter AppBarTheme.foregroundColor 不会被嵌套 TextField 继承,显式设置白色保证对比度
+              hintStyle: TextStyle(
+                fontSize: 14,
+                color: Colors.white.withValues(alpha: 0.6),
+              ),
               // 对应原项目 searchHintIcon = ic_search_hint
-              prefixIcon: const Icon(Icons.search, size: 16),
+              prefixIcon: Icon(Icons.search, size: 16, color: Colors.white.withValues(alpha: 0.7)),
               prefixIconConstraints:
                   const BoxConstraints(minWidth: 28, minHeight: 0),
               suffixIcon: _searchController.text.isNotEmpty
@@ -106,7 +111,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                         viewModel.search(null);
                         setState(() {});
                       },
-                      child: const Icon(Icons.clear, size: 16),
+                      child: Icon(Icons.clear, size: 16, color: Colors.white.withValues(alpha: 0.7)),
                     )
                   : null,
               suffixIconConstraints:
@@ -128,7 +133,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                 borderSide: BorderSide.none,
               ),
             ),
-            style: const TextStyle(fontSize: 14),
+            style: TextStyle(fontSize: 14, color: Colors.white),
             textInputAction: TextInputAction.search,
             onChanged: (value) {
               viewModel.search(value.isEmpty ? null : value);

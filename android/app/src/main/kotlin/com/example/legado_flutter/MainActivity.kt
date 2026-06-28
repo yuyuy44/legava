@@ -53,6 +53,9 @@ class MainActivity : FlutterActivity() {
                     "getApkSignatureSha256" -> {
                         result.success(getApkSignatureSha256())
                     }
+                    "getScreenOffTimeout" -> {
+                        result.success(getScreenOffTimeout())
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -158,6 +161,22 @@ class MainActivity : FlutterActivity() {
             digest.joinToString("") { "%02X".format(it) }
         } catch (_: Throwable) {
             null
+        }
+    }
+
+    /**
+     * 获取系统息屏时间（毫秒）
+     *
+     * 对应原项目 ContextExtensions.sysScreenOffTime:
+     *   Settings.System.getInt(contentResolver, Settings.System.SCREEN_OFF_TIMEOUT)
+     *
+     * 用于 ReadBookActivity.screenOffTimerStart 中 val t = screenTimeOut - sysScreenOffTime 的计算
+     */
+    private fun getScreenOffTimeout(): Int {
+        return try {
+            Settings.System.getInt(contentResolver, Settings.System.SCREEN_OFF_TIMEOUT)
+        } catch (_: Throwable) {
+            0
         }
     }
 

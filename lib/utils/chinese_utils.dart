@@ -215,7 +215,7 @@ class ChineseUtils {
     }
   }
 
-  /// 阿拉伯数字转中文数字（简化版，支持 0-9999）
+  /// 阿拉伯数字转中文数字（支持 0-9999，对应原项目 NumberFormat）
   static String intToChineseNum(int num) {
     if (num == 0) return '零';
     if (num < 0) return '负${intToChineseNum(-num)}';
@@ -318,9 +318,14 @@ class ChineseUtils {
     return buffer.toString();
   }
 
-  /// 繁体转简体（同步简化版，基于常用字对照表）
+  /// 繁体转简体（同步版本，基于常用字对照表）
   ///
-  /// 对于完整转换，请使用异步方法 [t2sConvert]
+  /// **Dart 语言限制**：原项目使用同步 Java 库 quick-transfer，
+  /// Flutter 的 flutter_open_chinese_convert 仅支持异步 API。
+  /// 在同步上下文（如 BookChapter.getDisplayTitle）中无法 await，
+  /// 因此提供基于常用字对照表的同步回退实现。
+  ///
+  /// 对于完整转换，请在异步上下文中使用 [t2sConvert]
   ///
   /// 对应原项目: fun t2s(content: String): String
   /// 如果未修复字典，先调用 fixT2sDict 加载排除列表
@@ -332,9 +337,13 @@ class ChineseUtils {
     return _applyExcludeListSync(traditional);
   }
 
-  /// 简体转繁体（同步简化版，基于常用字对照表）
+  /// 简体转繁体（同步版本，基于常用字对照表）
   ///
-  /// 对于完整转换，请使用异步方法 [s2tConvert]
+  /// **Dart 语言限制**：原项目使用同步 Java 库 quick-transfer，
+  /// Flutter 的 flutter_open_chinese_convert 仅支持异步 API。
+  /// 在同步上下文中无法 await，因此提供基于常用字对照表的同步回退实现。
+  ///
+  /// 对于完整转换，请在异步上下文中使用 [s2tConvert]
   static String s2t(String simplified) {
     if (simplified.isEmpty) return simplified;
     return _convertChinese(simplified, _simplifiedToTraditional);
@@ -591,7 +600,7 @@ class ChineseUtils {
     try {
       return await _applyExcludeList(traditional);
     } catch (e) {
-      // 降级到简化版转换
+      // 降级到同步字表转换
       return _applyExcludeListSync(traditional);
     }
   }
@@ -605,7 +614,7 @@ class ChineseUtils {
     try {
       return await ChineseConverter.convert(simplified, S2T());
     } catch (e) {
-      // 降级到简化版转换
+      // 降级到同步字表转换
       return _convertChinese(simplified, _simplifiedToTraditional);
     }
   }
@@ -664,10 +673,10 @@ class ChineseUtils {
     return buffer.toString();
   }
 
-  /// 应用排除列表（同步版本，使用简化映射表转换）
+  /// 应用排除列表（同步版本，使用字表映射转换）
   ///
   /// 逻辑与 [_applyExcludeList] 相同，但使用同步的 [_convertChinese] 进行转换，
-  /// 用于无法使用异步的场景（如 [t2s] 同步方法）
+  /// 用于无法使用异步的场景（如 [t2s] 同步方法，受 Dart 语言限制）
   static String _applyExcludeListSync(String text) {
     if (text.isEmpty) return text;
 

@@ -95,30 +95,4 @@ class AnalyzeByRegex {
       return getElements(result, patterns, ++vIndex);
     }
   }
-  
-  /// 简化的单次正则匹配
-  /// 
-  /// [content] 待解析的内容
-  /// [pattern] 正则表达式
-  /// 
-  /// 返回: 所有匹配结果的列表
-  static List<String> matchSimple(String content, String pattern) {
-    final regex = RegExp(pattern);
-    final matches = regex.allMatches(content);
-    
-    return matches.map((m) => m.group(0) ?? '').toList();
-  }
-  
-  /// 简化的单次正则匹配（只取第一个）
-  /// 
-  /// [content] 待解析的内容
-  /// [pattern] 正则表达式
-  /// 
-  /// 返回: 第一个匹配结果，未匹配返回null
-  static String? matchFirst(String content, String pattern) {
-    final regex = RegExp(pattern);
-    final match = regex.firstMatch(content);
-    
-    return match?.group(0);
-  }
 }

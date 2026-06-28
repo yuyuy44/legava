@@ -5,6 +5,7 @@ import 'package:legado_flutter/helpers/app_webdav.dart'; // AppWebDav
 import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import 'package:legado_flutter/models/remote/remote_book.dart';
 import 'package:legado_flutter/models/remote/remote_book_webdav.dart';
+import 'package:legado_flutter/utils/alphanum_comparator.dart'; // AlphanumComparator
 
 import 'package:legado_flutter/models/local_book/local_book.dart'; // LocalBookUtils
 import 'remote_book_sort.dart';
@@ -276,9 +277,9 @@ class RemoteBookNotifier extends StateNotifier<RemoteBookState> {
     return sorted;
   }
 
-  /// 字母数字比较（简化版）
+  /// 字母数字自然排序比较（对应原项目 AlphanumComparator.compare）
   int _alphanumCompare(String a, String b) {
-    return a.toLowerCase().compareTo(b.toLowerCase());
+    return AlphanumComparator.compare(a, b);
   }
 }
 

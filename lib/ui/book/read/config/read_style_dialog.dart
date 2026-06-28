@@ -64,7 +64,13 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
       behavior: HitTestBehavior.opaque,
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: Material(
+        child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
+                  ? MediaQuery.of(context).size.height / 2
+                  : double.infinity,
+            ),
+          child: Material(
           color: bgColor,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
           child: SafeArea(
@@ -151,7 +157,8 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
             ),
           ),
         ),
-      ),
+        ),
+        ),
       ),
     );
   }
@@ -186,6 +193,9 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   }
 
   /// 构建顶部按钮行（对应原项目第一行按钮）
+  ///
+  /// 对齐原项目布局：wrap_content 按钮 + Space(weight=1) 均匀间距
+  /// 每个按钮文字居中对齐（对应原项目 android:gravity="center"）
   Widget _buildTopButtonRow(Color textColor, Color accentColor) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -233,9 +243,10 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
             onTap: _showPaddingConfig,
           ),
           const Spacer(),
-          // 提示信息（对应原项目 tv_tip）
+          // 提示信息（对应原项目 tv_tip，原项目标签为"信息"）
+          // Flutter 改为"顶栏底栏"以明确该按钮用于自定义顶栏和底栏内容
           _buildTopButton(
-            label: '提示',
+            label: '顶栏底栏',
             textColor: textColor,
             accentColor: accentColor,
             onTap: _showTipConfig,
@@ -262,8 +273,13 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           ),
           borderRadius: BorderRadius.circular(3),
         ),
+        // 对齐原项目 android:gravity="center"，文字在按钮内居中
+        alignment: Alignment.center,
         child: Text(
           label,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: isSelected ? accentColor : textColor,
             fontSize: 14,
@@ -386,22 +402,24 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 4),
                     padding: const EdgeInsets.symmetric(vertical: 5),
+                    // 对应原项目 ThemeRadioNoButton：2dp 圆角、2dp 边框
+                    // 选中：实心 accentColor 背景 + accentColor 边框 + 白色文字
+                    // 未选中：透明背景 + textColor 边框 + textColor 文字
                     decoration: BoxDecoration(
-                      color: isSelected
-                          ? accentColor.withValues(alpha: 0.2)
-                          : Colors.transparent,
+                      color: isSelected ? accentColor : Colors.transparent,
                       border: Border.all(
-                        color: isSelected
-                            ? accentColor
-                            : textColor.withValues(alpha: 0.2),
+                        color: isSelected ? accentColor : textColor,
+                        width: 2,
                       ),
-                      borderRadius: BorderRadius.circular(3),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                     child: Text(
                       PageAnim.getAnimName(index),
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: isSelected ? accentColor : textColor,
+                        color: isSelected
+                            ? ColorUtils.getContrastColor(accentColor)
+                            : textColor,
                         fontSize: 12,
                       ),
                     ),
@@ -605,10 +623,15 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
             },
             child: Row(
               children: [
-                if (entry.key == selectedIndex)
-                  const Icon(Icons.check, size: 16)
-                else
-                  const SizedBox(width: 16),
+                Icon(
+                  entry.key == selectedIndex
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  size: 18,
+                  color: entry.key == selectedIndex
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.4),
+                ),
                 const SizedBox(width: 8),
                 Text(entry.value),
               ],

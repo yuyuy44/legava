@@ -205,11 +205,11 @@ class UmdReader {
   ) {
     switch (segType) {
       case 14:
-        // 图片数据（暂不处理）
+        // 图片数据：原项目 UmdReader.java 同样未处理（注释掉的 Image.FromStream 代码）
         break;
 
       case 15:
-        // 图片数据（暂不处理）
+        // 图片数据：原项目 UmdReader.java 同样未处理（注释掉的 Image.FromStream 代码）
         break;
 
       case 129:

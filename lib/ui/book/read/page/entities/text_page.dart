@@ -183,25 +183,27 @@ class TextPage {
 
       if (paint == null) return this;
 
-      // 使用 TextPainter 替代 StaticLayout
+      // 对应原项目: StaticLayout(text, paint, visibleWidth, ALIGN_NORMAL, 1f, 0f, false)
+      // Flutter 使用 TextPainter 替代 StaticLayout
+      final textStyle = paint.text?.style ?? const TextStyle(fontSize: 16.0);
       final textPainter = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: paint.text?.style ?? const TextStyle(fontSize: 16.0),
-        ),
+        text: TextSpan(text: text, style: textStyle),
         textDirection: TextDirection.ltr,
-        textAlign: TextAlign.center, // 居中对齐
+        textAlign: TextAlign.center, // 居中对齐（对应原项目居中显示）
       );
 
       textPainter.layout(maxWidth: visibleWidth.toDouble());
 
-      // 计算 Y 坐标（垂直居中）
+      // 计算 Y 坐标（垂直居中，对应原项目 Line 155-156）
       var y = (ChapterProvider.visibleHeight - textPainter.height) / 2.0;
       if (y < 0) y = 0;
 
-      // 逐行处理
+      // 逐行处理（对应原项目 for (lineIndex in 0 until layout.lineCount)）
       final lineMetricsList = textPainter.computeLineMetrics();
-      int charOffset = 0; // 跟踪字符偏移量
+      // 对应原项目 paint.letterSpacing * paint.textSize，用于 API 35+ 字符宽度修正
+      final letterSpacing = (textStyle.letterSpacing ?? 0.0) *
+          (textStyle.fontSize ?? 16.0);
+      int charOffset = 0; // 跟踪当前行在全文中的起始字符偏移
 
       for (int lineIndex = 0; lineIndex < lineMetricsList.length; lineIndex++) {
         final lineMetrics = lineMetricsList[lineIndex];
@@ -226,34 +228,30 @@ class TextPage {
             ChapterProvider.paddingLeft.toDouble() +
             (visibleWidth - lineMetrics.width) / 2.0;
 
-        // 估算每行的字符数（简化版，实际需要更精确的计算）
-        final estimatedCharsPerLine = (lineMetrics.width / 16.0)
-            .round(); // 假设平均字符宽度为 16
-        final lineStart = charOffset;
-        final lineEnd = (charOffset + estimatedCharsPerLine).clamp(
-          0,
-          text.length,
+        // 对应原项目 Line 166-167: text.substring(layout.getLineStart(lineIndex), layout.getLineEnd(lineIndex))
+        // 使用 TextPainter.getLineBoundary 获取精确的行起止字符偏移（替代估算每行字符数）
+        final boundary = textPainter.getLineBoundary(
+          TextPosition(offset: charOffset),
         );
-
-        // 对应原项目 Line 166-167：获取行文本
+        final lineStart = boundary.start;
+        final lineEnd = boundary.end;
         textLine.text = text.substring(lineStart, lineEnd);
-        charOffset = lineEnd; // 更新字符偏移量
+        charOffset = lineEnd; // 更新字符偏移量到下一行起点
 
         // 对应原项目 Line 168-179：为每个字符创建列
+        // 原项目使用 StaticLayout.getDesiredWidth(char, paint) 测量字符宽度
+        // Flutter 使用 TextPainter 测量单字符宽度（含 letterSpacing 修正，对齐 API 35+ 行为）
         for (int i = 0; i < textLine.text.length; i++) {
           final char = textLine.text[i];
 
-          // 计算字符宽度（简化版，实际需要测量）
           final charPainter = TextPainter(
-            text: TextSpan(
-              text: char,
-              style: paint.text?.style ?? const TextStyle(fontSize: 16.0),
-            ),
+            text: TextSpan(text: char, style: textStyle),
             textDirection: TextDirection.ltr,
           );
           charPainter.layout();
 
-          final cw = charPainter.width;
+          // 对应原项目 API 35+: cw += letterSpacing
+          final cw = charPainter.width + letterSpacing;
           final x1 = x + cw;
 
           textLine.addColumn(TextColumn(start: x, end: x1, charData: char));
@@ -409,7 +407,9 @@ class TextPage {
 
   /// 绘制页面（对应原项目 TextPage.draw Line 300-311）
   void draw(dynamic view, Canvas canvas, double relativeOffset) {
-    // Flutter 中暂不实现优化渲染模式，直接调用 drawPage
+    // 架构差异：原项目 optimizeRender=true 时使用 CanvasRecorder 缓存绘制命令避免每帧重绘。
+    // Flutter 通过 CustomPaint + RepaintBoundary 实现等效缓存，无需 CanvasRecorder 预渲染路径。
+    // 因此直接调用 drawPage，与原项目 optimizeRender=false 路径一致。
     canvas.save();
     canvas.translate(0, relativeOffset);
     drawPage(view, canvas);

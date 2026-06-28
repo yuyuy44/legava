@@ -41,19 +41,6 @@ class ZipUtils {
     await encoder.close();
   }
 
-  /// 压缩文件列表到 ZIP 文件（简化版）
-  ///
-  /// [filePaths] 要压缩的文件路径列表
-  /// [zipFilePath] 输出的 ZIP 文件路径
-  static Future<void> zipFilesByPaths(
-    List<String> filePaths,
-    String zipFilePath,
-  ) async {
-    final files = filePaths.map((p) => File(p)).toList();
-    final zipFile = File(zipFilePath);
-    await zipFiles(files, zipFile);
-  }
-
   /// 解压 ZIP 文件
   ///
   /// [zipFilePath] ZIP 文件路径

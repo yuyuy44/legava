@@ -49,11 +49,17 @@ class CanvasRecorder {
   /// 是否为脏状态（对应原项目 Line 21）
   bool isDirty() => _isDirty;
 
-  /// 是否被锁定（Flutter 中暂不支持）（对应原项目 Line 23）
+  /// 是否被锁定（对应原项目 Line 23）
+  ///
+  /// 原项目 CanvasRecorderLocked 使用 ReentrantLock 实现线程安全锁。
+  /// Flutter 单 isolate 模型下 UI 渲染无并发访问问题，无需锁机制，
+  /// 因此始终返回 false（与原项目 BaseCanvasRecorder 行为一致）。
   bool isLocked() => false;
 
-  /// 是否需要录制（对应原项目 Line 25）
-  bool needRecord() => _isDirty || _picture == null;
+  /// 是否需要录制（对应原项目 Line 25 + BaseCanvasRecorder Line 33）
+  ///
+  /// 对齐原项目: isDirty() && !isLocked()
+  bool needRecord() => isDirty() && !isLocked();
 
   /// 录制绘制内容（对应原项目 CanvasRecorderExtensions.kt Line 25-34）
   void record(int width, int height, void Function(Canvas) block) {

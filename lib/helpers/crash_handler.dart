@@ -20,7 +20,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart'
-    show BuildContext, Navigator, MaterialPageRoute;
+    show BuildContext, Navigator, MaterialPageRoute, SnackBar, Text, ScaffoldMessenger;
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
@@ -30,6 +30,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart'; // WebView User
 import '../constants/app_const.dart';
 import '../constants/app_log.dart';
 import '../models/read_aloud.dart'; // ReadAloudNotifier（崩溃时停止朗读）
+import '../ui/app_router.dart'; // navigatorKey（用于显示崩溃 Toast）
 import 'config/app_config.dart';
 import 'config/local_config.dart';
 
@@ -223,14 +224,42 @@ class CrashHandler {
         await doHeapDump();
       }
 
-      // 显示错误提示（简化版，原项目使用 longToastOnUiLegacy）
-      // 对齐原项目 Line 84：longToastOnUiLegacy 没有 AppLog
-      talker.error('$tag: 崩溃信息:\n$exception\n${stackTrace ?? ""}');
+      // 显示错误提示（对应原项目 Line 84: context.longToastOnUiLegacy(ex.stackTraceStr)）
+      // 原项目使用 longToastOnUiLegacy 显示长时 Toast，Flutter 使用 SnackBar 等效实现
+      // 对齐原项目：longToastOnUiLegacy 没有 AppLog，仅 Toast 显示
+      _longToastOnUiLegacy('$exception\n${stackTrace ?? ""}');
 
       // 等待 3 秒（原项目 Thread.sleep(3000)）
       await Future.delayed(const Duration(seconds: 3));
     } catch (e) {
       // 对齐原项目：handleException 没有 try-catch，所以这里也不应该有 AppLog
+    }
+  }
+
+  /// 显示长时 Toast（对应原项目 ContextExtensions.longToastOnUiLegacy）
+  ///
+  /// 原项目使用 Toast.makeText 展示长时 Toast，Flutter 使用 SnackBar 等效实现。
+  /// 崩溃处理场景下 BuildContext 不可用，通过全局 navigatorKey 获取 context。
+  void _longToastOnUiLegacy(String message) {
+    try {
+      final context = navigatorKey.currentContext;
+      if (context != null) {
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        if (messenger != null) {
+          messenger.clearSnackBars();
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(message),
+              duration: const Duration(seconds: 5),
+            ),
+          );
+          return;
+        }
+      }
+      // context 不可用时回退到 talker 日志输出
+      talker.error('$tag: 崩溃信息（Toast 不可用）:\n$message');
+    } catch (_) {
+      // 显示 Toast 失败不影响崩溃处理流程
     }
   }
 

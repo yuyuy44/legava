@@ -206,7 +206,13 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
 
     return Align(
       alignment: Alignment.bottomCenter,
-      child: Material(
+      child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
+                ? MediaQuery.of(context).size.height / 2
+                : double.infinity,
+          ),
+        child: Material(
         color: dialogBgColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
         child: SafeArea(
@@ -263,6 +269,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

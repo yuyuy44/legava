@@ -650,7 +650,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
         // 对应原项目: val mFileName = UrlUtil.getFileName(analyzeUrl)
         //   ?: "${fileNameNoExtension}.${analyzeUrl.type}"
         final mFileName =
-            UrlUtils.getFileName(analyzeUrl.url) ??
+            await UrlUtils.getFileName(analyzeUrl.url) ??
             '$fileNameNoExtension.${analyzeUrl.type ?? 'ext'}';
         files.add(WebFile(url: url, name: mFileName));
       }

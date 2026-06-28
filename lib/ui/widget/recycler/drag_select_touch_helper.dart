@@ -9,6 +9,7 @@ library;
 
 import 'dart:async'; // Timer
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'; // RenderSliverList
 
 /// 拖拽选择模式枚举（对齐原项目 Line 69-72）
 enum SelectMode {
@@ -175,10 +176,29 @@ class _DragSelectListViewState extends State<DragSelectListView> {
     return index;
   }
 
-  /// 获取项高度（假设所有项高度相同）
+  /// 获取项高度（对应原项目 RecyclerView LayoutManager.getChildAt(0).height）
+  ///
+  /// 通过 RenderSliverList 获取第一个可见子项的实际高度，
+  /// 回退到默认 ListTile 高度 56.0
   double _getItemHeight() {
-    // 这里简化实现，实际应该通过 RenderBox 获取
-    // 对于 ListView，可以通过第一个 child 的高度来计算
+    if (!_controller.hasClients) return 56.0;
+    try {
+      final scrollableRenderObject = context.findRenderObject();
+      if (scrollableRenderObject != null) {
+        // 遍历 render object 树查找 RenderSliverList
+        final visitor = _SliverListFinder();
+        scrollableRenderObject.visitChildren(visitor.visit);
+        final sliverList = visitor.result;
+        if (sliverList != null) {
+          final firstChild = sliverList.firstChild;
+          if (firstChild != null && firstChild.hasSize) {
+            return firstChild.size.height;
+          }
+        }
+      }
+    } catch (_) {
+      // 回退到默认高度
+    }
     return 56.0; // 默认 ListTile 高度
   }
 
@@ -347,5 +367,19 @@ class _DragSelectListViewState extends State<DragSelectListView> {
         },
       ),
     );
+  }
+}
+
+/// 遍历 render object 树查找第一个 RenderSliverList（用于 _getItemHeight）
+class _SliverListFinder {
+  RenderSliverList? result;
+
+  void visit(RenderObject child) {
+    if (result != null) return;
+    if (child is RenderSliverList) {
+      result = child;
+      return;
+    }
+    child.visitChildren(visit);
   }
 }

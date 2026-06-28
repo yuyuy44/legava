@@ -26,38 +26,44 @@ class CoverPageDelegate extends HorizontalPageDelegate {
 
     final distanceX = offsetX > 0 ? offsetX - viewWidth : offsetX + viewWidth;
 
-    canvas.save();
-
     if (mDirection == PageDirection.prev) {
+      // 先绘制当前页（静止在原位）
+      // 原项目靠 ReadView 子 View 透出当前页，Flutter 中 drawPageBackground
+      // 已遮住底层 curPageWidget，需在此补画，否则 PREV 退化为 slide 观感
+      curTextPage?.draw(this, canvas, 0);
+
       if (offsetX <= viewWidth) {
-        // 绘制上一页并添加平移（对应原项目 Line 35-38）
+        // 绘制上一页并添加平移
+        // 对应原项目 canvas.withTranslation(distanceX) { prevRecorder.draw(canvas) }
+        // 使用 save/restore 限定平移作用域，确保 _addShadow 在干净 canvas 上绘制
+        canvas.save();
         canvas.translate(distanceX.toDouble(), 0);
         prevTextPage?.draw(this, canvas, 0);
+        canvas.restore();
         _addShadow(distanceX.toDouble(), canvas);
       } else {
-        // 直接绘制上一页（对应原项目 Line 40）
         prevTextPage?.draw(this, canvas, 0);
       }
     } else if (mDirection == PageDirection.next) {
       final width = viewWidth.toDouble();
       final height = viewHeight.toDouble();
 
-      // 裁剪并绘制下一页（对应原项目 Line 43-47）
-      // 原项目 withClip(left, top, right, bottom) 参数为坐标，不是宽高
+      // 裁剪并绘制下一页（对应原项目 canvas.withClip(...) { nextRecorder.draw(this) }）
+      canvas.save();
       canvas.clipRect(Rect.fromLTRB(width + offsetX, 0, width, height));
       nextTextPage?.draw(this, canvas, 0);
-
       canvas.restore();
-      canvas.save();
 
-      // 绘制当前页并添加平移（对应原项目 Line 48-50）
+      // 绘制当前页并添加平移
+      // 对应原项目 canvas.withTranslation(distanceX - viewWidth) { curRecorder.draw(this) }
+      // 使用 save/restore 限定平移作用域，确保 _addShadow 在干净 canvas 上绘制
+      canvas.save();
       canvas.translate(distanceX - width, 0);
       curTextPage?.draw(this, canvas, 0);
+      canvas.restore();
 
       _addShadow(distanceX, canvas);
     }
-
-    canvas.restore();
   }
 
   void _addShadow(double left, Canvas canvas) {

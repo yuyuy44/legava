@@ -14,9 +14,6 @@ import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/keyboard_assist.dart'; // KeyboardAssist
 import 'package:legado_flutter/constants/app_log.dart';
 
-/// 辅助按键实体（对齐原项目 KeyboardAssist）
-/// 注意：这里使用简化的实体，实际应使用 data/entities/keyboard_assist.dart
-
 /// 辅助按键配置对话框
 class KeyboardAssistsConfig extends StatefulWidget {
   const KeyboardAssistsConfig({super.key});

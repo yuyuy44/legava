@@ -34,6 +34,7 @@ import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart';
 import 'package:legado_flutter/ui/book/group/group_edit_dialog.dart';
 import 'package:legado_flutter/ui/book/read/open_read_book.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
+import 'package:legado_flutter/ui/widget/image/cover_image_view.dart';
 import 'package:legado_flutter/utils/time_utils.dart' as legado_time;
 
 /// 样式2书架 Fragment（对应原项目 BookshelfFragment2.kt）
@@ -158,7 +159,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
         bookUrl: book.bookUrl,
         name: book.name,
         author: book.author,
-        coverUrl: book.coverUrl,
+        coverUrl: book.getDisplayCover(),
         durChapterIndex: book.durChapterIndex,
         totalChapterNum: book.totalChapterNum,
         isLocal: book.isLocal,
@@ -288,7 +289,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       bookUrl: book.bookUrl,
       name: book.name,
       author: book.author,
-      coverUrl: book.coverUrl,
+      coverUrl: book.getDisplayCover(),
       durChapterIndex: book.durChapterIndex,
       totalChapterNum: book.totalChapterNum,
       isLocal: book.isLocal,
@@ -877,7 +878,11 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 group.getDisplayName(),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                // 对应原项目 item_bookshelf_list_group.xml: textColor=@color/primaryText, textSize=16sp
+                style: TextStyle(
+                  fontSize: 16,
+                  color: Theme.of(context).textTheme.bodyLarge?.color,
+                ),
               ),
             ),
             const Icon(Icons.chevron_right, color: Colors.grey),
@@ -924,7 +929,12 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               maxLines: 2,
               textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, height: 1.2),
+              // 对应原项目 item_bookshelf_grid_group.xml: textColor=@color/primaryText, textSize=12sp
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.2,
+                color: Theme.of(context).textTheme.bodyLarge?.color,
+              ),
             ),
           ),
         ],
@@ -954,22 +964,11 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                        ? Image.network(
-                            book.coverUrl!,
-                            cacheWidth: 100,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Container(
-                                color: Colors.grey[200],
-                                child: const Icon(Icons.book, size: 36, color: Colors.grey),
-                              );
-                            },
-                          )
-                        : Container(
-                            color: Colors.grey[200],
-                            child: const Icon(Icons.book, size: 36, color: Colors.grey),
-                          ),
+                    child: CoverImageView(
+                      imageUrl: book.coverUrl,
+                      name: book.name,
+                      author: book.author,
+                    ),
                   ),
                   if (book.hasUpdate)
                     Positioned.fill(
@@ -1116,28 +1115,11 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                      ? Image(
-                          image: ResizeImage(
-                            NetworkImage(book.coverUrl!),
-                            width: 360,
-                          ),
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              color: Colors.grey[200],
-                              child: const Center(
-                                child: Icon(Icons.book, size: 48, color: Colors.grey),
-                              ),
-                            );
-                          },
-                        )
-                      : Container(
-                          color: Colors.grey[200],
-                          child: const Center(
-                            child: Icon(Icons.book, size: 48, color: Colors.grey),
-                          ),
-                        ),
+                  child: CoverImageView(
+                    imageUrl: book.coverUrl,
+                    name: book.name,
+                    author: book.author,
+                  ),
                 ),
                 if (book.hasUpdate)
                   Positioned.fill(

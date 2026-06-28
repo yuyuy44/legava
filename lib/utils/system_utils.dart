@@ -129,15 +129,6 @@ class SystemUtils {
     }
   }
 
-  /// 获取内存使用情况（简化版）
-  static Map<String, int> getMemoryInfo() {
-    // Dart VM 内存信息
-    return {
-      'used': 0, // 需要更复杂的实现
-      'total': 0,
-    };
-  }
-
   /// 检查是否为调试模式
   static bool get isDebugMode => kDebugMode;
 

@@ -19,11 +19,7 @@ import 'package:legado_flutter/models/read_book.dart'; // ReadBookNotifier
 
 /// 内容文本视图 - 对应原 Android 项目的 ContentTextView.kt
 ///
-/// 注意：这是一个简化版本，完整功能需要以下模块支持：
-/// - AutoPager（自动翻页）
-/// - TextPage.draw() 方法
-/// - ImageColumn、ButtonColumn、ReviewColumn 等列类型
-/// - 文本选择相关功能
+/// 集成 AutoPager（自动翻页）、TextPage.draw()、ImageColumn/ButtonColumn/ReviewColumn 列类型、文本选择等功能
 class ContentTextView extends StatefulWidget {
   final TextPage textPage;
   final bool isMainView;
@@ -265,7 +261,14 @@ class _ContentTextViewState extends State<ContentTextView> {
     )
     touched,
   ) {
-    // 检查是否在可见区域内（简化版，暂不实现 visibleRect 检查）
+    // 对应原项目 Line 335: if (!visibleRect.contains(x, y)) return
+    // 检查触摸点是否在可见区域内（排除 padding 区域）
+    if (x < ChapterProvider.paddingLeft ||
+        x > ChapterProvider.visibleRight ||
+        y < ChapterProvider.paddingTop ||
+        y > ChapterProvider.visibleBottom) {
+      return;
+    }
 
     double relativeOffset;
     for (var relativePos = 0; relativePos <= 2; relativePos++) {

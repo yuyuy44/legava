@@ -3,6 +3,7 @@
 /// 提供 URL 解析、编码、解码等功能
 library;
 
+import 'package:http/http.dart' as http;
 import 'package:legado_flutter/constants/app_log.dart';
 
 /// URL 工具类
@@ -10,6 +11,9 @@ class UrlUtils {
   /// 不期望的文件后缀（对应原项目 unExpectFileSuffixs）
   /// 有时候文件名在query里，截取path会截到其他内容
   static const List<String> unExpectFileSuffixs = ['php', 'html'];
+
+  /// 分号正则（对应原项目 semicolonRegex，用于分割 Content-Disposition）
+  static final RegExp semicolonRegex = RegExp(r';\s*');
 
   /// 文件后缀合法字符正则（对应原项目 fileSuffixRegex）
   static final RegExp fileSuffixRegex = RegExp(r'^[a-z\d]+$', caseSensitive: false);
@@ -215,7 +219,7 @@ class UrlUtils {
     //   .substringAfterLast(".", "")
     String suffix = '';
     try {
-      // 简化处理：取最后一个 / 之后、? 之前、# 之前的部分，再取最后一个 . 之后的内容
+      // 逐层剥离：先移除 # 锚点、再移除 ? 查询参数、再取最后一个 / 之后、最后取最后一个 . 之后
       String work = str;
       // 移除 # 锚点
       final hashIdx = work.indexOf('#');
@@ -273,14 +277,127 @@ class UrlUtils {
 
   /// 根据 URL 获取文件名（对应原项目 UrlUtil.getFileName）
   ///
-  /// 简化实现：仅从 URL 路径提取文件名，不发起 HEAD 请求
-  /// 原项目会通过 HEAD 请求读取 Content-Disposition 响应头获取文件名
-  /// Flutter 中如需更精确的文件名，可在调用方处理响应头
-  static String? getFileName(String fileUrl, [Map<String, String>? headerMap]) {
+  /// 先尝试从 URL 路径提取文件名；若失败，发起 HEAD 请求读取
+  /// Content-Disposition 响应头获取文件名；若存在 Location 重定向，
+  /// 从重定向 URL 路径提取文件名。
+  ///
+  /// [fileUrl] 文件 URL
+  /// [headerMap] 请求头（下载链接可能需要 header 才能成功访问）
+  static Future<String?> getFileName(
+    String fileUrl, [
+    Map<String, String>? headerMap,
+  ]) async {
     try {
-      return getFileNameFromPath(fileUrl);
+      var fileName = getFileNameFromPath(fileUrl);
+      if (fileName != null) return fileName;
+      return await _getFileNameFromResponseHeader(fileUrl, headerMap);
     } catch (e) {
       return null;
     }
+  }
+
+  /// 从响应头获取文件名（对应原项目 getFileNameFromResponseHeader）
+  ///
+  /// 通过 HEAD 请求读取 Content-Disposition 和 Location 响应头。
+  /// Content-Disposition 支持两种格式：
+  /// - `filename="filename"`
+  /// - `filename*=charset''filename`（URL 编码）
+  static Future<String?> _getFileNameFromResponseHeader(
+    String fileUrl,
+    Map<String, String>? headerMap,
+  ) async {
+    final uri = Uri.parse(fileUrl);
+    final request = http.Request('HEAD', uri)
+      ..followRedirects = false;
+    if (headerMap != null) {
+      headerMap.forEach((key, value) => request.headers[key] = value);
+    }
+    final client = http.Client();
+    try {
+      final streamedResponse = await client.send(request).timeout(
+        const Duration(seconds: 10),
+      );
+      final headers = streamedResponse.headers;
+
+      // 记录响应头日志（对应原项目 if (AppConfig.recordLog || BuildConfig.DEBUG)）
+      final headersString = StringBuffer()
+        ..write('$fileUrl response header:\n');
+      headers.forEach((key, value) {
+        headersString.write('$key: $value\n');
+      });
+      AppLog().put(headersString.toString());
+
+      // Content-Disposition 解析
+      final raw = _getHeaderCaseInsensitive(headers, 'content-disposition');
+      // Location 跳转
+      final redirectUrl = _getHeaderCaseInsensitive(headers, 'location');
+
+      if (raw != null) {
+        final fileNames = raw
+            .split(semicolonRegex)
+            .where((it) => it.contains('filename'))
+            .toList();
+        final names = <String>{};
+        for (final it in fileNames) {
+          var fileName = it.substring(it.indexOf('=') + 1).trim();
+          // 去除首尾引号
+          if (fileName.startsWith('"')) {
+            fileName = fileName.substring(1);
+          }
+          if (fileName.endsWith('"')) {
+            fileName = fileName.substring(0, fileName.length - 1);
+          }
+          if (it.contains('filename*')) {
+            // filename*=charset''filename 格式
+            final data = fileName.split("''");
+            if (data.length >= 2) {
+              final encodedName = data[1];
+              try {
+                final decoded = Uri.decodeComponent(encodedName);
+                names.add(decoded);
+              } catch (_) {
+                names.add(fileName);
+              }
+            } else {
+              names.add(fileName);
+            }
+          } else {
+            names.add(fileName);
+          }
+        }
+        if (names.isNotEmpty) return names.first;
+        return null;
+      } else if (redirectUrl != null) {
+        // 从重定向 URL 路径提取文件名
+        String decodedUrl;
+        try {
+          decodedUrl = Uri.decodeComponent(redirectUrl);
+        } catch (_) {
+          decodedUrl = redirectUrl;
+        }
+        return getFileNameFromPath(decodedUrl);
+      } else {
+        AppLog().put(
+          'Cannot obtain URL file name, enable recordLog for response header',
+        );
+        return null;
+      }
+    } finally {
+      client.close();
+    }
+  }
+
+  /// 大小写不敏感地获取响应头（HTTP 头名称不区分大小写）
+  static String? _getHeaderCaseInsensitive(
+    Map<String, String> headers,
+    String name,
+  ) {
+    final lowerName = name.toLowerCase();
+    for (final entry in headers.entries) {
+      if (entry.key.toLowerCase() == lowerName) {
+        return entry.value;
+      }
+    }
+    return null;
   }
 }

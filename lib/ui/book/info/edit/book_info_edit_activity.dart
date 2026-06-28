@@ -5,6 +5,7 @@ import 'package:legado_flutter/constants/book_type.dart';
 import 'package:legado_flutter/ui/book/changecover/change_cover_dialog.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
 import 'package:legado_flutter/models/read_book.dart'; // readBookProvider
+import 'package:legado_flutter/ui/widget/image/cover_image_view.dart';
 import 'package:image_picker/image_picker.dart'; // ImagePicker
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart'; // getApplicationDocumentsDirectory
@@ -121,18 +122,11 @@ class _BookInfoEditActivityState extends ConsumerState<BookInfoEditActivity> {
                       border: Border.all(color: Colors.grey),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: Image.network(
-                        book.getDisplayCover() ?? '',
-                        cacheWidth: 180,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Center(
-                            child: Icon(Icons.broken_image, size: 40),
-                          );
-                        },
-                      ),
+                    child: CoverImageView(
+                      imageUrl: book.getDisplayCover(),
+                      name: book.name,
+                      author: book.author,
+                      radius: 4,
                     ),
                   ),
                 ),

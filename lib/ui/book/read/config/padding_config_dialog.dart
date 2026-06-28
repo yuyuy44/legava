@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
@@ -77,7 +79,13 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
 
     return Align(
       alignment: Alignment.bottomCenter,
-      child: Material(
+      child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
+                ? MediaQuery.of(context).size.height / 2
+                : double.infinity,
+          ),
+        child: Material(
         color: bgColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
         child: SafeArea(
@@ -97,6 +105,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

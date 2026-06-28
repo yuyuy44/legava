@@ -8,6 +8,8 @@
 /// 使用底部弹出样式（与 ReadStyleDialog 一致）
 library;
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
@@ -92,7 +94,13 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
       behavior: HitTestBehavior.opaque,
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: Material(
+        child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
+                  ? MediaQuery.of(context).size.height / 2
+                  : double.infinity,
+            ),
+          child: Material(
         color: bgColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
         child: SafeArea(
@@ -437,7 +445,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
             ],
           ),
         ),
-      ),
+        ),
+        ),
       ),
     );
   }
@@ -551,9 +560,17 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
 
     return ListTile(
       title: Text(title, style: TextStyle(color: textColor, fontSize: 14)),
-      trailing: Text(
-        currentLabel,
-        style: TextStyle(color: textColor.withValues(alpha: 0.6), fontSize: 13),
+      // 对应原项目 item_fillet_text：16dp 圆角背景 + 12dp 水平内边距
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(
+          color: textColor.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Text(
+          currentLabel,
+          style: TextStyle(color: textColor.withValues(alpha: 0.6), fontSize: 13),
+        ),
       ),
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -662,11 +679,12 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
             },
             child: Row(
               children: [
-                SizedBox(
-                  width: 24,
-                  child: isSelected
-                      ? Icon(Icons.check, size: 16, color: accentColor)
-                      : null,
+                Icon(
+                  isSelected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  size: 18,
+                  color: isSelected ? accentColor : textColor.withValues(alpha: 0.4),
                 ),
                 const SizedBox(width: 8),
                 Text(option.label),

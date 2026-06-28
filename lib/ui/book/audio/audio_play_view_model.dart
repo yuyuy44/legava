@@ -15,12 +15,16 @@ class AudioPlayActivityState {
   final String? coverUrl;
   final bool isLoading;
   final String? error;
+  /// 换源后需要跳转阅读界面的书籍 URL（对应原项目非音频分支 startActivityForBook + finish）
+  /// Activity 监听此字段，非空时跳转阅读界面并关闭音频播放页
+  final String? navigateToReaderBookUrl;
 
   const AudioPlayActivityState({
     this.title = '',
     this.coverUrl,
     this.isLoading = false,
     this.error,
+    this.navigateToReaderBookUrl,
   });
 
   AudioPlayActivityState copyWith({
@@ -28,12 +32,17 @@ class AudioPlayActivityState {
     String? coverUrl,
     bool? isLoading,
     String? error,
+    String? navigateToReaderBookUrl,
+    bool clearNavigateToReader = false,
   }) {
     return AudioPlayActivityState(
       title: title ?? this.title,
       coverUrl: coverUrl ?? this.coverUrl,
       isLoading: isLoading ?? this.isLoading,
       error: error,
+      navigateToReaderBookUrl: clearNavigateToReader
+          ? null
+          : (navigateToReaderBookUrl ?? this.navigateToReaderBookUrl),
     );
   }
 }
@@ -82,13 +91,14 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
     }
   }
 
-  /// 换源（对应原项目 AudioPlayViewModel.changeTo + AudioPlayActivity.changeTo）
+  /// 换源（对应原项目 AudioPlayActivity.changeTo Line 215-231）
   ///
   /// 原项目 AudioPlayActivity.changeTo 中判断 book.isAudio：
-  /// - 音频书籍：调用 viewModel.changeTo 进行换源
+  /// - 音频书籍：调用 viewModel.changeTo 进行换源（更新 AudioPlay 状态）
   /// - 非音频书籍：停止播放、迁移数据、跳转阅读界面、finish
   ///
-  /// Flutter 实现：非音频书籍时设置错误提示并返回（对应原项目非音频分支的简化处理）
+  /// Flutter 实现：在 ViewModel 中处理数据层操作，非音频分支通过 state.navigateToReaderBookUrl
+  /// 通知 Activity 跳转阅读界面并关闭音频播放页（对应原项目 startActivityForBook + finish）
   Future<void> changeTo(
     BookSource source,
     Book book,
@@ -96,10 +106,35 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
   ) async {
     // 对应原项目 AudioPlayActivity.changeTo: if (book.isAudio)
     if (!book.isAudio) {
-      state = state.copyWith(error: '所选择的源不是音频源');
+      // 非音频分支（对应原项目 Line 218-229）
+      // 1. 停止音频播放（对应原项目 AudioPlay.stop()）
+      await AudioPlayNotifier.instance.stop();
+
+      try {
+        final oldBook = AudioPlayNotifier.instance.book;
+        // 2. 迁移数据（对应原项目 AudioPlay.book?.migrateTo(book, toc)）
+        if (oldBook != null) {
+          await oldBook.migrateTo(book, toc);
+        }
+        // 3. 移除更新错误标记（对应原项目 book.removeType(BookType.updateError)）
+        book.removeType([BookType.updateError]);
+        // 4. 删除旧书籍（对应原项目 AudioPlay.book?.delete()）
+        if (oldBook != null) {
+          await _bookDao.deleteBook(book: oldBook);
+        }
+        // 5. 插入新书籍（对应原项目 appDb.bookDao.insert(book)）
+        await _bookDao.insertBook(book: book);
+        // 6. 插入章节（对应原项目隐含的章节持久化）
+        await _bookChapterDao.insertChapter(chaptersList: toc);
+        // 7. 通知 Activity 跳转阅读界面并关闭（对应原项目 startActivityForBook(book) + finish()）
+        state = state.copyWith(navigateToReaderBookUrl: book.bookUrl);
+      } catch (e) {
+        state = state.copyWith(error: '换源失败: $e');
+      }
       return;
     }
 
+    // 音频分支（对应原项目 viewModel.changeTo）
     try {
       // 调用 Book.migrateTo（对应原项目 Line 97）
       final oldBook = AudioPlayNotifier.instance.book;
@@ -123,9 +158,7 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
       AudioPlayNotifier.instance.setBookSource(source);
 
       // 插入章节（使用批量插入）
-      for (final chapter in toc) {
-        await _bookChapterDao.insertChapter(chapter: chapter);
-      }
+      await _bookChapterDao.insertChapter(chaptersList: toc);
 
       // 更新当前章节信息（对应原项目 AudioPlay.upDurChapter()）
       await AudioPlayNotifier.instance.upDurChapter();
@@ -147,6 +180,11 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
     } catch (e) {
       // ignore
     }
+  }
+
+  /// 清除跳转阅读界面标记（对应原项目 finish() 后重置状态）
+  void clearNavigateToReader() {
+    state = state.copyWith(clearNavigateToReader: true);
   }
 
   /// 加载书籍信息（对应原项目 loadBookInfo）
@@ -185,11 +223,9 @@ class AudioPlayViewModel extends StateNotifier<AudioPlayActivityState> {
         await _bookDao.insertBook(book: book);
       }
 
-      // 删除旧章节，插入新章节
+      // 删除旧章节，插入新章节（批量插入）
       await _bookChapterDao.deleteByBook(book.bookUrl);
-      for (final chapter in cList) {
-        await _bookChapterDao.insertChapter(chapter: chapter);
-      }
+      await _bookChapterDao.insertChapter(chaptersList: cList);
 
       // 更新 AudioPlay 的章节数量（对应原项目 Line 78-79）
       final audioNotifier = AudioPlayNotifier.instance;
