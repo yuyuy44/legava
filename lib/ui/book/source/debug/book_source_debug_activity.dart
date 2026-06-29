@@ -361,11 +361,12 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
     // 获取发现分类文本
     final exploreText = notifier.getExploreKindText() ?? '系统::http://xxx';
     final hasExploreError = exploreText.startsWith('ERROR:');
+    final theme = Theme.of(context);
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      color: theme.colorScheme.surfaceContainerHighest,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -373,7 +374,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           Text(
             '调试搜索>>输入关键字，如：',
             style: TextStyle(
-              color: Theme.of(context).hintColor,
+              color: theme.hintColor,
               fontSize: 13,
             ),
           ),
@@ -411,7 +412,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           Text(
             '调试发现>>输入发现URL，如：',
             style: TextStyle(
-              color: Theme.of(context).hintColor,
+              color: theme.hintColor,
               fontSize: 13,
             ),
           ),
@@ -435,7 +436,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           Text(
             '调试详情页>>输入详情页URL，如：',
             style: TextStyle(
-              color: Theme.of(context).hintColor,
+              color: theme.hintColor,
               fontSize: 13,
             ),
           ),
@@ -459,7 +460,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           Text(
             '调试目录页>>输入目录页URL，如：',
             style: TextStyle(
-              color: Theme.of(context).hintColor,
+              color: theme.hintColor,
               fontSize: 13,
             ),
           ),
@@ -475,7 +476,7 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           Text(
             '调试正文页>>输入正文页URL，如：',
             style: TextStyle(
-              color: Theme.of(context).hintColor,
+              color: theme.hintColor,
               fontSize: 13,
             ),
           ),

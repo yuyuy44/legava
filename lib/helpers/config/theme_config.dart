@@ -327,6 +327,12 @@ class ThemeConfig {
     // 对应原项目: if (bgCfg.first.isNullOrBlank()) return null
     if (bgImagePath == null || bgImagePath.isEmpty) return null;
 
+    // 计算目标解码宽度（物理像素），用于 ResizeImage 降采样
+    // 对应原项目 Glide 自动降采样，Flutter MemoryImage 不降采样会全分辨率解码
+    // 注意：须在 await 之前读取 context，避免 use_build_context_synchronously
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final targetWidth = (metrics.width * dpr).toInt();
+
     final file = File(bgImagePath);
     if (!await file.exists()) return null;
 
@@ -334,20 +340,20 @@ class ThemeConfig {
 
     // 对应原项目: if (bgCfg.second == 0) { return bgImage }
     if (blurring == 0) {
-      return MemoryImage(bytes);
+      return ResizeImage(MemoryImage(bytes), width: targetWidth);
     }
 
     // 对应原项目: return bgImage?.stackBlur(bgCfg.second)
     try {
       final image = img.decodeImage(bytes);
-      if (image == null) return MemoryImage(bytes);
+      if (image == null) return ResizeImage(MemoryImage(bytes), width: targetWidth);
       // image 4.x 无 stackBlur，使用 gaussianBlur 替代
       final blurred = img.gaussianBlur(image, radius: blurring);
       final blurredBytes = Uint8List.fromList(img.encodePng(blurred));
-      return MemoryImage(blurredBytes);
+      return ResizeImage(MemoryImage(blurredBytes), width: targetWidth);
     } catch (e) {
       // 模糊处理失败，返回原图
-      return MemoryImage(bytes);
+      return ResizeImage(MemoryImage(bytes), width: targetWidth);
     }
   }
 

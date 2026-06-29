@@ -78,14 +78,16 @@ class DividerNoLast extends Decoration {
 class _DividerNoLastPainter extends BoxPainter {
   final DividerNoLast decoration;
 
-  _DividerNoLastPainter(this.decoration);
+  /// 缓存 Paint 避免每条目分配（对应原项目 Drawable 复用）
+  final Paint _paint;
+
+  _DividerNoLastPainter(this.decoration)
+      : _paint = Paint()
+          ..color = decoration.color
+          ..strokeWidth = decoration.thickness;
 
   @override
   void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
-    final paint = Paint()
-      ..color = decoration.color
-      ..strokeWidth = decoration.thickness;
-
     final size = configuration.size;
     if (size == null) return;
 
@@ -99,14 +101,14 @@ class _DividerNoLastPainter extends BoxPainter {
       final right = size.width - decoration.insets.right;
       final y = offset.dy + size.height;
 
-      canvas.drawLine(Offset(left, y), Offset(right, y), paint);
+      canvas.drawLine(Offset(left, y), Offset(right, y), _paint);
     } else {
       // 水平分割线（对齐原项目 Line 120-145）
       final top = decoration.insets.top;
       final bottom = size.height - decoration.insets.bottom;
       final x = offset.dx + size.width;
 
-      canvas.drawLine(Offset(x, top), Offset(x, bottom), paint);
+      canvas.drawLine(Offset(x, top), Offset(x, bottom), _paint);
     }
   }
 }

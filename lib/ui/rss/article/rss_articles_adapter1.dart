@@ -55,7 +55,7 @@ class _RssArticlesAdapter1State extends State<RssArticlesAdapter1> {
         if (index == widget.articles.length) {
           return _buildLoadMoreFooter();
         }
-        return _buildListItem(widget.articles[index]);
+        return RepaintBoundary(child: _buildListItem(widget.articles[index]));
       },
     );
   }

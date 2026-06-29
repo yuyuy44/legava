@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/app_database.dart';
@@ -20,21 +21,35 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
   bool _isLoading = true;
   String? _error;
 
+  /// 缓存所有启用的书源，搜索时在内存过滤避免每次按键都查 DB
+  /// （对应原项目 SourcePickerDialog 一次性加载 + 内存过滤）
+  List<BookSource>? _allSourcesCache;
+
+  /// 搜索防抖定时器（对应原项目搜索框 debounce）
+  Timer? _debounceTimer;
+
   @override
   void initState() {
     super.initState();
     _loadSources();
 
-    // 监听搜索输入
-    _searchController.addListener(() {
-      _loadSources(searchKey: _searchController.text);
-    });
+    // 监听搜索输入（带防抖，避免每次按键都查 DB）
+    _searchController.addListener(_onSearchChanged);
   }
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  /// 搜索输入变化回调（防抖 300ms，对应原项目搜索延迟过滤）
+  void _onSearchChanged() {
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+      _applySearchFilter(_searchController.text);
+    });
   }
 
   /// 加载书源列表（对应原项目 initData）
@@ -50,9 +65,10 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
       if (searchKey == null || searchKey.isEmpty) {
         // 加载所有启用的书源
         sources = await appDb.bookSourceDao.allEnabled;
+        _allSourcesCache = sources;
       } else {
-        // 使用 allEnabled，然后手动过滤
-        final allSources = await appDb.bookSourceDao.allEnabled;
+        // 优先使用缓存，避免每次按键都查 DB
+        final allSources = _allSourcesCache ??= await appDb.bookSourceDao.allEnabled;
         sources = allSources.where((source) {
           return source.bookSourceName.contains(searchKey) ||
               source.bookSourceUrl.contains(searchKey);
@@ -73,6 +89,26 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
         _isLoading = false;
       });
     }
+  }
+
+  /// 从缓存中过滤书源（不查 DB，对应原项目内存过滤）
+  void _applySearchFilter(String searchKey) {
+    if (!mounted) return;
+    final cache = _allSourcesCache;
+    if (cache == null) {
+      _loadSources(searchKey: searchKey);
+      return;
+    }
+    setState(() {
+      if (searchKey.isEmpty) {
+        _sources = cache;
+      } else {
+        _sources = cache.where((source) {
+          return source.bookSourceName.contains(searchKey) ||
+              source.bookSourceUrl.contains(searchKey);
+        }).toList();
+      }
+    });
   }
 
   /// 显示换源延迟设置对话框（对应原项目 onMenuAdapterClick）
@@ -123,7 +159,7 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
     return Dialog(
       child: SizedBox(
         width: double.maxFinite,
-        height: MediaQuery.of(context).size.height * 0.8,
+        height: MediaQuery.sizeOf(context).height * 0.8,
         child: Column(
           children: [
             // 标题栏

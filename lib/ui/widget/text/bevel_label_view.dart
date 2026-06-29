@@ -114,6 +114,12 @@ class _BevelLabelPainter extends CustomPainter {
   final double length;
   final double corner;
 
+  /// 缓存背景画笔（对应原项目 bgPaint 复用）
+  final Paint _bgPaint;
+
+  /// 缓存 TextPainter（label/textSize/textColor 为构造参数，可预计算）
+  final TextPainter _textPainter;
+
   _BevelLabelPainter({
     required this.label,
     required this.mode,
@@ -122,32 +128,37 @@ class _BevelLabelPainter extends CustomPainter {
     required this.textSize,
     required this.length,
     required this.corner,
-  });
+  })  : _bgPaint = Paint()
+          ..color = backgroundColor
+          ..style = PaintingStyle.fill
+          ..isAntiAlias = true,
+        _textPainter = _createAndLayoutTextPainter(label, textSize, textColor);
+
+  static TextPainter _createAndLayoutTextPainter(
+      String label, double textSize, Color textColor) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: TextStyle(fontSize: textSize, color: textColor),
+      ),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+    );
+    tp.layout();
+    return tp;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final width = size.width;
     final height = size.height;
 
-    // 背景画笔
-    final bgPaint = Paint()
-      ..color = backgroundColor
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-
-    // 文本画笔
-    final textPaint = Paint()
-      ..color = textColor
-      ..isAntiAlias = true;
-
     // 绘制背景和文本
-    _drawBackgroundText(canvas, bgPaint, textPaint, width, height);
+    _drawBackgroundText(canvas, width, height);
   }
 
   void _drawBackgroundText(
     Canvas canvas,
-    Paint bgPaint,
-    Paint textPaint,
     double width,
     double height,
   ) {
@@ -182,7 +193,7 @@ class _BevelLabelPainter extends CustomPainter {
       case BevelLabelMode.leftTopFill:
         _getLeftTopFill(path, width, height, corner);
         if (corner != 0) {
-          canvas.drawPath(path, bgPaint);
+          canvas.drawPath(path, _bgPaint);
         }
         _getLeftTop(path, width, height, length, corner.toInt());
         _leftTopMeasure(width, length);
@@ -191,7 +202,7 @@ class _BevelLabelPainter extends CustomPainter {
       case BevelLabelMode.rightTopFill:
         _getRightTopFill(path, width, height, corner);
         if (corner != 0) {
-          canvas.drawPath(path, bgPaint);
+          canvas.drawPath(path, _bgPaint);
         }
         _getRightTop(path, width, height, length, corner.toInt());
         _rightTopMeasure(width, height, length);
@@ -200,7 +211,7 @@ class _BevelLabelPainter extends CustomPainter {
       case BevelLabelMode.leftBottomFill:
         _getLeftBottomFill(path, width, height, corner);
         if (corner != 0) {
-          canvas.drawPath(path, bgPaint);
+          canvas.drawPath(path, _bgPaint);
         }
         _getLeftBottom(path, width, height, length, corner.toInt());
         _leftBottomMeasure(width, height, length);
@@ -209,7 +220,7 @@ class _BevelLabelPainter extends CustomPainter {
       case BevelLabelMode.rightBottomFill:
         _getRightBottomFill(path, width, height, corner);
         if (corner != 0) {
-          canvas.drawPath(path, bgPaint);
+          canvas.drawPath(path, _bgPaint);
         }
         _getRightBottom(path, width, height, length, corner.toInt());
         _rightBottomMeasure(width, length);
@@ -218,27 +229,19 @@ class _BevelLabelPainter extends CustomPainter {
     }
 
     // 绘制背景
-    canvas.drawPath(path, bgPaint);
+    canvas.drawPath(path, _bgPaint);
 
     // 绘制文本
-    final textStyle = TextStyle(fontSize: textSize, color: textColor);
-    final textPainter = TextPainter(
-      text: TextSpan(text: label, style: textStyle),
-      textAlign: TextAlign.center,
-      textDirection: TextDirection.ltr,
-    );
-    textPainter.layout();
-
     canvas.save();
     canvas.translate(x, y);
     canvas.rotate(rotate * math.pi / 180);
 
     // 计算基线位置
-    final baseLineY = (-textPainter.computeLineMetrics().first.ascent / 2);
-    final offsetX = -textPainter.width / 2;
+    final baseLineY = (-_textPainter.computeLineMetrics().first.ascent / 2);
+    final offsetX = -_textPainter.width / 2;
     final offsetY = baseLineY;
 
-    textPainter.paint(canvas, Offset(offsetX, offsetY));
+    _textPainter.paint(canvas, Offset(offsetX, offsetY));
     canvas.restore();
   }
 

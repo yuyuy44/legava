@@ -64,11 +64,13 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
       // 去重并排序（按修改时间降序）
       final uniqueLogs = _deduplicateAndSort(logs);
 
+      if (!mounted) return;
       setState(() {
         _crashLogs = uniqueLogs;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
     }
   }

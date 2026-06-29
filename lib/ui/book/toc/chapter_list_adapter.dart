@@ -29,6 +29,8 @@ class ChapterListAdapter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 缓存 Theme 一次，避免 8 次重复调用（对应原项目 ViewBinding 直接引用资源色）
+    final theme = Theme.of(context);
     final isVipLocked = chapter.isVip && !chapter.isPay;
     final showWordCount = AppConfig.instance.tocCountWords &&
         chapter.wordCount != null &&
@@ -54,11 +56,11 @@ class ChapterListAdapter extends StatelessWidget {
         decoration: BoxDecoration(
           // 卷名特殊背景色（对应原项目 item.isVolume 时 setBackgroundColor）
           color: chapter.isVolume
-              ? Theme.of(context).colorScheme.surfaceContainerHighest
+              ? theme.colorScheme.surfaceContainerHighest
               : null,
           border: Border(
             bottom: BorderSide(
-              color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
+              color: theme.dividerColor.withValues(alpha: 0.3),
               width: 0.5,
             ),
           ),
@@ -67,8 +69,8 @@ class ChapterListAdapter extends StatelessWidget {
           children: [
             // 左侧：VIP锁图标（对应原项目 iv_locked，isVip && !isPay）
             if (isVipLocked)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
+              const Padding(
+                padding: EdgeInsets.only(right: 8),
                 child: Icon(
                   Icons.lock_outline,
                   size: 16,
@@ -84,12 +86,12 @@ class ChapterListAdapter extends StatelessWidget {
                   // 章节标题（对应原项目 tv_chapter_name）
                   Text(
                     title,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: isCurrentChapter
                           ? FontWeight.bold
                           : FontWeight.normal,
                       color: isCurrentChapter
-                          ? Theme.of(context).primaryColor
+                          ? theme.primaryColor
                           : null,
                     ),
                     maxLines: 1,
@@ -106,13 +108,10 @@ class ChapterListAdapter extends StatelessWidget {
                               padding: const EdgeInsets.only(right: 18),
                               child: Text(
                                 chapter.wordCount!,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      fontSize: 12,
-                                      color: Colors.grey,
-                                    ),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontSize: 12,
+                                  color: Colors.grey,
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -121,13 +120,10 @@ class ChapterListAdapter extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 chapter.tag!,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      fontSize: 12,
-                                      color: Colors.grey,
-                                    ),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontSize: 12,
+                                  color: Colors.grey,
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -146,7 +142,7 @@ class ChapterListAdapter extends StatelessWidget {
                 child: Icon(
                   Icons.check,
                   size: 16,
-                  color: Theme.of(context).primaryColor,
+                  color: theme.primaryColor,
                 ),
               )
             else if (!hasCache)
@@ -155,7 +151,7 @@ class ChapterListAdapter extends StatelessWidget {
                 child: Icon(
                   Icons.cloud_outlined,
                   size: 16,
-                  color: Theme.of(context).hintColor,
+                  color: theme.hintColor,
                 ),
               ),
           ],

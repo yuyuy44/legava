@@ -67,15 +67,17 @@ class TextDialog extends StatefulWidget {
 }
 
 class _TextDialogState extends State<TextDialog> {
-  int _remainingTime = 0;
+  // 改用 ValueNotifier 局部重建倒计时 Badge，避免每秒 setState 重建整个 Dialog
+  // （含 InAppWebView/MarkdownBody 等重内容）
+  final ValueNotifier<int> _remainingTimeNotifier = ValueNotifier<int>(0);
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _remainingTime = widget.time;
+    _remainingTimeNotifier.value = widget.time;
 
-    if (_remainingTime > 0) {
+    if (_remainingTimeNotifier.value > 0) {
       _startTimer();
     }
   }
@@ -83,6 +85,7 @@ class _TextDialogState extends State<TextDialog> {
   @override
   void dispose() {
     _timer?.cancel();
+    _remainingTimeNotifier.dispose();
     super.dispose();
   }
 
@@ -93,18 +96,16 @@ class _TextDialogState extends State<TextDialog> {
         return;
       }
 
-      setState(() {
-        _remainingTime -= 1000;
-        if (_remainingTime <= 0) {
-          timer.cancel();
-          // 倒计时结束
-          if (widget.autoClose) {
-            Navigator.of(context).pop();
-          } else {
-            // 允许关闭对话框（Flutter Dialog 默认就是可关闭的）
-          }
+      _remainingTimeNotifier.value -= 1000;
+      if (_remainingTimeNotifier.value <= 0) {
+        timer.cancel();
+        // 倒计时结束
+        if (widget.autoClose) {
+          Navigator.of(context).pop();
+        } else {
+          // 允许关闭对话框（Flutter Dialog 默认就是可关闭的）
         }
-      });
+      }
     });
   }
 
@@ -114,19 +115,25 @@ class _TextDialogState extends State<TextDialog> {
       title: Row(
         children: [
           Expanded(child: Text(widget.title)),
-          // 如果有倒计时，显示 Badge（对齐原项目 Line 104, 109）
-          if (_remainingTime > 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.red,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '${_remainingTime ~/ 1000}',
-                style: const TextStyle(color: Colors.white, fontSize: 12),
-              ),
-            ),
+          // 倒计时 Badge（对齐原项目 Line 104, 109）
+          // ValueListenableBuilder 仅重建 Badge，避免每秒重建 Dialog 内容
+          ValueListenableBuilder<int>(
+            valueListenable: _remainingTimeNotifier,
+            builder: (context, remainingTime, _) {
+              if (remainingTime <= 0) return const SizedBox.shrink();
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.red,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '${remainingTime ~/ 1000}',
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                ),
+              );
+            },
+          ),
         ],
       ),
       content: SizedBox(

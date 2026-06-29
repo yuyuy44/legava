@@ -491,14 +491,21 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
                 child: _isLoadingKinds
                     ? const SizedBox.shrink()
                     : _exploreKinds != null && _exploreKinds!.isNotEmpty
-                        ? Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: _exploreKinds!.map((kind) {
-                              final kindStyle = kind.getStyle();
-                              return _buildKindChip(kind, kindStyle);
-                            }).toList(),
-                          )
+                        ? Builder(builder: (context) {
+                            // 预计算 screenWidth 避免每个 chip 调用 MediaQuery.of
+                            // 使用 sizeOf 仅订阅 size 变化（对应原项目 View 宽度属性访问）
+                            final screenWidth =
+                                MediaQuery.sizeOf(context).width;
+                            return Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: _exploreKinds!.map((kind) {
+                                final kindStyle = kind.getStyle();
+                                return _buildKindChip(
+                                    kind, kindStyle, screenWidth);
+                              }).toList(),
+                            );
+                          })
                         : _exploreKinds != null && _exploreKinds!.isEmpty
                             ? const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 8),
@@ -516,7 +523,8 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
 
   /// 构建分类标签（对应原项目 item_fillet_text.xml）
   /// 原项目：圆角16dp按钮风格，14sp文字，margin=3dp，padding 4dp上下/12dp左右
-  Widget _buildKindChip(ExploreKind kind, FlexChildStyle kindStyle) {
+  Widget _buildKindChip(
+      ExploreKind kind, FlexChildStyle kindStyle, double screenWidth) {
     final theme = Theme.of(context);
     // 对应原项目 selector_fillet_btn_bg: 圆角16dp半透明背景
     final chipBgColor = theme.brightness == Brightness.dark
@@ -563,8 +571,7 @@ class _ExploreSourceItemState extends State<_ExploreSourceItem> {
     if (kindStyle.layoutFlexBasisPercent > 0) {
       // layoutFlexBasisPercent: 基于父容器宽度的百分比
       chip = SizedBox(
-        width: kindStyle.layoutFlexBasisPercent *
-            MediaQuery.of(context).size.width,
+        width: kindStyle.layoutFlexBasisPercent * screenWidth,
         child: chip,
       );
     }

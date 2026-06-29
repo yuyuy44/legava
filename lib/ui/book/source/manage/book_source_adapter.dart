@@ -38,13 +38,12 @@ class BookSourceItem extends StatelessWidget {
     final showDebugMessage = debugMessage.isNotEmpty;
     final showProgressBar =
         !hasFinalMessage && debugMessage.isEmpty && isChecking;
+    final theme = Theme.of(context);
 
-    return Container(
+    return ColoredBox(
       color: isSelected
-          ? Theme.of(context).colorScheme.primaryContainer
-          : Theme.of(
-              context,
-            ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+          ? theme.colorScheme.primaryContainer
+          : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -54,8 +53,8 @@ class BookSourceItem extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8.0, bottom: 8.0, left: 16.0),
               child: Text(
                 _getSourceHost(source.bookSourceUrl),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.primary,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -77,7 +76,7 @@ class BookSourceItem extends StatelessWidget {
                       child: Icon(
                         Icons.drag_handle,
                         size: 20,
-                        color: Theme.of(context).colorScheme.outline,
+                        color: theme.colorScheme.outline,
                       ),
                     ),
                   ),
@@ -90,7 +89,7 @@ class BookSourceItem extends StatelessWidget {
                         source.getDisPlayNameGroup(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodyLarge,
+                        style: theme.textTheme.bodyLarge,
                       ),
                       // 调试消息显示（对应原项目 iv_debug_text）
                       if (showDebugMessage)
@@ -98,9 +97,9 @@ class BookSourceItem extends StatelessWidget {
                           debugMessage,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
+                          style: theme.textTheme.bodySmall
                               ?.copyWith(
-                                color: Theme.of(context).colorScheme.error,
+                                color: theme.colorScheme.error,
                               ),
                         ),
                     ],

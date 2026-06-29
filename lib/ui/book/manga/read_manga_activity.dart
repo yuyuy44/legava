@@ -62,7 +62,9 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   bool _isLoadingMore = false;
 
   // 当前页码（用于 seekBar 同步）
-  int _currentPageIndex = 0;
+  // 改用 ValueNotifier 局部重建信息栏，避免滚动时 setState 重建整个漫画页
+  // （对应原项目 upInfoBar 仅更新信息栏文本，不重建整个 Activity）
+  final ValueNotifier<int> _currentPageNotifier = ValueNotifier<int>(0);
 
   // 是否为横向滚动（对应原项目 AppConfig.enableMangaHorizontalScroll）
   bool _isHorizontal = false;
@@ -182,6 +184,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
 
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    _currentPageNotifier.dispose();
 
     // 取消预下载任务（对应原项目 ReadManga.cancelPreDownloadTask Line 378）
     _readMangaNotifier?.cancelPreDownloadTask();
@@ -362,10 +365,8 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
       }
     }
 
-    if (estimatedPage != _currentPageIndex) {
-      setState(() {
-        _currentPageIndex = estimatedPage;
-      });
+    if (estimatedPage != _currentPageNotifier.value) {
+      _currentPageNotifier.value = estimatedPage;
     }
 
     // 检查是否滚动到底部，触发加载更多（对应原项目 loadMoreView）
@@ -611,8 +612,14 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
           ),
 
         // 底部信息栏（对应原项目 binding.infobar）
+        // ValueListenableBuilder 仅重建信息栏，避免滚动时 setState 重建整个漫画页
         if (!_mangaFooterConfig.hideFooter && currentChapter != null)
-          _buildInfoBar(state, currentChapter),
+          ValueListenableBuilder<int>(
+            valueListenable: _currentPageNotifier,
+            builder: (context, pageIndex, _) {
+              return _buildInfoBar(state, currentChapter, pageIndex);
+            },
+          ),
 
         // 菜单栏（对应原项目 binding.mangaMenu）
         _buildMangaMenu(state),
@@ -749,7 +756,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   /// 构建图片加载占位符（对应原项目 binding.loading / binding.progress）
   Widget _buildImagePlaceholder(int index, int totalPages) {
     return Container(
-      height: MediaQuery.of(context).size.height * 0.6,
+      height: MediaQuery.sizeOf(context).height * 0.6,
       color: Colors.black,
       child: Center(
         child: Column(
@@ -772,7 +779,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   /// 构建图片加载错误视图（对应原项目 binding.retry）
   Widget _buildImageError(String url, dynamic error) {
     return Container(
-      height: MediaQuery.of(context).size.height * 0.6,
+      height: MediaQuery.sizeOf(context).height * 0.6,
       color: Colors.black,
       child: Center(
         child: Column(
@@ -848,12 +855,12 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
   }
 
   /// 构建底部信息栏（对应原项目 binding.infobar）
-  Widget _buildInfoBar(ReadMangaState state, MangaChapter currentChapter) {
+  Widget _buildInfoBar(ReadMangaState state, MangaChapter currentChapter, int pageIndex) {
     final pages = currentChapter.pages;
     if (pages.isEmpty) return const SizedBox.shrink();
 
     // 获取当前页面信息（对应原项目 upInfoBar）
-    final currentPageIndex = _currentPageIndex.clamp(0, pages.length - 1);
+    final currentPageIndex = pageIndex.clamp(0, pages.length - 1);
     final currentPage = pages[currentPageIndex];
 
     // 如果当前页不是图片页（标题页等），不显示信息栏

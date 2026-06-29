@@ -249,7 +249,9 @@ class _RssPageState extends ConsumerState<RssPage> {
         }
 
         final source = _sources[index - 1];
-        return _buildRssSourceItem(source, notifier);
+        return RepaintBoundary(
+          child: _buildRssSourceItem(source, notifier),
+        );
       },
     );
   }
@@ -274,7 +276,9 @@ class _RssPageState extends ConsumerState<RssPage> {
             delegate: SliverChildBuilderDelegate(
               (context, index) {
                 final source = _sources[index];
-                return _buildRssSourceGridItem(source, notifier);
+                return RepaintBoundary(
+                  child: _buildRssSourceGridItem(source, notifier),
+                );
               },
               childCount: _sources.length,
             ),

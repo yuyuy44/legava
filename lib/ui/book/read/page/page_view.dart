@@ -361,7 +361,7 @@ class PageViewState extends ConsumerState<PageView> {
     // 状态栏高度
     final statusBarHeight = hideStatusBar
         ? 0.0
-        : MediaQuery.of(context).padding.top;
+        : MediaQuery.paddingOf(context).top;
     // 对应原项目 PageView.headerHeight: h1(状态栏) + h2(提示行) + paddingTop
     // headerHeight 用于 onClick/longPress 等方法的 y 坐标偏移
     final headerRowHeight = showHeader ? 20.0 : 0.0;
@@ -378,7 +378,7 @@ class PageViewState extends ConsumerState<PageView> {
         headerDividerHeight;
     footerHeight = hideNavigationBar
         ? 0.0
-        : MediaQuery.of(context).padding.bottom;
+        : MediaQuery.paddingOf(context).bottom;
 
     // 提示文字颜色（对应原项目 upStyle 中 tipColor 逻辑）
     final tipColor = _getTipColor();
@@ -718,7 +718,7 @@ class _PageViewCallBack implements CallBack {
     final hideNavigationBar = ReadBookConfig.instance.hideNavigationBar;
     final navBarHeight = hideNavigationBar
         ? 0.0
-        : MediaQuery.of(pageViewState.context).padding.bottom;
+        : MediaQuery.paddingOf(pageViewState.context).bottom;
 
     final config = ReadBookConfig.durConfig;
     final footerMode = ReadTipConfig.footerMode;
@@ -734,7 +734,7 @@ class _PageViewCallBack implements CallBack {
         footerRowHeight + footerPaddingHeight + footerDividerHeight;
 
     // headerHeight 已包含状态栏+提示行，不需要再减状态栏
-    final screenHeight = MediaQuery.of(pageViewState.context).size.height;
+    final screenHeight = MediaQuery.sizeOf(pageViewState.context).height;
     return screenHeight -
         pageViewState.headerHeight -
         footerTotalHeight -
@@ -801,7 +801,7 @@ class _PageViewCallBack implements CallBack {
           0,
           0,
         ),
-        MediaQuery.of(context).size,
+        MediaQuery.sizeOf(context),
       ),
       items: [
         const PopupMenuItem(value: 'copy', child: Text('复制')),

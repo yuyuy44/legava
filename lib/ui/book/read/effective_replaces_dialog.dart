@@ -57,6 +57,7 @@ class _EffectiveReplacesDialogState
 
       if (chapter == null) {
         debugPrint('EffectiveReplacesDialog - 章节不存在');
+        if (!mounted) return;
         setState(() {
           _isLoading = false;
         });
@@ -87,9 +88,11 @@ class _EffectiveReplacesDialogState
     } catch (e) {
       debugPrint('EffectiveReplacesDialog - 加载有效替换规则失败: $e');
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 

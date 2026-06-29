@@ -97,18 +97,23 @@ class _CircleTextPainter extends CustomPainter {
   final double width;
   final double height;
 
+  /// 缓存 TextPainter（text/textColor/textSize 为构造参数，可预计算）
+  final TextPainter _textPainter;
+
+  /// 缓存居中偏移（lazy 计算以复用 _textPainter，避免重复构造）
+  late final Offset _offset = _computeOffset(width, height, _textPainter);
+
   _CircleTextPainter({
     required this.text,
     required this.textColor,
     required this.textSize,
     required this.width,
     required this.height,
-  });
+  }) : _textPainter = _createAndLayoutTextPainter(text, textColor, textSize);
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    // 创建 TextPainter（对齐原项目 Line 39-44）
-    final textPainter = TextPainter(
+  static TextPainter _createAndLayoutTextPainter(
+      String text, Color textColor, double textSize) {
+    final tp = TextPainter(
       text: TextSpan(
         text: text,
         style: TextStyle(
@@ -121,17 +126,22 @@ class _CircleTextPainter extends CustomPainter {
           .center, // 对应原项目 Line 42: textPaint.textAlign = Paint.Align.CENTER
       textDirection: TextDirection.ltr,
     );
+    tp.layout();
+    return tp;
+  }
 
-    // 布局文字
-    textPainter.layout();
-
+  static Offset _computeOffset(
+      double width, double height, TextPainter textPainter) {
     // 计算居中位置（对齐原项目 Line 203-208）
-    // 原项目: canvas.drawText(it, width * 0.5f, (height * 0.5f + (fm.bottom - fm.top) * 0.5f - fm.bottom), textPaint)
     final dx = width / 2 - textPainter.width / 2;
     final dy = height / 2 - textPainter.height / 2;
+    return Offset(dx, dy);
+  }
 
-    // 绘制文字
-    textPainter.paint(canvas, Offset(dx, dy));
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 绘制文字（使用缓存的 TextPainter 和 Offset）
+    _textPainter.paint(canvas, _offset);
   }
 
   @override

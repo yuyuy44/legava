@@ -1031,7 +1031,7 @@ class _ReadViewState extends ConsumerState<ReadView>
         // 需要从总高度中减去这些非内容区域的高度，否则文本排版会超出底部边界
         final hideStatusBar = ReadBookConfig.instance.hideStatusBar;
         final hideNavigationBar = ReadBookConfig.instance.hideNavigationBar;
-        final padding = MediaQuery.of(context).padding;
+        final padding = MediaQuery.paddingOf(context);
         final statusBarHeight = hideStatusBar ? 0.0 : padding.top;
         final navBarHeight = hideNavigationBar ? 0.0 : padding.bottom;
         // Header/Footer 区域高度 = Padding + SizedBox(20.0) + Divider(0.5)

@@ -55,7 +55,7 @@ class _RssArticlesAdapter2State extends State<RssArticlesAdapter2> {
         if (index == widget.articles.length) {
           return _buildLoadMoreFooter();
         }
-        return _buildCardItem(widget.articles[index]);
+        return RepaintBoundary(child: _buildCardItem(widget.articles[index]));
       },
     );
   }
@@ -97,8 +97,8 @@ class _RssArticlesAdapter2State extends State<RssArticlesAdapter2> {
             else
               AspectRatio(
                 aspectRatio: 16 / 9,
-                child: Container(
-                  color: Colors.grey[200],
+                child: ColoredBox(
+                  color: Colors.grey[200]!,
                   child: const Icon(
                     Icons.rss_feed,
                     color: Colors.grey,

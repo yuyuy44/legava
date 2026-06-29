@@ -52,10 +52,12 @@ class _AboutActivityState extends State<AboutActivity> {
   Future<void> _loadVersionInfo() async {
     try {
       final packageInfo = await PackageInfo.fromPlatform();
+      if (!mounted) return;
       setState(() {
         _versionName = '${packageInfo.version} (${packageInfo.buildNumber})';
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _versionName = '3.0.0';
       });

@@ -25,7 +25,7 @@ class BookAdapter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return ColoredBox(
       color: Theme.of(context).colorScheme.surface,
       child: InkWell(
         onTap: () => onSelected?.call(!isSelected),

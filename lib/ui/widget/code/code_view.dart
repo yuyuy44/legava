@@ -180,9 +180,9 @@ class _CodeViewState extends State<CodeView> {
 
   /// 添加错误行 - 对应原项目 addErrorLine (Line 326-329)
   void addErrorLine(int lineNum, Color color) {
-    setState(() {
-      _errorHashSet[lineNum] = color;
-    });
+    // 无需 setState：build() 不依赖 _errorHashSet，错误标记通过
+    // _controller.addLineDecoration 直接渲染（对应原项目 invalidateLine）
+    _errorHashSet[lineNum] = color;
 
     // 使用 code_forge 的 LineDecoration API 实现可视化错误标记
     _applyLineDecoration(lineNum, color);
@@ -190,9 +190,8 @@ class _CodeViewState extends State<CodeView> {
 
   /// 移除错误行 - 对应原项目 removeErrorLine (Line 331-334)
   void removeErrorLine(int lineNum) {
-    setState(() {
-      _errorHashSet.remove(lineNum);
-    });
+    // 无需 setState（同 addErrorLine 说明）
+    _errorHashSet.remove(lineNum);
 
     // 移除 code_forge 的行装饰
     _removeLineDecoration(lineNum);
@@ -200,9 +199,9 @@ class _CodeViewState extends State<CodeView> {
 
   /// 移除所有错误行 - 对应原项目 removeAllErrorLines (Line 336-339)
   void removeAllErrorLines() {
-    setState(() {
-      _errorHashSet.clear();
-    });
+    // 无需 setState：避免每次按键都重建整个 CodeForge 编辑器
+    // 错误标记通过 _controller.removeLineDecoration 直接清除
+    _errorHashSet.clear();
 
     // 清除所有 code_forge 的行装饰
     _clearAllLineDecorations();

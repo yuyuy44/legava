@@ -131,50 +131,56 @@ class _ChapterListFragmentState extends ConsumerState<ChapterListFragment> {
         Expanded(
           child: chapters.isEmpty
               ? _buildEmptyView(context)
-              : ListView.builder(
-                  controller: _scrollController,
-                  itemCount: chapters.length,
-                  itemBuilder: (context, index) {
-                    final chapter = chapters[index];
-                    final isCurrentChapter =
-                        chapter.index == widget.durChapterIndex;
-                    final hasCache = _isChapterCached(chapter, isLocalBook);
+              : Builder(builder: (context) {
+                  // 预计算标题替换规则，避免 itemBuilder 每项重复计算
+                  // （对应原项目 displayTitleMap 一次性构建）
+                  final titleReplaceRules = ContentProcessor.getByName(
+                    ref.read(tocViewModelProvider).book?.name ?? '',
+                    ref.read(tocViewModelProvider).book?.origin ?? '',
+                  ).getTitleReplaceRules();
+                  final useReplace = AppConfig.instance.tocUiUseReplace;
+                  return ListView.builder(
+                    controller: _scrollController,
+                    itemCount: chapters.length,
+                    itemBuilder: (context, index) {
+                      final chapter = chapters[index];
+                      final isCurrentChapter =
+                          chapter.index == widget.durChapterIndex;
+                      final hasCache = _isChapterCached(chapter, isLocalBook);
 
-                    return ChapterListAdapter(
-                      chapter: chapter,
-                      isCurrentChapter: isCurrentChapter,
-                      hasCache: hasCache,
-                      titleReplaceRules: ContentProcessor.getByName(
-                        ref.read(tocViewModelProvider).book?.name ?? '',
-                        ref.read(tocViewModelProvider).book?.origin ?? '',
-                      ).getTitleReplaceRules(),
-                      useReplace: AppConfig.instance.tocUiUseReplace,
-                      onTap: () {
-                        // 跳转到章节（对应原项目 openChapter Line 174-183）
-                        // 注意：chapterPos 始终为 0，因为从目录跳转时应该从章节开头开始阅读
-                        // 原项目 ChapterListFragment.openChapter 也没有传递 chapterPos
-                        Navigator.pop(
-                          context,
-                          TocActivityResult(
-                            index: chapter.index,
-                            chapterPos: 0, // 从章节开头开始阅读
-                            chapterChanged:
-                                chapter.index != widget.durChapterIndex,
-                          ),
-                        );
-                      },
-                      onLongPress: () {
-                        // 显示章节标题（对应原项目 longToastOnUi Line 182-187）
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(chapter.title),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                ),
+                      return ChapterListAdapter(
+                        chapter: chapter,
+                        isCurrentChapter: isCurrentChapter,
+                        hasCache: hasCache,
+                        titleReplaceRules: titleReplaceRules,
+                        useReplace: useReplace,
+                        onTap: () {
+                          // 跳转到章节（对应原项目 openChapter Line 174-183）
+                          // 注意：chapterPos 始终为 0，因为从目录跳转时应该从章节开头开始阅读
+                          // 原项目 ChapterListFragment.openChapter 也没有传递 chapterPos
+                          Navigator.pop(
+                            context,
+                            TocActivityResult(
+                              index: chapter.index,
+                              chapterPos: 0, // 从章节开头开始阅读
+                              chapterChanged:
+                                  chapter.index != widget.durChapterIndex,
+                            ),
+                          );
+                        },
+                        onLongPress: () {
+                          // 显示章节标题（对应原项目 longToastOnUi Line 182-187）
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(chapter.title),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  );
+                }),
         ),
         // 底部信息栏（对应原项目 fragment_chapter_list.xml ll_chapter_base_info）
         _buildChapterInfoBar(context, book),

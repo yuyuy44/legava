@@ -178,8 +178,8 @@ class _RssArticlesAdapterState extends State<RssArticlesAdapter> {
                   image: ResizeImage(NetworkImage(article.image!), width: 480),
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      color: Colors.grey[200],
+                    return ColoredBox(
+                      color: Colors.grey[200]!,
                       child: const Icon(Icons.broken_image, color: Colors.grey),
                     );
                   },
@@ -188,8 +188,8 @@ class _RssArticlesAdapterState extends State<RssArticlesAdapter> {
             else
               AspectRatio(
                 aspectRatio: 16 / 9,
-                child: Container(
-                  color: Colors.grey[200],
+                child: ColoredBox(
+                  color: Colors.grey[200]!,
                   child: const Icon(
                     Icons.rss_feed,
                     color: Colors.grey,

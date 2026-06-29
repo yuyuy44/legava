@@ -70,45 +70,46 @@ class _ArcPainter extends CustomPainter {
   final double width;
   final double height;
 
+  /// 缓存画笔（对应原项目 paint 复用）
+  final Paint _paint;
+
+  /// 缓存矩形和弧形路径（width/height/arcHeight/direction 均为构造参数，可预计算）
+  final Rect _rect;
+  final Path _arcPath;
+
   _ArcPainter({
     required this.arcHeight,
     required this.bgColor,
     required this.direction,
     required this.width,
     required this.height,
-  });
+  })  : _paint = Paint()
+          ..style = PaintingStyle.fill
+          ..color = bgColor
+          ..isAntiAlias = true,
+        _rect = direction == ArcDirection.top
+            ? Rect.fromLTWH(0, arcHeight, width, height - arcHeight)
+            : Rect.fromLTWH(0, 0, width, height - arcHeight),
+        _arcPath = _buildArcPath(direction, width, height, arcHeight);
+
+  static Path _buildArcPath(
+      ArcDirection direction, double width, double height, double arcHeight) {
+    final path = Path();
+    if (direction == ArcDirection.top) {
+      path.moveTo(0, arcHeight);
+      path.quadraticBezierTo(width / 2, 0, width, arcHeight);
+    } else {
+      path.moveTo(0, height - arcHeight);
+      path.quadraticBezierTo(width / 2, height, width, height - arcHeight);
+    }
+    return path;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..style = PaintingStyle.fill
-      ..color = bgColor
-      ..isAntiAlias = true;
-
-    if (direction == ArcDirection.top) {
-      // 顶部弧形（对齐原项目 Line 46-52）
-      // 绘制矩形
-      canvas.drawRect(
-        Rect.fromLTWH(0, arcHeight, width, height - arcHeight),
-        paint,
-      );
-
-      // 绘制弧形路径
-      final path = Path();
-      path.moveTo(0, arcHeight);
-      path.quadraticBezierTo(width / 2, 0, width, arcHeight);
-      canvas.drawPath(path, paint);
-    } else {
-      // 底部弧形（对齐原项目 Line 53-64）
-      // 绘制矩形
-      canvas.drawRect(Rect.fromLTWH(0, 0, width, height - arcHeight), paint);
-
-      // 绘制弧形路径
-      final path = Path();
-      path.moveTo(0, height - arcHeight);
-      path.quadraticBezierTo(width / 2, height, width, height - arcHeight);
-      canvas.drawPath(path, paint);
-    }
+    // 绘制矩形和弧形路径（使用缓存的预计算结果）
+    canvas.drawRect(_rect, _paint);
+    canvas.drawPath(_arcPath, _paint);
   }
 
   @override

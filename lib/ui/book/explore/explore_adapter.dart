@@ -40,7 +40,7 @@ class ExploreAdapter extends StatelessWidget {
                     ? CachedNetworkImage(
                         imageUrl: searchBook.coverUrl!,
                         fit: BoxFit.cover,
-                        placeholder: (context, url) => Container(
+                        placeholder: (context, url) => ColoredBox(
                           color: Theme.of(context)
                               .colorScheme
                               .surfaceContainerHighest,
@@ -50,7 +50,7 @@ class ExploreAdapter extends StatelessWidget {
                                 Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        errorWidget: (context, url, error) => Container(
+                        errorWidget: (context, url, error) => ColoredBox(
                           color: Theme.of(context)
                               .colorScheme
                               .surfaceContainerHighest,
@@ -61,7 +61,7 @@ class ExploreAdapter extends StatelessWidget {
                           ),
                         ),
                       )
-                    : Container(
+                    : ColoredBox(
                         color: Theme.of(context)
                             .colorScheme
                             .surfaceContainerHighest,

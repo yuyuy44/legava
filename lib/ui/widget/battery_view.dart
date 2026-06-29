@@ -145,44 +145,47 @@ class _BatteryPainter extends CustomPainter {
   final Color textColor;
   final double strokeWidth;
 
+  /// 缓存 Paint 避免每次 paint() 分配（对应原项目 batteryPaint 复用）
+  final Paint _paint;
+
+  /// 缓存 TextPainter 避免每次 paint() 重新构造和 layout
+  /// 输入（text/battery）为构造参数，可预计算
+  final TextPainter _beforeBatteryPainter;
+  final TextPainter _batteryNumberPainter;
+
   _BatteryPainter({
     required this.text,
     required this.battery,
     required this.textColor,
     required this.strokeWidth,
-  });
+  })  : _paint = Paint()
+          ..color = textColor
+          ..strokeWidth = strokeWidth
+          ..isAntiAlias = true,
+        _beforeBatteryPainter = _createAndLayoutTextPainter(
+          text.substring(0, text.length - battery.toString().length),
+        ),
+        _batteryNumberPainter =
+            _createAndLayoutTextPainter(battery.toString());
+
+  static TextPainter _createAndLayoutTextPainter(String text) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: const TextStyle(fontFamily: 'number'),
+      ),
+      textDirection: TextDirection.ltr,
+    );
+    tp.layout();
+    return tp;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    // 获取电池数字部分
-    final batteryStr = battery.toString();
-
-    // 计算电池数字的起始位置（对应原项目 Line 92-94）
-    // 原项目: layout.getPrimaryHorizontal(text.length - battery.toString().length)
-    final batteryNumberStartIndex = text.length - batteryStr.length;
-    final textBeforeBattery = text.substring(0, batteryNumberStartIndex);
-
-    final beforeBatteryPainter = TextPainter(
-      text: TextSpan(
-        text: textBeforeBattery,
-        style: const TextStyle(fontFamily: 'number'),
-      ),
-      textDirection: TextDirection.ltr,
-    );
-    beforeBatteryPainter.layout();
-
-    final batteryNumberPainter = TextPainter(
-      text: TextSpan(
-        text: batteryStr,
-        style: const TextStyle(fontFamily: 'number'),
-      ),
-      textDirection: TextDirection.ltr,
-    );
-    batteryNumberPainter.layout();
-
     // 计算电池外框位置（对齐原项目 Line 94-102）
-    final batteryStart = beforeBatteryPainter.width + 2; // + 2.dpToPx()
-    final batteryEnd = batteryStart + batteryNumberPainter.width + 4; // + 4.dpToPx()
+    final batteryStart = _beforeBatteryPainter.width + 2; // + 2.dpToPx()
+    final batteryEnd =
+        batteryStart + _batteryNumberPainter.width + 4; // + 4.dpToPx()
 
     final outFrame = Rect.fromLTRB(
       batteryStart,
@@ -200,19 +203,13 @@ class _BatteryPainter extends CustomPainter {
       outFrame.bottom - dj,
     );
 
-    // 创建画笔（对齐原项目 batteryPaint）
-    final paint = Paint()
-      ..color = textColor
-      ..strokeWidth = strokeWidth
-      ..isAntiAlias = true;
-
     // 绘制电池外框（对齐原项目 Line 110-111）
-    paint.style = PaintingStyle.stroke;
-    canvas.drawRect(outFrame, paint);
+    _paint.style = PaintingStyle.stroke;
+    canvas.drawRect(outFrame, _paint);
 
     // 绘制电极（对齐原项目 Line 112-113）
-    paint.style = PaintingStyle.fill;
-    canvas.drawRect(polar, paint);
+    _paint.style = PaintingStyle.fill;
+    canvas.drawRect(polar, _paint);
   }
 
   @override

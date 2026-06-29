@@ -723,7 +723,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       if (!await dir.exists()) return;
 
       final items = <ImportBookItem>[];
-      final entities = dir.listSync();
+      final entities = await dir.list().toList();
 
       for (final entity in entities) {
         final name = path.basename(entity.path);
@@ -843,7 +843,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       final dir = Directory(dirPath);
       if (!await dir.exists()) return;
 
-      final entities = dir.listSync();
+      final entities = await dir.list().toList();
       for (final entity in entities) {
         final name = path.basename(entity.path);
         // 跳过隐藏文件

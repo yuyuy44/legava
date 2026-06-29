@@ -16,6 +16,7 @@ class BookmarkAdapter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -24,7 +25,7 @@ class BookmarkAdapter extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
+              color: theme.dividerColor.withValues(alpha: 0.3),
               width: 0.5,
             ),
           ),
@@ -35,9 +36,7 @@ class BookmarkAdapter extends StatelessWidget {
             // 章节名称
             Text(
               bookmark.chapterName,
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -50,9 +49,7 @@ class BookmarkAdapter extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   bookmark.bookText,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+                  style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -64,9 +61,7 @@ class BookmarkAdapter extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   bookmark.content,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic),
+                  style: theme.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic),
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),

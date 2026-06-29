@@ -24,7 +24,8 @@ class RssSortActivity extends ConsumerStatefulWidget {
 
 class _RssSortActivityState extends ConsumerState<RssSortActivity>
     with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+  // 改为 nullable 避免 LateInitializationError（dispose 时可能未初始化）
+  TabController? _tabController;
   List<Pair<String, String>> _sortList = [];
 
   @override
@@ -38,7 +39,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _tabController?.dispose();
     super.dispose();
   }
 
@@ -52,15 +53,21 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
     // 解析分类列表（对应原项目 Line 103-106）
     final sortUrls = await RssSourceExtensions.sortUrls(rssSource);
 
+    if (!mounted) return;
+
+    // 释放旧的 TabController 避免泄漏（对应原项目重新创建 adapter）
+    final oldController = _tabController;
     setState(() {
       _sortList = sortUrls
           .map((entry) => Pair(entry.key, entry.value))
           .toList();
+      if (_sortList.isNotEmpty) {
+        _tabController = TabController(length: _sortList.length, vsync: this);
+      } else {
+        _tabController = null;
+      }
     });
-
-    if (_sortList.isNotEmpty) {
-      _tabController = TabController(length: _sortList.length, vsync: this);
-    }
+    oldController?.dispose();
   }
 
   @override
@@ -70,18 +77,19 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
     // 如果还没有加载分类列表，则加载
     if (_sortList.isEmpty &&
         state.rssSource != null &&
-        _tabController.length == 0) {
+        _tabController == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _upFragments();
       });
     }
 
+    final tabController = _tabController;
     return Scaffold(
       appBar: AppBar(
         title: Text(state.title),
-        bottom: _sortList.length > 1
+        bottom: _sortList.length > 1 && tabController != null
             ? TabBar(
-                controller: _tabController,
+                controller: tabController,
                 isScrollable: true,
                 tabs: _sortList.map((pair) => Tab(text: pair.first)).toList(),
               )
@@ -104,9 +112,9 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
           ),
         ],
       ),
-      body: _sortList.isNotEmpty
+      body: _sortList.isNotEmpty && tabController != null
           ? TabBarView(
-              controller: _tabController,
+              controller: tabController,
               children: _sortList.map((pair) {
                 return RssArticlesScreen(
                   sortName: pair.first,

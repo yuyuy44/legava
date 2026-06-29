@@ -46,7 +46,7 @@ class _RssFavoritesAdapterState extends State<RssFavoritesAdapter> {
       // 对应原项目 recyclerView.addItemDecoration(VerticalDivider(requireContext()))
       separatorBuilder: (context, index) => const Divider(height: 0.5, thickness: 0.5),
       itemBuilder: (context, index) {
-        return _buildItem(widget.favorites[index]);
+        return RepaintBoundary(child: _buildItem(widget.favorites[index]));
       },
     );
   }

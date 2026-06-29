@@ -87,6 +87,7 @@ class _PhotoDialogState extends ConsumerState<PhotoDialog> {
         _errorMessage = null;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
         _errorMessage = e.toString();

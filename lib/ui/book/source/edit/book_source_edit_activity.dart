@@ -76,6 +76,7 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
   Widget build(BuildContext context) {
     final state = ref.watch(bookSourceEditViewModelProvider);
     final notifier = ref.read(bookSourceEditViewModelProvider.notifier);
+    final theme = Theme.of(context);
 
     return PopScope(
       canPop: !state.hasChanges,
@@ -171,15 +172,15 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
             _buildTopControls(context, state, notifier),
             // TabLayout - 独立于AppBar，对应原项目 TabLayout（有独立背景色和elevation）
             Material(
-              color: Theme.of(context).colorScheme.surface,
+              color: theme.colorScheme.surface,
               elevation: 3,
               child: TabBar(
                 controller: _tabController,
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
-                labelColor: Theme.of(context).colorScheme.primary,
-                unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                indicatorColor: Theme.of(context).colorScheme.primary,
+                labelColor: theme.colorScheme.primary,
+                unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+                indicatorColor: theme.colorScheme.primary,
                 tabs: _tabLabels.map((label) => Tab(text: label)).toList(),
               ),
             ),

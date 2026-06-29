@@ -450,20 +450,35 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
               ),
               // TTS 引擎列表（对应原项目 recyclerView + adapter）
               Flexible(
-                child: ListView(
+                child: ListView.builder(
                   shrinkWrap: true,
-                  children: [
-                    // 系统默认（对应原项目 adapter.addHeaderView: cbName.text = "系统默认"）
-                    _buildSystemDefaultItem(primaryColor, textColor),
-                    const Divider(height: 1),
-
-                    // 系统 TTS 引擎列表（对应原项目 viewModel.sysEngines.forEach）
-                    ..._sysEngines.map((engine) => _buildSysEngineItem(
-                        engine, primaryColor, textColor)),
-
+                  // 0: 系统默认, 1: 分隔线, 2..2+sysEngines.length-1: 系统引擎,
+                  // 之后: 在线TTS 头部(若有) + HTTP TTS 源列表
+                  itemCount: 2 +
+                      _sysEngines.length +
+                      (_httpTtsList.isNotEmpty
+                          ? 1 + _httpTtsList.length
+                          : 0),
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      // 系统默认（对应原项目 adapter.addHeaderView: cbName.text = "系统默认"）
+                      return _buildSystemDefaultItem(primaryColor, textColor);
+                    }
+                    if (index == 1) {
+                      return const Divider(height: 1);
+                    }
+                    final engineIndex = index - 2;
+                    if (engineIndex < _sysEngines.length) {
+                      // 系统 TTS 引擎列表（对应原项目 viewModel.sysEngines.forEach）
+                      final engine = _sysEngines[engineIndex];
+                      return _buildSysEngineItem(
+                          engine, primaryColor, textColor);
+                    }
                     // HTTP TTS 源列表（对应原项目 adapter.setItems(it)）
-                    if (_httpTtsList.isNotEmpty) ...[
-                      Padding(
+                    final httpIndex = engineIndex - _sysEngines.length;
+                    if (httpIndex == 0) {
+                      // "在线TTS" 分组标题
+                      return Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                         child: Text(
                           '在线TTS',
@@ -472,11 +487,12 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
                             fontSize: 12,
                           ),
                         ),
-                      ),
-                      ..._httpTtsList.map((httpTTS) =>
-                          _buildHttpTtsItem(httpTTS, primaryColor, textColor)),
-                    ],
-                  ],
+                      );
+                    }
+                    final ttsIndex = httpIndex - 1;
+                    final httpTTS = _httpTtsList[ttsIndex];
+                    return _buildHttpTtsItem(httpTTS, primaryColor, textColor);
+                  },
                 ),
               ),
               // 底部按钮（对应原项目 tvFooterLeft/tvOk/tvCancel）

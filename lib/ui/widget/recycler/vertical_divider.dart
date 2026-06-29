@@ -33,14 +33,16 @@ class VerticalDividerItemDecoration extends Decoration {
 class _VerticalDividerPainter extends BoxPainter {
   final VerticalDividerItemDecoration decoration;
 
-  _VerticalDividerPainter(this.decoration);
+  /// 缓存 Paint 避免每条目分配（对应原项目 Drawable 复用）
+  final Paint _paint;
+
+  _VerticalDividerPainter(this.decoration)
+      : _paint = Paint()
+          ..color = decoration.color
+          ..strokeWidth = decoration.thickness;
 
   @override
   void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
-    final paint = Paint()
-      ..color = decoration.color
-      ..strokeWidth = decoration.thickness;
-
     final size = configuration.size;
     if (size == null) return;
 
@@ -49,6 +51,6 @@ class _VerticalDividerPainter extends BoxPainter {
     final right = size.width - decoration.insets.right;
     final y = offset.dy + size.height;
 
-    canvas.drawLine(Offset(left, y), Offset(right, y), paint);
+    canvas.drawLine(Offset(left, y), Offset(right, y), _paint);
   }
 }

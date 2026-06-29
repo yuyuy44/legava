@@ -219,6 +219,9 @@ abstract class PageDelegate {
 
   /// 销毁回调（对应原项目 Line 204-206）
   void onDestroy() {
-    // 清理资源
+    // 释放动画控制器，避免 Ticker 持续注册导致内存泄漏
+    _animationController?.dispose();
+    _animationController = null;
+    _animation = null;
   }
 }

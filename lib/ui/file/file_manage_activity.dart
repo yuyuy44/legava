@@ -22,8 +22,12 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
   final List<Directory> _subDocs = [];
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
-  final List<FileSystemEntity> _currentFiles = [];
   String _searchQuery = '';
+  // 过滤结果缓存（对应原项目 RecyclerView + DiffUtil 增量更新，
+  // 避免 build() 中 itemCount + itemBuilder 多次访问 getter 导致 O(N²) 过滤）
+  List<FileSystemEntity>? _filterCacheRef;
+  List<FileSystemEntity>? _filterCacheValue;
+  String _filterCacheKey = '\x00';
 
   @override
   void initState() {
@@ -47,18 +51,31 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
 
   /// 获取过滤后的文件列表（对应原项目 updateFiles 方法）
   /// 搜索时保留 ".." 父目录项（对应原项目 it.name == dirParent || it.name.contains(searchView.query)）
-  List<FileSystemEntity> get _filteredFiles {
-    if (_searchQuery.isEmpty) {
-      return _currentFiles;
+  ///
+  /// 使用 identical() 引用比较 + key 缓存，避免 build() 中 itemCount 和 itemBuilder
+  /// 多次访问导致 O(N²) 过滤。数据源 [files] 来自 viewModel.files（Riverpod state
+  /// 未变时返回同一引用，缓存命中率高）。
+  List<FileSystemEntity> _getFilteredFiles(List<FileSystemEntity> files) {
+    if (identical(_filterCacheRef, files) &&
+        _filterCacheKey == _searchQuery &&
+        _filterCacheValue != null) {
+      return _filterCacheValue!;
     }
-
-    return _currentFiles.where((file) {
-      final isLastDir = _subDocs.isNotEmpty && _subDocs.last.path == file.path;
-      // 对应原项目: it.name == dirParent || it.name.contains(searchView.query)
-      if (isLastDir) return true;
-      final name = _getFileName(file).toLowerCase();
-      return name.contains(_searchQuery);
-    }).toList();
+    _filterCacheRef = files;
+    _filterCacheKey = _searchQuery;
+    if (_searchQuery.isEmpty) {
+      _filterCacheValue = files;
+    } else {
+      _filterCacheValue = files.where((file) {
+        final isLastDir =
+            _subDocs.isNotEmpty && _subDocs.last.path == file.path;
+        // 对应原项目: it.name == dirParent || it.name.contains(searchView.query)
+        if (isLastDir) return true;
+        final name = _getFileName(file).toLowerCase();
+        return name.contains(_searchQuery);
+      }).toList();
+    }
+    return _filterCacheValue!;
   }
 
   String _getFileName(FileSystemEntity entity) {
@@ -94,7 +111,10 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
         if (didPop) return;
         _gotoLastDir();
       },
-      child: Scaffold(
+      child: Builder(builder: (context) {
+        // 过滤结果只计算一次，避免 O(N²)（对应原项目 updateFiles 后 RecyclerView 增量更新）
+        final displayFiles = _getFilteredFiles(viewModel.files);
+        return Scaffold(
         appBar: AppBar(
           // 对应原项目 TitleBar: 嵌入 SearchView（search_view）在标题区域
           title: SizedBox(
@@ -171,21 +191,22 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
               child: viewModel.isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : ListView.separated(
-                      itemCount: _filteredFiles.length,
+                      itemCount: displayFiles.length,
                       separatorBuilder: (context, index) => const VerticalDivider(
                         width: 1,
                         indent: 16,
                         endIndent: 16,
                       ),
                       itemBuilder: (context, index) {
-                        final file = _filteredFiles[index];
+                        final file = displayFiles[index];
                         return _buildFileItem(file);
                       },
                     ),
             ),
           ],
         ),
-      ),
+      );
+      }),
     );
   }
 

@@ -550,8 +550,8 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(
-        MediaQuery.of(context).size.width,
-        MediaQuery.of(context).padding.top + 48,
+        MediaQuery.sizeOf(context).width,
+        MediaQuery.paddingOf(context).top + 48,
         0,
         0,
       ),
@@ -575,8 +575,8 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(
-        MediaQuery.of(context).size.width,
-        MediaQuery.of(context).padding.top + 48,
+        MediaQuery.sizeOf(context).width,
+        MediaQuery.paddingOf(context).top + 48,
         0,
         0,
       ),
@@ -929,7 +929,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
       width: 60,
       constraints: BoxConstraints(
         // 高度约束在顶部栏和底部栏之间
-        maxHeight: MediaQuery.of(context).size.height * 0.5,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.5,
       ),
       decoration: BoxDecoration(
         color: _bgColor.withValues(alpha: 0.5),
@@ -1629,7 +1629,7 @@ class _SourcePopupMenu extends StatelessWidget {
         ),
         // 弹出菜单
         Positioned(
-          top: MediaQuery.of(context).padding.top + 48,
+          top: MediaQuery.paddingOf(context).top + 48,
           right: 48,
           child: Material(
             elevation: 8,

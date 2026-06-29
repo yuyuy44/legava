@@ -130,9 +130,11 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     } catch (e) {
       debugPrint('ContentEditDialog - 加载内容失败: $e');
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -158,7 +160,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
 
     // 获取编辑区域的可用宽度
     // 对话框宽度 90% - 外部 Padding 32 - OutlineInputBorder 水平内边距约 24 - 边框宽度约 2
-    final screenWidth = MediaQuery.of(context).size.width;
+    final screenWidth = MediaQuery.sizeOf(context).width;
     final availableWidth = screenWidth * 0.9 - 32 - 24 - 2;
 
     // 使用主题的文本样式（与 TextField 默认样式一致）
@@ -306,8 +308,8 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
       alignment: Alignment.center,
       insetPadding: EdgeInsets.zero,
       child: SizedBox(
-        width: MediaQuery.of(context).size.width,
-        height: MediaQuery.of(context).size.height,
+        width: MediaQuery.sizeOf(context).width,
+        height: MediaQuery.sizeOf(context).height,
         child: Column(
           children: [
             // 工具栏（对应原项目 toolBar）

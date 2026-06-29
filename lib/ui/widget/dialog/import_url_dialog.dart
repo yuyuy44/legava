@@ -36,14 +36,17 @@ class ImportUrlDialog extends StatefulWidget {
 
 class _ImportUrlDialogState extends State<ImportUrlDialog> {
   late TextEditingController _controller;
-  late List<String> _filteredUrls;
   late List<String> _allUrls;
+
+  /// 过滤后的 URL 列表，用 ValueNotifier 局部重建历史列表区域
+  /// 避免每次输入都 setState 重建整个 Dialog（对应原项目 AutoCompleteTextView 局部刷新）
+  late final ValueNotifier<List<String>> _filteredUrlsNotifier;
 
   @override
   void initState() {
     super.initState();
     _allUrls = ImportUrlCache.getUrls(widget.cacheKey);
-    _filteredUrls = List.from(_allUrls);
+    _filteredUrlsNotifier = ValueNotifier<List<String>>(List.from(_allUrls));
     _controller = TextEditingController();
     _controller.addListener(_onTextChanged);
 
@@ -68,20 +71,19 @@ class _ImportUrlDialogState extends State<ImportUrlDialog> {
   void dispose() {
     _controller.removeListener(_onTextChanged);
     _controller.dispose();
+    _filteredUrlsNotifier.dispose();
     super.dispose();
   }
 
   void _onTextChanged() {
     final text = _controller.text.toLowerCase();
-    setState(() {
-      if (text.isEmpty) {
-        _filteredUrls = List.from(_allUrls);
-      } else {
-        _filteredUrls = _allUrls
-            .where((url) => url.toLowerCase().contains(text))
-            .toList();
-      }
-    });
+    if (text.isEmpty) {
+      _filteredUrlsNotifier.value = List.from(_allUrls);
+    } else {
+      _filteredUrlsNotifier.value = _allUrls
+          .where((url) => url.toLowerCase().contains(text))
+          .toList();
+    }
   }
 
   @override
@@ -102,55 +104,64 @@ class _ImportUrlDialogState extends State<ImportUrlDialog> {
               maxLines: 3,
             ),
             // 历史 URL 列表（对应原项目 editView.setFilterValues(cacheUrls)）
-            if (_filteredUrls.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              const Divider(),
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '历史记录',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-              ),
-              const SizedBox(height: 4),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 200),
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: _filteredUrls.length,
-                  itemBuilder: (context, index) {
-                    final url = _filteredUrls[index];
-                    return ListTile(
-                      dense: true,
-                      title: Text(
-                        url,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13),
+            // 用 ValueListenableBuilder 局部重建，避免输入时 setState 重建整个 Dialog
+            ValueListenableBuilder<List<String>>(
+              valueListenable: _filteredUrlsNotifier,
+              builder: (context, filteredUrls, _) {
+                if (filteredUrls.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 8),
+                    const Divider(),
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '历史记录',
+                        style: TextStyle(fontSize: 12, color: Colors.grey),
                       ),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.close, size: 16),
-                        onPressed: () {
-                          // 删除单条历史记录（对应原项目 editView.delCallBack）
-                          ImportUrlCache.removeUrl(widget.cacheKey, url);
-                          setState(() {
-                            _allUrls.remove(url);
-                            _filteredUrls.remove(url);
-                          });
+                    ),
+                    const SizedBox(height: 4),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 200),
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: filteredUrls.length,
+                        itemBuilder: (context, index) {
+                          final url = filteredUrls[index];
+                          return ListTile(
+                            dense: true,
+                            title: Text(
+                              url,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.close, size: 16),
+                              onPressed: () {
+                                // 删除单条历史记录（对应原项目 editView.delCallBack）
+                                ImportUrlCache.removeUrl(widget.cacheKey, url);
+                                _allUrls.remove(url);
+                                // 触发重新过滤（对应原项目 editView.notify filter）
+                                _onTextChanged();
+                              },
+                            ),
+                            onTap: () {
+                              // 选择历史 URL 填入输入框
+                              _controller.text = url;
+                              _controller.selection = TextSelection.fromPosition(
+                                TextPosition(offset: url.length),
+                              );
+                            },
+                          );
                         },
                       ),
-                      onTap: () {
-                        // 选择历史 URL 填入输入框
-                        _controller.text = url;
-                        _controller.selection = TextSelection.fromPosition(
-                          TextPosition(offset: url.length),
-                        );
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
+                    ),
+                  ],
+                );
+              },
+            ),
           ],
         ),
       ),

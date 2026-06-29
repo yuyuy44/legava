@@ -406,6 +406,7 @@ class _MyPageState extends ConsumerState<MyPage> {
   /// 显示主题模式选择对话框（对应原项目 NameListPreference）
   void _showThemeModeDialog() {
     final currentMode = AppConfig.instance.themeMode;
+    final primaryColor = Theme.of(context).colorScheme.primary;
     showDialog(
       context: context,
       builder: (dialogContext) => SimpleDialog(
@@ -422,7 +423,7 @@ class _MyPageState extends ConsumerState<MyPage> {
                   option.icon,
                   size: 20,
                   color: option.key == currentMode
-                      ? Theme.of(context).colorScheme.primary
+                      ? primaryColor
                       : null,
                 ),
                 const SizedBox(width: 12),
@@ -430,7 +431,7 @@ class _MyPageState extends ConsumerState<MyPage> {
                   option.label,
                   style: option.key == currentMode
                       ? TextStyle(
-                          color: Theme.of(context).colorScheme.primary,
+                          color: primaryColor,
                           fontWeight: FontWeight.bold,
                         )
                       : null,
@@ -439,7 +440,7 @@ class _MyPageState extends ConsumerState<MyPage> {
                 if (option.key == currentMode)
                   Icon(
                     Icons.check,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: primaryColor,
                   ),
               ],
             ),

@@ -605,14 +605,22 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
         const SizedBox(height: 8),
         SizedBox(
           height: 80,
-          child: ListView(
+          child: ListView.builder(
             scrollDirection: Axis.horizontal,
-            children: [
-              // "选择图片"按钮（对应原项目 recyclerView addHeaderView）
-              _buildAddImageItem(textColor),
-              const SizedBox(width: 8),
-              // 预设背景色块
-              ..._presetBgColors.map((color) {
+            // 0: "选择图片"按钮, 1: 间隔, 2..: 预设色块 + 背景图片
+            itemCount: 2 + _presetBgColors.length + _bgAdapter.bgFileNames.length,
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                // "选择图片"按钮（对应原项目 recyclerView addHeaderView）
+                return _buildAddImageItem(textColor);
+              }
+              if (index == 1) {
+                return const SizedBox(width: 8);
+              }
+              final presetIndex = index - 2;
+              if (presetIndex < _presetBgColors.length) {
+                // 预设背景色块
+                final color = _presetBgColors[presetIndex];
                 final isSelected =
                     curBgType == 0 && _colorStrMatch(color, curBgStr);
                 return Padding(
@@ -635,71 +643,70 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                     ),
                   ),
                 );
-              }),
+              }
               // assets/bg/ 目录下的背景图片（对应原项目 adapter.setItems）
-              ..._bgAdapter.bgFileNames.map((fileName) {
-                final isSelected =
-                    curBgType == 1 && curBgStr == fileName;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: GestureDetector(
-                    onTap: () => _setBgAsset(fileName),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 56,
-                          height: 56,
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: isSelected
-                                  ? Theme.of(context).colorScheme.primary
-                                  : textColor.withValues(alpha: 0.2),
-                              width: isSelected ? 2.5 : 1,
-                            ),
-                            borderRadius: BorderRadius.circular(4),
+              final fileIndex = presetIndex - _presetBgColors.length;
+              final fileName = _bgAdapter.bgFileNames[fileIndex];
+              final isSelected = curBgType == 1 && curBgStr == fileName;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: GestureDetector(
+                  onTap: () => _setBgAsset(fileName),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: isSelected
+                                ? Theme.of(context).colorScheme.primary
+                                : textColor.withValues(alpha: 0.2),
+                            width: isSelected ? 2.5 : 1,
                           ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: Image.asset(
-                              BgAdapter.getAssetPath(fileName),
-                              cacheWidth: 112,
-                              fit: BoxFit.cover,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: Image.asset(
+                            BgAdapter.getAssetPath(fileName),
+                            cacheWidth: 112,
+                            fit: BoxFit.cover,
+                            width: 56,
+                            height: 56,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
                               width: 56,
                               height: 56,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  Container(
-                                width: 56,
-                                height: 56,
-                                color: const Color(0xFFEEEEEE),
-                                child: Icon(
-                                  Icons.broken_image,
-                                  size: 20,
-                                  color: textColor.withValues(alpha: 0.4),
-                                ),
+                              color: const Color(0xFFEEEEEE),
+                              child: Icon(
+                                Icons.broken_image,
+                                size: 20,
+                                color: textColor.withValues(alpha: 0.4),
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        SizedBox(
-                          width: 56,
-                          child: Text(
-                            BgAdapter.getDisplayName(fileName),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: textColor.withValues(alpha: 0.7),
-                              fontSize: 9,
-                            ),
+                      ),
+                      const SizedBox(height: 2),
+                      SizedBox(
+                        width: 56,
+                        child: Text(
+                          BgAdapter.getDisplayName(fileName),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: textColor.withValues(alpha: 0.7),
+                            fontSize: 9,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                );
-              }),
-            ],
+                ),
+              );
+            },
           ),
         ),
       ],
