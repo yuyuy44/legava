@@ -5,6 +5,7 @@ import 'package:legado_flutter/constants/page_anim.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/ui/book/read/config/bg_text_config_dialog.dart';
+import 'package:legado_flutter/ui/book/read/config/draggable_sheet.dart';
 import 'package:legado_flutter/ui/book/read/config/padding_config_dialog.dart';
 import 'package:legado_flutter/ui/book/read/config/tip_config_dialog.dart';
 import 'package:legado_flutter/ui/font/font_select_dialog.dart';
@@ -64,21 +65,21 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
       behavior: HitTestBehavior.opaque,
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
-                  ? MediaQuery.of(context).size.height / 2
-                  : double.infinity,
-            ),
+        // 对应原项目 ReadStyleDialog.onStart: setLayout(MATCH_PARENT, WRAP_CONTENT)
+        // SizedBox(width: double.infinity) 使对话框全屏宽，对齐原项目行为
+        child: SizedBox(
+          width: double.infinity,
           child: Material(
           color: bgColor,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
           child: SafeArea(
             top: false,
-            child: SingleChildScrollView(
-              child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+            child: DraggableSheet(
+              handleColor: textColor,
+              child: SingleChildScrollView(
+                child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                 // 顶部按钮行（对应原项目第一行：字体粗细、字体、缩进、繁简转换、边距、提示信息）
                 _buildTopButtonRow(textColor, accentColor),
 
@@ -99,7 +100,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
 
                 // 字间距滑块（对应原项目 dsb_text_letter_spacing）
                 _buildDetailSeekBar(
-                  title: '字间距',
+                  title: '字距',
                   value: (_letterSpacing * 100 + 50),
                   max: 100,
                   valueFormat: _letterSpacing.toStringAsFixed(2),
@@ -156,6 +157,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
               ],
             ),
           ),
+        ),
         ),
         ),
         ),
@@ -443,7 +445,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           Row(
             children: [
               Text(
-                '文字背景样式',
+                '文字颜色和背景（长按自定义）',
                 style: TextStyle(
                   color: textColor.withValues(alpha: 0.75),
                   fontSize: 12,
@@ -451,7 +453,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
               ),
               const Spacer(),
               Text(
-                '共享排版',
+                '共用布局',
                 style: TextStyle(color: textColor, fontSize: 12),
               ),
               const SizedBox(width: 6),
@@ -594,6 +596,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      constraints: const BoxConstraints(maxWidth: double.infinity),
       builder: (_) => FontSelectDialog(
         callback: _FontSelectCallback(this),
       ),
@@ -602,7 +605,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
 
   /// 显示缩进选择（对应原项目 tvTextIndent.setOnClickListener）
   void _showIndentSelect() {
-    final indentOptions = ['无缩进', '1格缩进', '2格缩进', '3格缩进', '4格缩进'];
+    final indentOptions = ['无缩进', '一字符缩进', '二字符缩进', '三字符缩进', '四字符缩进'];
     final currentIndent = ReadBookConfig.durConfig.paragraphIndent;
     int selectedIndex = 0;
     if (currentIndent.contains('\u3000')) {
@@ -678,6 +681,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           context: context,
           isScrollControlled: true,
           backgroundColor: Colors.transparent,
+          constraints: const BoxConstraints(maxWidth: double.infinity),
           builder: (_) => const PaddingConfigDialog(),
         );
       }
@@ -690,6 +694,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      constraints: const BoxConstraints(maxWidth: double.infinity),
       builder: (_) => const TipConfigDialog(),
     );
   }
@@ -736,6 +741,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
         context: context,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
+        constraints: const BoxConstraints(maxWidth: double.infinity),
         builder: (_) => BgTextConfigDialog(configIndex: index),
       );
     }

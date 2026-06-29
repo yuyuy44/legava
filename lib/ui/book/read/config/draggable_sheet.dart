@@ -1,0 +1,96 @@
+
+import 'package:flutter/material.dart';
+
+/// 可拖拽调整高度的底部对话框容器
+///
+/// 在内容上方添加拉手（横杠），拖动拉手可调整对话框高度。
+/// 首次打开时自适应内容高度，拖动拉手后切换为固定高度模式。
+class DraggableSheet extends StatefulWidget {
+  final Widget child;
+
+  /// 拉手颜色，通常传入与文字色一致的颜色
+  final Color? handleColor;
+
+  const DraggableSheet({
+    super.key,
+    required this.child,
+    this.handleColor,
+  });
+
+  @override
+  State<DraggableSheet> createState() => _DraggableSheetState();
+}
+
+class _DraggableSheetState extends State<DraggableSheet> {
+  /// null = 自适应内容高度；非 null = 固定高度（拖动后生效）
+  double? _height;
+
+  /// 用于测量当前渲染高度的 key
+  final GlobalKey _key = GlobalKey();
+
+  /// 拖动开始时测量当前高度，避免在 onDragUpdate 中切换树结构导致手势中断
+  void _onVerticalDragStart(DragStartDetails details) {
+    if (_height == null) {
+      final box = _key.currentContext?.findRenderObject() as RenderBox?;
+      _height = box?.size.height ?? MediaQuery.of(context).size.height * 0.4;
+      setState(() {});
+    }
+  }
+
+  void _onVerticalDragUpdate(DragUpdateDetails details) {
+    final screenH = MediaQuery.of(context).size.height;
+    final minH = screenH * 0.15;
+    final maxH = screenH * 0.85;
+
+    // 向上拖（delta.dy < 0）增加高度，向下拖减少高度
+    final newHeight = (_height! - details.delta.dy).clamp(minH, maxH);
+    if (newHeight != _height) {
+      setState(() => _height = newHeight);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenH = MediaQuery.of(context).size.height;
+    final maxH = screenH * 0.85;
+
+    final content = Column(
+      mainAxisSize: _height == null ? MainAxisSize.min : MainAxisSize.max,
+      children: [
+        _buildHandle(),
+        _height == null
+            ? Flexible(child: widget.child)
+            : Expanded(child: widget.child),
+      ],
+    );
+
+    // 始终使用 Container 保持 widget 类型不变，
+    // 避免 ConstrainedBox→SizedBox 切换导致 GlobalKey 元素被替换、手势中断
+    return Container(
+      key: _key,
+      height: _height,
+      constraints: _height == null ? BoxConstraints(maxHeight: maxH) : null,
+      child: content,
+    );
+  }
+
+  Widget _buildHandle() {
+    return GestureDetector(
+      onVerticalDragStart: _onVerticalDragStart,
+      onVerticalDragUpdate: _onVerticalDragUpdate,
+      behavior: HitTestBehavior.opaque,
+      child: Center(
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 8),
+          width: 40,
+          height: 4,
+          decoration: BoxDecoration(
+            color: widget.handleColor?.withValues(alpha: 0.4) ??
+                Colors.grey[400],
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+      ),
+    );
+  }
+}

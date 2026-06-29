@@ -12,7 +12,7 @@ import '../../constants/source_type.dart';
 import 'verification_code_dialog.dart';
 
 /// 验证码 Activity
-class VerificationCodeActivity extends ConsumerWidget {
+class VerificationCodeActivity extends ConsumerStatefulWidget {
   /// 图片 URL
   final String? imageUrl;
 
@@ -34,25 +34,40 @@ class VerificationCodeActivity extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<VerificationCodeActivity> createState() =>
+      _VerificationCodeActivityState();
+}
+
+class _VerificationCodeActivityState
+    extends ConsumerState<VerificationCodeActivity> {
+  @override
+  void initState() {
+    super.initState();
+    // 显示对话框（对应原项目 Line 23-25: showDialogFragment）
+    // 在 initState 中只调用一次，避免 build 重复调用导致多次弹出
+    if (widget.imageUrl != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => VerificationCodeDialog(
+            imageUrl: widget.imageUrl!,
+            sourceOrigin: widget.sourceOrigin ?? '',
+            sourceName: widget.sourceName ?? '',
+            sourceType: widget.sourceType,
+          ),
+        );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // 如果没有图片 URL，直接返回空页面（对应原项目 Line 26: finish()）
-    if (imageUrl == null) {
+    if (widget.imageUrl == null) {
       return const Scaffold(body: Center(child: Text('无效的图片 URL')));
     }
-
-    // 显示对话框（对应原项目 Line 23-25: showDialogFragment）
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => VerificationCodeDialog(
-          imageUrl: imageUrl!,
-          sourceOrigin: sourceOrigin ?? '',
-          sourceName: sourceName ?? '',
-          sourceType: sourceType,
-        ),
-      );
-    });
 
     return const Scaffold(
       backgroundColor: Colors.transparent,

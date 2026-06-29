@@ -12,7 +12,7 @@ import '../../constants/source_type.dart';
 import 'open_url_confirm_dialog.dart';
 
 /// 打开 URL 确认 Activity
-class OpenUrlConfirmActivity extends ConsumerWidget {
+class OpenUrlConfirmActivity extends ConsumerStatefulWidget {
   /// URL
   final String? uri;
 
@@ -38,26 +38,41 @@ class OpenUrlConfirmActivity extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OpenUrlConfirmActivity> createState() =>
+      _OpenUrlConfirmActivityState();
+}
+
+class _OpenUrlConfirmActivityState
+    extends ConsumerState<OpenUrlConfirmActivity> {
+  @override
+  void initState() {
+    super.initState();
+    // 显示对话框（对应原项目 Line 21: showDialogFragment）
+    // 在 initState 中只调用一次，避免 build 重复调用导致多次弹出
+    if (widget.uri != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => OpenUrlConfirmDialog(
+            uri: widget.uri!,
+            mimeType: widget.mimeType,
+            sourceOrigin: widget.sourceOrigin ?? '',
+            sourceName: widget.sourceName ?? '',
+            sourceType: widget.sourceType,
+          ),
+        );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // 如果没有 URL，直接返回空页面（对应原项目 Line 22: finish()）
-    if (uri == null) {
+    if (widget.uri == null) {
       return const Scaffold(body: Center(child: Text('无效的 URL')));
     }
-
-    // 显示对话框（对应原项目 Line 21: showDialogFragment）
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => OpenUrlConfirmDialog(
-          uri: uri!,
-          mimeType: mimeType,
-          sourceOrigin: sourceOrigin ?? '',
-          sourceName: sourceName ?? '',
-          sourceType: sourceType,
-        ),
-      );
-    });
 
     return const Scaffold(
       backgroundColor: Colors.transparent,

@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart'; // 分享
 import 'package:wakelock_plus/wakelock_plus.dart'; // 保持亮屏
 import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart'; // 导入URL对话框
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart'; // TextDialog
+import 'package:legado_flutter/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
 import 'package:legado_flutter/helpers/config/local_config.dart'; // LocalConfig
 import 'book_source_view_model.dart';
 import 'book_source_sort.dart';
@@ -225,10 +226,10 @@ class _BookSourceManageScreenState
             },
             itemBuilder: (context) => [
               // 降序开关（对应原项目 menu_sort_desc checkable）
-              CheckedPopupMenuItem<String>(
+              AccentCheckedPopupMenuItem<String>(
                 value: 'sort_desc',
                 checked: !state.sortAscending,
-                child: const Text('降序'),
+                label: '降序',
               ),
               const PopupMenuDivider(),
               // 排序方式（对应原项目 menu_group_sort checkableBehavior="single"）
@@ -250,10 +251,10 @@ class _BookSourceManageScreenState
                   case BookSourceSort.enable:
                     label = '启用状态排序';
                 }
-                return CheckedPopupMenuItem<String>(
+                return AccentCheckedPopupMenuItem<String>(
                   value: 'sort_${sortType.name}',
                   checked: state.sortType == sortType,
-                  child: Text(label),
+                  label: label,
                 );
               }),
             ],
@@ -306,10 +307,10 @@ class _BookSourceManageScreenState
               const PopupMenuItem(value: 'import', child: Text('网络导入')),
               const PopupMenuItem(value: 'importQr', child: Text('二维码导入')),
               // 按域名分组（对应原项目 menu_group_sources_by_domain checkable）
-              CheckedPopupMenuItem(
+              AccentCheckedPopupMenuItem(
                 value: 'group_by_domain',
                 checked: state.showSourceHost,
-                child: const Text('按域名分组'),
+                label: '按域名分组',
               ),
               const PopupMenuItem(value: 'help', child: Text('帮助')),
             ],

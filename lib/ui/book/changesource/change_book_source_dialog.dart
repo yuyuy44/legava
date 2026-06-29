@@ -8,6 +8,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/source_config.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart';
+import 'package:legado_flutter/ui/widget/popup_action.dart';
 
 import '../info/book_info_view_model.dart';
 import 'change_source_adapter.dart';
@@ -346,28 +347,28 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     onSelected: (value) => _handleMenuAction(value),
                     itemBuilder: (context) => [
                       // 检查作者（对应原项目 menu_check_author）
-                      CheckedPopupMenuItem(
+                      AccentCheckedPopupMenuItem<String>(
                         value: 'check_author',
                         checked: _checkAuthor,
-                        child: const Text('检查作者'),
+                        label: '检查作者',
                       ),
                       // 加载字数（对应原项目 menu_load_word_count）
-                      CheckedPopupMenuItem(
+                      AccentCheckedPopupMenuItem<String>(
                         value: 'load_word_count',
                         checked: _loadWordCount,
-                        child: const Text('加载字数'),
+                        label: '加载字数',
                       ),
                       // 加载详情（对应原项目 menu_load_info）
-                      CheckedPopupMenuItem(
+                      AccentCheckedPopupMenuItem<String>(
                         value: 'load_info',
                         checked: _loadInfo,
-                        child: const Text('加载详情'),
+                        label: '加载详情',
                       ),
                       // 加载目录（对应原项目 menu_load_toc）
-                      CheckedPopupMenuItem(
+                      AccentCheckedPopupMenuItem<String>(
                         value: 'load_toc',
                         checked: _loadToc,
-                        child: const Text('加载目录'),
+                        label: '加载目录',
                       ),
                       const PopupMenuDivider(),
                       // 分组筛选（对应原项目 menu_group）

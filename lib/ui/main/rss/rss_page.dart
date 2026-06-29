@@ -290,10 +290,13 @@ class _RssPageState extends ConsumerState<RssPage> {
 
   /// 构建订阅源网格项（Flutter 优化：原项目无此功能）
   Widget _buildRssSourceGridItem(RssSource source, RssViewModel notifier) {
-    return InkWell(
-      onTap: () => _openRss(source, notifier),
-      onLongPress: () => _showItemMenu(source, notifier),
-      child: Card(
+    return GestureDetector(
+      onLongPressStart: (details) =>
+          _showItemMenu(source, notifier, details.globalPosition),
+      behavior: HitTestBehavior.translucent,
+      child: InkWell(
+        onTap: () => _openRss(source, notifier),
+        child: Card(
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Column(
@@ -334,6 +337,7 @@ class _RssPageState extends ConsumerState<RssPage> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -384,62 +388,69 @@ class _RssPageState extends ConsumerState<RssPage> {
   /// 列表项横向布局：图标在左（40x40，圆角8dp），名称在右（最多1行，15sp）
   /// 长按弹出菜单（对应原项目 rss_main_item.xml: 置顶/编辑/禁用/删除）
   Widget _buildRssSourceItem(RssSource source, RssViewModel notifier) {
-    return InkWell(
-      onTap: () => _openRss(source, notifier),
-      onLongPress: () => _showItemMenu(source, notifier),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            // 图标（对应原项目 ivIcon: 加载 sourceIcon，默认 image_rss）
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: source.sourceIcon.isNotEmpty
-                    ? Image.network(
-                        source.sourceIcon,
-                        cacheWidth: 80,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const Icon(
-                          Icons.rss_feed,
-                          size: 24,
-                          color: Colors.grey,
-                        ),
-                      )
-                    : const Icon(Icons.rss_feed, size: 24, color: Colors.grey),
-              ),
-            ),
-            const SizedBox(width: 16),
-            // 名称（对应原项目 tvName: 最多1行，15sp）
-            Expanded(
-              child: Text(
-                source.sourceName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 15,
-                  color: source.enabled ? null : Colors.grey,
+    return GestureDetector(
+      onLongPressStart: (details) =>
+          _showItemMenu(source, notifier, details.globalPosition),
+      behavior: HitTestBehavior.translucent,
+      child: InkWell(
+        onTap: () => _openRss(source, notifier),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              // 图标（对应原项目 ivIcon: 加载 sourceIcon，默认 image_rss）
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: source.sourceIcon.isNotEmpty
+                      ? Image.network(
+                          source.sourceIcon,
+                          cacheWidth: 80,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.rss_feed,
+                            size: 24,
+                            color: Colors.grey,
+                          ),
+                        )
+                      : const Icon(Icons.rss_feed, size: 24, color: Colors.grey),
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: 16),
+              // 名称（对应原项目 tvName: 最多1行，15sp）
+              Expanded(
+                child: Text(
+                  source.sourceName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: source.enabled ? null : Colors.grey,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   /// 显示长按菜单（对应原项目 RssAdapter.showMenu + rss_main_item.xml）
-  void _showItemMenu(RssSource source, RssViewModel notifier) {
+  /// 使用长按位置定位菜单，使菜单显示在项目附近
+  void _showItemMenu(
+      RssSource source, RssViewModel notifier, Offset position) {
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final RelativeRect relativeRect = RelativeRect.fromRect(
+      Rect.fromPoints(position, position),
+      Offset.zero & overlay.size,
+    );
     showMenu<String>(
       context: context,
-      position: RelativeRect.fromLTRB(
-        MediaQuery.of(context).size.width,
-        0,
-        0,
-        0,
-      ),
+      position: relativeRect,
       items: [
         // 置顶（对应原项目 menu_top）
         const PopupMenuItem(value: 'top', child: Text('置顶')),

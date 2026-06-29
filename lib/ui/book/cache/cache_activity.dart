@@ -8,6 +8,7 @@ import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/models/cache_book.dart';
 import 'package:legado_flutter/services/export_book_service.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
+import 'package:legado_flutter/ui/widget/popup_action.dart';
 import 'package:legado_flutter/utils/custom_export_utils.dart'; // enableCustomExport, verificationField
 import 'cache_view_model.dart';
 import '../../file/file_picker_dialog.dart';
@@ -155,40 +156,40 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 child: Text('导出全部'),
               ),
               // menu_enable_replace - 使用替换规则 (checkable)
-              CheckedPopupMenuItem<String>(
+              AccentCheckedPopupMenuItem<String>(
                 value: 'enable_replace',
                 checked: AppConfig.instance.exportUseReplace,
-                child: const Text('使用替换规则'),
+                label: '使用替换规则',
               ),
               // menu_enable_custom_export - 自定义导出章节 (checkable)
-              CheckedPopupMenuItem<String>(
+              AccentCheckedPopupMenuItem<String>(
                 value: 'enable_custom_export',
                 checked: AppConfig.instance.enableCustomExport,
-                child: const Text('自定义导出章节'),
+                label: '自定义导出章节',
               ),
               // menu_export_web_dav - 导出到WebDAV (checkable)
-              CheckedPopupMenuItem<String>(
+              AccentCheckedPopupMenuItem<String>(
                 value: 'export_web_dav',
                 checked: AppConfig.instance.exportToWebDav,
-                child: const Text('导出到WebDAV'),
+                label: '导出到WebDAV',
               ),
               // menu_export_no_chapter_name - 不包含章节名 (checkable)
-              CheckedPopupMenuItem<String>(
+              AccentCheckedPopupMenuItem<String>(
                 value: 'export_no_chapter_name',
                 checked: AppConfig.instance.exportNoChapterName,
-                child: const Text('不包含章节名'),
+                label: '不包含章节名',
               ),
               // menu_export_pics_file - 导出图片文件 (checkable)
-              CheckedPopupMenuItem<String>(
+              AccentCheckedPopupMenuItem<String>(
                 value: 'export_pics_file',
                 checked: AppConfig.instance.exportPictureFile,
-                child: const Text('导出图片文件'),
+                label: '导出图片文件',
               ),
               // menu_parallel_export - 并行导出 (checkable)
-              CheckedPopupMenuItem<String>(
+              AccentCheckedPopupMenuItem<String>(
                 value: 'parallel_export',
                 checked: AppConfig.instance.parallelExportBook,
-                child: const Text('并行导出'),
+                label: '并行导出',
               ),
               // menu_export_folder - 选择导出目录
               const PopupMenuItem<String>(

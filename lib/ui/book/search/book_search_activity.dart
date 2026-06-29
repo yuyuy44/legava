@@ -12,6 +12,7 @@ import 'package:legado_flutter/models/web_book/search_model.dart'; // SearchMode
 import 'package:legado_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
 import 'package:legado_flutter/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
+import 'package:legado_flutter/ui/widget/popup_action.dart';
 import 'search_scope.dart'; // SearchScope
 import 'search_scope_dialog.dart'; // SearchScopeDialog
 
@@ -496,10 +497,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             onSelected: (value) => _handleMenuAction(value),
             itemBuilder: (context) => [
               // 精确搜索开关（对应原项目 menu_precision_search）
-              CheckedPopupMenuItem(
+              AccentCheckedPopupMenuItem<String>(
                 value: 'precision_search',
                 checked: AppConfig().precisionSearch,
-                child: const Text('精确搜索'),
+                label: '精确搜索',
               ),
               // 书源管理（对应原项目 menu_source_manage）
               const PopupMenuItem(
@@ -637,36 +638,36 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     // menu_group_1：已选中的分组（对应原项目 onMenuOpened Line 122-127）
     // 如果 searchScope 是书源类型，添加书源名称到已选中列表
     if (_searchScope.isSource()) {
-      items.add(CheckedPopupMenuItem(
+      items.add(AccentCheckedPopupMenuItem<String>(
         value: 'group_remove:${searchScopeNames.first}',
         checked: true,
-        child: Text(searchScopeNames.first),
+        label: searchScopeNames.first,
       ));
     }
 
     // menu_group_2："全部书源" + 未选中的分组（对应原项目 onMenuOpened Line 128-145）
     // "全部书源"（对应原项目 R.id.menu_1）
-    items.add(CheckedPopupMenuItem(
+    items.add(AccentCheckedPopupMenuItem<String>(
       value: 'all_source',
       checked: searchScopeNames.isEmpty,
-      child: const Text('全部书源'),
+      label: '全部书源',
     ));
 
     // 遍历所有分组，添加到对应菜单组
     for (final group in _groups) {
       if (searchScopeNames.contains(group)) {
         // 已选中的分组 → menu_group_1（点击可移除）
-        items.add(CheckedPopupMenuItem(
+        items.add(AccentCheckedPopupMenuItem<String>(
           value: 'group_remove:$group',
           checked: true,
-          child: Text(group),
+          label: group,
         ));
       } else {
         // 未选中的分组 → menu_group_2（点击可选中，替换当前范围）
-        items.add(CheckedPopupMenuItem(
+        items.add(AccentCheckedPopupMenuItem<String>(
           value: 'group_add:$group',
           checked: false,
-          child: Text(group),
+          label: group,
         ));
       }
     }

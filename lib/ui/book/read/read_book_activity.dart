@@ -330,6 +330,13 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     if (_initStarted) return;
     _initStarted = true;
 
+    // 初始化背景平均颜色（对应原项目 ReadView.init Line 123: upBg()）
+    // 原项目在 ReadView 构造时即调用 upBg() 计算 bgMeanColor，
+    // Flutter 需在此处异步调用，完成后触发重建以应用正确背景色
+    ReadBookConfig.upBg().then((_) {
+      if (mounted) setState(() {});
+    });
+
     Book? book = widget.book;
     final url = widget.bookUrl ?? book?.bookUrl;
     if (book == null && url != null) {
@@ -997,12 +1004,15 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   void _showReadStyleDialog() {
     // 对应原项目 showDialogFragment<ReadStyleDialog>()，底部弹出
+    // constraints 突破 showModalBottomSheet 在宽屏上默认 maxWidth=640 的限制，
+    // 对齐原项目 setLayout(MATCH_PARENT, WRAP_CONTENT) 全屏宽行为
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       isDismissible: true,
       enableDrag: true,
+      constraints: const BoxConstraints(maxWidth: double.infinity),
       builder: (_) => const ReadStyleDialog(),
     );
   }
@@ -1011,12 +1021,15 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
 
   void _showMoreConfigDialog() {
     // 对应原项目 showDialogFragment<MoreConfigDialog>()，底部弹出
+    // constraints 突破 showModalBottomSheet 在宽屏上默认 maxWidth=640 的限制，
+    // 对齐原项目 setLayout(MATCH_PARENT, ...) 全屏宽行为
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       isDismissible: true,
       enableDrag: true,
+      constraints: const BoxConstraints(maxWidth: double.infinity),
       builder: (_) => const MoreConfigDialog(),
     );
   }
@@ -2270,6 +2283,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      constraints: const BoxConstraints(maxWidth: double.infinity),
       builder: (_) => const ReadStyleDialog(),
     );
   }

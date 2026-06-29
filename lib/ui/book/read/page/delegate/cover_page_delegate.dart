@@ -35,9 +35,12 @@ class CoverPageDelegate extends HorizontalPageDelegate {
       if (offsetX <= viewWidth) {
         // 绘制上一页并添加平移
         // 对应原项目 canvas.withTranslation(distanceX) { prevRecorder.draw(canvas) }
-        // 使用 save/restore 限定平移作用域，确保 _addShadow 在干净 canvas 上绘制
+        // 原项目 prevRecorder 是截图 Bitmap，自带不透明背景色；
+        // Flutter 中 TextPage.draw 只绘制文字不绘制背景，需先填充背景色，
+        // 否则移动中的上一页透明，露出下方当前页文字
         canvas.save();
         canvas.translate(distanceX.toDouble(), 0);
+        drawPageBackground(canvas);
         prevTextPage?.draw(this, canvas, 0);
         canvas.restore();
         _addShadow(distanceX.toDouble(), canvas);
@@ -56,9 +59,12 @@ class CoverPageDelegate extends HorizontalPageDelegate {
 
       // 绘制当前页并添加平移
       // 对应原项目 canvas.withTranslation(distanceX - viewWidth) { curRecorder.draw(this) }
-      // 使用 save/restore 限定平移作用域，确保 _addShadow 在干净 canvas 上绘制
+      // 原项目 curRecorder 是截图 Bitmap，自带不透明背景色；
+      // Flutter 中 TextPage.draw 只绘制文字不绘制背景，需先填充背景色，
+      // 否则移动中的当前页透明，露出下方下一页文字
       canvas.save();
       canvas.translate(distanceX - width, 0);
+      drawPageBackground(canvas);
       curTextPage?.draw(this, canvas, 0);
       canvas.restore();
 

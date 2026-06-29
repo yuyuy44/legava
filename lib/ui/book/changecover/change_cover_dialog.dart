@@ -4,7 +4,7 @@ import 'package:legado_flutter/data/entities/search_book.dart';
 import 'change_cover_view_model.dart';
 
 /// 封面更换对话框 - 对应原 Android 项目的 ChangeCoverDialog
-class ChangeCoverDialog extends ConsumerWidget {
+class ChangeCoverDialog extends ConsumerStatefulWidget {
   final String bookName;
   final String bookAuthor;
   final Function(String coverUrl)? onCoverSelected; // 回调函数
@@ -17,14 +17,25 @@ class ChangeCoverDialog extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChangeCoverDialog> createState() => _ChangeCoverDialogState();
+}
+
+class _ChangeCoverDialogState extends ConsumerState<ChangeCoverDialog> {
+  @override
+  void initState() {
+    super.initState();
+    // 初始化只在 createState 时执行一次，避免 build 中重复调用导致抖动
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref
+          .read(changeCoverViewModelProvider.notifier)
+          .init(widget.bookName, widget.bookAuthor);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final notifier = ref.read(changeCoverViewModelProvider.notifier);
     final state = ref.watch(changeCoverViewModelProvider);
-
-    // 初始化
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      notifier.init(bookName, bookAuthor);
-    });
 
     return Dialog(
       child: SizedBox(
@@ -106,7 +117,7 @@ class ChangeCoverDialog extends ConsumerWidget {
                             final coverUrl = isDefaultCover
                                 ? ''
                                 : (searchBook.coverUrl ?? '');
-                            onCoverSelected?.call(coverUrl);
+                            widget.onCoverSelected?.call(coverUrl);
                             Navigator.pop(context);
                           },
                           child: Card(

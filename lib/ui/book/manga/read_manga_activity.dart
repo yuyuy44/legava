@@ -18,6 +18,7 @@ import 'package:legado_flutter/receivers/network_changed_listener.dart'; // Netw
 import 'package:legado_flutter/helpers/storage/backup.dart'; // Backup
 import 'package:legado_flutter/utils/network_utils.dart'; // NetworkUtils
 import 'package:legado_flutter/constants/app_log.dart'; // AppLog
+import 'package:legado_flutter/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
 import 'config/manga_footer_setting_dialog.dart'; // MangaFooterSettingDialog
 import 'config/manga_footer_config.dart'; // MangaFooterConfig
 import 'config/manga_color_filter_dialog.dart'; // MangaColorFilterDialog
@@ -1146,22 +1147,16 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                           ),
                         ),
                         // 自动翻页（对应原项目 menu_enable_auto_page）
-                        CheckedPopupMenuItem<String>(
+                        AccentCheckedPopupMenuItem<String>(
                           value: 'toggle_auto_page',
                           checked: _enableAutoPage,
-                          child: const Text(
-                            '开启自动翻页',
-                            style: TextStyle(color: Colors.white),
-                          ),
+                          label: '开启自动翻页',
                         ),
                         // 自动滚动（对应原项目 menu_enable_auto_scroll）
-                        CheckedPopupMenuItem<String>(
+                        AccentCheckedPopupMenuItem<String>(
                           value: 'toggle_auto_scroll',
                           checked: _enableAutoScroll,
-                          child: const Text(
-                            '开启滚动',
-                            style: TextStyle(color: Colors.white),
-                          ),
+                          label: '开启滚动',
                         ),
                         // 自动翻页速度（对应原项目 menu_manga_auto_page_speed，仅当自动翻页启用时显示）
                         if (_enableAutoPage)
@@ -1199,24 +1194,18 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                         ),
                         // 禁用横向翻页吸附（对应原项目 menu_disable_horizontal_page_snap，仅当横向滚动启用且未禁用翻页动画时显示）
                         if (_isHorizontal && !_disableMangaPageAnim)
-                          CheckedPopupMenuItem<String>(
+                          AccentCheckedPopupMenuItem<String>(
                             value: 'toggle_horizontal_page_snap',
                             checked:
                                 _disableHorizontalPageSnap ||
                                 _disableMangaPageAnim,
-                            child: const Text(
-                              '禁用水平翻页效果',
-                              style: TextStyle(color: Colors.white),
-                            ),
+                            label: '禁用水平翻页效果',
                           ),
                         // 禁用翻页动画（对应原项目 menu_disable_manga_page_anim）
-                        CheckedPopupMenuItem<String>(
+                        AccentCheckedPopupMenuItem<String>(
                           value: 'toggle_manga_page_anim',
                           checked: _disableMangaPageAnim,
-                          child: const Text(
-                            '禁用翻页动画',
-                            style: TextStyle(color: Colors.white),
-                          ),
+                          label: '禁用翻页动画',
                         ),
                         // 漫画底部配置（对应原项目 menu_manga_footer_config）
                         const PopupMenuItem<String>(
@@ -1244,22 +1233,16 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                           ),
                         ),
                         // 隐藏漫画标题（对应原项目 menu_hide_manga_title）
-                        CheckedPopupMenuItem<String>(
+                        AccentCheckedPopupMenuItem<String>(
                           value: 'toggle_hide_manga_title',
                           checked: _hideMangaTitle,
-                          child: const Text(
-                            '隐藏漫画列表标题',
-                            style: TextStyle(color: Colors.white),
-                          ),
+                          label: '隐藏漫画列表标题',
                         ),
                         // 电子墨水模式（对应原项目 menu_epaper_manga）
-                        CheckedPopupMenuItem<String>(
+                        AccentCheckedPopupMenuItem<String>(
                           value: 'toggle_epaper_manga',
                           checked: _enableMangaEInk,
-                          child: const Text(
-                            '墨水屏',
-                            style: TextStyle(color: Colors.white),
-                          ),
+                          label: '墨水屏',
                         ),
                         // 电子墨水设置（对应原项目 menu_epaper_manga_setting，仅当电子墨水模式启用时显示）
                         if (_enableMangaEInk)
@@ -1277,13 +1260,10 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
                             ),
                           ),
                         // 灰度模式（对应原项目 menu_gray_manga）
-                        CheckedPopupMenuItem<String>(
+                        AccentCheckedPopupMenuItem<String>(
                           value: 'toggle_gray_manga',
                           checked: _enableMangaGray,
-                          child: const Text(
-                            '开启图片灰色',
-                            style: TextStyle(color: Colors.white),
-                          ),
+                          label: '开启图片灰色',
                         ),
                         const PopupMenuItem<String>(
                           value: 'remove_from_bookshelf',

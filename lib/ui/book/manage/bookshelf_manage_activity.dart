@@ -24,6 +24,7 @@ import 'package:legado_flutter/ui/book/manage/book_adapter.dart';
 import 'package:legado_flutter/ui/book/manage/bookshelf_manage_view_model.dart';
 import 'package:legado_flutter/ui/book/manage/source_picker_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart';
+import 'package:legado_flutter/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
 import 'package:legado_flutter/ui/widget/select_action_bar.dart';
 import 'package:legado_flutter/utils/string_extensions.dart';
 
@@ -275,10 +276,10 @@ class _BookshelfManageActivityState
                 value: 'export_source',
                 child: Text('导出使用的书源'),
               ),
-              CheckedPopupMenuItem(
+              AccentCheckedPopupMenuItem(
                 value: 'open_book_info',
                 checked: AppConfig.instance.openBookInfoByClickTitle,
-                child: const Text('点击书名打开详情'),
+                label: '点击书名打开详情',
               ),
             ],
           ),

@@ -8,8 +8,6 @@
 /// 使用底部弹出样式（与 ReadStyleDialog 一致）
 library;
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
@@ -18,6 +16,7 @@ import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart'
 import 'package:legado_flutter/utils/color_utils.dart';
 
 import 'click_action_config_dialog.dart';
+import 'draggable_sheet.dart';
 import 'page_key_dialog.dart';
 
 class MoreConfigDialog extends StatefulWidget {
@@ -32,32 +31,36 @@ class MoreConfigDialog extends StatefulWidget {
 class _MoreConfigDialogState extends State<MoreConfigDialog> {
   // ==================== 下拉选择项定义 ====================
 
-  /// 屏幕方向选项
+  /// 屏幕方向选项（对应原项目 screen_direction_title / screen_direction_value）
   static const _screenOrientationOptions = [
     _Option(key: '0', label: '跟随系统'),
-    _Option(key: '1', label: '竖屏'),
-    _Option(key: '2', label: '横屏'),
-    _Option(key: '3', label: '传感器'),
+    _Option(key: '1', label: '竖向'),
+    _Option(key: '2', label: '横向'),
+    _Option(key: '3', label: '跟随传感器'),
+    _Option(key: '4', label: '反向竖屏'),
   ];
 
-  /// 屏幕超时选项
+  /// 屏幕超时选项（对应原项目 screen_time_out / screen_time_out_value）
   static const _keepLightOptions = [
     _Option(key: '0', label: '默认'),
-    _Option(key: '1', label: '常亮'),
-    _Option(key: '2', label: '阅读时常亮'),
+    _Option(key: '60', label: '1分钟'),
+    _Option(key: '300', label: '5分钟'),
+    _Option(key: '600', label: '10分钟'),
+    _Option(key: '-1', label: '常亮'),
   ];
 
-  /// 横屏双页选项
+  /// 横屏双页选项（对应原项目 double_page_title / double_page_value）
   static const _doubleHorizontalPageOptions = [
-    _Option(key: '0', label: '关闭'),
-    _Option(key: '1', label: '仅横屏'),
-    _Option(key: '2', label: '始终'),
+    _Option(key: '0', label: '全局单页'),
+    _Option(key: '1', label: '全局双页'),
+    _Option(key: '2', label: '横屏双页'),
+    _Option(key: '3', label: '平板/横屏双页'),
   ];
 
-  /// 进度条行为选项
+  /// 进度条行为选项（对应原项目 progress_bar_behavior_title / progress_bar_behavior_value）
   static const _progressBarBehaviorOptions = [
-    _Option(key: 'page', label: '按页'),
-    _Option(key: 'chapter', label: '按章节'),
+    _Option(key: 'page', label: '调整本章页数'),
+    _Option(key: 'chapter', label: '调整章节位置'),
   ];
 
   @override
@@ -94,18 +97,18 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
       behavior: HitTestBehavior.opaque,
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
-                  ? MediaQuery.of(context).size.height / 2
-                  : double.infinity,
-            ),
+        // 对应原项目 MoreConfigDialog.onStart: setLayout(MATCH_PARENT, WRAP_CONTENT)
+        // SizedBox(width: double.infinity) 使对话框全屏宽，对齐原项目行为
+        child: SizedBox(
+          width: double.infinity,
           child: Material(
         color: bgColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
         child: SafeArea(
           top: false,
-          child: Column(
+          child: DraggableSheet(
+            handleColor: textColor,
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               // 顶部标题栏
@@ -176,7 +179,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         },
                       ),
                       _buildSwitchTile(
-                        title: '刘海屏适配',
+                        title: '填充刘海区域',
                         value: AppConfig.instance.paddingDisplayCutouts,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -191,7 +194,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       // ===== 排版设置区域 =====
                       _buildSectionTitle('排版设置', accentColor),
                       _buildListPreference(
-                        title: '横屏双页',
+                        title: '平板/横屏双页',
                         options: _doubleHorizontalPageOptions,
                         currentValue: AppConfig.instance.doublePageHorizontal,
                         textColor: textColor,
@@ -204,7 +207,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         },
                       ),
                       _buildSwitchTile(
-                        title: '中文排版',
+                        title: '使用自定义中文分行',
                         value: AppConfig.instance.useZhLayout,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -214,7 +217,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         },
                       ),
                       _buildSwitchTile(
-                        title: '两端对齐',
+                        title: '文字两端对齐',
                         value: AppConfig.instance.textFullJustify,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -258,7 +261,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         },
                       ),
                       _buildSwitchTile(
-                        title: '播放时音量键翻页',
+                        title: '朗读时音量键翻页',
                         value: AppConfig.instance.volumeKeyPageOnPlay,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -278,7 +281,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         },
                       ),
                       _buildSwitchTile(
-                        title: '滚动翻页无动画',
+                        title: '禁用滚动点击动画',
                         value: AppConfig.instance.noAnimScrollPage,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -288,8 +291,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         },
                       ),
                       _buildTapTile(
-                        title: '翻页触摸灵敏度',
-                        subtitle: '当前: ${AppConfig.instance.pageTouchSlop}',
+                        title: '滑动翻页阈值',
+                        subtitle: '滑动多长距离才会触发滑动翻页（系统默认值 ${AppConfig.instance.pageTouchSlop} px）',
                         textColor: textColor,
                         accentColor: accentColor,
                         onTap: () => _showPageTouchSlopDialog(),
@@ -309,7 +312,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         },
                       ),
                       _buildSwitchTile(
-                        title: '文字可选择',
+                        title: '长按选择文本',
                         value: AppConfig.instance.textSelectAble,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -320,7 +323,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         },
                       ),
                       _buildSwitchTile(
-                        title: '显示亮度视图',
+                        title: '显示亮度调节控件',
                         value: AppConfig.instance.showBrightnessView,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -350,7 +353,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         },
                       ),
                       _buildSwitchTile(
-                        title: '展开文字菜单',
+                        title: '展开文本选择菜单',
                         value: AppConfig.instance.expandTextMenu,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -372,7 +375,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         },
                       ),
                       _buildSwitchTile(
-                        title: '显示标题栏附加信息',
+                        title: '展示顶部工具栏附加区域',
                         value: AppConfig.instance.showReadTitleBarAddition,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -382,7 +385,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         },
                       ),
                       _buildSwitchTile(
-                        title: '菜单栏跟随页面风格',
+                        title: '工具栏样式跟随页面',
                         value: AppConfig.instance.readBarStyleFollowPage,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -393,7 +396,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                         },
                       ),
                       _buildSwitchTile(
-                        title: '优化渲染',
+                        title: '启用绘制优化',
                         value: AppConfig.instance.optimizeRender,
                         textColor: textColor,
                         accentColor: accentColor,
@@ -409,8 +412,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                       // ===== 点击区域与按键 =====
                       _buildSectionTitle('点击与按键', accentColor),
                       _buildTapTile(
-                        title: '点击区域配置',
-                        subtitle: '9宫格点击动作配置',
+                        title: '点击区域设置',
                         textColor: textColor,
                         accentColor: accentColor,
                         onTap: () {
@@ -418,14 +420,15 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                             context: context,
                             isScrollControlled: true,
                             backgroundColor: Colors.transparent,
+                            constraints: const BoxConstraints(
+                                maxWidth: double.infinity),
                             builder: (context) =>
                                 const ClickActionConfigDialog(),
                           );
                         },
                       ),
                       _buildTapTile(
-                        title: '自定义翻页键',
-                        subtitle: '音量键、返回键配置',
+                        title: '自定义翻页按键',
                         textColor: textColor,
                         accentColor: accentColor,
                         onTap: () {
@@ -433,6 +436,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                             context: context,
                             isScrollControlled: true,
                             backgroundColor: Colors.transparent,
+                            constraints: const BoxConstraints(
+                                maxWidth: double.infinity),
                             builder: (context) => const PageKeyDialog(),
                           );
                         },
@@ -444,6 +449,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
               ),
             ],
           ),
+        ),
         ),
         ),
         ),
@@ -480,7 +486,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
       child: Row(
         children: [
           Text(
-            '更多配置',
+            '其它设置',
             style: TextStyle(
               color: accentColor,
               fontSize: 16,
@@ -615,13 +621,13 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('翻页触摸灵敏度'),
+        title: const Text('滑动翻页阈值（0 = 系统默认值）'),
         content: StatefulBuilder(
           builder: (ctx, setDialogState) {
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('当前值: $selectedValue (0=默认)'),
+                Text('当前值: $selectedValue（0 = 系统默认值）'),
                 const SizedBox(height: 8),
                 Slider(
                   value: selectedValue.toDouble(),

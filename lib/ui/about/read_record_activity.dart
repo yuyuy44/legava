@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:legado_flutter/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
 import '../../data/app_database.dart';
 import '../../data/entities/read_record_show.dart';
 import '../../helpers/config/app_config.dart';
@@ -173,20 +174,20 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
             },
             itemBuilder: (context) => [
               // 对应原项目 menu_group_sort: checkableBehavior="single"
-              CheckedPopupMenuItem<int>(
+              AccentCheckedPopupMenuItem<int>(
                 value: 0,
                 checked: _sortMode == 0,
-                child: const Text('按名称排序'),
+                label: '按名称排序',
               ),
-              CheckedPopupMenuItem<int>(
+              AccentCheckedPopupMenuItem<int>(
                 value: 1,
                 checked: _sortMode == 1,
-                child: const Text('按阅读时长排序'),
+                label: '按阅读时长排序',
               ),
-              CheckedPopupMenuItem<int>(
+              AccentCheckedPopupMenuItem<int>(
                 value: 2,
                 checked: _sortMode == 2,
-                child: const Text('按阅读时间排序'),
+                label: '按阅读时间排序',
               ),
             ],
           ),
@@ -201,10 +202,10 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
               }
             },
             itemBuilder: (context) => [
-              CheckedPopupMenuItem<int>(
+              AccentCheckedPopupMenuItem<int>(
                 value: 0,
                 checked: AppConfig.instance.enableReadRecord,
-                child: const Text('启用阅读记录'),
+                label: '启用阅读记录',
               ),
             ],
           ),

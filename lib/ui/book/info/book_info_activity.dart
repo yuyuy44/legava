@@ -18,6 +18,7 @@ import 'package:legado_flutter/ui/book/toc/toc_activity_result.dart';
 import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/photo_dialog.dart';
 import 'package:legado_flutter/ui/widget/image/cover_image_view.dart';
+import 'package:legado_flutter/ui/widget/popup_action.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
 import 'package:legado_flutter/ui/book/changecover/change_cover_dialog.dart';
@@ -334,23 +335,23 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                       child: Text('复制目录URL'),
                     ),
                     if (state.bookSource != null)
-                      CheckedPopupMenuItem(
+                      AccentCheckedPopupMenuItem<String>(
                         value: 'can_update',
                         checked: book.canUpdate,
-                        child: const Text('允许更新'),
+                        label: '允许更新',
                       ),
                     // 分割长章节（对应原项目 menu_split_long_chapter，仅本地TXT显示）
                     if (book.isLocalTxt)
-                      CheckedPopupMenuItem(
+                      AccentCheckedPopupMenuItem<String>(
                         value: 'split_long_chapter',
                         checked: book.getSplitLongChapter(),
-                        child: const Text('分割长章节'),
+                        label: '分割长章节',
                       ),
                     // 删除提醒（对应原项目 menu_delete_alert，checkable）
-                    CheckedPopupMenuItem(
+                    AccentCheckedPopupMenuItem<String>(
                       value: 'delete_alert',
                       checked: LocalConfig.bookInfoDeleteAlert,
-                      child: const Text('删除提醒'),
+                      label: '删除提醒',
                     ),
                     const PopupMenuItem(
                       value: 'clear_cache',

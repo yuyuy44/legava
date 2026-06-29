@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/ui/widget/popup_action.dart';
 import 'package:legado_flutter/utils/color_utils.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 
@@ -1007,25 +1008,20 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
 
   /// 构建底部控制栏（对应原项目 Line 121-465）
   Widget _buildBottomBar(BuildContext context, bool isEInkMode) {
-    return Container(
-      decoration: isEInkMode
-          ? BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: Colors.black, width: 1)),
-            )
-          : BoxDecoration(color: _bgColor),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 浮动按钮栏（对应原项目 Line 128-212）
-            _buildFloatingButtons(isEInkMode),
+    // 对应原项目 view_read_menu.xml 结构：
+    // bottom_menu(无背景) > [ll_floating_button(无背景, FAB浮动), ll_bottom_bg(有背景)]
+    // 浮动按钮在背景区域外，仅底部设置栏有背景色
+    return SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // 浮动按钮栏（对应原项目 Line 128-212，无背景，FAB 浮动）
+          _buildFloatingButtons(isEInkMode),
 
-            // 底部背景区域（对应原项目 Line 215-465）
-            _buildBottomSettings(context, isEInkMode),
-          ],
-        ),
+          // 底部背景区域（对应原项目 Line 215-465，ll_bottom_bg 有背景色）
+          _buildBottomSettings(context, isEInkMode),
+        ],
       ),
     );
   }
@@ -1041,12 +1037,14 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         children: [
           _buildMiniFab(
             icon: Icons.search,
+            tooltip: '全文搜索',
             onPressed: widget.onSearchContent,
             fabColor: fabColor,
             iconColor: fabIconColor,
           ),
           _buildMiniFab(
             icon: widget.isAutoPaging ? Icons.stop_circle : Icons.play_arrow,
+            tooltip: widget.isAutoPaging ? '停止自动翻页' : '自动翻页',
             onPressed: widget.onAutoPage,
             fabColor: fabColor,
             iconColor: fabIconColor,
@@ -1054,6 +1052,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           // 替换规则按钮（对应原项目 fabReplaceRule，点击打开替换规则页面）
           _buildMiniFab(
             icon: Icons.find_replace,
+            tooltip: '替换净化',
             onPressed: widget.onReplaceRule,
             fabColor: fabColor,
             iconColor: fabIconColor,
@@ -1065,6 +1064,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
                 ? Icons
                       .light_mode // 夜间模式时显示太阳图标（ic_daytime）
                 : Icons.dark_mode, // 日间模式时显示月亮图标（ic_brightness）
+            tooltip: '深色模式',
             onPressed: widget.onNightMode,
             fabColor: fabColor,
             iconColor: fabIconColor,
@@ -1077,6 +1077,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   /// 构建迷你浮动按钮（对应原项目 fabSize="mini"，margin 16dp，elevation 2dp）
   Widget _buildMiniFab({
     required IconData icon,
+    required String tooltip,
     required VoidCallback? onPressed,
     required Color fabColor,
     required Color iconColor,
@@ -1085,6 +1086,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       child: FloatingActionButton.small(
         heroTag: icon.toString(),
+        tooltip: tooltip,
         backgroundColor: fabColor,
         foregroundColor: iconColor,
         elevation: 2,
@@ -1096,7 +1098,14 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
 
   /// 构建底部设置区域（对应原项目 ll_bottom_bg）
   Widget _buildBottomSettings(BuildContext context, bool isEInkMode) {
+    // 对应原项目 ll_bottom_bg，仅此区域有背景色
     return Container(
+      decoration: isEInkMode
+          ? BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: Colors.black, width: 1)),
+            )
+          : BoxDecoration(color: _bgColor),
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1379,61 +1388,22 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     items.addAll([
       const PopupMenuItem(value: 'simulated_reading', child: Text('模拟阅读')),
       // 替换规则 - 对应原项目 menu_enable_replace（checkable，显示复选框方框）
-      PopupMenuItem(
+      AccentCheckedPopupMenuItem(
         value: 'toggle_replace',
-        child: Row(
-          children: [
-            Expanded(child: const Text('替换规则')),
-            SizedBox(
-              width: 24,
-              height: 24,
-              child: Checkbox(
-                value: widget.isReplaceRuleChecked,
-                onChanged: null,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-          ],
-        ),
+        checked: widget.isReplaceRuleChecked,
+        label: '替换规则',
       ),
       // 移除重复标题 - 对应原项目 menu_same_title_removed（checkable）
-      PopupMenuItem(
+      AccentCheckedPopupMenuItem(
         value: 'same_title_removed',
-        child: Row(
-          children: [
-            Expanded(child: const Text('移除重复标题')),
-            SizedBox(
-              width: 24,
-              height: 24,
-              child: Checkbox(
-                value: widget.isSameTitleRemovedChecked,
-                onChanged: null,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-          ],
-        ),
+        checked: widget.isSameTitleRemovedChecked,
+        label: '移除重复标题',
       ),
       // 重新分段 - 对应原项目 menu_re_segment（checkable）
-      PopupMenuItem(
+      AccentCheckedPopupMenuItem(
         value: 're_segment',
-        child: Row(
-          children: [
-            Expanded(child: const Text('重新分段')),
-            SizedBox(
-              width: 24,
-              height: 24,
-              child: Checkbox(
-                value: widget.isReSegmentChecked,
-                onChanged: null,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-          ],
-        ),
+        checked: widget.isReSegmentChecked,
+        label: '重新分段',
       ),
     ]);
 
@@ -1442,42 +1412,16 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
       items.addAll([
         const PopupMenuDivider(),
         // 删除ruby标签 - 对应原项目 menu_del_ruby_tag（checkable）
-        PopupMenuItem(
+        AccentCheckedPopupMenuItem(
           value: 'del_ruby_tag',
-          child: Row(
-            children: [
-              Expanded(child: const Text('删除ruby标签')),
-              SizedBox(
-                width: 24,
-                height: 24,
-                child: Checkbox(
-                  value: widget.isDelRubyTagChecked,
-                  onChanged: null,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.compact,
-                ),
-              ),
-            ],
-          ),
+          checked: widget.isDelRubyTagChecked,
+          label: '删除ruby标签',
         ),
         // 删除h标签 - 对应原项目 menu_del_h_tag（checkable）
-        PopupMenuItem(
+        AccentCheckedPopupMenuItem(
           value: 'del_h_tag',
-          child: Row(
-            children: [
-              Expanded(child: const Text('删除h标签')),
-              SizedBox(
-                width: 24,
-                height: 24,
-                child: Checkbox(
-                  value: widget.isDelHTagChecked,
-                  onChanged: null,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.compact,
-                ),
-              ),
-            ],
-          ),
+          checked: widget.isDelHTagChecked,
+          label: '删除h标签',
         ),
       ]);
     }

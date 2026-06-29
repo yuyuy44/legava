@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/constants/event_bus.dart' as event_bus;
 import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
+import 'package:legado_flutter/ui/widget/popup_action.dart';
 import 'package:legado_flutter/utils/event_bus_extensions.dart';
 import 'search_content_view_model.dart';
 import 'search_result.dart';
@@ -95,10 +96,10 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
               }
             },
             itemBuilder: (context) => [
-              CheckedPopupMenuItem<String>(
+              AccentCheckedPopupMenuItem<String>(
                 value: 'enable_replace',
                 checked: replaceEnabled,
-                child: const Text('替换'),
+                label: '替换',
               ),
             ],
           ),

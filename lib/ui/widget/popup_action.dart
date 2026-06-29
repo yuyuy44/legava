@@ -56,3 +56,47 @@ class PopupAction {
     );
   }
 }
+
+/// 带选择框的弹出菜单项（选择框在文本右侧，使用主题强调色）
+///
+/// 对应原项目 Menu item checkable="true" 的行为，
+/// 原项目选择框颜色为 accentColor（默认 #AD1457）。
+/// Flutter 中选择框放置在文本之后（右侧），并使用 colorScheme.primary 作为强调色。
+class AccentCheckedPopupMenuItem<T> extends PopupMenuItem<T> {
+  /// 是否选中
+  final bool checked;
+
+  /// 菜单文本
+  final String label;
+
+  AccentCheckedPopupMenuItem({
+    super.key,
+    required T super.value,
+    required this.checked,
+    required this.label,
+    super.onTap,
+  }) : super(
+          child: Builder(
+            builder: (context) {
+              final accentColor = Theme.of(context).colorScheme.primary;
+              return Row(
+                children: [
+                  Expanded(child: Text(label)),
+                  SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: Checkbox(
+                      value: checked,
+                      onChanged: null,
+                      activeColor: accentColor,
+                      checkColor: Colors.white,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+}
