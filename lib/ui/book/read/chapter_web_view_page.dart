@@ -12,6 +12,7 @@ import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/helpers/http/cookie_store.dart';
 import 'package:legado_flutter/utils/network_utils.dart';
 import 'package:legado_flutter/ui/association/on_line_import_activity.dart';
+import 'package:legado_flutter/helpers/webview_env.dart';
 
 /// 章节 WebView 页面
 class ChapterWebViewPage extends StatefulWidget {
@@ -43,6 +44,7 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
 
   @override
   void dispose() {
+    _controller?.dispose();
     _progressNotifier.dispose();
     super.dispose();
   }
@@ -107,6 +109,7 @@ class _ChapterWebViewPageState extends State<ChapterWebViewPage> {
       body: Stack(
         children: [
           InAppWebView(
+            webViewEnvironment: WebViewEnv.instance,
             initialUrlRequest: URLRequest(url: WebUri(widget.url)),
             initialSettings: InAppWebViewSettings(
               javaScriptEnabled: true,

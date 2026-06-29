@@ -26,6 +26,7 @@ import 'package:legado_flutter/utils/network_utils.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:legado_flutter/helpers/webview_env.dart';
 
 /// RSS 阅读主页面
 class ReadRssActivity extends ConsumerStatefulWidget {
@@ -73,6 +74,12 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             title: widget.title,
           );
     });
+  }
+
+  @override
+  void dispose() {
+    _webViewController?.dispose();
+    super.dispose();
   }
 
   /// 显示收藏对话框
@@ -828,6 +835,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     final isNightTheme = AppConfig.instance.isNightTheme;
 
     return InAppWebView(
+      webViewEnvironment: WebViewEnv.instance,
       initialData: InAppWebViewInitialData(
         data: styledContent,
         baseUrl: loadWithBaseUrl && baseUrl.isNotEmpty ? WebUri(baseUrl) : null,

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:legado_flutter/helpers/webview_env.dart';
 import 'dict_view_model.dart';
 import '../association/on_line_import_activity.dart';
 
@@ -79,6 +80,7 @@ class _DictDialogState extends ConsumerState<DictDialog>
   Widget _buildResultContent(String result) {
     if (_containsHtmlTags(result)) {
       return InAppWebView(
+        webViewEnvironment: WebViewEnv.instance,
         initialData: InAppWebViewInitialData(
           data: result,
           mimeType: 'text/html',

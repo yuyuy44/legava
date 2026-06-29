@@ -17,6 +17,7 @@ import 'package:legado_flutter/helpers/http/cookie_store.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/utils/network_utils.dart';
 import 'package:legado_flutter/ui/association/on_line_import_activity.dart';
+import 'package:legado_flutter/helpers/webview_env.dart';
 
 /// 可见的 WebView 组件
 class VisibleWebView extends StatefulWidget {
@@ -292,6 +293,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
     final isNightTheme = AppConfig.instance.isNightTheme;
 
     return InAppWebView(
+      webViewEnvironment: WebViewEnv.instance,
       initialUrlRequest: URLRequest(
         url: WebUri(widget.initialUrl),
         headers: widget.headers,

@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart'; // url_launcher
 // AppStrings
 import 'package:legado_flutter/helpers/http/cookie_store.dart'; // cookieStore
 import 'package:legado_flutter/utils/network_utils.dart'; // NetworkUtils
+import 'package:legado_flutter/helpers/webview_env.dart';
 import 'source_login_view_model.dart';
 
 /// WebView 登录组件
@@ -25,6 +26,12 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
   bool _isLoading = true;
 
   InAppWebViewController? _webViewController;
+
+  @override
+  void dispose() {
+    _webViewController?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +57,7 @@ class _WebViewLoginWidgetState extends ConsumerState<WebViewLoginWidget> {
         children: [
           // WebView
           InAppWebView(
+            webViewEnvironment: WebViewEnv.instance,
             initialUrlRequest: URLRequest(
               url: WebUri(NetworkUtils.getAbsoluteURL(source.getKey(), source.loginUrl ?? '')),
               headers: state.headerMap,

@@ -14,6 +14,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'str_response.dart';
 import 'cookie_store.dart';
 import 'package:legado_flutter/utils/network_utils.dart';
+import 'package:legado_flutter/helpers/webview_env.dart';
 
 /// 回调接口 - 对应原项目的 abstract class Callback
 abstract class BackstageWebViewCallback {
@@ -430,6 +431,7 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
   void dispose() {
     _timeoutTimer?.cancel();
     _jsEvalTimer?.cancel();
+    widget.webView._destroy();
     super.dispose();
   }
 
@@ -460,6 +462,7 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
         widget.webView.overrideUrlRegex != null;
 
     return InAppWebView(
+      webViewEnvironment: WebViewEnv.instance,
       initialUrlRequest:
           widget.webView.url != null && widget.webView.url!.isNotEmpty
           ? URLRequest(

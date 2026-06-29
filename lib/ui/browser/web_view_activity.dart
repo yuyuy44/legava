@@ -21,6 +21,7 @@ import 'package:legado_flutter/models/download.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/ui/association/on_line_import_activity.dart';
 import 'package:legado_flutter/ui/browser/web_view_model.dart';
+import 'package:legado_flutter/helpers/webview_env.dart';
 
 /// WebView 验证页面
 class WebViewVerificationPage extends StatefulWidget {
@@ -89,6 +90,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
     if (_isFullScreen) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
+    _controller?.dispose();
     super.dispose();
   }
 
@@ -205,6 +207,7 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
               // 修复2b: loadDataWithBaseURL（对应原项目 Line 75-79）
               // 原项目逻辑: 如果 html 不为空，使用 loadDataWithBaseURL 加载；否则使用 loadUrl
               // Flutter 中: 如果 html 不为空，使用 initialData 加载；否则使用 initialUrlRequest
+              webViewEnvironment: WebViewEnv.instance,
               initialData: (widget.html != null && widget.html!.isNotEmpty)
                   ? InAppWebViewInitialData(
                       data: widget.html!,

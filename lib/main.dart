@@ -17,6 +17,7 @@ import 'package:video_player_media_kit/video_player_media_kit.dart';
 import 'package:talker_riverpod_logger/talker_riverpod_logger.dart'; // Talker Riverpod 日志
 import 'package:flutter_localization/flutter_localization.dart'; // flutter_localization
 import 'helpers/app_webdav.dart'; // AppWebDav
+import 'helpers/webview_env.dart'; // WebViewEnv
 import 'models/local_book/local_book.dart'; // 本地书籍服务
 import 'models/check_source.dart'; // 书源校验配置
 import 'models/book_cover.dart'; // 书籍封面管理
@@ -134,6 +135,9 @@ void main() async {
   // 初始化音频服务（支持物理媒体按钮和系统通知栏）
   // 对应原项目 BaseReadAloudService.initMediaSession()
   await _initAudioService();
+
+  // 初始化 WebViewEnvironment（Windows/macOS 平台共享环境，避免多实例崩溃）
+  await WebViewEnv.getInstance();
 
   runApp(
     ProviderScope(

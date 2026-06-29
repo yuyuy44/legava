@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:legado_flutter/helpers/webview_env.dart';
 import '../../association/on_line_import_activity.dart';
 
 /// 文本模式枚举（对齐原项目 Line 30-32）
@@ -211,6 +212,7 @@ class _TextDialogState extends State<TextDialog> {
 
     // 包含 HTML 标签，使用 InAppWebView 渲染
     return InAppWebView(
+      webViewEnvironment: WebViewEnv.instance,
       initialData: InAppWebViewInitialData(data: _wrapHtml(htmlContent)),
       initialSettings: InAppWebViewSettings(
         transparentBackground: true,
