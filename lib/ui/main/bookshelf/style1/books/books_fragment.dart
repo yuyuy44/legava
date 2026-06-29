@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/ui/main/main_view_model.dart';
 import 'base_books_adapter.dart';
@@ -108,13 +107,9 @@ class BooksFragmentState extends ConsumerState<BooksFragment> {
   Future<void> _handleRefresh() async {
     // 对应原项目: activityViewModel.upToc(booksAdapter.getItems())
     final mainVm = ref.read(mainViewModelProvider.notifier);
-    final bookList = <Book>[];
-    for (final item in widget.books) {
-      final book = await appDb.bookDao.getBook(item.bookUrl);
-      if (book != null) {
-        bookList.add(book);
-      }
-    }
+    final bookList = await appDb.bookDao.getBooksByBookUrls(
+      widget.books.map((e) => e.bookUrl).toList(),
+    );
     await mainVm.upToc(bookList);
 
     // 同时调用 callback 的 onRefresh

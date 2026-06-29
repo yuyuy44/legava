@@ -103,6 +103,12 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
   // 搜索过滤关键词
   String _filterKey = '';
 
+  // 过滤结果缓存：使用 identical() 引用比较 + key 缓存，避免 build() 中多次调用
+  // _getFilteredItems() 导致重复 O(N) 过滤
+  List<ImportBookItem>? _filterCacheRef;
+  List<ImportBookItem>? _filterCacheValue;
+  String _filterCacheKey = '\x00';
+
   // 是否正在扫描
   bool _isScanning = false;
 
@@ -906,9 +912,24 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
   }
 
   /// 获取过滤后的文件列表 - 对应原项目 filterKey 过滤逻辑
+  ///
+  /// 使用 identical() 引用比较 + key 缓存，避免 build() 中多次调用导致重复 O(N) 过滤
   List<ImportBookItem> _getFilteredItems() {
-    if (_filterKey.isEmpty) return _fileItems;
-    return _fileItems.where((item) => item.name.contains(_filterKey)).toList();
+    if (identical(_filterCacheRef, _fileItems) &&
+        _filterCacheKey == _filterKey &&
+        _filterCacheValue != null) {
+      return _filterCacheValue!;
+    }
+    _filterCacheRef = _fileItems;
+    _filterCacheKey = _filterKey;
+    if (_filterKey.isEmpty) {
+      _filterCacheValue = _fileItems;
+    } else {
+      _filterCacheValue = _fileItems
+          .where((item) => item.name.contains(_filterKey))
+          .toList();
+    }
+    return _filterCacheValue!;
   }
 
   /// 全选/取消全选 - 对应原项目 ImportBookAdapter.selectAll
@@ -1002,59 +1023,63 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
         setState(() {
           _isImporting = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导入失败: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('导入失败: $e')));
       }
     }
   }
 
   /// 导入文件名规则对话框 - 对应原项目 alertImportFileName
-  void _showImportFileNameDialog() {
+  Future<void> _showImportFileNameDialog() async {
     final controller = TextEditingController(
       text: AppConfig.instance.bookImportFileName ?? '',
     );
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('导入文件名'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                '使用js处理文件名变量src，将书名作者分别赋值到变量name author',
-                style: TextStyle(fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                maxLines: 5,
-                decoration: const InputDecoration(
-                  hintText: 'js',
-                  border: OutlineInputBorder(),
+    try {
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('导入文件名'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '使用js处理文件名变量src，将书名作者分别赋值到变量name author',
+                  style: TextStyle(fontSize: 13),
                 ),
-              ),
-            ],
+                const SizedBox(height: 12),
+                TextField(
+                  controller: controller,
+                  maxLines: 5,
+                  decoration: const InputDecoration(
+                    hintText: 'js',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () {
+                AppConfig.instance.bookImportFileName = controller.text;
+                Navigator.pop(context);
+              },
+              child: const Text('确定'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () {
-              AppConfig.instance.bookImportFileName = controller.text;
-              Navigator.pop(context);
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
   }
 
   /// 导入单个文件

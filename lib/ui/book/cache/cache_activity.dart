@@ -107,8 +107,10 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
   Widget build(BuildContext context) {
     final state = ref.watch(cacheViewModelProvider);
     final notifier = ref.read(cacheViewModelProvider.notifier);
-    final cacheBookState = ref.watch(cacheBookProvider);
-    final isCacheBookRunning = cacheBookState.isAnyRunning;
+    // 仅订阅 isAnyRunning，避免 cacheBookMap 频繁变化（下载进度）触发整个 Scaffold 重建
+    final isCacheBookRunning = ref.watch(
+      cacheBookProvider.select((s) => s.isAnyRunning),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -121,10 +123,10 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
             Text(
               state.selectedGroupId > 0
                   ? (state.groupList
-                          .where((g) => g.groupId == state.selectedGroupId)
-                          .firstOrNull
-                          ?.groupName ??
-                      '无分组')
+                            .where((g) => g.groupId == state.selectedGroupId)
+                            .firstOrNull
+                            ?.groupName ??
+                        '无分组')
                   : '全部',
               style: const TextStyle(fontSize: 12),
             ),
@@ -209,10 +211,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 child: Text('字符集(${AppConfig.instance.exportCharset})'),
               ),
               // menu_log - 日志
-              const PopupMenuItem<String>(
-                value: 'log',
-                child: Text('日志'),
-              ),
+              const PopupMenuItem<String>(value: 'log', child: Text('日志')),
             ],
           ),
           // 删除所有缓存按钮
@@ -330,51 +329,58 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
             )
           : state.bookList.isEmpty
           ? const Center(child: Text('没有可管理的缓存书籍'))
-          : RefreshIndicator(
-              onRefresh: () => notifier.loadBooks(),
-              child: ListView.separated(
-                itemCount: state.bookList.length,
-                separatorBuilder: (context, index) => const Divider(
-                  height: 1,
-                  thickness: 1,
-                ),
-                itemBuilder: (context, index) {
-                  final book = state.bookList[index];
-                  final cachedCount = notifier.getCachedChapterCount(book);
-                  final totalCount = notifier.getTotalChapterCount(book);
-                  final progress = notifier.getCacheProgress(book);
+          : Consumer(
+              builder: (context, ref, _) {
+                // 仅订阅 cacheBookMap，下载进度变化时仅重建此 Consumer，不影响 AppBar
+                final cacheBookMap = ref.watch(
+                  cacheBookProvider.select((s) => s.cacheBookMap),
+                );
+                return RefreshIndicator(
+                  onRefresh: () => notifier.loadBooks(),
+                  child: ListView.separated(
+                    itemCount: state.bookList.length,
+                    separatorBuilder: (context, index) =>
+                        const Divider(height: 1, thickness: 1),
+                    itemBuilder: (context, index) {
+                      final book = state.bookList[index];
+                      final cachedCount = notifier.getCachedChapterCount(book);
+                      final totalCount = notifier.getTotalChapterCount(book);
+                      final progress = notifier.getCacheProgress(book);
 
-                  // 获取缓存下载进度
-                  final cacheTask = cacheBookState.cacheBookMap[book.bookUrl];
-                  final isCaching = cacheTask != null && cacheTask.isRun;
-                  final downloadProgress = cacheTask != null
-                      ? '下载:${cacheTask.onDownloadCount} 等待:${cacheTask.waitCount}'
-                      : null;
+                      // 获取缓存下载进度
+                      final cacheTask = cacheBookMap[book.bookUrl];
+                      final isCaching = cacheTask != null && cacheTask.isRun;
+                      final downloadProgress = cacheTask != null
+                          ? '下载:${cacheTask.onDownloadCount} 等待:${cacheTask.waitCount}'
+                          : null;
 
-                  // 获取导出进度（对应原项目 exportProgress / exportMsg）
-                  final exportTask = ExportBookService().currentTask;
-                  final isExporting = exportTask != null &&
-                      exportTask.book.bookUrl == book.bookUrl &&
-                      exportTask.status == ExportStatus.exporting;
-                  final exportMsg = isExporting
-                      ? '导出中 ${exportTask.currentChapterIndex}/${exportTask.totalChapters}'
-                      : null;
+                      // 获取导出进度（对应原项目 exportProgress / exportMsg）
+                      final exportTask = ExportBookService().currentTask;
+                      final isExporting =
+                          exportTask != null &&
+                          exportTask.book.bookUrl == book.bookUrl &&
+                          exportTask.status == ExportStatus.exporting;
+                      final exportMsg = isExporting
+                          ? '导出中 ${exportTask.currentChapterIndex}/${exportTask.totalChapters}'
+                          : null;
 
-                  return _buildCacheItem(
-                    context: context,
-                    book: book,
-                    cachedCount: cachedCount,
-                    totalCount: totalCount,
-                    progress: progress,
-                    isCaching: isCaching,
-                    downloadProgress: downloadProgress,
-                    isExporting: isExporting,
-                    exportMsg: exportMsg,
-                    exportTask: isExporting ? exportTask : null,
-                    notifier: notifier,
-                  );
-                },
-              ),
+                      return _buildCacheItem(
+                        context: context,
+                        book: book,
+                        cachedCount: cachedCount,
+                        totalCount: totalCount,
+                        progress: progress,
+                        isCaching: isCaching,
+                        downloadProgress: downloadProgress,
+                        isExporting: isExporting,
+                        exportMsg: exportMsg,
+                        exportTask: isExporting ? exportTask : null,
+                        notifier: notifier,
+                      );
+                    },
+                  ),
+                );
+              },
             ),
     );
   }
@@ -458,7 +464,9 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     onPressed: () {
                       if (isCaching) {
                         // 停止该书籍的缓存
-                        final cacheBookNotifier = ref.read(cacheBookProvider.notifier);
+                        final cacheBookNotifier = ref.read(
+                          cacheBookProvider.notifier,
+                        );
                         cacheBookNotifier.stop(book.bookUrl);
                       } else {
                         _startCacheForBook(book, notifier);
@@ -470,7 +478,10 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
               GestureDetector(
                 onTap: () => _showExportDialog(context, book, _getExportType()),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   child: Text(
                     '导出',
                     style: TextStyle(
@@ -495,15 +506,13 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
               ),
             if (exportTask.totalChapters > 0)
               LinearProgressIndicator(
-                value: exportTask.currentChapterIndex / exportTask.totalChapters,
+                value:
+                    exportTask.currentChapterIndex / exportTask.totalChapters,
                 minHeight: 4,
               ),
           ] else if (progress > 0 && progress < 1.0) ...[
             const SizedBox(height: 4),
-            LinearProgressIndicator(
-              value: progress,
-              minHeight: 4,
-            ),
+            LinearProgressIndicator(value: progress, minHeight: 4),
           ],
         ],
       ),
@@ -575,11 +584,13 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
         _showExportAllDialog(context, _getExportType());
         break;
       case 'enable_replace':
-        AppConfig.instance.exportUseReplace = !AppConfig.instance.exportUseReplace;
+        AppConfig.instance.exportUseReplace =
+            !AppConfig.instance.exportUseReplace;
         setState(() {});
         break;
       case 'enable_custom_export':
-        AppConfig.instance.enableCustomExport = !AppConfig.instance.enableCustomExport;
+        AppConfig.instance.enableCustomExport =
+            !AppConfig.instance.enableCustomExport;
         setState(() {});
         break;
       case 'export_web_dav':
@@ -587,15 +598,18 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
         setState(() {});
         break;
       case 'export_no_chapter_name':
-        AppConfig.instance.exportNoChapterName = !AppConfig.instance.exportNoChapterName;
+        AppConfig.instance.exportNoChapterName =
+            !AppConfig.instance.exportNoChapterName;
         setState(() {});
         break;
       case 'export_pics_file':
-        AppConfig.instance.exportPictureFile = !AppConfig.instance.exportPictureFile;
+        AppConfig.instance.exportPictureFile =
+            !AppConfig.instance.exportPictureFile;
         setState(() {});
         break;
       case 'parallel_export':
-        AppConfig.instance.parallelExportBook = !AppConfig.instance.parallelExportBook;
+        AppConfig.instance.parallelExportBook =
+            !AppConfig.instance.parallelExportBook;
         setState(() {});
         break;
       case 'export_folder':
@@ -669,99 +683,107 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
   }
 
   /// 显示字符集配置对话框（对应原项目 showCharsetConfig）
-  void _showCharsetConfigDialog(BuildContext context) {
+  Future<void> _showCharsetConfigDialog(BuildContext context) async {
     const charsets = ['UTF-8', 'GBK', 'GB2312', 'BIG5'];
     final controller = TextEditingController(
       text: AppConfig.instance.exportCharset,
     );
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('设置字符集'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: controller,
-              decoration: const InputDecoration(
-                hintText: '字符集名称',
-                labelText: '字符集',
+    try {
+      await showDialog(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('设置字符集'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: controller,
+                decoration: const InputDecoration(
+                  hintText: '字符集名称',
+                  labelText: '字符集',
+                ),
               ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: charsets.map((cs) {
+                  return ActionChip(
+                    label: Text(cs),
+                    onPressed: () {
+                      controller.text = cs;
+                    },
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: charsets.map((cs) {
-                return ActionChip(
-                  label: Text(cs),
-                  onPressed: () {
-                    controller.text = cs;
-                  },
-                );
-              }).toList(),
+            TextButton(
+              onPressed: () {
+                final value = controller.text.trim();
+                if (value.isNotEmpty) {
+                  AppConfig.instance.exportCharset = value;
+                }
+                Navigator.pop(dialogContext);
+                setState(() {});
+              },
+              child: const Text('确定'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () {
-              final value = controller.text.trim();
-              if (value.isNotEmpty) {
-                AppConfig.instance.exportCharset = value;
-              }
-              Navigator.pop(dialogContext);
-              setState(() {});
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
   }
 
   /// 显示导出文件名配置对话框（对应原项目 alertExportFileName）
-  void _showExportFileNameDialog(BuildContext context) {
+  Future<void> _showExportFileNameDialog(BuildContext context) async {
     final controller = TextEditingController(
       text: AppConfig.instance.bookExportFileName ?? '',
     );
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('导出文件名'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('可用变量: name, author'),
-            const SizedBox(height: 8),
-            TextField(
-              controller: controller,
-              decoration: const InputDecoration(
-                hintText: '文件名 JS 脚本',
-                labelText: '文件名配置',
+    try {
+      await showDialog(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('导出文件名'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('可用变量: name, author'),
+              const SizedBox(height: 8),
+              TextField(
+                controller: controller,
+                decoration: const InputDecoration(
+                  hintText: '文件名 JS 脚本',
+                  labelText: '文件名配置',
+                ),
               ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () {
+                AppConfig.instance.bookExportFileName = controller.text;
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('确定'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () {
-              AppConfig.instance.bookExportFileName = controller.text;
-              Navigator.pop(dialogContext);
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
   }
 
   /// 显示导出全部对话框（对应原项目 CacheActivity.exportAll）
@@ -798,10 +820,12 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       builder: (context) => SimpleDialog(
                         title: const Text('选择字符集'),
                         children: ['UTF-8', 'GBK', 'GB2312', 'BIG5']
-                            .map((cs) => SimpleDialogOption(
-                                  onPressed: () => Navigator.pop(context, cs),
-                                  child: Text(cs),
-                                ))
+                            .map(
+                              (cs) => SimpleDialogOption(
+                                onPressed: () => Navigator.pop(context, cs),
+                                child: Text(cs),
+                              ),
+                            )
                             .toList(),
                       ),
                     );
@@ -852,7 +876,9 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     );
 
                     if (result != null && mounted) {
-                      final notifier = ref.read(cacheViewModelProvider.notifier);
+                      final notifier = ref.read(
+                        cacheViewModelProvider.notifier,
+                      );
                       try {
                         await notifier.exportAll(result, exportType);
                         if (!mounted) return;
@@ -901,9 +927,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
     if (result != null && mounted) {
       // 保存导出路径（对应原项目 ACache.get().put(exportBookPathKey, path)）
       AppConfig.instance.exportBookPath = result;
-      messenger.showSnackBar(
-        SnackBar(content: Text('导出目录已设置: $result')),
-      );
+      messenger.showSnackBar(SnackBar(content: Text('导出目录已设置: $result')));
     }
   }
 
@@ -941,10 +965,12 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       builder: (context) => SimpleDialog(
                         title: const Text('选择字符集'),
                         children: ['UTF-8', 'GBK', 'GB2312', 'BIG5']
-                            .map((cs) => SimpleDialogOption(
-                                  onPressed: () => Navigator.pop(context, cs),
-                                  child: Text(cs),
-                                ))
+                            .map(
+                              (cs) => SimpleDialogOption(
+                                onPressed: () => Navigator.pop(context, cs),
+                                child: Text(cs),
+                              ),
+                            )
                             .toList(),
                       ),
                     );
@@ -1004,10 +1030,16 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       if (enableCustomExport()) {
                         // 启用自定义导出，显示章节范围配置对话框（对应原项目 configExportSection）
                         // 使用 State.context（mounted 检查后安全），避免使用方法参数 context
-                        _showConfigExportSectionDialog(this.context, book, result);
+                        _showConfigExportSectionDialog(
+                          this.context,
+                          book,
+                          result,
+                        );
                       } else {
                         // 直接导出书籍
-                        final notifier = ref.read(cacheViewModelProvider.notifier);
+                        final notifier = ref.read(
+                          cacheViewModelProvider.notifier,
+                        );
                         final outputPath = await notifier.exportBook(
                           book,
                           result,
@@ -1046,11 +1078,11 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
   ///
   /// 当启用自定义导出（enableCustomExport）且导出类型为 EPUB 时显示
   /// 允许用户选择全部导出或按章节范围导出，并配置分割大小和文件名规则
-  void _showConfigExportSectionDialog(
+  Future<void> _showConfigExportSectionDialog(
     BuildContext context,
     Book book,
     String exportPath,
-  ) {
+  ) async {
     // 提前捕获 ScaffoldMessenger，避免 async 后使用 BuildContext
     final messenger = ScaffoldMessenger.of(context);
 
@@ -1064,140 +1096,191 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
     String? scopeError; // etInputScope.error
     String? fileNameHelper; // lyEtEpubFilename.helperText
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('选择章节导出'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 全部导出 / 选择导出选项（对应原项目 cbAllExport / tvAllExport / cbSelectExport / tvSelectExport）
-                RadioGroup<bool>(
-                  groupValue: isAllExport,
-                  onChanged: (value) {
-                    if (value != null) {
-                      setDialogState(() {
-                        isAllExport = value;
-                        if (value) {
-                          scopeError = null;
-                        }
-                      });
+    try {
+      await showDialog(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            title: const Text('选择章节导出'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 全部导出 / 选择导出选项（对应原项目 cbAllExport / tvAllExport / cbSelectExport / tvSelectExport）
+                  RadioGroup<bool>(
+                    groupValue: isAllExport,
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() {
+                          isAllExport = value;
+                          if (value) {
+                            scopeError = null;
+                          }
+                        });
+                      }
+                    },
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        RadioListTile<bool>(
+                          dense: true,
+                          title: const Text('全部导出'),
+                          value: true,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                        RadioListTile<bool>(
+                          dense: true,
+                          title: const Text('选择导出'),
+                          value: false,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // EPUB 分割大小（对应原项目 etEpubSize）
+                  TextField(
+                    controller: epubSizeController,
+                    enabled: !isAllExport,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: '每个EPUB包含章节数',
+                      hintText: '1',
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // 章节范围输入（对应原项目 etInputScope）
+                  TextField(
+                    controller: scopeController,
+                    enabled: !isAllExport,
+                    decoration: InputDecoration(
+                      labelText: '章节范围',
+                      hintText: isAllExport ? '' : '1-5,8,10-18',
+                      errorText: scopeError,
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // 分割文件名 JS 脚本（对应原项目 etEpubFilename）
+                  TextField(
+                    controller: fileNameController,
+                    enabled: !isAllExport,
+                    decoration: InputDecoration(
+                      labelText: '文件名规则',
+                      helperText: fileNameHelper,
+                      helperMaxLines: 2,
+                      isDense: true,
+                      suffixIcon: !isAllExport
+                          ? IconButton(
+                              icon: const Icon(Icons.preview, size: 20),
+                              tooltip: '预览文件名',
+                              onPressed: () {
+                                // 验证文件名 JS 脚本（对应原项目 verifyExportFileNameJsStr）
+                                final jsStr = fileNameController.text;
+                                if (tryParesExportFileName(jsStr) &&
+                                    jsStr.isNotEmpty) {
+                                  // 显示解析后的文件名预览（对应原项目 getExportFileName）
+                                  final preview = book.getExportFileName(
+                                    'epub',
+                                    1,
+                                    jsStr,
+                                  );
+                                  setDialogState(() {
+                                    fileNameHelper = '解析结果: $preview';
+                                  });
+                                } else {
+                                  setDialogState(() {
+                                    fileNameHelper = 'Error';
+                                  });
+                                }
+                              },
+                            )
+                          : null,
+                    ),
+                    onChanged: (value) {
+                      // 焦点变化时保存脚本（对应原项目 setOnFocusChangeListener）
+                      // 此处不立即保存，等确定按钮时统一保存
+                    },
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '可用变量: name, author, epubIndex',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).hintColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('取消'),
+              ),
+              TextButton(
+                onPressed: () async {
+                  if (isAllExport) {
+                    // 全部导出：直接开始导出（对应原项目 startExport(path, position)）
+                    Navigator.pop(dialogContext);
+                    final notifier = ref.read(cacheViewModelProvider.notifier);
+                    try {
+                      final outputPath = await notifier.exportBook(
+                        book,
+                        exportPath,
+                        'epub',
+                      );
+                      if (!mounted) return;
+                      if (outputPath != null) {
+                        messenger.showSnackBar(
+                          SnackBar(content: Text('导出成功: $outputPath')),
+                        );
+                      } else {
+                        messenger.showSnackBar(
+                          const SnackBar(content: Text('导出失败')),
+                        );
+                      }
+                    } catch (e) {
+                      if (!mounted) return;
+                      messenger.showSnackBar(
+                        SnackBar(content: Text('导出失败: $e')),
+                      );
                     }
-                  },
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      RadioListTile<bool>(
-                        dense: true,
-                        title: const Text('全部导出'),
-                        value: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                      RadioListTile<bool>(
-                        dense: true,
-                        title: const Text('选择导出'),
-                        value: false,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // EPUB 分割大小（对应原项目 etEpubSize）
-                TextField(
-                  controller: epubSizeController,
-                  enabled: !isAllExport,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: '每个EPUB包含章节数',
-                    hintText: '1',
-                    isDense: true,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // 章节范围输入（对应原项目 etInputScope）
-                TextField(
-                  controller: scopeController,
-                  enabled: !isAllExport,
-                  decoration: InputDecoration(
-                    labelText: '章节范围',
-                    hintText: isAllExport ? '' : '1-5,8,10-18',
-                    errorText: scopeError,
-                    isDense: true,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // 分割文件名 JS 脚本（对应原项目 etEpubFilename）
-                TextField(
-                  controller: fileNameController,
-                  enabled: !isAllExport,
-                  decoration: InputDecoration(
-                    labelText: '文件名规则',
-                    helperText: fileNameHelper,
-                    helperMaxLines: 2,
-                    isDense: true,
-                    suffixIcon: !isAllExport
-                        ? IconButton(
-                            icon: const Icon(Icons.preview, size: 20),
-                            tooltip: '预览文件名',
-                            onPressed: () {
-                              // 验证文件名 JS 脚本（对应原项目 verifyExportFileNameJsStr）
-                              final jsStr = fileNameController.text;
-                              if (tryParesExportFileName(jsStr) &&
-                                  jsStr.isNotEmpty) {
-                                // 显示解析后的文件名预览（对应原项目 getExportFileName）
-                                final preview = book.getExportFileName(
-                                  'epub',
-                                  1,
-                                  jsStr,
-                                );
-                                setDialogState(() {
-                                  fileNameHelper = '解析结果: $preview';
-                                });
-                              } else {
-                                setDialogState(() {
-                                  fileNameHelper = 'Error';
-                                });
-                              }
-                            },
-                          )
-                        : null,
-                  ),
-                  onChanged: (value) {
-                    // 焦点变化时保存脚本（对应原项目 setOnFocusChangeListener）
-                    // 此处不立即保存，等确定按钮时统一保存
-                  },
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '可用变量: name, author, epubIndex',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).hintColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消'),
-            ),
-            TextButton(
-              onPressed: () async {
-                if (isAllExport) {
-                  // 全部导出：直接开始导出（对应原项目 startExport(path, position)）
+                    return;
+                  }
+
+                  // 选择导出：验证范围输入（对应原项目 verificationField）
+                  final epubScope = scopeController.text.trim();
+                  if (!verificationField(epubScope)) {
+                    setDialogState(() {
+                      scopeError = '请输入正确的范围';
+                    });
+                    return;
+                  }
+
+                  // 保存文件名脚本（对应原项目 AppConfig.episodeExportFileName = toString()）
+                  final jsStr = fileNameController.text;
+                  if (jsStr.isNotEmpty && tryParesExportFileName(jsStr)) {
+                    AppConfig.instance.episodeExportFileName = jsStr;
+                  }
+
+                  // 解析分割大小（对应原项目 etEpubSize.text.toString().toIntOrNull() ?: 1）
+                  final epubSize =
+                      int.tryParse(epubSizeController.text.trim()) ?? 1;
+
                   Navigator.pop(dialogContext);
+
+                  // 开始自定义导出（对应原项目 startService<ExportBookService>）
                   final notifier = ref.read(cacheViewModelProvider.notifier);
                   try {
                     final outputPath = await notifier.exportBook(
                       book,
                       exportPath,
                       'epub',
+                      epubSize: epubSize,
+                      epubScope: epubScope,
                     );
                     if (!mounted) return;
                     if (outputPath != null) {
@@ -1211,66 +1294,20 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     }
                   } catch (e) {
                     if (!mounted) return;
-                    messenger.showSnackBar(
-                      SnackBar(content: Text('导出失败: $e')),
-                    );
+                    messenger.showSnackBar(SnackBar(content: Text('导出失败: $e')));
                   }
-                  return;
-                }
-
-                // 选择导出：验证范围输入（对应原项目 verificationField）
-                final epubScope = scopeController.text.trim();
-                if (!verificationField(epubScope)) {
-                  setDialogState(() {
-                    scopeError = '请输入正确的范围';
-                  });
-                  return;
-                }
-
-                // 保存文件名脚本（对应原项目 AppConfig.episodeExportFileName = toString()）
-                final jsStr = fileNameController.text;
-                if (jsStr.isNotEmpty && tryParesExportFileName(jsStr)) {
-                  AppConfig.instance.episodeExportFileName = jsStr;
-                }
-
-                // 解析分割大小（对应原项目 etEpubSize.text.toString().toIntOrNull() ?: 1）
-                final epubSize = int.tryParse(epubSizeController.text.trim()) ?? 1;
-
-                Navigator.pop(dialogContext);
-
-                // 开始自定义导出（对应原项目 startService<ExportBookService>）
-                final notifier = ref.read(cacheViewModelProvider.notifier);
-                try {
-                  final outputPath = await notifier.exportBook(
-                    book,
-                    exportPath,
-                    'epub',
-                    epubSize: epubSize,
-                    epubScope: epubScope,
-                  );
-                  if (!mounted) return;
-                  if (outputPath != null) {
-                    messenger.showSnackBar(
-                      SnackBar(content: Text('导出成功: $outputPath')),
-                    );
-                  } else {
-                    messenger.showSnackBar(
-                      const SnackBar(content: Text('导出失败')),
-                    );
-                  }
-                } catch (e) {
-                  if (!mounted) return;
-                  messenger.showSnackBar(
-                    SnackBar(content: Text('导出失败: $e')),
-                  );
-                }
-              },
-              child: const Text('确定'),
-            ),
-          ],
+                },
+                child: const Text('确定'),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      epubSizeController.dispose();
+      scopeController.dispose();
+      fileNameController.dispose();
+    }
   }
 }
 

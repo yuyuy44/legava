@@ -98,38 +98,42 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
   Future<void> _createFolder() async {
     final controller = TextEditingController();
 
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('create_folder'.getString(context)),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(hintText: '文件夹名'),
-          autofocus: true,
+    try {
+      final result = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('create_folder'.getString(context)),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(hintText: '文件夹名'),
+            autofocus: true,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('cancel'.getString(context)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
-      ),
-    );
+      );
 
-    if (result != null && result.trim().isNotEmpty) {
-      await ref
-          .read(filePickerViewModelProvider.notifier)
-          .createFolder(result.trim());
+      if (result != null && result.trim().isNotEmpty) {
+        await ref
+            .read(filePickerViewModelProvider.notifier)
+            .createFolder(result.trim());
 
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('创建成功')));
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('创建成功')));
+        }
       }
+    } finally {
+      controller.dispose();
     }
   }
 

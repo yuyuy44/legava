@@ -540,41 +540,45 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
   }
 
   /// 显示 URL 输入对话框
-  void _showUrlInputDialog() {
+  Future<void> _showUrlInputDialog() async {
     final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('输入书源 URL'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            hintText: 'https://example.com/source.json',
-            border: OutlineInputBorder(),
+    try {
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('输入书源 URL'),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(
+              hintText: 'https://example.com/source.json',
+              border: OutlineInputBorder(),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('取消'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final url = controller.text.trim();
+                if (url.isNotEmpty) {
+                  Navigator.pop(context);
+                  // 打开导入对话框
+                  showDialog(
+                    context: context,
+                    builder: (context) => ImportBookSourceDialog(source: url),
+                  );
+                }
+              },
+              child: const Text('确定'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final url = controller.text.trim();
-              if (url.isNotEmpty) {
-                Navigator.pop(context);
-                // 打开导入对话框
-                showDialog(
-                  context: context,
-                  builder: (context) => ImportBookSourceDialog(source: url),
-                );
-              }
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
   }
 
   void _showImportDialog() {

@@ -119,7 +119,11 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(readRssViewModelProvider);
+    // 仅订阅 body 所需字段（content / url），避免 isStarred/isTtsPlaying 变化触发 WebView 重建
+    final content = ref.watch(
+      readRssViewModelProvider.select((s) => s.content),
+    );
+    final url = ref.watch(readRssViewModelProvider.select((s) => s.url));
     final notifier = ref.read(readRssViewModelProvider.notifier);
 
     return PopScope(
@@ -159,16 +163,40 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
               },
               tooltip: '刷新',
             ),
-            // 收藏按钮（对应原项目 menu_rss_star, showAsAction="always"）
-            // 原项目行为：点击总是先 addFavorite() 再弹对话框，图标用 primaryTextColor 着色
-            IconButton(
-              icon: Icon(state.isStarred ? Icons.star : Icons.star_border),
-              onPressed: () {
-                // 对应原项目：总是先 addFavorite 再弹配置对话框
-                notifier.addFavorite();
-                _showFavoriteDialog();
+            // 收藏按钮与朗读按钮：通过 Consumer 仅订阅 isStarred/isTtsPlaying，
+            // 这些字段变化时不触发 body WebView 重建
+            Consumer(
+              builder: (context, ref, _) {
+                final isStarred = ref.watch(
+                  readRssViewModelProvider.select((s) => s.isStarred),
+                );
+                final isTtsPlaying = ref.watch(
+                  readRssViewModelProvider.select((s) => s.isTtsPlaying),
+                );
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // 收藏按钮（对应原项目 menu_rss_star, showAsAction="always"）
+                    // 原项目行为：点击总是先 addFavorite() 再弹对话框，图标用 primaryTextColor 着色
+                    IconButton(
+                      icon: Icon(isStarred ? Icons.star : Icons.star_border),
+                      onPressed: () {
+                        // 对应原项目：总是先 addFavorite 再弹配置对话框
+                        notifier.addFavorite();
+                        _showFavoriteDialog();
+                      },
+                      tooltip: isStarred ? '收藏配置' : '收藏',
+                    ),
+                    // 朗读按钮（对应原项目 menu_aloud, showAsAction="ifRoom"）
+                    IconButton(
+                      icon: Icon(isTtsPlaying ? Icons.stop : Icons.volume_up),
+                      onPressed: () =>
+                          _startTtsFromWebView(notifier, isTtsPlaying, content),
+                      tooltip: isTtsPlaying ? '停止朗读' : '朗读',
+                    ),
+                  ],
+                );
               },
-              tooltip: state.isStarred ? '收藏配置' : '收藏',
             ),
             // 分享按钮（对应原项目 menu_share_it, showAsAction="ifRoom"）
             // 原项目逻辑：优先取 binding.webView.url，再取 rssArticle?.link
@@ -176,19 +204,22 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
               icon: const Icon(Icons.share),
               onPressed: () async {
                 // 对应原项目 Line 168-174：优先取 WebView 当前 URL
-                String? url;
+                String? shareUrl;
                 if (_webViewController != null) {
                   try {
                     final currentUrl = await _webViewController!.getUrl();
-                    url = currentUrl?.toString();
+                    shareUrl = currentUrl?.toString();
                   } catch (_) {}
                 }
                 if (!mounted) return;
-                url ??= notifier.rssArticle?.link ?? state.url;
+                shareUrl ??= notifier.rssArticle?.link ?? url;
 
-                if (url != null && url.isNotEmpty) {
+                if (shareUrl != null && shareUrl.isNotEmpty) {
                   await SharePlus.instance.share(
-                    ShareParams(text: url, subject: widget.title ?? 'RSS 文章'),
+                    ShareParams(
+                      text: shareUrl,
+                      subject: widget.title ?? 'RSS 文章',
+                    ),
                   );
                 } else {
                   ScaffoldMessenger.of(
@@ -197,12 +228,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                 }
               },
               tooltip: '分享',
-            ),
-            // 朗读按钮（对应原项目 menu_aloud, showAsAction="ifRoom"）
-            IconButton(
-              icon: Icon(state.isTtsPlaying ? Icons.stop : Icons.volume_up),
-              onPressed: () => _startTtsFromWebView(notifier, state),
-              tooltip: state.isTtsPlaying ? '停止朗读' : '朗读',
             ),
             // 更多菜单（对应原项目 showAsAction="never" 的菜单项）
             PopupMenuButton<String>(
@@ -230,7 +255,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                       } catch (_) {}
                     }
                     if (!mounted) return;
-                    openUrl ??= notifier.rssArticle?.link ?? state.url;
+                    openUrl ??= notifier.rssArticle?.link ?? url;
                     final messenger = ScaffoldMessenger.of(this.context);
                     if (openUrl != null && openUrl.isNotEmpty) {
                       final uri = Uri.tryParse(openUrl);
@@ -281,13 +306,13 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         body: Stack(
           children: [
             // 内容区域（对应原项目 Line 368-392）
-            if (state.content != null)
+            if (content != null)
               // HTML 内容使用 WebView 渲染（对应原项目使用 WebView 加载 HTML）
-              _buildContentWebView(state, notifier)
-            else if (state.url != null)
+              _buildContentWebView(content, notifier)
+            else if (url != null)
               // WebView
               VisibleWebView(
-                initialUrl: state.url!,
+                initialUrl: url,
                 headers: notifier.headerMap.isNotEmpty
                     ? notifier.headerMap
                     : null,
@@ -295,7 +320,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                 onWebViewCreated: (controller) {
                   _webViewController = controller;
                 },
-                onPageFinished: (url) {
+                onPageFinished: (pageUrl) {
                   _updatePageTitle();
                 },
               )
@@ -331,12 +356,13 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   /// 3. 使用 TTS 朗读提取的文本
   Future<void> _startTtsFromWebView(
     ReadRssViewModel notifier,
-    ReadRssState state,
+    bool isTtsPlaying,
+    String? content,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
 
     // 如果正在朗读，则停止
-    if (state.isTtsPlaying) {
+    if (isTtsPlaying) {
       await notifier.stopReadAloud();
       return;
     }
@@ -377,8 +403,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     final articleContent = notifier.rssArticle?.description;
     if (articleContent != null && articleContent.isNotEmpty) {
       await notifier.readAloud(articleContent);
-    } else if (state.content != null && state.content!.isNotEmpty) {
-      await notifier.readAloud(state.content!);
+    } else if (content != null && content.isNotEmpty) {
+      await notifier.readAloud(content);
     } else {
       if (!mounted) return;
       messenger.showSnackBar(const SnackBar(content: Text('无法获取文章内容，无法朗读')));
@@ -790,9 +816,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
   }
 
   /// 构建 HTML 内容 WebView（对应原项目使用 WebView 加载 HTML 内容）
-  Widget _buildContentWebView(ReadRssState state, ReadRssViewModel notifier) {
+  Widget _buildContentWebView(String content, ReadRssViewModel notifier) {
     final source = notifier.rssSource;
-    final content = state.content ?? '';
     final styledContent = notifier.clHtml(content);
 
     // 判断是否使用 baseUrl 加载（对应原项目 loadWithBaseUrl）

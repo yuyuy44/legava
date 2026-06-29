@@ -54,6 +54,9 @@ class BookshelfFragment2 extends ConsumerStatefulWidget {
 
 class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     with BaseBookshelfFragmentMixin<BookshelfFragment2> {
+  // 弹窗菜单图标颜色（统一灰色，提取为 static const 避免重复分配）
+  static const Color _menuIconColor = Color(0xFF595757);
+
   /// 分组列表（对应原项目 bookGroups）
   List<BookGroup> _bookGroups = [];
 
@@ -372,13 +375,9 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// 下拉刷新回调（对应原项目 SwipeRefreshLayout.onRefresh -> activityViewModel.upToc）
   Future<void> _handleRefresh() async {
     final mainVm = ref.read(mainViewModelProvider.notifier);
-    final bookList = <Book>[];
-    for (final item in _currentBooks) {
-      final book = await appDb.bookDao.getBook(item.bookUrl);
-      if (book != null) {
-        bookList.add(book);
-      }
-    }
+    final bookList = await appDb.bookDao.getBooksByBookUrls(
+      _currentBooks.map((e) => e.bookUrl).toList(),
+    );
     await mainVm.upToc(bookList);
   }
 
@@ -489,13 +488,9 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 case 'update_toc':
                   final mainVm = ref.read(mainViewModelProvider.notifier);
                   final messenger = ScaffoldMessenger.of(context);
-                  final bookList = <Book>[];
-                  for (final item in _currentBooks) {
-                    final book = await appDb.bookDao.getBook(item.bookUrl);
-                    if (book != null) {
-                      bookList.add(book);
-                    }
-                  }
+                  final bookList = await appDb.bookDao.getBooksByBookUrls(
+                    _currentBooks.map((e) => e.bookUrl).toList(),
+                  );
                   await mainVm.upToc(bookList);
                   if (!mounted) return;
                   messenger.showSnackBar(
@@ -532,13 +527,9 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                   break;
                 case 'export':
                   final bookshelfVm = ref.read(bookshelfProvider.notifier);
-                  final bookList = <Book>[];
-                  for (final item in _currentBooks) {
-                    final book = await appDb.bookDao.getBook(item.bookUrl);
-                    if (book != null) {
-                      bookList.add(book);
-                    }
-                  }
+                  final bookList = await appDb.bookDao.getBooksByBookUrls(
+                    _currentBooks.map((e) => e.bookUrl).toList(),
+                  );
                   await bookshelfVm.exportBookshelf(bookList, (filePath) async {
                     final messenger = ScaffoldMessenger.of(context);
                     try {
@@ -585,67 +576,67 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               PopupMenuItem(
                 value: 'update_toc',
                 child: Row(
-                  children: [Icon(Icons.refresh, color: const Color(0xFF595757)), const SizedBox(width: 8), const Text('更新目录')],
+                  children: [Icon(Icons.refresh, color: _menuIconColor), const SizedBox(width: 8), const Text('更新目录')],
                 ),
               ),
               PopupMenuItem(
                 value: 'add_local',
                 child: Row(
-                  children: [Icon(Icons.add, color: const Color(0xFF595757)), const SizedBox(width: 8), const Text('本地导入')],
+                  children: [Icon(Icons.add, color: _menuIconColor), const SizedBox(width: 8), const Text('本地导入')],
                 ),
               ),
               PopupMenuItem(
                 value: 'remote',
                 child: Row(
-                  children: [Icon(Icons.cloud_download, color: const Color(0xFF595757)), const SizedBox(width: 8), const Text('远程书籍')],
+                  children: [Icon(Icons.cloud_download, color: _menuIconColor), const SizedBox(width: 8), const Text('远程书籍')],
                 ),
               ),
               PopupMenuItem(
                 value: 'add_url',
                 child: Row(
-                  children: [Icon(Icons.link, color: const Color(0xFF595757)), const SizedBox(width: 8), const Text('网址导入')],
+                  children: [Icon(Icons.link, color: _menuIconColor), const SizedBox(width: 8), const Text('网址导入')],
                 ),
               ),
               PopupMenuItem(
                 value: 'manage',
                 child: Row(
-                  children: [Icon(Icons.manage_search, color: const Color(0xFF595757)), const SizedBox(width: 8), const Text('书架管理')],
+                  children: [Icon(Icons.manage_search, color: _menuIconColor), const SizedBox(width: 8), const Text('书架管理')],
                 ),
               ),
               PopupMenuItem(
                 value: 'download',
                 child: Row(
-                  children: [Icon(Icons.download, color: const Color(0xFF595757)), const SizedBox(width: 8), const Text('缓存导出')],
+                  children: [Icon(Icons.download, color: _menuIconColor), const SizedBox(width: 8), const Text('缓存导出')],
                 ),
               ),
               PopupMenuItem(
                 value: 'group_manage',
                 child: Row(
-                  children: [Icon(Icons.groups, color: const Color(0xFF595757)), const SizedBox(width: 8), const Text('分组管理')],
+                  children: [Icon(Icons.groups, color: _menuIconColor), const SizedBox(width: 8), const Text('分组管理')],
                 ),
               ),
               PopupMenuItem(
                 value: 'layout',
                 child: Row(
-                  children: [Icon(Icons.view_quilt, color: const Color(0xFF595757)), const SizedBox(width: 8), const Text('书架布局')],
+                  children: [Icon(Icons.view_quilt, color: _menuIconColor), const SizedBox(width: 8), const Text('书架布局')],
                 ),
               ),
               PopupMenuItem(
                 value: 'export',
                 child: Row(
-                  children: [Icon(Icons.upload, color: const Color(0xFF595757)), const SizedBox(width: 8), const Text('导出书架')],
+                  children: [Icon(Icons.upload, color: _menuIconColor), const SizedBox(width: 8), const Text('导出书架')],
                 ),
               ),
               PopupMenuItem(
                 value: 'import',
                 child: Row(
-                  children: [Icon(Icons.download_for_offline, color: const Color(0xFF595757)), const SizedBox(width: 8), const Text('导入书架')],
+                  children: [Icon(Icons.download_for_offline, color: _menuIconColor), const SizedBox(width: 8), const Text('导入书架')],
                 ),
               ),
               PopupMenuItem(
                 value: 'log',
                 child: Row(
-                  children: [Icon(Icons.info, color: const Color(0xFF595757)), const SizedBox(width: 8), const Text('日志')],
+                  children: [Icon(Icons.info, color: _menuIconColor), const SizedBox(width: 8), const Text('日志')],
                 ),
               ),
             ],
@@ -858,8 +849,14 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     final bookshelfVm = ref.read(bookshelfProvider.notifier);
     final reorderedBooks = <Book>[];
 
+    final bookMap = <String, Book>{};
+    for (final b in await appDb.bookDao.getBooksByBookUrls(
+      bookItems.map((e) => e.bookUrl).toList(),
+    )) {
+      bookMap[b.bookUrl] = b;
+    }
     for (var i = 0; i < bookItems.length; i++) {
-      final book = await appDb.bookDao.getBook(bookItems[i].bookUrl);
+      final book = bookMap[bookItems[i].bookUrl];
       if (book != null) {
         book.order = i;
         reorderedBooks.add(book);

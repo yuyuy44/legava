@@ -22,8 +22,7 @@ class TxtTocRuleActivity extends ConsumerStatefulWidget {
   const TxtTocRuleActivity({super.key});
 
   @override
-  ConsumerState<TxtTocRuleActivity> createState() =>
-      _TxtTocRuleActivityState();
+  ConsumerState<TxtTocRuleActivity> createState() => _TxtTocRuleActivityState();
 }
 
 class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
@@ -53,10 +52,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
             },
             itemBuilder: (context) => [
               // 添加规则（对应原项目 menu_add）
-              const PopupMenuItem<String>(
-                value: 'add',
-                child: Text('添加规则'),
-              ),
+              const PopupMenuItem<String>(value: 'add', child: Text('添加规则')),
               // 本地导入（对应原项目 menu_import_local）
               const PopupMenuItem<String>(
                 value: 'import_local',
@@ -78,10 +74,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
                 child: Text('导入默认规则'),
               ),
               // 帮助（对应原项目 menu_help）
-              const PopupMenuItem<String>(
-                value: 'help',
-                child: Text('帮助'),
-              ),
+              const PopupMenuItem<String>(value: 'help', child: Text('帮助')),
             ],
           ),
         ],
@@ -420,32 +413,36 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
   Future<void> _showSearchDialog(TxtTocRuleViewModel notifier) async {
     final controller = TextEditingController();
 
-    final searchKey = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('搜索规则'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            hintText: '输入规则名称或内容',
-            border: OutlineInputBorder(),
+    try {
+      final searchKey = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('搜索规则'),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(
+              hintText: '输入规则名称或内容',
+              border: OutlineInputBorder(),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, null),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: const Text('搜索'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, null),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('搜索'),
-          ),
-        ],
-      ),
-    );
+      );
 
-    if (searchKey != null && mounted) {
-      await notifier.setSearchKey(searchKey);
+      if (searchKey != null && mounted) {
+        await notifier.setSearchKey(searchKey);
+      }
+    } finally {
+      controller.dispose();
     }
   }
 
@@ -530,11 +527,8 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       // 显示文本对话框（对应原项目 showDialogFragment(TextDialog(getString(R.string.help), mdText, TextDialog.Mode.MD))）
       await showDialog(
         context: context,
-        builder: (context) => TextDialog(
-          title: '帮助',
-          content: mdText,
-          mode: TextDialogMode.md,
-        ),
+        builder: (context) =>
+            TextDialog(title: '帮助', content: mdText, mode: TextDialogMode.md),
       );
     } catch (e) {
       if (!mounted) return;

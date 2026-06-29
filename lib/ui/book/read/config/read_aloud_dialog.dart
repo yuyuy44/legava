@@ -75,8 +75,10 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final readAloudState = ref.watch(readAloudProvider);
-    final isPlaying = readAloudState.isSpeaking;
+    // 仅订阅 isSpeaking 字段，避免 paragraphIndex 等高频字段变化导致整对话框重建
+    final isPlaying = ref.watch(
+      readAloudProvider.select((s) => s.isSpeaking),
+    );
     final speechRateEnabled = !_ttsFlowSys;
     final speechRateLabel = ((_ttsSpeechRate + 5) / 10).toStringAsFixed(1);
     final isLight = Theme.of(context).brightness == Brightness.light;

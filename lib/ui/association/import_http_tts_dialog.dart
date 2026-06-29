@@ -206,57 +206,61 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
     // 创建 TextEditingController
     final controller = TextEditingController(text: _toJsonString(item.tts));
 
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('编辑 HTTP TTS'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: TextField(
-              controller: controller,
-              maxLines: 20,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                hintText: 'JSON 格式',
+    try {
+      final result = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('编辑 HTTP TTS'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: TextField(
+                controller: controller,
+                maxLines: 20,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  hintText: 'JSON 格式',
+                ),
               ),
             ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () {
+                // 返回编辑后的 JSON 字符串
+                Navigator.of(context).pop(controller.text);
+              },
+              child: const Text('保存'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () {
-              // 返回编辑后的 JSON 字符串
-              Navigator.of(context).pop(controller.text);
-            },
-            child: const Text('保存'),
-          ),
-        ],
-      ),
-    );
+      );
 
-    if (result != null && mounted) {
-      try {
-        // 解析 JSON 字符串
-        final Map<String, dynamic> jsonMap = json.decode(result);
-        final newTts = HttpTTS.fromJson(jsonMap);
+      if (result != null && mounted) {
+        try {
+          // 解析 JSON 字符串
+          final Map<String, dynamic> jsonMap = json.decode(result);
+          final newTts = HttpTTS.fromJson(jsonMap);
 
-        // 更新 Notifier 中的 TTS 列表
-        notifier.updateTts(index, newTts);
+          // 更新 Notifier 中的 TTS 列表
+          notifier.updateTts(index, newTts);
 
-        // 刷新 UI
-        setState(() {});
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('JSON 解析失败: $e')));
+          // 刷新 UI
+          setState(() {});
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text('JSON 解析失败: $e')));
+          }
         }
       }
+    } finally {
+      controller.dispose();
     }
   }
 

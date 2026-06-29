@@ -68,7 +68,8 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
         _allSourcesCache = sources;
       } else {
         // 优先使用缓存，避免每次按键都查 DB
-        final allSources = _allSourcesCache ??= await appDb.bookSourceDao.allEnabled;
+        final allSources = _allSourcesCache ??=
+            await appDb.bookSourceDao.allEnabled;
         sources = allSources.where((source) {
           return source.bookSourceName.contains(searchKey) ||
               source.bookSourceUrl.contains(searchKey);
@@ -112,46 +113,51 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
   }
 
   /// 显示换源延迟设置对话框（对应原项目 onMenuAdapterClick）
-  void _showChangeSourceDelayDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('换源延迟'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('批量换源时，每个书源之间的延迟时间（秒）'),
-            const SizedBox(height: 16),
-            TextField(
-              keyboardType: TextInputType.number,
-              controller: TextEditingController(
-                text: AppConfig().batchChangeSourceDelay.toString(),
+  Future<void> _showChangeSourceDelayDialog() async {
+    final controller = TextEditingController(
+      text: AppConfig().batchChangeSourceDelay.toString(),
+    );
+    try {
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('换源延迟'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('批量换源时，每个书源之间的延迟时间（秒）'),
+              const SizedBox(height: 16),
+              TextField(
+                keyboardType: TextInputType.number,
+                controller: controller,
+                decoration: const InputDecoration(
+                  labelText: '延迟时间（秒）',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (value) {
+                  final delay = int.tryParse(value);
+                  if (delay != null && delay >= 0 && delay <= 9999) {
+                    AppConfig().batchChangeSourceDelay = delay;
+                  }
+                },
               ),
-              decoration: const InputDecoration(
-                labelText: '延迟时间（秒）',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (value) {
-                final delay = int.tryParse(value);
-                if (delay != null && delay >= 0 && delay <= 9999) {
-                  AppConfig().batchChangeSourceDelay = delay;
-                }
-              },
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('确定'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
   }
 
   @override

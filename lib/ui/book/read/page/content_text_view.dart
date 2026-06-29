@@ -83,10 +83,27 @@ class _ContentTextViewState extends State<ContentTextView> {
   // 图片缓存（URL -> ui.Image）
   final Map<String, ui.Image> _imageCache = {};
   final Set<String> _loadingImages = {};
+  // 图片流监听器引用追踪（用于 dispose 时正确 removeListener，避免内存泄漏）
+  final Map<String, ImageStreamListener> _imageListeners = {};
+  final Map<String, ImageStream> _imageStreams = {};
 
   /// 设置回调（对应原项目 ContentTextView.callBack setter）
   void setCallBack(ContentTextViewCallBack callback) {
     callBack = callback;
+  }
+
+  @override
+  void dispose() {
+    // 移除所有 ImageStream 监听器，避免 setState 在 Widget 销毁后被调用
+    for (final entry in _imageListeners.entries) {
+      final stream = _imageStreams[entry.key];
+      stream?.removeListener(entry.value);
+    }
+    _imageListeners.clear();
+    _imageStreams.clear();
+    _imageCache.clear();
+    _loadingImages.clear();
+    super.dispose();
   }
 
   /// 异步加载图片（对齐原项目 ImageProvider.getImage）
@@ -149,22 +166,45 @@ class _ContentTextViewState extends State<ContentTextView> {
 
       final imageStream = effectiveProvider.resolve(ImageConfiguration.empty);
 
-      imageStream.addListener(
-        ImageStreamListener(
-          (ImageInfo info, bool synchronousCall) {
-            setState(() {
-              _imageCache[imageUrl] = info.image;
-              _loadingImages.remove(imageUrl);
-            });
-          },
-          onError: (dynamic exception, StackTrace? stackTrace) {
-            setState(() {
-              _loadingImages.remove(imageUrl);
-            });
-            debugPrint('Image load error: $exception');
-          },
-        ),
+      late final ImageStreamListener listener;
+      listener = ImageStreamListener(
+        (ImageInfo info, bool synchronousCall) {
+          if (!mounted) {
+            _imageCache[imageUrl] = info.image;
+            _loadingImages.remove(imageUrl);
+            _imageListeners.remove(imageUrl);
+            _imageStreams.remove(imageUrl);
+            imageStream.removeListener(listener);
+            return;
+          }
+          setState(() {
+            _imageCache[imageUrl] = info.image;
+            _loadingImages.remove(imageUrl);
+          });
+          _imageListeners.remove(imageUrl);
+          _imageStreams.remove(imageUrl);
+          imageStream.removeListener(listener);
+        },
+        onError: (dynamic exception, StackTrace? stackTrace) {
+          if (!mounted) {
+            _loadingImages.remove(imageUrl);
+            _imageListeners.remove(imageUrl);
+            _imageStreams.remove(imageUrl);
+            imageStream.removeListener(listener);
+            return;
+          }
+          setState(() {
+            _loadingImages.remove(imageUrl);
+          });
+          _imageListeners.remove(imageUrl);
+          _imageStreams.remove(imageUrl);
+          imageStream.removeListener(listener);
+          debugPrint('Image load error: $exception');
+        },
       );
+      _imageListeners[imageUrl] = listener;
+      _imageStreams[imageUrl] = imageStream;
+      imageStream.addListener(listener);
     } catch (e) {
       _loadingImages.remove(imageUrl);
       debugPrint('Image load exception: $e');

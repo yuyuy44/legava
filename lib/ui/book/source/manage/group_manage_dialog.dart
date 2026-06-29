@@ -145,38 +145,42 @@ class _GroupManageDialogState extends State<GroupManageDialog> {
   }
 
   /// 显示重命名对话框
-  void _showRenameDialog(BuildContext context, String oldName) {
+  Future<void> _showRenameDialog(BuildContext context, String oldName) async {
     final controller = TextEditingController(text: oldName);
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('重命名分组'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: '新名称',
-            border: OutlineInputBorder(),
+    try {
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('重命名分组'),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(
+              labelText: '新名称',
+              border: OutlineInputBorder(),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () {
+                final newName = controller.text.trim();
+                if (newName.isNotEmpty && newName != oldName) {
+                  widget.onRenameGroup(oldName, newName);
+                }
+                Navigator.pop(context);
+              },
+              child: const Text('确定'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () {
-              final newName = controller.text.trim();
-              if (newName.isNotEmpty && newName != oldName) {
-                widget.onRenameGroup(oldName, newName);
-              }
-              Navigator.pop(context);
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
   }
 
   /// 显示删除确认对话框

@@ -529,7 +529,6 @@ class _ChapterListTabState extends ConsumerState<_ChapterListTab> {
       controller: _scrollController,
       itemCount: chapters.length,
       addAutomaticKeepAlives: false,
-      addRepaintBoundaries: false,
       itemBuilder: (context, index) {
         final chapter = chapters[index];
         final isCurrent = chapter.index == currentChapterIndex;

@@ -1443,9 +1443,12 @@ class WebService {
         final bookSource = BookSource.fromJson(data as Map<String, dynamic>);
         if (bookSource.bookSourceName.isNotEmpty &&
             bookSource.bookSourceUrl.isNotEmpty) {
-          await appDb.bookSourceDao.insertBookSource(bookSource: bookSource);
           okSources.add(bookSource);
         }
+      }
+      // 批量插入（单事务，避免循环内逐条 await 的 N 次事务开销）
+      if (okSources.isNotEmpty) {
+        await appDb.bookSourceDao.insertBookSource(bookSourcesList: okSources);
       }
 
       // 对应原项目 returnData.setData(okSources)
@@ -1556,9 +1559,12 @@ class WebService {
       for (final data in dataList) {
         final rssSource = RssSource.fromJson(data as Map<String, dynamic>);
         if (rssSource.sourceName.isNotEmpty && rssSource.sourceUrl.isNotEmpty) {
-          await appDb.rssSourceDao.insertRssSource(rssSource: rssSource);
           okSources.add(rssSource);
         }
+      }
+      // 批量插入（单事务，避免循环内逐条 await 的 N 次事务开销）
+      if (okSources.isNotEmpty) {
+        await appDb.rssSourceDao.insertRssSource(rssSourcesList: okSources);
       }
 
       // 对应原项目 returnData.setData(okSources)

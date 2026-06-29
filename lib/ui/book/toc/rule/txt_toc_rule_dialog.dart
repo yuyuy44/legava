@@ -140,78 +140,85 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
     });
   }
 
-  void _editRule(TxtTocRule rule) {
+  Future<void> _editRule(TxtTocRule rule) async {
     final nameController = TextEditingController(text: rule.name);
     final ruleController = TextEditingController(text: rule.rule);
     final exampleController = TextEditingController(text: rule.example ?? '');
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('编辑规则'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(labelText: '规则名称'),
+    try {
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('编辑规则'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: '规则名称'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: ruleController,
+                decoration: const InputDecoration(labelText: '正则表达式'),
+                maxLines: 3,
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: exampleController,
+                decoration: const InputDecoration(labelText: '示例文本'),
+                maxLines: 2,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('取消'),
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: ruleController,
-              decoration: const InputDecoration(labelText: '正则表达式'),
-              maxLines: 3,
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: exampleController,
-              decoration: const InputDecoration(labelText: '示例文本'),
-              maxLines: 2,
+            ElevatedButton(
+              onPressed: () async {
+                if (nameController.text.isEmpty ||
+                    ruleController.text.isEmpty) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(const SnackBar(content: Text('名称和规则不能为空')));
+                  return;
+                }
+
+                // 更新规则
+                final updatedRule = rule.copyWith(
+                  name: nameController.text,
+                  rule: ruleController.text,
+                  example: exampleController.text.isEmpty
+                      ? null
+                      : exampleController.text,
+                );
+
+                try {
+                  await appDb.txtTocRuleDao.updateTxtTocRule(rule: updatedRule);
+                  if (!context.mounted) return;
+                  Navigator.pop(context);
+                  // 重新加载列表
+                  await _loadRules();
+                } catch (e) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
+                }
+              },
+              child: const Text('保存'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameController.text.isEmpty || ruleController.text.isEmpty) {
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text('名称和规则不能为空')));
-                return;
-              }
-
-              // 更新规则
-              final updatedRule = rule.copyWith(
-                name: nameController.text,
-                rule: ruleController.text,
-                example: exampleController.text.isEmpty
-                    ? null
-                    : exampleController.text,
-              );
-
-              try {
-                await appDb.txtTocRuleDao.updateTxtTocRule(rule: updatedRule);
-                if (!context.mounted) return;
-                Navigator.pop(context);
-                // 重新加载列表
-                await _loadRules();
-              } catch (e) {
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text('保存失败: $e')));
-              }
-            },
-            child: const Text('保存'),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      nameController.dispose();
+      ruleController.dispose();
+      exampleController.dispose();
+    }
   }
 
   void _deleteRule(TxtTocRule rule) {
@@ -248,80 +255,87 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
     );
   }
 
-  void _addNewRule() {
+  Future<void> _addNewRule() async {
     final nameController = TextEditingController();
     final ruleController = TextEditingController();
     final exampleController = TextEditingController();
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('添加规则'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(labelText: '规则名称'),
+    try {
+      await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('添加规则'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: '规则名称'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: ruleController,
+                decoration: const InputDecoration(labelText: '正则表达式'),
+                maxLines: 3,
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: exampleController,
+                decoration: const InputDecoration(labelText: '示例文本（可选）'),
+                maxLines: 2,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('取消'),
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: ruleController,
-              decoration: const InputDecoration(labelText: '正则表达式'),
-              maxLines: 3,
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: exampleController,
-              decoration: const InputDecoration(labelText: '示例文本（可选）'),
-              maxLines: 2,
+            ElevatedButton(
+              onPressed: () async {
+                if (nameController.text.isEmpty ||
+                    ruleController.text.isEmpty) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(const SnackBar(content: Text('名称和规则不能为空')));
+                  return;
+                }
+
+                // 创建新规则
+                final newRule = TxtTocRule(
+                  id: DateTime.now().millisecondsSinceEpoch,
+                  name: nameController.text,
+                  rule: ruleController.text,
+                  example: exampleController.text.isEmpty
+                      ? null
+                      : exampleController.text,
+                  enable: true,
+                  serialNumber: 0,
+                );
+
+                try {
+                  await appDb.txtTocRuleDao.insertTxtTocRule(rule: newRule);
+                  if (!context.mounted) return;
+                  Navigator.pop(context);
+                  // 重新加载列表
+                  await _loadRules();
+                } catch (e) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text('添加失败: $e')));
+                }
+              },
+              child: const Text('添加'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameController.text.isEmpty || ruleController.text.isEmpty) {
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text('名称和规则不能为空')));
-                return;
-              }
-
-              // 创建新规则
-              final newRule = TxtTocRule(
-                id: DateTime.now().millisecondsSinceEpoch,
-                name: nameController.text,
-                rule: ruleController.text,
-                example: exampleController.text.isEmpty
-                    ? null
-                    : exampleController.text,
-                enable: true,
-                serialNumber: 0,
-              );
-
-              try {
-                await appDb.txtTocRuleDao.insertTxtTocRule(rule: newRule);
-                if (!context.mounted) return;
-                Navigator.pop(context);
-                // 重新加载列表
-                await _loadRules();
-              } catch (e) {
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text('添加失败: $e')));
-              }
-            },
-            child: const Text('添加'),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      nameController.dispose();
+      ruleController.dispose();
+      exampleController.dispose();
+    }
   }
 }

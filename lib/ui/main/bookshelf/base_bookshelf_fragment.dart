@@ -761,14 +761,15 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
     // 捕获 BuildContext，避免跨 await 使用
     final dialogContext = context;
 
+    // 在 showDialog 之外创建控制器，避免 Consumer.builder 重建时重建控制器导致泄漏与输入丢失
+    final controller = TextEditingController();
+
     showDialog(
       context: dialogContext,
       builder: (context) {
         // 使用 Consumer 访问 Riverpod ref
         return Consumer(
           builder: (context, ref, child) {
-            final controller = TextEditingController();
-
             return AlertDialog(
               title: Text(
                 'import_bookshelf'.getString(context),
@@ -850,7 +851,10 @@ mixin BaseBookshelfFragmentMixin<T extends StatefulWidget> on State<T> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      // 对话框关闭后释放控制器，避免内存泄漏
+      controller.dispose();
+    });
   }
 
   /// 切换书架展示样式（对应原项目 BaseBookshelfFragment Line 221-228）

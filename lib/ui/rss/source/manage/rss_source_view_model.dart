@@ -27,12 +27,11 @@ class RssSourceViewModel extends StateNotifier<void> {
     final minOrder = await appDb.rssSourceDao.minOrder;
     final newMinOrder = minOrder - 1;
 
-    // 批量更新（对应原项目 Line 27-30）
+    // 批量更新（对应原项目 Line 27-30，单事务批量更新避免 N+1 事务开销）
     for (var i = 0; i < sources.length; i++) {
-      final source = sources[i];
-      source.customOrder = newMinOrder - i;
-      await appDb.rssSourceDao.updateRssSource(rssSource: source);
+      sources[i].customOrder = newMinOrder - i;
     }
+    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
   }
 
   /// 置底源（对应原项目 Line 34-43）
@@ -46,12 +45,11 @@ class RssSourceViewModel extends StateNotifier<void> {
     final maxOrder = await appDb.rssSourceDao.maxOrder;
     final newMaxOrder = maxOrder + 1;
 
-    // 批量更新（对应原项目 Line 38-41）
+    // 批量更新（对应原项目 Line 38-41，单事务批量更新避免 N+1 事务开销）
     for (var i = 0; i < sources.length; i++) {
-      final source = sources[i];
-      source.customOrder = newMaxOrder + i;
-      await appDb.rssSourceDao.updateRssSource(rssSource: source);
+      sources[i].customOrder = newMaxOrder + i;
     }
+    await appDb.rssSourceDao.updateRssSource(rssSourcesList: sources);
   }
 
   /// 删除源（对应原项目 Line 45-49）

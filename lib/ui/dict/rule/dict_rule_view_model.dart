@@ -135,11 +135,11 @@ class DictRuleViewModel extends StateNotifier<DictRuleState> {
       final item = allRules.removeAt(oldIndex);
       allRules.insert(newIndex, item);
 
-      // 更新所有规则的 sortNumber
+      // 更新所有规则的 sortNumber（批量更新避免 N+1 事务开销）
       for (var i = 0; i < allRules.length; i++) {
         allRules[i] = allRules[i].copyWith(sortNumber: i + 1);
-        await appDb.dictRuleDao.updateDictRule(dictRule: allRules[i]);
       }
+      await appDb.dictRuleDao.updateDictRule(dictRuleList: allRules);
     } catch (e) {
       Debug.log(msg: '拖拽排序失败: $e', print: false);
     }

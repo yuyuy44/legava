@@ -22,6 +22,15 @@ class _MangaMenuState extends ConsumerState<MangaMenu>
   late AnimationController _animationController;
   late Animation<double> _topAnimation;
   late Animation<double> _bottomAnimation;
+  // 预计算 Tween<Offset>，避免在 AnimatedBuilder.builder 每帧分配（300ms 动画期间）
+  late final Animation<Offset> _topSlideAnimation = Tween<Offset>(
+    begin: const Offset(0, -1),
+    end: Offset.zero,
+  ).animate(_topAnimation);
+  late final Animation<Offset> _bottomSlideAnimation = Tween<Offset>(
+    begin: const Offset(0, 1),
+    end: Offset.zero,
+  ).animate(_bottomAnimation);
 
   @override
   void initState() {
@@ -146,10 +155,7 @@ class _MangaMenuState extends ConsumerState<MangaMenu>
 
             // 顶部工具栏
             SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, -1),
-                end: Offset.zero,
-              ).animate(_topAnimation),
+              position: _topSlideAnimation,
               child: AppBar(
                 automaticallyImplyLeading: false,
                 title: Text(book?.name ?? '漫画阅读器'),
@@ -168,10 +174,7 @@ class _MangaMenuState extends ConsumerState<MangaMenu>
 
             // 底部菜单
             SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 1),
-                end: Offset.zero,
-              ).animate(_bottomAnimation),
+              position: _bottomSlideAnimation,
               child: Container(
                 color:
                     Theme.of(context).bottomAppBarTheme.color ??

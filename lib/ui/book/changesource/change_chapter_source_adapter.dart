@@ -46,6 +46,16 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
   final List<SearchBook> items;
   final ChangeChapterSourceCallback callback;
 
+  // 静态缓存：Colors.grey.shadeXXX 非 const，每次 build 都会创建新对象，提取为 static final 避免重复分配
+  static final Color _greyShade200 = Colors.grey.shade200;
+  static final Color _greyShade300 = Colors.grey.shade300;
+  static final Color _greyShade500 = Colors.grey.shade500;
+  static final Color _greyShade600 = Colors.grey.shade600;
+  static final Color _greyShade700 = Colors.grey.shade700;
+  static final TextStyle _authorStyle = TextStyle(fontSize: 14, color: _greyShade600);
+  static final TextStyle _lastChapterStyle = TextStyle(fontSize: 13, color: _greyShade700);
+  static final TextStyle _originStyle = TextStyle(fontSize: 12, color: _greyShade500);
+
   const ChangeChapterSourceAdapter({
     super.key,
     required this.items,
@@ -73,7 +83,7 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+          border: Border(bottom: BorderSide(color: _greyShade200)),
         ),
         child: Row(
           children: [
@@ -102,14 +112,14 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
                   // 作者
                   Text(
                     item.author,
-                    style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+                    style: _authorStyle,
                   ),
                   const SizedBox(height: 4),
 
                   // 最新章节
                   Text(
                     item.getDisplayLastChapterTitle(),
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+                    style: _lastChapterStyle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -135,10 +145,7 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
                         '响应时间: ${item.respondTime}ms',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade500,
-                        ),
+                        style: _originStyle,
                       ),
                     ),
                 ],
@@ -153,7 +160,7 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
                 IconButton(
                   icon: Icon(
                     Icons.thumb_up,
-                    color: score > 0 ? Colors.red : Colors.grey.shade300,
+                    color: score > 0 ? Colors.red : _greyShade300,
                     size: 20,
                   ),
                   onPressed: () {
@@ -169,7 +176,7 @@ class ChangeChapterSourceAdapter extends StatelessWidget {
                 IconButton(
                   icon: Icon(
                     Icons.thumb_down,
-                    color: score < 0 ? Colors.blue : Colors.grey.shade300,
+                    color: score < 0 ? Colors.blue : _greyShade300,
                     size: 20,
                   ),
                   onPressed: () {

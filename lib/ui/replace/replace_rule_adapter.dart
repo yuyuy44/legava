@@ -56,15 +56,14 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
       },
       itemBuilder: (context, index) {
         final rule = widget.rules[index];
-        return _buildRuleItem(rule);
+        return _buildRuleItem(rule, index);
       },
     );
   }
 
   /// 构建规则项 - 对应原项目 item_replace_rule.xml
-  Widget _buildRuleItem(ReplaceRule rule) {
+  Widget _buildRuleItem(ReplaceRule rule, int index) {
     final isSelected = widget.selected.contains(rule);
-    final index = widget.rules.indexOf(rule);
 
     return ReorderableDelayedDragStartListener(
       key: ValueKey(rule.id),

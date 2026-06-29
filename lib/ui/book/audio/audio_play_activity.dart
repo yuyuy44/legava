@@ -192,7 +192,30 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
 
   @override
   Widget build(BuildContext context) {
-    final audioState = ref.watch(audioPlayProvider);
+    // outer 仅订阅低/中频字段，高频 durChapterPos/bufferProgress 通过 Consumer 隔离避免播放进度触发整页重建
+    // AudioPlayState 无 == override，用 record selector 做结构比较，再重构 AudioPlayState 保留 audioState.xxx 引用
+    final audioFields = ref.watch(audioPlayProvider.select((s) => (
+          s.book,
+          s.bookSource,
+          s.currentChapter,
+          s.isLoading,
+          s.status,
+          s.currentIndex,
+          s.simulatedChapterSize,
+          s.playMode,
+          s.speed,
+        )));
+    final audioState = AudioPlayState(
+      book: audioFields.$1,
+      bookSource: audioFields.$2,
+      currentChapter: audioFields.$3,
+      isLoading: audioFields.$4,
+      status: audioFields.$5,
+      currentIndex: audioFields.$6,
+      simulatedChapterSize: audioFields.$7,
+      playMode: audioFields.$8,
+      speed: audioFields.$9,
+    );
 
     return PopScope(
       canPop: false,
@@ -362,16 +385,24 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
 
                         // 进度条（包含缓冲进度）（对应原项目 Line 293-295）
                         // 使用毫秒为单位的 Slider，对齐原项目 SeekBar 逻辑
-                        Builder(
-                          builder: (context) {
-                            final durAudioSize = audioState.durAudioSize;
-                            final durChapterPos = _adjustProgress
+                        // Consumer 隔离高频字段 durChapterPos/bufferProgress，避免播放进度触发整页重建
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final prog = ref.watch(audioPlayProvider.select((s) => (
+                                  s.durChapterPos,
+                                  s.durAudioSize,
+                                  s.bufferProgress,
+                                )));
+                            final durChapterPos = prog.$1;
+                            final durAudioSize = prog.$2;
+                            final bufferProgress = prog.$3;
+                            final sliderPos = _adjustProgress
                                 ? _dragPositionMs
-                                : audioState.durChapterPos;
+                                : durChapterPos;
                             final sliderMax = durAudioSize > 0
                                 ? durAudioSize.toDouble()
                                 : 1.0;
-                            final sliderValue = durChapterPos
+                            final sliderValue = sliderPos
                                 .toDouble()
                                 .clamp(0.0, sliderMax);
 
@@ -398,10 +429,10 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                                   },
                                 ),
                                 // 缓冲进度指示器
-                                if (audioState.bufferProgress > 0)
+                                if (bufferProgress > 0)
                                   Positioned.fill(
                                     child: LinearProgressIndicator(
-                                      value: audioState.bufferProgress / 100.0,
+                                      value: bufferProgress / 100.0,
                                       backgroundColor: Colors.transparent,
                                       valueColor: AlwaysStoppedAnimation<Color>(
                                         Colors.white.withValues(alpha: 0.3),
@@ -414,23 +445,31 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                         ),
 
                         // 时间显示和定时倒计时（对应原项目 Line 301-304）
-                        Builder(
-                          builder: (context) {
-                            final durAudioSize = audioState.durAudioSize;
-                            final durChapterPos = _adjustProgress
+                        // Consumer 隔离高频字段 durChapterPos，避免播放进度触发整页重建
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final prog = ref.watch(audioPlayProvider.select((s) => (
+                                  s.durChapterPos,
+                                  s.durAudioSize,
+                                  s.timeMinute,
+                                )));
+                            final durChapterPos = prog.$1;
+                            final durAudioSize = prog.$2;
+                            final timeMinute = prog.$3;
+                            final displayPos = _adjustProgress
                                 ? _dragPositionMs
-                                : audioState.durChapterPos;
+                                : durChapterPos;
                             return Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(_toDurationTime(durChapterPos)),
+                                Text(_toDurationTime(displayPos)),
                                 Row(
                                   children: [
-                                    if (audioState.timeMinute > 0)
+                                    if (timeMinute > 0)
                                       Padding(
                                         padding: const EdgeInsets.only(right: 8),
                                         child: Text(
-                                          '${audioState.timeMinute}m',
+                                          '${timeMinute}m',
                                           style: TextStyle(
                                             color: Theme.of(context).primaryColor,
                                           ),

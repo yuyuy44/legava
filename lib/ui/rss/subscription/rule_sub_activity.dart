@@ -53,86 +53,91 @@ class _RuleSubActivityState extends State<RuleSubActivity>
     final urlController = TextEditingController(text: ruleSub?.url ?? '');
     int selectedType = ruleSub?.type ?? 0;
 
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(ruleSub == null ? '添加规则订阅' : '编辑规则订阅'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 类型选择
-            DropdownButtonFormField<int>(
-              initialValue: selectedType,
-              decoration: const InputDecoration(labelText: '类型'),
-              items: const [
-                DropdownMenuItem(value: 0, child: Text('书源')),
-                DropdownMenuItem(value: 1, child: Text('订阅源')),
-                DropdownMenuItem(value: 2, child: Text('替换规则')),
-              ],
-              onChanged: (value) {
-                if (value != null) {
-                  selectedType = value;
-                }
+    try {
+      final result = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(ruleSub == null ? '添加规则订阅' : '编辑规则订阅'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 类型选择
+              DropdownButtonFormField<int>(
+                initialValue: selectedType,
+                decoration: const InputDecoration(labelText: '类型'),
+                items: const [
+                  DropdownMenuItem(value: 0, child: Text('书源')),
+                  DropdownMenuItem(value: 1, child: Text('订阅源')),
+                  DropdownMenuItem(value: 2, child: Text('替换规则')),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    selectedType = value;
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+              // 名称输入
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: '名称'),
+              ),
+              const SizedBox(height: 8),
+              // URL输入
+              TextField(
+                controller: urlController,
+                decoration: const InputDecoration(labelText: 'URL'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop({
+                  'type': selectedType,
+                  'name': nameController.text,
+                  'url': urlController.text,
+                });
               },
-            ),
-            const SizedBox(height: 8),
-            // 名称输入
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(labelText: '名称'),
-            ),
-            const SizedBox(height: 8),
-            // URL输入
-            TextField(
-              controller: urlController,
-              decoration: const InputDecoration(labelText: 'URL'),
+              child: const Text('确定'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop({
-                'type': selectedType,
-                'name': nameController.text,
-                'url': urlController.text,
-              });
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
+      );
 
-    if (result == null || !mounted) return;
+      if (result == null || !mounted) return;
 
-    final newRuleSub = ruleSub ?? RuleSub();
-    newRuleSub.type = result['type'] as int;
-    newRuleSub.name = result['name'] as String;
-    newRuleSub.url = result['url'] as String;
+      final newRuleSub = ruleSub ?? RuleSub();
+      newRuleSub.type = result['type'] as int;
+      newRuleSub.name = result['name'] as String;
+      newRuleSub.url = result['url'] as String;
 
-    // 检查URL是否已存在
-    final existing = await appDb.ruleSubDao.findByUrl(newRuleSub.url);
-    if (existing != null && existing.id != newRuleSub.id) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('URL已存在 (${existing.name})')));
-      return;
+      // 检查URL是否已存在
+      final existing = await appDb.ruleSubDao.findByUrl(newRuleSub.url);
+      if (existing != null && existing.id != newRuleSub.id) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('URL已存在 (${existing.name})')));
+        return;
+      }
+
+      // 保存
+      if (ruleSub == null) {
+        final maxOrder = await appDb.ruleSubDao.maxOrder;
+        newRuleSub.customOrder = maxOrder + 1;
+      }
+      await appDb.ruleSubDao.insertRuleSub(ruleSub: newRuleSub);
+
+      // Stream 监听会自动更新 UI
+    } finally {
+      nameController.dispose();
+      urlController.dispose();
     }
-
-    // 保存
-    if (ruleSub == null) {
-      final maxOrder = await appDb.ruleSubDao.maxOrder;
-      newRuleSub.customOrder = maxOrder + 1;
-    }
-    await appDb.ruleSubDao.insertRuleSub(ruleSub: newRuleSub);
-
-    // Stream 监听会自动更新 UI
   }
 
   /// 打开订阅（导入）（对应原项目 Line 80-92）

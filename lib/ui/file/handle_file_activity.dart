@@ -355,45 +355,49 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
   Future<void> _showInputDirectoryDialog() async {
     final controller = TextEditingController();
 
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('manual_input'.getString(context)),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            hintText: 'enter_directory_path'.getString(context),
+    try {
+      final result = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('manual_input'.getString(context)),
+          content: TextField(
+            controller: controller,
+            decoration: InputDecoration(
+              hintText: 'enter_directory_path'.getString(context),
+            ),
+            autofocus: true,
           ),
-          autofocus: true,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('cancel'.getString(context)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: Text('confirm'.getString(context)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('cancel'.getString(context)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: Text('confirm'.getString(context)),
-          ),
-        ],
-      ),
-    );
+      );
 
-    if (result != null && result.trim().isNotEmpty) {
-      final file = Directory(result.trim());
+      if (result != null && result.trim().isNotEmpty) {
+        final file = Directory(result.trim());
 
-      if (await file.exists() &&
-          await file.stat().then(
-            (stat) => stat.type == FileSystemEntityType.directory,
-          )) {
-        _returnResult(file.path);
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('invalid_directory'.getString(context))),
-          );
+        if (await file.exists() &&
+            await file.stat().then(
+              (stat) => stat.type == FileSystemEntityType.directory,
+            )) {
+          _returnResult(file.path);
+        } else {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('invalid_directory'.getString(context))),
+            );
+          }
         }
       }
+    } finally {
+      controller.dispose();
     }
   }
 

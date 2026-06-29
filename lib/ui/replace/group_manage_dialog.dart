@@ -37,11 +37,11 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
         .read(replaceRuleViewModelProvider.notifier)
         .flowGroups()
         .listen((groups) {
-      if (!mounted) return;
-      setState(() {
-        _groups = groups;
-      });
-    });
+          if (!mounted) return;
+          setState(() {
+            _groups = groups;
+          });
+        });
   }
 
   @override
@@ -88,29 +88,33 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
   Future<void> _addGroup() async {
     final controller = TextEditingController();
 
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('添加分组'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(hintText: '分组名称'),
+    try {
+      final result = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('添加分组'),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(hintText: '分组名称'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('取消'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(controller.text),
+              child: const Text('确定'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
+      );
 
-    if (result != null && result.isNotEmpty) {
-      await ref.read(replaceRuleViewModelProvider.notifier).addGroup(result);
+      if (result != null && result.isNotEmpty) {
+        await ref.read(replaceRuleViewModelProvider.notifier).addGroup(result);
+      }
+    } finally {
+      controller.dispose();
     }
   }
 
@@ -118,31 +122,35 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
   Future<void> _editGroup(String oldGroup) async {
     final controller = TextEditingController(text: oldGroup);
 
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('编辑分组'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(hintText: '分组名称'),
+    try {
+      final result = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('编辑分组'),
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(hintText: '分组名称'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('取消'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(controller.text),
+              child: const Text('确定'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
+      );
 
-    if (result != null && result.isNotEmpty && result != oldGroup) {
-      await ref
-          .read(replaceRuleViewModelProvider.notifier)
-          .upGroup(oldGroup, result);
+      if (result != null && result.isNotEmpty && result != oldGroup) {
+        await ref
+            .read(replaceRuleViewModelProvider.notifier)
+            .upGroup(oldGroup, result);
+      }
+    } finally {
+      controller.dispose();
     }
   }
 

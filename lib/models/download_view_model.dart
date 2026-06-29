@@ -6,6 +6,8 @@
 /// - 通知状态更新
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../services/download_service.dart';
@@ -203,6 +205,8 @@ class DownloadStatistics {
 class DownloadViewModel extends StateNotifier<DownloadState> {
   /// 下载服务实例
   final DownloadService _service;
+  // 保存流订阅引用，便于 dispose 时取消（避免 StateNotifier 销毁后仍接收事件）
+  StreamSubscription<DownloadProgressEvent>? _progressSubscription;
 
   DownloadViewModel(this._service) : super(const DownloadState()) {
     // 监听下载服务的进度更新
@@ -211,9 +215,16 @@ class DownloadViewModel extends StateNotifier<DownloadState> {
 
   void _setupListeners() {
     // 监听DownloadService的进度流
-    _service.progressStream.listen((event) {
+    _progressSubscription = _service.progressStream.listen((event) {
       _updateTaskFromEvent(event);
     });
+  }
+
+  @override
+  void dispose() {
+    _progressSubscription?.cancel();
+    _progressSubscription = null;
+    super.dispose();
   }
 
   /// 从进度事件更新任务状态

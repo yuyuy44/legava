@@ -197,10 +197,11 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
     try {
       final allRules = await appDb.replaceRuleDao.all;
 
+      // 批量更新避免 N+1 事务开销
       for (var i = 0; i < allRules.length; i++) {
         allRules[i].order = i + 1;
-        await appDb.replaceRuleDao.updateReplaceRule(replaceRule: allRules[i]);
       }
+      await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: allRules);
     } catch (e) {
       Debug.log(msg: '重新排序失败: $e', print: false);
     }
@@ -224,11 +225,11 @@ class ReplaceRuleViewModel extends StateNotifier<ReplaceRuleState> {
       final item = allRules.removeAt(oldIndex);
       allRules.insert(newIndex, item);
 
-      // 更新所有规则的 order
+      // 更新所有规则的 order（批量更新避免 N+1 事务开销）
       for (var i = 0; i < allRules.length; i++) {
         allRules[i].order = i + 1;
-        await appDb.replaceRuleDao.updateReplaceRule(replaceRule: allRules[i]);
       }
+      await appDb.replaceRuleDao.updateReplaceRule(replaceRulesList: allRules);
     } catch (e) {
       Debug.log(msg: '拖拽排序失败: $e', print: false);
     }

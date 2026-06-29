@@ -120,6 +120,20 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
       return [const Text('无登录配置')];
     }
 
+    // 清理不再使用的控制器（loginUi 变化时旧字段控制器需 dispose）
+    final activeNames = <String>{};
+    for (final rowUi in loginUi) {
+      if (rowUi.type == RowUiType.text || rowUi.type == RowUiType.password) {
+        activeNames.add(rowUi.name);
+      }
+    }
+    final staleKeys = _controllers.keys
+        .where((key) => !activeNames.contains(key))
+        .toList();
+    for (final key in staleKeys) {
+      _controllers.remove(key)?.dispose();
+    }
+
     final widgets = <Widget>[];
 
     try {
@@ -129,10 +143,11 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
         switch (rowUi.type) {
           case RowUiType.text:
             // 文本输入框（对应原项目 Line 62-71，ItemSourceEditBinding / TextInputLayout 下划线风格）
-            final controller = TextEditingController(
-              text: loginInfo?[rowUi.name] ?? '',
+            // 复用已存在的控制器，避免 build() 重建时丢失用户输入与内存泄漏
+            final controller = _controllers.putIfAbsent(
+              rowUi.name,
+              () => TextEditingController(text: loginInfo?[rowUi.name] ?? ''),
             );
-            _controllers[rowUi.name] = controller;
 
             widgets.add(
               Padding(
@@ -150,10 +165,11 @@ class _SourceLoginDialogState extends ConsumerState<SourceLoginDialog> {
 
           case RowUiType.password:
             // 密码输入框（对应原项目 Line 73-84，ItemSourceEditBinding / TextInputLayout 下划线风格）
-            final controller = TextEditingController(
-              text: loginInfo?[rowUi.name] ?? '',
+            // 复用已存在的控制器，避免 build() 重建时丢失用户输入与内存泄漏
+            final controller = _controllers.putIfAbsent(
+              rowUi.name,
+              () => TextEditingController(text: loginInfo?[rowUi.name] ?? ''),
             );
-            _controllers[rowUi.name] = controller;
 
             widgets.add(
               Padding(

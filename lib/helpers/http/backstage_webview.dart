@@ -417,6 +417,7 @@ class _BackstageWebViewWidget extends StatefulWidget {
 
 class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
   Timer? _timeoutTimer;
+  Timer? _jsEvalTimer;
   bool _isCompleted = false;
 
   @override
@@ -428,6 +429,7 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
   @override
   void dispose() {
     _timeoutTimer?.cancel();
+    _jsEvalTimer?.cancel();
     super.dispose();
   }
 
@@ -546,7 +548,9 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
     // 对应原项目: if (!javaScript.isNullOrEmpty()) { ... mHandler.postDelayed(runnable, 1000L + delayTime) }
     if (widget.webView.javaScript != null &&
         widget.webView.javaScript!.isNotEmpty) {
-      Timer(Duration(milliseconds: 1000 + widget.webView.delayTime), () {
+      _jsEvalTimer?.cancel();
+      _jsEvalTimer = Timer(Duration(milliseconds: 1000 + widget.webView.delayTime), () {
+        if (!mounted) return;
         controller.evaluateJavascript(
           source: 'javascript:${widget.webView.javaScript}',
         );
@@ -560,10 +564,13 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
   void _executeJs(InAppWebViewController controller, String url) {
     // 对应原项目: mHandler.removeCallbacks(runnable!!)
     //           mHandler.postDelayed(runnable!!, 1000 + delayTime)
-    Timer(Duration(milliseconds: 1000 + widget.webView.delayTime), () async {
+    _jsEvalTimer?.cancel();
+    _jsEvalTimer = Timer(Duration(milliseconds: 1000 + widget.webView.delayTime), () async {
+      if (!mounted) return;
       int retryCount = 0;
 
       void tryExecute() async {
+        if (!mounted) return;
         try {
           // 对应原项目: mWebView.get()?.evaluateJavascript(mJavaScript) { handleResult(it) }
           final result = await controller.evaluateJavascript(
@@ -601,7 +608,8 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
 
           retryCount++;
           // 对应原项目: mHandler.postDelayed(this@EvalJsRunnable, 1000)
-          Timer(Duration(milliseconds: 1000), tryExecute);
+          _jsEvalTimer?.cancel();
+          _jsEvalTimer = Timer(Duration(milliseconds: 1000), tryExecute);
         } catch (e) {
           widget.webView._callback?.onError(e);
           widget.webView._destroy();

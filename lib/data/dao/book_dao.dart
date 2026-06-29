@@ -104,6 +104,20 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     return row != null ? _mapToBook(row) : null;
   }
 
+  /// 根据 URL 列表批量获取书籍（Flutter 优化：避免 N+1 查询）
+  ///
+  /// 原项目使用 Room 在 Dispatchers.IO 后台线程逐条查询，Flutter 单 isolate
+  /// 模型下 N 条 await 会阻塞调用方，改用 IN 单查询。
+  /// 返回的列表顺序不保证与输入一致，需要保序的调用方请自行构建 Map 查找。
+  Future<List<b.Book>> getBooksByBookUrls(List<String> bookUrls) async {
+    if (bookUrls.isEmpty) {
+      return [];
+    }
+    final rows =
+        await (select(books)..where((t) => t.bookUrl.isIn(bookUrls))).get();
+    return rows.map((row) => _mapToBook(row)).toList();
+  }
+
   /// 插入书籍（对应原项目 insert）
   ///
   /// 支持单个插入和批量插入：

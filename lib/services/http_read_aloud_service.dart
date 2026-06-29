@@ -45,6 +45,11 @@ class HttpReadAloudService extends BaseReadAloudController {
 
   /// just_audio 播放器实例
   AudioPlayer? _audioPlayer;
+  // 保存音频流订阅引用，便于 dispose 时取消（避免事件回调在 player 销毁后仍触发）
+  StreamSubscription? _playerStateSub;
+  StreamSubscription? _processingStateSub;
+  StreamSubscription? _sequenceStateSub;
+  StreamSubscription? _errorSub;
 
   /// HTTP TTS 配置
   HttpTTS? _httpTTS;
@@ -82,15 +87,23 @@ class HttpReadAloudService extends BaseReadAloudController {
 
   /// 初始化服务
   Future<void> initService() async {
+    // 若已存在旧 player，先取消旧订阅并释放，避免重复初始化时泄漏
+    if (_audioPlayer != null) {
+      await _playerStateSub?.cancel();
+      await _processingStateSub?.cancel();
+      await _sequenceStateSub?.cancel();
+      await _errorSub?.cancel();
+      await _audioPlayer?.dispose();
+    }
     _audioPlayer = AudioPlayer();
 
     // 监听播放状态变化（对应原项目 Player.Listener）
-    _audioPlayer!.playerStateStream.listen((state) {
+    _playerStateSub = _audioPlayer!.playerStateStream.listen((state) {
       _onPlayerStateChanged(state);
     });
 
     // 监听处理状态变化
-    _audioPlayer!.processingStateStream.listen((processingState) {
+    _processingStateSub = _audioPlayer!.processingStateStream.listen((processingState) {
       // 对应原项目 onTimelineChanged
       if (processingState == ProcessingState.idle) {
         // 准备播放列表
@@ -98,7 +111,7 @@ class HttpReadAloudService extends BaseReadAloudController {
     });
 
     // 监听序列索引变化（对应原项目 onMediaItemTransition）
-    _audioPlayer!.sequenceStateStream.listen((sequenceState) {
+    _sequenceStateSub = _audioPlayer!.sequenceStateStream.listen((sequenceState) {
       final currentIndex = sequenceState.currentIndex;
       if (currentIndex != null && currentIndex > 0) {
         _onMediaItemTransition(currentIndex);
@@ -106,7 +119,7 @@ class HttpReadAloudService extends BaseReadAloudController {
     });
 
     // 监听播放错误（对应原项目 onPlayerError）
-    _audioPlayer!.errorStream.listen((error) {
+    _errorSub = _audioPlayer!.errorStream.listen((error) {
       _onPlayerError(error);
     });
 
@@ -724,6 +737,15 @@ class HttpReadAloudService extends BaseReadAloudController {
   /// 释放资源
   Future<void> disposeService() async {
     await dispose();
+    // 先取消流订阅，避免 player dispose 后回调仍触发
+    await _playerStateSub?.cancel();
+    await _processingStateSub?.cancel();
+    await _sequenceStateSub?.cancel();
+    await _errorSub?.cancel();
+    _playerStateSub = null;
+    _processingStateSub = null;
+    _sequenceStateSub = null;
+    _errorSub = null;
     await _audioPlayer?.dispose();
     _audioPlayer = null;
     _httpTTS = null;

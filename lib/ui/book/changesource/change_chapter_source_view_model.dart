@@ -111,6 +111,10 @@ class ChangeChapterSourceViewModel
   final bookSourceDao = appDb.bookSourceDao;
   final bookChapterDao = appDb.bookChapterDao;
   final searchBookDao = appDb.searchBookDao;
+  // filteredResults 缓存：避免 build() 中每次重建都重新过滤（搜索结果追加时高频触发）
+  List<SearchBook>? _filteredCacheValue;
+  List<SearchBook>? _filteredCacheRef;
+  String _filteredCacheKey = '\x00';
 
   /// 是否已停止搜索
   bool _isStopped = false;
@@ -581,12 +585,23 @@ class ChangeChapterSourceViewModel
     if (state.screenKey.isEmpty) {
       return state.searchResults;
     }
-    return state.searchResults.where((item) {
-      final key = state.screenKey.toLowerCase();
+    // 缓存命中：searchResults 引用未变 + screenKey 未变 → 直接返回缓存
+    if (identical(_filteredCacheRef, state.searchResults) &&
+        _filteredCacheKey == state.screenKey &&
+        _filteredCacheValue != null) {
+      return _filteredCacheValue!;
+    }
+    // 提取到 where 外部，避免每个 item 都重算 toLowerCase
+    final key = state.screenKey.toLowerCase();
+    final result = state.searchResults.where((item) {
       return item.originName.toLowerCase().contains(key) ||
           item.name.toLowerCase().contains(key) ||
           item.author.toLowerCase().contains(key);
     }).toList();
+    _filteredCacheRef = state.searchResults;
+    _filteredCacheKey = state.screenKey;
+    _filteredCacheValue = result;
+    return result;
   }
 
   /// 切换分组（对应原项目 onMenuItemClick 中 source_group 逻辑）

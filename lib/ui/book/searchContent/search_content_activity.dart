@@ -72,7 +72,14 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(searchContentViewModelProvider);
+    // outer 仅订阅低/中频字段：replaceEnabled（AppBar）、isLoading（搜索框停止按钮）
+    // 高频字段 searchedChapters（每章更新）通过 Consumer 隔离到进度区域，避免整页重建
+    final replaceEnabled = ref.watch(
+      searchContentViewModelProvider.select((s) => s.replaceEnabled),
+    );
+    final isLoading = ref.watch(
+      searchContentViewModelProvider.select((s) => s.isLoading),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -90,7 +97,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
             itemBuilder: (context) => [
               CheckedPopupMenuItem<String>(
                 value: 'enable_replace',
-                checked: state.replaceEnabled,
+                checked: replaceEnabled,
                 child: const Text('替换'),
               ),
             ],
@@ -111,7 +118,7 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     // 搜索中显示停止按钮（对应原项目 fbStop）
-                    if (state.isLoading)
+                    if (isLoading)
                       IconButton(
                         icon: const Icon(Icons.stop_circle),
                         tooltip: '停止搜索',
@@ -142,19 +149,36 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
           ),
 
           // 搜索进度和结果统计（对应原项目 tvCurrentSearchInfo）
-          if (state.isLoading || state.searchResultCounts > 0 || state.searchCancelled)
-            Padding(
+          // Consumer 隔离高频字段 searchedChapters，避免每章更新触发整页重建
+          Consumer(builder: (context, ref, _) {
+            final progress = ref.watch(searchContentViewModelProvider.select((s) => (
+                  s.isLoading,
+                  s.searchCancelled,
+                  s.searchedChapters,
+                  s.totalChapters,
+                  s.searchResultCounts,
+                )));
+            final pIsLoading = progress.$1;
+            final searchCancelled = progress.$2;
+            final searchedChapters = progress.$3;
+            final totalChapters = progress.$4;
+            final searchResultCounts = progress.$5;
+
+            if (!pIsLoading && searchResultCounts == 0 && !searchCancelled) {
+              return const SizedBox.shrink();
+            }
+            return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  if (state.isLoading)
+                  if (pIsLoading)
                     Expanded(
                       child: Text(
-                        '搜索中 ${state.searchedChapters}/${state.totalChapters} 章...',
+                        '搜索中 $searchedChapters/$totalChapters 章...',
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
-                  if (state.searchCancelled)
+                  if (searchCancelled)
                     Expanded(
                       child: Text(
                         '搜索已取消',
@@ -163,14 +187,14 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                         ),
                       ),
                     ),
-                  if (!state.isLoading && !state.searchCancelled && state.searchResultCounts > 0)
+                  if (!pIsLoading && !searchCancelled && searchResultCounts > 0)
                     Expanded(
                       child: Text(
-                        '找到 ${state.searchResultCounts} 个结果',
+                        '找到 $searchResultCounts 个结果',
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
-                  if (state.isLoading && state.totalChapters > 0)
+                  if (pIsLoading && totalChapters > 0)
                     SizedBox(
                       width: 16,
                       height: 16,
@@ -178,49 +202,69 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
                     ),
                 ],
               ),
-            ),
+            );
+          }),
 
           const SizedBox(height: 8),
 
           // 搜索结果列表
+          // Consumer 隔离结果列表，避免进度高频更新触发列表重建
           Expanded(
-            child: state.isLoading && state.searchResults.isEmpty
-                ? const Center(child: CircularProgressIndicator())
-                : state.error != null
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('错误: ${state.error}'),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: () {
-                            ref
-                                .read(searchContentViewModelProvider.notifier)
-                                .initBook(widget.bookUrl);
-                          },
-                          child: const Text('重试'),
-                        ),
-                      ],
-                    ),
-                  )
-                : state.searchResults.isEmpty
-                ? Center(
-                    child: Text(
-                      state.searchCancelled ? '搜索已取消' : '暂无搜索结果',
-                    ),
-                  )
-                : ListView.builder(
-                    controller: _scrollController,
-                    itemCount: state.searchResults.length,
-                    itemBuilder: (context, index) {
-                      final result = state.searchResults[index];
-                      return _buildSearchResultItem(
-                        result,
-                        state.durChapterIndex,
-                      );
-                    },
+            child: Consumer(builder: (context, ref, _) {
+              final results = ref.watch(searchContentViewModelProvider.select((s) => (
+                    s.searchResults,
+                    s.isLoading,
+                    s.error,
+                    s.searchCancelled,
+                    s.durChapterIndex,
+                  )));
+              final searchResults = results.$1;
+              final rIsLoading = results.$2;
+              final error = results.$3;
+              final searchCancelled = results.$4;
+              final durChapterIndex = results.$5;
+
+              if (rIsLoading && searchResults.isEmpty) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (error != null) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('错误: $error'),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: () {
+                          ref
+                              .read(searchContentViewModelProvider.notifier)
+                              .initBook(widget.bookUrl);
+                        },
+                        child: const Text('重试'),
+                      ),
+                    ],
                   ),
+                );
+              }
+              if (searchResults.isEmpty) {
+                return Center(
+                  child: Text(
+                    searchCancelled ? '搜索已取消' : '暂无搜索结果',
+                  ),
+                );
+              }
+              return ListView.builder(
+                controller: _scrollController,
+                itemCount: searchResults.length,
+                itemBuilder: (context, index) {
+                  final result = searchResults[index];
+                  return _buildSearchResultItem(
+                    result,
+                    durChapterIndex,
+                  );
+                },
+              );
+            }),
           ),
 
           // 底部操作栏（对应原项目 llSearchBaseInfo：tvCurrentSearchInfo + ivTop + ivBottom）
@@ -240,14 +284,19 @@ class _SearchContentScreenState extends ConsumerState<SearchContentScreen> {
             child: Row(
               children: [
                 // 搜索信息文字（对应原项目 tvCurrentSearchInfo）
-                Expanded(
-                  child: Text(
-                    '搜索结果: ${state.searchResultCounts}',
-                    style: const TextStyle(fontSize: 12),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+                Consumer(builder: (context, ref, _) {
+                  final searchResultCounts = ref.watch(
+                    searchContentViewModelProvider.select((s) => s.searchResultCounts),
+                  );
+                  return Expanded(
+                    child: Text(
+                      '搜索结果: $searchResultCounts',
+                      style: const TextStyle(fontSize: 12),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  );
+                }),
                 const SizedBox(width: 20),
                 // 跳到顶部按钮（对应原项目 ivSearchContentTop）
                 SizedBox(
