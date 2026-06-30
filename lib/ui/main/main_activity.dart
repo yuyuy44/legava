@@ -19,6 +19,14 @@ import 'package:legado_flutter/services/http_read_aloud_service.dart';
 import 'package:legado_flutter/services/base_read_aloud_service.dart' show ReadAloudStatus;
 import 'package:legado_flutter/services/tts_read_aloud_service.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
+import 'package:legado_flutter/ui/association/import_book_source_dialog.dart';
+import 'package:legado_flutter/ui/association/import_dict_rule_dialog.dart';
+import 'package:legado_flutter/ui/association/import_http_tts_dialog.dart';
+import 'package:legado_flutter/ui/association/import_replace_rule_dialog.dart';
+import 'package:legado_flutter/ui/association/import_rss_source_dialog.dart';
+import 'package:legado_flutter/ui/association/import_theme_dialog.dart';
+import 'package:legado_flutter/ui/association/import_txt_toc_rule_dialog.dart';
+import 'package:legado_flutter/ui/association/on_line_import_view_model.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'main_view_model.dart';
 import 'bookshelf/base_bookshelf_fragment.dart';
@@ -73,6 +81,13 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// 是否已执行启动初始化
   bool _hasPostCreated = false;
 
+  /// 是否曾被切换到后台（用于跳过冷启动时的首次 resumed）
+  bool _hasBeenBackgrounded = false;
+
+  /// 上次检查的剪贴板内容（避免对同一内容重复弹窗）
+  /// 使用 static 保证 State 重建后仍能记住，避免重复弹窗
+  static String? _lastCheckedClipboard;
+
   @override
   void initState() {
     super.initState();
@@ -108,6 +123,202 @@ class _MainActivityState extends ConsumerState<MainActivity>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // 对应原项目 moveTaskToBack / finish 的 Flutter 实现
     // 当 app 进入后台时，Flutter 通过 AppLifecycleState 感知
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _hasBeenBackgrounded = true;
+    } else if (state == AppLifecycleState.resumed &&
+        _hasBeenBackgrounded) {
+      // 应用从后台回到前台，检查剪贴板
+      _checkClipboardForImport();
+    }
+  }
+
+  /// 检查剪贴板是否包含可导入的链接（Flutter 新增功能，原项目无此功能）
+  ///
+  /// 流程：
+  /// 1. 检测剪贴板中是否包含 .json URL
+  /// 2. 弹出确认对话框（检测到网址 xxx，是否读取？）
+  /// 3. 用户确认后读取该网址，并检查是否为书源/订阅源/主题等有效导入类型
+  /// 4. 符合条件 -> 弹出对应的导入弹窗；不符合 -> 弹出消息框提示
+  Future<void> _checkClipboardForImport() async {
+    // 检查功能是否开启
+    if (!AppConfig.instance.clipboardImport) return;
+
+    try {
+      final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
+      final text = clipboardData?.text;
+      if (text == null || text.isEmpty) return;
+
+      // 避免对同一内容重复弹窗
+      if (text == _lastCheckedClipboard) return;
+      _lastCheckedClipboard = text;
+
+      // 提取 URL（匹配以 .json 结尾的 http/https URL）
+      final url = _extractImportUrl(text);
+      if (url == null) return;
+
+      if (!mounted) return;
+
+      // 1. 弹出确认对话框
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('导入提示'),
+          content: Text('检测到网址\n$url\n是否读取？'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('确定'),
+            ),
+          ],
+        ),
+      );
+
+      if (confirmed != true) return;
+      if (!mounted) return;
+
+      // 2. 显示 loading 对话框（正在读取网址）
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            content: const Row(
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(width: 16),
+                Text('正在读取...'),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      // 3. 读取网址并检查类型
+      String? importType;
+      try {
+        final notifier = ref.read(onLineImportProvider.notifier);
+        importType = await notifier.determineType(url);
+      } catch (e) {
+        // 读取失败
+        if (!mounted) return;
+        Navigator.of(context).pop(); // 关闭 loading
+        _showClipboardImportMessage('读取失败: $e');
+        return;
+      }
+
+      if (!mounted) return;
+      Navigator.of(context).pop(); // 关闭 loading
+
+      // 4. 根据类型弹出导入弹窗或错误提示
+      if (importType == null) {
+        _showClipboardImportMessage('该网址不是有效导入地址');
+        return;
+      }
+
+      await _showImportDialogByType(importType, url);
+    } catch (e) {
+      debugPrint('剪贴板检查失败: $e');
+    }
+  }
+
+  /// 从文本中提取可导入的 URL
+  ///
+  /// 匹配 http/https URL，路径以 .json 结尾（可能带 query 或 fragment）。
+  /// 支持从包含 URL 的文本中提取第一个匹配的 URL。
+  String? _extractImportUrl(String text) {
+    final regex = RegExp(
+      r'''https?://[^\s"'<>]+\.json(?:[?#][^\s"'<>]*)?''',
+      caseSensitive: false,
+    );
+    final match = regex.firstMatch(text);
+    return match?.group(0);
+  }
+
+  /// 显示剪贴板导入的消息框（对应"不符合条件弹出消息框"）
+  void _showClipboardImportMessage(String message) {
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('提示'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 根据导入类型显示对应的导入对话框
+  ///
+  /// 对应 OnLineImportActivity._determineType 中的 switch 逻辑
+  Future<void> _showImportDialogByType(String type, String url) async {
+    if (!mounted) return;
+
+    Widget? dialog;
+    switch (type) {
+      case 'bookSource':
+        dialog = ImportBookSourceDialog(source: url);
+      case 'rssSource':
+        dialog = ImportRssSourceDialog(source: url);
+      case 'replaceRule':
+        dialog = ImportReplaceRuleDialog(source: url);
+      case 'txtRule':
+        dialog = ImportTxtTocRuleDialog(source: url);
+      case 'httpTTS':
+        dialog = ImportHttpTtsDialog(source: url);
+      case 'dictRule':
+        dialog = ImportDictRuleDialog(source: url);
+      case 'theme':
+        dialog = ImportThemeDialog(source: url);
+      case 'readConfig':
+        // 阅读配置（ZIP 文件）需要特殊处理：获取字节并导入
+        await _importReadConfigFromClipboard(url);
+        return;
+      default:
+        _showClipboardImportMessage('无法识别导入类型: $type');
+        return;
+    }
+
+    if (!mounted) return;
+    await showDialog(context: context, builder: (context) => dialog!);
+  }
+
+  /// 导入阅读配置（对应 OnLineImportActivity._importReadConfig）
+  Future<void> _importReadConfigFromClipboard(String url) async {
+    try {
+      final notifier = ref.read(onLineImportProvider.notifier);
+      final bytes = await notifier.getBytes(url);
+
+      if (bytes != null && mounted) {
+        await notifier.importReadConfig(bytes);
+        if (!mounted) return;
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('成功'),
+            content: const Text('导入排版成功'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('确定'),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (e) {
+      _showClipboardImportMessage('导入失败: $e');
+    }
   }
 
   /// 构建动态 Tab 列表（对应原项目 upBottomMenu）

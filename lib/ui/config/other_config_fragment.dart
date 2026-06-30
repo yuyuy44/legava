@@ -482,6 +482,18 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
             });
           },
         ),
+
+        // 剪贴板监听导入（Flutter 新增功能，原项目无此功能）
+        SwitchListTile(
+          title: const Text('剪贴板监听导入'),
+          subtitle: const Text('回到应用时检查剪贴板，若为书源/订阅源等链接则弹出导入窗口'),
+          value: AppConfig.instance.clipboardImport,
+          onChanged: (value) {
+            setState(() {
+              AppConfig.instance.clipboardImport = value;
+            });
+          },
+        ),
       ],
     );
   }
