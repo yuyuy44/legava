@@ -510,6 +510,12 @@ class _RssPageState extends ConsumerState<RssPage> {
 
     if (confirmed == true && mounted) {
       await notifier.del([source]);
+      // 删除后手动从列表移除，避免 Drift 嵌套事务导致流不自动触发 UI 更新
+      if (mounted) {
+        setState(() {
+          _sources.removeWhere((s) => s.sourceUrl == source.sourceUrl);
+        });
+      }
     }
   }
 

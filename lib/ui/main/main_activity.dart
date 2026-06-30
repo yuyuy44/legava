@@ -1,6 +1,8 @@
 /// 主界面 - 对应原 Android 项目的 MainActivity.kt
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -88,6 +90,12 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// 使用 static 保证 State 重建后仍能记住，避免重复弹窗
   static String? _lastCheckedClipboard;
 
+  /// 剪贴板检查定时器（Windows 等桌面平台生命周期事件不完善，用定时器补充）
+  Timer? _clipboardCheckTimer;
+
+  /// 是否正在检查剪贴板（防止定时器重入，避免多个对话框同时弹出）
+  bool _isCheckingClipboard = false;
+
   @override
   void initState() {
     super.initState();
@@ -106,6 +114,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
 
   @override
   void dispose() {
+    _clipboardCheckTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     for (final unsubscribe in _eventUnsubscribes) {
       unsubscribe();
@@ -123,8 +132,12 @@ class _MainActivityState extends ConsumerState<MainActivity>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // 对应原项目 moveTaskToBack / finish 的 Flutter 实现
     // 当 app 进入后台时，Flutter 通过 AppLifecycleState 感知
+    debugPrint('AppLifecycleState: $state');
     if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.inactive) {
+      // Windows 上 Alt-Tab 切换窗口通常只触发 inactive，不触发 paused/hidden
+      // 因此将 inactive 也作为后台标志，确保切回窗口时能触发剪贴板检查
       _hasBeenBackgrounded = true;
     } else if (state == AppLifecycleState.resumed &&
         _hasBeenBackgrounded) {
@@ -143,6 +156,10 @@ class _MainActivityState extends ConsumerState<MainActivity>
   Future<void> _checkClipboardForImport() async {
     // 检查功能是否开启
     if (!AppConfig.instance.clipboardImport) return;
+
+    // 防止重入：如果正在检查（如等待用户确认对话框），跳过本次定时器触发
+    if (_isCheckingClipboard) return;
+    _isCheckingClipboard = true;
 
     try {
       final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
@@ -224,6 +241,8 @@ class _MainActivityState extends ConsumerState<MainActivity>
       await _showImportDialogByType(importType, url);
     } catch (e) {
       debugPrint('剪贴板检查失败: $e');
+    } finally {
+      _isCheckingClipboard = false;
     }
   }
 
@@ -448,6 +467,15 @@ class _MainActivityState extends ConsumerState<MainActivity>
       if (!mounted) return;
       _postLoad();
     });
+
+    // 启动剪贴板检查定时器（每 2 秒检查一次）
+    // Windows 等桌面平台 Alt-Tab 切换窗口可能不触发 AppLifecycleState 变化，
+    // 因此用定时器主动轮询剪贴板内容变化，确保在所有平台上都能正常工作。
+    // 在 _onPostCreate 末尾启动，避免与隐私协议等启动对话框冲突。
+    _clipboardCheckTimer = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => _checkClipboardForImport(),
+    );
   }
 
   /// 版本更新日志（对应原项目 upVersion Line 221-244）

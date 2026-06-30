@@ -55,36 +55,49 @@ class _ImportBookSourceDialogState
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(importBookSourceProvider);
+    final screenWidth = MediaQuery.of(context).size.width;
 
     return Dialog(
-      child: SizedBox(
-        width: double.infinity,
-        height: MediaQuery.of(context).size.height * 0.8,
-        child: Column(
-          children: [
-            // Toolbar
-            _buildToolbar(state),
+      // 对应原项目 setLayout(MATCH_PARENT, WRAP_CONTENT)
+      // 窄屏：EdgeInsets.zero 实现宽度铺满（MATCH_PARENT）
+      // 宽屏： symmetric 边距实现悬浮效果，不占全屏幕
+      insetPadding: screenWidth > 600
+          ? const EdgeInsets.symmetric(horizontal: 40, vertical: 24)
+          : EdgeInsets.zero,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          // 对应原项目 WRAP_CONTENT：高度包裹内容，但限制最大高度避免列表过长
+          maxHeight: MediaQuery.of(context).size.height * 0.8,
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Toolbar
+              _buildToolbar(state),
 
-            // 分隔线
-            const Divider(height: 1),
+              // 分隔线
+              const Divider(height: 1),
 
-            // 内容区域
-            Expanded(
-              child: state.isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : state.error != null
-                  ? _buildErrorView(state.error!)
-                  : state.sources.isEmpty
-                  ? const Center(child: Text('格式错误'))
-                  : _buildSourceList(state),
-            ),
+              // 内容区域
+              Flexible(
+                child: state.isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : state.error != null
+                    ? _buildErrorView(state.error!)
+                    : state.sources.isEmpty
+                    ? const Center(child: Text('格式错误'))
+                    : _buildSourceList(state),
+              ),
 
-            // 分隔线
-            const Divider(height: 1),
+              // 分隔线
+              const Divider(height: 1),
 
-            // 底部操作栏
-            _buildFooter(state),
-          ],
+              // 底部操作栏
+              _buildFooter(state),
+            ],
+          ),
         ),
       ),
     );

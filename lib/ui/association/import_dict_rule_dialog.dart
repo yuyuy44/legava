@@ -59,7 +59,9 @@ class _ImportDictRuleDialogState extends ConsumerState<ImportDictRuleDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      insetPadding: EdgeInsets.zero,
+      insetPadding: MediaQuery.of(context).size.width > 600
+          ? const EdgeInsets.symmetric(horizontal: 40, vertical: 24)
+          : EdgeInsets.zero,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
