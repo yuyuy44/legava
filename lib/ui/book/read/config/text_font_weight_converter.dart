@@ -36,8 +36,8 @@ class TextFontWeightConverter {
 
   /// 获取当前字重配置（对应原项目 ReadBookConfig.textBold）
   static int getCurrentWeight() {
-    // 从共享配置中获取 textBold
-    return ReadBookConfig.shareConfig?.textBold ?? 0;
+    // 从配置中获取 textBold（对齐原项目 config 属性，根据 shareLayout 决定来源）
+    return ReadBookConfig.instance.config.textBold;
   }
 
   /// 设置字重配置（对应原项目 ReadBookConfig.textBold = value）

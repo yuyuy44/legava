@@ -273,7 +273,7 @@ class TextLine {
       final fontSize = isTitle
           ? ChapterProvider.titlePaint?.text?.style?.fontSize ?? 16.0
           : ChapterProvider.contentPaint?.text?.style?.fontSize ?? 16.0;
-      final textBold = ReadBookConfig.shareConfig?.textBold ?? 0;
+      final textBold = ReadBookConfig.instance.config.textBold;
       final fontWeight = isTitle
           ? (textBold == 1
                 ? FontWeight.w900

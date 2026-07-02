@@ -178,6 +178,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     // 监听 UP_CONFIG 事件 - 对应原项目 ReadBookActivity.observeLiveBus Line 1640-1656
     _cancelUpConfigListener = observeEvent(EventBus.upConfig, (data) {
       if (data is List) {
+        // 同步 textScaleFactor（对应原项目 spToPx() 中的 fontScale 补偿）
+        // 确保事件触发 upStyle() 时使用最新的系统字体缩放设置
+        ChapterProvider.textScaleFactor =
+            MediaQuery.textScalerOf(context).scale(1.0);
         var needsRebuild = false;
         for (final value in data) {
           switch (value) {
@@ -203,9 +207,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
               }
               break;
             case 6: // upContent
-              _readNotifier.loadContentAwait(
-                _readState.durChapterIndex,
-                upContent: true,
+              // 对齐原项目: readView.upContent(resetPageOffset = false)
+              // 刷新当前页面显示（非重新加载内容），确保样式变更后立即重绘
+              (_readViewKey.currentState as dynamic)?.upContent(
                 resetPageOffset: false,
               );
               break;
@@ -215,7 +219,10 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
             case 8: // upTextLetterSpacing/lineSpacingExtra/paragraphSpacing
               ChapterProvider.upStyle();
               break;
-            case 9: // upTextBold
+            case 9: // upTextBold - 对应原项目 readView.invalidateTextPage()
+              // invalidateTextPage 在 optimizeRender=true 时失效 CanvasRecorder 缓存
+              // 在 optimizeRender=false 时为 no-op（与原项目一致）
+              (_readViewKey.currentState as dynamic)?.invalidateTextPage();
               needsRebuild = true;
               break;
             case 10: // upPadding/upLayout

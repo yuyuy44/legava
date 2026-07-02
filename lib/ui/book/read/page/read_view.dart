@@ -526,6 +526,9 @@ class _ReadViewState extends ConsumerState<ReadView>
   /// 原项目调用 ChapterProvider.upStyle() 后批量更新 3 个页面。
   /// Flutter 中 ChapterProvider.upStyle() 更新静态配置，setState 触发重建。
   void upStyle() {
+    // 同步 textScaleFactor（对应原项目 spToPx() 中的 fontScale 补偿）
+    ChapterProvider.textScaleFactor =
+        MediaQuery.textScalerOf(context).scale(1.0);
     ChapterProvider.upStyle();
     setState(() {});
   }

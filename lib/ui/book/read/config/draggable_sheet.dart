@@ -5,16 +5,22 @@ import 'package:flutter/material.dart';
 ///
 /// 在内容上方添加拉手（横杠），拖动拉手可调整对话框高度。
 /// 首次打开时自适应内容高度，拖动拉手后切换为固定高度模式。
+/// 若指定 initialHeight，则初始使用该固定高度（对应原项目固定 dp 高度的弹窗）。
 class DraggableSheet extends StatefulWidget {
   final Widget child;
 
   /// 拉手颜色，通常传入与文字色一致的颜色
   final Color? handleColor;
 
+  /// 初始固定高度（逻辑像素），对应原项目 setLayout(MATCH_PARENT, fixedDp)
+  /// null = 自适应内容高度（WRAP_CONTENT）
+  final double? initialHeight;
+
   const DraggableSheet({
     super.key,
     required this.child,
     this.handleColor,
+    this.initialHeight,
   });
 
   @override
@@ -27,6 +33,13 @@ class _DraggableSheetState extends State<DraggableSheet> {
 
   /// 用于测量当前渲染高度的 key
   final GlobalKey _key = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    // 使用初始固定高度（对应原项目固定 dp 高度的弹窗，如 MoreConfigDialog 的 360dp）
+    _height = widget.initialHeight;
+  }
 
   /// 拖动开始时测量当前高度，避免在 onDragUpdate 中切换树结构导致手势中断
   void _onVerticalDragStart(DragStartDetails details) {

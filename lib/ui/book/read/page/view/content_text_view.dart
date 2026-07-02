@@ -900,6 +900,10 @@ class _ContentTextViewState extends State<ContentTextView> {
 
   @override
   Widget build(BuildContext context) {
+    // 对应原项目 spToPx() 中的 fontScale 补偿
+    // Flutter 中 TextPainter 不自动应用 MediaQuery.textScaler，需手动设置
+    ChapterProvider.textScaleFactor = MediaQuery.textScalerOf(context).scale(1.0);
+
     return LayoutBuilder(
       builder: (context, constraints) {
         // 检测尺寸变化并触发 onSizeChanged 回调（对应原项目 onSizeChanged）
@@ -914,6 +918,7 @@ class _ContentTextViewState extends State<ContentTextView> {
             isScroll: widget.isScroll,
             callBack: widget.callBack,
             repaintCounter: _repaintCounter, // 传递重绘计数器
+            styleVersion: ChapterProvider.styleVersion, // 传递样式版本号
           ),
         );
       },
@@ -928,6 +933,7 @@ class ContentTextPainter extends CustomPainter {
   final bool isScroll;
   final CallBack callBack;
   final int repaintCounter; // 重绘计数器，用于触发重绘
+  final int styleVersion; // 样式版本号，用于触发重绘
 
   ContentTextPainter({
     required this.textPage,
@@ -935,6 +941,7 @@ class ContentTextPainter extends CustomPainter {
     required this.isScroll,
     required this.callBack,
     this.repaintCounter = 0, // 默认为 0
+    this.styleVersion = 0,
   });
 
   @override
@@ -983,7 +990,8 @@ class ContentTextPainter extends CustomPainter {
   bool shouldRepaint(covariant ContentTextPainter oldDelegate) {
     return oldDelegate.textPage != textPage ||
         oldDelegate.pageOffset != pageOffset ||
-        oldDelegate.repaintCounter != repaintCounter; // 检查重绘计数器
+        oldDelegate.repaintCounter != repaintCounter || // 检查重绘计数器
+        oldDelegate.styleVersion != styleVersion; // 检查样式版本号
   }
 }
 

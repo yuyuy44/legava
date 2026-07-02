@@ -4,6 +4,7 @@ import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/models/read_aloud.dart';
 import 'package:legado_flutter/models/read_book.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 import 'read_aloud_config_dialog.dart';
 
 /// 朗读对话框回调（对应原项目 ReadAloudDialog.CallBack）
@@ -22,6 +23,13 @@ class ReadAloudDialogCallBack {
 }
 
 /// 朗读对话框 - 对应原 Android 项目的 ReadAloudDialog.kt
+///
+/// 布局对应 dialog_read_aloud.xml：
+/// 1. Row1: 上一章 | spacer | 上一句 | 播放 | 停止 | 下一句 | spacer | 下一章
+/// 2. Row2: 定时icon(保存) | seekbar(max=180) | "X 分钟"text(选择器)
+/// 3. Row3: 朗读语速 + 值 + spacer + 跟随系统Switch
+///    Row3b: 语速减icon | seekbar(max=45) | 语速加icon
+/// 4. Row4: 目录(60dp) | spacer(2) | 主菜单(60dp) | spacer(2) | 后台(60dp) | spacer(2) | 设置(60dp)
 class ReadAloudDialog extends ConsumerStatefulWidget {
   final ReadAloudDialogCallBack? callBack;
 
@@ -73,6 +81,16 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     action();
   }
 
+  /// 获取底部背景色（对应原项目 context.bottomBackground）
+  Color _getBottomBackgroundColor() {
+    final isNight = AppConfig.instance.isNightTheme;
+    if (isNight) {
+      return Color(AppConfig.instance.colorBottomBackgroundNight);
+    } else {
+      return Color(AppConfig.instance.colorBottomBackground);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // 仅订阅 isSpeaking 字段，避免 paragraphIndex 等高频字段变化导致整对话框重建
@@ -80,248 +98,384 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
       readAloudProvider.select((s) => s.isSpeaking),
     );
     final speechRateEnabled = !_ttsFlowSys;
-    final speechRateLabel = ((_ttsSpeechRate + 5) / 10).toStringAsFixed(1);
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final bgColor =
-        isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+    // 对应原项目 upTtsSpeechRateText: ((value + 5) / 10f).toString()
+    final speechRateValueText = ((_ttsSpeechRate + 5) / 10).toStringAsFixed(1);
+
+    final bgColor = _getBottomBackgroundColor();
+    final isLight = !ColorUtils.isDarkColor(bgColor);
     final textColor = isLight ? Colors.black87 : Colors.white70;
+    final iconColor = textColor.withValues(alpha: 0.7);
 
     return Align(
       alignment: Alignment.bottomCenter,
       child: Material(
         color: bgColor,
-        borderRadius:
-            const BorderRadius.vertical(top: Radius.circular(12)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
         child: SafeArea(
           top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          child: Padding(
+            // 对应原项目 paddingLeft/Right=16dp, paddingTop/Bottom=6dp
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // ========== Row 1: 上一章 | spacer | 上一句 | 播放 | 停止 | 下一句 | spacer | 下一章 ==========
+                _buildChapterAndMediaRow(textColor, isPlaying),
+                // ========== Row 2: 定时icon(保存) | seekbar(max=180) | "X 分钟"text(选择器) ==========
+                _buildTimerRow(textColor, iconColor),
+                // ========== Row 3: 语速区域（标签行 + 滑块行） ==========
+                _buildSpeechRateSection(
+                  textColor,
+                  iconColor,
+                  speechRateEnabled,
+                  speechRateValueText,
+                ),
+                // ========== Row 4: 底部按钮 60dp + weight-2 spacer ==========
+                _buildBottomButtons(iconColor, textColor),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Row 1: 章节导航 + 媒体控制（单行）
+  /// 对应原项目 LinearLayout(horizontal, gravity=center)
+  Widget _buildChapterAndMediaRow(Color textColor, bool isPlaying) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        // 上一章（对应 tv_pre，14sp，padding 10/10，margin 10/10）
+        TextButton(
+          onPressed: () async {
+            await ref
+                .read(readBookProvider.notifier)
+                .moveToPrevChapter(true, toLast: false);
+          },
+          style: TextButton.styleFrom(
+            foregroundColor: textColor,
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+            minimumSize: const Size(0, 0),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: const Text('上一章', style: TextStyle(fontSize: 14)),
+        ),
+        // spacer weight=1（对应 View weight=1）
+        const Expanded(child: SizedBox(height: 1)),
+        // 上一句（对应 iv_play_prev 30x30）
+        _buildMediaIconButton(
+          icon: Icons.skip_previous,
+          tooltip: '上一句',
+          textColor: textColor,
+          onPressed: () =>
+              ref.read(readAloudProvider.notifier).prevParagraph(),
+        ),
+        // 播放/暂停（对应 iv_play_pause 30x30）
+        _buildMediaIconButton(
+          icon: isPlaying ? Icons.pause : Icons.play_arrow,
+          tooltip: isPlaying ? '暂停' : '播放',
+          textColor: textColor,
+          onPressed: () {
+            final cb = widget.callBack?.onClickReadAloud;
+            if (cb != null) {
+              cb();
+              if (mounted) setState(() {});
+            } else if (isPlaying) {
+              ref.read(readAloudProvider.notifier).pause();
+            } else {
+              ref.read(readAloudProvider.notifier).resume();
+            }
+          },
+        ),
+        // 停止（对应 iv_stop 30x30）
+        _buildMediaIconButton(
+          icon: Icons.stop,
+          tooltip: '停止',
+          textColor: textColor,
+          onPressed: () async {
+            final navigator = Navigator.of(context);
+            await ref.read(readAloudProvider.notifier).stop();
+            navigator.pop();
+          },
+        ),
+        // 下一句（对应 iv_play_next 30x30）
+        _buildMediaIconButton(
+          icon: Icons.skip_next,
+          tooltip: '下一句',
+          textColor: textColor,
+          onPressed: () =>
+              ref.read(readAloudProvider.notifier).nextParagraph(),
+        ),
+        // spacer weight=1
+        const Expanded(child: SizedBox(height: 1)),
+        // 下一章（对应 tv_next）
+        TextButton(
+          onPressed: () async {
+            await ref
+                .read(readBookProvider.notifier)
+                .moveToNextChapter(true);
+          },
+          style: TextButton.styleFrom(
+            foregroundColor: textColor,
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+            minimumSize: const Size(0, 0),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: const Text('下一章', style: TextStyle(fontSize: 14)),
+        ),
+      ],
+    );
+  }
+
+  /// 媒体图标按钮（30x30 + 8dp 横向间距，对应原项目 ImageView 30dp + marginLeft/Right 8dp）
+  Widget _buildMediaIconButton({
+    required IconData icon,
+    required String tooltip,
+    required Color textColor,
+    required VoidCallback onPressed,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: IconButton(
+        icon: Icon(icon, color: textColor),
+        iconSize: 24,
+        // 对应原项目 marginLeft/Right=8dp
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+        onPressed: onPressed,
+      ),
+    );
+  }
+
+  /// Row 2: 定时器行
+  /// 对应原项目 LinearLayout(horizontal, gravity=center, padding=6dp)
+  /// - iv_timer (30x30, tooltip=定时): 保存当前 seekbar 值为定时（toast 提示）
+  /// - seek_timer (weight=1, max=180): 拖动改变定时值
+  /// - tv_timer ("%d 分钟"): 点击弹出预设时间选择器
+  Widget _buildTimerRow(Color textColor, Color iconColor) {
+    return Padding(
+      // 对应原项目 padding=6dp
+      padding: const EdgeInsets.all(6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          // iv_timer 30x30 - 保存设定时间（对应原项目 ivTimer.setOnClickListener）
+          IconButton(
+            icon: Icon(Icons.timer, color: iconColor),
+            iconSize: 24,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            tooltip: '定时',
+            onPressed: () {
+              AppConfig.instance.ttsTimer = _ttsTimer;
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('保存设定时间成功！'),
+                  duration: Duration(seconds: 2),
+                ),
+              );
+            },
+          ),
+          // seek_timer weight=1, max=180
+          Expanded(
+            child: Slider(
+              value: _ttsTimer.toDouble().clamp(0, 180),
+              min: 0,
+              max: 180,
+              divisions: 180,
+              label: '$_ttsTimer 分钟',
+              onChanged: (value) {
+                final minute = value.toInt();
+                setState(() => _ttsTimer = minute);
+              },
+              onChangeEnd: (value) {
+                final minute = value.toInt();
+                AppConfig.instance.ttsTimer = minute;
+                ref.read(readAloudProvider.notifier).setTimer(minute);
+                postEvent(EventBus.readAloudDs, minute);
+              },
+            ),
+          ),
+          // tv_timer "%d 分钟" - 点击弹出选择器
+          GestureDetector(
+            onTap: _showTimerSelector,
+            child: Text(
+              '$_ttsTimer 分钟',
+              style: TextStyle(color: textColor),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Row 3: 语速区域
+  /// 对应原项目 LinearLayout(vertical)
+  ///   - LinearLayout(horizontal, padding=8): 朗读语速 | 值 | spacer(weight=1) | Switch跟随系统
+  ///   - LinearLayout(horizontal, center, paddingLeft/Right=6): 减icon(30x30) | seekbar(max=45) | 加icon(30x30)
+  Widget _buildSpeechRateSection(
+    Color textColor,
+    Color iconColor,
+    bool speechRateEnabled,
+    String speechRateValueText,
+  ) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Sub-row 3a: 朗读语速 + 值 + spacer + Switch跟随系统
+        Padding(
+          // 对应原项目 padding=8dp
+          padding: const EdgeInsets.all(8),
+          child: Row(
             children: [
-              // 顶部标题栏
+              Text(
+                '朗读语速',
+                style: TextStyle(color: textColor, fontSize: 14),
+              ),
+              // 对应原项目 paddingHorizontal=3dp
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-                child: Row(
-                  children: [
-                    Text(
-                      '朗读控制',
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      icon: Icon(Icons.close, color: textColor, size: 20),
-                      onPressed: _closeDialog,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Text(
+                  speechRateValueText,
+                  style: TextStyle(color: textColor, fontSize: 14),
                 ),
               ),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          TextButton(
-                            onPressed: () async {
-                              await ref
-                                  .read(readBookProvider.notifier)
-                                  .moveToPrevChapter(true, toLast: false);
-                            },
-                            child: const Text('上一章'),
-                          ),
-                          TextButton(
-                            onPressed: () async {
-                              await ref
-                                  .read(readBookProvider.notifier)
-                                  .moveToNextChapter(true);
-                            },
-                            child: const Text('下一章'),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.skip_previous),
-                            onPressed: () => ref
-                                .read(readAloudProvider.notifier)
-                                .prevParagraph(),
-                            tooltip: '上一段',
-                          ),
-                          IconButton(
-                            icon: Icon(
-                                isPlaying ? Icons.pause : Icons.play_arrow),
-                            iconSize: 40,
-                            onPressed: () {
-                              final cb = widget.callBack?.onClickReadAloud;
-                              if (cb != null) {
-                                cb();
-                                if (mounted) setState(() {});
-                              } else if (isPlaying) {
-                                ref.read(readAloudProvider.notifier).pause();
-                              } else {
-                                ref.read(readAloudProvider.notifier).resume();
-                              }
-                            },
-                            tooltip: isPlaying ? '暂停' : '播放',
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.skip_next),
-                            onPressed: () => ref
-                                .read(readAloudProvider.notifier)
-                                .nextParagraph(),
-                            tooltip: '下一段',
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.stop),
-                            onPressed: () async {
-                              final navigator = Navigator.of(context);
-                              await ref
-                                  .read(readAloudProvider.notifier)
-                                  .stop();
-                              navigator.pop();
-                            },
-                            tooltip: '停止',
-                          ),
-                        ],
-                      ),
-                      const Divider(),
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('跟随系统语速'),
-                        value: _ttsFlowSys,
-                        onChanged: (value) {
-                          if (value == null) return;
-                          setState(() {
-                            _ttsFlowSys = value;
-                            AppConfig.instance.ttsFlowSys = value;
-                          });
-                          ref
-                              .read(readAloudProvider.notifier)
-                              .upTtsSpeechRate();
-                        },
-                      ),
-                      Row(
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.remove),
-                            onPressed: speechRateEnabled &&
-                                    _ttsSpeechRate > 0
-                                ? () =>
-                                    _changeSpeechRate(_ttsSpeechRate - 1)
-                                : null,
-                          ),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                Text('语速 $speechRateLabel'),
-                                Slider(
-                                  value: _ttsSpeechRate.toDouble(),
-                                  min: 0,
-                                  max: 20,
-                                  divisions: 20,
-                                  onChanged: speechRateEnabled
-                                      ? (v) =>
-                                          _changeSpeechRate(v.toInt())
-                                      : null,
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.add),
-                            onPressed: speechRateEnabled &&
-                                    _ttsSpeechRate < 20
-                                ? () =>
-                                    _changeSpeechRate(_ttsSpeechRate + 1)
-                                : null,
-                          ),
-                        ],
-                      ),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text('定时关闭（$_ttsTimer 分钟）'),
-                        subtitle: Slider(
-                          value: _ttsTimer.toDouble(),
-                          min: 0,
-                          max: 180,
-                          divisions: 180,
-                          label: '$_ttsTimer 分钟',
-                          onChanged: (value) {
-                            final minute = value.toInt();
-                            setState(() => _ttsTimer = minute);
-                            AppConfig.instance.ttsTimer = minute;
-                            ref
-                                .read(readAloudProvider.notifier)
-                                .setTimer(minute);
-                            postEvent(EventBus.readAloudDs, minute);
-                          },
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.timer),
-                          onPressed: _showTimerSelector,
-                        ),
-                      ),
-                      Row(
-                        children: [
-                          _BottomButton(
-                            icon: Icons.list,
-                            label: '目录',
-                            onPressed:
-                                widget.callBack?.openChapterList == null
-                                    ? null
-                                    : () => _runCallback(
-                                        widget.callBack!.openChapterList),
-                          ),
-                          _BottomButton(
-                            icon: Icons.menu,
-                            label: '菜单',
-                            onPressed:
-                                widget.callBack?.showMenuBar == null
-                                    ? null
-                                    : () => _runCallback(
-                                        widget.callBack!.showMenuBar),
-                          ),
-                          _BottomButton(
-                            icon: Icons.visibility_off,
-                            label: '后台',
-                            onPressed: widget.callBack?.finish == null
-                                ? _closeDialog
-                                : () =>
-                                    _runCallback(widget.callBack!.finish),
-                          ),
-                          _BottomButton(
-                            icon: Icons.settings,
-                            label: '设置',
-                            onPressed: () {
-                              _closeDialog();
-                              showModalBottomSheet(
-                                context: context,
-                                isScrollControlled: true,
-                                backgroundColor: Colors.transparent,
-                                builder: (_) =>
-                                    const ReadAloudConfigDialog(),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                  ),
-                ),
+              const Spacer(),
+              // 对应原项目 ThemeSwitch "跟随系统"
+              Text(
+                '跟随系统',
+                style: TextStyle(color: textColor, fontSize: 14),
+              ),
+              Switch(
+                value: _ttsFlowSys,
+                onChanged: (value) {
+                  setState(() {
+                    _ttsFlowSys = value;
+                    AppConfig.instance.ttsFlowSys = value;
+                  });
+                  ref.read(readAloudProvider.notifier).upTtsSpeechRate();
+                },
               ),
             ],
           ),
         ),
+        // Sub-row 3b: 减icon | seekbar(max=45) | 加icon
+        Padding(
+          // 对应原项目 paddingLeft/Right=6dp
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // iv_tts_speech_reduce 30x30 - tooltip "语速减"
+              IconButton(
+                icon: Icon(Icons.remove, color: iconColor),
+                iconSize: 24,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                tooltip: '语速减',
+                onPressed: speechRateEnabled && _ttsSpeechRate > 0
+                    ? () => _changeSpeechRate(_ttsSpeechRate - 1)
+                    : null,
+              ),
+              // seek_tts_speechRate weight=1, max=45
+              Expanded(
+                child: Slider(
+                  value: _ttsSpeechRate.toDouble().clamp(0, 45),
+                  min: 0,
+                  max: 45,
+                  divisions: 45,
+                  onChanged: speechRateEnabled
+                      ? (v) => _changeSpeechRate(v.toInt())
+                      : null,
+                ),
+              ),
+              // iv_tts_speech_add 30x30 - tooltip "语速加"
+              IconButton(
+                icon: Icon(Icons.add, color: iconColor),
+                iconSize: 24,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                tooltip: '语速加',
+                onPressed: speechRateEnabled && _ttsSpeechRate < 45
+                    ? () => _changeSpeechRate(_ttsSpeechRate + 1)
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Row 4: 底部按钮行
+  /// 对应原项目 LinearLayout(horizontal, marginTop=8dp)
+  /// - 目录(60dp) | spacer(weight=2) | 主菜单(60dp) | spacer(weight=2) | 后台(60dp) | spacer(weight=2) | 设置(60dp)
+  Widget _buildBottomButtons(Color iconColor, Color textColor) {
+    return Padding(
+      // 对应原项目 marginTop=8dp
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 60,
+            child: _BottomButton(
+              icon: Icons.toc,
+              label: '目录',
+              iconColor: iconColor,
+              textColor: textColor,
+              onPressed: widget.callBack?.openChapterList == null
+                  ? null
+                  : () => _runCallback(widget.callBack!.openChapterList),
+            ),
+          ),
+          const Spacer(flex: 2),
+          SizedBox(
+            width: 60,
+            child: _BottomButton(
+              icon: Icons.menu,
+              label: '主菜单',
+              iconColor: iconColor,
+              textColor: textColor,
+              onPressed: widget.callBack?.showMenuBar == null
+                  ? null
+                  : () => _runCallback(widget.callBack!.showMenuBar),
+            ),
+          ),
+          const Spacer(flex: 2),
+          SizedBox(
+            width: 60,
+            child: _BottomButton(
+              icon: Icons.visibility_off,
+              label: '后台',
+              iconColor: iconColor,
+              textColor: textColor,
+              onPressed: widget.callBack?.finish == null
+                  ? _closeDialog
+                  : () => _runCallback(widget.callBack!.finish),
+            ),
+          ),
+          const Spacer(flex: 2),
+          SizedBox(
+            width: 60,
+            child: _BottomButton(
+              icon: Icons.settings,
+              label: '设置',
+              iconColor: iconColor,
+              textColor: textColor,
+              onPressed: () {
+                _closeDialog();
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (_) => const ReadAloudConfigDialog(),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -339,25 +493,20 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (dialogContext) {
-        final isLight =
-            Theme.of(dialogContext).brightness == Brightness.light;
-        final bgColor =
-            isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
-        final textColor =
-            isLight ? Colors.black87 : Colors.white70;
+        final bgColor = _getBottomBackgroundColor();
+        final isLight = !ColorUtils.isDarkColor(bgColor);
+        final textColor = isLight ? Colors.black87 : Colors.white70;
 
         return Align(
           alignment: Alignment.bottomCenter,
           child: Material(
             color: bgColor,
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(12)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
             child: SafeArea(
               top: false,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // 顶部标题栏
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
                     child: Row(
@@ -372,8 +521,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                         ),
                         const Spacer(),
                         IconButton(
-                          icon: Icon(Icons.close,
-                              color: textColor, size: 20),
+                          icon: Icon(Icons.close, color: textColor, size: 20),
                           onPressed: () => Navigator.pop(dialogContext),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
@@ -383,7 +531,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                   ),
                   ...times.map(
                     (m) => ListTile(
-                      title: Text('$m 分钟'),
+                      title: Text('$m 分钟', style: TextStyle(color: textColor)),
                       onTap: () => Navigator.pop(dialogContext, m),
                     ),
                   ),
@@ -402,40 +550,42 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
   }
 }
 
-/// 底部垂直图标+文字按钮，等宽排列，对应原项目 LinearLayout(vertical)
+/// 底部垂直图标+文字按钮，固定 60dp 宽，对应原项目 LinearLayout(vertical, width=60dp)
 class _BottomButton extends StatelessWidget {
   final IconData icon;
   final String label;
+  final Color iconColor;
+  final Color textColor;
   final VoidCallback? onPressed;
 
   const _BottomButton({
     required this.icon,
     required this.label,
+    required this.iconColor,
+    required this.textColor,
     this.onPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final iconColor = isLight ? Colors.black54 : Colors.white60;
-
-    return Expanded(
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 22, color: iconColor),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: TextStyle(fontSize: 12, color: iconColor),
-              ),
-            ],
-          ),
+    return InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        // 对应原项目 paddingBottom=7dp
+        padding: const EdgeInsets.only(bottom: 7),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 对应原项目 ImageView maxHeight=20dp
+            Icon(icon, size: 20, color: iconColor),
+            // 对应原项目 marginTop=3dp
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: TextStyle(fontSize: 12, color: textColor),
+            ),
+          ],
         ),
       ),
     );

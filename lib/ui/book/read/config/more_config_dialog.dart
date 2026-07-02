@@ -87,7 +87,6 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
       textColor = ColorUtils.getContrastColor(bgColor);
     }
 
-    final dividerColor = textColor.withValues(alpha: 0.12);
     // 获取主题强调色
     final accentColor = _getAccentColor();
 
@@ -108,6 +107,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
           top: false,
           child: DraggableSheet(
             handleColor: textColor,
+            // 对应原项目 MoreConfigDialog.onStart: setLayout(MATCH_PARENT, 360.dpToPx())
+            initialHeight: 360,
             child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -117,9 +118,9 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
+                    // 顺序对应原项目 pref_config_read.xml（扁平列表，无分类分组）
                     children: [
-                      // ===== 屏幕设置区域 =====
-                      _buildSectionTitle('屏幕设置', accentColor),
+                      // 1. screenOrientation
                       _buildListPreference(
                         title: '屏幕方向',
                         options: _screenOrientationOptions,
@@ -131,6 +132,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                           setState(() {});
                         },
                       ),
+                      // 2. keep_light
                       _buildListPreference(
                         title: '屏幕超时',
                         options: _keepLightOptions,
@@ -143,6 +145,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                           setState(() {});
                         },
                       ),
+                      // 3. hideStatusBar
                       _buildSwitchTile(
                         title: '隐藏状态栏',
                         value: AppConfig.instance.hideStatusBar,
@@ -154,6 +157,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                           setState(() {});
                         },
                       ),
+                      // 4. hideNavigationBar
                       _buildSwitchTile(
                         title: '隐藏导航栏',
                         value: AppConfig.instance.hideNavigationBar,
@@ -165,19 +169,21 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                           setState(() {});
                         },
                       ),
+                      // 5. readBodyToLh
                       _buildSwitchTile(
-                        title: '全屏布局',
+                        // 对应原项目 R.string.read_body_to_lh = "扩展到刘海"
+                        title: '扩展到刘海',
                         value: AppConfig.instance.readBodyToLh,
                         textColor: textColor,
                         accentColor: accentColor,
                         onChanged: (value) {
                           AppConfig.instance.readBodyToLh = value;
                           // 对应原项目 PreferKey.readBodyToLh -> activity?.recreate()
-                          // 全屏布局变更需要重建页面，通过 EventBus 通知阅读器重建
                           postEvent(EventBus.upConfig, [0, 2]);
                           setState(() {});
                         },
                       ),
+                      // 6. paddingDisplayCutouts
                       _buildSwitchTile(
                         title: '填充刘海区域',
                         value: AppConfig.instance.paddingDisplayCutouts,
@@ -189,10 +195,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                           setState(() {});
                         },
                       ),
-                      _buildDivider(dividerColor),
-
-                      // ===== 排版设置区域 =====
-                      _buildSectionTitle('排版设置', accentColor),
+                      // 7. doubleHorizontalPage
                       _buildListPreference(
                         title: '平板/横屏双页',
                         options: _doubleHorizontalPageOptions,
@@ -206,162 +209,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                           setState(() {});
                         },
                       ),
-                      _buildSwitchTile(
-                        title: '使用自定义中文分行',
-                        value: AppConfig.instance.useZhLayout,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.useZhLayout = value;
-                          setState(() {});
-                        },
-                      ),
-                      _buildSwitchTile(
-                        title: '文字两端对齐',
-                        value: AppConfig.instance.textFullJustify,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.textFullJustify = value;
-                          setState(() {});
-                        },
-                      ),
-                      _buildSwitchTile(
-                        title: '底部对齐',
-                        value: AppConfig.instance.textBottomJustify,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.textBottomJustify = value;
-                          setState(() {});
-                        },
-                      ),
-                      _buildDivider(dividerColor),
-
-                      // ===== 翻页设置区域 =====
-                      _buildSectionTitle('翻页设置', accentColor),
-                      _buildSwitchTile(
-                        title: '鼠标滚轮翻页',
-                        value: AppConfig.instance.mouseWheelPage,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.mouseWheelPage = value;
-                          setState(() {});
-                        },
-                      ),
-                      _buildSwitchTile(
-                        title: '音量键翻页',
-                        value: AppConfig.instance.volumeKeyPage,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.volumeKeyPage = value;
-                          setState(() {});
-                        },
-                      ),
-                      _buildSwitchTile(
-                        title: '朗读时音量键翻页',
-                        value: AppConfig.instance.volumeKeyPageOnPlay,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.volumeKeyPageOnPlay = value;
-                          setState(() {});
-                        },
-                      ),
-                      _buildSwitchTile(
-                        title: '长按翻页',
-                        value: AppConfig.instance.keyPageOnLongPress,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.keyPageOnLongPress = value;
-                          setState(() {});
-                        },
-                      ),
-                      _buildSwitchTile(
-                        title: '禁用滚动点击动画',
-                        value: AppConfig.instance.noAnimScrollPage,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.noAnimScrollPage = value;
-                          setState(() {});
-                        },
-                      ),
-                      _buildTapTile(
-                        title: '滑动翻页阈值',
-                        subtitle: '滑动多长距离才会触发滑动翻页（系统默认值 ${AppConfig.instance.pageTouchSlop} px）',
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onTap: () => _showPageTouchSlopDialog(),
-                      ),
-                      _buildDivider(dividerColor),
-
-                      // ===== 阅读行为区域 =====
-                      _buildSectionTitle('阅读行为', accentColor),
-                      _buildSwitchTile(
-                        title: '自动换源',
-                        value: AppConfig.instance.autoChangeSource,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.autoChangeSource = value;
-                          setState(() {});
-                        },
-                      ),
-                      _buildSwitchTile(
-                        title: '长按选择文本',
-                        value: AppConfig.instance.textSelectAble,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.textSelectAble = value;
-                          postEvent(EventBus.upConfig, [7]);
-                          setState(() {});
-                        },
-                      ),
-                      _buildSwitchTile(
-                        title: '显示亮度调节控件',
-                        value: AppConfig.instance.showBrightnessView,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.showBrightnessView = value;
-                          setState(() {});
-                        },
-                      ),
-                      _buildSwitchTile(
-                        title: '点击预览图片',
-                        value: AppConfig.instance.previewImageByClick,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.previewImageByClick = value;
-                          setState(() {});
-                        },
-                      ),
-                      _buildSwitchTile(
-                        title: '禁用返回键',
-                        value: AppConfig.instance.disableReturnKey,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.disableReturnKey = value;
-                          setState(() {});
-                        },
-                      ),
-                      _buildSwitchTile(
-                        title: '展开文本选择菜单',
-                        value: AppConfig.instance.expandTextMenu,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        onChanged: (value) {
-                          AppConfig.instance.expandTextMenu = value;
-                          setState(() {});
-                        },
-                      ),
+                      // 8. progressBarBehavior
                       _buildListPreference(
                         title: '进度条行为',
                         options: _progressBarBehaviorOptions,
@@ -374,27 +222,150 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                           setState(() {});
                         },
                       ),
+                      // 9. useZhLayout
                       _buildSwitchTile(
-                        title: '展示顶部工具栏附加区域',
-                        value: AppConfig.instance.showReadTitleBarAddition,
+                        title: '使用自定义中文分行',
+                        value: AppConfig.instance.useZhLayout,
                         textColor: textColor,
                         accentColor: accentColor,
                         onChanged: (value) {
-                          AppConfig.instance.showReadTitleBarAddition = value;
+                          AppConfig.instance.useZhLayout = value;
                           setState(() {});
                         },
                       ),
+                      // 10. textFullJustify
                       _buildSwitchTile(
-                        title: '工具栏样式跟随页面',
-                        value: AppConfig.instance.readBarStyleFollowPage,
+                        title: '文字两端对齐',
+                        value: AppConfig.instance.textFullJustify,
                         textColor: textColor,
                         accentColor: accentColor,
                         onChanged: (value) {
-                          AppConfig.instance.readBarStyleFollowPage = value;
-                          postEvent(EventBus.updateReadActionBar, true);
+                          AppConfig.instance.textFullJustify = value;
                           setState(() {});
                         },
                       ),
+                      // 11. textBottomJustify
+                      _buildSwitchTile(
+                        // 对应原项目 R.string.text_bottom_justify = "文字底部对齐"
+                        title: '文字底部对齐',
+                        value: AppConfig.instance.textBottomJustify,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.textBottomJustify = value;
+                          setState(() {});
+                        },
+                      ),
+                      // 12. mouseWheelPage
+                      _buildSwitchTile(
+                        title: '鼠标滚轮翻页',
+                        value: AppConfig.instance.mouseWheelPage,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.mouseWheelPage = value;
+                          setState(() {});
+                        },
+                      ),
+                      // 13. volumeKeyPage
+                      _buildSwitchTile(
+                        title: '音量键翻页',
+                        value: AppConfig.instance.volumeKeyPage,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.volumeKeyPage = value;
+                          setState(() {});
+                        },
+                      ),
+                      // 14. volumeKeyPageOnPlay
+                      _buildSwitchTile(
+                        title: '朗读时音量键翻页',
+                        value: AppConfig.instance.volumeKeyPageOnPlay,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.volumeKeyPageOnPlay = value;
+                          setState(() {});
+                        },
+                      ),
+                      // 15. keyPageOnLongPress
+                      _buildSwitchTile(
+                        // 对应原项目 R.string.key_page_on_long_press = "按键长按翻页"
+                        title: '按键长按翻页',
+                        value: AppConfig.instance.keyPageOnLongPress,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.keyPageOnLongPress = value;
+                          setState(() {});
+                        },
+                      ),
+                      // 16. pageTouchSlop
+                      _buildTapTile(
+                        title: '滑动翻页阈值',
+                        subtitle: '滑动多长距离才会触发滑动翻页（系统默认值 ${AppConfig.instance.pageTouchSlop} px）',
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onTap: () => _showPageTouchSlopDialog(),
+                      ),
+                      // 17. autoChangeSource
+                      _buildSwitchTile(
+                        title: '自动换源',
+                        value: AppConfig.instance.autoChangeSource,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.autoChangeSource = value;
+                          setState(() {});
+                        },
+                      ),
+                      // 18. selectText
+                      _buildSwitchTile(
+                        title: '长按选择文本',
+                        value: AppConfig.instance.textSelectAble,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.textSelectAble = value;
+                          postEvent(EventBus.upConfig, [7]);
+                          setState(() {});
+                        },
+                      ),
+                      // 19. showBrightnessView
+                      _buildSwitchTile(
+                        title: '显示亮度调节控件',
+                        value: AppConfig.instance.showBrightnessView,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.showBrightnessView = value;
+                          setState(() {});
+                        },
+                      ),
+                      // 20. noAnimScrollPage
+                      _buildSwitchTile(
+                        title: '禁用滚动点击动画',
+                        value: AppConfig.instance.noAnimScrollPage,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.noAnimScrollPage = value;
+                          setState(() {});
+                        },
+                      ),
+                      // 21. previewImageByClick
+                      _buildSwitchTile(
+                        title: '点击预览图片',
+                        value: AppConfig.instance.previewImageByClick,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.previewImageByClick = value;
+                          setState(() {});
+                        },
+                      ),
+                      // 22. optimizeRender
                       _buildSwitchTile(
                         title: '启用绘制优化',
                         value: AppConfig.instance.optimizeRender,
@@ -407,10 +378,7 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                           setState(() {});
                         },
                       ),
-                      _buildDivider(dividerColor),
-
-                      // ===== 点击区域与按键 =====
-                      _buildSectionTitle('点击与按键', accentColor),
+                      // 23. clickRegionalConfig
                       _buildTapTile(
                         title: '点击区域设置',
                         textColor: textColor,
@@ -427,6 +395,18 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                           );
                         },
                       ),
+                      // 24. disableReturnKey
+                      _buildSwitchTile(
+                        title: '禁用返回键',
+                        value: AppConfig.instance.disableReturnKey,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.disableReturnKey = value;
+                          setState(() {});
+                        },
+                      ),
+                      // 25. customPageKey
                       _buildTapTile(
                         title: '自定义翻页按键',
                         textColor: textColor,
@@ -440,6 +420,40 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
                                 maxWidth: double.infinity),
                             builder: (context) => const PageKeyDialog(),
                           );
+                        },
+                      ),
+                      // 26. expandTextMenu
+                      _buildSwitchTile(
+                        title: '展开文本选择菜单',
+                        value: AppConfig.instance.expandTextMenu,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.expandTextMenu = value;
+                          setState(() {});
+                        },
+                      ),
+                      // 27. showReadTitleAddition
+                      _buildSwitchTile(
+                        title: '展示顶部工具栏附加区域',
+                        value: AppConfig.instance.showReadTitleBarAddition,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.showReadTitleBarAddition = value;
+                          setState(() {});
+                        },
+                      ),
+                      // 28. readBarStyleFollowPage
+                      _buildSwitchTile(
+                        title: '工具栏样式跟随页面',
+                        value: AppConfig.instance.readBarStyleFollowPage,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        onChanged: (value) {
+                          AppConfig.instance.readBarStyleFollowPage = value;
+                          postEvent(EventBus.updateReadActionBar, true);
+                          setState(() {});
                         },
                       ),
                       const SizedBox(height: 8),
@@ -502,31 +516,6 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
           ),
         ],
       ),
-    );
-  }
-
-  /// 构建区域标题
-  Widget _buildSectionTitle(String title, Color accentColor) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          title,
-          style: TextStyle(
-            color: accentColor,
-            fontSize: 12,
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// 构建分隔线
-  Widget _buildDivider(Color dividerColor) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Divider(height: 0.5, thickness: 0.5, color: dividerColor),
     );
   }
 

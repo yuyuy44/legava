@@ -81,6 +81,7 @@ class TextColumn extends BaseColumn {
       text: charData,
       style: TextStyle(
         fontSize: textPainter.text?.style?.fontSize ?? 16.0,
+        fontWeight: textPainter.text?.style?.fontWeight,
         color: Color(textColor),
         letterSpacing: letterSpacing,
       ),

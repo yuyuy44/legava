@@ -41,6 +41,18 @@ class ChapterProvider {
   static int viewWidth = 0;
   static int viewHeight = 0;
 
+  /// 文本缩放因子（对应原项目 sp 单位中的 fontScale）
+  /// 原项目使用 spToPx() = sp * scaledDensity = sp * density * fontScale
+  /// Flutter 中 fontSize 已包含 density（通过 devicePixelRatio），但不含 fontScale
+  /// 此字段补偿 fontScale，使文本大小与原项目一致
+  static double textScaleFactor = 1.0;
+
+  /// 样式版本号（用于触发 ContentTextPainter 重绘）
+  /// 每次 upStyle() 递增，shouldRepaint 检查此值判断是否需要重绘
+  /// 解决字重切换不生效问题：upStyle 更新静态 painters 后，
+  /// textPage 对象未变导致 shouldRepaint 返回 false
+  static int styleVersion = 0;
+
   // 边距
   static int paddingLeft = 0;
   static int paddingTop = 0;
@@ -97,6 +109,10 @@ class ChapterProvider {
 
   /// 更新样式（对应原项目 Line 853-882）
   static void upStyle() {
+    // 递增样式版本号，触发 ContentTextPainter.shouldRepaint 返回 true
+    // 解决字重切换不生效：upStyle 更新静态 painters 后需强制重绘
+    styleVersion++;
+
     // 异步加载自定义字体（对应原项目 getTypeface(ReadBookConfig.textFont)）
     final fontPath = ReadBookConfig.shareConfig?.textFont ?? '';
     if (fontPath.isNotEmpty) {
@@ -107,6 +123,15 @@ class ChapterProvider {
             if (fontFamily != null) {
               // 字体加载完成后，需要重新创建 TextPainter 以应用新字体
               _createTextPainters();
+              // 必须重新计算文本高度和样式，否则新 painters 的 text/style 为空
+              // 导致 TextColumn.draw() 读取 fontWeight 为 null，字重不生效
+              _calculateTextHeight();
+              upLayout();
+              // 递增版本号触发重绘
+              styleVersion++;
+              // 字体加载是异步的，styleVersion++ 不会自动触发重绘
+              // 需发送事件触发 readView.upContent() 刷新当前页面显示
+              postEvent(EventBus.upConfig, [6]);
             }
           })
           .catchError((e) {
@@ -166,11 +191,14 @@ class ChapterProvider {
   static void _calculateTextHeight() {
     final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
     final titleSize = ReadBookConfig.shareConfig?.titleSize ?? 0;
-    final textSize = ReadBookConfig().textSize.toDouble();
-    final titleFontSize = (textSize + titleSize).toInt().toDouble();
+    // 对应原项目 cPaint.textSize = ReadBookConfig.textSize.toFloat().spToPx()
+    // spToPx() = sp * scaledDensity = sp * density * fontScale
+    // Flutter 中 fontSize 已包含 density（通过 devicePixelRatio），需手动补偿 fontScale
+    final textSize = ReadBookConfig().textSize.toDouble() * textScaleFactor;
+    final titleFontSize = (textSize + titleSize * textScaleFactor).toInt().toDouble();
 
     // 根据 textBold 配置选择标题和正文的 FontWeight（对应原项目 getPaints Line 917-933）
-    final textBold = ReadBookConfig.shareConfig?.textBold ?? 0;
+    final textBold = ReadBookConfig.instance.config.textBold;
     final (titleFontWeight, contentFontWeight) = switch (textBold) {
       1 => (FontWeight.w900, FontWeight.bold),
       2 => (FontWeight.normal, FontWeight.w300),
@@ -251,7 +279,8 @@ class ChapterProvider {
   /// 测量缩进宽度
   static double _measureIndentWidth(String bodyIndent) {
     final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
-    final textSize = ReadBookConfig().textSize.toDouble();
+    // 对应原项目 spToPx() 补偿 fontScale
+    final textSize = ReadBookConfig().textSize.toDouble() * textScaleFactor;
     final painter = TextPainter(
       text: TextSpan(
         text: bodyIndent,

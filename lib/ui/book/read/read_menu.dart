@@ -1030,10 +1030,11 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   Widget _buildFloatingButtons(bool isEInkMode) {
     final fabColor = isEInkMode ? Colors.white : _bgColor;
     final fabIconColor = isEInkMode ? Colors.black : _textColor;
+    // 对应原项目 ll_floating_button：paddingStart/End=16dp
+    // 按钮间用 Space(weight=1) 均匀分布，按钮本身 margin=16dp
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           _buildMiniFab(
             icon: Icons.search,
@@ -1042,6 +1043,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
             fabColor: fabColor,
             iconColor: fabIconColor,
           ),
+          const Expanded(flex: 1, child: SizedBox()),
           _buildMiniFab(
             icon: widget.isAutoPaging ? Icons.stop_circle : Icons.play_arrow,
             tooltip: widget.isAutoPaging ? '停止自动翻页' : '自动翻页',
@@ -1049,6 +1051,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
             fabColor: fabColor,
             iconColor: fabIconColor,
           ),
+          const Expanded(flex: 1, child: SizedBox()),
           // 替换规则按钮（对应原项目 fabReplaceRule，点击打开替换规则页面）
           _buildMiniFab(
             icon: Icons.find_replace,
@@ -1057,6 +1060,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
             fabColor: fabColor,
             iconColor: fabIconColor,
           ),
+          const Expanded(flex: 1, child: SizedBox()),
           // 夜间模式按钮（对应原项目 fabNightMode）
           // 原项目：夜间模式用 ic_daytime（太阳图标），日间模式用 ic_brightness（月亮图标）
           _buildMiniFab(
@@ -1271,7 +1275,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     // 对应原项目 weight 比例 1:2:2:2:1（间隔:按钮:间隔:按钮:间隔:按钮:间隔:按钮:间隔）
     return Row(
       children: [
-        // 左侧间距
+        // 左侧间距（原项目 weight=1）
         const Expanded(flex: 1, child: SizedBox()),
         // 目录按钮
         _buildMenuButton(
@@ -1280,7 +1284,8 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           onPressed: widget.onCatalog,
           textColor: textColor,
         ),
-        const Expanded(flex: 1, child: SizedBox()),
+        // 按钮间间距（原项目 weight=2）
+        const Expanded(flex: 2, child: SizedBox()),
         // 朗读按钮
         _buildMenuButton(
           icon: Icons.volume_up,
@@ -1289,7 +1294,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           onLongPress: widget.onReadAloudLongPress,
           textColor: textColor,
         ),
-        const Expanded(flex: 1, child: SizedBox()),
+        const Expanded(flex: 2, child: SizedBox()),
         // 界面按钮
         _buildMenuButton(
           icon: Icons.text_fields,
@@ -1297,7 +1302,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           onPressed: widget.onInterfaceSettings,
           textColor: textColor,
         ),
-        const Expanded(flex: 1, child: SizedBox()),
+        const Expanded(flex: 2, child: SizedBox()),
         // 设置按钮
         _buildMenuButton(
           icon: Icons.settings,
@@ -1305,7 +1310,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
           onPressed: widget.onMoreSettings,
           textColor: textColor,
         ),
-        // 右侧间距
+        // 右侧间距（原项目 weight=1）
         const Expanded(flex: 1, child: SizedBox()),
       ],
     );
