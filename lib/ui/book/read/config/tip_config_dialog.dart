@@ -2,8 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/helpers/config/read_tip_config.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 
 /// 提示配置对话框 - 对应原 Android 项目的 TipConfigDialog.kt / dialog_tip_config.xml
 ///
@@ -121,168 +123,203 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     _tipDividerColor = config.tipDividerColor;
   }
 
+  /// 获取主题强调色（与 read_menu / more_config_dialog 一致）
+  /// 对应原项目 accentColor（ThemeStore.accentColor）
+  Color _getAccentColor() {
+    final isNight = AppConfig.instance.isNightTheme;
+    if (isNight) {
+      return Color(AppConfig.instance.colorAccentNight);
+    } else {
+      return Color(AppConfig.instance.colorAccent);
+    }
+  }
+
+  /// 获取底部背景色（对应原项目 context.bottomBackground）
+  Color _getBottomBackgroundColor() {
+    final isNight = AppConfig.instance.isNightTheme;
+    if (isNight) {
+      return Color(AppConfig.instance.colorBottomBackgroundNight);
+    } else {
+      return Color(AppConfig.instance.colorBottomBackground);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final textColor = isLight ? Colors.black87 : Colors.white70;
-    final bgColor = isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+    // 对齐原项目 dialog_tip_config.xml: 文本使用 @color/primaryText
+    // 对应 Flutter ColorUtils.getPrimaryTextColor(isLight)
+    final bgColor = _getBottomBackgroundColor();
+    final isLight = !ColorUtils.isDarkColor(bgColor);
+    final textColor = ColorUtils.getPrimaryTextColor(isLight);
 
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
-                ? MediaQuery.of(context).size.height / 2
-                : double.infinity,
-          ),
-        child: Material(
-        color: bgColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
+    return GestureDetector(
+      // 点击弹窗外部区域关闭弹窗（对应原项目 BaseDialogFragment 的外部点击关闭）
+      onTap: () => Navigator.of(context).pop(),
+      behavior: HitTestBehavior.opaque,
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
+                  ? MediaQuery.of(context).size.height / 2
+                  : double.infinity,
+            ),
+          child: Material(
+          color: bgColor,
+          // 对应原项目 BaseDialogFragment: 平面矩形，无圆角
+          child: SafeArea(
+            top: false,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 标题栏
+                // 标题栏（固定在顶部，不随内容滚动）
                 _buildTitleBar(textColor),
-                // 标题设置
-                _buildSectionLabel('标题设置', textColor),
-                _buildTitleModeRow(textColor),
-                _buildSliderRow(
-                  label: '字号偏移',
-                  value: _titleSize.toDouble(),
-                  min: 0,
-                  max: 10,
-                  valueText: _titleSize.toString(),
-                  textColor: textColor,
-                  onChanged: (value) {
-                    setState(() => _titleSize = value.toInt());
-                    ReadBookConfig.durConfig.titleSize = _titleSize;
-                    _saveConfig();
-                  },
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // 标题设置
+                        _buildSectionLabel('标题设置', textColor),
+                        _buildTitleModeRow(textColor),
+                        _buildSliderRow(
+                          label: '字号偏移',
+                          value: _titleSize.toDouble(),
+                          min: 0,
+                          max: 10,
+                          valueText: _titleSize.toString(),
+                          textColor: textColor,
+                          onChanged: (value) {
+                            setState(() => _titleSize = value.toInt());
+                            ReadBookConfig.durConfig.titleSize = _titleSize;
+                            _saveConfig();
+                          },
+                        ),
+                        _buildSliderRow(
+                          label: '上方间距',
+                          value: _titleTopSpacing.toDouble(),
+                          min: 0,
+                          max: 100,
+                          valueText: _titleTopSpacing.toString(),
+                          textColor: textColor,
+                          onChanged: (value) {
+                            setState(() => _titleTopSpacing = value.toInt());
+                            ReadBookConfig.durConfig.titleTopSpacing = _titleTopSpacing;
+                            _saveConfig();
+                          },
+                        ),
+                        _buildSliderRow(
+                          label: '下方间距',
+                          value: _titleBottomSpacing.toDouble(),
+                          min: 0,
+                          max: 100,
+                          valueText: _titleBottomSpacing.toString(),
+                          textColor: textColor,
+                          onChanged: (value) {
+                            setState(() => _titleBottomSpacing = value.toInt());
+                            ReadBookConfig.durConfig.titleBottomSpacing =
+                                _titleBottomSpacing;
+                            _saveConfig();
+                          },
+                        ),
+                        _buildDivider(),
+                        // 页眉设置
+                        _buildSectionLabel('页眉设置', textColor),
+                        _buildModeRow(
+                          label: '显示模式',
+                          options: _headerModeOptions,
+                          currentValue: _headerMode,
+                          textColor: textColor,
+                          onChanged: (value) {
+                            setState(() => _headerMode = value);
+                            ReadBookConfig.durConfig.headerMode = _headerMode;
+                            _saveConfig();
+                          },
+                        ),
+                        _buildTipContentRow(
+                          label: '左侧',
+                          currentValue: _tipHeaderLeft,
+                          textColor: textColor,
+                          onChanged: (value) => _setHeaderTip(0, value),
+                        ),
+                        _buildTipContentRow(
+                          label: '中间',
+                          currentValue: _tipHeaderMiddle,
+                          textColor: textColor,
+                          onChanged: (value) => _setHeaderTip(1, value),
+                        ),
+                        _buildTipContentRow(
+                          label: '右侧',
+                          currentValue: _tipHeaderRight,
+                          textColor: textColor,
+                          onChanged: (value) => _setHeaderTip(2, value),
+                        ),
+                        _buildDivider(),
+                        // 页脚设置
+                        _buildSectionLabel('页脚设置', textColor),
+                        _buildModeRow(
+                          label: '显示模式',
+                          options: _footerModeOptions,
+                          currentValue: _footerMode,
+                          textColor: textColor,
+                          onChanged: (value) {
+                            setState(() => _footerMode = value);
+                            ReadBookConfig.durConfig.footerMode = _footerMode;
+                            _saveConfig();
+                          },
+                        ),
+                        _buildTipContentRow(
+                          label: '左侧',
+                          currentValue: _tipFooterLeft,
+                          textColor: textColor,
+                          onChanged: (value) => _setFooterTip(0, value),
+                        ),
+                        _buildTipContentRow(
+                          label: '中间',
+                          currentValue: _tipFooterMiddle,
+                          textColor: textColor,
+                          onChanged: (value) => _setFooterTip(1, value),
+                        ),
+                        _buildTipContentRow(
+                          label: '右侧',
+                          currentValue: _tipFooterRight,
+                          textColor: textColor,
+                          onChanged: (value) => _setFooterTip(2, value),
+                        ),
+                        _buildDivider(),
+                        // 颜色设置
+                        _buildSectionLabel('颜色设置', textColor),
+                        _buildColorRow(
+                          label: '提示文字颜色',
+                          presets: _tipColorPresets,
+                          currentValue: _tipColor,
+                          textColor: textColor,
+                          onChanged: (value) {
+                            setState(() => _tipColor = value);
+                            ReadBookConfig.durConfig.tipColor = _tipColor;
+                            _saveConfig();
+                          },
+                        ),
+                        _buildColorRow(
+                          label: '分隔线颜色',
+                          presets: _tipDividerColorPresets,
+                          currentValue: _tipDividerColor,
+                          textColor: textColor,
+                          onChanged: (value) {
+                            setState(() => _tipDividerColor = value);
+                            ReadBookConfig.durConfig.tipDividerColor = _tipDividerColor;
+                            _saveConfig();
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                    ),
+                  ),
                 ),
-                _buildSliderRow(
-                  label: '上方间距',
-                  value: _titleTopSpacing.toDouble(),
-                  min: 0,
-                  max: 100,
-                  valueText: _titleTopSpacing.toString(),
-                  textColor: textColor,
-                  onChanged: (value) {
-                    setState(() => _titleTopSpacing = value.toInt());
-                    ReadBookConfig.durConfig.titleTopSpacing = _titleTopSpacing;
-                    _saveConfig();
-                  },
-                ),
-                _buildSliderRow(
-                  label: '下方间距',
-                  value: _titleBottomSpacing.toDouble(),
-                  min: 0,
-                  max: 100,
-                  valueText: _titleBottomSpacing.toString(),
-                  textColor: textColor,
-                  onChanged: (value) {
-                    setState(() => _titleBottomSpacing = value.toInt());
-                    ReadBookConfig.durConfig.titleBottomSpacing =
-                        _titleBottomSpacing;
-                    _saveConfig();
-                  },
-                ),
-                _buildDivider(),
-                // 页眉设置
-                _buildSectionLabel('页眉设置', textColor),
-                _buildModeRow(
-                  label: '显示模式',
-                  options: _headerModeOptions,
-                  currentValue: _headerMode,
-                  textColor: textColor,
-                  onChanged: (value) {
-                    setState(() => _headerMode = value);
-                    ReadBookConfig.durConfig.headerMode = _headerMode;
-                    _saveConfig();
-                  },
-                ),
-                _buildTipContentRow(
-                  label: '左侧',
-                  currentValue: _tipHeaderLeft,
-                  textColor: textColor,
-                  onChanged: (value) => _setHeaderTip(0, value),
-                ),
-                _buildTipContentRow(
-                  label: '中间',
-                  currentValue: _tipHeaderMiddle,
-                  textColor: textColor,
-                  onChanged: (value) => _setHeaderTip(1, value),
-                ),
-                _buildTipContentRow(
-                  label: '右侧',
-                  currentValue: _tipHeaderRight,
-                  textColor: textColor,
-                  onChanged: (value) => _setHeaderTip(2, value),
-                ),
-                _buildDivider(),
-                // 页脚设置
-                _buildSectionLabel('页脚设置', textColor),
-                _buildModeRow(
-                  label: '显示模式',
-                  options: _footerModeOptions,
-                  currentValue: _footerMode,
-                  textColor: textColor,
-                  onChanged: (value) {
-                    setState(() => _footerMode = value);
-                    ReadBookConfig.durConfig.footerMode = _footerMode;
-                    _saveConfig();
-                  },
-                ),
-                _buildTipContentRow(
-                  label: '左侧',
-                  currentValue: _tipFooterLeft,
-                  textColor: textColor,
-                  onChanged: (value) => _setFooterTip(0, value),
-                ),
-                _buildTipContentRow(
-                  label: '中间',
-                  currentValue: _tipFooterMiddle,
-                  textColor: textColor,
-                  onChanged: (value) => _setFooterTip(1, value),
-                ),
-                _buildTipContentRow(
-                  label: '右侧',
-                  currentValue: _tipFooterRight,
-                  textColor: textColor,
-                  onChanged: (value) => _setFooterTip(2, value),
-                ),
-                _buildDivider(),
-                // 颜色设置
-                _buildSectionLabel('颜色设置', textColor),
-                _buildColorRow(
-                  label: '提示文字颜色',
-                  presets: _tipColorPresets,
-                  currentValue: _tipColor,
-                  textColor: textColor,
-                  onChanged: (value) {
-                    setState(() => _tipColor = value);
-                    ReadBookConfig.durConfig.tipColor = _tipColor;
-                    _saveConfig();
-                  },
-                ),
-                _buildColorRow(
-                  label: '分隔线颜色',
-                  presets: _tipDividerColorPresets,
-                  currentValue: _tipDividerColor,
-                  textColor: textColor,
-                  onChanged: (value) {
-                    setState(() => _tipDividerColor = value);
-                    ReadBookConfig.durConfig.tipDividerColor = _tipDividerColor;
-                    _saveConfig();
-                  },
-                ),
-                const SizedBox(height: 16),
               ],
             ),
           ),
-        ),
+          ),
         ),
       ),
     );
@@ -591,7 +628,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                       color: isSpecial ? null : Color(preset.value),
                       border: Border.all(
                         color: isSelected
-                            ? Theme.of(context).colorScheme.primary
+                            ? _getAccentColor()
                             : textColor.withValues(alpha: 0.3),
                         width: isSelected ? 2.5 : 1,
                       ),
@@ -865,7 +902,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                         ? Icons.radio_button_checked
                         : Icons.radio_button_unchecked,
                     color: isSelected
-                        ? Theme.of(context).colorScheme.primary
+                        ? _getAccentColor()
                         : null,
                   ),
                   title: Text(ReadTipConfig.tipNames[value] ?? '未知'),

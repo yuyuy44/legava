@@ -68,7 +68,11 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
         isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
     final textColor = isLight ? Colors.black87 : Colors.white70;
 
-    return Align(
+    return GestureDetector(
+      // 点击弹窗外部区域关闭弹窗（对应原项目 BaseDialogFragment 的外部点击关闭）
+      onTap: () => Navigator.of(context).pop(),
+      behavior: HitTestBehavior.opaque,
+      child: Align(
       alignment: Alignment.bottomCenter,
       child: Material(
         color: bgColor,
@@ -153,6 +157,7 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -208,7 +213,11 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
             isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
         final textColor = isLight ? Colors.black87 : Colors.white70;
 
-        return Align(
+        return GestureDetector(
+          // 点击弹窗外部区域关闭弹窗（对应原项目 BaseDialogFragment 的外部点击关闭）
+          onTap: () => Navigator.pop(context),
+          behavior: HitTestBehavior.opaque,
+          child: Align(
           alignment: Alignment.bottomCenter,
           child: Material(
             color: bgColor,
@@ -271,6 +280,7 @@ class _ClickActionConfigDialogState extends State<ClickActionConfigDialog> {
                 ],
               ),
             ),
+          ),
           ),
         );
       },

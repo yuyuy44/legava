@@ -84,7 +84,11 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
     } else {
       // 非沉浸模式：使用主题背景色
       bgColor = _getBottomBackgroundColor();
-      textColor = ColorUtils.getContrastColor(bgColor);
+      // 对应原项目 getPrimaryTextColor(isLight): 浅色背景用 #DE000000 (87%黑)，深色背景用 #FFFFFFFF (纯白)
+      // 注意: 不使用 getContrastColor，原项目 preference 文本使用 @color/primaryText
+      textColor = ColorUtils.getPrimaryTextColor(
+        !ColorUtils.isDarkColor(bgColor),
+      );
     }
 
     // 获取主题强调色
@@ -102,7 +106,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
           width: double.infinity,
           child: Material(
         color: bgColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        // 对应原项目 MoreConfigDialog.onStart: setBackgroundDrawableResource(R.color.background)
+        // 原项目为平面矩形，无圆角
         child: SafeArea(
           top: false,
           child: DraggableSheet(
@@ -555,8 +560,13 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
 
     return ListTile(
       title: Text(title, style: TextStyle(color: textColor, fontSize: 14)),
-      // 对应原项目 item_fillet_text：16dp 圆角背景 + 12dp 水平内边距
+      // 对应原项目 item_fillet_text:
+      //   margin=3dp, padding top/bottom=4dp left/right=12dp
+      //   text color=@color/primaryText (全不透明), textSize=14sp
+      //   background=selector_fillet_btn_bg (圆角选择器)
       trailing: Container(
+        // 对应原项目 margin=3dp
+        margin: const EdgeInsets.all(3),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: BoxDecoration(
           color: textColor.withValues(alpha: 0.08),
@@ -564,7 +574,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
         ),
         child: Text(
           currentLabel,
-          style: TextStyle(color: textColor.withValues(alpha: 0.6), fontSize: 13),
+          // 对应原项目 @color/primaryText 全不透明，fontSize 14sp
+          style: TextStyle(color: textColor, fontSize: 14),
         ),
       ),
       dense: true,

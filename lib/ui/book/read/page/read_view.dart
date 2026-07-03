@@ -204,6 +204,14 @@ class _ReadViewState extends ConsumerState<ReadView>
   @override
   bool isAbortAnim = false;
 
+  /// 内容区域相对于 Stack 顶部的 Y 偏移量（= statusBarHeight + headerHeight）
+  ///
+  /// 原项目 ReadView 是独立 View，canvas 原点即内容区域顶部。
+  /// Flutter 中 Stack 包含 header/content/footer，canvas 原点在 Stack 顶部。
+  /// 翻页动画 delegate 的 viewHeight 是内容区域高度，需要将 canvas 平移到此偏移，
+  /// 并将触摸 Y 坐标转换为内容区域相对坐标，确保动画覆盖整个内容区域。
+  double _contentOffsetY = 0.0;
+
   // 长按相关
   bool longPressed = false;
   Timer? _longPressTimer;
@@ -753,7 +761,8 @@ class _ReadViewState extends ConsumerState<ReadView>
   /// 长按处理（对应原项目 Line 317-386）
   void _onLongPress() {
     try {
-      curPage?.longPress(startX, startY, (textPos) {
+      // startY 现为内容区域相对坐标，longPress 内部会减去 headerHeight，故需加回 _contentOffsetY
+      curPage?.longPress(startX, startY + _contentOffsetY, (textPos) {
         setState(() {
           isTextSelected = true;
           pressOnTextSelected = true;
@@ -1066,6 +1075,9 @@ class _ReadViewState extends ConsumerState<ReadView>
                     headerHeight -
                     footerHeight)
                 .toInt();
+        // 内容区域 Y 偏移（对应原项目 ReadView 独立 View 的 canvas 原点）
+        // Stack 顶部 = 状态栏 + Header + 内容区域，canvas 需平移到此偏移以覆盖内容区域
+        _contentOffsetY = statusBarHeight + headerHeight;
         // 必须先初始化 ChapterProvider，否则章节内容无法排版
         ChapterProvider.upViewSize(
           width,
@@ -1090,8 +1102,14 @@ class _ReadViewState extends ConsumerState<ReadView>
           );
         }
 
-        // 设置九宫格区域
-        _setRect9x(constraints.maxWidth, constraints.maxHeight);
+        // 设置九宫格区域（对应原项目 ReadView 独立 View，其尺寸即内容区域尺寸）
+        // startX/startY 为内容区域相对坐标，故九宫格也使用内容区域尺寸
+        _setRect9x(
+          width.toDouble(),
+          contentHeight > 0
+              ? contentHeight.toDouble()
+              : constraints.maxHeight,
+        );
 
         return Stack(
           children: [
@@ -1105,8 +1123,11 @@ class _ReadViewState extends ConsumerState<ReadView>
             // 翻页动画绘制层（对应原项目 ReadView.dispatchDraw 中 pageDelegate.onDraw）
             // 原项目：dispatchDraw 先绘制子 View（curPage 可见），再叠加 PageDelegate.onDraw
             // Flutter：动画层始终在 curPage 之上，onDraw 中直接绘制 TextPage 实现翻页效果
+            // 传入 contentOffsetY 使 canvas 平移到内容区域顶部，确保动画覆盖整个内容区域
             Positioned.fill(
-              child: CustomPaint(painter: _PageAnimPainter(_pageDelegate)),
+              child: CustomPaint(
+                painter: _PageAnimPainter(_pageDelegate, _contentOffsetY),
+              ),
             ),
 
             // 选择指针层（对应原项目 cursorLeft/cursorRight ImageView）
@@ -1163,9 +1184,11 @@ class _ReadViewState extends ConsumerState<ReadView>
                   pressDown = true;
                   isMove = false;
 
+                  // 将触摸 Y 转换为内容区域相对坐标（减去 header/statusBar 偏移）
+                  // 对应原项目 ReadView 独立 View，其触摸坐标天然是内容区域相对的
                   setStartPoint(
                     details.localPosition.dx,
-                    details.localPosition.dy,
+                    details.localPosition.dy - _contentOffsetY,
                   );
 
                   _longPressTimer?.cancel();
@@ -1207,7 +1230,9 @@ class _ReadViewState extends ConsumerState<ReadView>
                   if (!pressDown) return;
 
                   final absX = (startX - details.localPosition.dx).abs();
-                  final absY = (startY - details.localPosition.dy).abs();
+                  // startY 已是内容区域相对坐标，需将当前触摸 Y 也转换为内容区域相对坐标
+                  final contentY = details.localPosition.dy - _contentOffsetY;
+                  final absY = (startY - contentY).abs();
 
                   if (!isMove) {
                     isMove = absX > slopSquare || absY > slopSquare;
@@ -1219,13 +1244,13 @@ class _ReadViewState extends ConsumerState<ReadView>
 
                     setTouchPoint(
                       details.localPosition.dx,
-                      details.localPosition.dy,
+                      contentY,
                     );
 
                     _pageDelegate?.onTouch({
                       'action': 'move',
                       'x': details.localPosition.dx,
-                      'y': details.localPosition.dy,
+                      'y': contentY,
                     });
                   }
                 },
@@ -1246,7 +1271,10 @@ class _ReadViewState extends ConsumerState<ReadView>
                   pressDown = false;
 
                   if (!isMove && !longPressed && !pressOnTextSelected) {
-                    if (!(curPage?.onClick(startX, startY) ?? false)) {
+                    // startY 现为内容区域相对坐标（onPanStart/onPanUpdate 已减去 _contentOffsetY），
+                    // onClick 内部会再次减去 headerHeight，故需加回 _contentOffsetY 转回 Stack 坐标
+                    if (!(curPage?.onClick(startX, startY + _contentOffsetY) ??
+                        false)) {
                       _onSingleTapUp();
                     }
                     return;
@@ -1370,12 +1398,19 @@ class _SelectionHandlePainter extends CustomPainter {
 
 class _PageAnimPainter extends CustomPainter {
   final PageDelegate? delegate;
+  /// 内容区域 Y 偏移：canvas 需平移到此偏移，使 delegate 的 (0,0) 对应内容区域顶部
+  /// 对应原项目 ReadView 独立 View，其 canvas 原点天然在内容区域顶部
+  final double contentOffsetY;
 
-  _PageAnimPainter(this.delegate);
+  _PageAnimPainter(this.delegate, this.contentOffsetY);
 
   @override
   void paint(Canvas canvas, Size size) {
-    delegate?.onDraw(canvas);
+    if (delegate == null) return;
+    canvas.save();
+    canvas.translate(0, contentOffsetY);
+    delegate!.onDraw(canvas);
+    canvas.restore();
   }
 
   @override

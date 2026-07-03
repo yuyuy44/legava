@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 
 /// 边距配置对话框 - 对应原 Android 项目的 PaddingConfigDialog.kt
 ///
@@ -71,13 +73,29 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
     super.dispose();
   }
 
+  /// 获取底部背景色（对应原项目 context.bottomBackground）
+  Color _getBottomBackgroundColor() {
+    final isNight = AppConfig.instance.isNightTheme;
+    if (isNight) {
+      return Color(AppConfig.instance.colorBottomBackgroundNight);
+    } else {
+      return Color(AppConfig.instance.colorBottomBackground);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final textColor = isLight ? Colors.black87 : Colors.white70;
-    final bgColor = isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+    // 对齐原项目: 文本使用 @color/primaryText
+    // 对应 Flutter ColorUtils.getPrimaryTextColor(isLight)
+    final bgColor = _getBottomBackgroundColor();
+    final isLight = !ColorUtils.isDarkColor(bgColor);
+    final textColor = ColorUtils.getPrimaryTextColor(isLight);
 
-    return Align(
+    return GestureDetector(
+      // 点击弹窗外部区域关闭弹窗（对应原项目 BaseDialogFragment 的外部点击关闭）
+      onTap: () => Navigator.of(context).pop(),
+      behavior: HitTestBehavior.opaque,
+      child: Align(
       alignment: Alignment.bottomCenter,
       child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -87,7 +105,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           ),
         child: Material(
         color: bgColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        // 对应原项目 BaseDialogFragment: 平面矩形，无圆角
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
@@ -107,6 +125,7 @@ class _PaddingConfigDialogState extends State<PaddingConfigDialog> {
           ),
         ),
         ),
+      ),
       ),
     );
   }

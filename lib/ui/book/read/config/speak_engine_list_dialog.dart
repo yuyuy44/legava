@@ -362,7 +362,11 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
     final textColor = isLight ? Colors.black87 : Colors.white70;
     final primaryColor = Theme.of(context).primaryColor;
 
-    return Align(
+    return GestureDetector(
+      // 点击弹窗外部区域关闭弹窗（对应原项目 BaseDialogFragment 的外部点击关闭）
+      onTap: () => Navigator.of(context).pop(),
+      behavior: HitTestBehavior.opaque,
+      child: Align(
       alignment: Alignment.bottomCenter,
       child: Material(
         color: bgColor,
@@ -462,6 +466,7 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

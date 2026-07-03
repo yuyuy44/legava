@@ -411,8 +411,11 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     } else {
       // 非沉浸模式：使用主题的 bottomBackground（对应原项目 context.bottomBackground）
       _bgColor = _getBottomBackgroundColor();
-      // 文字色根据背景明暗自动选择（对应原项目 context.getPrimaryTextColor）
-      _textColor = ColorUtils.getContrastColor(_bgColor);
+      // 文字色根据背景明暗选择（对应原项目 context.getPrimaryTextColor(isColorLight(bgColor))）
+      // 使用 getPrimaryTextColor 而非 getContrastColor：浅色背景返回 87% 黑而非纯黑
+      _textColor = ColorUtils.getPrimaryTextColor(
+        !ColorUtils.isDarkColor(_bgColor),
+      );
     }
   }
 
@@ -1094,6 +1097,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
         backgroundColor: fabColor,
         foregroundColor: iconColor,
         elevation: 2,
+        shape: const CircleBorder(),
         onPressed: onPressed,
         child: Icon(icon, size: 20),
       ),
@@ -1102,7 +1106,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
 
   /// 构建底部设置区域（对应原项目 ll_bottom_bg）
   Widget _buildBottomSettings(BuildContext context, bool isEInkMode) {
-    // 对应原项目 ll_bottom_bg，仅此区域有背景色
+    // 对应原项目 ll_bottom_bg，仅此区域有背景色，无 padding（原项目 ll_bottom_bg 无垂直 padding）
     return Container(
       decoration: isEInkMode
           ? BoxDecoration(
@@ -1110,14 +1114,12 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
               border: Border(top: BorderSide(color: Colors.black, width: 1)),
             )
           : BoxDecoration(color: _bgColor),
-      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // 章节导航（对应原项目 Line 223-273, 402-433）
+          // 原项目章节导航 marginTop=5dp/marginBottom=5dp，功能按钮紧跟其后无额外间距
           _buildChapterNavigation(context, isEInkMode),
-
-          const SizedBox(height: 8),
 
           // 功能按钮栏（对应原项目 Line 275-464）
           _buildFunctionButtons(context, isEInkMode),

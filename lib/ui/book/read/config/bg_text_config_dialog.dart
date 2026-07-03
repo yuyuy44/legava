@@ -11,6 +11,7 @@ import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/helpers/default_data.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 import 'package:legado_flutter/utils/md5_utils.dart';
 import 'package:legado_flutter/utils/zip_utils.dart';
 import 'bg_adapter.dart';
@@ -198,78 +199,112 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
     setState(() {});
   }
 
+  /// 获取主题强调色（与 read_menu / more_config_dialog 一致）
+  /// 对应原项目 accentColor（ThemeStore.accentColor）
+  Color _getAccentColor() {
+    final isNight = AppConfig.instance.isNightTheme;
+    if (isNight) {
+      return Color(AppConfig.instance.colorAccentNight);
+    } else {
+      return Color(AppConfig.instance.colorAccent);
+    }
+  }
+
+  /// 获取底部背景色（对应原项目 context.bottomBackground）
+  Color _getBottomBackgroundColor() {
+    final isNight = AppConfig.instance.isNightTheme;
+    if (isNight) {
+      return Color(AppConfig.instance.colorBottomBackgroundNight);
+    } else {
+      return Color(AppConfig.instance.colorBottomBackground);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final dialogTextColor = isLight ? Colors.black87 : Colors.white70;
-    final dialogBgColor = isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
+    // 对齐原项目: 文本使用 @color/primaryText
+    // 对应 Flutter ColorUtils.getPrimaryTextColor(isLight)
+    final dialogBgColor = _getBottomBackgroundColor();
+    final isLight = !ColorUtils.isDarkColor(dialogBgColor);
+    final dialogTextColor = ColorUtils.getPrimaryTextColor(isLight);
 
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
-                ? MediaQuery.of(context).size.height / 2
-                : double.infinity,
-          ),
-        child: Material(
-        color: dialogBgColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
+    return GestureDetector(
+      // 点击弹窗外部区域关闭弹窗（对应原项目 BaseDialogFragment 的外部点击关闭）
+      onTap: () => Navigator.of(context).pop(),
+      behavior: HitTestBehavior.opaque,
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
+                  ? MediaQuery.of(context).size.height / 2
+                  : double.infinity,
+            ),
+          child: Material(
+          color: dialogBgColor,
+          // 对应原项目 BaseDialogFragment: 平面矩形，无圆角
+          child: SafeArea(
+            top: false,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 顶部标题栏（对应原项目 tvName + ivEdit + ivDelete + ivImport + ivExport）
+                // 顶部标题栏（固定在顶部，不随内容滚动）
                 _buildTitleBar(dialogTextColor),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // 配置内容区域
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // 恢复预设按钮（对应原项目 tvRestore）
+                              _buildRestoreButton(dialogTextColor),
 
-                // 配置内容区域
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // 恢复预设按钮（对应原项目 tvRestore）
-                      _buildRestoreButton(dialogTextColor),
+                              const SizedBox(height: 8),
 
-                      const SizedBox(height: 8),
+                              // 暗色状态栏图标开关（对应原项目 swDarkStatusIcon）
+                              _buildDarkStatusIconSwitch(dialogTextColor),
 
-                      // 暗色状态栏图标开关（对应原项目 swDarkStatusIcon）
-                      _buildDarkStatusIconSwitch(dialogTextColor),
+                              // 下划线开关（对应原项目 swUnderline，图片书籍时隐藏）
+                              if (!ReadBookConfig.isComic)
+                                _buildUnderlineSwitch(dialogTextColor),
 
-                      // 下划线开关（对应原项目 swUnderline，图片书籍时隐藏）
-                      if (!ReadBookConfig.isComic)
-                        _buildUnderlineSwitch(dialogTextColor),
+                              const SizedBox(height: 8),
 
-                      const SizedBox(height: 8),
+                              // 文字颜色选择（对应原项目 tvTextColor）
+                              _buildTextColorRow(dialogTextColor),
 
-                      // 文字颜色选择（对应原项目 tvTextColor）
-                      _buildTextColorRow(dialogTextColor),
+                              const SizedBox(height: 8),
 
-                      const SizedBox(height: 8),
+                              // 背景颜色选择（对应原项目 tvBgColor）
+                              _buildBgColorRow(dialogTextColor),
 
-                      // 背景颜色选择（对应原项目 tvBgColor）
-                      _buildBgColorRow(dialogTextColor),
+                              const SizedBox(height: 8),
 
-                      const SizedBox(height: 8),
+                              // 背景透明度滑块（对应原项目 sbBgAlpha）
+                              _buildBgAlphaSlider(dialogTextColor),
 
-                      // 背景透明度滑块（对应原项目 sbBgAlpha）
-                      _buildBgAlphaSlider(dialogTextColor),
+                              const SizedBox(height: 12),
 
-                      const SizedBox(height: 12),
+                              // 背景图片横向列表（对应原项目 recyclerView）
+                              _buildBgImageList(dialogTextColor),
+                            ],
+                          ),
+                        ),
 
-                      // 背景图片横向列表（对应原项目 recyclerView）
-                      _buildBgImageList(dialogTextColor),
-                    ],
+                        const SizedBox(height: 16),
+                      ],
+                    ),
                   ),
                 ),
-
-                const SizedBox(height: 16),
               ],
             ),
           ),
-        ),
+          ),
         ),
       ),
     );
@@ -451,7 +486,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                   color: color,
                   border: Border.all(
                     color: isSelected
-                        ? Theme.of(context).colorScheme.primary
+                        ? _getAccentColor()
                         : textColor.withValues(alpha: 0.2),
                     width: isSelected ? 2.5 : 1,
                   ),
@@ -521,7 +556,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                   color: color,
                   border: Border.all(
                     color: isSelected
-                        ? Theme.of(context).colorScheme.primary
+                        ? _getAccentColor()
                         : textColor.withValues(alpha: 0.2),
                     width: isSelected ? 2.5 : 1,
                   ),
@@ -634,7 +669,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                         color: color,
                         border: Border.all(
                           color: isSelected
-                              ? Theme.of(context).colorScheme.primary
+                              ? _getAccentColor()
                               : textColor.withValues(alpha: 0.2),
                           width: isSelected ? 2.5 : 1,
                         ),
@@ -660,7 +695,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                         decoration: BoxDecoration(
                           border: Border.all(
                             color: isSelected
-                                ? Theme.of(context).colorScheme.primary
+                                ? _getAccentColor()
                                 : textColor.withValues(alpha: 0.2),
                             width: isSelected ? 2.5 : 1,
                           ),

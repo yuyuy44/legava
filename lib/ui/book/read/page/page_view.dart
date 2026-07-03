@@ -634,7 +634,8 @@ class PageViewState extends ConsumerState<PageView> {
 
   /// 获取页码文本（对应原项目 setProgress 中 tvPage/tvPageAndTotal 的页码部分）
   String _getPageText() {
-    if (textPage.isCompleted) {
+    // 对应原项目 textChapter.isCompleted（检查章节是否排版完成）
+    if (textPage.textChapter.isCompleted) {
       return '${textPage.index + 1}/${textPage.pageSize}';
     } else {
       final pageSizeInt = textPage.pageSize;

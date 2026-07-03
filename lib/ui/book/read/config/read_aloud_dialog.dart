@@ -99,18 +99,27 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     );
     final speechRateEnabled = !_ttsFlowSys;
     // 对应原项目 upTtsSpeechRateText: ((value + 5) / 10f).toString()
+    // Kotlin Float.toString() 在整数值时输出 "1.0" "2.0"，与 toStringAsFixed(1) 等价
     final speechRateValueText = ((_ttsSpeechRate + 5) / 10).toStringAsFixed(1);
 
     final bgColor = _getBottomBackgroundColor();
     final isLight = !ColorUtils.isDarkColor(bgColor);
-    final textColor = isLight ? Colors.black87 : Colors.white70;
-    final iconColor = textColor.withValues(alpha: 0.7);
+    // 对应原项目 getPrimaryTextColor(isLight): 浅色背景用 #DE000000 (87%黑)，深色背景用 #FFFFFFFF (纯白)
+    // 注意: 不使用 Colors.white70，原项目 md_dark_primary_text 为纯白
+    final textColor = ColorUtils.getPrimaryTextColor(isLight);
+    // 对应原项目 Kotlin: 所有图标 setColorFilter(textColor) 使用全不透明 textColor，无 alpha 衰减
+    final iconColor = textColor;
 
-    return Align(
+    return GestureDetector(
+      // 点击弹窗外部区域关闭弹窗（对应原项目 BaseDialogFragment 的外部点击关闭）
+      onTap: () => Navigator.of(context).pop(),
+      behavior: HitTestBehavior.opaque,
+      child: Align(
       alignment: Alignment.bottomCenter,
       child: Material(
         color: bgColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        // 对应原项目 onStart: setBackgroundDrawableResource(R.color.background) + decorView.setPadding(0,0,0,0)
+        // 原项目无圆角，移除 BorderRadius
         child: SafeArea(
           top: false,
           child: Padding(
@@ -136,6 +145,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -239,7 +249,8 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
       message: tooltip,
       child: IconButton(
         icon: Icon(icon, color: textColor),
-        iconSize: 24,
+        // 对应原项目 ImageView 30x30dp（iconSize=30 匹配 30dp ImageView）
+        iconSize: 30,
         // 对应原项目 marginLeft/Right=8dp
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
@@ -250,7 +261,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
 
   /// Row 2: 定时器行
   /// 对应原项目 LinearLayout(horizontal, gravity=center, padding=6dp)
-  /// - iv_timer (30x30, tooltip=定时): 保存当前 seekbar 值为定时（toast 提示）
+  /// - iv_timer (30x30, ic_time_add_24dp, tooltip=定时): 保存当前 seekbar 值为定时（toast 提示）
   /// - seek_timer (weight=1, max=180): 拖动改变定时值
   /// - tv_timer ("%d 分钟"): 点击弹出预设时间选择器
   Widget _buildTimerRow(Color textColor, Color iconColor) {
@@ -260,10 +271,11 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // iv_timer 30x30 - 保存设定时间（对应原项目 ivTimer.setOnClickListener）
+          // iv_timer 30x30 (ic_time_add_24dp) - 保存设定时间（对应原项目 ivTimer.setOnClickListener）
           IconButton(
-            icon: Icon(Icons.timer, color: iconColor),
-            iconSize: 24,
+            // 对应原项目 ic_time_add_24dp（时钟+加号）
+            icon: Icon(Icons.add_alarm, color: iconColor),
+            iconSize: 30,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
             tooltip: '定时',
@@ -278,14 +290,13 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
               );
             },
           ),
-          // seek_timer weight=1, max=180
+          // seek_timer weight=1, max=180（原项目 SeekBar 连续，无 divisions）
           Expanded(
             child: Slider(
               value: _ttsTimer.toDouble().clamp(0, 180),
               min: 0,
               max: 180,
-              divisions: 180,
-              label: '$_ttsTimer 分钟',
+              // 对应原项目 SeekBar 连续滑动，无 divisions
               onChanged: (value) {
                 final minute = value.toInt();
                 setState(() => _ttsTimer = minute);
@@ -334,14 +345,18 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                 '朗读语速',
                 style: TextStyle(color: textColor, fontSize: 14),
               ),
-              // 对应原项目 paddingHorizontal=3dp
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: Text(
-                  speechRateValueText,
-                  style: TextStyle(color: textColor, fontSize: 14),
+              // 对应原项目 tvTtsSpeedValue.visible(enabled)
+              // 跟随系统开启时隐藏语速值（原项目 upTtsSpeechRateEnabled）
+              if (speechRateEnabled) ...[
+                // 对应原项目 paddingHorizontal=3dp
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Text(
+                    speechRateValueText,
+                    style: TextStyle(color: textColor, fontSize: 14),
+                  ),
                 ),
-              ),
+              ],
               const Spacer(),
               // 对应原项目 ThemeSwitch "跟随系统"
               Text(
@@ -371,35 +386,39 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
               // iv_tts_speech_reduce 30x30 - tooltip "语速减"
               IconButton(
                 icon: Icon(Icons.remove, color: iconColor),
-                iconSize: 24,
+                iconSize: 30,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                 tooltip: '语速减',
                 onPressed: speechRateEnabled && _ttsSpeechRate > 0
-                    ? () => _changeSpeechRate(_ttsSpeechRate - 1)
+                    ? () => _changeSpeechRate(_ttsSpeechRate - 1, save: true)
                     : null,
               ),
-              // seek_tts_speechRate weight=1, max=45
+              // seek_tts_speechRate weight=1, max=45（原项目 SeekBar 连续，无 divisions）
               Expanded(
                 child: Slider(
                   value: _ttsSpeechRate.toDouble().clamp(0, 45),
                   min: 0,
                   max: 45,
-                  divisions: 45,
+                  // 对应原项目 SeekBar 连续滑动，无 divisions
+                  // 对应原项目 onStopTrackingTouch 保存：onChanged 仅更新文本，onChangeEnd 保存
                   onChanged: speechRateEnabled
-                      ? (v) => _changeSpeechRate(v.toInt())
+                      ? (v) => _changeSpeechRate(v.toInt(), save: false)
+                      : null,
+                  onChangeEnd: speechRateEnabled
+                      ? (v) => _changeSpeechRate(v.toInt(), save: true)
                       : null,
                 ),
               ),
               // iv_tts_speech_add 30x30 - tooltip "语速加"
               IconButton(
                 icon: Icon(Icons.add, color: iconColor),
-                iconSize: 24,
+                iconSize: 30,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                 tooltip: '语速加',
                 onPressed: speechRateEnabled && _ttsSpeechRate < 45
-                    ? () => _changeSpeechRate(_ttsSpeechRate + 1)
+                    ? () => _changeSpeechRate(_ttsSpeechRate + 1, save: true)
                     : null,
               ),
             ],
@@ -465,7 +484,9 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
               iconColor: iconColor,
               textColor: textColor,
               onPressed: () {
-                _closeDialog();
+                // 对应原项目 Kotlin llSetting.setOnClickListener:
+                // ReadAloudConfigDialog().show(childFragmentManager, "readAloudConfigDialog")
+                // 原项目使用 childFragmentManager，父对话框保持打开
                 showModalBottomSheet(
                   context: context,
                   isScrollControlled: true,
@@ -480,10 +501,15 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
     );
   }
 
-  void _changeSpeechRate(int value) {
+  /// 修改语速
+  /// [save] 为 true 时保存到 AppConfig（对应原项目 onStopTrackingTouch 保存）
+  /// [save] 为 false 时仅更新 UI（对应原项目 onProgressChanged 仅更新文本）
+  void _changeSpeechRate(int value, {required bool save}) {
     setState(() => _ttsSpeechRate = value);
-    AppConfig.instance.ttsSpeechRate = value;
-    ref.read(readAloudProvider.notifier).upTtsSpeechRate();
+    if (save) {
+      AppConfig.instance.ttsSpeechRate = value;
+      ref.read(readAloudProvider.notifier).upTtsSpeechRate();
+    }
   }
 
   Future<void> _showTimerSelector() async {
@@ -495,13 +521,18 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
       builder: (dialogContext) {
         final bgColor = _getBottomBackgroundColor();
         final isLight = !ColorUtils.isDarkColor(bgColor);
-        final textColor = isLight ? Colors.black87 : Colors.white70;
+        // 对应原项目 getPrimaryTextColor(isLight)
+        final textColor = ColorUtils.getPrimaryTextColor(isLight);
 
-        return Align(
+        return GestureDetector(
+          // 点击弹窗外部区域关闭弹窗（对应原项目 BaseDialogFragment 的外部点击关闭）
+          onTap: () => Navigator.pop(dialogContext),
+          behavior: HitTestBehavior.opaque,
+          child: Align(
           alignment: Alignment.bottomCenter,
           child: Material(
             color: bgColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+            // 对应原项目无圆角，移除 BorderRadius
             child: SafeArea(
               top: false,
               child: Column(
@@ -538,6 +569,7 @@ class _ReadAloudDialogState extends ConsumerState<ReadAloudDialog> {
                 ],
               ),
             ),
+          ),
           ),
         );
       },

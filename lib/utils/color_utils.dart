@@ -78,6 +78,17 @@ class ColorUtils {
     return isDarkColor(backgroundColor) ? Colors.white : Colors.black;
   }
 
+  /// 获取主文字色（对应原项目 getPrimaryTextColor）
+  /// 浅色背景返回 md_light_primary_text (#DE000000, 87%黑)，
+  /// 深色背景返回 md_dark_primary_text (#FFFFFFFF, 纯白)
+  /// 注意：与 [getContrastColor] 不同，浅色背景使用 87% 黑而非纯黑，
+  /// 视觉上更柔和，与原项目一致
+  static Color getPrimaryTextColor(bool isBackgroundLight) {
+    return isBackgroundLight
+        ? const Color(0xDE000000)
+        : const Color(0xFFFFFFFF);
+  }
+
   /// 十六进制字符串转颜色
   static Color? hexToColor(String hexString) {
     try {

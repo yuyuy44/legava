@@ -47,6 +47,15 @@ class ChapterProvider {
   /// 此字段补偿 fontScale，使文本大小与原项目一致
   static double textScaleFactor = 1.0;
 
+  /// 平台缩放因子
+  /// 原项目 Android 中 1sp = 1/160 英寸（fontScale=1 时）
+  /// Flutter 桌面端 1 逻辑像素 = 1/96 英寸，理论上需乘 96/160=0.6 匹配物理尺寸
+  /// 但 0.6 实测偏小（桌面端 textScaleFactor 可能 >1，且窗口物理尺寸与手机不同）
+  /// 0.8 为经验折中值：补偿桌面端逻辑像素偏大，同时不至于过小
+  /// 移动端（Android/iOS）Flutter 与原生 density 处理一致，因子为 1.0
+  static final double _platformScaleFactor =
+      SystemUtils.isMobile ? 1.0 : 0.8;
+
   /// 样式版本号（用于触发 ContentTextPainter 重绘）
   /// 每次 upStyle() 递增，shouldRepaint 检查此值判断是否需要重绘
   /// 解决字重切换不生效问题：upStyle 更新静态 painters 后，
@@ -194,8 +203,11 @@ class ChapterProvider {
     // 对应原项目 cPaint.textSize = ReadBookConfig.textSize.toFloat().spToPx()
     // spToPx() = sp * scaledDensity = sp * density * fontScale
     // Flutter 中 fontSize 已包含 density（通过 devicePixelRatio），需手动补偿 fontScale
-    final textSize = ReadBookConfig().textSize.toDouble() * textScaleFactor;
-    final titleFontSize = (textSize + titleSize * textScaleFactor).toInt().toDouble();
+    // 桌面端额外乘 _platformScaleFactor (96/160)，使字号物理尺寸与 Android 一致
+    final textSize =
+        ReadBookConfig().textSize.toDouble() * textScaleFactor * _platformScaleFactor;
+    final titleFontSize =
+        (textSize + titleSize * textScaleFactor * _platformScaleFactor).toInt().toDouble();
 
     // 根据 textBold 配置选择标题和正文的 FontWeight（对应原项目 getPaints Line 917-933）
     final textBold = ReadBookConfig.instance.config.textBold;
@@ -279,8 +291,9 @@ class ChapterProvider {
   /// 测量缩进宽度
   static double _measureIndentWidth(String bodyIndent) {
     final letterSpacing = ReadBookConfig.shareConfig?.letterSpacing ?? 0.1;
-    // 对应原项目 spToPx() 补偿 fontScale
-    final textSize = ReadBookConfig().textSize.toDouble() * textScaleFactor;
+    // 对应原项目 spToPx() 补偿 fontScale，桌面端额外补偿平台缩放
+    final textSize =
+        ReadBookConfig().textSize.toDouble() * textScaleFactor * _platformScaleFactor;
     final painter = TextPainter(
       text: TextSpan(
         text: bodyIndent,

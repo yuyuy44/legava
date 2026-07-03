@@ -54,7 +54,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   @override
   Widget build(BuildContext context) {
     // 跟随阅读配置的背景色和文字色（与 read_menu 一致的沉浸式颜色）
-    final accentColor = Theme.of(context).colorScheme.primary;
+    final accentColor = _getAccentColor();
     final bgColor = _getDialogBgColor();
     final textColor = _getDialogTextColor();
 
@@ -71,7 +71,8 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           width: double.infinity,
           child: Material(
           color: bgColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+          // 对应原项目 ReadStyleDialog.onStart: setBackgroundDrawableResource(R.color.background)
+          // decorView.setPadding(0, 0, 0, 0) 原项目为平面矩形，无圆角
           child: SafeArea(
             top: false,
             child: DraggableSheet(
@@ -183,9 +184,18 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   /// 深色背景返回 md_dark_primary_text (#FFFFFFFF, 纯白)
   Color _getDialogTextColor() {
     final bg = _getDialogBgColor();
-    final isLight = !ColorUtils.isDarkColor(bg);
-    // 对应原项目 getPrimaryTextColor: md_light_primary_text=#DE000000, md_dark_primary_text=#FFFFFFFF
-    return isLight ? const Color(0xDE000000) : const Color(0xFFFFFFFF);
+    return ColorUtils.getPrimaryTextColor(!ColorUtils.isDarkColor(bg));
+  }
+
+  /// 获取主题强调色（与 read_menu / more_config_dialog 一致）
+  /// 对应原项目 accentColor（ThemeStore.accentColor）
+  Color _getAccentColor() {
+    final isNight = AppConfig.instance.isNightTheme;
+    if (isNight) {
+      return Color(AppConfig.instance.colorAccentNight);
+    } else {
+      return Color(AppConfig.instance.colorAccent);
+    }
   }
 
   /// 构建顶部按钮行（对应原项目第一行按钮）
@@ -301,10 +311,11 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   ///
   /// 对齐 view_detail_seek_bar.xml：
   /// - 标题 tv_seek_title: 60dp 宽，无 textSize（默认 14sp）
-  /// - 减号 iv_seek_reduce: 24x24dp
-  /// - 滑块 seek_bar: weight=4
-  /// - 加号 iv_seek_plus: 24x24dp
+  /// - 减号 iv_seek_reduce: 24x24dp，无 padding
+  /// - 滑块 seek_bar: weight=4, height=25dp
+  /// - 加号 iv_seek_plus: 24x24dp，无 padding
   /// - 当前值 tv_seek_value: 60dp 宽，右对齐，无 textSize（默认 14sp）
+  /// - root LinearLayout gravity=center（垂直居中）
   Widget _buildDetailSeekBar({
     required String title,
     required double value,
@@ -320,6 +331,8 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
       // 原项目 DetailSeekBar 自身无垂直 padding（纵向紧邻排列），marginTop 仅第一项为 8dp
       padding: EdgeInsets.fromLTRB(16, marginTop, 16, 0),
       child: Row(
+        // 对应原项目 gravity=center（垂直居中）
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // 标题（对应原项目 tv_seek_title，宽度60dp，默认 textSize=14sp）
           SizedBox(
@@ -329,47 +342,50 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
               style: TextStyle(color: textColor, fontSize: 14),
             ),
           ),
-          // 减号按钮（对应原项目 iv_seek_reduce，24x24dp）
+          // 减号按钮（对应原项目 iv_seek_reduce，24x24dp，无 padding）
           GestureDetector(
             onTap: () {
               final newValue = (value - 1).clamp(0.0, max);
               onChanged(newValue);
             },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Icon(Icons.remove, size: 24, color: textColor),
-            ),
+            child: Icon(Icons.remove, size: 24, color: textColor),
           ),
           // 滑块（对应原项目 seek_bar，权重4，高度25dp）
           Expanded(
             flex: 4,
-            child: SliderTheme(
-              data: SliderThemeData(
-                activeTrackColor: accentColor,
-                thumbColor: accentColor,
-                inactiveTrackColor: textColor.withValues(alpha: 0.3),
-                overlayColor: accentColor.withValues(alpha: 0.12),
-                trackHeight: 3,
-              ),
-              child: Slider(
-                value: value.clamp(0, max),
-                min: 0,
-                max: max,
-                divisions: max.toInt(),
-                onChanged: onChanged,
+            child: SizedBox(
+              // 对齐原项目 SeekBar height=25dp：强制固定视觉高度
+              height: 25,
+              child: SliderTheme(
+                data: SliderThemeData(
+                  activeTrackColor: accentColor,
+                  thumbColor: accentColor,
+                  inactiveTrackColor: textColor.withValues(alpha: 0.3),
+                  trackHeight: 2,
+                  // 对齐原项目 SeekBar height=25dp：缩小 thumb，减少行高
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 6,
+                  ),
+                  // 移除 overlay（原项目无 overlay 效果）
+                  overlayShape: SliderComponentShape.noOverlay,
+                ),
+                child: Slider(
+                  value: value.clamp(0, max),
+                  min: 0,
+                  max: max,
+                  // 对应原项目 SeekBar 连续滑动，无 divisions
+                  onChanged: onChanged,
+                ),
               ),
             ),
           ),
-          // 加号按钮（对应原项目 iv_seek_plus，24x24dp）
+          // 加号按钮（对应原项目 iv_seek_plus，24x24dp，无 padding）
           GestureDetector(
             onTap: () {
               final newValue = (value + 1).clamp(0.0, max);
               onChanged(newValue);
             },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Icon(Icons.add, size: 24, color: textColor),
-            ),
+            child: Icon(Icons.add, size: 24, color: textColor),
           ),
           // 当前值（对应原项目 tv_seek_value，宽度60dp，右对齐，默认 textSize=14sp）
           SizedBox(
@@ -502,11 +518,12 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
             ],
           ),
         ),
-        // 样式横向列表（对应原项目 rv_style: marginTop=8dp, marginBottom=16dp, paddingHorizontal=12dp）
+        // 样式横向列表（对应原项目 rv_style: marginTop=8dp, marginBottom=16dp, paddingHorizontal=12dp, height=wrap_content）
+        // 原项目 item_read_style.xml: CircleImageView 48x48dp，wrap_content 高度即为 48dp
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
           child: SizedBox(
-            height: 80,
+            height: 48,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: ReadBookConfig.configList.length + 1,
@@ -565,14 +582,22 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
           ),
         ),
         alignment: Alignment.center,
-        child: Text(
-          // 对应原项目 ivStyle.setText(item.name.ifBlank { "文字" })
-          config.name.isNotEmpty ? config.name : '文字',
-          style: TextStyle(
-            color: fgColor,
-            fontSize: 12,
-            // 对应原项目 StyleAdapter.convert: 选中=setTextBold(true), 未选中=setTextBold(false)
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        child: SizedBox(
+          // 让 Text 占满容器宽度，使 textAlign:center 生效居中文本
+          // 对应原项目 CircleImageView 文字绘制居中（Canvas.drawText + Paint.textAlign=CENTER）
+          width: double.infinity,
+          child: Text(
+            // 对应原项目 ivStyle.setText(item.name.ifBlank { "文字" })
+            config.name.isNotEmpty ? config.name : '文字',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: fgColor,
+              fontSize: 12,
+              // 对应原项目 StyleAdapter.convert: 选中=setTextBold(true), 未选中=setTextBold(false)
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            ),
           ),
         ),
       ),
@@ -643,6 +668,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
   /// 点击按钮后弹出选择对话框，标题 "文章字重切换"，选项 ["正常", "粗体", "细体"]
   void _showTextBoldSelect() {
     final options = ['正常', '粗体', '细体'];
+    final accentColor = _getAccentColor();
     showDialog(
       context: context,
       builder: (ctx) => SimpleDialog(
@@ -665,7 +691,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                       : Icons.radio_button_unchecked,
                   size: 18,
                   color: entry.key == _textBold
-                      ? Theme.of(context).colorScheme.primary
+                      ? accentColor
                       : Theme.of(context)
                           .textTheme
                           .bodySmall
@@ -703,6 +729,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     if (currentIndent.contains('\u3000')) {
       selectedIndex = currentIndent.runes.where((r) => r == 0x3000).length;
     }
+    final accentColor = _getAccentColor();
 
     showDialog(
       context: context,
@@ -724,7 +751,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                       : Icons.radio_button_unchecked,
                   size: 18,
                   color: entry.key == selectedIndex
-                      ? Theme.of(context).colorScheme.primary
+                      ? accentColor
                       : Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.4),
                 ),
                 const SizedBox(width: 8),
@@ -767,6 +794,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
     // 对应原项目 arrays.xml chinese_mode: ["关闭", "繁体转简体", "简体转繁体"]
     final options = ['关闭', '繁体转简体', '简体转繁体'];
     final currentType = AppConfig.instance.chineseConverterType;
+    final accentColor = _getAccentColor();
     showDialog(
       context: context,
       builder: (ctx) => SimpleDialog(
@@ -789,7 +817,7 @@ class _ReadStyleDialogState extends State<ReadStyleDialog> {
                       : Icons.radio_button_unchecked,
                   size: 18,
                   color: entry.key == currentType
-                      ? Theme.of(context).colorScheme.primary
+                      ? accentColor
                       : Theme.of(context)
                           .textTheme
                           .bodySmall
