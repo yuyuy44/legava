@@ -12,6 +12,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 import 'fast_scroll_state_change_listener.dart';
 
 /// Section 索引器接口（对齐原项目 Line 540-546）
@@ -44,13 +46,14 @@ class FastScrollerConfig {
   final int scrollbarHideDelay;
 
   const FastScrollerConfig({
-    this.fadeScrollbar = false,
-    this.showBubble = true,
+    // 对齐原项目 FastScroller.kt Line 506-513 默认值
+    this.fadeScrollbar = true,
+    this.showBubble = false,
     this.trackColor,
     this.handleColor,
     this.bubbleColor,
     this.bubbleTextColor,
-    this.scrollbarHideDelay = 1500,
+    this.scrollbarHideDelay = 1000,
   });
 }
 
@@ -171,17 +174,24 @@ class _FastScrollerViewState extends State<FastScrollerView> {
     if (!mounted) return;
 
     // 创建新的气泡 Overlay
+    // 对齐原项目 Line 506-513:
+    //   bubbleColor = adjustAlpha(accentColor, 0.8f)
+    //   textColor = isColorLight(bubbleColor) ? BLACK : WHITE
+    final bubbleColor = widget.config.bubbleColor ??
+        Color(ThemeConfig.getAccentColor()).withValues(alpha: 0.8);
+    final bubbleTextColor = widget.config.bubbleTextColor ??
+        ColorUtils.getPrimaryTextColor(ColorUtils.isColorLight(bubbleColor));
     _bubbleOverlay = OverlayEntry(
       builder: (context) => Positioned(
         right: 20,
+        // TODO: 气泡位置应跟随 handle 的 Y 坐标，对齐原项目 mBubbleView.y = bubbleY
         top: MediaQuery.of(context).size.height / 2 - 30,
         child: Material(
           color: Colors.transparent,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color:
-                  widget.config.bubbleColor ?? Theme.of(context).primaryColor,
+              color: bubbleColor,
               borderRadius: BorderRadius.circular(8),
               boxShadow: [
                 BoxShadow(
@@ -194,8 +204,9 @@ class _FastScrollerViewState extends State<FastScrollerView> {
             child: Text(
               text,
               style: TextStyle(
-                color: widget.config.bubbleTextColor ?? Colors.white,
-                fontSize: 18,
+                color: bubbleTextColor,
+                // 对齐原项目 dimens.xml: fastscroll_bubble_textsize = 48sp
+                fontSize: 48,
                 fontWeight: FontWeight.bold,
               ),
             ),

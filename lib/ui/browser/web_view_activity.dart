@@ -652,21 +652,21 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
         break;
 
       // 删除书源（对应原项目 Line 133-143）
+      // alert(R.string.draw) { setMessage(R.string.sure_del + "\n" + viewModel.sourceName) ... }
       case 'delete_source':
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('删除书源'),
-            content: Text('确定要删除书源 "${widget.sourceName}" 吗？'),
+            title: const Text('提醒'),
+            content: Text('是否确认删除？\n${widget.sourceName}'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('取消'),
+                child: const Text('否'),
               ),
               TextButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                style: TextButton.styleFrom(foregroundColor: Colors.red),
-                child: const Text('删除'),
+                child: const Text('是'),
               ),
             ],
           ),

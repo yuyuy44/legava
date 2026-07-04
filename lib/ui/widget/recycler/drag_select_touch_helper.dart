@@ -5,6 +5,12 @@
 /// - 支持滑动多选
 /// - 支持自动滚动
 /// - 支持网格和列表布局
+///
+/// // TODO: [P3阶段] 集成到各 Activity（book_source/txt_toc_rule/rss_source/replace_rule/
+/// //   dict_rule/bookshelf_manage），原项目 6 个 Adapter 均使用 Mode.ToggleAndReverse 模式
+/// //   + setSlideArea(16, 50)。当前各 Activity 为简化多选实现（长按进入多选 + 单击切换），
+/// //   缺少拖拽批量选择和增量反选功能。需替换为 DragSelectListView 或直接使用
+/// //   AdvanceDragSelectCallback 接入现有 ListView。
 library;
 
 import 'dart:async'; // Timer
@@ -26,16 +32,16 @@ enum SelectMode {
   dragFromSlide,
 }
 
-/// 边缘类型枚举（对齐原项目 Line 65）
+/// 边缘类型枚举（对齐原项目 Line 767-777 EdgeType）
 enum EdgeType {
-  /// 内部扩展
-  insideExtend,
+  /// 激活后移出视图边界停止滚动（对应原项目 INSIDE）
+  inside,
 
-  /// 外部
-  outside,
+  /// 激活后移出视图边界继续滚动（对应原项目 INSIDE_EXTEND）
+  insideExtend,
 }
 
-/// 拖拽选择回调接口（对齐原项目 Line 184-230）
+/// 拖拽选择回调接口（对齐原项目 Line 783-806 Callback）
 abstract class DragSelectCallback {
   /// 是否允许多选
   bool isIndexSelectable(int index) => true;
@@ -48,6 +54,108 @@ abstract class DragSelectCallback {
 
   /// 多选结束回调
   void onMultiSelectEnd() {}
+}
+
+/// 高级选择模式枚举（对齐原项目 Line 932-968 AdvanceCallback.Mode）
+enum DragSelectMode {
+  /// 选中第一项并应用相同状态到经过的项，回拖保持状态
+  selectAndKeep,
+
+  /// 选中第一项并应用相同状态到经过的项，回拖反选
+  selectAndReverse,
+
+  /// 选中第一项并应用相同状态到经过的项，回拖恢复原状态
+  selectAndUndo,
+
+  /// 切换第一项并应用相同状态到经过的项，回拖保持状态
+  toggleAndKeep,
+
+  /// 切换第一项并应用相同状态到经过的项，回拖反选
+  toggleAndReverse,
+
+  /// 切换第一项并应用相同状态到经过的项，回拖恢复原状态
+  toggleAndUndo,
+}
+
+/// 高级回调接口（对齐原项目 Line 815-928 `AdvanceCallback<T>`）
+///
+/// 提供 6 种选择模式 [DragSelectMode]，原项目 6 个 Adapter 均使用
+/// [DragSelectMode.toggleAndReverse] 模式。
+///
+/// 子类需实现 [currentSelectedId]、[getItemId]、[updateSelectState] 三个方法。
+/// 本类自动管理 [DragSelectMode] 模式切换和原始选中集合记录。
+abstract class AdvanceDragSelectCallback<T> extends DragSelectCallback {
+  DragSelectMode _mode = DragSelectMode.selectAndReverse;
+  final Set<T> _originalSelection = <T>{};
+  bool _firstWasSelected = false;
+
+  /// 创建高级回调，默认 [DragSelectMode.selectAndReverse]
+  AdvanceDragSelectCallback([DragSelectMode? mode]) {
+    _mode = mode ?? DragSelectMode.selectAndReverse;
+  }
+
+  /// 设置选择模式
+  void setMode(DragSelectMode? mode) {
+    if (mode != null) _mode = mode;
+  }
+
+  @override
+  void onMultiSelectStart() {
+    _originalSelection.clear();
+    _originalSelection.addAll(currentSelectedId() ?? <T>{});
+    _firstWasSelected = _originalSelection.contains(getItemId(0));
+  }
+
+  @override
+  void onMultiSelectEnd() {
+    _originalSelection.clear();
+  }
+
+  @override
+  void onSelectChange(int index, bool isSelected) {
+    switch (_mode) {
+      case DragSelectMode.selectAndKeep:
+        updateSelectState(index, true);
+        break;
+      case DragSelectMode.selectAndReverse:
+        updateSelectState(index, isSelected);
+        break;
+      case DragSelectMode.selectAndUndo:
+        if (isSelected) {
+          updateSelectState(index, true);
+        } else {
+          updateSelectState(index, _originalSelection.contains(getItemId(index)));
+        }
+        break;
+      case DragSelectMode.toggleAndKeep:
+        updateSelectState(index, !_firstWasSelected);
+        break;
+      case DragSelectMode.toggleAndReverse:
+        if (isSelected) {
+          updateSelectState(index, !_firstWasSelected);
+        } else {
+          updateSelectState(index, _firstWasSelected);
+        }
+        break;
+      case DragSelectMode.toggleAndUndo:
+        if (isSelected) {
+          updateSelectState(index, !_firstWasSelected);
+        } else {
+          updateSelectState(index, _originalSelection.contains(getItemId(index)));
+        }
+        break;
+    }
+  }
+
+  /// 获取当前已选项的 ID 集合（对应原项目 currentSelectedId）
+  Set<T>? currentSelectedId();
+
+  /// 获取指定位置项的 ID（对应原项目 getItemId）
+  T getItemId(int position);
+
+  /// 更新指定位置的选中状态（对应原项目 updateSelectState）
+  /// 返回是否更新成功
+  bool updateSelectState(int position, bool isSelected);
 }
 
 /// 拖拽选择助手配置（对齐原项目 Line 232-280）
@@ -81,13 +189,15 @@ class DragSelectConfig {
 
   const DragSelectConfig({
     this.autoChangeMode = false,
-    this.allowDragInSlide = true,
+    // 对齐原项目 setAllowDragInSlideState(false) 默认值
+    this.allowDragInSlide = false,
     this.slideAreaLeft = 0,
     this.slideAreaRight = 0,
     this.hotspotHeightRatio = 0.2,
     this.hotspotHeight,
     this.hotspotOffset = 0,
     this.maxScrollVelocity = 10,
+    // 对齐原项目 DEFAULT_EDGE_TYPE = EdgeType.INSIDE_EXTEND
     this.edgeType = EdgeType.insideExtend,
   });
 }
@@ -124,7 +234,13 @@ class DragSelectListView extends StatefulWidget {
 class _DragSelectListViewState extends State<DragSelectListView> {
   late ScrollController _controller;
   bool _isSelecting = false;
-  int? _lastSelectedIndex;
+  // 对齐原项目 mStart/mEnd/mLastRealStart/mLastRealEnd（Line 191-194）
+  // 用于增量反选算法 notifySelectRangeChange
+  static const int _noPosition = -1;
+  int _start = _noPosition;
+  int _end = _noPosition;
+  int _lastRealStart = _noPosition;
+  int _lastRealEnd = _noPosition;
   Timer? _autoScrollTimer; // 自动滚动定时器
   double _scrollVelocity = 0.0; // 滚动速度
 
@@ -265,12 +381,18 @@ class _DragSelectListViewState extends State<DragSelectListView> {
     _scrollVelocity = 0.0;
   }
 
-  /// 激活拖拽选择（对齐原项目 Line 282-295）
+  /// 激活拖拽选择（对齐原项目 Line 360-362 activeDragSelect + Line 561-571 selectFirstItem）
   void activeDragSelect(int position) {
     setState(() {
       _isSelecting = true;
-      _lastSelectedIndex = position;
       widget.callback.onMultiSelectStart();
+      // 对齐原项目 selectFirstItem: 调用 onSelectChange(position, true)
+      widget.callback.onSelectChange(position, true);
+      // 记录起始位置（对应原项目 mStart/mEnd/mLastRealStart/mLastRealEnd）
+      _start = position;
+      _end = position;
+      _lastRealStart = position;
+      _lastRealEnd = position;
     });
   }
 
@@ -281,47 +403,75 @@ class _DragSelectListViewState extends State<DragSelectListView> {
     });
   }
 
-  /// 取消选择（对齐原项目 Line 312-320）
+  /// 取消选择（对齐原项目 Line 367-375 inactiveSelect + Line 619-652 selectFinished）
   void inactiveSelect() {
+    // 对齐原项目 selectFinished: 重置位置状态
+    _start = _noPosition;
+    _end = _noPosition;
+    _lastRealStart = _noPosition;
+    _lastRealEnd = _noPosition;
+    _stopAutoScroll();
     setState(() {
       _isSelecting = false;
-      _lastSelectedIndex = null;
       widget.callback.onMultiSelectEnd();
     });
   }
 
-  /// 更新选择范围（对齐原项目 Line 400-450）
-
+  /// 更新选择范围（对齐原项目 Line 577-583 updateSelectedRange + Line 585-611 notifySelectRangeChange）
+  ///
+  /// 增量反选算法：只通知发生变化的范围，避免重复回调已选中项
   void _updateSelectionRange(int currentIndex) {
-    if (_lastSelectedIndex == null) return;
+    // 对齐原项目 updateSelectedRange: position != NO_POSITION && mEnd != position
+    if (_end == currentIndex) return;
+    _end = currentIndex;
+    _notifySelectRangeChange();
+  }
 
-    final start = _lastSelectedIndex!;
-    final end = currentIndex;
+  /// 通知选择范围变化（对齐原项目 Line 585-611 notifySelectRangeChange）
+  ///
+  /// 增量算法核心：
+  /// - 首次选择：直接选中 [newStart, newEnd]
+  /// - 后续更新：比较新旧范围，只通知差异部分（新增选中/取消选中）
+  void _notifySelectRangeChange() {
+    if (_start == _noPosition || _end == _noPosition) return;
 
-    // 计算需要选择的范围
-    final minIndex = start < end ? start : end;
-    final maxIndex = start > end ? start : end;
+    final newStart = _start < _end ? _start : _end;
+    final newEnd = _start > _end ? _start : _end;
 
-    // 清除之前的选择
-    final newSelected = Set<int>.from(widget.selectedIndices);
+    if (_lastRealStart == _noPosition || _lastRealEnd == _noPosition) {
+      // 首次选择（对应原项目 Line 591-596）
+      _notifySelectChange(newStart, newEnd, true);
+    } else {
+      // 增量更新（对应原项目 Line 597-608）
+      // 起始端变化
+      if (newStart > _lastRealStart) {
+        // 新起点比旧起点大，取消 [旧起点, 新起点-1] 的选中
+        _notifySelectChange(_lastRealStart, newStart - 1, false);
+      } else if (newStart < _lastRealStart) {
+        // 新起点比旧起点小，选中 [新起点, 旧起点-1]
+        _notifySelectChange(newStart, _lastRealStart - 1, true);
+      }
+      // 结束端变化
+      if (newEnd > _lastRealEnd) {
+        // 新终点比旧终点大，选中 [旧终点+1, 新终点]
+        _notifySelectChange(_lastRealEnd + 1, newEnd, true);
+      } else if (newEnd < _lastRealEnd) {
+        // 新终点比旧终点小，取消 [新终点+1, 旧终点] 的选中
+        _notifySelectChange(newEnd + 1, _lastRealEnd, false);
+      }
+    }
+    _lastRealStart = newStart;
+    _lastRealEnd = newEnd;
+  }
 
-    // 添加新范围内的所有项
-    for (int i = minIndex; i <= maxIndex; i++) {
+  /// 通知范围内的选择变化（对齐原项目 Line 613-617 notifySelectChange）
+  void _notifySelectChange(int start, int end, bool isSelected) {
+    for (int i = start; i <= end; i++) {
+      if (i < 0 || i >= widget.children.length) continue;
       if (widget.callback.isIndexSelectable(i)) {
-        newSelected.add(i);
+        widget.callback.onSelectChange(i, isSelected);
       }
     }
-
-    // 通知回调
-    for (int i = minIndex; i <= maxIndex; i++) {
-      if (newSelected.contains(i) && !widget.selectedIndices.contains(i)) {
-        widget.callback.onSelectChange(i, true);
-      }
-    }
-
-    setState(() {
-      _lastSelectedIndex = currentIndex;
-    });
   }
 
   @override

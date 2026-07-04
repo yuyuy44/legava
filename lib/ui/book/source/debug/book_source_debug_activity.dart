@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
 import 'book_source_debug_view_model.dart';
 
@@ -326,8 +327,12 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           if (_showHelp) _buildHelpView(state, notifier),
 
           // 加载状态
+          // 对齐原项目 BookSourceDebugActivity.kt:67:
+          //   binding.rotateLoading.loadingColor = accentColor
           if (state.isLoading)
-            const LinearProgressIndicator()
+            LinearProgressIndicator(
+              color: Color(ThemeConfig.getAccentColor()),
+            )
           else if (state.error != null)
             Padding(
               padding: const EdgeInsets.all(16.0),

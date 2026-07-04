@@ -10,6 +10,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'dart:async';
 
 /// 对齐方式常量（对齐原项目 Line 32-34）
@@ -83,11 +84,11 @@ class _ReaderInfoBarViewState extends State<ReaderInfoBarView> {
     );
   }
 
-  /// 格式化时间（对齐原项目 Line 38）
+  /// 格式化时间（对齐原项目 Line 38: SimpleDateFormat.getTimeInstance(SimpleDateFormat.SHORT)）
+  /// 原项目使用 locale 相关的短时间格式，这里用 intl 的 DateFormat.jm() 对齐
+  /// jm() 会根据 Intl.defaultLocale 返回对应格式（如 en: "h:mm a"，zh: "ah:mm"）
   String _formatTime(DateTime dateTime) {
-    final hour = dateTime.hour.toString().padLeft(2, '0');
-    final minute = dateTime.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
+    return DateFormat.jm().format(dateTime);
   }
 
   /// 更新标签文本（对齐原项目 Line 145-149）
@@ -135,18 +136,25 @@ class _InfoBarPainter extends CustomPainter {
       innerWidth: innerWidth,
     );
 
-    // 创建描边画笔（对齐原项目 Line 178-185）
+    // 创建描边画笔（对齐原项目 Line 74: paint.strokeWidth = 2f.dpToPx()）
     final outlinePaint = Paint()
       ..isAntiAlias = true
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0
-      ..color = colorOutline
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.0); // 阴影效果
+      ..color = colorOutline;
+
+    // 阴影（对齐原项目 Line 75: paint.setShadowLayer(2f, 1f, 1f, Color.GRAY)）
+    // Android Color.GRAY = 0xFF888888；radius=2f, dx=1f, dy=1f
+    const shadow = Shadow(
+      color: Color(0xFF888888),
+      offset: Offset(1, 1),
+      blurRadius: 2,
+    );
 
     // 计算文本位置
     final textSpan = TextSpan(
       text: label,
-      style: TextStyle(fontSize: fontSize),
+      style: TextStyle(fontSize: fontSize, color: colorText, shadows: [shadow]),
     );
     final textPainter = TextPainter(
       text: textSpan,
@@ -156,7 +164,7 @@ class _InfoBarPainter extends CustomPainter {
 
     final timeSpan = TextSpan(
       text: timeText,
-      style: TextStyle(fontSize: fontSize),
+      style: TextStyle(fontSize: fontSize, color: colorText, shadows: [shadow]),
     );
     final timePainter = TextPainter(
       text: timeSpan,
@@ -165,9 +173,20 @@ class _InfoBarPainter extends CustomPainter {
     );
     timePainter.layout();
 
-    // 计算 Y 位置（对齐原项目 Line 93）
+    // 计算 Y 位置（对齐原项目 Line 93: val ty = innerHeight / 2f + textBounds.height() / 2f - textBounds.bottom）
+    // 原项目 textBounds 基于 baseline 坐标，textBounds.bottom 即 descent
+    // Flutter TextPainter 使用顶部坐标，需先求 descent 再减去 ascent 转换
+    final baselineDistance = textPainter.computeDistanceToActualBaseline(
+      TextBaseline.alphabetic,
+    );
+    final descent = textPainter.height - baselineDistance;
+    // 原项目 ty（baseline 坐标）= innerHeight/2 + height/2 - descent
+    // Flutter 顶部坐标 = baseline 坐标 - ascent
     final ty =
-        (innerHeight / 2) + (textPainter.height / 2) - textPainter.height;
+        (innerHeight / 2) +
+        (textPainter.height / 2) -
+        descent -
+        baselineDistance;
     final baseY = insetTop + ty;
 
     // 绘制主文本（对齐原项目 Line 111-115）
@@ -198,6 +217,7 @@ class _InfoBarPainter extends CustomPainter {
       style: TextStyle(
         fontSize: fontSize,
         foreground: outlinePaint,
+        shadows: [shadow],
       ),
     );
     final textStrokePainter = TextPainter(
@@ -222,6 +242,7 @@ class _InfoBarPainter extends CustomPainter {
       style: TextStyle(
         fontSize: fontSize,
         foreground: outlinePaint,
+        shadows: [shadow],
       ),
     );
     final timeStrokePainter = TextPainter(
@@ -308,6 +329,8 @@ class _InfoBarPainter extends CustomPainter {
   bool shouldRepaint(covariant _InfoBarPainter oldDelegate) {
     return oldDelegate.label != label ||
         oldDelegate.timeText != timeText ||
-        oldDelegate.alignment != alignment;
+        oldDelegate.alignment != alignment ||
+        oldDelegate.colorText != colorText ||
+        oldDelegate.colorOutline != colorOutline;
   }
 }

@@ -100,8 +100,8 @@ class _FilletClipper extends CustomClipper<Path> {
     final maxBottom = max(leftBottomRadius, rightBottomRadius);
     final minHeight = maxTop + maxBottom;
 
-    if (width < minWidth || height < minHeight) {
-      // 不需要裁剪，返回完整矩形
+    if (width < minWidth || height <= minHeight) {
+      // 不需要裁剪，返回完整矩形（对齐原项目 Line 78: height 严格大于才裁剪）
       return Path()..addRect(Rect.fromLTWH(0, 0, width, height));
     }
 

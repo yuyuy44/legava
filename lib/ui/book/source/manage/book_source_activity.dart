@@ -330,26 +330,9 @@ class _BookSourceManageScreenState
       return const Center(child: CircularProgressIndicator());
     }
 
+    // 对齐原项目：无空状态 UI，空列表直接显示空容器
     if (state.sources.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.library_books, size: 64, color: Colors.grey),
-            const SizedBox(height: 16),
-            Text('暂无书源', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: () {
-                // 显示导入对话框
-                _showImportDialog(context);
-              },
-              icon: const Icon(Icons.download),
-              label: const Text('导入书源'),
-            ),
-          ],
-        ),
-      );
+      return const SizedBox.shrink();
     }
 
     // 手动排序模式下使用 ReorderableListView（对应原项目 ItemTouchHelper 拖拽排序）
@@ -804,22 +787,23 @@ class _BookSourceManageScreenState
               title: const Text('删除'),
               onTap: () async {
                 Navigator.pop(context);
+                // 对应原项目 BookSourceActivity.del Line 709-716
+                // alert(R.string.draw) { setMessage(R.string.sure_del + "\n" + bookSource.bookSourceName) ... }
                 final confirmed = await showDialog<bool>(
                   context: context,
                   builder: (context) => AlertDialog(
-                    title: const Text('确认删除'),
-                    content: Text('确定要删除书源「${source.bookSourceName}」吗？'),
+                    title: const Text('提醒'),
+                    content: Text(
+                      '是否确认删除？\n${source.bookSourceName}',
+                    ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(context, false),
-                        child: const Text('取消'),
+                        child: const Text('否'),
                       ),
                       TextButton(
                         onPressed: () => Navigator.pop(context, true),
-                        child: const Text(
-                          '删除',
-                          style: TextStyle(color: Colors.red),
-                        ),
+                        child: const Text('是'),
                       ),
                     ],
                   ),
@@ -1234,19 +1218,21 @@ class _BookSourceManageScreenState
       case 'delete':
         if (selectedSources.isEmpty) return;
         // 批量删除（带确认对话框）
+        // 对应原项目 BookSourceActivity.onClickSelectBarMainAction Line 429-433
+        // alert(titleResource = R.string.draw, messageResource = R.string.sure_del) { yesButton { ... }; noButton() }
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('确认删除'),
-            content: Text('确定要删除选中的 ${selectedSources.length} 个书源吗？'),
+            title: const Text('提醒'),
+            content: const Text('是否确认删除？'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: const Text('否'),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('删除', style: TextStyle(color: Colors.red)),
+                child: const Text('是'),
               ),
             ],
           ),

@@ -83,6 +83,7 @@ class CacheAdapter extends StatelessWidget {
                         : Icons.download,
                     color: cachedChapters > 0
                         ? Colors.orange
+                        // TODO: 需确认原项目颜色源（原项目 iv_download 使用 @color/primaryText tint）
                         : Theme.of(context).primaryColor,
                   ),
                   tooltip: cachedChapters > 0 ? '暂停缓存' : '开始缓存',

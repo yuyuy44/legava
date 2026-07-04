@@ -6,7 +6,6 @@ import 'dart:collection';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'rss_view_model.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
@@ -16,11 +15,12 @@ import 'package:legado_flutter/ui/rss/read/read_rss_activity.dart';
 import 'package:legado_flutter/ui/rss/article/rss_sort_activity.dart';
 import 'package:legado_flutter/ui/rss/favorites/rss_favorites_activity.dart';
 import 'package:legado_flutter/ui/rss/subscription/rule_sub_activity.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 
 /// RSS 订阅页面
 ///
 /// 对应原项目 RssFragment
-/// 布局：TitleBar（搜索栏 + 收藏/分组/设置按钮）+ 列表
+/// 布局：TitleBar（搜索栏 + 收藏/分组/设置按钮）+ 4 列网格
 class RssPage extends ConsumerStatefulWidget {
   const RssPage({super.key});
 
@@ -48,14 +48,9 @@ class _RssPageState extends ConsumerState<RssPage> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
 
-  /// 布局模式（Flutter 优化：原项目仅列表布局）
-  /// true - 网格视图（默认）；false - 列表视图
-  bool _isGridView = true;
-
   @override
   void initState() {
     super.initState();
-    _isGridView = AppConfig.instance.rssSourceLayout == 0;
     _initGroupData();
     _upRssFlowJob();
   }
@@ -115,6 +110,12 @@ class _RssPageState extends ConsumerState<RssPage> {
         ? Colors.white.withValues(alpha: 0.1)
         : Colors.black.withValues(alpha: 0.05);
 
+    // 对齐原项目 searchView.applyTint(primaryTextColor)
+    // isDarkTheme 语义为 isColorLight(primaryColor), 浅色 primary 返回深色文字, 深色 primary 返回浅色文字
+    final searchTextColor = ColorUtils.getPrimaryTextColor(
+      ColorUtils.isColorLight(theme.primaryColor),
+    );
+
     return Scaffold(
       appBar: AppBar(
         // 对应原项目 TitleBar: 标题 + 搜索栏嵌入
@@ -127,14 +128,13 @@ class _RssPageState extends ConsumerState<RssPage> {
             decoration: InputDecoration(
               // 对应原项目 queryHint = "订阅"
               hintText: '订阅',
-              // 原项目 SearchView 通过 android:theme="?attr/actionBarStyle" 继承 ActionBar 主题色
-              // Flutter AppBarTheme.foregroundColor 不会被嵌套 TextField 继承,显式设置白色保证对比度
+              // 对齐原项目 searchView.applyTint(primaryTextColor)
               hintStyle: TextStyle(
                 fontSize: 14,
-                color: Colors.white.withValues(alpha: 0.6),
+                color: searchTextColor.withValues(alpha: 0.6),
               ),
               // 对应原项目 searchHintIcon = ic_search_hint
-              prefixIcon: Icon(Icons.search, size: 16, color: Colors.white.withValues(alpha: 0.7)),
+              prefixIcon: Icon(Icons.search, size: 16, color: searchTextColor.withValues(alpha: 0.7)),
               prefixIconConstraints: const BoxConstraints(
                 minWidth: 28,
                 minHeight: 0,
@@ -146,7 +146,7 @@ class _RssPageState extends ConsumerState<RssPage> {
                         _searchKey = '';
                         _upRssFlowJob();
                       },
-                      child: Icon(Icons.clear, size: 16, color: Colors.white.withValues(alpha: 0.7)),
+                      child: Icon(Icons.clear, size: 16, color: searchTextColor.withValues(alpha: 0.7)),
                     )
                   : null,
               suffixIconConstraints: const BoxConstraints(
@@ -170,7 +170,9 @@ class _RssPageState extends ConsumerState<RssPage> {
                 borderSide: BorderSide.none,
               ),
             ),
-            style: TextStyle(fontSize: 14, color: Colors.white),
+            style: TextStyle(fontSize: 14, color: searchTextColor),
+            // 对应原项目 RssFragment.kt:112 searchView.isSubmitButtonEnabled = true
+            textInputAction: TextInputAction.search,
             onChanged: (value) {
               _searchKey = value;
               _upRssFlowJob(value);
@@ -178,17 +180,6 @@ class _RssPageState extends ConsumerState<RssPage> {
           ),
         ),
         actions: [
-          // 布局切换按钮（Flutter 优化：原项目无此功能）
-          IconButton(
-            icon: Icon(_isGridView ? Icons.view_list : Icons.grid_view),
-            tooltip: _isGridView ? '切换为列表' : '切换为网格',
-            onPressed: () {
-              setState(() {
-                _isGridView = !_isGridView;
-                AppConfig.instance.rssSourceLayout = _isGridView ? 0 : 1;
-              });
-            },
-          ),
           // 收藏按钮（对应原项目 menu_rss_star: ic_star, showAsAction=always）
           IconButton(
             icon: const Icon(Icons.star),
@@ -229,66 +220,74 @@ class _RssPageState extends ConsumerState<RssPage> {
           ),
         ],
       ),
-      // 对应原项目 RecyclerView + LinearLayoutManager（列表布局）
-      // Flutter 优化：支持网格/列表切换（原项目仅列表布局）
-      body: _isGridView
-          ? _buildGridView(notifier)
-          : _buildListView(notifier),
+      // 对应原项目 fragment_rss.xml: GridLayoutManager + spanCount=4
+      // 原项目固定 4 列网格,无布局切换功能
+      body: _buildGridView(notifier),
     );
   }
 
-  /// 构建列表视图（对应原项目 RecyclerView + LinearLayoutManager）
-  Widget _buildListView(RssViewModel notifier) {
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      itemCount: _sources.length + 1, // +1 为规则订阅入口
-      itemBuilder: (context, index) {
-        // 规则订阅入口（对应原项目 initRecyclerView 中的 addHeaderView Line 129-137）
-        if (index == 0) {
-          return _buildRuleSubEntry();
-        }
-
-        final source = _sources[index - 1];
-        return RepaintBoundary(
-          child: _buildRssSourceItem(source, notifier),
-        );
-      },
-    );
-  }
-
-  /// 构建网格视图（Flutter 优化：原项目无此功能）
+  /// 构建网格视图（对应原项目 fragment_rss.xml: GridLayoutManager + spanCount=4）
   Widget _buildGridView(RssViewModel notifier) {
+    // 动态计算 childAspectRatio，对应原项目 item_rss.xml: height=wrap_content
+    // 原项目 item 高度固定为: padding(16) + icon(50) + marginTop(16) + text(2行13sp≈34) + padding(16) = 132dp
+    // Flutter GridView 需要固定比例，根据屏幕宽度动态计算
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final availableWidth = screenWidth - 16 - 24; // sliver padding(8*2) + cross spacing(8*3)
+    final cellWidth = availableWidth / 4;
+    const itemHeight = 132.0; // padding(32) + icon(50) + spacing(16) + text(34)
+    final childAspectRatio = cellWidth / itemHeight;
+
     return CustomScrollView(
       slivers: [
         // 规则订阅入口（对应原项目 addHeaderView）
         SliverToBoxAdapter(child: _buildRuleSubEntry()),
         const SliverPadding(padding: EdgeInsets.only(top: 4)),
-        // 订阅源网格
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          sliver: SliverGrid(
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 120,
-              childAspectRatio: 0.85,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
+        // 空状态提示（对应原项目 tv_empty_msg: R.string.rss_source_empty）
+        // 原项目 visibility=gone, 仅在数据为空时显示
+        if (_sources.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                child: Text(
+                  'RSS 源目前为空！',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.54),
+                  ),
+                ),
+              ),
             ),
-            delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                final source = _sources[index];
-                return RepaintBoundary(
-                  child: _buildRssSourceGridItem(source, notifier),
-                );
-              },
-              childCount: _sources.length,
+          )
+        else
+          // 订阅源网格（对应原项目 GridLayoutManager spanCount=4）
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            sliver: SliverGrid(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4, // 对应原项目 spanCount=4
+                childAspectRatio: childAspectRatio,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  final source = _sources[index];
+                  return RepaintBoundary(
+                    child: _buildRssSourceGridItem(source, notifier),
+                  );
+                },
+                childCount: _sources.length,
+              ),
             ),
           ),
-        ),
       ],
     );
   }
 
-  /// 构建订阅源网格项（Flutter 优化：原项目无此功能）
+  /// 构建订阅源网格项（对应原项目 item_rss.xml）
+  /// 原项目布局：图标(50dp x 50dp, radius=12dp)在上，名称(13sp, 2行, secondaryText)在下, padding 16dp
   Widget _buildRssSourceGridItem(RssSource source, RssViewModel notifier) {
     return GestureDetector(
       onLongPressStart: (details) =>
@@ -296,34 +295,34 @@ class _RssPageState extends ConsumerState<RssPage> {
       behavior: HitTestBehavior.translucent,
       child: InkWell(
         onTap: () => _openRss(source, notifier),
-        child: Card(
         child: Padding(
-          padding: const EdgeInsets.all(8),
+          // 对应原项目 item_rss.xml: padding 16dp
+          padding: const EdgeInsets.all(16),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // 图标（对应原项目 ivIcon: 加载 sourceIcon，默认 image_rss）
+              // 图标（对应原项目 iv_icon: 50dp x 50dp, radius=12dp）
               ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(12),
                 child: SizedBox(
-                  width: 40,
-                  height: 40,
+                  width: 50,
+                  height: 50,
                   child: source.sourceIcon.isNotEmpty
                       ? Image.network(
                           source.sourceIcon,
-                          cacheWidth: 80,
+                          cacheWidth: 100,
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => const Icon(
                             Icons.rss_feed,
-                            size: 24,
+                            size: 30,
                             color: Colors.grey,
                           ),
                         )
-                      : const Icon(Icons.rss_feed, size: 24, color: Colors.grey),
+                      : const Icon(Icons.rss_feed, size: 30, color: Colors.grey),
                 ),
               ),
-              const SizedBox(height: 8),
-              // 名称（对应原项目 tvName，网格模式最多2行）
+              const SizedBox(height: 16),
+              // 名称（对应原项目 tv_name: 13sp, 2行, secondaryText, 居中, ellipsize=end）
+              // 原项目 textColor=@color/secondaryText (#8a000000), 不区分 enabled/disabled
               Text(
                 source.sourceName,
                 maxLines: 2,
@@ -331,13 +330,13 @@ class _RssPageState extends ConsumerState<RssPage> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 13,
-                  color: source.enabled ? null : Colors.grey,
+                  // 对齐 @color/secondaryText = #8a000000 (54% black)
+                  color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.54),
                 ),
               ),
             ],
           ),
         ),
-      ),
       ),
     );
   }
@@ -382,62 +381,6 @@ class _RssPageState extends ConsumerState<RssPage> {
     );
   }
 
-  /// 构建订阅源列表项
-  ///
-  /// 对应原项目 RssAdapter + ItemRssBinding
-  /// 列表项横向布局：图标在左（40x40，圆角8dp），名称在右（最多1行，15sp）
-  /// 长按弹出菜单（对应原项目 rss_main_item.xml: 置顶/编辑/禁用/删除）
-  Widget _buildRssSourceItem(RssSource source, RssViewModel notifier) {
-    return GestureDetector(
-      onLongPressStart: (details) =>
-          _showItemMenu(source, notifier, details.globalPosition),
-      behavior: HitTestBehavior.translucent,
-      child: InkWell(
-        onTap: () => _openRss(source, notifier),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              // 图标（对应原项目 ivIcon: 加载 sourceIcon，默认 image_rss）
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: source.sourceIcon.isNotEmpty
-                      ? Image.network(
-                          source.sourceIcon,
-                          cacheWidth: 80,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const Icon(
-                            Icons.rss_feed,
-                            size: 24,
-                            color: Colors.grey,
-                          ),
-                        )
-                      : const Icon(Icons.rss_feed, size: 24, color: Colors.grey),
-                ),
-              ),
-              const SizedBox(width: 16),
-              // 名称（对应原项目 tvName: 最多1行，15sp）
-              Expanded(
-                child: Text(
-                  source.sourceName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: source.enabled ? null : Colors.grey,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   /// 显示长按菜单（对应原项目 RssAdapter.showMenu + rss_main_item.xml）
   /// 使用长按位置定位菜单，使菜单显示在项目附近
   void _showItemMenu(
@@ -452,13 +395,13 @@ class _RssPageState extends ConsumerState<RssPage> {
       context: context,
       position: relativeRect,
       items: [
-        // 置顶（对应原项目 menu_top）
+        // 置顶（对应原项目 menu_top, R.string.to_top）
         const PopupMenuItem(value: 'top', child: Text('置顶')),
-        // 编辑（对应原项目 menu_edit）
+        // 编辑（对应原项目 menu_edit, R.string.edit）
         const PopupMenuItem(value: 'edit', child: Text('编辑')),
-        // 禁用（对应原项目 menu_disable）
-        const PopupMenuItem(value: 'disable', child: Text('禁用')),
-        // 删除（对应原项目 menu_del）
+        // 禁用源（对应原项目 menu_disable, R.string.disable_source）
+        const PopupMenuItem(value: 'disable', child: Text('禁用源')),
+        // 删除（对应原项目 menu_del, R.string.delete）
         const PopupMenuItem(value: 'delete', child: Text('删除')),
       ],
     ).then((value) {
@@ -486,6 +429,10 @@ class _RssPageState extends ConsumerState<RssPage> {
   }
 
   /// 显示删除确认对话框
+  ///
+  /// 对应原项目 RssFragment.del(rssSource) Line 209-217:
+  /// alert(R.string.draw) { setMessage(getString(R.string.sure_del) + "\n" + rssSource.sourceName) }
+  /// R.string.draw = "提醒", R.string.sure_del = "是否确认删除？"
   Future<void> _showDeleteConfirmDialog(
     RssSource source,
     RssViewModel notifier,
@@ -493,8 +440,8 @@ class _RssPageState extends ConsumerState<RssPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('删除'),
-        content: Text('确定要删除\n${source.sourceName}吗？'),
+        title: const Text('提醒'),
+        content: Text('是否确认删除？\n${source.sourceName}'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),

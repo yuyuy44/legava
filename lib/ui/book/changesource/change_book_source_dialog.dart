@@ -384,6 +384,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                                   : '(${state.selectedGroup})',
                               style: TextStyle(
                                 fontSize: 12,
+                                // TODO: 需确认原项目颜色源（原项目分组菜单文本无显式颜色设置）
                                 color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
@@ -495,6 +496,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                   child: Text(
                     '当前: ${widget.currentBook.originName}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      // TODO: 需确认原项目颜色源（原项目 tv_dur 使用 @color/primaryText）
                       color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
@@ -734,19 +736,18 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                 final confirmed = await showDialog<bool>(
                   context: this.context,
                   builder: (context) => AlertDialog(
-                    title: const Text('确认删除'),
-                    content: Text('确定要删除书源"${searchBook.originName}"吗？'),
+                    title: const Text('提醒'),
+                    content: Text(
+                      '是否确认删除？\n${searchBook.originName}',
+                    ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(context, false),
-                        child: const Text('取消'),
+                        child: const Text('否'),
                       ),
                       TextButton(
                         onPressed: () => Navigator.pop(context, true),
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.red,
-                        ),
-                        child: const Text('删除'),
+                        child: const Text('是'),
                       ),
                     ],
                   ),

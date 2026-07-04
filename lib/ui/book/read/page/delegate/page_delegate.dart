@@ -68,7 +68,7 @@ abstract class PageDelegate {
 
     _animationController?.dispose();
     _animationController = AnimationController(
-      duration: Duration(milliseconds: duration.clamp(200, 800)),
+      duration: Duration(milliseconds: duration),
       vsync: readView.vsync,
     );
 

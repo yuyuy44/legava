@@ -7,6 +7,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 
 /// 描边文本视图（对齐原项目 Line 14-120）
 class StrokeTextView extends StatefulWidget {
@@ -43,7 +46,7 @@ class StrokeTextView extends StatefulWidget {
     this.strokeWidth = 1.0,
     this.strokeColor,
     this.textColor,
-    this.radius = 4.0,
+    this.radius = 1.0,
     this.isBottomBackground = false,
     this.style,
     this.isSelected = false,
@@ -88,7 +91,7 @@ class _StrokeTextViewState extends State<StrokeTextView> {
           borderRadius: BorderRadius.circular(widget.radius),
           // 按下时显示半透明背景（对齐原项目 Line 42, 60, 77）
           color: _isPressed
-              ? Colors.black.withValues(alpha: 0.3)
+              ? Colors.black.withValues(alpha: 0x30 / 0xFF)
               : Colors.transparent,
         ),
         child: Text(
@@ -102,38 +105,61 @@ class _StrokeTextViewState extends State<StrokeTextView> {
   }
 
   /// 获取边框颜色（对齐原项目 Line 34-87）
+  ///
+  /// 三种分支：
+  /// - isBottomBackground: 使用 getPrimaryTextColor(isColorLight(bottomBackground))
+  /// - 默认: 使用 textColorSecondary（对应 ThemeStore.textColorSecondary）
+  /// - 禁用: md_grey_500
+  /// - 选中: accentColor
   Color _getBorderColor(BuildContext context) {
     if (widget.isDisabled) {
-      // 禁用状态：灰色
+      // 禁用状态：md_grey_500
       return widget.strokeColor ?? Colors.grey.shade500;
     }
 
     if (widget.isSelected) {
-      // 选中状态：主题色
-      return widget.strokeColor ?? Theme.of(context).colorScheme.primary;
+      // 选中状态：accentColor
+      return widget.strokeColor ?? Color(ThemeConfig.getAccentColor());
     }
 
-    // 默认状态：次要文本颜色
-    return widget.strokeColor ??
-        Theme.of(context).textTheme.bodyMedium?.color ??
-        Colors.grey.shade600;
+    // 默认状态
+    if (widget.isBottomBackground) {
+      // 对齐原项目 Line 52-61: getPrimaryTextColor(isColorLight(bottomBackground))
+      final bottomBg = Color(AppConfig.instance.isNightTheme
+          ? AppConfig.instance.colorBottomBackgroundNight
+          : AppConfig.instance.colorBottomBackground);
+      return widget.strokeColor ??
+          ColorUtils.getPrimaryTextColor(ColorUtils.isColorLight(bottomBg));
+    }
+
+    // 对齐原项目 Line 70-86: ThemeStore.textColorSecondary(context)
+    // Flutter 中 hintColor 对应 android.R.attr.textColorSecondary
+    return widget.strokeColor ?? Theme.of(context).hintColor;
   }
 
   /// 获取文本颜色（对齐原项目 Line 44-84）
   Color _getTextColor(BuildContext context) {
     if (widget.isDisabled) {
-      // 禁用状态：灰色
+      // 禁用状态：md_grey_500
       return widget.textColor ?? Colors.grey.shade500;
     }
 
     if (widget.isSelected) {
-      // 选中状态：主题色
-      return widget.textColor ?? Theme.of(context).colorScheme.primary;
+      // 选中状态：accentColor
+      return widget.textColor ?? Color(ThemeConfig.getAccentColor());
     }
 
-    // 默认状态：次要文本颜色
-    return widget.textColor ??
-        Theme.of(context).textTheme.bodyMedium?.color ??
-        Colors.grey.shade600;
+    // 默认状态
+    if (widget.isBottomBackground) {
+      // 对齐原项目 Line 62-68: getPrimaryTextColor(isColorLight(bottomBackground))
+      final bottomBg = Color(AppConfig.instance.isNightTheme
+          ? AppConfig.instance.colorBottomBackgroundNight
+          : AppConfig.instance.colorBottomBackground);
+      return widget.textColor ??
+          ColorUtils.getPrimaryTextColor(ColorUtils.isColorLight(bottomBg));
+    }
+
+    // 对齐原项目 Line 79-85: ThemeStore.textColorSecondary(context)
+    return widget.textColor ?? Theme.of(context).hintColor;
   }
 }

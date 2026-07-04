@@ -8,6 +8,7 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/constants/book_type.dart';
 import 'package:legado_flutter/constants/event_bus.dart' as event_constants;
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'package:legado_flutter/ui/login/source_login_dialog.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
@@ -339,7 +340,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                 child: LinearProgressIndicator(
                   backgroundColor: Colors.transparent,
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    Theme.of(context).primaryColor,
+                    Color(ThemeConfig.getAccentColor()),
                   ),
                 ),
               ),
@@ -470,6 +471,7 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                                         padding: const EdgeInsets.only(right: 8),
                                         child: Text(
                                           '${timeMinute}m',
+                                          // TODO: 需确认原项目颜色源（原项目音频界面时间文本使用 @color/md_white_1000）
                                           style: TextStyle(
                                             color: Theme.of(context).primaryColor,
                                           ),

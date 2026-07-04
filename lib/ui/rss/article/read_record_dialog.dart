@@ -35,21 +35,24 @@ class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
     }
   }
 
-  /// 清除所有记录
+  /// 清除所有记录（对应原项目 ReadRecordDialog.kt:52-60）
+  /// alert(R.string.draw) { setMessage(R.string.sure_del + "\n" + countRead + " " + R.string.read_record)
+  ///   noButton(); yesButton() }
+  /// R.string.draw = "提醒", R.string.sure_del = "是否确认删除？", R.string.read_record = "阅读记录"
   Future<void> _clearAllRecords() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认'),
-        content: Text('确定要删除 ${_records.length} 条阅读记录吗？'),
+        title: const Text('提醒'),
+        content: Text('是否确认删除？\n${_records.length} 阅读记录'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+            child: const Text('否'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('确定'),
+            child: const Text('是'),
           ),
         ],
       ),
@@ -89,7 +92,8 @@ class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
                   IconButton(
                     icon: const Icon(Icons.delete, color: Colors.white),
                     onPressed: _clearAllRecords,
-                    tooltip: '清除所有记录',
+                    // 对齐原项目 R.menu.rss_read_record menu_clear: R.string.clear = "清除"
+                    tooltip: '清除',
                   ),
                 ],
               ),

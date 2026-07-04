@@ -421,19 +421,20 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
   Future<void> _deleteSelection() async {
     if (_selectedRules.isEmpty) return;
 
+    // TODO: 原项目 DictRuleActivity.kt 的 onClickSelectBarMainAction 无确认对话框，需确认是否应删除
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('确定要删除选中的 ${_selectedRules.length} 个规则吗？'),
+        title: const Text('提醒'),
+        content: const Text('是否确认删除？'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+            child: const Text('否'),
           ),
-          ElevatedButton(
+          TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('删除'),
+            child: const Text('是'),
           ),
         ],
       ),
@@ -462,19 +463,19 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('确定要删除规则 "${rule.name}" 吗？'),
+        title: const Text('提醒'),
+        content: Text('是否确认删除？\n${rule.name}'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: const Text('否'),
           ),
-          ElevatedButton(
+          TextButton(
             onPressed: () {
               ref.read(dictRuleViewModelProvider.notifier).delete(rule);
               Navigator.pop(context);
             },
-            child: const Text('删除'),
+            child: const Text('是'),
           ),
         ],
       ),

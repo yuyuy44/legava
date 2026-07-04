@@ -338,20 +338,21 @@ class _FileManageActivityState extends ConsumerState<FileManageActivity> {
   }
 
   /// 删除文件
+  // TODO: 原项目 FileManageActivity.kt 删除文件无确认对话框（menu_del 直接调用 viewModel.delFile），需确认是否应删除
   Future<void> _deleteFile(FileSystemEntity file) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('确定要删除 "${_getFileName(file)}" 吗？'),
+        title: const Text('提醒'),
+        content: Text('是否确认删除？\n${_getFileName(file)}'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text('cancel'.getString(context)),
+            child: const Text('否'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text('confirm'.getString(context)),
+            child: const Text('是'),
           ),
         ],
       ),

@@ -75,16 +75,17 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
   }
 
   /// 删除主题（对应原项目 Line 73-81）
+  // alert(R.string.delete, R.string.sure_del) { yesButton { ... }; noButton() }
   void _deleteTheme(int index) {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('删除主题'),
-        content: const Text('确定要删除这个主题吗？'),
+        title: const Text('删除'),
+        content: const Text('是否确认删除？'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
+            child: const Text('否'),
           ),
           TextButton(
             onPressed: () async {
@@ -100,7 +101,7 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
               if (!mounted) return;
               navigator.pop();
             },
-            child: const Text('删除'),
+            child: const Text('是'),
           ),
         ],
       ),

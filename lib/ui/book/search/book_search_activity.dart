@@ -8,11 +8,13 @@ import 'package:legado_flutter/data/entities/book.dart'; // Book
 import 'package:legado_flutter/data/entities/search_book.dart';
 import 'package:legado_flutter/data/entities/search_keyword.dart'; // SearchKeyword
 import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/models/web_book/search_model.dart'; // SearchModelNotifier, searchModelProvider
 import 'package:legado_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
 import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
 import 'package:legado_flutter/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
 import 'package:legado_flutter/ui/widget/popup_action.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 import 'search_scope.dart'; // SearchScope
 import 'search_scope_dialog.dart'; // SearchScopeDialog
 
@@ -249,7 +251,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         // 搜索结束空结果提示（对应原项目 searchFinishLiveData.observe Line 437-457）
         if (isEmpty && isNewSearch && !_searchScope.isAll()) {
           final precisionSearch = AppConfig().precisionSearch;
-          final displayScope = _searchScope.displayNames.join(', ');
+          // 对应原项目 SearchActivity.kt:440,448 viewModel.searchScope.display
+          final displayScope = _searchScope.display;
           if (precisionSearch) {
             _showEmptyResultDialog(
               '$displayScope 分组搜索结果为空，是否关闭精准搜索？',
@@ -511,9 +514,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               PopupMenuItem(
                 value: 'search_scope',
                 child: Text(
-                  _searchScope.isAll()
-                      ? '搜索范围: 全部书源'
-                      : '搜索范围: ${_searchScope.displayNames.join(', ')}',
+                  // 对应原项目 searchScope.display
+                  '搜索范围: ${_searchScope.display}',
                 ),
               ),
               // 动态分组选项（对应原项目 onMenuOpened Line 116-154）
@@ -539,7 +541,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         ],
       ),
       floatingActionButton: _isSearching
-          ? FloatingActionButton(
+          ? FloatingActionButton.small(
               onPressed: () {
                 // 停止搜索（对应原项目 SearchViewModel.stop）
                 _isManualStopSearch = true;
@@ -549,11 +551,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   _isSearching = false;
                 });
               },
-              backgroundColor: Colors.red,
+              // 对应原项目 activity_book_search.xml: fabSize=mini, backgroundTintList=accentColor
+              backgroundColor: Color(ThemeConfig.getAccentColor()),
               child: const Icon(Icons.stop),
             )
           : (_searchResults.isNotEmpty && !_showHistory && _searchController.text.trim().isNotEmpty)
-              ? FloatingActionButton(
+              ? FloatingActionButton.small(
                   onPressed: () {
                     // 继续搜索（对应原项目 SearchViewModel.resume / viewModel.search("")）
                     _isManualStopSearch = false;
@@ -569,6 +572,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       _performSearch('');
                     }
                   },
+                  // 对应原项目 activity_book_search.xml: fabSize=mini, backgroundTintList=accentColor
+                  backgroundColor: Color(ThemeConfig.getAccentColor()),
                   child: const Icon(Icons.play_arrow),
                 )
               : null,
@@ -786,9 +791,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             Icon(
               Icons.search_off,
               size: 80,
-              color: Theme.of(
-                context,
-              ).colorScheme.primary.withValues(alpha: 0.5),
+              // 对齐原项目 accent 色系（规范铁律: accent 类组件用 ThemeConfig.getAccentColor()）
+              color: Color(ThemeConfig.getAccentColor()).withValues(alpha: 0.5),
             ),
             const SizedBox(height: 16),
             Text(
@@ -836,7 +840,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
         );
       },
-      child: Padding(
+      child: Stack(
+        children: [
+          Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -847,61 +853,34 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               child: SizedBox(
                 width: 80,
                 height: 110,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                          ? Image.network(
-                              book.coverUrl!,
-                              cacheWidth: 160,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) {
-                                return Container(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.surfaceContainerHighest,
-                                  child: Icon(
-                                    Icons.book,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
-                                  ),
-                                );
-                              },
-                            )
-                          : Container(
+                child: book.coverUrl != null && book.coverUrl!.isNotEmpty
+                    ? Image.network(
+                        book.coverUrl!,
+                        cacheWidth: 160,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainerHighest,
+                            child: Icon(
+                              Icons.book,
                               color: Theme.of(
                                 context,
-                              ).colorScheme.surfaceContainerHighest,
-                              child: Icon(
-                                Icons.book,
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              ),
+                              ).colorScheme.onSurfaceVariant,
                             ),
-                    ),
-                    // 源数量徽章（对应原项目 BadgeView bv_originCount，在封面右上角）
-                    if (sourceCount > 1)
-                      Positioned(
-                        top: 2,
-                        right: 2,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.error,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '$sourceCount',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                          );
+                        },
+                      )
+                    : Container(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHighest,
+                        child: Icon(
+                          Icons.book,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
-                  ],
-                ),
               ),
             ),
 
@@ -915,13 +894,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   // 书名 + 书架标记（对应原项目 tv_name + CircleImageView 绿色小圆点）
                   Row(
                     children: [
-                      // 书架标记（对应原项目 8x8dp 绿色小圆点，在书名左侧）
+                      // 书架标记（对应原项目 8x8dp 小圆点，在书名左侧）
+                      // 对齐 accent 色系（规范铁律）
                       if (isInBookshelf) ...[
                         Container(
                           width: 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: Colors.green,
+                            color: Color(ThemeConfig.getAccentColor()),
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
@@ -954,25 +934,32 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ),
 
                   // 分类标签栏（对应原项目 LabelsBar ll_kind，使用 getKindList() 多标签）
+                  // LabelsBar 子项为 AccentBgTextView, 背景用 accentColor（规范铁律）
                   if (kindList.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Wrap(
                       spacing: 4,
                       runSpacing: 2,
-                      children: kindList.map((kind) => Container(
+                      children: kindList.map((kind) {
+                        final accentColor = Color(ThemeConfig.getAccentColor());
+                        return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.secondaryContainer,
+                          color: accentColor,
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           kind,
                           style: TextStyle(
                             fontSize: 11,
-                            color: Theme.of(context).colorScheme.onSecondaryContainer,
+                            // 对应 AccentBgTextView 文字色: 根据 accentColor 亮度计算
+                            color: ColorUtils.getSecondaryTextColor(
+                              ColorUtils.isColorLight(accentColor),
+                            ),
                           ),
                         ),
-                      )).toList(),
+                      );
+                      }).toList(),
                     ),
                   ],
 
@@ -994,10 +981,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
                   const SizedBox(height: 2),
 
-                  // 简介（对应原项目 tv_introduce，trimIntro() 处理）
+                  // 简介（对应原项目 tv_introduce，SearchAdapter.kt:89 trimIntro(context) 处理）
                   if (book.intro != null && book.intro!.isNotEmpty)
                     Text(
-                      book.intro!,
+                      // 对应原项目 SearchAdapter.kt:89 tvIntroduce.text = searchBook.trimIntro(context)
+                      book.trimIntro(),
                       style: TextStyle(
                         fontSize: 12,
                         color: Theme.of(
@@ -1012,6 +1000,31 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
           ],
         ),
+      ),
+      // 源数量徽章（对应原项目 BadgeView bv_originCount，在整个 item 右上角）
+      // item_search.xml:36-43 constraintRight_toRightOf=parent + constraintTop_toTopOf=parent
+      if (sourceCount > 1)
+        Positioned(
+          top: 8,
+          right: 8,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            decoration: BoxDecoration(
+              // BadgeView 默认背景为 accentColor（规范铁律）
+              color: Color(ThemeConfig.getAccentColor()),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              '$sourceCount',
+              style: const TextStyle(
+                fontSize: 10,
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
+        ],
       ),
     );
   }

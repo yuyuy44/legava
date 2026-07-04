@@ -1,38 +1,45 @@
-/// 等待对话框 - 对应原项目的 WaitDialog.kt
+/// 等待对话框 - 对应原项目的 WaitDialog.kt (28行)
 ///
 /// 功能：显示加载等待提示
+/// 原项目 dialog_wait.xml 仅含 ThemeProgressBar + TextView，无按钮
 library;
 
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 
 /// 等待对话框
 class WaitDialog extends StatelessWidget {
   /// 提示文字
   final String message;
 
-  /// 取消回调（可选，提供时显示取消按钮，对应原项目 setOnCancelListener）
-  final VoidCallback? onCancel;
-
   const WaitDialog({
     super.key,
     this.message = '加载中...',
-    this.onCancel,
   });
 
   @override
   Widget build(BuildContext context) {
+    // 对齐原项目 dialog_wait.xml: LinearLayout(wrap_content, horizontal, padding 20dp)
     return AlertDialog(
       content: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const CircularProgressIndicator(),
-          const SizedBox(width: 16),
-          Expanded(child: Text(message)),
-          // 取消按钮（对应原项目 setOnCancelListener，桌面端无返回键时使用）
-          if (onCancel != null)
-            TextButton(
-              onPressed: onCancel,
-              child: const Text('取消'),
+          // ThemeProgressBar pb（对齐原项目 XML Line 10-15: 30dp x 30dp, accent 色）
+          SizedBox(
+            width: 30,
+            height: 30,
+            child: CircularProgressIndicator(
+              color: Color(ThemeConfig.getAccentColor()),
             ),
+          ),
+          const SizedBox(width: 16),
+          // TextView tv_msg（对齐原项目 XML Line 17-24: primaryText 色）
+          Flexible(
+            child: Text(
+              message,
+              style: TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color),
+            ),
+          ),
         ],
       ),
     );
@@ -64,15 +71,7 @@ Future<void> showWaitDialog(
           handleCancel();
         }
       },
-      child: WaitDialog(
-        message: message,
-        onCancel: onCancel != null
-            ? () {
-                Navigator.of(dialogContext).pop();
-                handleCancel();
-              }
-            : null,
-      ),
+      child: WaitDialog(message: message),
     ),
   );
 }

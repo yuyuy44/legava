@@ -152,20 +152,22 @@ class _ServersDialogState extends ConsumerState<ServersDialog> {
   }
 
   /// 确认删除服务器
+  // 对应原项目 ServersDialog.kt Line 130-141
+  // alert { setTitle(R.string.draw); setMessage(R.string.sure_del); yesButton { ... }; noButton() }
   Future<void> _confirmDelete(Server server) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('删除'),
-        content: const Text('确定要删除此服务器配置吗？'),
+        title: const Text('提醒'),
+        content: const Text('是否确认删除？'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+            child: const Text('否'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('确定'),
+            child: const Text('是'),
           ),
         ],
       ),

@@ -289,6 +289,19 @@ class TocNotifier extends StateNotifier<TocState> {
     await _updateDisplayTitles(state.chapterList, 0);
   }
 
+  /// 清除显示标题缓存（对应原项目 ChapterListAdapter.clearDisplayTitle）
+  /// 仅清除缓存, 不重新计算, 配合 searchChapters 使用
+  void clearDisplayTitle() {
+    state = state.copyWith(displayTitleMap: {});
+  }
+
+  /// 触发章节列表全量刷新（对应原项目 adapter.notifyItemRangeChanged(0, itemCount)）
+  /// 用于"加载字数"切换后让所有 item 重新绑定数据, 不清空 displayTitleMap
+  void notifyItemRangeChanged() {
+    // 通过创建新的 state 副本触发 Riverpod 重建
+    state = state.copyWith();
+  }
+
   /// 搜索章节
   Future<void> searchChapters(String? key) async {
     final book = state.book;
@@ -349,11 +362,6 @@ class TocNotifier extends StateNotifier<TocState> {
   /// 更新书签列表（供 BookmarkFragment 使用）
   void updateBookmarkList(List<Bookmark> bookmarks) {
     state = state.copyWith(bookmarkList: bookmarks);
-  }
-
-  /// 更新章节列表（供 ChapterListFragment 使用）
-  void updateChapterList(List<BookChapter> chapters) {
-    state = state.copyWith(chapterList: chapters);
   }
 
   /// 添加缓存文件名（对应原项目 ChapterListAdapter.cacheFileNames.add）

@@ -7,6 +7,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
 import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
 import 'package:legado_flutter/constants/event_bus.dart'; // EventBus, postEvent
 import 'package:legado_flutter/receivers/time_battery_receiver.dart'; // TimeBatteryReceiver
+import 'package:legado_flutter/utils/color_utils.dart'; // ColorUtils
 
 /// 基础阅读器界面 - 对应原 Android 项目的 BaseReadBookActivity
 ///
@@ -149,9 +150,9 @@ abstract class BaseReadBookActivityState<T extends BaseReadBookActivity>
     }
   }
 
-  /// 判断颜色是否为浅色（辅助方法）
+  /// 判断颜色是否为浅色（辅助方法，对齐原项目 ColorUtils.isColorLight，使用 >= 0.5 阈值）
   bool _isColorLight(Color color) {
-    return color.computeLuminance() > 0.5;
+    return ColorUtils.isColorLight(color);
   }
 
   /// 保持亮屏（对应原项目 Line 239-248）

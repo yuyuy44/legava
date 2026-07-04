@@ -17,6 +17,7 @@ import 'package:legado_flutter/ui/rss/source/manage/rss_source_adapter.dart';
 import 'package:legado_flutter/ui/rss/source/manage/rss_source_view_model.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart';
+import 'package:legado_flutter/ui/widget/select_action_bar.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -33,7 +34,8 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   final _searchController = TextEditingController();
   List<RssSource> _sources = [];
   Set<String> _selectedSourceUrls = {}; // 选中的源URL集合（使用sourceUrl作为唯一标识）
-  bool _isSelectionMode = true; // 是否在选择模式（对应原项目 dragSelectTouchHelper.activeSlideSelect()，默认进入选择模式）
+  // 原项目默认进入选择模式（dragSelectTouchHelper.activeSlideSelect()），
+  // SelectActionBar 始终显示，因此不需要选择模式状态字段
   StreamSubscription<List<RssSource>>? _sourcesSubscription;
   String _currentSearchKey = '';
   bool _isSearching = false; // 搜索框是否展开
@@ -70,7 +72,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       stream = appDb.rssSourceDao.flowDisabled();
     } else if (_currentSearchKey == '需要登录') {
       stream = appDb.rssSourceDao.flowLogin();
-    } else if (_currentSearchKey == '无分组') {
+    } else if (_currentSearchKey == '未分组') {
       stream = appDb.rssSourceDao.flowNoGroup();
     } else if (_currentSearchKey.startsWith('group:')) {
       final group = _currentSearchKey.substring(6);
@@ -104,7 +106,8 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       },
       child: Scaffold(
       appBar: AppBar(
-        title: const Text('订阅源管理'),
+        // 对齐原项目 app:title="@string/rss_source" (values-zh: "订阅源")
+        title: const Text('订阅源'),
         actions: [
           // 分组按钮（对应原项目 menu_group showAsAction="always"）
           PopupMenuButton<String>(
@@ -112,28 +115,32 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
             tooltip: '分组',
             onSelected: _handleGroupAction,
             itemBuilder: (context) => [
-              // 分组管理（对应原项目 menu_group_manage）
+              // 分组管理（对应原项目 menu_group_manage -> R.string.group_manage = "分组管理"）
               const PopupMenuItem(
                 value: 'group_manage',
                 child: Text('分组管理'),
               ),
               const PopupMenuDivider(),
               // 固定分组过滤（对应原项目菜单中的分组子菜单）
+              // R.string.enabled = "已启用"
               const PopupMenuItem(
                 value: 'filter_enabled',
                 child: Text('已启用'),
               ),
+              // R.string.disabled = "已禁用"
               const PopupMenuItem(
                 value: 'filter_disabled',
                 child: Text('已禁用'),
               ),
+              // R.string.need_login = "需要登录"
               const PopupMenuItem(
                 value: 'filter_need_login',
                 child: Text('需要登录'),
               ),
+              // R.string.no_group = "未分组"
               const PopupMenuItem(
                 value: 'filter_no_group',
-                child: Text('无分组'),
+                child: Text('未分组'),
               ),
               // 动态分组列表（对应原项目 source_group）
               if (_groups.isNotEmpty) const PopupMenuDivider(),
@@ -149,11 +156,17 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
           PopupMenuButton<String>(
             onSelected: _onMenuSelected,
             itemBuilder: (context) => [
-              const PopupMenuItem(value: 'add', child: Text('添加')),
+              // R.string.add_rss_source = "新建订阅源"
+              const PopupMenuItem(value: 'add', child: Text('新建订阅源')),
+              // R.string.import_local = "本地导入"
               const PopupMenuItem(value: 'import_local', child: Text('本地导入')),
-              const PopupMenuItem(value: 'import_online', child: Text('在线导入')),
+              // R.string.import_on_line = "网络导入"
+              const PopupMenuItem(value: 'import_online', child: Text('网络导入')),
+              // R.string.import_by_qr_code = "二维码导入"
               const PopupMenuItem(value: 'import_qr', child: Text('二维码导入')),
-              const PopupMenuItem(value: 'import_default', child: Text('导入默认')),
+              // R.string.import_default_rule = "导入默认规则"
+              const PopupMenuItem(value: 'import_default', child: Text('导入默认规则')),
+              // R.string.help = "帮助"
               const PopupMenuItem(value: 'help', child: Text('帮助')),
             ],
           ),
@@ -161,11 +174,12 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       ),
       body: Column(
         children: [
-          // 搜索框（对应原项目 Line 195-212）
+          // 搜索框（对应原项目 view_search.xml 嵌入 TitleBar）
           Padding(
             padding: const EdgeInsets.all(8.0),
             child: TextField(
               controller: _searchController,
+              // R.string.search_rss_source = "搜索订阅源"
               decoration: InputDecoration(
                 hintText: '搜索订阅源',
                 prefixIcon: const Icon(Icons.search),
@@ -189,25 +203,28 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
           // 源列表（对应原项目 Line 180-193）
           Expanded(
             child: _sources.isEmpty
-                ? const Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.rss_feed, size: 64, color: Colors.grey),
-                        SizedBox(height: 16),
-                        Text(
-                          '暂无订阅源',
-                          style: TextStyle(fontSize: 18, color: Colors.grey),
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        // R.string.rss_source_empty = "RSS 源目前为空！"
+                        'RSS 源目前为空！',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.color
+                              ?.withValues(alpha: 0.54),
                         ),
-                      ],
+                      ),
                     ),
                   )
-                : _isSelectionMode
-                    ? _buildSelectionListView()
-                    : _buildReorderableListView(),
+                : _buildSelectionListView(),
           ),
-          // 选择操作栏（对应原项目 Line 214-219）
-          if (_isSelectionMode) _buildSelectActionBar(),
+          // 选择操作栏（对应原项目 activity_rss_source.xml SelectActionBar）
+          // 原项目 SelectActionBar 始终显示（dragSelectTouchHelper.activeSlideSelect()）
+          _buildSelectActionBar(),
         ],
       ),
       // 原项目无 FAB，添加功能通过菜单项 menu_add 触发
@@ -215,232 +232,134 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     );
   }
 
-  /// 构建可拖拽排序的列表（对应原项目 ItemTouchHelper 拖拽排序）
-  /// 仅在非选择模式下使用 ReorderableListView
+  /// 构建源列表（合并选择模式 + 拖拽排序）
+  /// 对应原项目 RssSourceActivity.initRecyclerView:
+  ///   - DragSelectTouchHelper.activeSlideSelect() 默认进入选择模式（checkbox 始终显示）
+  ///   - ItemTouchHelper.isCanDrag = true 支持长按拖拽排序
   /// 列表项布局对应原项目 item_rss_source.xml：
-  /// cb_source(名称+分组) + swt_enabled(开关) + iv_edit(编辑) + iv_menu_more(更多菜单)
-  Widget _buildReorderableListView() {
+  ///   cb_source(CheckBox+名称+分组) + swt_enabled(开关) + iv_edit(编辑) + iv_menu_more(更多菜单)
+  Widget _buildSelectionListView() {
     return ReorderableListView.builder(
       buildDefaultDragHandles: false,
       itemCount: _sources.length,
       onReorderItem: _onReorderItem,
       itemBuilder: (context, index) {
         final source = _sources[index];
-
-        return Dismissible(
-          key: Key(source.sourceUrl),
-          direction: DismissDirection.endToStart,
-          background: Container(
-            color: Colors.red,
-            alignment: Alignment.centerRight,
-            padding: const EdgeInsets.only(right: 16),
-            child: const Icon(Icons.delete, color: Colors.white),
-          ),
-          confirmDismiss: (direction) async {
-            return await _confirmDelete(source);
-          },
-          onDismissed: (direction) {
-            _deleteSource(source);
-          },
-          child: ListTile(
-            key: ValueKey(source.sourceUrl),
-            title: Text(source.getDisplayNameGroup()),
-            leading: ReorderableDragStartListener(
-              index: index,
-              child: const Icon(Icons.drag_handle),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // swt_enabled（对应原项目 ThemeSwitch）
-                Switch(
-                  value: source.enabled,
-                  onChanged: (value) {
-                    _toggleEnabled(source, value);
-                  },
-                ),
-                // iv_edit（对应原项目编辑图标按钮）
-                IconButton(
-                  icon: const Icon(Icons.edit, size: 20),
-                  tooltip: '编辑',
-                  onPressed: () {
-                    _navigateToEdit(source.sourceUrl);
-                  },
-                ),
-                // iv_menu_more（对应原项目更多菜单图标按钮）
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, size: 20),
-                  tooltip: '更多',
-                  padding: EdgeInsets.zero,
-                  onSelected: (value) {
-                    _onItemMenuSelected(value, source);
-                  },
-                  itemBuilder: (context) => [
-                    // 对应原项目 rss_source_item.xml 菜单
-                    const PopupMenuItem(
-                      value: 'top',
-                      child: Text('置顶'),
-                    ),
-                    const PopupMenuItem(
-                      value: 'bottom',
-                      child: Text('置底'),
-                    ),
-                    const PopupMenuItem(
-                      value: 'del',
-                      child: Text('删除'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            onTap: () {
-              _navigateToEdit(source.sourceUrl);
-            },
-            onLongPress: () {
-              _toggleSelectionMode();
-              _toggleSelection(source.sourceUrl);
-            },
-          ),
-        );
-      },
-    );
-  }
-
-  /// 构建选择模式的列表（对应原项目选择模式下的列表）
-  /// 列表项布局对应原项目 item_rss_source.xml：
-  /// cb_source(CheckBox+名称+分组) + swt_enabled(开关) + iv_edit(编辑) + iv_menu_more(更多菜单)
-  Widget _buildSelectionListView() {
-    return ListView.builder(
-      itemCount: _sources.length,
-      itemBuilder: (context, index) {
-        final source = _sources[index];
         final isSelected = _selectedSourceUrls.contains(source.sourceUrl);
 
-        return Dismissible(
-          key: Key(source.sourceUrl),
-          direction: DismissDirection.endToStart,
-          background: Container(
-            color: Colors.red,
-            alignment: Alignment.centerRight,
-            padding: const EdgeInsets.only(right: 16),
-            child: const Icon(Icons.delete, color: Colors.white),
+        return ListTile(
+          key: ValueKey(source.sourceUrl),
+          selected: isSelected,
+          title: Text(source.getDisplayNameGroup()),
+          leading: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // cb_source（对应原项目 ThemeCheckBox）
+              Checkbox(
+                value: isSelected,
+                onChanged: (value) {
+                  _toggleSelection(source.sourceUrl);
+                },
+              ),
+              // 拖拽手柄（对应原项目 ItemTouchHelper 长按拖拽）
+              ReorderableDragStartListener(
+                index: index,
+                child: const Icon(Icons.drag_handle),
+              ),
+            ],
           ),
-          confirmDismiss: (direction) async {
-            return await _confirmDelete(source);
-          },
-          onDismissed: (direction) {
-            _deleteSource(source);
-          },
-          child: ListTile(
-            key: ValueKey(source.sourceUrl),
-            selected: isSelected,
-            title: Text(source.getDisplayNameGroup()),
-            leading: Checkbox(
-              value: isSelected,
-              onChanged: (value) {
-                _toggleSelection(source.sourceUrl);
-              },
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // swt_enabled（对应原项目 ThemeSwitch）
-                Switch(
-                  value: source.enabled,
-                  onChanged: (value) {
-                    _toggleEnabled(source, value);
-                  },
-                ),
-                // iv_edit（对应原项目编辑图标按钮）
-                IconButton(
-                  icon: const Icon(Icons.edit, size: 20),
-                  tooltip: '编辑',
-                  onPressed: () {
-                    _navigateToEdit(source.sourceUrl);
-                  },
-                ),
-                // iv_menu_more（对应原项目更多菜单图标按钮）
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, size: 20),
-                  tooltip: '更多',
-                  padding: EdgeInsets.zero,
-                  onSelected: (value) {
-                    _onItemMenuSelected(value, source);
-                  },
-                  itemBuilder: (context) => [
-                    // 对应原项目 rss_source_item.xml 菜单
-                    const PopupMenuItem(
-                      value: 'top',
-                      child: Text('置顶'),
-                    ),
-                    const PopupMenuItem(
-                      value: 'bottom',
-                      child: Text('置底'),
-                    ),
-                    const PopupMenuItem(
-                      value: 'del',
-                      child: Text('删除'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            onTap: () {
-              _toggleSelection(source.sourceUrl);
-            },
-            onLongPress: () {
-              _toggleSelectionMode();
-              _toggleSelection(source.sourceUrl);
-            },
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // swt_enabled（对应原项目 ThemeSwitch）
+              Switch(
+                value: source.enabled,
+                onChanged: (value) {
+                  _toggleEnabled(source, value);
+                },
+              ),
+              // iv_edit（对应原项目编辑图标按钮）
+              IconButton(
+                icon: const Icon(Icons.edit, size: 20),
+                tooltip: '编辑',
+                onPressed: () {
+                  _navigateToEdit(source.sourceUrl);
+                },
+              ),
+              // iv_menu_more（对应原项目更多菜单图标按钮）
+              // 菜单项对应原项目 rss_source_item.xml: 置顶/置底/删除
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert, size: 20),
+                tooltip: '更多',
+                padding: EdgeInsets.zero,
+                onSelected: (value) {
+                  _onItemMenuSelected(value, source);
+                },
+                itemBuilder: (context) => [
+                  // R.string.to_top = "置顶"
+                  const PopupMenuItem(value: 'top', child: Text('置顶')),
+                  // R.string.to_bottom = "置底"
+                  const PopupMenuItem(value: 'bottom', child: Text('置底')),
+                  // R.string.delete = "删除"
+                  const PopupMenuItem(value: 'del', child: Text('删除')),
+                ],
+              ),
+            ],
           ),
+          onTap: () {
+            _toggleSelection(source.sourceUrl);
+          },
+          // 原项目无 onLongPress（菜单通过 iv_menu_more 按钮触发）
         );
       },
     );
   }
 
-  /// 构建选择操作栏
+  /// 构建选择操作栏（对应原项目 activity_rss_source.xml SelectActionBar）
+  /// 复用项目已有的 SelectActionBar widget（lib/ui/widget/select_action_bar.dart）
+  /// - mainActionText: R.string.delete = "删除"
+  /// - actions: R.menu.rss_source_sel 菜单项
+  /// - 背景色由 widget 内部使用 context.bottomBackground（对齐铁律）
   Widget _buildSelectActionBar() {
-    return Container(
-      color: Theme.of(context).primaryColor,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          Text(
-            '已选中 ${_selectedSourceUrls.length} 项',
-            style: const TextStyle(color: Colors.white),
-          ),
-          const Spacer(),
-          IconButton(
-            icon: const Icon(Icons.check, color: Colors.white),
-            tooltip: '全选',
-            onPressed: _selectAll,
-          ),
-          IconButton(
-            icon: const Icon(Icons.swap_horiz, color: Colors.white),
-            tooltip: '反选',
-            onPressed: _revertSelection,
-          ),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, color: Colors.white),
-            onSelected: _onSelectionMenuSelected,
-            itemBuilder: (context) => [
-              const PopupMenuItem(value: 'enable', child: Text('启用选中')),
-              const PopupMenuItem(value: 'disable', child: Text('禁用选中')),
-              const PopupMenuItem(value: 'add_group', child: Text('添加到分组')),
-              const PopupMenuItem(value: 'remove_group', child: Text('从分组移除')),
-              const PopupMenuItem(value: 'top', child: Text('置顶')),
-              const PopupMenuItem(value: 'bottom', child: Text('置底')),
-              const PopupMenuItem(value: 'export', child: Text('导出选中')),
-              const PopupMenuItem(value: 'share', child: Text('分享选中')),
-              const PopupMenuItem(value: 'check_interval', child: Text('区间选择')),
-            ],
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete, color: Colors.white),
-            tooltip: '删除',
-            onPressed: _deleteSelected,
-          ),
-        ],
+    return SelectActionBar(
+      selectCount: _selectedSourceUrls.length,
+      allCount: _sources.length,
+      // R.string.delete = "删除"
+      mainActionText: '删除',
+      // 对应原项目 R.menu.rss_source_sel
+      actions: const [
+        // R.string.enable_selection = "启用所选"
+        PopupMenuItem(value: 'enable', child: Text('启用所选')),
+        // R.string.disable_selection = "禁用所选"
+        PopupMenuItem(value: 'disable', child: Text('禁用所选')),
+        // R.string.add_group = "添加分组"
+        PopupMenuItem(value: 'add_group', child: Text('添加分组')),
+        // R.string.remove_group = "移除分组"
+        PopupMenuItem(value: 'remove_group', child: Text('移除分组')),
+        // R.string.selection_to_top = "置顶所选"
+        PopupMenuItem(value: 'top', child: Text('置顶所选')),
+        // R.string.selection_to_bottom = "置底所选"
+        PopupMenuItem(value: 'bottom', child: Text('置底所选')),
+        // R.string.export_selection = "导出所选"
+        PopupMenuItem(value: 'export', child: Text('导出所选')),
+        // R.string.share_selected_source = "分享选中源"
+        PopupMenuItem(value: 'share', child: Text('分享选中源')),
+        // R.string.check_selected_interval = "选中所选区间"
+        PopupMenuItem(value: 'check_interval', child: Text('选中所选区间')),
+      ],
+      onActionSelected: _onSelectionMenuSelected,
+      callback: SelectActionBarCallback(
+        onSelectAll: (selectAll) {
+          // 对应原项目 selectAll(): selectAll=true 调用 adapter.selectAll(), false 调用 revertSelection()
+          if (selectAll) {
+            _selectAll();
+          } else {
+            _revertSelection();
+          }
+        },
+        onRevertSelection: _revertSelection,
+        // 对应原项目 onClickSelectBarMainAction() -> delSourceDialog()
+        onClickSelectBarMainAction: _deleteSelected,
       ),
     );
   }
@@ -462,8 +381,13 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     switch (action) {
       case 'group_manage':
         // 分组管理（对应原项目 menu_group_manage）
-        showDialog(
+        // 原项目使用 DialogFragment，Flutter 改用 showModalBottomSheet + DraggableScrollableSheet
+        // 对齐项目规范：半屏可拖拽弹窗
+        showModalBottomSheet<void>(
           context: context,
+          isScrollControlled: true,
+          useSafeArea: false,
+          constraints: const BoxConstraints(maxWidth: double.infinity),
           builder: (context) => const GroupManageDialog(),
         );
       case 'filter_enabled':
@@ -479,9 +403,9 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         _searchController.text = '需要登录';
         _listenSourcesStream(searchKey: '需要登录');
       case 'filter_no_group':
-        // 无分组（对应原项目 menu_group_null）
-        _searchController.text = '无分组';
-        _listenSourcesStream(searchKey: '无分组');
+        // 无分组（对应原项目 menu_group_null -> R.string.no_group = "未分组"）
+        _searchController.text = '未分组';
+        _listenSourcesStream(searchKey: '未分组');
       default:
         // 动态分组（对应原项目 source_group）
         if (action.startsWith('filter_group:')) {
@@ -552,12 +476,14 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     }
   }
 
-  /// 显示在线导入对话框（对应原项目 Line 350-380）
+  /// 显示网络导入对话框（对应原项目 Line 350-380）
+  /// alert(titleResource = R.string.import_on_line)
+  /// R.string.import_on_line = "网络导入"
   Future<void> _showImportOnlineDialog() async {
     final url = await showDialog<String>(
       context: context,
       builder: (dialogContext) => const ImportUrlDialog(
-        title: '在线导入',
+        title: '网络导入',
         hintText: '输入URL',
         cacheKey: 'rssSourceRecordKey',
       ),
@@ -596,7 +522,8 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         break;
 
       case 'add_group':
-        // 添加到分组（对应原项目 Line 158）
+        // 添加分组（对应原项目 Line 158 selectionAddToGroups）
+        // alert(titleResource = R.string.add_group) -> R.string.add_group = "添加分组"
         final selectedSources = _getSelectedSources();
         if (selectedSources.isEmpty) return;
 
@@ -608,10 +535,11 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('添加到分组'),
+            title: const Text('添加分组'),
             content: TextField(
               controller: controller,
-              decoration: const InputDecoration(hintText: '输入分组名称'),
+              // R.string.group_name = "分组名称"
+              decoration: const InputDecoration(hintText: '分组名称'),
             ),
             actions: [
               TextButton(
@@ -641,7 +569,8 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         break;
 
       case 'remove_group':
-        // 从分组移除（对应原项目 Line 159）
+        // 移除分组（对应原项目 Line 159 selectionRemoveFromGroups）
+        // alert(titleResource = R.string.remove_group) -> R.string.remove_group = "移除分组"
         final selectedSources = _getSelectedSources();
         if (selectedSources.isEmpty) return;
 
@@ -653,10 +582,11 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('从分组移除'),
+            title: const Text('移除分组'),
             content: TextField(
               controller: controller,
-              decoration: const InputDecoration(hintText: '输入分组名称'),
+              // R.string.group_name = "分组名称"
+              decoration: const InputDecoration(hintText: '分组名称'),
             ),
             actions: [
               TextButton(
@@ -750,7 +680,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   }
 
   /// 拖拽排序处理（对应原项目 ItemTouchCallback）
-  /// 使用 onReorderItem 回调，newIndex 已自动调整
+  /// 使用 onReorderItem 回调，newIndex 已自动调整（无需手动减 1）
   Future<void> _onReorderItem(int oldIndex, int newIndex) async {
     final source = _sources.removeAt(oldIndex);
     _sources.insert(newIndex, source);
@@ -779,20 +709,11 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         _listenSourcesStream();
       case 'del':
         // 对应原项目 menu_del -> callBack.del(source)
+        // del(source) 显示确认对话框（title="提醒", message="是否确认删除？\nXXX"）
         final confirmed = await _confirmDelete(source);
         if (!confirmed || !mounted) return;
         await _deleteSource(source);
     }
-  }
-
-  /// 切换选择模式
-  void _toggleSelectionMode() {
-    setState(() {
-      _isSelectionMode = !_isSelectionMode;
-      if (!_isSelectionMode) {
-        _selectedSourceUrls.clear();
-      }
-    });
   }
 
   /// 切换选中状态
@@ -802,11 +723,6 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         _selectedSourceUrls.remove(sourceUrl);
       } else {
         _selectedSourceUrls.add(sourceUrl);
-      }
-
-      // 如果没有选中项，退出选择模式
-      if (_selectedSourceUrls.isEmpty) {
-        _isSelectionMode = false;
       }
     });
   }
@@ -834,37 +750,39 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
     });
   }
 
-  /// 删除选中
+  /// 删除选中（对应原项目 onClickSelectBarMainAction() -> delSourceDialog()）
+  /// delSourceDialog 显示确认对话框（title="提醒", message="是否确认删除？"）
   Future<void> _deleteSelected() async {
     final selectedSources = _getSelectedSources();
     if (selectedSources.isEmpty) return;
 
-    final confirmed = await _showDeleteConfirmDialog(selectedSources.length);
+    final confirmed = await _showDeleteConfirmDialog();
     if (!confirmed || !mounted) return;
 
     await ref.read(rssSourceViewModelProvider.notifier).del(selectedSources);
     setState(() {
       _selectedSourceUrls.clear();
-      _isSelectionMode = false;
     });
     _listenSourcesStream();
   }
 
-  /// 显示删除确认对话框
-  Future<bool> _showDeleteConfirmDialog(int count) async {
+  /// 显示删除确认对话框（对应原项目 delSourceDialog()）
+  /// alert(titleResource = R.string.draw, messageResource = R.string.sure_del)
+  /// R.string.draw = "提醒", R.string.sure_del = "是否确认删除？"
+  Future<bool> _showDeleteConfirmDialog() async {
     return await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('删除'),
-            content: Text('确定要删除选中的 $count 个源吗？'),
+            title: const Text('提醒'),
+            content: const Text('是否确认删除？'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('取消'),
+                child: const Text('否'),
               ),
-              ElevatedButton(
+              TextButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('确定'),
+                child: const Text('是'),
               ),
             ],
           ),
@@ -872,21 +790,23 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         false;
   }
 
-  /// 确认删除（对应原项目 Line 382-390）
+  /// 确认删除（对应原项目 del(source: RssSource) Line 382-390）
+  /// alert(R.string.draw) { setMessage(R.string.sure_del + "\n" + source.sourceName) }
+  /// R.string.draw = "提醒", R.string.sure_del = "是否确认删除？"
   Future<bool> _confirmDelete(RssSource source) async {
     return await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('删除'),
-            content: Text('确定要删除 "${source.sourceName}" 吗？'),
+            title: const Text('提醒'),
+            content: Text('是否确认删除？\n${source.sourceName}'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('取消'),
+                child: const Text('否'),
               ),
-              ElevatedButton(
+              TextButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('确定'),
+                child: const Text('是'),
               ),
             ],
           ),

@@ -164,7 +164,7 @@ class _MyPageState extends ConsumerState<MyPage> {
 
           // 备份与恢复（对应原项目 pref_main.xml Line 60-65: web_dav_setting，图标 ic_cfg_backup）
           ListTile(
-            leading: const Icon(Icons.folder_open),
+            leading: const Icon(Icons.backup),
             title: const Text('备份与恢复'),
             subtitle: const Text('WebDav 设置/导入旧版本数据'),
             onTap: () {
@@ -178,7 +178,7 @@ class _MyPageState extends ConsumerState<MyPage> {
 
           // 主题设置（对应原项目 pref_main.xml Line 67-72: theme_setting，图标 ic_cfg_theme）
           ListTile(
-            leading: const Icon(Icons.checkroom),
+            leading: const Icon(Icons.palette),
             title: const Text('主题设置'),
             subtitle: const Text('与界面/颜色相关的一些设置'),
             onTap: () {
@@ -231,7 +231,7 @@ class _MyPageState extends ConsumerState<MyPage> {
 
           // 阅读记录（对应原项目 pref_main.xml Line 99-104: readRecord，图标 ic_history）
           ListTile(
-            leading: const Icon(Icons.schedule),
+            leading: const Icon(Icons.history),
             title: const Text('阅读记录'),
             subtitle: const Text('阅读时间记录'),
             onTap: () {

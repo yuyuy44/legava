@@ -282,6 +282,7 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
         style: TextStyle(color: _getTextColor(isDirectory, file, notifier)),
       ),
       tileColor: isSelected
+          // TODO: 需确认原项目颜色源（原项目 FilePickerDialog 无对应选中态背景，Flutter 特有实现）
           ? Theme.of(context).primaryColor.withValues(alpha: 0.1)
           : null,
       onTap: () {

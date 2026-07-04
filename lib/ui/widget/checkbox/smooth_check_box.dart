@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 
 /// 平滑复选框
 class SmoothCheckBox extends StatefulWidget {
@@ -81,7 +82,7 @@ class _SmoothCheckBoxState extends State<SmoothCheckBox>
     // 初始化颜色
     _checkedColor = widget.checkedColor ?? const Color(0xFFE0E0E0);
     _uncheckedColor = widget.uncheckedColor ?? const Color(0xFFE0E0E0);
-    _tickColor = widget.tickColor ?? Theme.of(context).colorScheme.primary;
+    _tickColor = widget.tickColor ?? Color(ThemeConfig.getAccentColor());
     _floorColor = widget.floorColor ?? const Color(0x4D000000);
 
     // 初始化动画控制器

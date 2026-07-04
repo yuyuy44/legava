@@ -83,4 +83,30 @@ abstract class ReadViewStateInterface {
 
   // 当前书籍（对应原项目 ReadBook.book）
   Book? get book;
+
+  // ========== 页面布局信息（供 PageDelegate 渲染全页使用）==========
+  // 对应原项目 ReadView.onSizeChanged 传递完整尺寸给 PageDelegate，
+  // PageDelegate 通过 screenshot() 获取包含 header/footer 的完整 PageView 截图。
+  // Flutter 中无 prevPage/nextPage widget，需在 delegate 中手动绘制全页。
+
+  /// 状态栏高度（hideStatusBar 时为 0）
+  double get pageStatusBarHeight;
+
+  /// 导航栏高度（hideNavigationBar 时为 0）
+  double get pageNavBarHeight;
+
+  /// Header 区域高度（padding + tipRow + divider，showHeader=false 时为 0）
+  double get pageHeaderHeight;
+
+  /// Footer 区域高度（divider + padding + tipRow，showFooter=false 时为 0）
+  double get pageFooterHeight;
+
+  /// 内容区域 Y 偏移（= statusBar + header）
+  double get pageContentOffsetY;
+
+  /// 内容区域高度
+  int get pageContentHeight;
+
+  /// 当前电量（对应 PageView.battery）
+  int get pageBattery;
 }

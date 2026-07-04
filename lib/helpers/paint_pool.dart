@@ -84,6 +84,14 @@ class PaintPool {
     ..color = Colors.orange.withValues(alpha: 0.2)
     ..style = PaintingStyle.fill;
 
+  /// 段评边框 Paint（stroke 样式，strokeWidth 1.0）
+  ///
+  /// 用于 ReviewColumn.drawToCanvas 的路径边框绘制。
+  /// color 字段在每次绘制时由调用方更新（依赖 textColor）。
+  static final Paint reviewBorderPaint = Paint()
+    ..strokeWidth = 1.0
+    ..style = PaintingStyle.stroke;
+
   /// 图片占位符背景 Paint（灰色 0.3 透明度，fill 样式）
   ///
   /// 用于 _ContentTextViewPainter._drawImageColumn 加载失败时的占位符背景。

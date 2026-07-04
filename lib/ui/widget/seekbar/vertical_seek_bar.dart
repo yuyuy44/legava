@@ -10,6 +10,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'seek_bar_change_listener.dart';
 
 /// 垂直 SeekBar（对齐原项目 Line 20-346）
@@ -113,6 +114,8 @@ class _VerticalSeekBarState extends State<VerticalSeekBar> {
     // 使用 RotatedBox 实现垂直方向（对齐原项目 Line 310-326）
     final rotations = widget.rotationAngle == 90 ? 1 : 3; // 90° = 1次, 270° = 3次
 
+    // 对齐原项目 Line 60: applyTint(context.accentColor)
+    final accentColor = widget.activeColor ?? Color(ThemeConfig.getAccentColor());
     return RotatedBox(
       quarterTurns: rotations,
       child: Slider(
@@ -122,10 +125,9 @@ class _VerticalSeekBarState extends State<VerticalSeekBar> {
         onChanged: widget.enabled ? _onChanged : null,
         onChangeStart: widget.enabled ? (_) => _onChangeStart() : null,
         onChangeEnd: widget.enabled ? (_) => _onChangeEnd() : null,
-        activeColor: widget.activeColor ?? Theme.of(context).primaryColor,
+        activeColor: accentColor,
         inactiveColor:
-            widget.inactiveColor ??
-            Theme.of(context).primaryColor.withValues(alpha: 0.24),
+            widget.inactiveColor ?? accentColor.withValues(alpha: 0.24),
       ),
     );
   }

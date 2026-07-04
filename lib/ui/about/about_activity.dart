@@ -24,6 +24,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../helpers/config/app_config.dart';
+import '../../helpers/config/theme_config.dart';
 import '../../helpers/crash_handler.dart';
 import '../../helpers/update/app_update.dart';
 import '../../constants/app_log.dart'; // AppLog
@@ -70,20 +71,20 @@ class _AboutActivityState extends State<AboutActivity> {
       appBar: AppBar(
         title: const Text('关于'),
         actions: [
-          // 评分菜单（Android/iOS 特定）
-          IconButton(
-            icon: const Icon(Icons.star),
-            tooltip: '评分',
-            onPressed: () {
-              _openStoreRating(context);
-            },
-          ),
-          // 分享菜单
+          // 分享菜单（对应原项目 about.xml menu_share_it，showAsAction="always"）
           IconButton(
             icon: const Icon(Icons.share),
             tooltip: '分享',
             onPressed: () {
               _shareApp(context);
+            },
+          ),
+          // 评分菜单（对应原项目 about.xml menu_scoring，showAsAction="always"）
+          IconButton(
+            icon: const Icon(Icons.star),
+            tooltip: '评分',
+            onPressed: () {
+              _openStoreRating(context);
             },
           ),
         ],
@@ -243,7 +244,8 @@ class _AboutActivityState extends State<AboutActivity> {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: Theme.of(context).primaryColor,
+              // 对齐原项目 AboutActivity.kt: PreferenceCategory title 色 = accentColor
+              color: Color(ThemeConfig.getAccentColor()),
             ),
           ),
         ),
@@ -282,7 +284,8 @@ class _AboutActivityState extends State<AboutActivity> {
     Widget? subtitleWidget;
     if (subtitle != null) {
       final defaultColor = enabled ? Colors.grey[600] : Colors.grey;
-      final highlightColor = Theme.of(context).primaryColor;
+      // 对齐原项目 AboutActivity.kt: ForegroundColorSpan(accentColor) 高亮公众号名
+      final highlightColor = Color(ThemeConfig.getAccentColor());
 
       if (highlightSubstring != null && highlightSubstring.isNotEmpty) {
         // 精确子串高亮（对应原项目 AboutActivity.kt ForegroundColorSpan）

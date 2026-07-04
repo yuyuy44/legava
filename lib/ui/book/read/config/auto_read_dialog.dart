@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
-import 'package:legado_flutter/models/read_aloud.dart'; // readAloudProvider
-import 'read_style_dialog.dart'; // ReadStyleDialog
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legado_flutter/models/read_aloud.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
+
+import 'draggable_sheet.dart';
+import 'read_style_dialog.dart';
 
 /// 自动阅读对话框回调（对应原项目 AutoReadDialog.CallBack）
 class AutoReadDialogCallBack {
@@ -17,7 +22,12 @@ class AutoReadDialogCallBack {
   });
 }
 
-/// 自动阅读对话框 - 对应原 Android 项目的 AutoReadDialog.kt
+/// 自动阅读对话框 - 对应原 Android 项目的 AutoReadDialog.kt / dialog_auto_read.xml
+///
+/// 布局结构:
+/// - 速度行: "自动翻页速度" + "{speed}s"
+/// - SeekBar: min=1, max=120
+/// - 4 个底部按钮 (50dp×50dp, 水平排列): 目录 / 主菜单 / 停止 / 设置
 class AutoReadDialog extends ConsumerStatefulWidget {
   final AutoReadDialogCallBack? callBack;
 
@@ -33,145 +43,199 @@ class _AutoReadDialogState extends ConsumerState<AutoReadDialog> {
   @override
   void initState() {
     super.initState();
-    _autoReadSpeed = ReadBookConfig.instance.autoReadSpeed;
+    // 对应原项目 initData(): val speed = if (ReadBookConfig.autoReadSpeed < 1) 1 else ReadBookConfig.autoReadSpeed
+    final speed = ReadBookConfig.instance.autoReadSpeed;
+    _autoReadSpeed = speed < 1 ? 1 : speed;
   }
 
   @override
   Widget build(BuildContext context) {
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final bgColor =
-        isLight ? const Color(0xFFEEEEEE) : const Color(0xFF2C2C2C);
-    final textColor = isLight ? Colors.black87 : Colors.white70;
+    // 对齐原项目 onFragmentCreated:
+    //   val bg = requireContext().bottomBackground
+    //   val isLight = ColorUtils.isColorLight(bg)
+    //   val textColor = requireContext().getPrimaryTextColor(isLight)
+    final bgColor = _getBottomBackgroundColor();
+    final isLight = !ColorUtils.isDarkColor(bgColor);
+    final textColor = ColorUtils.getPrimaryTextColor(isLight);
+    final accentColor = Color(ThemeConfig.getAccentColor());
 
     return GestureDetector(
       // 点击弹窗外部区域关闭弹窗（对应原项目 BaseDialogFragment 的外部点击关闭）
       onTap: () => Navigator.of(context).pop(),
       behavior: HitTestBehavior.opaque,
       child: Align(
-      alignment: Alignment.bottomCenter,
-      child: Material(
-        color: bgColor,
-        borderRadius:
-            const BorderRadius.vertical(top: Radius.circular(12)),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 顶部标题栏
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-                child: Row(
+        alignment: Alignment.bottomCenter,
+        child: Material(
+          color: bgColor,
+          // 对应原项目 BaseDialogFragment: 平面矩形，无圆角
+          child: SafeArea(
+            top: false,
+            child: DraggableSheet(
+              handleColor: textColor,
+              // 对齐铁律：所有设置弹窗高度为屏幕一半
+              initialHeight: MediaQuery.of(context).size.height / 2,
+              child: Padding(
+                // 对应原项目 dialog_auto_read.xml: paddingLeft/Right=16dp, paddingTop/Bottom=6dp
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.max,
                   children: [
-                    Text(
-                      '自动阅读',
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    // ==================== 顶部: 速度行 + SeekBar ====================
+                    // 对应原项目 ll_tts_SpeechRate (vertical LinearLayout)
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // 速度行 (对应原项目 ll_tts_SpeechRate, padding=8dp)
+                        Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Row(
+                            children: [
+                              // 对应原项目 tv_read_speed_title: text="自动翻页速度" textSize=14sp
+                              Text(
+                                '自动翻页速度',
+                                style: TextStyle(
+                                    color: textColor, fontSize: 14),
+                              ),
+                              const Spacer(),
+                              // 对应原项目 tv_read_speed: text=String.format("%ds", speed)
+                              Text(
+                                '${_autoReadSpeed}s',
+                                style: TextStyle(
+                                    color: textColor, fontSize: 14),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // SeekBar (对应原项目 seek_auto_read, marginStart/End=15dp, min=1, max=120)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 15),
+                          child: Slider(
+                            value: _autoReadSpeed.toDouble().clamp(1, 120),
+                            min: 1,
+                            max: 120,
+                            divisions: 119,
+                            label: '$_autoReadSpeed',
+                            activeColor: accentColor,
+                            onChanged: (value) {
+                              // 对应原项目 onProgressChanged:
+                              //   val speed = if (progress < 1) 1 else progress
+                              //   binding.tvReadSpeed.text = String.format("%ds", speed)
+                              setState(() {
+                                _autoReadSpeed =
+                                    value.toInt() < 1 ? 1 : value.toInt();
+                              });
+                            },
+                            onChangeEnd: (value) {
+                              // 对应原项目 onStopTrackingTouch:
+                              //   ReadBookConfig.autoReadSpeed = ...
+                              //   upTtsSpeechRate()
+                              ReadBookConfig.instance.autoReadSpeed =
+                                  _autoReadSpeed;
+                              _upTtsSpeechRate();
+                            },
+                          ),
+                        ),
+                      ],
                     ),
+                    // ==================== 底部: 4 个按钮 (对应原项目 LinearLayout height=50dp marginTop=8dp) ====================
                     const Spacer(),
-                    IconButton(
-                      icon: Icon(Icons.close, color: textColor, size: 20),
-                      onPressed: () => Navigator.pop(context),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
+                    SizedBox(
+                      height: 50,
+                      child: Row(
+                        children: [
+                          // 目录按钮 (对应原项目 ll_catalog)
+                          _buildActionButton(
+                            icon: Icons.toc,
+                            label: '目录',
+                            textColor: textColor,
+                            onTap: () {
+                              // 对应原项目: callBack?.openChapterList() (无 dismiss)
+                              widget.callBack?.openChapterList?.call();
+                            },
+                          ),
+                          const Spacer(flex: 2),
+                          // 主菜单按钮 (对应原项目 ll_main_menu)
+                          _buildActionButton(
+                            icon: Icons.menu,
+                            label: '主菜单',
+                            textColor: textColor,
+                            onTap: () {
+                              // 对应原项目: callBack?.showMenuBar(); dismissAllowingStateLoss()
+                              widget.callBack?.showMenuBar?.call();
+                              Navigator.pop(context);
+                            },
+                          ),
+                          const Spacer(flex: 2),
+                          // 停止按钮 (对应原项目 ll_auto_page_stop)
+                          _buildActionButton(
+                            icon: Icons.stop,
+                            label: '停止',
+                            textColor: textColor,
+                            onTap: () {
+                              // 对应原项目: callBack?.autoPageStop(); post { dismissAllowingStateLoss() }
+                              widget.callBack?.autoPageStop?.call();
+                              Navigator.pop(context);
+                            },
+                          ),
+                          const Spacer(flex: 2),
+                          // 设置按钮 (对应原项目 ll_setting)
+                          _buildActionButton(
+                            icon: Icons.settings,
+                            label: '设置',
+                            textColor: textColor,
+                            onTap: _openReadStyleDialog,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // 自动阅读速度控制（秒/页）
-                      Slider(
-                        value: _autoReadSpeed.toDouble(),
-                        min: 1.0,
-                        max: 60.0,
-                        divisions: 59,
-                        label: '$_autoReadSpeed秒',
-                        onChanged: (value) {
-                          setState(() => _autoReadSpeed = value.toInt());
-                          ReadBookConfig.instance.autoReadSpeed =
-                              _autoReadSpeed;
-                        },
-                        onChangeEnd: (value) {
-                          // 对应原项目 onStopTrackingTouch -> upTtsSpeechRate()
-                          _upTtsSpeechRate();
-                        },
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Text('翻页间隔: $_autoReadSpeed秒/页'),
-                      ),
-                      const SizedBox(height: 8),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 16),
-                        child: Text(
-                          '提示：启动自动阅读后，将按设定间隔自动翻页',
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            // 设置按钮（对应原项目 llSetting，点击打开翻页动画配置 ReadStyleDialog）
-                            TextButton(
-                              onPressed: _openReadStyleDialog,
-                              child: const Text('设置'),
-                            ),
-                            if (widget.callBack?.openChapterList != null)
-                              TextButton(
-                                onPressed:
-                                    widget.callBack!.openChapterList,
-                                child: const Text('目录'),
-                              ),
-                            if (widget.callBack?.showMenuBar != null)
-                              TextButton(
-                                onPressed: () {
-                                  widget.callBack!.showMenuBar!();
-                                  Navigator.pop(context);
-                                },
-                                child: const Text('菜单'),
-                              ),
-                            if (widget.callBack?.autoPageStop != null)
-                              TextButton(
-                                onPressed: () {
-                                  widget.callBack!.autoPageStop!();
-                                  Navigator.pop(context);
-                                },
-                                child: const Text('停止'),
-                              ),
-                            ElevatedButton(
-                              onPressed: () {
-                                ReadBookConfig.instance.autoReadSpeed =
-                                    _autoReadSpeed;
-                                final navigator = Navigator.of(context);
-                                ReadBookConfig.instance.save().then((_) {
-                                  if (!mounted) return;
-                                  navigator.pop(_autoReadSpeed);
-                                });
-                              },
-                              child: const Text('确定'),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  /// 获取底部背景色（对应原项目 requireContext().bottomBackground）
+  Color _getBottomBackgroundColor() {
+    final isNight = AppConfig.instance.isNightTheme;
+    if (isNight) {
+      return Color(AppConfig.instance.colorBottomBackgroundNight);
+    } else {
+      return Color(AppConfig.instance.colorBottomBackground);
+    }
+  }
+
+  /// 构建底部按钮 (对应原项目 ll_catalog/ll_main_menu/ll_auto_page_stop/ll_setting)
+  /// 每个按钮 50dp×50dp, 垂直布局: icon + label
+  Widget _buildActionButton({
+    required IconData icon,
+    required String label,
+    required Color textColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(4),
+      child: SizedBox(
+        width: 50,
+        height: 50,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: textColor, size: 24),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: TextStyle(color: textColor, fontSize: 12),
+              maxLines: 1,
+            ),
+          ],
+        ),
       ),
     );
   }

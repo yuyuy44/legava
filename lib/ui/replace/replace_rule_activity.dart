@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:legado_flutter/data/entities/replace_rule.dart';
 import 'package:legado_flutter/helpers/book/content_processor.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/association/import_replace_rule_dialog.dart';
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
@@ -80,7 +81,8 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
         title: TextField(
           controller: _searchController,
           decoration: InputDecoration(
-            hintText: '搜索替换规则',
+            // 对应原项目 R.string.replace_purify_search = "替换净化-搜索"
+            hintText: '替换净化-搜索',
             border: InputBorder.none,
             hintStyle: const TextStyle(color: Colors.white70),
           ),
@@ -96,7 +98,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
             } else if (_searchKeyword == '已禁用') {
               // 对应原项目搜索关键字"已禁用"过滤
               ref.read(replaceRuleViewModelProvider.notifier).loadDisabledRules();
-            } else if (_searchKeyword == '无分组') {
+            } else if (_searchKeyword == '未分组') {
               ref.read(replaceRuleViewModelProvider.notifier).loadNoGroupRules();
             } else if (_searchKeyword.startsWith('group:')) {
               final group = _searchKeyword.substring(6);
@@ -134,14 +136,14 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
                   ],
                 ),
               ),
-              // 无分组（对应原项目 menu_group_null）
+              // 无分组（对应原项目 menu_group_null，R.string.no_group = "未分组"）
               const PopupMenuItem(
                 value: 'group_null',
                 child: Row(
                   children: [
                     Icon(Icons.folder_off),
                     SizedBox(width: 8),
-                    Text('无分组'),
+                    Text('未分组'),
                   ],
                 ),
               ),
@@ -163,19 +165,19 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
           PopupMenuButton<String>(
             onSelected: _onMenuSelected,
             itemBuilder: (context) => [
-              // 添加替换规则（对应原项目 menu_add_replace_rule）
+              // 添加替换规则（对应原项目 menu_add_replace_rule，R.string.add_replace_rule = "新建替换"）
               const PopupMenuItem(
                 value: 'add',
-                child: Text('添加替换规则'),
+                child: Text('新建替换'),
               ),
-              // 本地导入在前，在线导入在后（对应原项目菜单顺序 menu_import_local -> menu_import_onLine）
+              // 本地导入在前，网络导入在后（对应原项目菜单顺序 menu_import_local -> menu_import_onLine）
               const PopupMenuItem(
                 value: 'import_local',
                 child: Text('本地导入'),
               ), // menu_import_local
               const PopupMenuItem(
                 value: 'import_online',
-                child: Text('在线导入'),
+                child: Text('网络导入'),
               ), // menu_import_onLine
               const PopupMenuItem(
                 value: 'import_qr',
@@ -214,7 +216,7 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
   Widget _buildSelectActionBar() {
     return Container(
       padding: const EdgeInsets.all(8),
-      color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+      color: Color(ThemeConfig.getAccentColor()).withValues(alpha: 0.1),
       child: Row(
         children: [
           Text(
@@ -367,8 +369,8 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
         break;
 
       case 'group_null':
-        // 无分组（对应原项目 searchView.setQuery(getString(R.string.no_group), true)）
-        _searchController.text = '无分组';
+        // 未分组（对应原项目 searchView.setQuery(getString(R.string.no_group), true)）
+        _searchController.text = '未分组';
         ref.read(replaceRuleViewModelProvider.notifier).loadNoGroupRules();
         break;
 
@@ -452,12 +454,14 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
     );
   }
 
-  /// 显示在线导入对话框（对应原项目 ReplaceRuleActivity.showImportDialog Line 273-303）
+  /// 显示网络导入对话框（对应原项目 ReplaceRuleActivity.showImportDialog Line 273-303）
+  ///
+  /// 原项目: alert(titleResource = R.string.import_on_line) { ... }
   Future<void> _showImportOnlineDialog() async {
     final url = await showDialog<String>(
       context: context,
       builder: (dialogContext) => const ImportUrlDialog(
-        title: '在线导入',
+        title: '网络导入',
         hintText: '输入 URL',
         cacheKey: 'replaceRuleRecordKey',
       ),
@@ -552,23 +556,25 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
     });
   }
 
-  /// 删除选中
+  /// 删除选中（对应原项目 onClickSelectBarMainAction Line 163-168）
+  ///
+  /// 原项目: alert(titleResource = R.string.draw, messageResource = R.string.sure_del) { yesButton {...}; noButton() }
   Future<void> _deleteSelection() async {
     if (_selected.isEmpty) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('确定要删除选中的 ${_selected.length} 个规则吗？'),
+        title: const Text('提醒'),
+        content: const Text('是否确认删除？'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+            child: const Text('否'),
           ),
-          ElevatedButton(
+          TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('删除'),
+            child: const Text('是'),
           ),
         ],
       ),
@@ -633,8 +639,29 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
   }
 
   @override
-  void delete(ReplaceRule rule) {
-    ref.read(replaceRuleViewModelProvider.notifier).delete(rule);
+  Future<void> delete(ReplaceRule rule) async {
+    // 对应原项目 delete(rule) Line 331-340:
+    //   alert(R.string.draw) { setMessage(R.string.sure_del + "\n" + rule.name); noButton(); yesButton { viewModel.delete(rule) } }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('提醒'),
+        content: Text('是否确认删除？\n${rule.name}'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('否'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('是'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      ref.read(replaceRuleViewModelProvider.notifier).delete(rule);
+    }
   }
 
   @override

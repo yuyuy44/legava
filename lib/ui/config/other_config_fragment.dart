@@ -440,6 +440,9 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               setState(() {
                 AppConfig.instance.threadCount = value;
               });
+              // 对应原项目 OtherConfigFragment.kt:172 postEvent(PreferKey.threadCount, "")
+              // 通知 MainActivity 调用 viewModel.upPool() 重建线程池
+              postEvent(PreferKey.threadCount, '');
             },
           ),
         ),

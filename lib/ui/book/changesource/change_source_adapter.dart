@@ -138,6 +138,7 @@ class ChangeSourceAdapter extends StatelessWidget {
               Icon(
                 Icons.check,
                 size: 20,
+                // TODO: 需确认原项目颜色源（原项目 item_change_source.xml 使用 @color/primaryText tint）
                 color: Theme.of(context).primaryColor,
               ),
           ],

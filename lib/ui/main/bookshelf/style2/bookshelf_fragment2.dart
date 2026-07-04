@@ -20,6 +20,7 @@ import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/entities/book_group.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/constants/book_type.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/ui/main/bookshelf/base_bookshelf_fragment.dart';
@@ -49,10 +50,12 @@ class BookshelfFragment2 extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<BookshelfFragment2> createState() => _BookshelfFragment2State();
+  ConsumerState<BookshelfFragment2> createState() => BookshelfFragment2State();
 }
 
-class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
+/// BookshelfFragment2 的 State（公开，以便通过 GlobalKey 调用 back()）
+/// 对应原项目 BookshelfFragment2.kt 的 back() 方法
+class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     with BaseBookshelfFragmentMixin<BookshelfFragment2> {
   // 弹窗菜单图标颜色（统一灰色，提取为 static const 避免重复分配）
   static const Color _menuIconColor = Color(0xFF595757);
@@ -78,13 +81,10 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// EventBus 事件取消订阅回调列表
   final List<Function()> _eventUnsubscribes = [];
 
-  /// 是否显示搜索框
-  bool _isSearching = false;
-
-  /// 搜索控制器
-  final TextEditingController _searchController = TextEditingController();
-
   /// 列表滚动控制器（对应原项目 binding.rvBookshelf）
+  /// TODO: registerAdapterDataObserver 列表视图在顶部插入项时保持视觉位置
+  /// （原项目 Line 95-111: onItemRangeInserted/onItemRangeMoved 时 scrollToPosition 维持位置）
+  /// Flutter 无 AdapterDataObserver 等价物,需手动检测顶部插入并调整 scroll offset
   final ScrollController _scrollController = ScrollController();
 
   /// 保存 BookshelfNotifier 引用，避免在 dispose 中使用 ref（Riverpod 规范）
@@ -193,7 +193,6 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   void dispose() {
     _lastUpdateTimeTimer?.cancel();
     _updateTimeTick.dispose();
-    _searchController.dispose();
     _scrollController.dispose();
     // 取消 EventBus 事件监听
     for (final unsubscribe in _eventUnsubscribes) {
@@ -421,60 +420,17 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               )
             : null,
         actions: [
-          if (_isSearching)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: TextField(
-                  controller: _searchController,
-                  autofocus: true,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: '搜索书架',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.clear),
-                      onPressed: () {
-                        _searchController.clear();
-                        setState(() {
-                          _isSearching = false;
-                        });
-                      },
-                    ),
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  // 对应原项目 onQueryTextSubmit: SearchActivity.start(requireContext(), query)
-                  // onQueryTextChange 返回 false（不做本地过滤）
-                  onSubmitted: (query) {
-                    final key = query.trim();
-                    if (key.isNotEmpty) {
-                      _searchController.clear();
-                      setState(() {
-                        _isSearching = false;
-                      });
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => SearchScreen(query: key),
-                        ),
-                      );
-                    }
-                  },
-                ),
-              ),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.search),
-              onPressed: () {
-                setState(() {
-                  _isSearching = true;
-                });
-              },
-            ),
+          // 搜索按钮（对应原项目 BaseBookshelfFragment: menu_search -> startActivity<SearchActivity>()）
+          // 原项目 BookshelfFragment2 虽实现 SearchView.OnQueryTextListener 但从未注册,为死代码
+          IconButton(
+            icon: const Icon(Icons.search),
+            tooltip: '搜索',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SearchScreen()),
+              );
+            },
+          ),
           PopupMenuButton<String>(
             onSelected: (value) async {
               switch (value) {
@@ -655,6 +611,8 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               ),
             )
           : RefreshIndicator(
+              // 对应原项目 binding.refreshLayout.setColorSchemeColors(accentColor)
+              color: Color(ThemeConfig.getAccentColor()),
               onRefresh: _enableRefresh ? _handleRefresh : () async {},
               notificationPredicate: _enableRefresh
                   ? defaultScrollNotificationPredicate
@@ -746,6 +704,24 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     );
   }
 
+  /// 计算网格项的 childAspectRatio（对齐原项目 CoverImageView 的 5:7 宽高比）
+  ///
+  /// 原项目 GridLayoutManager 使用 wrap_content, CoverImageView.onMeasure 强制 height = width * 7 / 5
+  /// Flutter GridView 需固定 childAspectRatio, 故根据 cellWidth 动态计算:
+  /// - cellWidth = (screenWidth - (crossAxisCount - 1) * spacing) / crossAxisCount
+  /// - imageHeight = cellWidth * 7 / 5 (5:7 宽高比)
+  /// - textHeight = 12sp * 2行 * 1.2行高 + 4*2垂直padding ≈ 36.8
+  /// - childAspectRatio = cellWidth / (imageHeight + textHeight)
+  double _calcGridChildAspectRatio(int crossAxisCount) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    const crossAxisSpacing = 4.0;
+    final cellWidth =
+        (screenWidth - (crossAxisCount - 1) * crossAxisSpacing) / crossAxisCount;
+    const textHeight = 36.8; // 12 * 2 * 1.2 + 4 * 2
+    final imageHeight = cellWidth * 7 / 5;
+    return cellWidth / (imageHeight + textHeight);
+  }
+
   /// 构建网格视图
   Widget _buildGridView(List<dynamic> items, int layout, int bookSort) {
     final crossAxisCount = layout + 2;
@@ -760,7 +736,10 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       controller: _scrollController,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
-        childAspectRatio: 0.65,
+        // 动态计算 childAspectRatio, 对齐原项目 CoverImageView 的 5:7 宽高比
+        // 原项目 GridLayoutManager 使用 wrap_content, 由 CoverImageView.onMeasure 强制 height = width * 7 / 5
+        // Flutter GridView 需固定 childAspectRatio, 故根据 cellWidth 动态计算
+        childAspectRatio: _calcGridChildAspectRatio(crossAxisCount),
         crossAxisSpacing: 4,
         mainAxisSpacing: 4,
       ),
@@ -783,7 +762,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
       controller: _scrollController,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
-        childAspectRatio: 0.65,
+        childAspectRatio: _calcGridChildAspectRatio(crossAxisCount),
         crossAxisSpacing: 4,
         mainAxisSpacing: 4,
       ),
@@ -997,7 +976,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       child: Container(
                         decoration: BoxDecoration(
                           border: Border.all(
-                            color: Theme.of(context).colorScheme.primary,
+                            color: Color(ThemeConfig.getAccentColor()),
                             width: 2,
                           ),
                         ),
@@ -1058,7 +1037,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
-                      color: book.hasUpdate ? Theme.of(context).colorScheme.primary : null,
+                      color: book.hasUpdate ? Color(ThemeConfig.getAccentColor()) : null,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -1085,7 +1064,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                       style: TextStyle(
                         fontSize: 12,
                         color: book.hasUpdate
-                            ? Theme.of(context).colorScheme.primary
+                            ? Color(ThemeConfig.getAccentColor())
                             : Colors.grey,
                       ),
                     ),
@@ -1214,7 +1193,7 @@ class _BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
                 fontSize: 12,
                 height: 1.2,
                 fontWeight: book.hasUpdate ? FontWeight.bold : FontWeight.normal,
-                color: book.hasUpdate ? Theme.of(context).colorScheme.primary : null,
+                color: book.hasUpdate ? Color(ThemeConfig.getAccentColor()) : null,
               ),
             ),
           ),

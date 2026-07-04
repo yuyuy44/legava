@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'base_column.dart';
+import 'package:legado_flutter/helpers/paint_pool.dart';
 import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 
@@ -70,11 +71,9 @@ class ReviewColumn extends BaseColumn {
     final textColor = Color(ReadBookConfig().textColor);
 
     // 绘制边框（对应原项目 reviewPaint.style = Paint.Style.STROKE; canvas.drawPath）
-    final borderPaint = Paint()
-      ..color = textColor
-      ..strokeWidth = 1.0
-      ..style = PaintingStyle.stroke;
-    canvas.drawPath(path, borderPaint);
+    // 使用 PaintPool.reviewBorderPaint 缓存 Paint，仅更新 color 属性
+    PaintPool.reviewBorderPaint.color = textColor;
+    canvas.drawPath(path, PaintPool.reviewBorderPaint);
 
     // 绘制文本（对应原项目 reviewPaint.style = Paint.Style.FILL; canvas.drawText）
     // 复用 ChapterProvider.reviewPaint 以保持与原项目画笔管理一致

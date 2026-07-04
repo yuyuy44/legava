@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/txt_toc_rule.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 
 /// TXT 目录规则对话框 - 对应原 Android 项目的 TxtTocRuleDialog
 class TxtTocRuleDialog extends ConsumerStatefulWidget {
@@ -87,7 +88,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                         if (isSelected)
                           Icon(
                             Icons.check,
-                            color: Theme.of(context).primaryColor,
+                            color: Color(ThemeConfig.getAccentColor()),
                           ),
                         IconButton(
                           icon: const Icon(Icons.edit),
@@ -225,14 +226,14 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('删除规则'),
-        content: Text('确定要删除规则 "${rule.name}" 吗？'),
+        title: const Text('提醒'),
+        content: Text('是否确认删除？\n${rule.name}'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: const Text('否'),
           ),
-          ElevatedButton(
+          TextButton(
             onPressed: () async {
               try {
                 await appDb.txtTocRuleDao.deleteTxtTocRule(rule: rule);
@@ -247,8 +248,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
                 ).showSnackBar(SnackBar(content: Text('删除失败: $e')));
               }
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('删除'),
+            child: const Text('是'),
           ),
         ],
       ),

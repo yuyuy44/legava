@@ -64,6 +64,17 @@ class SearchScope extends ChangeNotifier {
     return list;
   }
 
+  /// 显示名称（对应原项目 SearchScope.kt:56-65 display）
+  /// 空时返回"全部书源", 含 :: 返回书源名, 否则返回 scope
+  String get display {
+    if (isAll()) {
+      return '全部书源';
+    }
+    return _scope.contains('::')
+        ? _scope.substringBefore('::')
+        : _scope;
+  }
+
   /// 移除某个范围（对应原项目 remove Line 83-99）
   void remove(String scopeToRemove) {
     if (isSource()) {

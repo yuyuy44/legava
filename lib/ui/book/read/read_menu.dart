@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/widget/popup_action.dart';
 import 'package:legado_flutter/utils/color_utils.dart';
 import 'package:screen_brightness/screen_brightness.dart';
@@ -691,7 +692,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
   Widget _buildTopBar(BuildContext context, bool isEInkMode) {
     final showAddition = AppConfig.instance.showReadTitleBarAddition;
     // 获取accentColor用于书源按钮背景
-    final accentColor = _getAccentColor();
+    final accentColor = Color(ThemeConfig.getAccentColor());
     // 书源按钮文字色根据accentColor明暗自动选择
     final sourceBtnTextColor = ColorUtils.getContrastColor(accentColor);
 
@@ -840,26 +841,16 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     );
   }
 
-  /// 获取accentColor（对应原项目 context.accentColor）
-  Color _getAccentColor() {
-    final isNight = AppConfig.instance.isNightTheme;
-    if (isNight) {
-      return Color(AppConfig.instance.colorAccentNight);
-    } else {
-      return Color(AppConfig.instance.colorAccent);
-    }
-  }
-
   /// 构建标题栏附加信息（对应原项目 titleBarAddition）
   Widget _buildTitleBarAddition(bool isEInkMode) {
     // 章节名文字色：textColor变亮10%后75%不透明度（对应原项目 ColorUtils.lightenColor + withAlpha 0.75）
     final baseTextColor = isEInkMode ? Colors.black : _textColor;
     final lightTextColor = ColorUtils.withAlpha(
-      ColorUtils.lighten(baseTextColor, 0.1),
+      ColorUtils.lighten(baseTextColor),
       0.75,
     );
     return Padding(
-      padding: const EdgeInsets.only(left: 48, right: 48, bottom: 8),
+      padding: const EdgeInsets.only(left: 10, right: 10, bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -928,7 +919,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
 
   /// 构建亮度调节面板（对应原项目 Line 73-119）
   Widget _buildBrightnessPanel() {
-    final accentColor = _getAccentColor();
+    final accentColor = Color(ThemeConfig.getAccentColor());
     return Container(
       width: 60,
       constraints: BoxConstraints(
@@ -1139,7 +1130,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
     final hasNext =
         widget.currentChapterIndex < widget.simulatedChapterSize - 1;
     final textColor = isEInkMode ? Colors.black : _textColor;
-    final accentColor = _getAccentColor();
+    final accentColor = Color(ThemeConfig.getAccentColor());
     return Padding(
       padding: const EdgeInsets.only(left: 20, top: 5, right: 20, bottom: 5),
       child: Row(
@@ -1588,7 +1579,9 @@ class _SourcePopupMenu extends StatelessWidget {
             child: Container(
               width: 160,
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
+                color: AppConfig.instance.isNightTheme
+                    ? Color(AppConfig.instance.colorBottomBackgroundNight)
+                    : Color(AppConfig.instance.colorBottomBackground),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(

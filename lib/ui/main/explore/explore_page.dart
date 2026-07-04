@@ -13,6 +13,8 @@ import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legado_flutter/ui/book/search/search_scope.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'explore_view_model.dart';
 
 /// 发现页面
@@ -56,17 +58,24 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   /// 折叠已展开项并滚动到顶部（对应原项目 ExploreFragment.compressExplore()）
   ///
   /// 先尝试折叠已展开项，如果没有已展开项则滚动到顶部
+  /// 对应原项目 EInk 模式判断: EInk 用 scrollToPosition（瞬时），非 EInk 用 smoothScrollToPosition（动画）
   void compressExplore() {
     final viewModel = ref.read(exploreViewModelProvider.notifier);
     final compressed = viewModel.compressExplore();
     if (!compressed) {
-      // 没有已展开项，滚动到顶部（对应原项目 rvFind.smoothScrollToPosition(0)）
+      // 没有已展开项，滚动到顶部
       if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          0,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
+        if (AppConfig.instance.isEInkMode) {
+          // EInk 模式: 瞬时滚动（对应原项目 rvFind.scrollToPosition(0)）
+          _scrollController.jumpTo(0);
+        } else {
+          // 非 EInk: 动画滚动（对应原项目 rvFind.smoothScrollToPosition(0)）
+          _scrollController.animateTo(
+            0,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          );
+        }
       }
     }
   }
@@ -82,6 +91,12 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
         ? Colors.white.withValues(alpha: 0.1)
         : Colors.black.withValues(alpha: 0.05);
 
+    // 对齐原项目 searchView.applyTint(primaryTextColor)
+    // isDarkTheme 语义为 isColorLight(primaryColor), 浅色 primary 返回深色文字, 深色 primary 返回浅色文字
+    final searchTextColor = ColorUtils.getPrimaryTextColor(
+      ColorUtils.isColorLight(theme.primaryColor),
+    );
+
     return Scaffold(
       appBar: AppBar(
         // 对应原项目 TitleBar: 标题 + 搜索栏嵌入
@@ -92,16 +107,15 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
             controller: _searchController,
             focusNode: _searchFocusNode,
             decoration: InputDecoration(
-              // 对应原项目 queryHint = "屏幕查找"
-              hintText: '屏幕查找',
-              // 原项目 SearchView 通过 android:theme="?attr/actionBarStyle" 继承 ActionBar 主题色
-              // Flutter AppBarTheme.foregroundColor 不会被嵌套 TextField 继承,显式设置白色保证对比度
+              // 对应原项目 ExploreFragment.kt:97 searchView.queryHint = getString(R.string.screen_find)
+              hintText: '筛选发现源',
+              // 对齐原项目 searchView.applyTint(primaryTextColor)
               hintStyle: TextStyle(
                 fontSize: 14,
-                color: Colors.white.withValues(alpha: 0.6),
+                color: searchTextColor.withValues(alpha: 0.6),
               ),
               // 对应原项目 searchHintIcon = ic_search_hint
-              prefixIcon: Icon(Icons.search, size: 16, color: Colors.white.withValues(alpha: 0.7)),
+              prefixIcon: Icon(Icons.search, size: 16, color: searchTextColor.withValues(alpha: 0.7)),
               prefixIconConstraints:
                   const BoxConstraints(minWidth: 28, minHeight: 0),
               suffixIcon: _searchController.text.isNotEmpty
@@ -111,7 +125,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                         viewModel.search(null);
                         setState(() {});
                       },
-                      child: Icon(Icons.clear, size: 16, color: Colors.white.withValues(alpha: 0.7)),
+                      child: Icon(Icons.clear, size: 16, color: searchTextColor.withValues(alpha: 0.7)),
                     )
                   : null,
               suffixIconConstraints:
@@ -133,7 +147,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                 borderSide: BorderSide.none,
               ),
             ),
-            style: TextStyle(fontSize: 14, color: Colors.white),
+            style: TextStyle(fontSize: 14, color: searchTextColor),
             textInputAction: TextInputAction.search,
             onChanged: (value) {
               viewModel.search(value.isEmpty ? null : value);
@@ -321,6 +335,8 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   }
 
   /// 显示删除确认对话框
+  // 对应原项目 ExploreFragment.deleteSource Line 215-219
+  // alert(R.string.draw) { setMessage(R.string.sure_del + "\n" + source.bookSourceName) ... }
   void _showDeleteConfirmDialog(
     BookSourcePart source,
     ExploreViewModel viewModel,
@@ -328,19 +344,19 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('删除书源'),
-        content: Text('确定要删除书源 "${source.bookSourceName}" 吗？'),
+        title: const Text('提醒'),
+        content: Text('是否确认删除？\n${source.bookSourceName}'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
+            child: const Text('否'),
           ),
           TextButton(
             onPressed: () {
               Navigator.of(context).pop();
               viewModel.deleteSource(source);
             },
-            child: const Text('删除', style: TextStyle(color: Colors.red)),
+            child: const Text('是'),
           ),
         ],
       ),

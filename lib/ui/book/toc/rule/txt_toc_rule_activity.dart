@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/entities/txt_toc_rule.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/association/import_txt_toc_rule_dialog.dart';
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
 import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart';
@@ -38,11 +39,12 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       appBar: AppBar(
         title: const Text('TXT 目录规则'),
         actions: [
-          // 搜索按钮
+          // 添加按钮（对应原项目 menu_add showAsAction="always"）
           IconButton(
-            icon: const Icon(Icons.search),
+            icon: const Icon(Icons.add),
+            tooltip: '添加',
             onPressed: () {
-              _showSearchDialog(notifier);
+              _showEditDialog(null, notifier);
             },
           ),
           // 更多操作菜单（对应原项目 txt_toc_rule.xml）
@@ -51,17 +53,15 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
               _handleMenuAction(value, notifier, state);
             },
             itemBuilder: (context) => [
-              // 添加规则（对应原项目 menu_add）
-              const PopupMenuItem<String>(value: 'add', child: Text('添加规则')),
               // 本地导入（对应原项目 menu_import_local）
               const PopupMenuItem<String>(
                 value: 'import_local',
                 child: Text('本地导入'),
               ),
-              // 在线导入（对应原项目 menu_import_onLine）
+              // 网络导入（对应原项目 menu_import_onLine，R.string.import_on_line = "网络导入"）
               const PopupMenuItem<String>(
                 value: 'import_online',
-                child: Text('在线导入'),
+                child: Text('网络导入'),
               ),
               // 二维码导入（对应原项目 menu_import_qr）
               const PopupMenuItem<String>(
@@ -87,12 +87,6 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           Expanded(child: _buildBody(context, state, notifier)),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          _showEditDialog(null, notifier);
-        },
-        child: const Icon(Icons.add),
-      ),
     );
   }
 
@@ -103,7 +97,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
   ) {
     return Container(
       padding: const EdgeInsets.all(8),
-      color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+      color: Color(ThemeConfig.getAccentColor()).withValues(alpha: 0.1),
       child: Row(
         children: [
           // 已选数量显示（对应原项目 upCountView）
@@ -189,24 +183,8 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
     }
 
     if (state.rules.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.rule, size: 64, color: Colors.grey),
-            const SizedBox(height: 16),
-            Text('暂无规则', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: () {
-                notifier.importDefault();
-              },
-              icon: const Icon(Icons.download),
-              label: const Text('导入默认规则'),
-            ),
-          ],
-        ),
-      );
+      // 对齐原项目：无空状态 UI，空列表直接显示空容器
+      return const SizedBox.shrink();
     }
 
     return ReorderableListView.builder(
@@ -267,16 +245,12 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
     TxtTocRuleState state,
   ) async {
     switch (action) {
-      case 'add':
-        // 添加规则（对应原项目 menu_add）
-        _showEditDialog(null, notifier);
-        break;
       case 'import_local':
         // 本地导入（对应原项目 menu_import_local）
         await _importLocalFile();
         break;
       case 'import_online':
-        // 在线导入（对应原项目 menu_import_onLine）
+        // 网络导入（对应原项目 menu_import_onLine）
         await _showImportDialog(notifier);
         break;
       case 'import_qr':
@@ -383,75 +357,37 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
   }
 
   /// 显示删除确认对话框（对应原项目 del Line 143-151）
+  ///
+  /// 原项目: alert(R.string.draw) { setMessage(R.string.sure_del + "\n" + name); noButton(); yesButton() }
   void _showDeleteConfirmDialog(TxtTocRule rule, TxtTocRuleViewModel notifier) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('删除规则'),
-        content: Text('确定要删除规则 "${rule.name}" 吗？'),
+        title: const Text('提醒'),
+        content: Text('是否确认删除？\n${rule.name}'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            child: const Text('否'),
           ),
           TextButton(
             onPressed: () {
               notifier.delete([rule]);
               Navigator.pop(context);
             },
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('删除'),
+            child: const Text('是'),
           ),
         ],
       ),
     );
   }
 
-  /// 显示搜索对话框
-  Future<void> _showSearchDialog(TxtTocRuleViewModel notifier) async {
-    final controller = TextEditingController();
-
-    try {
-      final searchKey = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('搜索规则'),
-          content: TextField(
-            controller: controller,
-            decoration: const InputDecoration(
-              hintText: '输入规则名称或内容',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, null),
-              child: const Text('取消'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, controller.text),
-              child: const Text('搜索'),
-            ),
-          ],
-        ),
-      );
-
-      if (searchKey != null && mounted) {
-        await notifier.setSearchKey(searchKey);
-      }
-    } finally {
-      controller.dispose();
-    }
-  }
-
-  /// 显示在线导入对话框（对应原项目 showImportDialog Line 206-239）
+  /// 显示网络导入对话框（对应原项目 showImportDialog Line 206-239）
   Future<void> _showImportDialog(TxtTocRuleViewModel notifier) async {
     final url = await showDialog<String>(
       context: context,
       builder: (dialogContext) => const ImportUrlDialog(
-        title: '在线导入',
+        title: '网络导入',
         hintText: '输入 JSON 文件 URL',
         cacheKey: 'txtTocRuleRecordKey',
       ),
@@ -539,6 +475,8 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
   }
 
   /// 删除选中规则（对应原项目 delSourceDialog Line 198-203）
+  ///
+  /// 原项目: alert(titleResource = R.string.draw, messageResource = R.string.sure_del) { yesButton { ... }; noButton() }
   Future<void> _deleteSelection(
     TxtTocRuleState state,
     TxtTocRuleViewModel notifier,
@@ -549,16 +487,16 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('确定要删除选中的 ${selectedRules.length} 个规则吗？'),
+        title: const Text('提醒'),
+        content: const Text('是否确认删除？'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+            child: const Text('否'),
           ),
-          ElevatedButton(
+          TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('删除'),
+            child: const Text('是'),
           ),
         ],
       ),

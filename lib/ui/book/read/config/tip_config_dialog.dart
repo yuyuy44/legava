@@ -1,11 +1,12 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/helpers/config/read_tip_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/utils/color_utils.dart';
+
+import 'draggable_sheet.dart';
 
 /// 提示配置对话框 - 对应原 Android 项目的 TipConfigDialog.kt / dialog_tip_config.xml
 ///
@@ -123,17 +124,6 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
     _tipDividerColor = config.tipDividerColor;
   }
 
-  /// 获取主题强调色（与 read_menu / more_config_dialog 一致）
-  /// 对应原项目 accentColor（ThemeStore.accentColor）
-  Color _getAccentColor() {
-    final isNight = AppConfig.instance.isNightTheme;
-    if (isNight) {
-      return Color(AppConfig.instance.colorAccentNight);
-    } else {
-      return Color(AppConfig.instance.colorAccent);
-    }
-  }
-
   /// 获取底部背景色（对应原项目 context.bottomBackground）
   Color _getBottomBackgroundColor() {
     final isNight = AppConfig.instance.isNightTheme;
@@ -158,27 +148,25 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
       behavior: HitTestBehavior.opaque,
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
-                  ? MediaQuery.of(context).size.height / 2
-                  : double.infinity,
-            ),
-          child: Material(
+        child: Material(
           color: bgColor,
           // 对应原项目 BaseDialogFragment: 平面矩形，无圆角
           child: SafeArea(
             top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // 标题栏（固定在顶部，不随内容滚动）
-                _buildTitleBar(textColor),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+            child: DraggableSheet(
+              handleColor: textColor,
+              // 对齐铁律：所有设置弹窗高度为屏幕一半（全平台统一，移除平台条件判断）
+              initialHeight: MediaQuery.of(context).size.height / 2,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // 标题栏（固定在顶部，不随内容滚动）
+                  _buildTitleBar(textColor),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                         // 标题设置
                         _buildSectionLabel('标题设置', textColor),
                         _buildTitleModeRow(textColor),
@@ -312,13 +300,13 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                           },
                         ),
                         const SizedBox(height: 16),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           ),
         ),
       ),
@@ -628,7 +616,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                       color: isSpecial ? null : Color(preset.value),
                       border: Border.all(
                         color: isSelected
-                            ? _getAccentColor()
+                            ? Color(ThemeConfig.getAccentColor())
                             : textColor.withValues(alpha: 0.3),
                         width: isSelected ? 2.5 : 1,
                       ),
@@ -902,7 +890,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                         ? Icons.radio_button_checked
                         : Icons.radio_button_unchecked,
                     color: isSelected
-                        ? _getAccentColor()
+                        ? Color(ThemeConfig.getAccentColor())
                         : null,
                   ),
                   title: Text(ReadTipConfig.tipNames[value] ?? '未知'),

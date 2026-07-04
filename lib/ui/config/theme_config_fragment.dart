@@ -876,8 +876,9 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                 child: Container(
                   decoration: BoxDecoration(
                     border: Border.all(
+                      // 对齐原项目: 选中态边框色 = accentColor
                       color: isSelected
-                          ? Theme.of(context).colorScheme.primary
+                          ? Color(theme_config_helper.ThemeConfig.getAccentColor())
                           : Colors.transparent,
                       width: 2,
                     ),
@@ -917,8 +918,9 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                         iconInfo.name,
                         style: TextStyle(
                           fontSize: 11,
+                          // 对齐原项目: 选中态文字色 = accentColor
                           color: isSelected
-                              ? Theme.of(context).colorScheme.primary
+                              ? Color(theme_config_helper.ThemeConfig.getAccentColor())
                               : null,
                         ),
                         textAlign: TextAlign.center,

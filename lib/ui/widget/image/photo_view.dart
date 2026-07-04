@@ -34,8 +34,9 @@ class PhotoView extends StatelessWidget {
   const PhotoView({
     super.key,
     required this.imageUrl,
-    this.minScale = 0.5,
-    this.maxScale = 4.0,
+    // 对齐原项目 PhotoView.kt: mScale 默认 1.0f（最小为 1），MAX_SCALE = 2.5f
+    this.minScale = 1.0,
+    this.maxScale = 2.5,
     this.panEnabled = true,
     this.boundaryMargin = const EdgeInsets.all(20),
   });

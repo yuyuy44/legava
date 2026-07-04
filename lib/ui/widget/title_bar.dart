@@ -1,13 +1,15 @@
 /// 标题栏 - 对应原项目的 TitleBar.kt (274行)
 ///
 /// 功能：
-/// - 应用顶部标题栏
+/// - 应用顶部标题栏（AppBarLayout + Toolbar）
 /// - 支持导航返回按钮
 /// - 支持标题、副标题
 /// - 支持菜单操作
 /// - 适配状态栏/导航栏
+/// - 半透明背景时 elevation = 0.1（对齐原项目 Line 240-256）
 ///
-/// Flutter 中使用 AppBar 实现
+/// 注意：原项目 ToolbarTitle style = 20sp；Flutter 默认 AppBar 标题为 20sp
+/// （Material 3 中 titleTextStyle 默认是 onSurface 22sp，需显式覆盖为 20sp 对齐）
 library;
 
 import 'package:flutter/material.dart';
@@ -21,7 +23,7 @@ class AppTitleBar extends StatelessWidget implements PreferredSizeWidget {
   /// 副标题
   final String? subtitle;
 
-  /// 是否显示返回按钮
+  /// 是否显示返回按钮（对齐原项目 displayHomeAsUp 默认 true）
   final bool displayHomeAsUp;
 
   /// 返回按钮点击回调
@@ -39,7 +41,7 @@ class AppTitleBar extends StatelessWidget implements PreferredSizeWidget {
   /// 是否适配导航栏
   final bool fitNavigationBar;
 
-  /// 背景颜色
+  /// 背景颜色（对齐原项目 setBackgroundColor: alpha<255 时 elevation=0.1）
   final Color? backgroundColor;
 
   /// 文字颜色
@@ -61,13 +63,19 @@ class AppTitleBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bg = backgroundColor ?? Theme.of(context).primaryColor;
+    // 对齐原项目 Line 240-256: alpha < 255 时 elevation = 0.1f
+    // 原项目 context.elevation 默认 4dp
+    final elevation = bg.a < 1.0 ? 0.1 : 4.0;
+
     return AppBar(
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           if (title != null)
-            Text(title!, style: TextStyle(color: textColor, fontSize: 18)),
+            // 对齐原项目 ToolbarTitle style: textSize=20sp
+            Text(title!, style: TextStyle(color: textColor, fontSize: 20)),
           if (subtitle != null)
             Text(
               subtitle!,
@@ -93,8 +101,8 @@ class AppTitleBar extends StatelessWidget implements PreferredSizeWidget {
               ),
             ]
           : null,
-      backgroundColor: backgroundColor ?? Theme.of(context).primaryColor,
-      elevation: 0.1, // 对齐原项目 Line 243, 252
+      backgroundColor: bg,
+      elevation: elevation,
       systemOverlayStyle: SystemUiOverlayStyle(
         statusBarColor: fitStatusBar ? Colors.transparent : null,
         statusBarBrightness: Brightness.light,

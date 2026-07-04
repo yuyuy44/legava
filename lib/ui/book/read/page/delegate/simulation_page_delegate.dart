@@ -587,14 +587,14 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
 
   /// 绘制当前页区域（对应原项目 Line 486-508）
   ///
-  /// 在翻转区域外绘制当前页内容
+  /// 在翻转区域外绘制当前页内容（含 header/footer）
   void _drawCurrentPageArea(Canvas canvas, TextPage? page) {
     if (page == null) return;
 
     canvas.save();
     // 裁剪出翻转区域外的部分（对应原项目 clipOutPath / XOR）
     canvas.clipPath(_buildPath0Difference());
-    page.draw(this, canvas, 0);
+    drawFullPage(canvas, page);
     canvas.restore();
   }
 
@@ -653,8 +653,8 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     // 再裁剪到下一页可见区域（对应原项目 clipPath(mPath1, INTERSECT)）
     canvas.clipPath(path1, doAntiAlias: true);
 
-    // 绘制下一页
-    page.draw(this, canvas, 0);
+    // 绘制下一页（含 header/footer）
+    drawFullPage(canvas, page);
 
     // 绘制背面渐变阴影（对应原项目 Line 476-481）
     canvas.save();
@@ -872,6 +872,8 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     backPath.close();
 
     // 计算折线阴影边界（对应原项目 Line 290-301）
+    // 原项目颜色: intArrayOf(0x333333, -0x4fcccccd) = [0x00333333(透明), 0xB0333333(半透明)]
+    // LR(LEFT_RIGHT): 透明→半透明 (左→右), RL(RIGHT_LEFT): 半透明→透明 (左→右)
     double folderLeft;
     double folderRight;
     LinearGradient folderShadowGradient;
@@ -881,7 +883,7 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       folderShadowGradient = const LinearGradient(
         begin: Alignment.centerLeft,
         end: Alignment.centerRight,
-        colors: [_folderShadowStart, _folderShadowEnd],
+        colors: [_folderShadowEnd, _folderShadowStart],
       );
     } else {
       folderLeft = mBezierStart1.dx - f3 - 1;
@@ -889,7 +891,7 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       folderShadowGradient = const LinearGradient(
         begin: Alignment.centerRight,
         end: Alignment.centerLeft,
-        colors: [_folderShadowStart, _folderShadowEnd],
+        colors: [_folderShadowEnd, _folderShadowStart],
       );
     }
 
@@ -951,12 +953,12 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     ]);
 
     // ---- 绘制镜像+颜色矩阵变换后的页面内容（对应原项目 Line 326: canvas.drawBitmap(bitmap, mMatrix, mPaint)）----
-    // 使用 saveLayer 应用 ColorFilter，然后通过 transform 应用镜像矩阵，再绘制页面内容
+    // 使用 saveLayer 应用 ColorFilter，然后通过 transform 应用镜像矩阵，再绘制全页内容（含 header/footer）
     // 复用 static final _backColorPaint（ColorFilter 固定不变）
     canvas.save();
     canvas.transform(matrix);
     canvas.saveLayer(null, _backColorPaint);
-    page.drawPage(this, canvas);
+    drawFullPage(canvas, page);
     canvas.restore();
     canvas.restore();
 

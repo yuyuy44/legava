@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/constants/app_const.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
+import 'package:legado_flutter/constants/prefer_key.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/helpers/app_webdav.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
@@ -96,9 +97,22 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// 是否正在检查剪贴板（防止定时器重入，避免多个对话框同时弹出）
   bool _isCheckingClipboard = false;
 
+  /// PageView 控制器（对应原项目 ViewPager）
+  /// 使用 NeverScrollableScrollPhysics 禁用滑动切换，仅通过控制器切换
+  /// 对应原项目: ViewPager + FragmentStatePagerAdapter(BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT)
+  late PageController _pageController;
+
+  /// BookshelfPageWidget 的 GlobalKey，用于调用 back() 方法
+  /// 对应原项目: (fragmentMap[getFragmentId(0)] as? BookshelfFragment2)?.let { it.back() }
+  final GlobalKey<BookshelfPageWidgetState> _bookshelfKey =
+      GlobalKey<BookshelfPageWidgetState>();
+
   @override
   void initState() {
     super.initState();
+    // 初始化 PageController（对应原项目 ViewPager，默认从第 0 页开始）
+    // _upHomePage 可能会在 onPostCreate 中通过 jumpToPage 切换到配置的首页
+    _pageController = PageController(initialPage: _currentIndex);
     WidgetsBinding.instance.addObserver(this);
 
     // 初始化加载
@@ -115,6 +129,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
   @override
   void dispose() {
     _clipboardCheckTimer?.cancel();
+    _pageController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     for (final unsubscribe in _eventUnsubscribes) {
       unsubscribe();
@@ -360,8 +375,10 @@ class _MainActivityState extends ConsumerState<MainActivity>
   /// 书架页面根据 AppConfig.bookGroupStyle 选择样式（对应原项目 getFragmentId）
   /// bookGroupStyle == 1 使用 style2，否则使用 style1
   /// BookshelfPageWidget 内部已根据 bookGroupStyle 处理样式切换
+  ///
+  /// 注意：不能使用 const 构造，因为 BookshelfPageWidget 需要传入 GlobalKey
   List<Widget> get _visiblePages {
-    final pages = <Widget>[const BookshelfPageWidget()];
+    final pages = <Widget>[BookshelfPageWidget(key: _bookshelfKey)];
     if (AppConfig.instance.showDiscovery) {
       pages.add(const ExplorePage());
     }
@@ -402,6 +419,11 @@ class _MainActivityState extends ConsumerState<MainActivity>
         if (targetIndex < 0) targetIndex = 0;
     }
 
+    // 对应原项目 viewPagerMain.setCurrentItem(index, false)
+    // jumpToPage 无动画切换，与原项目 setCurrentItem(index, false) 一致
+    if (_pageController.hasClients) {
+      _pageController.jumpToPage(targetIndex);
+    }
     setState(() {
       _currentIndex = targetIndex;
     });
@@ -413,7 +435,10 @@ class _MainActivityState extends ConsumerState<MainActivity>
     _eventUnsubscribes.add(
       observeEvent(EventBus.recreate, (_) {
         if (!mounted) return;
-        // 对应原项目 recreate()：重建界面
+        // 对应原项目 recreate()：在 super.recreate() 前调用书架 upSort()
+        // 避免重启太快 fragment 不重建导致排序未刷新
+        _bookshelfKey.currentState?.upSort();
+        // 对应原项目 super.recreate()：重建界面
         setState(() {});
       }),
     );
@@ -430,6 +455,17 @@ class _MainActivityState extends ConsumerState<MainActivity>
             _currentIndex = _visibleTabs.length - 1;
           }
         });
+        // 同步 PageController（对应原项目 viewPagerMain.setCurrentItem）
+        if (rebuild && _pageController.hasClients) {
+          _pageController.jumpToPage(_currentIndex);
+        }
+      }),
+    );
+
+    // 监听 threadCount 变化（对应原项目 observeEvent<String>(PreferKey.threadCount) { viewModel.upPool() }）
+    _eventUnsubscribes.add(
+      observeEvent(PreferKey.threadCount, (_) {
+        ref.read(mainViewModelProvider.notifier).upPool();
       }),
     );
   }
@@ -768,18 +804,27 @@ class _MainActivityState extends ConsumerState<MainActivity>
   ///
   /// 原项目逻辑：
   /// 1. 非书架页先回到书架
-  /// 2. 书架页第一次按返回显示 Toast "再按一次退出"
-  /// 3. 2秒内再按返回退出
-  /// 4. 如果 TTS 暂停中则 finish()，否则 moveTaskToBack(true)
+  /// 2. 书架页 BookshelfFragment2.back() 回退子分组
+  /// 3. 书架页第一次按返回显示 Toast "再按一次退出"
+  /// 4. 2秒内再按返回退出
+  /// 5. 如果 TTS 暂停中则 finish()，否则 moveTaskToBack(true)
   Future<bool> _handleBackPress() async {
     final tabs = _visibleTabs;
     final bookshelfIndex = tabs.indexOf(MainTab.bookshelf);
 
     // 非书架页先回到书架（对应原项目 pagePosition != 0）
     if (_currentIndex != bookshelfIndex) {
+      if (_pageController.hasClients) {
+        _pageController.jumpToPage(bookshelfIndex);
+      }
       setState(() {
         _currentIndex = bookshelfIndex;
       });
+      return false;
+    }
+
+    // 书架页：先尝试回退子分组（对应原项目 (fragmentMap[getFragmentId(0)] as? BookshelfFragment2)?.back()）
+    if (_bookshelfKey.currentState?.back() == true) {
       return false;
     }
 
@@ -793,7 +838,8 @@ class _MainActivityState extends ConsumerState<MainActivity>
         ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('再按一次退出'),
+            // 对齐原项目 R.string.double_click_exit = "再按一次退出程序"
+            content: Text('再按一次退出程序'),
             duration: Duration(seconds: 2),
           ),
         );
@@ -824,6 +870,10 @@ class _MainActivityState extends ConsumerState<MainActivity>
       // Tab 重选行为（对应原项目 onNavigationItemReselected）
       _onTabReselected(tabs[index]);
       return;
+    }
+    // 对应原项目 ViewPager.setCurrentItem（通过控制器切换页面）
+    if (_pageController.hasClients) {
+      _pageController.jumpToPage(index);
     }
     setState(() {
       _currentIndex = index;
@@ -875,34 +925,91 @@ class _MainActivityState extends ConsumerState<MainActivity>
         await _handleBackPress();
       },
       child: Scaffold(
-        body: IndexedStack(
-          index: _currentIndex,
-          children: pages,
+        // 对应原项目 ViewPager + FragmentStatePagerAdapter(BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT)
+        // + offscreenPageLimit = 3（4 个 Tab 全部保活）
+        // 使用 PageView 实现懒加载（首次仅构建当前页），配合 _KeepAliveWrapper 保活已访问页面
+        // NeverScrollableScrollPhysics 禁用滑动手势，仅通过 _pageController.jumpToPage 切换
+        body: PageView(
+          controller: _pageController,
+          physics: const NeverScrollableScrollPhysics(),
+          children: pages.map((page) => _KeepAliveWrapper(child: page)).toList(),
         ),
-        bottomNavigationBar: NavigationBar(
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-          selectedIndex: _currentIndex,
-          onDestinationSelected: _onTabSelected,
-          destinations: tabs.map((tab) {
-            // 书架 Tab 显示更新数量角标（对应原项目 BadgeView）
-            if (tab == MainTab.bookshelf && state.upBooksCount > 0) {
-              return NavigationDestination(
-                icon: Badge(
-                  label: Text('${state.upBooksCount}'),
-                  child: Icon(tab.icon),
+        bottomNavigationBar: AppConfig.instance.isEInkMode
+            ? Container(
+                // 对应原项目 EInk 模式: bg_eink_border_top (白色背景 + 1dp 顶部边框)
+                // 边框颜色 @color/divider = #66666666
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(
+                    top: BorderSide(color: Color(0x66666666), width: 1),
+                  ),
                 ),
-                label: tab.label,
-              );
-            }
-            // 发现 Tab 在当前选中时显示选中图标
-            return NavigationDestination(
-              icon: Icon(tab.icon),
-              selectedIcon: Icon(tab.icon),
-              label: tab.label,
-            );
-          }).toList(),
-        ),
+                child: NavigationBar(
+                  labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+                  selectedIndex: _currentIndex,
+                  onDestinationSelected: _onTabSelected,
+                  elevation: 0,
+                  backgroundColor: Colors.white,
+                  destinations: _buildNavDestinations(tabs, state),
+                ),
+              )
+            : NavigationBar(
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+                selectedIndex: _currentIndex,
+                onDestinationSelected: _onTabSelected,
+                destinations: _buildNavDestinations(tabs, state),
+              ),
       ),
     );
+  }
+
+  /// 构建导航栏目标项（对应原项目 BadgeView 角标逻辑）
+  List<NavigationDestination> _buildNavDestinations(
+      List<MainTab> tabs, MainState state) {
+    return tabs.map((tab) {
+      // 书架 Tab 显示更新数量角标（对应原项目 BadgeView）
+      if (tab == MainTab.bookshelf && state.upBooksCount > 0) {
+        return NavigationDestination(
+          icon: Badge(
+            label: Text('${state.upBooksCount}'),
+            child: Icon(tab.icon),
+          ),
+          label: tab.label,
+        );
+      }
+      // 发现 Tab 在当前选中时显示选中图标
+      return NavigationDestination(
+        icon: Icon(tab.icon),
+        selectedIcon: Icon(tab.icon),
+        label: tab.label,
+      );
+    }).toList();
+  }
+}
+
+/// 保活包装器（对应原项目 ViewPager.offscreenPageLimit = 3）
+///
+/// PageView 默认仅保活当前页及少量相邻页。原项目使用 offscreenPageLimit = 3
+/// 保活全部 4 个 Tab。此包装器通过 AutomaticKeepAliveClientMixin 实现：
+/// - 首次访问时构建页面（懒加载，对应 FragmentStatePagerAdapter 行为）
+/// - 访问后保活在内存中，切换 Tab 不重建（对应 offscreenPageLimit = 3）
+class _KeepAliveWrapper extends StatefulWidget {
+  final Widget child;
+
+  const _KeepAliveWrapper({required this.child});
+
+  @override
+  State<_KeepAliveWrapper> createState() => _KeepAliveWrapperState();
+}
+
+class _KeepAliveWrapperState extends State<_KeepAliveWrapper>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

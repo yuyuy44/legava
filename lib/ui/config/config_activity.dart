@@ -124,19 +124,26 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
         ];
       case ConfigTag.backupConfig:
         return [
-          // 帮助（对应原项目 BackupConfigFragment Line 162）
+          // 帮助（对应原项目 backup_restore.xml menu_help，showAsAction="always"）
           IconButton(
             icon: const Icon(Icons.help_outline),
+            tooltip: '帮助',
             onPressed: () => _showWebDavHelp(),
           ),
-          // 日志（对应原项目 BackupConfigFragment Line 166）
-          IconButton(
-            icon: const Icon(Icons.bug_report),
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (context) => const AppLogDialog(),
-              );
+          // 溢出菜单（对应原项目 backup_restore.xml showAsAction="never" 项）
+          // menu_log 无图标，仅在溢出菜单显示
+          PopupMenuButton<String>(
+            itemBuilder: (context) => const [
+              // 日志（对应原项目 menu_log）
+              PopupMenuItem(value: 'log', child: Text('日志')),
+            ],
+            onSelected: (value) {
+              if (value == 'log') {
+                showDialog(
+                  context: context,
+                  builder: (context) => const AppLogDialog(),
+                );
+              }
             },
           ),
         ];

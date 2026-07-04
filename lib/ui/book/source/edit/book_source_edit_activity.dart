@@ -11,6 +11,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legado_flutter/ui/book/source/debug/book_source_debug_activity.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
@@ -178,9 +179,12 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
                 controller: _tabController,
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
-                labelColor: theme.colorScheme.primary,
+                // 对齐原项目 BookSourceEditActivity.kt:190:
+                //   setSelectedTabIndicatorColor(accentColor)
+                // accentColor 来自 ThemeStore.accentColor = ThemeConfig.getAccentColor()
+                labelColor: Color(ThemeConfig.getAccentColor()),
                 unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-                indicatorColor: theme.colorScheme.primary,
+                indicatorColor: Color(ThemeConfig.getAccentColor()),
                 tabs: _tabLabels.map((label) => Tab(text: label)).toList(),
               ),
             ),
@@ -748,21 +752,30 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
     }
   }
 
-  /// 退出确认对话框（对应原项目 finish() 中的 alert）
+  /// 退出确认对话框（对应原项目 finish() Line 213-226）
+  ///
+  /// 原项目:
+  ///   alert(R.string.exit) {
+  ///     setMessage(R.string.exit_no_save)  // "尚未保存，是否继续编辑"
+  ///     positiveButton(R.string.yes)     // "是" - 留下继续编辑
+  ///     negativeButton(R.string.no) { super.finish() }  // "否" - 退出
+  ///   }
   Future<void> _showExitConfirmDialog() async {
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('退出'),
-        content: const Text('未保存的修改将丢失，确定退出吗？'),
+        content: const Text('尚未保存，是否继续编辑'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
+          // negativeButton "否" - 退出页面
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('确定'),
+            child: const Text('否'),
+          ),
+          // positiveButton "是" - 留下继续编辑
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('是'),
           ),
         ],
       ),

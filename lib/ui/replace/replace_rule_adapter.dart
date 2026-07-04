@@ -7,7 +7,7 @@ import 'package:legado_flutter/data/entities/replace_rule.dart';
 /// 替换规则适配器回调接口
 abstract class ReplaceRuleAdapterCallback {
   void update(ReplaceRule rule);
-  void delete(ReplaceRule rule);
+  Future<void> delete(ReplaceRule rule);
   void edit(ReplaceRule rule);
   void toTop(ReplaceRule rule);
   void toBottom(ReplaceRule rule);
@@ -157,34 +157,9 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
         widget.callback.toBottom(rule);
         break;
       case 'delete':
-        _confirmDelete(rule);
+        // 直接调用 callback.delete（确认对话框由 activity 显示，对齐原项目 ReplaceRuleActivity.delete）
+        widget.callback.delete(rule);
         break;
-    }
-  }
-
-  /// 确认删除对话框
-  Future<void> _confirmDelete(ReplaceRule rule) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('确定要删除规则「${rule.name}」吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      widget.selected.remove(rule);
-      widget.callback.delete(rule);
     }
   }
 }

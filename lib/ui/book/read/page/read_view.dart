@@ -204,18 +204,10 @@ class _ReadViewState extends ConsumerState<ReadView>
   @override
   bool isAbortAnim = false;
 
-  /// 内容区域相对于 Stack 顶部的 Y 偏移量（= statusBarHeight + headerHeight）
-  ///
-  /// 原项目 ReadView 是独立 View，canvas 原点即内容区域顶部。
-  /// Flutter 中 Stack 包含 header/content/footer，canvas 原点在 Stack 顶部。
-  /// 翻页动画 delegate 的 viewHeight 是内容区域高度，需要将 canvas 平移到此偏移，
-  /// 并将触摸 Y 坐标转换为内容区域相对坐标，确保动画覆盖整个内容区域。
-  double _contentOffsetY = 0.0;
-
   // 长按相关
   bool longPressed = false;
   Timer? _longPressTimer;
-  static const int _longPressTimeout = 500; // ms
+  static const int _longPressTimeout = 600; // ms（对应原项目 longPressTimeout = 600L）
 
   // 文本选择相关（对应原项目 ReadView Line 67-68）
   bool isTextSelected = false;
@@ -331,6 +323,36 @@ class _ReadViewState extends ConsumerState<ReadView>
 
   // 是否滚动模式
   bool isScroll = false;
+
+  // ========== 页面布局信息（供 PageDelegate 渲染全页使用）==========
+  // 对应原项目 PageView.screenshot() 截取完整 PageView（含 header/footer），
+  // Flutter 中 PageDelegate 需手动绘制全页，故需这些布局参数。
+  double _pageStatusBarHeight = 0.0;
+  double _pageNavBarHeight = 0.0;
+  double _pageHeaderHeight = 0.0;
+  double _pageFooterHeight = 0.0;
+  int _pageContentHeight = 0;
+
+  @override
+  double get pageStatusBarHeight => _pageStatusBarHeight;
+
+  @override
+  double get pageNavBarHeight => _pageNavBarHeight;
+
+  @override
+  double get pageHeaderHeight => _pageHeaderHeight;
+
+  @override
+  double get pageFooterHeight => _pageFooterHeight;
+
+  @override
+  double get pageContentOffsetY => _pageStatusBarHeight + _pageHeaderHeight;
+
+  @override
+  int get pageContentHeight => _pageContentHeight;
+
+  @override
+  int get pageBattery => curPage?.battery ?? 100;
 
   @override
   void initState() {
@@ -761,8 +783,8 @@ class _ReadViewState extends ConsumerState<ReadView>
   /// 长按处理（对应原项目 Line 317-386）
   void _onLongPress() {
     try {
-      // startY 现为内容区域相对坐标，longPress 内部会减去 headerHeight，故需加回 _contentOffsetY
-      curPage?.longPress(startX, startY + _contentOffsetY, (textPos) {
+      // 对应原项目：startY 为 ReadView 级全屏坐标，longPress 内部会减去 headerHeight
+      curPage?.longPress(startX, startY, (textPos) {
         setState(() {
           isTextSelected = true;
           pressOnTextSelected = true;
@@ -1038,6 +1060,7 @@ class _ReadViewState extends ConsumerState<ReadView>
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth.toInt();
+        final height = constraints.maxHeight.toInt();
         // 计算 PageView 内容区域的实际高度
         // PageView 包含：状态栏占位 + Header(Padding+TipRow+Divider) + 内容 + Footer(Padding+TipRow+Divider) + 导航栏占位
         // 需要从总高度中减去这些非内容区域的高度，否则文本排版会超出底部边界
@@ -1075,19 +1098,22 @@ class _ReadViewState extends ConsumerState<ReadView>
                     headerHeight -
                     footerHeight)
                 .toInt();
-        // 内容区域 Y 偏移（对应原项目 ReadView 独立 View 的 canvas 原点）
-        // Stack 顶部 = 状态栏 + Header + 内容区域，canvas 需平移到此偏移以覆盖内容区域
-        _contentOffsetY = statusBarHeight + headerHeight;
+        // 存储布局信息供 PageDelegate 渲染全页使用
+        _pageStatusBarHeight = statusBarHeight;
+        _pageNavBarHeight = navBarHeight;
+        _pageHeaderHeight = headerHeight;
+        _pageFooterHeight = footerHeight;
+        _pageContentHeight = contentHeight > 0 ? contentHeight : height;
         // 必须先初始化 ChapterProvider，否则章节内容无法排版
+        // ChapterProvider 使用内容区域尺寸进行排版
         ChapterProvider.upViewSize(
           width,
-          contentHeight > 0 ? contentHeight : constraints.maxHeight.toInt(),
+          _pageContentHeight,
         );
         _ensurePageFactory();
-        _pageDelegate?.setViewSize(
-          width,
-          contentHeight > 0 ? contentHeight : constraints.maxHeight.toInt(),
-        );
+        // delegate 使用全屏尺寸（对应原项目 ReadView 的完整宽高）
+        // 翻页动画覆盖整个页面（含 header/footer），与原项目一致
+        _pageDelegate?.setViewSize(width, height);
 
         final readState = ref.watch(readBookProvider);
         if (!readState.isInitFinish) {
@@ -1102,14 +1128,8 @@ class _ReadViewState extends ConsumerState<ReadView>
           );
         }
 
-        // 设置九宫格区域（对应原项目 ReadView 独立 View，其尺寸即内容区域尺寸）
-        // startX/startY 为内容区域相对坐标，故九宫格也使用内容区域尺寸
-        _setRect9x(
-          width.toDouble(),
-          contentHeight > 0
-              ? contentHeight.toDouble()
-              : constraints.maxHeight,
-        );
+        // 设置九宫格区域（对应原项目 ReadView.setRect9x 使用 ReadView 完整尺寸）
+        _setRect9x(width.toDouble(), constraints.maxHeight);
 
         return Stack(
           children: [
@@ -1122,11 +1142,10 @@ class _ReadViewState extends ConsumerState<ReadView>
 
             // 翻页动画绘制层（对应原项目 ReadView.dispatchDraw 中 pageDelegate.onDraw）
             // 原项目：dispatchDraw 先绘制子 View（curPage 可见），再叠加 PageDelegate.onDraw
-            // Flutter：动画层始终在 curPage 之上，onDraw 中直接绘制 TextPage 实现翻页效果
-            // 传入 contentOffsetY 使 canvas 平移到内容区域顶部，确保动画覆盖整个内容区域
+            // Flutter：动画层始终在 curPage 之上，onDraw 中直接绘制全页 Picture（含 header/footer）
             Positioned.fill(
               child: CustomPaint(
-                painter: _PageAnimPainter(_pageDelegate, _contentOffsetY),
+                painter: _PageAnimPainter(_pageDelegate),
               ),
             ),
 
@@ -1184,11 +1203,10 @@ class _ReadViewState extends ConsumerState<ReadView>
                   pressDown = true;
                   isMove = false;
 
-                  // 将触摸 Y 转换为内容区域相对坐标（减去 header/statusBar 偏移）
-                  // 对应原项目 ReadView 独立 View，其触摸坐标天然是内容区域相对的
+                  // 对应原项目 ReadView：触摸坐标为 ReadView 级全屏坐标
                   setStartPoint(
                     details.localPosition.dx,
-                    details.localPosition.dy - _contentOffsetY,
+                    details.localPosition.dy,
                   );
 
                   _longPressTimer?.cancel();
@@ -1230,9 +1248,7 @@ class _ReadViewState extends ConsumerState<ReadView>
                   if (!pressDown) return;
 
                   final absX = (startX - details.localPosition.dx).abs();
-                  // startY 已是内容区域相对坐标，需将当前触摸 Y 也转换为内容区域相对坐标
-                  final contentY = details.localPosition.dy - _contentOffsetY;
-                  final absY = (startY - contentY).abs();
+                  final absY = (startY - details.localPosition.dy).abs();
 
                   if (!isMove) {
                     isMove = absX > slopSquare || absY > slopSquare;
@@ -1244,13 +1260,13 @@ class _ReadViewState extends ConsumerState<ReadView>
 
                     setTouchPoint(
                       details.localPosition.dx,
-                      contentY,
+                      details.localPosition.dy,
                     );
 
                     _pageDelegate?.onTouch({
                       'action': 'move',
                       'x': details.localPosition.dx,
-                      'y': contentY,
+                      'y': details.localPosition.dy,
                     });
                   }
                 },
@@ -1271,10 +1287,8 @@ class _ReadViewState extends ConsumerState<ReadView>
                   pressDown = false;
 
                   if (!isMove && !longPressed && !pressOnTextSelected) {
-                    // startY 现为内容区域相对坐标（onPanStart/onPanUpdate 已减去 _contentOffsetY），
-                    // onClick 内部会再次减去 headerHeight，故需加回 _contentOffsetY 转回 Stack 坐标
-                    if (!(curPage?.onClick(startX, startY + _contentOffsetY) ??
-                        false)) {
+                    // 对应原项目：startY 为 ReadView 级全屏坐标，onClick 内部会减去 headerHeight
+                    if (!(curPage?.onClick(startX, startY) ?? false)) {
                       _onSingleTapUp();
                     }
                     return;
@@ -1398,19 +1412,13 @@ class _SelectionHandlePainter extends CustomPainter {
 
 class _PageAnimPainter extends CustomPainter {
   final PageDelegate? delegate;
-  /// 内容区域 Y 偏移：canvas 需平移到此偏移，使 delegate 的 (0,0) 对应内容区域顶部
-  /// 对应原项目 ReadView 独立 View，其 canvas 原点天然在内容区域顶部
-  final double contentOffsetY;
 
-  _PageAnimPainter(this.delegate, this.contentOffsetY);
+  _PageAnimPainter(this.delegate);
 
   @override
   void paint(Canvas canvas, Size size) {
     if (delegate == null) return;
-    canvas.save();
-    canvas.translate(0, contentOffsetY);
     delegate!.onDraw(canvas);
-    canvas.restore();
   }
 
   @override

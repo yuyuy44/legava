@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:legado_flutter/constants/prefer_key.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/book/read/open_read_book.dart';
 import 'package:legado_flutter/ui/main/main_activity.dart';
 
@@ -118,7 +119,11 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
 
   @override
   Widget build(BuildContext context) {
-    final accentColor = Theme.of(context).colorScheme.primary;
+    // 对齐原项目 WelcomeActivity.kt:33-34:
+    //   binding.ivBook.setColorFilter(accentColor)
+    //   binding.vwTitleLine.setBackgroundColor(accentColor)
+    // accentColor 来自 ThemeStore.accentColor(context) = ThemeConfig.getAccentColor()
+    final accentColor = Color(ThemeConfig.getAccentColor());
 
     return Scaffold(
       body: Container(

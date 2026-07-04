@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rss_article.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/rss/article/base_rss_articles_adapter.dart';
 import 'package:legado_flutter/ui/rss/article/rss_articles_adapter.dart';
 import 'package:legado_flutter/ui/rss/article/rss_articles_adapter1.dart';
@@ -191,42 +192,38 @@ class _RssArticlesScreenState extends ConsumerState<RssArticlesScreen>
 
     // 监听 ViewModel 状态变化，更新 LoadMoreView 状态
     // 对应原项目 observeLiveBus 中 loadErrorLiveData 和 loadFinallyLiveData
-    if (state.error != null && _loadMoreState != LoadMoreState.error) {
-      // 加载失败（对应原项目 loadMoreView.error(it)）
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          setState(() {
-            _loadMoreState = LoadMoreState.error;
-            _loadMoreErrorMsg = state.error;
-          });
-        }
-      });
-    } else if (!state.isLoading &&
-        !state.hasMore &&
-        _loadMoreState != LoadMoreState.noMore &&
-        _loadMoreState != LoadMoreState.error) {
-      // 没有更多（对应原项目 loadMoreView.noMore()）
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          setState(() {
-            _loadMoreState = LoadMoreState.noMore;
-          });
-        }
-      });
-    } else if (state.hasMore &&
-        !state.isLoading &&
-        _loadMoreState == LoadMoreState.noMore) {
-      // 有更多数据但状态还是 noMore，重置为 loading（对应原项目 loadMoreView.hasMore()）
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          setState(() {
-            _loadMoreState = LoadMoreState.loading;
-          });
-        }
-      });
-    }
+    // 使用 ref.listen 替代在 build() 中调用 addPostFrameCallback + setState 的反模式
+    ref.listen<RssArticlesState>(rssArticlesViewModelProvider, (previous, next) {
+      if (next.error != null && _loadMoreState != LoadMoreState.error) {
+        // 加载失败（对应原项目 loadMoreView.error(it)）
+        if (!mounted) return;
+        setState(() {
+          _loadMoreState = LoadMoreState.error;
+          _loadMoreErrorMsg = next.error;
+        });
+      } else if (!next.isLoading &&
+          !next.hasMore &&
+          _loadMoreState != LoadMoreState.noMore &&
+          _loadMoreState != LoadMoreState.error) {
+        // 没有更多（对应原项目 loadMoreView.noMore()）
+        if (!mounted) return;
+        setState(() {
+          _loadMoreState = LoadMoreState.noMore;
+        });
+      } else if (next.hasMore &&
+          !next.isLoading &&
+          _loadMoreState == LoadMoreState.noMore) {
+        // 有更多数据但状态还是 noMore，重置为 loading（对应原项目 loadMoreView.hasMore()）
+        if (!mounted) return;
+        setState(() {
+          _loadMoreState = LoadMoreState.loading;
+        });
+      }
+    });
 
     return RefreshIndicator(
+      // 对齐原项目 RssArticlesFragment.kt:71: setColorSchemeColors(accentColor)
+      color: Color(ThemeConfig.getAccentColor()),
       onRefresh: _onRefresh,
       child: state.isLoading && _articles.isEmpty
           ? const Center(child: CircularProgressIndicator())

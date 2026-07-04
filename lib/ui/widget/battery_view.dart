@@ -90,7 +90,7 @@ class _BatteryViewState extends State<BatteryView> {
 
   @override
   Widget build(BuildContext context) {
-    final displayText = _text != null
+    final displayText = _text != null && _text!.isNotEmpty
         ? '$_text  $_battery'
         : '$_battery';
 

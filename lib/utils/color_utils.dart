@@ -67,10 +67,24 @@ class ColorUtils {
   /// 判断颜色是否适合白色文字
   static bool isDarkColor(Color color) {
     // 计算亮度（使用新的 .r, .g, .b API）
-    final luminance = (0.299 * (color.r * 255.0).round() + 
-                      0.587 * (color.g * 255.0).round() + 
+    final luminance = (0.299 * (color.r * 255.0).round() +
+                      0.587 * (color.g * 255.0).round() +
                       0.114 * (color.b * 255.0).round()) / 255;
     return luminance < 0.5;
+  }
+
+  /// 判断颜色是否为浅色（对齐原项目 ColorUtils.isColorLight）
+  /// 原项目使用 `ColorUtils.calculateLuminance(color) >= 0.5`
+  static bool isColorLight(Color color) {
+    return color.computeLuminance() >= 0.5;
+  }
+
+  /// 颜色变暗（对齐原项目 ColorUtils.darkenColor）
+  /// 原项目通过 shiftColor(color, 0.9f) 将 HSV 的 V 分量乘以 0.9
+  /// 注意：与 [darken] 不同，darken 操作 HSL 的 L 分量；此方法操作 HSV 的 V 分量
+  static Color darkenColor(Color color) {
+    final hsv = HSVColor.fromColor(color);
+    return hsv.withValue((hsv.value * 0.9).clamp(0.0, 1.0)).toColor();
   }
 
   /// 获取对比色（用于文字）
@@ -87,6 +101,26 @@ class ColorUtils {
     return isBackgroundLight
         ? const Color(0xDE000000)
         : const Color(0xFFFFFFFF);
+  }
+
+  /// 获取次要文字色（对应原项目 getSecondaryTextColor）
+  /// 注意：原项目在 dark=false（深色背景）时返回 md_dark_primary_text(#FFFFFFFF)
+  /// 而非 md_dark_secondary(#B3FFFFFF)，此处严格对齐该行为
+  /// 浅色背景返回 md_light_secondary (#8A000000, 54%黑)
+  /// 深色背景返回 md_dark_primary_text (#FFFFFFFF, 纯白)
+  static Color getSecondaryTextColor(bool isBackgroundLight) {
+    return isBackgroundLight
+        ? const Color(0x8A000000) // md_light_secondary
+        : const Color(0xFFFFFFFF); // md_dark_primary_text (注意: 非 md_dark_secondary)
+  }
+
+  /// 获取次要文字禁用色（对应原项目 getSecondaryDisabledTextColor）
+  /// 原项目使用 AppCompat 的 secondary_text_disabled_material_light/dark
+  /// 这些值在 AOSP 中约为 26% 透明（黑/白），此处使用近似值
+  static Color getSecondaryDisabledTextColor(bool isBackgroundLight) {
+    return isBackgroundLight
+        ? const Color(0x42000000) // secondary_text_disabled_material_light 近似
+        : const Color(0x42FFFFFF); // secondary_text_disabled_material_dark 近似
   }
 
   /// 十六进制字符串转颜色

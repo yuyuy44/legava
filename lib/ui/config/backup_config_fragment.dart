@@ -226,22 +226,27 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
     } catch (e) {
       if (mounted) {
         // WebDav 恢复失败时弹出对话框提示，提供本地恢复选项（对应原项目 BackupConfigFragment.kt Line 330-341）
+        // 原项目: alert { setTitle(R.string.restore); setMessage(...); okButton { restoreFromLocal() }; cancelButton() }
+        // okButton 文案 = android.R.string.ok = "确认"
         showDialog(
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: const Text('恢复'),
             content: Text('WebDavError\n$e\n将从本地备份恢复。'),
             actions: [
+              // cancelButton（对应原项目 cancelButton()，android.R.string.cancel = "取消"）
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('取消'),
               ),
+              // okButton（对应原项目 okButton()，android.R.string.ok = "确认"）
+              // 点击确认后执行 restoreFromLocal()
               TextButton(
                 onPressed: () {
                   Navigator.pop(dialogContext);
                   _restoreFromLocal();
                 },
-                child: const Text('本地恢复'),
+                child: const Text('确认'),
               ),
             ],
           ),

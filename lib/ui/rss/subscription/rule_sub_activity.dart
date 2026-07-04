@@ -57,7 +57,9 @@ class _RuleSubActivityState extends State<RuleSubActivity>
       final result = await showDialog<Map<String, dynamic>>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(ruleSub == null ? '添加规则订阅' : '编辑规则订阅'),
+          // 对齐原项目 RuleSubActivity.kt:95: alert(R.string.rule_subscription)
+          // R.string.rule_subscription = "规则订阅"
+          title: const Text('规则订阅'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -120,9 +122,12 @@ class _RuleSubActivityState extends State<RuleSubActivity>
       final existing = await appDb.ruleSubDao.findByUrl(newRuleSub.url);
       if (existing != null && existing.id != newRuleSub.id) {
         if (!mounted) return;
+        // 对齐原项目 RuleSubActivity.kt:114:
+        //   "${getString(R.string.url_already)}(${rs.name})"
+        // R.string.url_already = "此 URL 已订阅"
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('URL已存在 (${existing.name})')));
+        ).showSnackBar(SnackBar(content: Text('此 URL 已订阅(${existing.name})')));
         return;
       }
 

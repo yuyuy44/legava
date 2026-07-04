@@ -9,10 +9,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
+import 'package:legado_flutter/helpers/config/local_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
-import 'package:legado_flutter/ui/login/source_login_dialog.dart';
+import 'package:legado_flutter/ui/login/source_login_activity.dart';
 import 'package:legado_flutter/ui/rss/source/debug/rss_source_debug_activity.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/url_option_dialog.dart';
@@ -100,6 +101,11 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       ref
           .read(rssSourceEditViewModelProvider.notifier)
           .initData(widget.sourceUrl);
+      // 对应原项目 onPostCreate（Line 88-93）:
+      // 若本地规则帮助版本号不是最新，则显示 "ruleHelp" 帮助
+      if (!LocalConfig.ruleHelpVersionIsLast) {
+        _showHelp('ruleHelp');
+      }
     });
   }
 
@@ -340,25 +346,29 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     return !currentSource.equal(originalSource);
   }
 
-  /// 显示退出未保存确认对话框（对应原项目 RssSourceEditActivity.finish）
+  /// 显示退出未保存确认对话框（对应原项目 RssSourceEditActivity.kt:98-104）
+  /// alert(R.string.exit, R.string.exit_no_save) { yesButton {}; noButton { super.finish() } }
+  /// R.string.exit = "退出", R.string.exit_no_save = "尚未保存，是否继续编辑"
+  /// R.string.yes = "是"（无动作，继续编辑）, R.string.no = "否"（退出）
   void _showExitConfirmDialog() {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('退出'),
-        content: const Text('退出将不会保存，是否确认退出？'),
+        content: const Text('尚未保存，是否继续编辑'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
-          ),
+          // 否（退出页面）
           TextButton(
             onPressed: () {
               Navigator.of(context).pop();
-              // 强制退出，忽略修改
               Navigator.of(this.context).pop(false);
             },
-            child: const Text('确认退出'),
+            child: const Text('否'),
+          ),
+          // 是（继续编辑，仅关闭对话框）
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('是'),
           ),
         ],
       ),
@@ -393,7 +403,10 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       },
       child: Scaffold(
       appBar: AppBar(
-        title: Text(widget.sourceUrl == null ? '新建订阅源' : '编辑订阅源'),
+        // 对齐原项目 activity_rss_source_edit.xml:15:
+        //   app:title="@string/rss_source_edit" (values-zh: "编辑订阅源")
+        // 原项目无论新建还是编辑均使用相同标题
+        title: const Text('编辑订阅源'),
         actions: [
           // 保存按钮（对应原项目 menu_save，showAsAction="always"，排在调试前面）
           IconButton(
@@ -434,15 +447,11 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                     value: 'login',
                     child: Text('登录'),
                   ), // menu_login
-                // 搜索菜单（对应原项目 menu_search）
-                const PopupMenuItem(
-                  value: 'search',
-                  child: Text('搜索'),
-                ),
                 // 清除Cookie（对应原项目 menu_clear_cookie）
+                // R.string.clear_cookie = "清除 Cookie"（含空格）
                 const PopupMenuItem(
                   value: 'clear_cookie',
-                  child: Text('清除Cookie'),
+                  child: Text('清除 Cookie'),
                 ),
                 // 自动补全（可勾选，对应原项目 menu_auto_complete checkable=true）
                 PopupMenuItem(
@@ -457,7 +466,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                 ),
                 const PopupMenuItem(
                   value: 'copy',
-                  child: Text('复制源'),
+                  // R.string.copy_source = "拷贝源"
+                  child: Text('拷贝源'),
                 ), // menu_copy_source
                 const PopupMenuItem(
                   value: 'paste',
@@ -478,7 +488,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                 ), // menu_share_qr
                 const PopupMenuItem(
                   value: 'share_str',
-                  child: Text('文本分享'),
+                  // R.string.str_share = "字符串分享"
+                  child: Text('字符串分享'),
                 ), // menu_share_str
                 const PopupMenuItem(
                   value: 'help',
@@ -502,9 +513,12 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
               elevation: 3,
               child: TabBar(
                 controller: _tabController,
-                labelColor: Theme.of(context).colorScheme.primary,
+                // 对齐原项目 RssSourceEditActivity.kt:177:
+                //   binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
+                // labelColor 也应使用 accent（accent 强调）
+                labelColor: Color(ThemeConfig.getAccentColor()),
                 unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                indicatorColor: Theme.of(context).colorScheme.primary,
+                indicatorColor: Color(ThemeConfig.getAccentColor()),
                 tabs: const [
                   Tab(text: '基本'),
                   Tab(text: '列表'),
@@ -589,7 +603,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                 _singleUrl = value ?? false;
               });
             },
-            child: const Text('单URL'),
+            // R.string.single_url = "单 URL"（含空格）
+            child: const Text('单 URL'),
           ),
           const SizedBox(width: 8),
           CheckboxMenuButton(
@@ -599,7 +614,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
                 _enabledCookieJar = value ?? true;
               });
             },
-            child: const Text('自动保存Cookie'),
+            // R.string.auto_save_cookie = "CookieJar"
+            child: const Text('CookieJar'),
           ),
         ],
       ),
@@ -870,7 +886,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         // 对应原项目 item_source_edit_check_box.xml 的 CheckBox
         CheckboxListTile(
           controlAffinity: ListTileControlAffinity.leading,
-          title: const Text('启用JS'),
+          // R.string.enable_js = "启用 JavaScript"
+          title: const Text('启用 JavaScript'),
           value: _enableJs,
           onChanged: (value) {
             setState(() {
@@ -880,7 +897,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         ),
         CheckboxListTile(
           controlAffinity: ListTileControlAffinity.leading,
-          title: const Text('使用BaseUrl加载'),
+          // R.string.load_with_base_url = "加载 BaseUrl"
+          title: const Text('加载 BaseUrl'),
           value: _loadWithBaseUrl,
           onChanged: (value) {
             setState(() {
@@ -958,119 +976,24 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
     );
   }
 
-  /// 显示搜索对话框（对应原项目 menu_search）
-  void _showSearchDialog() {
-    final searchController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('搜索'),
-        content: TextField(
-          controller: searchController,
-          decoration: const InputDecoration(
-            hintText: '输入搜索关键词',
-            prefixIcon: Icon(Icons.search),
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('取消'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final keyword = searchController.text.trim();
-              Navigator.of(dialogContext).pop();
-              if (keyword.isNotEmpty) {
-                _searchAndFocusField(keyword);
-              }
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 搜索并聚焦到匹配的字段（对应原项目搜索功能）
-  void _searchAndFocusField(String keyword) {
-    final lowerKeyword = keyword.toLowerCase();
-    final fieldMap = <String, TextEditingController>{
-      'sourceName': _sourceNameController,
-      'sourceUrl': _sourceUrlController,
-      'sourceIcon': _sourceIconController,
-      'sourceGroup': _sourceGroupController,
-      'sourceComment': _sourceCommentController,
-      'sortUrl': _sortUrlController,
-      'loginUrl': _loginUrlController,
-      'header': _headerController,
-      'loginUi': _loginUiController,
-      'loginCheckJs': _loginCheckJsController,
-      'coverDecodeJs': _coverDecodeJsController,
-      'variableComment': _variableCommentController,
-      'concurrentRate': _concurrentRateController,
-      'jsLib': _jsLibController,
-      'ruleArticles': _ruleArticlesController,
-      'ruleNextPage': _ruleNextPageController,
-      'ruleTitle': _ruleTitleController,
-      'rulePubDate': _rulePubDateController,
-      'ruleDescription': _ruleDescriptionController,
-      'ruleImage': _ruleImageController,
-      'ruleLink': _ruleLinkController,
-      'ruleContent': _ruleContentController,
-      'style': _styleController,
-      'injectJs': _injectJsController,
-      'contentWhitelist': _contentWhitelistController,
-      'contentBlacklist': _contentBlacklistController,
-      'shouldOverrideUrlLoading': _shouldOverrideUrlLoadingController,
-    };
-
-    for (final entry in fieldMap.entries) {
-      if (entry.value.text.toLowerCase().contains(lowerKeyword)) {
-        _activeFieldKey = entry.key;
-        _currentFocusNode.requestFocus();
-        // 选中匹配的文本
-        final index = entry.value.text.toLowerCase().indexOf(lowerKeyword);
-        if (index >= 0) {
-          entry.value.selection = TextSelection(
-            baseOffset: index,
-            extentOffset: index + keyword.length,
-          );
-        }
-        return;
-      }
-    }
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('未找到匹配内容')),
-      );
-    }
-  }
-
   /// 菜单选择处理（对应原项目 Line 126-162）
   Future<void> _onMenuSelected(String value) async {
     switch (value) {
-      case 'search':
-        // 搜索（对应原项目 menu_search，打开搜索对话框）
-        _showSearchDialog();
-        break;
-
       case 'login':
-        // 登录（对应原项目 Line 139-144）
-        // 使用 SourceLoginDialog 替代 SourceLoginActivity，对齐原项目弹窗登录方式
+        // 登录（对应原项目 Line 139-144: startActivity<SourceLoginActivity>）
         final source = _getSourceFromUI();
         final success = await ref
             .read(rssSourceEditViewModelProvider.notifier)
             .save(source);
         if (!mounted) return;
         if (success) {
-          showDialog(
-            context: context,
-            builder: (_) => SourceLoginDialog(
-              sourceType: 'rssSource',
-              sourceKey: source.sourceUrl,
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => SourceLoginActivity(
+                sourceType: 'rssSource',
+                sourceKey: source.sourceUrl,
+              ),
             ),
           );
         }
@@ -1224,7 +1147,8 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('订阅源二维码'),
+            // R.string.share_rss_source = "分享 RSS 源"
+            title: const Text('分享 RSS 源'),
             content: SizedBox(
               width: 200,
               height: 200,
@@ -1332,29 +1256,23 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
   // ==================== KeyboardToolCallback 实现 ====================
 
   /// 帮助动作列表（对应原项目 RssSourceEditActivity.helpActions）
+  /// 对齐原项目 Line 365-373: 固定 5 项，不根据焦点动态添加
   @override
   List<KeyboardHelpAction> helpActions() {
-    final actions = <KeyboardHelpAction>[
-      const KeyboardHelpAction(label: '插入URL参数', value: 'urlOption'),
-      const KeyboardHelpAction(label: '订阅源教程', value: 'ruleHelp'),
-      const KeyboardHelpAction(label: 'js教程', value: 'jsHelp'),
-      const KeyboardHelpAction(label: '正则教程', value: 'regexHelp'),
+    return const <KeyboardHelpAction>[
+      KeyboardHelpAction(label: '插入URL参数', value: 'urlOption'),
+      KeyboardHelpAction(label: '订阅源教程', value: 'ruleHelp'),
+      KeyboardHelpAction(label: 'js教程', value: 'jsHelp'),
+      KeyboardHelpAction(label: '正则教程', value: 'regexHelp'),
+      KeyboardHelpAction(label: '选择文件', value: 'selectFile'),
     ];
-    // 根据当前焦点输入框动态添加帮助选项（对应原项目 helpActions）
-    if (_activeFieldKey == 'sourceGroup') {
-      actions.add(const KeyboardHelpAction(label: '插入分组', value: 'addGroup'));
-    } else {
-      actions.add(const KeyboardHelpAction(label: '选择文件', value: 'selectFile'));
-    }
-    return actions;
   }
 
   /// 帮助动作选择回调（对应原项目 RssSourceEditActivity.onHelpActionSelect）
+  /// 对齐原项目 Line 375-388: 无 addGroup 分支
   @override
   void onHelpActionSelect(String action) {
     switch (action) {
-      case 'addGroup':
-        _alertGroups();
       case 'urlOption':
         showDialog(
           context: context,
@@ -1455,34 +1373,6 @@ class _RssSourceEditActivityState extends ConsumerState<RssSourceEditActivity>
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
-    }
-  }
-
-  /// 插入分组（对应原项目 alertGroups）
-  Future<void> _alertGroups() async {
-    try {
-      final groups = await appDb.rssSourceDao.allGroups();
-      if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (context) => SimpleDialog(
-          title: const Text('选择分组'),
-          children: groups.map((group) {
-            return SimpleDialogOption(
-              onPressed: () {
-                Navigator.pop(context);
-                sendText(group);
-              },
-              child: Text(group),
-            );
-          }).toList(),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('获取分组失败: $e')));
     }
   }
 

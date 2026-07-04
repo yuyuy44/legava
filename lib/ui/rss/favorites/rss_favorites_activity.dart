@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/app_database.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/rss/favorites/rss_favorites_screen.dart';
 
 /// RSS 收藏夹主页面
@@ -59,23 +60,26 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
     // 当前分组已通过 _tabController.index 获取，无需额外存储
   }
 
-  /// 删除当前分组
+  /// 删除当前分组（对应原项目 RssFavoritesActivity.kt:137-147）
+  /// alert(R.string.draw) { setMessage(R.string.sure_del + "\n<" + group + ">" + R.string.group)
+  ///   noButton(); yesButton() }
+  /// R.string.draw = "提醒", R.string.sure_del = "是否确认删除？", R.string.group = "分组"
   Future<void> _deleteGroup() async {
     if (_groups.isEmpty) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认'),
-        content: Text('确定要删除\n<${_groups[_tabController.index]}>分组'),
+        title: const Text('提醒'),
+        content: Text('是否确认删除？\n<${_groups[_tabController.index]}>分组'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+            child: const Text('否'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('确定'),
+            child: const Text('是'),
           ),
         ],
       ),
@@ -87,21 +91,25 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
     }
   }
 
-  /// 删除所有收藏
+  /// 删除所有收藏（对应原项目 RssFavoritesActivity.kt:151-160）
+  /// alert(R.string.draw) { setMessage(R.string.sure_del + "\n<全部>" + R.string.favorites)
+  ///   noButton(); yesButton() }
+  /// R.string.draw = "提醒", R.string.sure_del = "是否确认删除？", R.string.favorites = "收藏夹"
+  /// 注意原项目 message 使用 "<全部>收藏" 而非 "<全部>收藏夹"
   Future<void> _deleteAll() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认'),
-        content: const Text('确定要删除\n<全部>收藏'),
+        title: const Text('提醒'),
+        content: const Text('是否确认删除？\n<全部>收藏'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+            child: const Text('否'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('确定'),
+            child: const Text('是'),
           ),
         ],
       ),
@@ -117,11 +125,14 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('RSS 收藏'),
+        // 对齐原项目 app:title="@string/favorites" (values-zh: "收藏夹")
+        title: const Text('收藏夹'),
         actions: [
           // 分组图标按钮 - 对应原项目 menu_group (showAsAction="always")
+          // 原项目 title="@string/group" = "分组"
           PopupMenuButton<String>(
             icon: const Icon(Icons.group),
+            tooltip: '分组',
             itemBuilder: (context) {
               return _groups.map((group) {
                 return PopupMenuItem<String>(
@@ -143,11 +154,13 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
               return [
                 const PopupMenuItem<String>(
                   value: 'delete_group',
-                  child: Text('删除分组'),
+                  // R.string.delete_select_group = "删除当前分组"
+                  child: Text('删除当前分组'),
                 ),
                 const PopupMenuItem<String>(
                   value: 'delete_all',
-                  child: Text('删除全部'),
+                  // R.string.delete_all = "删除所有"
+                  child: Text('删除所有'),
                 ),
               ];
             },
@@ -165,23 +178,15 @@ class _RssFavoritesActivityState extends ConsumerState<RssFavoritesActivity>
                 controller: _tabController,
                 tabs: _groups.map((group) => Tab(text: group)).toList(),
                 isScrollable: true,
+                // 对齐原项目 RssFavoritesActivity.kt:84:
+                //   binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
+                indicatorColor: Color(ThemeConfig.getAccentColor()),
               )
             : null,
       ),
       body: _groups.isEmpty
-          ? const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.star_border, size: 64, color: Colors.grey),
-                  SizedBox(height: 16),
-                  Text(
-                    '暂无收藏',
-                    style: TextStyle(fontSize: 18, color: Colors.grey),
-                  ),
-                ],
-              ),
-            )
+          // 对齐原项目: 无空状态 UI，groups 为空时显示空白内容
+          ? const SizedBox.shrink()
           : TabBarView(
               controller: _tabController,
               children: _groups.map((group) {

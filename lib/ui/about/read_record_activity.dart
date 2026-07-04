@@ -332,20 +332,22 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
   }
 
   /// 确认删除单条记录（Dismissible 滑动删除确认）
+  // 对应原项目 ReadRecordActivity.sureDelAlert Line 206-215
+  // alert(R.string.delete) { setMessage(getString(R.string.sure_del_any, item.bookName)) ... }
   Future<bool> _confirmDeleteRecord(ReadRecordShow record) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('删除记录'),
-        content: Text('确定要删除「${record.bookName}」的阅读记录吗？'),
+        title: const Text('删除'),
+        content: Text('是否确认删除 ${record.bookName}？'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: const Text('否'),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('删除', style: TextStyle(color: Colors.red)),
+            child: const Text('是'),
           ),
         ],
       ),

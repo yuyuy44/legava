@@ -51,21 +51,21 @@ class SlidePageDelegate extends HorizontalPageDelegate {
     canvas.save();
 
     if (mDirection == PageDirection.prev) {
-      // 绘制当前页（对应原项目 Line 43-45）
+      // 绘制当前页（对应原项目 Line 43-45，含 header/footer）
       canvas.translate(distanceX + viewWidth.toDouble(), 0);
-      curTextPage?.draw(this, canvas, 0);
+      drawFullPage(canvas, curTextPage);
 
-      // 绘制上一页（对应原项目 Line 46-48）
+      // 绘制上一页（对应原项目 Line 46-48，含 header/footer）
       canvas.translate(-viewWidth.toDouble(), 0);
-      prevTextPage?.draw(this, canvas, 0);
+      drawFullPage(canvas, prevTextPage);
     } else if (mDirection == PageDirection.next) {
-      // 绘制下一页（对应原项目 Line 50-52）
+      // 绘制下一页（对应原项目 Line 50-52，含 header/footer）
       canvas.translate(distanceX, 0);
-      nextTextPage?.draw(this, canvas, 0);
+      drawFullPage(canvas, nextTextPage);
 
-      // 绘制当前页（对应原项目 Line 53-55）
+      // 绘制当前页（对应原项目 Line 53-55，含 header/footer）
       canvas.translate(-viewWidth.toDouble(), 0);
-      curTextPage?.draw(this, canvas, 0);
+      drawFullPage(canvas, curTextPage);
     }
 
     canvas.restore();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/helpers/config/read_tip_config.dart';
 import '../entities/page_direction.dart';
 import '../entities/text_page.dart';
 import 'page_delegate.dart';
@@ -15,6 +16,24 @@ abstract class HorizontalPageDelegate extends PageDelegate {
   /// color 依赖 ReadBookConfig.backgroundColor，每次绘制只更新 color
   /// 对应原项目 PaintPool 的复用思想（Flutter 优化方案：实例字段缓存）
   final Paint _bgPaint = Paint();
+
+  // ---- 全页渲染 Paint 缓存（对应原项目 PageView 中 tip/divider/battery 的画笔复用）----
+  // 分隔线 Paint（stroke 模式，color 每次更新）
+  final Paint _tipDividerPaint = Paint()
+    ..strokeWidth = 0.5
+    ..isAntiAlias = true
+    ..style = PaintingStyle.stroke;
+  // 电池外框 Paint（stroke 模式，color 每次更新）
+  final Paint _batteryFramePaint = Paint()
+    ..strokeWidth = 1.0
+    ..isAntiAlias = true
+    ..style = PaintingStyle.stroke;
+  // 电池电极 Paint（fill 模式，color 每次更新）
+  final Paint _batteryElectrodePaint = Paint()
+    ..isAntiAlias = true
+    ..style = PaintingStyle.fill;
+  // 全页渲染 tip 文字 TextStyle 缓存（fontSize/color，color 每次更新）
+  final TextStyle _tipTextStyle = const TextStyle(fontSize: 12);
 
   /// 获取当前页 TextPage
   TextPage? get curTextPage => readView.pageFactory.curPage;
@@ -39,6 +58,398 @@ abstract class HorizontalPageDelegate extends PageDelegate {
       Rect.fromLTWH(0, 0, viewWidth.toDouble(), viewHeight.toDouble()),
       _bgPaint,
     );
+  }
+
+  // ==================== 全页渲染（header + content + footer）====================
+  // 对应原项目 PageView.screenshot() 截取完整 PageView（含 header/footer），
+  // PageDelegate 翻页动画使用该截图（Bitmap）进行绘制。
+  // Flutter 中无 prevPage/nextPage widget，需在 delegate 中手动绘制全页。
+
+  /// 绘制完整页面（header + content + footer）
+  ///
+  /// 替代直接调用 [TextPage.draw]，在翻页动画中渲染包含页眉页脚的完整页面。
+  /// 背景色由 [drawPageBackground] 或仿真翻页背面的 drawColor 处理，此方法不绘制背景。
+  void drawFullPage(Canvas canvas, TextPage? textPage) {
+    if (textPage == null) return;
+
+    final config = ReadBookConfig.durConfig;
+    final hideStatusBar = ReadBookConfig.instance.hideStatusBar;
+
+    // 计算 showHeader/showFooter（与 PageView.build 一致）
+    final headerMode = ReadTipConfig.headerMode;
+    final showHeader = headerMode == 1
+        ? true
+        : headerMode == 2
+        ? false
+        : hideStatusBar;
+    final footerMode = ReadTipConfig.footerMode;
+    final showFooter = footerMode != 1;
+
+    final tipColor = _getTipColor();
+    final tipDividerColor = _getTipDividerColor();
+    final rowHeight = 20.0;
+
+    // ---- 绘制 Header ----
+    if (showHeader) {
+      final statusBarH = readView.pageStatusBarHeight;
+      final tipRowY = statusBarH + config.headerPaddingTop;
+      final dividerY =
+          tipRowY + rowHeight + config.headerPaddingBottom;
+
+      _drawTipRow(
+        canvas,
+        y: tipRowY,
+        rowHeight: rowHeight,
+        paddingLeft: config.headerPaddingLeft.toDouble(),
+        paddingRight: config.headerPaddingRight.toDouble(),
+        leftType: ReadTipConfig.tipHeaderLeft,
+        middleType: ReadTipConfig.tipHeaderMiddle,
+        rightType: ReadTipConfig.tipHeaderRight,
+        tipColor: tipColor,
+        textPage: textPage,
+      );
+
+      if (config.showHeaderLine) {
+        _drawDivider(canvas, dividerY, tipDividerColor);
+      }
+    }
+
+    // ---- 绘制内容 ----
+    canvas.save();
+    canvas.translate(0, readView.pageContentOffsetY);
+    textPage.drawPage(this, canvas);
+    canvas.restore();
+
+    // ---- 绘制 Footer ----
+    if (showFooter) {
+      final navBarH = readView.pageNavBarHeight;
+      final footerH = readView.pageFooterHeight;
+      final dividerY = viewHeight - navBarH - footerH;
+      final tipRowY = dividerY + 0.5 + config.footerPaddingTop;
+
+      if (config.showFooterLine) {
+        _drawDivider(canvas, dividerY, tipDividerColor);
+      }
+
+      _drawTipRow(
+        canvas,
+        y: tipRowY,
+        rowHeight: rowHeight,
+        paddingLeft: config.footerPaddingLeft.toDouble(),
+        paddingRight: config.footerPaddingRight.toDouble(),
+        leftType: ReadTipConfig.tipFooterLeft,
+        middleType: ReadTipConfig.tipFooterMiddle,
+        rightType: ReadTipConfig.tipFooterRight,
+        tipColor: tipColor,
+        textPage: textPage,
+      );
+    }
+  }
+
+  /// 绘制提示行（左/中/右三栏布局，对应 PageView._buildTipRow）
+  void _drawTipRow(
+    Canvas canvas, {
+    required double y,
+    required double rowHeight,
+    required double paddingLeft,
+    required double paddingRight,
+    required int leftType,
+    required int middleType,
+    required int rightType,
+    required Color tipColor,
+    required TextPage textPage,
+  }) {
+    final viewW = viewWidth.toDouble();
+
+    // 左侧（左对齐，垂直居中）
+    if (leftType != ReadTipConfig.none) {
+      _drawTipWidget(
+        canvas,
+        tipType: leftType,
+        x: paddingLeft,
+        y: y,
+        rowHeight: rowHeight,
+        maxRight: viewW / 2,
+        tipColor: tipColor,
+        textPage: textPage,
+        alignRight: false,
+      );
+    }
+
+    // 右侧（右对齐，垂直居中，marginLeft=3 已由 Expanded 吸收）
+    if (rightType != ReadTipConfig.none) {
+      _drawTipWidget(
+        canvas,
+        tipType: rightType,
+        x: 0, // 由 _drawTipWidget 内部计算右对齐位置
+        y: y,
+        rowHeight: rowHeight,
+        maxRight: viewW - paddingRight,
+        tipColor: tipColor,
+        textPage: textPage,
+        alignRight: true,
+      );
+    }
+
+    // 中间（水平居中）
+    if (middleType != ReadTipConfig.none) {
+      _drawTipWidget(
+        canvas,
+        tipType: middleType,
+        x: 0, // 由 _drawTipWidget 内部计算居中位置
+        y: y,
+        rowHeight: rowHeight,
+        maxRight: viewW,
+        tipColor: tipColor,
+        textPage: textPage,
+        alignCenter: true,
+      );
+    }
+  }
+
+  /// 绘制单个提示组件（对应 PageView._buildTipWidget）
+  ///
+  /// 三种对齐方式：
+  /// - [alignRight]=false, [alignCenter]=false: 左对齐于 x
+  /// - [alignRight]=true: 右对齐于 maxRight
+  /// - [alignCenter]=true: 水平居中于 maxRight
+  void _drawTipWidget(
+    Canvas canvas, {
+    required int tipType,
+    required double x,
+    required double y,
+    required double rowHeight,
+    required double maxRight,
+    required Color tipColor,
+    required TextPage textPage,
+    bool alignRight = false,
+    bool alignCenter = false,
+  }) {
+    // 电池类型需特殊处理（图标+文字）
+    if (tipType == ReadTipConfig.battery ||
+        tipType == ReadTipConfig.timeBattery) {
+      final battery = readView.pageBattery;
+      final beforeText = tipType == ReadTipConfig.timeBattery
+          ? _formatTime(DateTime.now())
+          : null;
+      // 先测量宽度以确定对齐位置
+      final (w, _) = _measureBatteryWidget(beforeText, battery);
+      double widgetX;
+      if (alignCenter) {
+        widgetX = (maxRight - w) / 2;
+      } else if (alignRight) {
+        widgetX = maxRight - w;
+      } else {
+        widgetX = x;
+      }
+      final ty = y + (rowHeight - 16) / 2; // 电池组件高度约 16
+      _drawBatteryWidget(
+        canvas,
+        x: widgetX,
+        y: ty,
+        beforeText: beforeText,
+        battery: battery,
+        color: tipColor,
+      );
+      return;
+    }
+
+    // 普通文字类型
+    final text = _createTipText(tipType, textPage);
+    if (text.isEmpty) return;
+
+    final tp = TextPainter(
+      text: TextSpan(text: text, style: _tipTextStyle.copyWith(color: tipColor)),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+
+    double tx;
+    if (alignCenter) {
+      tx = (maxRight - tp.width) / 2;
+    } else if (alignRight) {
+      tx = maxRight - tp.width;
+    } else {
+      tx = x;
+    }
+    final ty = y + (rowHeight - tp.height) / 2;
+    tp.paint(canvas, Offset(tx, ty));
+  }
+
+  /// 创建提示文字（对应 PageView._buildTipWidget 中各类型的文字内容）
+  String _createTipText(int tipType, TextPage textPage) {
+    switch (tipType) {
+      case ReadTipConfig.none:
+        return '';
+      case ReadTipConfig.chapterTitle:
+        return textPage.title;
+      case ReadTipConfig.time:
+        return _formatTime(DateTime.now());
+      case ReadTipConfig.page:
+        return _getPageText(textPage);
+      case ReadTipConfig.totalProgress:
+        return textPage.readProgress;
+      case ReadTipConfig.pageAndTotal:
+        return '${_getPageText(textPage)}  ${textPage.readProgress}';
+      case ReadTipConfig.bookName:
+        return readView.book?.name ?? '';
+      case ReadTipConfig.batteryPercentage:
+        return '${readView.pageBattery}%';
+      case ReadTipConfig.timeBatteryPercentage:
+        return '${_formatTime(DateTime.now())} ${readView.pageBattery}%';
+      case ReadTipConfig.totalProgress1:
+        return '${textPage.chapterIndex + 1}/${textPage.chapterSize}';
+      default:
+        return '';
+    }
+  }
+
+  /// 测量电池组件宽度（对应 BatteryView 的 CustomPaint + Text 布局）
+  (double width, double textHeight) _measureBatteryWidget(
+    String? beforeText,
+    int battery,
+  ) {
+    final batteryStr = battery.toString();
+    final displayText = beforeText != null
+        ? '$beforeText  $batteryStr'
+        : batteryStr;
+
+    final tp = TextPainter(
+      text: TextSpan(
+        text: displayText,
+        style: const TextStyle(fontFamily: 'number', fontSize: 12),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    // BatteryView 的 padding(4,3,6,3) + 电池框右侧 +2（电极）
+    return (tp.width + 4 + 6 + 2, tp.height + 3 + 3);
+  }
+
+  /// 绘制电池组件（对应 BatteryView + _BatteryPainter）
+  ///
+  /// 结构：[beforeText  ] [batteryNum] [电极]
+  /// 其中 [batteryNum] 外有外框矩形，右侧有电极小矩形
+  void _drawBatteryWidget(
+    Canvas canvas, {
+    required double x,
+    required double y,
+    required String? beforeText,
+    required int battery,
+    required Color color,
+  }) {
+    final batteryStr = battery.toString();
+    final displayText = beforeText != null
+        ? '$beforeText  $batteryStr'
+        : batteryStr;
+
+    // 布局完整文本（'number' 字体）
+    final displayTp = TextPainter(
+      text: TextSpan(
+        text: displayText,
+        style: TextStyle(color: color, fontFamily: 'number', fontSize: 12),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    // 布局前缀文本（用于计算电池框起始位置）
+    final beforeStr = beforeText ?? '';
+    final beforeTp = TextPainter(
+      text: TextSpan(
+        text: beforeStr,
+        style: const TextStyle(fontFamily: 'number', fontSize: 12),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    // 布局数字文本（用于计算电池框宽度）
+    final numberTp = TextPainter(
+      text: TextSpan(
+        text: batteryStr,
+        style: const TextStyle(fontFamily: 'number', fontSize: 12),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    // 绘制文字（含 padding 4,3,6,3）
+    final textX = x + 4;
+    final textY = y + 3;
+    displayTp.paint(canvas, Offset(textX, textY));
+
+    // 计算电池外框位置（对应 _BatteryPainter.paint）
+    final batteryStart = textX + beforeTp.width + 2;
+    final batteryEnd = batteryStart + numberTp.width + 4;
+    final frameTop = textY + 2;
+    final frameBottom = textY + displayTp.height - 2;
+
+    // 绘制电池外框（stroke）
+    _batteryFramePaint.color = color;
+    canvas.drawRect(
+      Rect.fromLTRB(batteryStart, frameTop, batteryEnd, frameBottom),
+      _batteryFramePaint,
+    );
+
+    // 绘制电极（fill）
+    final dj = (frameBottom - frameTop) / 3;
+    _batteryElectrodePaint.color = color;
+    canvas.drawRect(
+      Rect.fromLTRB(batteryEnd, frameTop + dj, batteryEnd + 2, frameBottom - dj),
+      _batteryElectrodePaint,
+    );
+  }
+
+  /// 绘制分隔线（对应 PageView 中 Divider(height:0.5, thickness:0.5)）
+  void _drawDivider(Canvas canvas, double y, Color color) {
+    _tipDividerPaint.color = color;
+    canvas.drawLine(
+      Offset(0, y),
+      Offset(viewWidth.toDouble(), y),
+      _tipDividerPaint,
+    );
+  }
+
+  /// 获取提示文字颜色（对应 PageView._getTipColor）
+  ///
+  /// tipColor == 0 时使用 textColor，否则使用 tipColor
+  Color _getTipColor() {
+    final tipColorInt = ReadTipConfig.tipColor;
+    if (tipColorInt == 0) {
+      return Color(ReadBookConfig.instance.textColor);
+    }
+    return Color(tipColorInt);
+  }
+
+  /// 获取分隔线颜色（对应 PageView._getTipDividerColor）
+  ///
+  /// tipDividerColor == -1: 默认分隔线颜色
+  /// tipDividerColor == 0: 跟随文字颜色
+  /// 其他: 直接作为颜色值
+  Color _getTipDividerColor() {
+    final dividerColorInt = ReadTipConfig.tipDividerColor;
+    if (dividerColorInt == -1) {
+      return const Color(0x1F000000);
+    } else if (dividerColorInt == 0) {
+      return Color(ReadBookConfig.instance.textColor);
+    }
+    return Color(dividerColorInt);
+  }
+
+  /// 获取页码文本（对应 PageView._getPageText）
+  ///
+  /// 检查 textChapter.isCompleted（章节排版完成）决定显示 n/n 或 n/~n
+  String _getPageText(TextPage textPage) {
+    if (textPage.textChapter.isCompleted) {
+      return '${textPage.index + 1}/${textPage.pageSize}';
+    } else {
+      final pageSizeInt = textPage.pageSize;
+      final pageSize = pageSizeInt <= 0 ? '-' : '~$pageSizeInt';
+      return '${textPage.index + 1}/$pageSize';
+    }
+  }
+
+  /// 格式化时间（对应 PageView._formatTime）
+  String _formatTime(DateTime time) {
+    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
   }
 
   @override

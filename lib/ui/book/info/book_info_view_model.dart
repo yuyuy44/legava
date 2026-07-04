@@ -126,7 +126,22 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
         }
       }
 
-      // 3. 未找到书籍
+      // 3. fallback: 通过 name + author 从搜索记录中查找（对应原项目 Line 78-82）
+      // 当 bookUrl/name/author 任一非空但前述查询均未命中时，按名称作者模糊匹配搜索记录
+      if ((bookUrl != null && bookUrl.isNotEmpty) ||
+          (name != null && name.isNotEmpty) ||
+          (author != null && author.isNotEmpty)) {
+        final searchBook = await appDb.searchBookDao.getFirstByNameAuthor(
+          name ?? '',
+          author ?? '',
+        );
+        if (searchBook != null) {
+          await _loadBook(searchBook.toBook());
+          return;
+        }
+      }
+
+      // 4. 未找到书籍
       state = state.copyWith(isLoading: false, error: '未找到书籍');
       AppLog().put(
         'BookInfo: 未找到书籍 - bookUrl: $bookUrl, name: $name, author: $author',
@@ -562,6 +577,28 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
     }
   }
 
+  /// 保存章节列表到数据库（对应原项目 BookInfoViewModel.saveChapterList Line 99-103）
+  ///
+  /// 在不在书架的书籍打开目录前调用，确保章节列表已落库
+  Future<void> saveChapterList() async {
+    final book = state.book;
+    if (book == null) return;
+    if (state.chapterList.isNotEmpty) {
+      await _chapterDao.insertChapter(chaptersList: state.chapterList);
+    }
+  }
+
+  /// 从数据库重新加载书籍信息（对应原项目 BookInfoViewModel.upBook Line 89-97）
+  ///
+  /// 调用场景：从阅读界面返回后，按 name+author 重新查询数据库以同步阅读进度等更新
+  Future<void> upBook({String? name, String? author}) async {
+    if (name == null || name.isEmpty) return;
+    final book = await _bookDao.getBookByNameAuthor(name, author ?? '');
+    if (book != null) {
+      state = state.copyWith(book: book, inBookshelf: !book.isNotShelf);
+    }
+  }
+
   /// 换源
   Future<void> changeToSource(
     BookSource newSource,
@@ -748,18 +785,25 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
     return 'read';
   }
 
-  /// 更新封面（对应原项目 Line 147-151）
+  /// 更新封面（对应原项目 BookInfoActivity.coverChangeTo Line 735-743）
+  ///
+  /// 原项目逻辑：
+  /// - 直接修改内存 book 对象的 customCoverUrl
+  /// - 调用 showCover(book) 立即刷新封面显示
+  /// - **仅在 inBookshelf 时才 saveBook 落库**，未加入书架的书籍不写入数据库
   Future<void> updateCover(String coverUrl) async {
     final book = state.book;
     if (book == null) return;
 
     try {
-      // 更新书籍封面
-      final updatedBook = book.copyWith(customCoverUrl: coverUrl);
-      await _bookDao.updateBook(book: updatedBook);
-
-      // 更新状态
-      state = state.copyWith(book: updatedBook);
+      // 直接修改原 book 对象（对应原项目 book.customCoverUrl = coverUrl）
+      book.customCoverUrl = coverUrl;
+      // 触发 UI 刷新（对应原项目 showCover(book)）
+      state = state.copyWith(book: book);
+      // 仅在书架时才落库（对应原项目 if (viewModel.inBookshelf) { viewModel.saveBook(book) }）
+      if (state.inBookshelf) {
+        await saveBook(book);
+      }
     } catch (e) {
       state = state.copyWith(error: '更新封面失败: $e');
       AppLog().put('BookInfo: 更新封面异常', error: e);

@@ -27,25 +27,25 @@ class CoverPageDelegate extends HorizontalPageDelegate {
     final distanceX = offsetX > 0 ? offsetX - viewWidth : offsetX + viewWidth;
 
     if (mDirection == PageDirection.prev) {
-      // 先绘制当前页（静止在原位）
+      // 先绘制当前页（静止在原位，含 header/footer）
       // 原项目靠 ReadView 子 View 透出当前页，Flutter 中 drawPageBackground
       // 已遮住底层 curPageWidget，需在此补画，否则 PREV 退化为 slide 观感
-      curTextPage?.draw(this, canvas, 0);
+      drawFullPage(canvas, curTextPage);
 
       if (offsetX <= viewWidth) {
         // 绘制上一页并添加平移
         // 对应原项目 canvas.withTranslation(distanceX) { prevRecorder.draw(canvas) }
         // 原项目 prevRecorder 是截图 Bitmap，自带不透明背景色；
-        // Flutter 中 TextPage.draw 只绘制文字不绘制背景，需先填充背景色，
+        // Flutter 中 drawFullPage 不绘制背景，需先填充背景色，
         // 否则移动中的上一页透明，露出下方当前页文字
         canvas.save();
         canvas.translate(distanceX.toDouble(), 0);
         drawPageBackground(canvas);
-        prevTextPage?.draw(this, canvas, 0);
+        drawFullPage(canvas, prevTextPage);
         canvas.restore();
         _addShadow(distanceX.toDouble(), canvas);
       } else {
-        prevTextPage?.draw(this, canvas, 0);
+        drawFullPage(canvas, prevTextPage);
       }
     } else if (mDirection == PageDirection.next) {
       final width = viewWidth.toDouble();
@@ -54,18 +54,18 @@ class CoverPageDelegate extends HorizontalPageDelegate {
       // 裁剪并绘制下一页（对应原项目 canvas.withClip(...) { nextRecorder.draw(this) }）
       canvas.save();
       canvas.clipRect(Rect.fromLTRB(width + offsetX, 0, width, height));
-      nextTextPage?.draw(this, canvas, 0);
+      drawFullPage(canvas, nextTextPage);
       canvas.restore();
 
       // 绘制当前页并添加平移
       // 对应原项目 canvas.withTranslation(distanceX - viewWidth) { curRecorder.draw(this) }
       // 原项目 curRecorder 是截图 Bitmap，自带不透明背景色；
-      // Flutter 中 TextPage.draw 只绘制文字不绘制背景，需先填充背景色，
+      // Flutter 中 drawFullPage 不绘制背景，需先填充背景色，
       // 否则移动中的当前页透明，露出下方下一页文字
       canvas.save();
       canvas.translate(distanceX - width, 0);
       drawPageBackground(canvas);
-      curTextPage?.draw(this, canvas, 0);
+      drawFullPage(canvas, curTextPage);
       canvas.restore();
 
       _addShadow(distanceX, canvas);

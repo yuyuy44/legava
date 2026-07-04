@@ -1,20 +1,24 @@
 import 'dart:io';
+
+import 'package:file_selector/file_selector.dart' as fs;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../main/bookshelf/bookshelf_view_model.dart'; // BookshelfViewModel
 import 'package:legado_flutter/data/entities/book.dart';
-import '../info/book_info_activity.dart';
-import '../read/open_read_book.dart';
-import '../search/book_search_activity.dart';
-import '../import/local/import_local_activity.dart';
-import '../../config/config_activity.dart';
-import '../../qrcode/qrcode_activity.dart';
-import '../../association/import_book_source_dialog.dart';
-import '../../file/file_picker_dialog.dart';
-import '../../file/handle_file_contract.dart';
+import 'package:legado_flutter/helpers/book/book_extensions.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart';
+import 'package:legado_flutter/ui/book/info/book_info_activity.dart';
+import 'package:legado_flutter/ui/book/read/open_read_book.dart';
+import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart';
 import 'bookshelf_manage_view_model.dart';
 
-/// 书架界面 - 对应原 Android 项目的 BookshelfFragment
+/// 书架管理界面 - 对应原 Android 项目的 BookshelfManageActivity.kt
+///
+/// 与原项目对齐：
+/// - TitleBar 内嵌 SearchView（AppBar.bottom 实现搜索框）
+/// - 分组按钮（showAsAction="always"，点击打开 GroupManageDialog）
+/// - 溢出菜单：导出所有使用的书源、点击标题打开书籍信息（可勾选）
+/// - 删除确认对话框（alert(R.string.draw, R.string.sure_del) 模式）
 class BookshelfActivity extends ConsumerStatefulWidget {
   const BookshelfActivity({super.key});
 
@@ -23,11 +27,16 @@ class BookshelfActivity extends ConsumerStatefulWidget {
 }
 
 class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
+  /// 视图切换：true=网格视图，false=列表视图（Flutter 特有优化，原项目无）
   bool _isGridView = true;
+
+  /// 搜索控制器（对应原项目 SearchView，内嵌 TitleBar）
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    _searchController.addListener(_onSearchChanged);
     // 加载书籍列表
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(bookshelfProvider.notifier).loadBooks();
@@ -35,13 +44,50 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
   }
 
   @override
+  void dispose() {
+    _searchController.removeListener(_onSearchChanged);
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
     final bookState = ref.watch(bookshelfProvider);
+    final searchKey = _searchController.text.trim();
+    final allBooks = bookState.books;
+    // 对应原项目 upBookData()：根据搜索关键词过滤
+    final filteredBooks = searchKey.isEmpty
+        ? allBooks
+        : allBooks.where((b) => b.contains(searchKey)).toList();
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('书架'),
+        // 对应原项目 initSearchView()：SearchView 内嵌 TitleBar
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(56),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              decoration: const InputDecoration(
+                hintText: '筛选',
+                prefixIcon: Icon(Icons.search),
+                isDense: true,
+                border: UnderlineInputBorder(),
+                enabledBorder: UnderlineInputBorder(),
+                focusedBorder: UnderlineInputBorder(),
+              ),
+              textInputAction: TextInputAction.search,
+            ),
+          ),
+        ),
         actions: [
+          // 视图切换按钮（Flutter 特有优化，原项目无对应）
           IconButton(
             icon: Icon(_isGridView ? Icons.view_list : Icons.grid_view),
             onPressed: () {
@@ -51,65 +97,44 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
             },
             tooltip: _isGridView ? '列表视图' : '网格视图',
           ),
+          // 对应原项目 menu_book_group：showAsAction="always"，点击打开分组管理
           IconButton(
-            icon: const Icon(Icons.search),
+            icon: const Icon(Icons.groups),
+            tooltip: '分组',
             onPressed: () {
-              // 打开搜索界面
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const SearchScreen()),
-              );
+              GroupManageDialog.show(context);
             },
-            tooltip: '搜索',
           ),
+          // 溢出菜单（对应原项目 menu_export_all_use_book_source +
+          // menu_open_book_info_by_click_title）
           PopupMenuButton<String>(
             onSelected: (value) {
               switch (value) {
-                case 'import_local':
-                  _importLocalBook();
+                case 'export_source':
+                  _exportAllUsedBookSource();
                   break;
-                case 'import_source':
-                  _importBookSource();
-                  break;
-                case 'settings':
-                  // 打开设置界面
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const ConfigActivity(configTag: ''),
-                    ),
-                  );
+                case 'open_book_info':
+                  // 对应原项目 menu_open_book_info_by_click_title（checkable）
+                  AppConfig.instance.openBookInfoByClickTitle =
+                      !AppConfig.instance.openBookInfoByClickTitle;
+                  setState(() {});
                   break;
               }
             },
             itemBuilder: (context) => [
-              PopupMenuItem<String>(
-                value: 'import_local',
-                child: Row(
-                  children: [
-                    Icon(Icons.add),
-                    SizedBox(width: 8),
-                    Text('导入本地书籍'),
-                  ],
-                ),
+              const PopupMenuItem<String>(
+                value: 'export_source',
+                child: Text('导出所有使用的书源'),
               ),
               PopupMenuItem<String>(
-                value: 'import_source',
+                value: 'open_book_info',
                 child: Row(
                   children: [
-                    Icon(Icons.link),
-                    SizedBox(width: 8),
-                    Text('导入书源'),
-                  ],
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: 'settings',
-                child: Row(
-                  children: [
-                    Icon(Icons.settings),
-                    SizedBox(width: 8),
-                    Text('设置'),
+                    Checkbox(
+                      value: AppConfig.instance.openBookInfoByClickTitle,
+                      onChanged: null, // 通过点击整行触发
+                    ),
+                    const Text('点击标题打开书籍信息'),
                   ],
                 ),
               ),
@@ -119,53 +144,15 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
       ),
       body: bookState.isLoading
           ? const Center(child: CircularProgressIndicator())
-          : bookState.books.isEmpty
-          ? _buildEmptyView()
-          : _buildBookList(bookState.books),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          _showImportDialog();
-        },
-        tooltip: '添加',
-        child: const Icon(Icons.add),
-      ),
-    );
-  }
-
-  Widget _buildEmptyView() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.menu_book,
-            size: 100,
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            '书架为空',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: 0.6),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '点击右上角 + 添加书籍',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: 0.4),
-            ),
-          ),
-        ],
-      ),
+          : _buildBookList(filteredBooks),
     );
   }
 
   Widget _buildBookList(List<Book> books) {
+    if (books.isEmpty) {
+      // 对齐原项目：空列表不显示空状态 UI
+      return const SizedBox.shrink();
+    }
     if (_isGridView) {
       return GridView.builder(
         padding: const EdgeInsets.all(8),
@@ -195,7 +182,6 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
-          // 打开阅读器
           _openBook(book);
         },
         onLongPress: () {
@@ -360,6 +346,7 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
         '${book.getUnreadChapterNum()}章未读',
         style: TextStyle(
           fontSize: 12,
+          // TODO: 需确认原项目颜色源（原项目 item_arrange_book.xml 无未读章节数字段，Flutter 特有实现）
           color: Theme.of(context).colorScheme.primary,
         ),
       ),
@@ -372,8 +359,23 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
     );
   }
 
+  /// 打开书籍（对应原项目 openBook）
+  ///
+  /// 根据 AppConfig.openBookInfoByClickTitle 决定行为：
+  /// - true：打开 BookInfoActivity（书籍详情）
+  /// - false：直接打开阅读器
   void _openBook(Book book) {
-    openReadBook(context, book: book);
+    if (AppConfig.instance.openBookInfoByClickTitle) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) =>
+              BookInfoActivity(name: book.name, author: book.author),
+        ),
+      );
+    } else {
+      openReadBook(context, book: book);
+    }
   }
 
   void _showBookOptions(Book book) {
@@ -400,8 +402,9 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) =>
-                        BookInfoActivity(bookUrl: book.bookUrl),
+                    builder: (context) => BookInfoActivity(
+                      bookUrl: book.bookUrl,
+                    ),
                   ),
                 );
               },
@@ -428,20 +431,23 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
     );
   }
 
+  /// 删除书籍（对应原项目 BookshelfManageActivity.deleteBook Line 383-405）
+  ///
+  /// 使用 alert(R.string.draw, R.string.sure_del) 模式：标题"提醒"，内容"是否确认删除？"
   Future<void> _deleteBook(Book book) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('确认删除'),
-        content: Text('确定要删除《${book.name}》吗？（仅移除书架记录，不影响原文件）'),
+        title: const Text('提醒'),
+        content: const Text('是否确认删除？'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            child: const Text('否'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('删除'),
+            child: const Text('是'),
           ),
         ],
       ),
@@ -458,191 +464,35 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
     }
   }
 
-  void _importLocalBook() async {
-    final result = await Navigator.push(
+  /// 导出所有使用的书源（对应原项目 menu_export_all_use_book_source）
+  ///
+  /// 调用 BookshelfManageViewModel.saveAllUseBookSourceToFile 生成临时文件，
+  /// 然后通过 file_selector 让用户选择保存位置
+  Future<void> _exportAllUsedBookSource() async {
+    // 对应原项目 viewModel.saveAllUseBookSourceToFile
+    final path = await ref
+        .read(bookshelfManageProvider.notifier)
+        .saveAllUseBookSourceToFile();
+    if (!mounted) return;
+    if (path == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('导出书源失败')));
+      return;
+    }
+    // 对应原项目 exportDir.launch（HandleFileContract.EXPORT）
+    final location = await fs.getSaveLocation(
+      suggestedName: 'bookSource.json',
+      acceptedTypeGroups: const [
+        fs.XTypeGroup(label: 'json', extensions: ['json']),
+      ],
+    );
+    if (location == null) return;
+    final destFile = File(location.path);
+    await File(path).copy(destFile.path);
+    if (!mounted) return;
+    ScaffoldMessenger.of(
       context,
-      MaterialPageRoute(builder: (context) => const ImportBookScreen()),
-    );
-
-    if (result == true && mounted) {
-      // 刷新书架
-      ref.read(bookshelfProvider.notifier).loadBooks();
-    }
-  }
-
-  void _importBookSource() {
-    // 显示导入选项对话框
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('导入书源'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.link),
-              title: const Text('从 URL 导入'),
-              onTap: () {
-                Navigator.pop(context);
-                _showUrlInputDialog();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.file_open),
-              title: const Text('从文件导入'),
-              onTap: () async {
-                Navigator.pop(context);
-                // 显示文件选择器
-                final result = await showDialog<String>(
-                  context: context,
-                  builder: (context) => FilePickerDialog(
-                    mode: HandleFileContract.file,
-                    title: '选择书源文件',
-                    callback: _BookSourceFilePickerCallback((path) {
-                      Navigator.pop(context, path);
-                    }),
-                  ),
-                );
-
-                if (result != null && mounted) {
-                  // 读取文件内容
-                  try {
-                    final file = File(result);
-                    final content = await file.readAsString();
-                    // 打开导入对话框
-                    if (mounted) {
-                      showDialog(
-                        context: this.context,
-                        builder: (context) =>
-                            ImportBookSourceDialog(source: content),
-                      );
-                    }
-                  } catch (e) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(
-                        this.context,
-                      ).showSnackBar(SnackBar(content: Text('读取文件失败: $e')));
-                    }
-                  }
-                }
-              },
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 显示 URL 输入对话框
-  Future<void> _showUrlInputDialog() async {
-    final controller = TextEditingController();
-    try {
-      await showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('输入书源 URL'),
-          content: TextField(
-            controller: controller,
-            decoration: const InputDecoration(
-              hintText: 'https://example.com/source.json',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('取消'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                final url = controller.text.trim();
-                if (url.isNotEmpty) {
-                  Navigator.pop(context);
-                  // 打开导入对话框
-                  showDialog(
-                    context: context,
-                    builder: (context) => ImportBookSourceDialog(source: url),
-                  );
-                }
-              },
-              child: const Text('确定'),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      controller.dispose();
-    }
-  }
-
-  void _showImportDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('添加书籍'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.folder),
-              title: const Text('导入本地书籍'),
-              onTap: () {
-                Navigator.pop(context);
-                _importLocalBook();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.search),
-              title: const Text('搜索网络书籍'),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const SearchScreen()),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.qr_code),
-              title: const Text('扫描二维码'),
-              onTap: () {
-                Navigator.pop(context);
-                // 打开二维码扫描界面
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const QrCodeActivity(),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 文件选择器回调实现
-class _BookSourceFilePickerCallback implements FilePickerCallback {
-  final void Function(String?) _callback;
-
-  _BookSourceFilePickerCallback(this._callback);
-
-  @override
-  void onResult(String? path) {
-    _callback(path);
+    ).showSnackBar(SnackBar(content: Text('导出成功: ${destFile.path}')));
   }
 }

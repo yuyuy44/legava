@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/app_const.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/constants/book_type.dart';
 import 'package:legado_flutter/data/app_database.dart';
@@ -56,6 +58,8 @@ import 'package:legado_flutter/ui/login/source_login_activity.dart';
 import 'package:legado_flutter/ui/dict/dict_dialog.dart';
 import 'package:legado_flutter/ui/replace/replace_rule_activity.dart';
 import 'package:legado_flutter/ui/replace/edit/replace_edit_activity.dart';
+import 'package:legado_flutter/ui/widget/popup_action.dart';
+import 'package:legado_flutter/utils/a_cache.dart';
 import 'package:legado_flutter/utils/debounce.dart';
 import 'package:legado_flutter/helpers/storage/backup.dart';
 import 'package:legado_flutter/utils/network_utils.dart';
@@ -97,6 +101,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   // 屏幕超时管理（对应原项目 ReadBookActivity Line 231-241, 1702-1726）
   int _screenTimeOut = 0; // 毫秒
   Timer? _screenOffTimer;
+
+  /// 图片长按弹出菜单（对应原项目 ReadBookActivity Line 219-221 `popupAction`）
+  PopupAction? _popupAction;
 
   // WebDAV 同步进度可用性（对应原项目 upMenu 中 AppWebDav.isOk 检查）
   bool _canSyncProgress = false;
@@ -399,6 +406,9 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
     _networkChangedListener.unRegister();
     autoPageStop();
     _readNotifier.saveProgress();
+    // 对应原项目 onDestroy Line 1619: popupAction.dismiss()
+    _popupAction?.dismiss();
+    _popupAction = null;
     // 对应原项目 onDestroy Line 1625-1627: Backup.autoBack(this)
     Backup.autoBack();
     super.dispose();
@@ -1050,24 +1060,31 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       autoPageStop();
     } else {
       _autoPager?.start();
-      // 对应原项目: binding.readMenu.setAutoPage(true)
-      setState(() => _showMenu = false);
+      // 对应原项目: binding.readMenu.setAutoPage(true) + 隐藏菜单
+      setState(() {
+        _showMenu = false;
+        bottomDialog = 0;
+      });
       // 对应原项目: screenTimeOut = -1L; screenOffTimerStart()
       _screenTimeOut = -1;
       screenOffTimerStart();
-      showDialog<void>(
-        context: context,
-        builder: (_) => AutoReadDialog(callBack: _autoReadCallBack),
-      );
+      _showAutoReadDialog();
     }
   }
 
   void _showAutoReadDialog() {
-    // 对应原项目: showDialogFragment<AutoReadDialog>()
+    // 对应原项目 AutoReadDialog.onFragmentCreated: bottomDialog++ mutex
+    // 如果已有底部弹窗显示, 不再弹出
+    if (bottomDialog > 0) return;
+    bottomDialog = bottomDialog + 1;
     showDialog<void>(
       context: context,
       builder: (_) => AutoReadDialog(callBack: _autoReadCallBack),
-    );
+    ).then((_) {
+      // 对应原项目 AutoReadDialog.onDismiss: bottomDialog--
+      if (!mounted) return;
+      bottomDialog = bottomDialog - 1;
+    });
   }
 
   // ========== 朗读对话框（对应原项目 showReadAloudDialog Line 1120-1122 / onClickReadAloud Line 1326-1377） ==========
@@ -1957,35 +1974,31 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   /// 图片长按弹出操作菜单（对应原项目 ReadBookActivity.onImageLongPress Line 1386-1424）
   ///
   /// 原项目使用 PopupAction 显示菜单项：查看、刷新、保存、菜单、选择文件夹
+  /// 布局对齐 popup_action.xml: LinearLayout(padding=5dp) + RecyclerView(FlexboxLayoutManager)
   @override
   void onImageLongPress(double x, double y, String src) {
-    // 对应原项目 PopupAction.setItems
-    final items = <_ImageActionItem>[
-      _ImageActionItem('查看', 'show'),
-      _ImageActionItem('刷新', 'refresh'),
-      _ImageActionItem('保存', 'save'),
-    ];
-
-    showModalBottomSheet(
+    // 对应原项目: popupAction.dismiss() 后重新创建（避免 OverlayEntry 复用问题）
+    _popupAction?.dismiss();
+    _popupAction = PopupAction(
       context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: items.map((item) {
-            return ListTile(
-              title: Text(item.label),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _handleImageAction(item.action, src);
-              },
-            );
-          }).toList(),
-        ),
-      ),
+      // 对应原项目 PopupAction.setItems
+      items: const [
+        SelectItem(title: '查看', value: 'show'),
+        SelectItem(title: '刷新', value: 'refresh'),
+        SelectItem(title: '保存', value: 'save'),
+        SelectItem(title: '菜单', value: 'menu'),
+        SelectItem(title: '选择文件夹', value: 'selectFolder'),
+      ],
+      // 对应原项目 popupAction.onActionClick
+      onActionClick: (value) => _handleImageAction(value, src),
     );
+    // 对齐原项目 showAtLocation(readView, Gravity.BOTTOM | LEFT, x, rootHeight + navBarHeight - y)
+    // Flutter 中通过 screenHeight - y 计算弹窗顶部位置（BOTTOM gravity 的 y 是从底部算起）
+    final screenHeight = MediaQuery.of(context).size.height;
+    _popupAction!.show(position: Offset(x, screenHeight - y));
   }
 
-  /// 处理图片操作（对应原项目 popupAction.onActionClick）
+  /// 处理图片操作（对应原项目 popupAction.onActionClick Line 1397-1415）
   void _handleImageAction(String action, String src) {
     switch (action) {
       case 'show':
@@ -1997,9 +2010,49 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         _readNotifier.refreshImage(src);
         break;
       case 'save':
-        // 对应原项目: viewModel.saveImage(src, uri)
-        _saveImage(src);
+        // 对应原项目 Line 1401-1410: 读 ACache 缓存路径
+        // 路径为空则启动 selectImageDir 选择文件夹，有值则直接保存
+        _saveImageWithCachedPath(src);
         break;
+      case 'menu':
+        // 对应原项目: showActionMenu()
+        showActionMenu();
+        break;
+      case 'selectFolder':
+        // 对应原项目: selectImageDir.launch()
+        _selectImageDir();
+        break;
+    }
+  }
+
+  /// 保存图片（读缓存路径，对齐原项目 Line 1401-1410 save 分支）
+  ///
+  /// 缓存路径为空则先选目录再保存，有值则直接保存到该路径
+  Future<void> _saveImageWithCachedPath(String src) async {
+    final cache = await ACache.get();
+    final path = await cache.getAsString(AppConst.imagePathKey);
+    if (path == null || path.isEmpty) {
+      // 对应原项目: selectImageDir.launch { value = src }
+      await _selectImageDir(src: src);
+    } else {
+      // 对应原项目: viewModel.saveImage(src, Uri.parse(path))
+      await _saveImage(src, dirPath: path);
+    }
+  }
+
+  /// 选择图片保存文件夹（对应原项目 selectImageDir Line 207-212）
+  ///
+  /// 选择后保存路径到 ACache(imagePathKey)，若传入 [src] 则同时保存图片
+  Future<void> _selectImageDir({String? src}) async {
+    // 对应原项目 HandleFileContract: 使用 file_selector 选目录
+    final String? selectedPath = await getDirectoryPath();
+    if (selectedPath == null) return;
+    // 对应原项目: ACache.get().put(AppConst.imagePathKey, uri.toString())
+    final cache = await ACache.get();
+    await cache.put(AppConst.imagePathKey, selectedPath);
+    // 对应原项目: viewModel.saveImage(it.value, uri)
+    if (src != null) {
+      await _saveImage(src, dirPath: selectedPath);
     }
   }
 
@@ -2054,18 +2107,24 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
   }
 
   /// 保存图片（对应原项目 viewModel.saveImage）
-  Future<void> _saveImage(String src) async {
+  ///
+  /// [dirPath] 指定保存目录，为空时使用系统下载目录（对应原项目未指定 uri 的默认行为）
+  Future<void> _saveImage(String src, {String? dirPath}) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final directory = await getDownloadsDirectory();
-      if (directory == null) {
-        if (!mounted) return;
-        messenger.showSnackBar(const SnackBar(content: Text('无法获取下载目录')));
-        return;
+      String? saveDir = dirPath;
+      if (saveDir == null || saveDir.isEmpty) {
+        final directory = await getDownloadsDirectory();
+        if (directory == null) {
+          if (!mounted) return;
+          messenger.showSnackBar(const SnackBar(content: Text('无法获取下载目录')));
+          return;
+        }
+        saveDir = directory.path;
       }
 
       final fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final filePath = '${directory.path}${Platform.pathSeparator}$fileName';
+      final filePath = '$saveDir${Platform.pathSeparator}$fileName';
 
       if (src.startsWith('http')) {
         await Dio().download(src, filePath);
@@ -2817,12 +2876,4 @@ class _TextActionMenuCallback implements TextActionMenuCallback {
 
   @override
   void onMenuActionFinally() {}
-}
-
-/// 图片操作菜单项（对应原项目 PopupAction SelectItem）
-class _ImageActionItem {
-  final String label;
-  final String action;
-
-  const _ImageActionItem(this.label, this.action);
 }

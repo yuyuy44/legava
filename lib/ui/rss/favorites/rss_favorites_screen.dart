@@ -66,19 +66,23 @@ class _RssFavoritesScreenState extends ConsumerState<RssFavoritesScreen>
 
   @override
   void delStar(RssStar rssStar) {
+    // 对应原项目 RssFavoritesFragment.kt:78-86:
+    //   alert(R.string.draw) { setMessage(R.string.sure_del + "\n<" + title + ">")
+    //     noButton(); yesButton() }
+    // R.string.draw = "提醒", R.string.sure_del = "是否确认删除？"
     showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认'),
-        content: Text('确定要删除\n<${rssStar.title}>'),
+        title: const Text('提醒'),
+        content: Text('是否确认删除？\n<${rssStar.title}>'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+            child: const Text('否'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('确定'),
+            child: const Text('是'),
           ),
         ],
       ),

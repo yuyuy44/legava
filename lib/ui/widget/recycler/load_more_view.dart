@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // getString 扩展方法
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 
 /// 加载更多状态枚举
 enum LoadMoreState {
@@ -83,24 +84,28 @@ class _LoadMoreViewState extends State<LoadMoreView> {
   Widget _buildContent() {
     switch (widget.state) {
       case LoadMoreState.loading:
-        // 加载中（对齐原项目 Line 46-50）
-        return SizedBox(
-          height: 24,
-          width: 24,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: widget.loadingColor,
+        // 加载中（对齐原项目 view_load_more.xml: RotateLoading 36dp×36dp, margin=6dp, loading_width=2dp）
+        return Padding(
+          padding: const EdgeInsets.all(6),
+          child: SizedBox(
+            height: 36,
+            width: 36,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: widget.loadingColor ?? Color(ThemeConfig.getAccentColor()),
+            ),
           ),
         );
 
       case LoadMoreState.noMore:
-        // 无更多（对齐原项目 Line 63-73）
+        // 无更多（对齐原项目 view_load_more.xml: textSize=14sp, textColor=textColorSecondary, singleLine=true）
         return Text(
           widget.noMoreText ?? 'bottom_line'.getString(context),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color:
-                widget.textColor ??
-                Theme.of(context).textTheme.bodyMedium?.color,
+            fontSize: 14,
+            color: widget.textColor ?? Theme.of(context).hintColor,
           ),
         );
 
@@ -108,10 +113,11 @@ class _LoadMoreViewState extends State<LoadMoreView> {
         // 错误（对齐原项目 Line 75-82）
         return Text(
           widget.errorText ?? '${'error_load_msg'.getString(context)}点击查看详情',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color:
-                widget.textColor ??
-                Theme.of(context).textTheme.bodyMedium?.color,
+            fontSize: 14,
+            color: widget.textColor ?? Theme.of(context).hintColor,
           ),
         );
     }

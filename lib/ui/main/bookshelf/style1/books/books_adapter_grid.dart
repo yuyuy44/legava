@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/widget/image/cover_image_view.dart';
 import 'base_books_adapter.dart';
 
@@ -76,7 +77,7 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
                     child: Container(
                       decoration: BoxDecoration(
                         border: Border.all(
-                          color: Theme.of(context).colorScheme.primary,
+                          color: Color(ThemeConfig.getAccentColor()),
                           width: 2,
                         ),
                       ),
@@ -149,7 +150,7 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
                 // 有更新时书名加粗高亮（对应原项目更新状态显示）
                 fontWeight: book.hasUpdate ? FontWeight.bold : FontWeight.normal,
                 color: book.hasUpdate
-                    ? Theme.of(context).colorScheme.primary
+                    ? Color(ThemeConfig.getAccentColor())
                     : null,
               ),
             ),

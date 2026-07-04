@@ -8,6 +8,8 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 
 /// 徽章视图（对齐原项目 Line 28-236）
 class BadgeView extends StatefulWidget {
@@ -59,11 +61,11 @@ class _BadgeViewState extends State<BadgeView> {
       return const SizedBox.shrink();
     }
 
-    final bgColor =
-        widget.backgroundColor ?? Theme.of(context).colorScheme.primary;
-    final txtColor =
-        widget.textColor ??
-        (_isColorLight(bgColor) ? Colors.black : Colors.white);
+    // 对齐原项目 Line 97: setBackground(radius, context.accentColor)
+    final bgColor = widget.backgroundColor ?? Color(ThemeConfig.getAccentColor());
+    // 对齐原项目 Line 128-134: isColorLight(badgeColor) ? BLACK : WHITE
+    final txtColor = widget.textColor ??
+        (ColorUtils.isColorLight(bgColor) ? Colors.black : Colors.white);
 
     return Container(
       constraints: BoxConstraints(
@@ -81,15 +83,11 @@ class _BadgeViewState extends State<BadgeView> {
           style: TextStyle(
             color: txtColor,
             fontSize: 11,
-            fontWeight: FontWeight.bold,
+            // 对齐原项目 Line 91: //setTypeface(Typeface.DEFAULT_BOLD) 注释掉了
+            // 即默认非粗体
           ),
         ),
       ),
     );
-  }
-
-  /// 判断颜色是否为浅色（对齐原项目 ColorUtils.isColorLight）
-  bool _isColorLight(Color color) {
-    return color.computeLuminance() > 0.5;
   }
 }

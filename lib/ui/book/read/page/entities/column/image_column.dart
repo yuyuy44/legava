@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/helpers/paint_pool.dart';
 import 'base_column.dart';
 
 /// 图片列实体 - 对应原 Android 项目的 ImageColumn.kt
@@ -77,7 +78,7 @@ class ImageColumn extends BaseColumn {
           bitmap.height.toDouble(),
         ),
         rectF,
-        Paint(),
+        PaintPool.imagePaint,
       );
     } catch (e) {
       // 对应原项目: appCtx.toastOnUi(e.localizedMessage)

@@ -8,6 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'view_switcher.dart';
 
 /// 动态帧布局组件
@@ -172,14 +173,18 @@ class _DynamicFrameLayoutState extends State<DynamicFrameLayout>
 
           const SizedBox(height: 16),
 
-          // 重试按钮（对齐原项目 Line 77-83, 102-110）
+          // 重试按钮（对齐原项目 view_error.xml: backgroundTint="@color/accent"）
           if (isError || (isEmpty && widget.emptyActionDescription != null))
             ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Color(ThemeConfig.getAccentColor()),
+                minimumSize: const Size(96, 36),
+              ),
               onPressed: () {
                 if (isError) {
-                  widget.errorAction?.onAction(this as ViewSwitcher);
+                  widget.errorAction?.onAction(this);
                 } else {
-                  widget.emptyAction?.onAction(this as ViewSwitcher);
+                  widget.emptyAction?.onAction(this);
                 }
               },
               child: Text(
@@ -195,13 +200,22 @@ class _DynamicFrameLayoutState extends State<DynamicFrameLayout>
 
   /// 构建进度视图（对齐原项目 view_loading.xml）
   Widget _buildProgressView() {
-    return const Center(
+    return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CircularProgressIndicator(),
-          SizedBox(height: 16),
-          Text('加载中...'),
+          SizedBox(
+            width: 48,
+            height: 48,
+            child: CircularProgressIndicator(
+              color: Color(ThemeConfig.getAccentColor()),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            '加载中...',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ],
       ),
     );

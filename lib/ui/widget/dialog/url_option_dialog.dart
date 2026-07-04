@@ -33,12 +33,13 @@ class _UrlOptionDialogState extends State<UrlOptionDialog> {
   bool _useWebView = false;
   String _method = 'GET';
   String _charset = '';
-  String _headers = '';
-  String _body = '';
-  String _retry = '';
-  String _type = '';
-  String _webJs = '';
-  String _js = '';
+  // 文本字段使用 controller 避免重建时丢失焦点
+  late final TextEditingController _headersController;
+  late final TextEditingController _bodyController;
+  late final TextEditingController _typeController;
+  late final TextEditingController _retryController;
+  late final TextEditingController _webJsController;
+  late final TextEditingController _jsController;
 
   // 过滤器值（对齐原项目 Line 29-30）
   final List<String> _methodFilters = ['POST', 'GET'];
@@ -46,144 +47,117 @@ class _UrlOptionDialogState extends State<UrlOptionDialog> {
       AppConst.charsets; // 对应原项目 AppConst.charsets
 
   @override
+  void initState() {
+    super.initState();
+    _headersController = TextEditingController();
+    _bodyController = TextEditingController();
+    _typeController = TextEditingController();
+    _retryController = TextEditingController();
+    _webJsController = TextEditingController();
+    _jsController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _headersController.dispose();
+    _bodyController.dispose();
+    _typeController.dispose();
+    _retryController.dispose();
+    _webJsController.dispose();
+    _jsController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // 对齐原项目 UrlOptionDialog.kt Line 20: setLayout(1f, MATCH_PARENT)
+    final screen = MediaQuery.of(context).size;
     return Dialog(
       child: SizedBox(
-        width: double.maxFinite,
-        height: MediaQuery.of(context).size.height * 0.9,
+        width: screen.width,
+        height: screen.height,
         child: Column(
           children: [
-            // Toolbar
-            Container(
-              padding: const EdgeInsets.all(16),
-              color: Theme.of(context).primaryColor,
+            // 标题行（对齐原项目 XML Line 18-45: url_option 标题 + tv_ok）
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 4, 10),
               child: Row(
                 children: [
                   const Text(
-                    'URL Options',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    'Url parameter',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.check, color: Colors.white),
+                  TextButton(
                     onPressed: _saveOptions,
-                    tooltip: '保存',
+                    child: const Text('OK'),
                   ),
                 ],
               ),
             ),
 
-            // Content
+            // Content（对齐原项目 XML 字段顺序: useWebView → method → charset →
+            // headers → body → type → retry → webJs → js）
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // useWebView
-                    SwitchListTile(
-                      title: const Text('Use WebView'),
+                    // ThemeCheckBox cb_use_web_view（对齐原项目 XML Line 57-62）
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: const Text('useWebView'),
                       value: _useWebView,
                       onChanged: (value) {
                         setState(() {
-                          _useWebView = value;
+                          _useWebView = value ?? false;
                         });
                       },
                     ),
 
-                    const Divider(),
+                    // method（AutoCompleteTextView，对齐原项目 XML Line 64-76）
+                    _buildAutocompleteField(
+                      'method',
+                      _method,
+                      _methodFilters,
+                      (value) {
+                        _method = value;
+                      },
+                    ),
 
-                    // method
-                    _buildDropdownField('Method', _method, _methodFilters, (
-                      value,
-                    ) {
-                      setState(() {
-                        _method = value ?? 'GET';
-                      });
-                    }),
+                    // charset（AutoCompleteTextView，对齐原项目 XML Line 78-90）
+                    _buildAutocompleteField(
+                      'charset',
+                      _charset,
+                      _charsetFilters,
+                      (value) {
+                        _charset = value;
+                      },
+                    ),
 
-                    // charset
-                    _buildDropdownField('Charset', _charset, _charsetFilters, (
-                      value,
-                    ) {
-                      setState(() {
-                        _charset = value ?? '';
-                      });
-                    }),
+                    // headers（对齐原项目 XML Line 92-104）
+                    _buildTextField('headers', _headersController),
 
-                    // headers
+                    // body（对齐原项目 XML Line 106-118）
+                    _buildTextField('body', _bodyController, maxLines: 5),
+
+                    // type（对齐原项目 XML Line 120-132，type 在 retry 之前）
+                    _buildTextField('type', _typeController),
+
+                    // retry（对齐原项目 XML Line 134-147，number 输入）
                     _buildTextField(
-                      'Headers',
-                      _headers,
-                      maxLines: 3,
-                      onChanged: (value) {
-                        setState(() {
-                          _headers = value;
-                        });
-                      },
+                      'retry',
+                      _retryController,
+                      keyboardType: TextInputType.number,
                     ),
 
-                    // body
-                    _buildTextField(
-                      'Body',
-                      _body,
-                      maxLines: 5,
-                      onChanged: (value) {
-                        setState(() {
-                          _body = value;
-                        });
-                      },
-                    ),
+                    // webJs（对齐原项目 XML Line 149-161）
+                    _buildTextField('webJs', _webJsController, maxLines: 3),
 
-                    // retry
-                    _buildTextField(
-                      'Retry',
-                      _retry,
-                      onChanged: (value) {
-                        setState(() {
-                          _retry = value;
-                        });
-                      },
-                    ),
-
-                    // type
-                    _buildTextField(
-                      'Type',
-                      _type,
-                      onChanged: (value) {
-                        setState(() {
-                          _type = value;
-                        });
-                      },
-                    ),
-
-                    // webJs
-                    _buildTextField(
-                      'WebJs',
-                      _webJs,
-                      maxLines: 3,
-                      onChanged: (value) {
-                        setState(() {
-                          _webJs = value;
-                        });
-                      },
-                    ),
-
-                    // js
-                    _buildTextField(
-                      'Js',
-                      _js,
-                      maxLines: 3,
-                      onChanged: (value) {
-                        setState(() {
-                          _js = value;
-                        });
-                      },
-                    ),
+                    // js（对齐原项目 XML Line 163-175）
+                    _buildTextField('js', _jsController, maxLines: 3),
                   ],
                 ),
               ),
@@ -194,44 +168,59 @@ class _UrlOptionDialogState extends State<UrlOptionDialog> {
     );
   }
 
+  /// 文本输入字段（对齐原项目 TextInputLayout + AutoCompleteTextView 普通输入）
   Widget _buildTextField(
-    String label,
-    String value, {
+    String hint,
+    TextEditingController controller, {
     int maxLines = 1,
-    required ValueChanged<String> onChanged,
+    TextInputType? keyboardType,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextField(
+        controller: controller,
         decoration: InputDecoration(
-          labelText: label,
+          hintText: hint,
           border: const OutlineInputBorder(),
         ),
         maxLines: maxLines,
-        controller: TextEditingController(text: value),
-        onChanged: onChanged,
+        keyboardType: keyboardType,
       ),
     );
   }
 
-  Widget _buildDropdownField(
-    String label,
+  /// 自动补全字段（对齐原项目 AutoCompleteTextView + setFilterValues）
+  Widget _buildAutocompleteField(
+    String hint,
     String value,
-    List<String> items,
-    ValueChanged<String?> onChanged,
+    List<String> options,
+    ValueChanged<String> onChanged,
   ) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: DropdownButtonFormField<String>(
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
-        ),
-        initialValue: items.contains(value) ? value : null,
-        items: items.map((item) {
-          return DropdownMenuItem(value: item, child: Text(item));
-        }).toList(),
-        onChanged: onChanged,
+      child: Autocomplete<String>(
+        initialValue: TextEditingValue(text: value),
+        optionsBuilder: (textEditingValue) {
+          final text = textEditingValue.text.toLowerCase();
+          if (text.isEmpty) return options;
+          return options
+              .where((o) => o.toLowerCase().contains(text))
+              .toList();
+        },
+        fieldViewBuilder:
+            (context, fieldController, focusNode, onFieldSubmitted) {
+          return TextField(
+            controller: fieldController,
+            focusNode: focusNode,
+            decoration: InputDecoration(
+              hintText: hint,
+              border: const OutlineInputBorder(),
+            ),
+            onChanged: onChanged,
+            onSubmitted: (_) => onFieldSubmitted(),
+          );
+        },
+        onSelected: onChanged,
       ),
     );
   }
@@ -242,12 +231,12 @@ class _UrlOptionDialogState extends State<UrlOptionDialog> {
       'useWebView': _useWebView,
       'method': _method,
       'charset': _charset,
-      'headers': _headers,
-      'body': _body,
-      'retry': _retry,
-      'type': _type,
-      'webJs': _webJs,
-      'js': _js,
+      'headers': _headersController.text,
+      'body': _bodyController.text,
+      'retry': _retryController.text,
+      'type': _typeController.text,
+      'webJs': _webJsController.text,
+      'js': _jsController.text,
     };
 
     // 转换为 JSON 字符串（对应原项目 Line 32: GSON.toJson(getUrlOption())）

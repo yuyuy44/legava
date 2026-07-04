@@ -917,13 +917,32 @@ class BookshelfPageWidget extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<BookshelfPageWidget> createState() =>
-      _BookshelfPageWidgetState();
+      BookshelfPageWidgetState();
 }
 
-class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
+/// BookshelfPageWidget 的 State（公开，以便 MainActivity 通过 GlobalKey 调用 back()）
+/// 对应原项目 MainActivity.onBackPressed 中 (fragmentMap[getFragmentId(0)] as? BookshelfFragment2)?.back()
+class BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
     with BaseBookshelfFragmentMixin<BookshelfPageWidget> {
   Function()? _eventUnsubscribe;
   final List<Function()> _eventUnsubscribes = [];
+
+  /// BookshelfFragment2 的 GlobalKey，用于调用 back() 方法
+  /// 仅在 bookGroupStyle == 1（style2）时使用
+  final GlobalKey<BookshelfFragment2State> _fragment2Key =
+      GlobalKey<BookshelfFragment2State>();
+
+  /// 返回上级分组（对应原项目 BookshelfFragment2.back()）
+  ///
+  /// 仅 style2（Folder 模式）有效；style1 无子分组概念，直接返回 false
+  /// 由 MainActivity._handleBackPress 在书架页按返回键时调用
+  bool back() {
+    final state = _fragment2Key.currentState;
+    if (state != null) {
+      return state.back();
+    }
+    return false;
+  }
 
   @override
   void initState() {
@@ -997,7 +1016,9 @@ class _BookshelfPageWidgetState extends ConsumerState<BookshelfPageWidget>
     Widget bookshelfWidget;
     if (bookGroupStyle == 1) {
       // 使用 style2（对应原项目 BookshelfFragment2 - Folder 模式）
+      // 传入 _fragment2Key 以便 MainActivity 通过 GlobalKey 调用 back()
       bookshelfWidget = BookshelfFragment2(
+        key: _fragment2Key,
         callback: _DefaultBookshelfCallback(ref, context),
       );
     } else {

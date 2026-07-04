@@ -26,8 +26,8 @@ class MangaPage {
   /// 图片URL
   final String imageUrl;
 
-  /// 页码
-  final int pageIndex;
+  /// 当前章节位置（对齐原项目 BaseMangaPage.index）
+  final int index;
 
   /// 章节索引
   final int chapterIndex;
@@ -40,7 +40,7 @@ class MangaPage {
 
   const MangaPage({
     required this.imageUrl,
-    required this.pageIndex,
+    required this.index,
     required this.chapterIndex,
     required this.chapterName,
     this.isLoaded = false,
@@ -48,14 +48,14 @@ class MangaPage {
 
   MangaPage copyWith({
     String? imageUrl,
-    int? pageIndex,
+    int? index,
     int? chapterIndex,
     String? chapterName,
     bool? isLoaded,
   }) {
     return MangaPage(
       imageUrl: imageUrl ?? this.imageUrl,
-      pageIndex: pageIndex ?? this.pageIndex,
+      index: index ?? this.index,
       chapterIndex: chapterIndex ?? this.chapterIndex,
       chapterName: chapterName ?? this.chapterName,
       isLoaded: isLoaded ?? this.isLoaded,
@@ -131,6 +131,9 @@ class ReadMangaState {
   /// 是否在书架内打开（对应原项目 ReadManga.inBookshelf Line 46）
   final bool inBookshelf;
 
+  /// 当前书源（对应原项目 ReadManga.bookSource）
+  final BookSource? bookSource;
+
   const ReadMangaState({
     this.book,
     this.durChapterIndex = 0,
@@ -144,6 +147,7 @@ class ReadMangaState {
     this.chapterSize = 0,
     this.chapterChanged = false,
     this.inBookshelf = false,
+    this.bookSource,
   });
 
   ReadMangaState copyWith({
@@ -159,6 +163,7 @@ class ReadMangaState {
     int? chapterSize,
     bool? chapterChanged,
     bool? inBookshelf,
+    BookSource? bookSource,
   }) {
     return ReadMangaState(
       book: book ?? this.book,
@@ -173,6 +178,7 @@ class ReadMangaState {
       chapterSize: chapterSize ?? this.chapterSize,
       chapterChanged: chapterChanged ?? this.chapterChanged,
       inBookshelf: inBookshelf ?? this.inBookshelf,
+      bookSource: bookSource ?? this.bookSource,
     );
   }
 
@@ -340,7 +346,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
     final pages = imageUrls.asMap().entries.map((entry) {
       return MangaPage(
         imageUrl: entry.value,
-        pageIndex: entry.key,
+        index: entry.key,
         chapterIndex: chapter.index,
         chapterName: chapter.title,
       );
@@ -361,7 +367,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       allPages.add(
         MangaPage(
           imageUrl: '',
-          pageIndex: -1,
+          index: -1,
           chapterIndex: chapter.index,
           chapterName: chapter.title,
         ),
@@ -371,7 +377,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       allPages.add(
         MangaPage(
           imageUrl: '',
-          pageIndex: -1,
+          index: -1,
           chapterIndex: chapter.index,
           chapterName: '阅读 ${chapter.title}',
         ),
@@ -384,7 +390,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       allPages.add(
         MangaPage(
           imageUrl: '',
-          pageIndex: imageCount,
+          index: imageCount,
           chapterIndex: chapter.index,
           chapterName: '已读完 ${chapter.title}',
         ),
@@ -525,6 +531,7 @@ class ReadMangaNotifier extends StateNotifier<ReadMangaState> {
       state = state.copyWith(
         simulatedChapterSize: chapterCount,
         chapterSize: chapterCount,
+        bookSource: _bookSource,
       );
 
       if (chapters.isEmpty) {

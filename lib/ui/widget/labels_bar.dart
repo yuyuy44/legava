@@ -1,64 +1,59 @@
 /// 标签栏 - 对应原项目的 LabelsBar.kt (62行)
 ///
 /// 功能：
-/// - 动态添加/删除标签
-/// - 使用强调色背景样式
-/// - 支持复用 TextView 优化性能
+/// - 显示一组强调色背景标签
+/// - 子项使用 AccentBgTextView，padding(3dp,0,3dp,0)，radius=2，mr=2dp
+/// - 默认 textSize=12
+///
+/// 说明：原项目为 LinearLayout（命令式 addLabel/clear/setLabels + 视图复用）。
+/// Flutter 中通过 Widget 树自动管理复用，故移除 _unusedViews/_usedViews 等死代码。
 library;
 
 import 'package:flutter/material.dart';
 import 'text/accent_bg_text_view.dart';
 
 /// 标签栏（对齐原项目 Line 11-62）
-class LabelsBar extends StatefulWidget {
+class LabelsBar extends StatelessWidget {
   /// 标签列表
   final List<String> labels;
 
-  /// 字体大小
+  /// 字体大小（对齐原项目 Line 18: textSize = 12f）
   final double textSize;
 
-  const LabelsBar({super.key, required this.labels, this.textSize = 12.0});
+  /// 子项水平间距（对齐原项目 Line 46: lp.setMargins(0, 0, 2.dpToPx(), 0)）
+  final double spacing;
 
-  @override
-  State<LabelsBar> createState() => _LabelsBarState();
-}
-
-class _LabelsBarState extends State<LabelsBar> {
-  /// 未使用的标签视图（用于复用）
-  final List<Widget> _unusedViews = [];
-
-  /// 已使用的标签视图
-  final List<Widget> _usedViews = [];
+  const LabelsBar({
+    super.key,
+    required this.labels,
+    this.textSize = 12.0,
+    this.spacing = 2.0,
+  });
 
   @override
   Widget build(BuildContext context) {
+    if (labels.isEmpty) return const SizedBox.shrink();
     return Wrap(
-      spacing: 2.0, // 水平间距（对齐原项目 Line 46）
-      children: widget.labels.map((label) => _buildLabel(label)).toList(),
+      spacing: spacing,
+      runSpacing: spacing,
+      children: labels.map((label) => _buildLabel(label)).toList(),
     );
   }
 
   /// 构建单个标签（对齐原项目 Line 40-61）
   Widget _buildLabel(String label) {
-    // Flutter 中不需要手动管理视图复用
-    // Wrap + AccentBgTextView 自动处理布局
-    return AccentBgTextView(
-      text: label,
-      radius: 2.0, // 圆角半径（对齐原项目 Line 44）
+    return Padding(
+      // 对齐原项目 Line 43: setPadding(3.dpToPx(), 0, 3.dpToPx(), 0)
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: AccentBgTextView(
+        text: label,
+        radius: 2.0, // 对齐原项目 Line 44: setRadius(2)
+        padding: EdgeInsets.zero, // AccentBgTextView 自身不重复 padding
+        style: TextStyle(
+          fontSize: textSize,
+          // 对齐原项目 Line 49: maxLines = 1
+        ),
+      ),
     );
-  }
-
-  /// 清空所有标签（对齐原项目 Line 34-38）
-  void clear() {
-    setState(() {
-      _unusedViews.addAll(_usedViews);
-      _usedViews.clear();
-    });
-  }
-
-  /// 设置标签列表（对齐原项目 Line 20-32）
-  void setLabels(List<String> labels) {
-    // 在 Flutter 中，通过更新 widget.labels 触发重建
-    // 此方法保留用于 API 兼容性
   }
 }

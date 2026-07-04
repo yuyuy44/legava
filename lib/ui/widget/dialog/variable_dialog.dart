@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 
 /// 变量对话框回调接口（对齐原项目 Line 90-94）
 abstract class VariableDialogCallback {
@@ -61,13 +62,15 @@ class _VariableDialogState extends State<VariableDialog> {
 
   @override
   Widget build(BuildContext context) {
+    // 对齐原项目 dialog_variable.xml: MATCH_PARENT x MATCH_PARENT（全屏）
+    final screen = MediaQuery.of(context).size;
     return Dialog(
       child: SizedBox(
-        width: double.maxFinite,
-        height: MediaQuery.of(context).size.height * 0.9,
+        width: screen.width,
+        height: screen.height,
         child: Column(
           children: [
-            // Toolbar（对齐原项目 Line 40-53）
+            // Toolbar（对齐原项目 Line 40-53: toolBar 背景为 primaryColor）
             Container(
               padding: const EdgeInsets.all(16),
               color: Theme.of(context).primaryColor,
@@ -92,35 +95,65 @@ class _VariableDialogState extends State<VariableDialog> {
               ),
             ),
 
-            // Content
+            // Content（对齐原项目 dialog_variable.xml 字段顺序）
             Expanded(
-              child: SingleChildScrollView(
+              child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Comment（对齐原项目 Line 44）
-                    if (widget.comment.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: Text(
-                          widget.comment,
-                          style: TextStyle(
-                            color: Colors.grey[600],
-                            fontSize: 14,
-                          ),
+                    // AccentTextView "variable"（对齐原项目 XML Line 30-35）
+                    Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: Text(
+                        'variable',
+                        style: TextStyle(
+                          color: Color(ThemeConfig.getAccentColor()),
                         ),
                       ),
+                    ),
 
-                    // Variable TextField（对齐原项目 Line 45）
+                    // ThemeEditText tv_variable（对齐原项目 XML Line 37-41）
+                    // 原项目 EditText 未设置 minLines，默认单行可扩展
                     TextField(
                       controller: _controller,
-                      decoration: const InputDecoration(
-                        labelText: 'Variable',
-                        border: OutlineInputBorder(),
-                      ),
                       maxLines: null,
-                      minLines: 10,
+                      minLines: 1,
+                    ),
+
+                    // NestedScrollView 包裹的注释区域
+                    // （对齐原项目 XML Line 43-70）
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // AccentTextView "@string/variable_comment"
+                            // （对齐原项目 XML Line 54-58）
+                            Padding(
+                              padding: const EdgeInsets.all(3),
+                              child: Text(
+                                '变量说明(variableComment)',
+                                style: TextStyle(
+                                  color: Color(ThemeConfig.getAccentColor()),
+                                ),
+                              ),
+                            ),
+
+                            // TextView tv_comment（对齐原项目 XML Line 60-66:
+                            // secondaryText 颜色, textIsSelectable）
+                            Padding(
+                              padding: const EdgeInsets.all(3),
+                              child: SelectableText(
+                                widget.comment,
+                                style: TextStyle(
+                                  color: Theme.of(context).hintColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),

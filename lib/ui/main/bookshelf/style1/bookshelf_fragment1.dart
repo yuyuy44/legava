@@ -22,6 +22,8 @@ import 'package:legado_flutter/ui/main/bookshelf/base_bookshelf_fragment.dart';
 import 'package:legado_flutter/ui/main/main_view_model.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/book/import/remote/remote_book_activity.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legado_flutter/ui/book/import/local/import_local_activity.dart';
@@ -72,21 +74,11 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   /// 保存的 Tab 位置（对应原项目 AppConfig.saveTabPosition）
   int _savedTabPosition = 0;
 
-  /// 是否显示搜索栏（对应原项目 SearchView）
-  bool _showSearchBar = false;
-
-  /// 搜索控制器（对应原项目 SearchView）
-  final _searchController = TextEditingController();
-
-  /// 搜索关键字（对应原项目 searchView.query）
-  String _searchKey = '';
-
   // ==================== 过滤缓存（Flutter 优化）====================
   // 避免每次 build() 对每个分组重复执行 O(M) 过滤+映射（N 分组 = O(N×M)）
   // 原项目 RecyclerView 通过 DiffUtil 增量更新，Flutter 需自行缓存
   List<Book>? _cacheBooksRef;
   Set<String>? _cacheMissingFileUrlsRef;
-  String? _cacheSearchKey;
   List<BookGroup>? _cacheGroupsRef;
   final Map<int, List<BookItem>> _filterCache = {};
 
@@ -139,7 +131,6 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     _eventUnsubscribes.clear();
     _tabController?.removeListener(_onTabChanged);
     _tabController?.dispose();
-    _searchController.dispose();
     // 停止数据库实时监听
     _bookshelfNotifier?.stopListening();
     disposeBookGroupData();
@@ -196,55 +187,19 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
 
     return Scaffold(
       appBar: AppBar(
-        title: _showSearchBar
-            ? TextField(
-                controller: _searchController,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: '搜索书架',
-                  border: InputBorder.none,
-                ),
-                // 实时搜索（对应原项目 onQueryTextChange）
-                onChanged: (value) {
-                  setState(() {
-                    _searchKey = value;
-                  });
-                },
-                onSubmitted: (value) {
-                  // 对应原项目 onQueryTextSubmit，跳转到全局搜索
-                  if (value.isNotEmpty) {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => SearchScreen(searchScope: value),
-                      ),
-                    );
-                  }
-                },
-              )
-            : const Text('书架'),
+        title: const Text('书架'),
         actions: [
-          if (_showSearchBar)
-            IconButton(
-              icon: const Icon(Icons.clear),
-              onPressed: () {
-                _searchController.clear();
-                setState(() {
-                  _searchKey = '';
-                  _showSearchBar = false;
-                });
-              },
-            )
-          else ...[
-            // 搜索按钮（对应原项目 SearchView）
-            IconButton(
-              icon: const Icon(Icons.search),
-              onPressed: () {
-                setState(() {
-                  _showSearchBar = true;
-                });
-              },
-            ),
-          ],
+          // 搜索按钮（对应原项目 BaseBookshelfFragment: menu_search -> startActivity<SearchActivity>()）
+          // 原项目 BookshelfFragment1 虽实现 SearchView.OnQueryTextListener 但从未注册,为死代码
+          IconButton(
+            icon: const Icon(Icons.search),
+            tooltip: '搜索',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SearchScreen()),
+              );
+            },
+          ),
           // 更多菜单
           PopupMenuButton<String>(
             onSelected: (value) async {
@@ -460,15 +415,22 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
         // 对应原项目 TabLayout：在 AppBar bottom 添加 TabBar
         // 原项目 view_tab_layout_min.xml 通过 android:theme="?attr/actionBarStyle" 继承 ActionBar 主题
         // (亮色: ThemeOverlay.AppCompat.Light 深色文字; 暗色: ThemeOverlay.AppCompat.Dark 浅色文字)
-        // Flutter 无等效机制,显式设置 labelColor/unselectedLabelColor 与 AppBar foregroundColor(白色)保持一致
+        // 对齐原项目 isDarkTheme = isColorLight(primaryColor) 语义:
+        // 根据 primaryColor 亮度动态选择深/浅色文字(对应 primaryTextColor)
+        // 指示器颜色对齐原项目 setSelectedTabIndicatorColor(accentColor)
         bottom: _bookGroups.isNotEmpty
             ? TabBar(
                 controller: _tabController,
                 isScrollable: true, // 对应原项目 TabLayout.MODE_SCROLLABLE
                 tabAlignment: TabAlignment.start,
                 indicatorSize: TabBarIndicatorSize.label, // 对应原项目 isTabIndicatorFullWidth = false
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.white.withValues(alpha: 0.7),
+                indicatorColor: Color(ThemeConfig.getAccentColor()),
+                labelColor: ColorUtils.getPrimaryTextColor(
+                  ColorUtils.isColorLight(Theme.of(context).primaryColor),
+                ),
+                unselectedLabelColor: ColorUtils.getPrimaryTextColor(
+                  ColorUtils.isColorLight(Theme.of(context).primaryColor),
+                ).withValues(alpha: 0.7),
                 tabs: _buildTabs(),
               )
             : null,
@@ -523,16 +485,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
 
   /// 构建空分组时的书籍 Fragment
   Widget _buildEmptyBooksFragment(BookshelfState bookshelfState) {
-    var allBooks = bookshelfState.books;
-
-    // 搜索关键字过滤
-    if (_searchKey.isNotEmpty) {
-      final key = _searchKey.toLowerCase();
-      allBooks = allBooks.where((book) {
-        return book.name.toLowerCase().contains(key) ||
-            book.author.toLowerCase().contains(key);
-      }).toList();
-    }
+    final allBooks = bookshelfState.books;
 
     final allBookItems = allBooks.map((book) {
       return BookItem(
@@ -565,16 +518,13 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
   }
 
   /// 根据分组过滤书籍（对应原项目 BookDao.flowByGroup）
-  /// 支持搜索关键字过滤（对应原项目 SearchView.OnQueryTextListener）
   List<BookItem> _filterBooksByGroup(List<Book> allBooks, int groupId, {Set<String>? missingFileUrls}) {
     // 缓存检查：输入未变化时直接返回缓存结果，避免每次 build 重复过滤+映射
     if (!identical(_cacheBooksRef, allBooks) ||
         !identical(_cacheMissingFileUrlsRef, missingFileUrls) ||
-        _cacheSearchKey != _searchKey ||
         !identical(_cacheGroupsRef, _bookGroups)) {
       _cacheBooksRef = allBooks;
       _cacheMissingFileUrlsRef = missingFileUrls;
-      _cacheSearchKey = _searchKey;
       _cacheGroupsRef = _bookGroups;
       _filterCache.clear();
     } else {
@@ -614,15 +564,6 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     } else {
       // 用户分组（groupId >= 0，使用位运算）
       filtered = allBooks.where((book) => (book.group & groupId) > 0).toList();
-    }
-
-    // 搜索关键字过滤（对应原项目 SearchView.onQueryTextChange）
-    if (_searchKey.isNotEmpty) {
-      final key = _searchKey.toLowerCase();
-      filtered = filtered.where((book) {
-        return book.name.toLowerCase().contains(key) ||
-            book.author.toLowerCase().contains(key);
-      }).toList();
     }
 
     final result = filtered.map((book) => BookItem(

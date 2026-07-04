@@ -486,19 +486,20 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
         child: const Icon(Icons.delete, color: Colors.white),
       ),
       confirmDismiss: (direction) async {
+        // TODO: 原项目 SpeakEngineDialog.kt 删除 TTS 无确认对话框（直接调用 httpTTSDao.delete），需确认是否应删除
         return await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('确认删除'),
-            content: Text('确定要删除 "${httpTTS.name}" 吗？'),
+            title: const Text('提醒'),
+            content: Text('是否确认删除？\n${httpTTS.name}'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('取消'),
+                child: const Text('否'),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('删除'),
+                child: const Text('是'),
               ),
             ],
           ),
@@ -550,21 +551,22 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
                   icon:
                       Icon(Icons.delete_outline, color: textColor, size: 18),
                   onPressed: () async {
+                    // TODO: 原项目 SpeakEngineDialog.kt 删除 TTS 无确认对话框（直接调用 httpTTSDao.delete），需确认是否应删除
                     final confirm = await showDialog<bool>(
                       context: context,
                       builder: (context) => AlertDialog(
-                        title: const Text('确认删除'),
-                        content: Text('确定要删除 "${httpTTS.name}" 吗？'),
+                        title: const Text('提醒'),
+                        content: Text('是否确认删除？\n${httpTTS.name}'),
                         actions: [
                           TextButton(
                             onPressed: () =>
                                 Navigator.pop(context, false),
-                            child: const Text('取消'),
+                            child: const Text('否'),
                           ),
                           TextButton(
                             onPressed: () =>
                                 Navigator.pop(context, true),
-                            child: const Text('删除'),
+                            child: const Text('是'),
                           ),
                         ],
                       ),
@@ -580,19 +582,20 @@ class _SpeakEngineListDialogState extends ConsumerState<SpeakEngineListDialog> {
             ),
             onTap: () => _onSelectHttpTts(httpTTS),
             onLongPress: () async {
+              // TODO: 原项目 SpeakEngineDialog.kt 删除 TTS 无确认对话框（直接调用 httpTTSDao.delete），需确认是否应删除
               final confirm = await showDialog<bool>(
                 context: context,
                 builder: (context) => AlertDialog(
-                  title: const Text('确认删除'),
-                  content: Text('确定要删除 "${httpTTS.name}" 吗？'),
+                  title: const Text('提醒'),
+                  content: Text('是否确认删除？\n${httpTTS.name}'),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context, false),
-                      child: const Text('取消'),
+                      child: const Text('否'),
                     ),
                     TextButton(
                       onPressed: () => Navigator.pop(context, true),
-                      child: const Text('删除'),
+                      child: const Text('是'),
                     ),
                   ],
                 ),

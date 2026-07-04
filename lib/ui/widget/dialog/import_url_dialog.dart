@@ -2,13 +2,12 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:legado_flutter/utils/import_url_cache.dart';
 import 'package:legado_flutter/utils/string_extensions.dart';
 
 /// 导入 URL 对话框（对应原项目 showImportDialog）
 ///
-/// 支持从剪贴板预填、历史记录筛选、删除单条历史记录
+/// 支持历史记录筛选、删除单条历史记录
 class ImportUrlDialog extends StatefulWidget {
   /// 对话框标题
   final String title;
@@ -19,15 +18,11 @@ class ImportUrlDialog extends StatefulWidget {
   /// ImportUrlCache 的缓存 key
   final String cacheKey;
 
-  /// 是否从剪贴板预填 URL
-  final bool autoFillFromClipboard;
-
   const ImportUrlDialog({
     super.key,
     required this.title,
     required this.hintText,
     required this.cacheKey,
-    this.autoFillFromClipboard = true,
   });
 
   @override
@@ -49,22 +44,6 @@ class _ImportUrlDialogState extends State<ImportUrlDialog> {
     _filteredUrlsNotifier = ValueNotifier<List<String>>(List.from(_allUrls));
     _controller = TextEditingController();
     _controller.addListener(_onTextChanged);
-
-    // 从剪贴板预填 URL（对应原项目 showImportDialog 中剪贴板检测逻辑）
-    if (widget.autoFillFromClipboard) {
-      _initFromClipboard();
-    }
-  }
-
-  Future<void> _initFromClipboard() async {
-    final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
-    final clipboardText = clipboardData?.text ?? '';
-    if (clipboardText.startsWith('http')) {
-      _controller.text = clipboardText;
-      _controller.selection = TextSelection.fromPosition(
-        TextPosition(offset: clipboardText.length),
-      );
-    }
   }
 
   @override
@@ -114,14 +93,6 @@ class _ImportUrlDialogState extends State<ImportUrlDialog> {
                   children: [
                     const SizedBox(height: 8),
                     const Divider(),
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        '历史记录',
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 200),
                       child: ListView.builder(

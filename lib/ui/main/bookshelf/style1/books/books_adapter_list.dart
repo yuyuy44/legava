@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/widget/image/cover_image_view.dart';
 import 'package:legado_flutter/utils/time_utils.dart' as legado_time;
 import 'base_books_adapter.dart';
@@ -118,7 +119,7 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                       child: Container(
                         decoration: BoxDecoration(
                           border: Border.all(
-                            color: Theme.of(context).colorScheme.primary,
+                            color: Color(ThemeConfig.getAccentColor()),
                             width: 2,
                           ),
                         ),
@@ -169,7 +170,7 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                             fontSize: 16,
                             // 有更新时书名颜色高亮
                             color: book.hasUpdate
-                                ? Theme.of(context).colorScheme.primary
+                                ? Color(ThemeConfig.getAccentColor())
                                 : null,
                           ),
                         ),
@@ -227,7 +228,7 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
                       Icons.explore,
                       latestChapter,
                       color: book.hasUpdate
-                          ? Theme.of(context).colorScheme.primary
+                          ? Color(ThemeConfig.getAccentColor())
                           : null,
                     ),
                   // 等待更新数（对应原项目 showWaitUpCount）

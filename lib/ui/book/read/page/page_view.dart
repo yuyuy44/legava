@@ -56,6 +56,10 @@ class PageViewState extends ConsumerState<PageView> {
   double headerHeight = 0.0;
   double footerHeight = 0.0;
 
+  // 截图绘制用 Paint（对应原项目 view.screenshotPaint）
+  // 缓存为 final 实例字段，避免每次 screenshot 内联构造
+  final Paint _screenshotPaint = Paint();
+
   // RepaintBoundary key（用于截图）
   final GlobalKey repaintKey = GlobalKey();
 
@@ -318,8 +322,7 @@ class PageViewState extends ConsumerState<PageView> {
         // 检查 recorder 是否仍在录制状态
         if (canvasRecorder.isRecording) {
           final canvas = Canvas(canvasRecorder);
-          final paint = Paint();
-          canvas.drawImage(image, Offset.zero, paint);
+          canvas.drawImage(image, Offset.zero, _screenshotPaint);
         }
       }
 

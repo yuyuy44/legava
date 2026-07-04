@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/data/entities/replace_rule.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 
 /// 章节列表项 - 对应原 Android 项目的 item_chapter_list.xml
 class ChapterListAdapter extends StatelessWidget {
@@ -68,13 +69,15 @@ class ChapterListAdapter extends StatelessWidget {
         child: Row(
           children: [
             // 左侧：VIP锁图标（对应原项目 iv_locked，isVip && !isPay）
+            // item_chapter_list.xml: 24dp, tint=@color/secondaryText, paddingEnd=8dp
             if (isVipLocked)
-              const Padding(
-                padding: EdgeInsets.only(right: 8),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
                 child: Icon(
                   Icons.lock_outline,
-                  size: 16,
-                  color: Colors.red,
+                  size: 24,
+                  // 对应原项目 @color/secondaryText
+                  color: theme.textTheme.bodySmall?.color ?? Colors.grey,
                 ),
               ),
 
@@ -90,8 +93,10 @@ class ChapterListAdapter extends StatelessWidget {
                       fontWeight: isCurrentChapter
                           ? FontWeight.bold
                           : FontWeight.normal,
+                      // 对应原项目 ChapterListAdapter.kt:132
+                      // tvChapterName.setTextColor(context.accentColor)
                       color: isCurrentChapter
-                          ? theme.primaryColor
+                          ? Color(ThemeConfig.getAccentColor())
                           : null,
                     ),
                     maxLines: 1,
@@ -136,21 +141,24 @@ class ChapterListAdapter extends StatelessWidget {
             ),
 
             // 右侧：缓存/当前章节标记（对应原项目 iv_checked）
+            // item_chapter_list.xml: 24dp, padding=4dp
             if (isCurrentChapter)
               Padding(
-                padding: const EdgeInsets.only(left: 8),
+                padding: const EdgeInsets.all(4),
                 child: Icon(
                   Icons.check,
-                  size: 16,
-                  color: theme.primaryColor,
+                  size: 24,
+                  // 对应原项目 ChapterListAdapter.kt:194-197
+                  // ivChecked 保留原 tint (accentColor)
+                  color: Color(ThemeConfig.getAccentColor()),
                 ),
               )
             else if (!hasCache)
               Padding(
-                padding: const EdgeInsets.only(left: 8),
+                padding: const EdgeInsets.all(4),
                 child: Icon(
                   Icons.cloud_outlined,
-                  size: 16,
+                  size: 24,
                   color: theme.hintColor,
                 ),
               ),

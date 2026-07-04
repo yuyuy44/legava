@@ -14,6 +14,7 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/helpers/http/cookie_store.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
 import 'package:legado_flutter/services/download_service.dart';
@@ -192,14 +193,20 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                         notifier.addFavorite();
                         _showFavoriteDialog();
                       },
-                      tooltip: isStarred ? '收藏配置' : '收藏',
+                      // tooltip 对齐原项目 ReadRssActivity.kt:323,326:
+                      //   已收藏: R.string.in_favorites = "已收藏"
+                      //   未收藏: R.string.out_favorites = "未收藏"
+                      tooltip: isStarred ? '已收藏' : '未收藏',
                     ),
                     // 朗读按钮（对应原项目 menu_aloud, showAsAction="ifRoom"）
                     IconButton(
                       icon: Icon(isTtsPlaying ? Icons.stop : Icons.volume_up),
                       onPressed: () =>
                           _startTtsFromWebView(notifier, isTtsPlaying, content),
-                      tooltip: isTtsPlaying ? '停止朗读' : '朗读',
+                      // tooltip 对齐原项目 ReadRssActivity.kt:335,338:
+                      //   播放中: R.string.aloud_stop = "朗读停止"
+                      //   未播放: R.string.read_aloud = "朗读"
+                      tooltip: isTtsPlaying ? '朗读停止' : '朗读',
                     ),
                   ],
                 );
@@ -273,14 +280,17 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                         );
                       } else {
                         if (!mounted) return;
+                        // 对齐原项目 ContextExtensions.kt:354:
+                        //   toastOnUi(e.localizedMessage ?: "open url error")
                         messenger.showSnackBar(
-                          const SnackBar(content: Text('无法打开链接')),
+                          const SnackBar(content: Text('open url error')),
                         );
                       }
                     } else {
                       if (!mounted) return;
+                      // 对齐原项目 ReadRssActivity.kt:184: toastOnUi("url null")
                       messenger.showSnackBar(
-                        const SnackBar(content: Text('URL 为空')),
+                        const SnackBar(content: Text('url null')),
                       );
                     }
                     break;
@@ -301,12 +311,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                     break;
                 }
               },
-            ),
-            // 关闭按钮：直接退出界面返回订阅源页
-            IconButton(
-              icon: const Icon(Icons.close),
-              onPressed: () => Navigator.pop(context),
-              tooltip: '关闭',
             ),
           ],
         ),
@@ -343,8 +347,10 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                 child: LinearProgressIndicator(
                   value: _loadingProgress / 100.0,
                   backgroundColor: Colors.transparent,
+                  // 对齐原项目 ReadRssActivity.kt:221:
+                  //   binding.progressBar.fontColor = accentColor
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    Theme.of(context).colorScheme.primary,
+                    Color(ThemeConfig.getAccentColor()),
                   ),
                 ),
               ),
@@ -366,8 +372,6 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     bool isTtsPlaying,
     String? content,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
-
     // 如果正在朗读，则停止
     if (isTtsPlaying) {
       await notifier.stopReadAloud();
@@ -412,10 +416,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       await notifier.readAloud(articleContent);
     } else if (content != null && content.isNotEmpty) {
       await notifier.readAloud(content);
-    } else {
-      if (!mounted) return;
-      messenger.showSnackBar(const SnackBar(content: Text('无法获取文章内容，无法朗读')));
     }
+    // 原项目无 else 分支提示，朗读失败时静默处理
   }
 
   /// 解析 HTML 提取纯文本（对应原项目 Jsoup.parse(html).textArray()）
@@ -576,7 +578,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             children: [
               ListTile(
                 leading: const Icon(Icons.save),
-                title: const Text('保存图片'),
+                // R.string.action_save = "保存"
+                title: const Text('保存'),
                 onTap: () {
                   Navigator.pop(context);
                   _saveImage(imgSrc);
@@ -584,7 +587,8 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
               ),
               ListTile(
                 leading: const Icon(Icons.folder),
-                title: const Text('选择文件夹保存'),
+                // R.string.select_folder = "选择文件夹"
+                title: const Text('选择文件夹'),
                 onTap: () {
                   Navigator.pop(context);
                   // 选择文件夹保存（对应原项目 selectSaveFolder Line 274-284）
@@ -749,6 +753,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
     RssSource? source,
     Uri uri,
   ) async {
+    // 提前捕获 Navigator 和 ScaffoldMessenger，避免异步后使用 BuildContext
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     // 对应原项目 shouldOverrideUrlLoading JS 规则
     final rule = source?.shouldOverrideUrlLoading;
     if (rule != null && rule.isNotEmpty) {
@@ -784,7 +791,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       case 'yuedu':
         // 对应原项目 Line 505-509: 跳转在线导入页面
         if (mounted) {
-          Navigator.of(context).push(
+          navigator.push(
             MaterialPageRoute(
               builder: (context) => OnLineImportActivity(url: uri.toString()),
             ),
@@ -792,31 +799,30 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         }
         return NavigationActionPolicy.CANCEL;
       default:
-        // 对应原项目 Line 512-517: 非 http/https 弹出确认对话框
+        // 对应原项目 Line 512-517:
+        //   binding.root.longSnackbar(R.string.jump_to_another_app, R.string.confirm) {
+        //     openUrl(url)
+        //   }
+        // 使用 SnackBar + action 替代 AlertDialog，对齐原项目 longSnackbar 行为
         if (mounted) {
-          final confirmed = await showDialog<bool>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: const Text('跳转提示'),
-              content: Text('即将跳转到其他应用，是否继续？\n$uri'),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('取消'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('确认'),
-                ),
-              ],
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text('跳转其它应用\n$uri'),
+              duration: const Duration(seconds: 10),
+              action: SnackBarAction(
+                label: '确认',
+                onPressed: () async {
+                  final parsedUri = Uri.tryParse(uri.toString());
+                  if (parsedUri != null) {
+                    await launchUrl(
+                      parsedUri,
+                      mode: LaunchMode.externalApplication,
+                    );
+                  }
+                },
+              ),
             ),
           );
-          if (confirmed == true) {
-            final parsedUri = Uri.tryParse(uri.toString());
-            if (parsedUri != null) {
-              await launchUrl(parsedUri, mode: LaunchMode.externalApplication);
-            }
-          }
         }
         return NavigationActionPolicy.CANCEL;
     }

@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'rss_source_debug_view_model.dart';
 
@@ -41,40 +42,53 @@ class _RssSourceDebugActivityState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('订阅源调试'),
+        // 对齐原项目 activity_source_debug.xml:17: app:title="@string/debug_source"
+        // R.string.debug_source = "调试源"
+        title: const Text('调试源'),
         actions: [
-          // 列表页源码菜单（对应原项目 Line 54）
-          if (state.listSrc != null && state.listSrc!.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.code),
-              tooltip: '列表页源码',
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (context) => TextDialog(
-                    title: 'Html',
-                    content: state.listSrc!,
-                    mode: TextDialogMode.html,
-                  ),
-                );
-              },
-            ),
-          // 内容页源码菜单（对应原项目 Line 55）
-          if (state.contentSrc != null && state.contentSrc!.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.article),
-              tooltip: '内容页源码',
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (context) => TextDialog(
-                    title: 'Html',
-                    content: state.contentSrc!,
-                    mode: TextDialogMode.html,
-                  ),
-                );
-              },
-            ),
+          // 溢出菜单（对应原项目 R.menu.rss_source_debug，showAsAction="never"）
+          // 对齐原项目 onCompatOptionsItemSelected Line 52-58:
+          //   menu_list_src / menu_content_src 都是 never 项，应在 PopupMenu 中展示
+          PopupMenuButton<String>(
+            itemBuilder: (context) => [
+              // 列表源码（对应原项目 R.id.menu_list_src）
+              if (state.listSrc != null && state.listSrc!.isNotEmpty)
+                const PopupMenuItem(
+                  value: 'list_src',
+                  // R.string.list_src = "列表源码"
+                  child: Text('列表源码'),
+                ),
+              // 正文源码（对应原项目 R.id.menu_content_src）
+              if (state.contentSrc != null && state.contentSrc!.isNotEmpty)
+                const PopupMenuItem(
+                  value: 'content_src',
+                  // R.string.content_src = "正文源码"
+                  child: Text('正文源码'),
+                ),
+            ],
+            onSelected: (value) {
+              switch (value) {
+                case 'list_src':
+                  showDialog(
+                    context: context,
+                    builder: (context) => TextDialog(
+                      title: 'Html',
+                      content: state.listSrc!,
+                      mode: TextDialogMode.html,
+                    ),
+                  );
+                case 'content_src':
+                  showDialog(
+                    context: context,
+                    builder: (context) => TextDialog(
+                      title: 'Html',
+                      content: state.contentSrc!,
+                      mode: TextDialogMode.html,
+                    ),
+                  );
+              }
+            },
+          ),
         ],
       ),
       body: Stack(
@@ -92,18 +106,17 @@ class _RssSourceDebugActivityState
           if (state.isLoading)
             Container(
               color: Colors.black.withValues(alpha: 0.3),
-              child: const Center(child: CircularProgressIndicator()),
+              // 对齐原项目 RssSourceDebugActivity.kt:64:
+              //   binding.rotateLoading.loadingColor = accentColor
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: Color(ThemeConfig.getAccentColor()),
+                ),
+              ),
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          // 开始调试（对应原项目 Line 71-76）
-          ref.read(rssSourceDebugViewModelProvider.notifier).startDebug();
-        },
-        tooltip: '开始调试',
-        child: const Icon(Icons.play_arrow),
-      ),
+      // 对齐原项目: 无 FAB（自动 startDebug 在 initData 完成回调中触发）
     );
   }
 

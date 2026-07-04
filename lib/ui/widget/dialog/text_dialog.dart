@@ -12,7 +12,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/helpers/webview_env.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 import '../../association/on_line_import_activity.dart';
 
 /// 文本模式枚举（对齐原项目 Line 30-32）
@@ -122,15 +124,21 @@ class _TextDialogState extends State<TextDialog> {
             valueListenable: _remainingTimeNotifier,
             builder: (context, remainingTime, _) {
               if (remainingTime <= 0) return const SizedBox.shrink();
+              final accentColor = Color(ThemeConfig.getAccentColor());
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.red,
+                  color: accentColor,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   '${remainingTime ~/ 1000}',
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  style: TextStyle(
+                    color: ColorUtils.getPrimaryTextColor(
+                      ColorUtils.isColorLight(accentColor),
+                    ),
+                    fontSize: 12,
+                  ),
                 ),
               );
             },

@@ -223,15 +223,17 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
         if (widget.group != null && widget.onDelete != null)
           TextButton(
             onPressed: () {
+              // 对应原项目 GroupEditDialog.deleteGroup Line 132-138
+              // alert(R.string.delete, R.string.sure_del) { yesButton { ok() }; noButton() }
               showDialog(
                 context: context,
                 builder: (context) => AlertDialog(
-                  title: const Text('确认删除'),
-                  content: const Text('确定要删除这个分组吗？'),
+                  title: const Text('删除'),
+                  content: const Text('是否确认删除？'),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('取消'),
+                      child: const Text('否'),
                     ),
                     TextButton(
                       onPressed: () {
@@ -239,8 +241,7 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
                         widget.onDelete!(); // 调用删除回调
                         Navigator.pop(context); // 关闭编辑对话框
                       },
-                      style: TextButton.styleFrom(foregroundColor: Colors.red),
-                      child: const Text('删除'),
+                      child: const Text('是'),
                     ),
                   ],
                 ),

@@ -225,22 +225,20 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     // 提前捕获 ScaffoldMessenger，避免 async 后使用 BuildContext
                     final messenger = ScaffoldMessenger.of(context);
 
+                    // TODO: 原项目 CacheActivity.kt 无对应删除确认对话框（仅有 sureCacheBook 缓存确认），需确认是否应删除
                     final confirmed = await showDialog<bool>(
                       context: context,
                       builder: (context) => AlertDialog(
-                        title: const Text('确认删除'),
-                        content: const Text('确定要删除所有书籍的缓存吗？此操作不可恢复。'),
+                        title: const Text('提醒'),
+                        content: const Text('是否确认删除？'),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(context, false),
-                            child: const Text('取消'),
+                            child: const Text('否'),
                           ),
                           TextButton(
                             onPressed: () => Navigator.pop(context, true),
-                            style: TextButton.styleFrom(
-                              foregroundColor: Colors.red,
-                            ),
-                            child: const Text('删除'),
+                            child: const Text('是'),
                           ),
                         ],
                       ),
@@ -441,6 +439,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       Text(
                         downloadProgress,
                         style: TextStyle(
+                          // TODO: 需确认原项目颜色源（原项目 tv_download 使用 @color/secondaryText）
                           color: isCaching
                               ? Theme.of(context).colorScheme.primary
                               : null,
@@ -486,6 +485,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                   child: Text(
                     '导出',
                     style: TextStyle(
+                      // TODO: 需确认原项目颜色源（原项目 tv_export 使用 @color/primaryText）
                       color: Theme.of(context).colorScheme.primary,
                     ),
                   ),

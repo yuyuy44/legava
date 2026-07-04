@@ -1,115 +1,27 @@
-/// 订阅源适配器 - 对应原项目的 RssSourceAdapter.kt
+/// 订阅源适配器回调接口 - 对应原项目 RssSourceAdapter.kt 中的 CallBack 接口
+///
+/// 注意：原项目 RssSourceAdapter.kt 是 RecyclerView 适配器，Flutter 翻译直接在
+/// RssSourceActivity 中通过 ReorderableListView.builder 内联构建列表项，
+/// 因此不需要单独的 Adapter widget。仅保留 CallBack 接口用于 Activity 实现。
 library;
 
-import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
 
 /// 订阅源适配器回调接口
-/// 对应原项目 RssSourceAdapter.CallBack
+/// 对应原项目 RssSourceAdapter.CallBack（Line 238-246）
 abstract class RssSourceCallback {
+  /// 编辑源（对应原项目 edit）
   void onEdit(RssSource source);
+
+  /// 删除源（对应原项目 del）
   void onDelete(RssSource source);
+
+  /// 切换启用状态（对应原项目 update）
   void onToggleEnabled(RssSource source);
+
+  /// 置顶（对应原项目 toTop）
   void onToTop(RssSource source);
+
+  /// 置底（对应原项目 toBottom）
   void onToBottom(RssSource source);
-}
-
-/// 订阅源适配器
-class RssSourceAdapter extends StatefulWidget {
-  final List<RssSource> sources;
-  final RssSourceCallback callback;
-
-  const RssSourceAdapter({
-    super.key,
-    required this.sources,
-    required this.callback,
-  });
-
-  @override
-  State<RssSourceAdapter> createState() => _RssSourceAdapterState();
-}
-
-class _RssSourceAdapterState extends State<RssSourceAdapter> {
-  @override
-  Widget build(BuildContext context) {
-    if (widget.sources.isEmpty) {
-      return const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.rss_feed, size: 64, color: Colors.grey),
-            SizedBox(height: 16),
-            Text('暂无订阅源', style: TextStyle(fontSize: 18, color: Colors.grey)),
-          ],
-        ),
-      );
-    }
-
-    return ListView.builder(
-      itemCount: widget.sources.length,
-      itemBuilder: (context, index) {
-        return _buildItem(widget.sources[index]);
-      },
-    );
-  }
-
-  /// 构建列表项 - 对应原项目 item_rss_source.xml 布局：
-  /// cb_source(名称+分组) + swt_enabled(开关) + iv_edit(编辑) + iv_menu_more(更多菜单)
-  Widget _buildItem(RssSource source) {
-    return ListTile(
-      title: Text(source.getDisplayNameGroup()),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // swt_enabled（对应原项目 ThemeSwitch）
-          Switch(
-            value: source.enabled,
-            onChanged: (value) => widget.callback.onToggleEnabled(source),
-          ),
-          // iv_edit（对应原项目编辑图标按钮）
-          IconButton(
-            icon: const Icon(Icons.edit, size: 20),
-            tooltip: '编辑',
-            onPressed: () => widget.callback.onEdit(source),
-          ),
-          // iv_menu_more（对应原项目更多菜单图标按钮）
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, size: 20),
-            tooltip: '更多',
-            padding: EdgeInsets.zero,
-            onSelected: (value) => _onItemMenuSelected(value, source),
-            itemBuilder: (context) => [
-              // 对应原项目 rss_source_item.xml 菜单
-              const PopupMenuItem(
-                value: 'top',
-                child: Text('置顶'),
-              ),
-              const PopupMenuItem(
-                value: 'bottom',
-                child: Text('置底'),
-              ),
-              const PopupMenuItem(
-                value: 'del',
-                child: Text('删除'),
-              ),
-            ],
-          ),
-        ],
-      ),
-      onTap: () => widget.callback.onEdit(source),
-      onLongPress: () => widget.callback.onDelete(source),
-    );
-  }
-
-  /// 列表项更多菜单选择处理（对应原项目 RssSourceAdapter.showMenu）
-  void _onItemMenuSelected(String value, RssSource source) {
-    switch (value) {
-      case 'top':
-        widget.callback.onToTop(source);
-      case 'bottom':
-        widget.callback.onToBottom(source);
-      case 'del':
-        widget.callback.onDelete(source);
-    }
-  }
 }

@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/helpers/source/rss_source_extensions.dart';
 import 'package:legado_flutter/ui/login/source_login_activity.dart';
 import 'package:legado_flutter/ui/rss/article/rss_articles_screen.dart';
@@ -91,6 +92,9 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
             ? TabBar(
                 controller: tabController,
                 isScrollable: true,
+                // 对齐原项目 RssSortActivity.kt:48:
+                //   binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
+                indicatorColor: Color(ThemeConfig.getAccentColor()),
                 tabs: _sortList.map((pair) => Tab(text: pair.first)).toList(),
               )
             : null,
@@ -107,7 +111,8 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
               const PopupMenuItem(value: 'edit_source', child: Text('编辑源')),
               const PopupMenuItem(value: 'switch_layout', child: Text('切换布局')),
               const PopupMenuItem(value: 'read_record', child: Text('阅读记录')),
-              const PopupMenuItem(value: 'clear_articles', child: Text('清除文章')),
+              // R.string.clear = "清除"
+              const PopupMenuItem(value: 'clear_articles', child: Text('清除')),
             ],
           ),
         ],

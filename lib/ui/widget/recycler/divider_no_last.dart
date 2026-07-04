@@ -63,10 +63,12 @@ class DividerNoLast extends Decoration {
   final EdgeInsets insets;
 
   const DividerNoLast({
-    this.color = const Color(0xFFE0E0E0),
+    // 对齐原项目 ic_divider.xml: color=bg_divider_line(#8fe0e0e0)
+    this.color = const Color(0x8FE0E0E0),
     this.thickness = 1.0,
     this.orientation = DividerOrientation.vertical,
-    this.insets = const EdgeInsets.symmetric(horizontal: 16.0),
+    // 对齐原项目: drawable 全宽绘制，无额外 insets
+    this.insets = EdgeInsets.zero,
   });
 
   @override

@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
 import 'package:legado_flutter/utils/color_utils.dart';
 
@@ -91,8 +92,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
       );
     }
 
-    // 获取主题强调色
-    final accentColor = _getAccentColor();
+    // 获取主题强调色（对齐铁律：使用 ThemeConfig.getAccentColor() 而非 AppConfig.colorAccent）
+    final accentColor = Color(ThemeConfig.getAccentColor());
 
     return GestureDetector(
       // 点击弹窗外部区域关闭弹窗
@@ -112,8 +113,8 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
           top: false,
           child: DraggableSheet(
             handleColor: textColor,
-            // 对应原项目 MoreConfigDialog.onStart: setLayout(MATCH_PARENT, 360.dpToPx())
-            initialHeight: 360,
+            // 对齐铁律：所有设置弹窗高度为屏幕一半
+            initialHeight: MediaQuery.of(context).size.height / 2,
             child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -477,16 +478,6 @@ class _MoreConfigDialogState extends State<MoreConfigDialog> {
   }
 
   // ==================== 构建方法 ====================
-
-  /// 获取主题强调色（与 read_menu 一致）
-  Color _getAccentColor() {
-    final isNight = AppConfig.instance.isNightTheme;
-    if (isNight) {
-      return Color(AppConfig.instance.colorAccentNight);
-    } else {
-      return Color(AppConfig.instance.colorAccent);
-    }
-  }
 
   /// 获取底部背景色（对应原项目 context.bottomBackground）
   Color _getBottomBackgroundColor() {
