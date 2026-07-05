@@ -3,6 +3,9 @@
 /// 封装 HTTP 请求的响应信息，支持 http 和 Dio 两种客户端
 library;
 
+import 'dart:convert'; // utf8
+import 'dart:typed_data'; // Uint8List
+
 import 'package:dio/dio.dart';
 import 'package:http/http.dart' as http;
 
@@ -41,9 +44,22 @@ class StrResponse {
 
   /// 从 Dio Response 创建
   factory StrResponse.fromDioResponse(Response response) {
+    final data = response.data;
+    String? body;
+    if (data is String) {
+      body = data;
+    } else if (data is Uint8List) {
+      // 解压拦截器（DecompressInterceptor）解压后 response.data 为 Uint8List
+      // 需要正确解码为字符串，否则 Uint8List.toString() 会返回 "[60, 104, ...]"
+      body = utf8.decode(data, allowMalformed: true);
+    } else if (data is List<int>) {
+      body = utf8.decode(Uint8List.fromList(data), allowMalformed: true);
+    } else if (data != null) {
+      body = data.toString();
+    }
     return StrResponse(
       dioResponse: response,
-      body: response.data is String ? response.data : response.data.toString(),
+      body: body,
       url: response.realUri.toString(),
       code: response.statusCode ?? 0,
       message: response.statusMessage ?? '',

@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/entities/dict_rule.dart';
+import 'package:legado_flutter/ui/widget/recycler/drag_select_touch_helper.dart';
 
 /// 词典规则适配器回调接口
 abstract class DictRuleAdapterCallback {
@@ -15,6 +16,9 @@ abstract class DictRuleAdapterCallback {
 }
 
 /// 词典规则适配器
+///
+/// 使用 DragSelectReorderableListView（方案 A）实现拖拽多选 + 拖拽排序，
+/// 对应原项目 RecyclerView + DragSelectTouchHelper + ItemTouchHelper 三组件协作。
 class DictRuleAdapter extends StatefulWidget {
   final List<DictRule> rules;
   final DictRuleAdapterCallback callback;
@@ -38,23 +42,30 @@ class _DictRuleAdapterState extends State<DictRuleAdapter> {
       return const Center(child: Text('暂无词典规则'));
     }
 
-    // 对应原项目 ItemTouchCallback(isCanDrag = true) + ReorderableListView
-    return ReorderableListView.builder(
+    // 使用 DragSelectReorderableListView（方案 A 实现）
+    // 对应原项目 RecyclerView + DragSelectTouchHelper + ItemTouchHelper 协作
+    // DragSelectMode.toggleAndReverse 对齐原项目 Mode.ToggleAndReverse（DragSelectConfig 默认值）
+    // slideSelect=true 对齐原项目 activeSlideSelect()：页面打开即处于 SLIDE 选择模式
+    return DragSelectReorderableListView(
       itemCount: widget.rules.length,
-      onReorderItem: (int oldIndex, int newIndex) {
+      slideSelect: true,
+      callback: _DictRuleDragSelectCallback(
+        rules: widget.rules,
+        onSelectChange: _handleSelectChange,
+      ),
+      selectedIndices: _getSelectedIndices(),
+      onReorder: (oldIndex, newIndex) {
         // 对应原项目 ItemTouchCallback.swap
         widget.callback.reorder(oldIndex, newIndex);
       },
+      keyBuilder: (index) => ValueKey(widget.rules[index].name),
       itemBuilder: (context, index) {
         final rule = widget.rules[index];
         final isSelected = widget.selectedRules.contains(rule);
-
         return _DictRuleItem(
-          key: ValueKey(rule.name),
           rule: rule,
-          index: index,
           isSelected: isSelected,
-          onToggleSelected: () => _toggleSelection(rule),
+          onToggleSelected: () => _handleRuleSelect(rule, !isSelected),
           onEnabledChanged: (enabled) => _onEnabledChanged(rule, enabled),
           onEdit: () => widget.callback.edit(rule),
           onDelete: () => widget.callback.delete(rule),
@@ -63,12 +74,32 @@ class _DictRuleAdapterState extends State<DictRuleAdapter> {
     );
   }
 
-  void _toggleSelection(DictRule rule) {
+  /// 获取已选中项的索引集合（将 `Set<DictRule>` 转换为 `Set<int>`）
+  Set<int> _getSelectedIndices() {
+    final indices = <int>{};
+    for (var i = 0; i < widget.rules.length; i++) {
+      if (widget.selectedRules.contains(widget.rules[i])) {
+        indices.add(i);
+      }
+    }
+    return indices;
+  }
+
+  /// 处理拖拽选择变化（由 DragSelectReorderableListView 调用）
+  /// 对齐原项目 DictRuleAdapter.updateSelectState
+  void _handleSelectChange(int index, bool selected) {
+    if (index < 0 || index >= widget.rules.length) return;
+    final rule = widget.rules[index];
+    _handleRuleSelect(rule, selected);
+  }
+
+  /// 处理单项选择切换（由 _DictRuleItem.onToggleSelected 调用）
+  void _handleRuleSelect(DictRule rule, bool selected) {
     setState(() {
-      if (widget.selectedRules.contains(rule)) {
-        widget.selectedRules.remove(rule);
-      } else {
+      if (selected) {
         widget.selectedRules.add(rule);
+      } else {
+        widget.selectedRules.remove(rule);
       }
     });
     widget.callback.upCountView(
@@ -91,9 +122,11 @@ class _DictRuleAdapterState extends State<DictRuleAdapter> {
 ///   ├── ThemeSwitch (swt_enabled, marginLeft/Right=6dp)
 ///   ├── AppCompatImageView (iv_edit, 36dp x 36dp, padding=6dp)
 ///   └── AppCompatImageView (iv_delete, 36dp x 36dp, padding=6dp)
+///
+/// 移除 ReorderableDelayedDragStartListener（由 DragSelectReorderableListView
+/// 内部统一通过 SliverReorderableList + ReorderableDelayedDragStartListener 包装）
 class _DictRuleItem extends StatelessWidget {
   final DictRule rule;
-  final int index;
   final bool isSelected;
   final VoidCallback onToggleSelected;
   final ValueChanged<bool> onEnabledChanged;
@@ -101,9 +134,7 @@ class _DictRuleItem extends StatelessWidget {
   final VoidCallback onDelete;
 
   const _DictRuleItem({
-    super.key,
     required this.rule,
-    required this.index,
     required this.isSelected,
     required this.onToggleSelected,
     required this.onEnabledChanged,
@@ -113,72 +144,89 @@ class _DictRuleItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 对应原项目 root.setBackgroundColor(ColorUtils.withAlpha(context.backgroundColor, 0.5f))
-    return ReorderableDelayedDragStartListener(
-      index: index,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            color: Theme.of(context)
-                .colorScheme
-                .surfaceContainerHighest
-                .withValues(alpha: 0.5),
-            // 对应原项目 LinearLayout padding=8dp
-            padding: const EdgeInsets.all(8.0),
-            child: Row(
-              children: [
-                // 对应原项目 cb_name (CheckBox, weight=1, 带文字)
-                Expanded(
-                  child: Row(
-                    children: [
-                      Checkbox(
-                        value: isSelected,
-                        onChanged: (_) => onToggleSelected(),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          color: Theme.of(context)
+              .colorScheme
+              .surfaceContainerHighest
+              .withValues(alpha: 0.5),
+          // 对应原项目 LinearLayout padding=8dp
+          padding: const EdgeInsets.all(8.0),
+          child: Row(
+            children: [
+              // 对应原项目 cb_name (CheckBox, weight=1, 带文字)
+              Expanded(
+                child: Row(
+                  children: [
+                    Checkbox(
+                      value: isSelected,
+                      onChanged: (_) => onToggleSelected(),
+                    ),
+                    Expanded(
+                      child: Text(
+                        rule.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      Expanded(
-                        child: Text(
-                          rule.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                // 对应原项目 swt_enabled (Switch, marginLeft/Right=6dp)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6.0),
-                  child: Switch(
-                    value: rule.enabled,
-                    onChanged: (value) => onEnabledChanged(value),
-                  ),
+              ),
+              // 对应原项目 swt_enabled (Switch, marginLeft/Right=6dp)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6.0),
+                child: Switch(
+                  value: rule.enabled,
+                  onChanged: (value) => onEnabledChanged(value),
                 ),
-                // 对应原项目 iv_edit (36dp x 36dp, padding=6dp)
-                IconButton(
-                  icon: const Icon(Icons.edit, size: 20),
-                  onPressed: onEdit,
-                  tooltip: '编辑',
-                  padding: const EdgeInsets.all(6.0),
-                  constraints:
-                      const BoxConstraints(minWidth: 36.0, minHeight: 36.0),
-                ),
-                // 对应原项目 iv_delete (36dp x 36dp, padding=6dp)
-                IconButton(
-                  icon: const Icon(Icons.delete_outline, size: 20),
-                  onPressed: onDelete,
-                  tooltip: '删除',
-                  padding: const EdgeInsets.all(6.0),
-                  constraints:
-                      const BoxConstraints(minWidth: 36.0, minHeight: 36.0),
-                ),
-              ],
-            ),
+              ),
+              // 对应原项目 iv_edit (36dp x 36dp, padding=6dp)
+              IconButton(
+                icon: const Icon(Icons.edit, size: 20),
+                onPressed: onEdit,
+                tooltip: '编辑',
+                padding: const EdgeInsets.all(6.0),
+                constraints:
+                    const BoxConstraints(minWidth: 36.0, minHeight: 36.0),
+              ),
+              // 对应原项目 iv_delete (36dp x 36dp, padding=6dp)
+              IconButton(
+                icon: const Icon(Icons.delete_outline, size: 20),
+                onPressed: onDelete,
+                tooltip: '删除',
+                padding: const EdgeInsets.all(6.0),
+                constraints:
+                    const BoxConstraints(minWidth: 36.0, minHeight: 36.0),
+              ),
+            ],
           ),
-          // 对应原项目 binding.recyclerView.addItemDecoration(VerticalDivider(this))
-          const Divider(height: 1, thickness: 1),
-        ],
-      ),
+        ),
+        // 对应原项目 binding.recyclerView.addItemDecoration(VerticalDivider(this))
+        const Divider(height: 1, thickness: 1),
+      ],
     );
   }
+}
+
+/// 词典规则拖拽选择回调（对齐原项目 DictRuleAdapter.dragSelectCallback）
+///
+/// 使用 DragSelectMode.toggleAndReverse 模式（DragSelectConfig 默认值），
+/// 对应原项目 `Mode.ToggleAndReverse`。选中状态由 _DictRuleAdapterState 维护。
+class _DictRuleDragSelectCallback extends DragSelectCallback {
+  final List<DictRule> rules;
+  final void Function(int index, bool selected) _onSelectChange;
+
+  _DictRuleDragSelectCallback({
+    required this.rules,
+    required this._onSelectChange,
+  });
+
+  @override
+  bool isIndexSelectable(int index) => index >= 0 && index < rules.length;
+
+  @override
+  void onSelectChange(int index, bool selected) =>
+      _onSelectChange(index, selected);
 }

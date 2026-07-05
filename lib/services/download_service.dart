@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
+import '../helpers/http/http_helper.dart';
 
 /// 下载进度事件（用于Stream）
 class DownloadProgressEvent {
@@ -149,7 +150,7 @@ class DownloadService {
   final Set<int> _completeDownloads = {};
 
   /// Dio实例
-  final Dio _dio = Dio();
+  final Dio _dio = HttpHelper().dio;
 
   /// 进度流控制器（对应原项目通知更新）
   final StreamController<DownloadProgressEvent> _progressController =

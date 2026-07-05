@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/entities/replace_rule.dart';
+import 'package:legado_flutter/ui/widget/recycler/drag_select_touch_helper.dart';
 
 /// 替换规则适配器回调接口
 abstract class ReplaceRuleAdapterCallback {
@@ -17,6 +18,9 @@ abstract class ReplaceRuleAdapterCallback {
 }
 
 /// 替换规则适配器
+///
+/// 使用 DragSelectReorderableListView（方案 A）实现拖拽多选 + 拖拽排序，
+/// 对应原项目 RecyclerView + DragSelectTouchHelper + ItemTouchHelper 三组件协作。
 class ReplaceRuleAdapter extends StatefulWidget {
   final List<ReplaceRule> rules;
   final ReplaceRuleAdapterCallback callback;
@@ -49,92 +53,124 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
       );
     }
 
-    return ReorderableListView.builder(
+    // 使用 DragSelectReorderableListView（方案 A 实现）
+    // 对应原项目 RecyclerView + DragSelectTouchHelper + ItemTouchHelper 协作
+    // DragSelectMode.toggleAndReverse 对齐原项目 Mode.ToggleAndReverse（DragSelectConfig 默认值）
+    // slideSelect=true 对齐原项目 activeSlideSelect()：页面打开即处于 SLIDE 选择模式
+    return DragSelectReorderableListView(
       itemCount: widget.rules.length,
-      onReorderItem: (int oldIndex, int newIndex) {
+      slideSelect: true,
+      callback: _ReplaceRuleDragSelectCallback(
+        rules: widget.rules,
+        onSelectChange: _handleSelectChange,
+      ),
+      selectedIndices: _getSelectedIndices(),
+      onReorder: (oldIndex, newIndex) {
         widget.callback.reorder(oldIndex, newIndex);
       },
+      keyBuilder: (index) => ValueKey(widget.rules[index].id),
       itemBuilder: (context, index) {
         final rule = widget.rules[index];
-        return _buildRuleItem(rule, index);
+        final isSelected = widget.selected.contains(rule);
+        return _buildRuleItem(rule, isSelected);
       },
     );
   }
 
-  /// 构建规则项 - 对应原项目 item_replace_rule.xml
-  Widget _buildRuleItem(ReplaceRule rule, int index) {
-    final isSelected = widget.selected.contains(rule);
+  /// 获取已选中项的索引集合（将 `Set<ReplaceRule>` 转换为 `Set<int>`）
+  Set<int> _getSelectedIndices() {
+    final indices = <int>{};
+    for (var i = 0; i < widget.rules.length; i++) {
+      if (widget.selected.contains(widget.rules[i])) {
+        indices.add(i);
+      }
+    }
+    return indices;
+  }
 
-    return ReorderableDelayedDragStartListener(
-      key: ValueKey(rule.id),
-      index: index,
-      child: Container(
-        // 对应原项目 root.setBackgroundColor(ColorUtils.withAlpha(context.backgroundColor, 0.5f))
-        color: Theme.of(context).colorScheme.surfaceContainerHighest
-            .withValues(alpha: 0.5),
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-        child: Row(
-          children: [
-            // 对应原项目 cb_name（CheckBox 带文字，占据剩余空间）
-            Expanded(
-              child: Row(
-                children: [
-                  Checkbox(
-                    value: isSelected,
-                    onChanged: (value) {
-                      setState(() {
-                        if (value == true) {
-                          widget.selected.add(rule);
-                        } else {
-                          widget.selected.remove(rule);
-                        }
-                      });
-                      widget.callback.upCountView(
-                        widget.selected.length,
-                        widget.rules.length,
-                      );
-                    },
+  /// 处理拖拽选择变化（由 DragSelectReorderableListView 调用）
+  /// 对齐原项目 ReplaceRuleAdapter.updateSelectState
+  void _handleSelectChange(int index, bool selected) {
+    if (index < 0 || index >= widget.rules.length) return;
+    final rule = widget.rules[index];
+    _handleRuleSelect(rule, selected);
+  }
+
+  /// 处理单项选择切换（由 Checkbox 调用）
+  void _handleRuleSelect(ReplaceRule rule, bool selected) {
+    setState(() {
+      if (selected) {
+        widget.selected.add(rule);
+      } else {
+        widget.selected.remove(rule);
+      }
+    });
+    widget.callback.upCountView(
+      widget.selected.length,
+      widget.rules.length,
+    );
+  }
+
+  /// 构建规则项 - 对应原项目 item_replace_rule.xml
+  ///
+  /// 移除 ReorderableDelayedDragStartListener（由 DragSelectReorderableListView
+  /// 内部统一通过 SliverReorderableList + ReorderableDelayedDragStartListener 包装）
+  Widget _buildRuleItem(ReplaceRule rule, bool isSelected) {
+    return Container(
+      // 对应原项目 root.setBackgroundColor(ColorUtils.withAlpha(context.backgroundColor, 0.5f))
+      color: Theme.of(context).colorScheme.surfaceContainerHighest
+          .withValues(alpha: 0.5),
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      child: Row(
+        children: [
+          // 对应原项目 cb_name（CheckBox 带文字，占据剩余空间）
+          Expanded(
+            child: Row(
+              children: [
+                Checkbox(
+                  value: isSelected,
+                  onChanged: (value) {
+                    if (value == null) return;
+                    _handleRuleSelect(rule, value);
+                  },
+                ),
+                Expanded(
+                  child: Text(
+                    _getDisplayNameGroup(rule),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  Expanded(
-                    child: Text(
-                      _getDisplayNameGroup(rule),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            // 对应原项目 swt_enabled（启用/禁用开关）
-            Switch(
-              value: rule.isEnabled,
-              onChanged: (value) {
-                rule.isEnabled = value;
-                widget.callback.update(rule);
-              },
-            ),
-            // 对应原项目 iv_edit（编辑按钮，36dp x 36dp）
-            IconButton(
-              icon: const Icon(Icons.edit, size: 20),
-              onPressed: () => widget.callback.edit(rule),
-              padding: EdgeInsets.zero,
-              constraints:
-                  const BoxConstraints(minWidth: 36, minHeight: 36),
-            ),
-            // 对应原项目 iv_menu_more（更多菜单，36dp x 36dp）
-            PopupMenuButton<String>(
-              onSelected: (value) => _onMenuSelected(value, rule),
-              padding: EdgeInsets.zero,
-              constraints:
-                  const BoxConstraints(minWidth: 36, minHeight: 36),
-              itemBuilder: (context) => [
-                const PopupMenuItem(value: 'top', child: Text('置顶')),
-                const PopupMenuItem(value: 'bottom', child: Text('置底')),
-                const PopupMenuItem(value: 'delete', child: Text('删除')),
+                ),
               ],
             ),
-          ],
-        ),
+          ),
+          // 对应原项目 swt_enabled（启用/禁用开关）
+          Switch(
+            value: rule.isEnabled,
+            onChanged: (value) {
+              rule.isEnabled = value;
+              widget.callback.update(rule);
+            },
+          ),
+          // 对应原项目 iv_edit（编辑按钮，36dp x 36dp）
+          IconButton(
+            icon: const Icon(Icons.edit, size: 20),
+            onPressed: () => widget.callback.edit(rule),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          ),
+          // 对应原项目 iv_menu_more（更多菜单，36dp x 36dp）
+          PopupMenuButton<String>(
+            onSelected: (value) => _onMenuSelected(value, rule),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'top', child: Text('置顶')),
+              const PopupMenuItem(value: 'bottom', child: Text('置底')),
+              const PopupMenuItem(value: 'delete', child: Text('删除')),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -162,4 +198,25 @@ class _ReplaceRuleAdapterState extends State<ReplaceRuleAdapter> {
         break;
     }
   }
+}
+
+/// 替换规则拖拽选择回调（对齐原项目 ReplaceRuleAdapter.dragSelectCallback）
+///
+/// 使用 DragSelectMode.toggleAndReverse 模式（DragSelectConfig 默认值），
+/// 对应原项目 `Mode.ToggleAndReverse`。选中状态由 _ReplaceRuleAdapterState 维护。
+class _ReplaceRuleDragSelectCallback extends DragSelectCallback {
+  final List<ReplaceRule> rules;
+  final void Function(int index, bool selected) _onSelectChange;
+
+  _ReplaceRuleDragSelectCallback({
+    required this.rules,
+    required this._onSelectChange,
+  });
+
+  @override
+  bool isIndexSelectable(int index) => index >= 0 && index < rules.length;
+
+  @override
+  void onSelectChange(int index, bool selected) =>
+      _onSelectChange(index, selected);
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
 import 'package:legado_flutter/models/web_book/web_book.dart';
@@ -190,9 +191,17 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
 
       // 保存到数据库（对应原项目 Line 78）
       await _searchBookDao.insertSearchBook(searchBookList: searchBooks);
-    } catch (e) {
+    } catch (e, stackTrace) {
+      // 对齐原项目 ExploreShowViewModel.kt Line 80-83:
+      //   onError { it.printOnDebug(); errorLiveData.postValue(it.stackTraceStr) }
+      // 保留完整错误信息，便于 UI 展示和调试
+      AppLog().put(
+        '发现页加载失败 书源:${_bookSource?.bookSourceName}\n$stackTrace',
+        error: e,
+      );
       state = state.copyWith(
         isLoading: false,
+        error: e.toString(),
         loadMoreStatus: LoadMoreStatus.error,
       );
     }

@@ -72,7 +72,7 @@ abstract class HorizontalPageDelegate extends PageDelegate {
   void drawFullPage(Canvas canvas, TextPage? textPage) {
     if (textPage == null) return;
 
-    final config = ReadBookConfig.durConfig;
+    final config = ReadBookConfig.instance.config;
     final hideStatusBar = ReadBookConfig.instance.hideStatusBar;
 
     // 计算 showHeader/showFooter（与 PageView.build 一致）
@@ -125,7 +125,10 @@ abstract class HorizontalPageDelegate extends PageDelegate {
       final navBarH = readView.pageNavBarHeight;
       final footerH = readView.pageFooterHeight;
       final dividerY = viewHeight - navBarH - footerH;
-      final tipRowY = dividerY + 0.5 + config.footerPaddingTop;
+      // divider 高度仅在 showFooterLine 时为 0.5（与 PageView.build 一致）
+      // 此前始终加 0.5 导致 showFooter && !showFooterLine 时 footer tipRow Y 偏差 0.5px
+      final footerDividerH = config.showFooterLine ? 0.5 : 0.0;
+      final tipRowY = dividerY + footerDividerH + config.footerPaddingTop;
 
       if (config.showFooterLine) {
         _drawDivider(canvas, dividerY, tipDividerColor);

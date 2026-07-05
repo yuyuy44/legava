@@ -12,6 +12,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../helpers/config/read_book_config.dart';
+import '../../helpers/http/http_helper.dart'; // HttpHelper（对齐原项目 okHttpClient 单例）
 import '../../utils/json_extensions.dart'; // JsonExtensions
 import 'base_association_view_model.dart';
 
@@ -62,8 +63,9 @@ class OnLineImportViewModel
         headers = {'User-Agent': 'null'};
       }
 
-      // 使用 Dio 发送 HTTP 请求
-      final dio = Dio();
+      // 使用 HttpHelper 单例的 Dio（对齐原项目 okHttpClient）
+      // 配置了 badCertificateCallback / Cookie / UA / 超时，避免 SSL 握手失败
+      final dio = HttpHelper().dio;
       final response = await dio.get<String>(
         actualUrl,
         options: Options(headers: headers, responseType: ResponseType.plain),
@@ -93,8 +95,9 @@ class OnLineImportViewModel
         headers = {'User-Agent': 'null'};
       }
 
-      // 使用 Dio 发送 HTTP 请求获取字节
-      final dio = Dio();
+      // 使用 HttpHelper 单例的 Dio（对齐原项目 okHttpClient）
+      // 配置了 badCertificateCallback / Cookie / UA / 超时，避免 SSL 握手失败
+      final dio = HttpHelper().dio;
       final response = await dio.get<List<int>>(
         actualUrl,
         options: Options(headers: headers, responseType: ResponseType.bytes),
@@ -157,8 +160,9 @@ class OnLineImportViewModel
         headers = {'User-Agent': 'null'};
       }
 
-      // 使用 GET 请求一次获取内容和类型（对应原项目 okHttpClient.newCallResponseBody）
-      final dio = Dio();
+      // 使用 HttpHelper 单例的 Dio（对齐原项目 okHttpClient.newCallResponseBody）
+      // 配置了 badCertificateCallback / Cookie / UA / 超时，避免 SSL 握手失败
+      final dio = HttpHelper().dio;
       final response = await dio.get<List<int>>(
         actualUrl,
         options: Options(headers: headers, responseType: ResponseType.bytes),

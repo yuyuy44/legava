@@ -6,53 +6,34 @@
 /// - 支持自动滚动
 /// - 支持网格和列表布局
 ///
-/// // TODO: [平台限制] 原项目 6 个 Adapter（book_source/txt_toc_rule/rss_source/
-/// //   replace_rule/dict_rule/bookshelf_manage）使用 Mode.ToggleAndReverse + setSlideArea(16,50)
-/// //   实现拖拽多选。Flutter 平台限制：GestureDetector 与 ReorderableListView 拖拽排序手势冲突，
-/// //   无法同时实现拖拽排序+拖拽多选（详见下方评估结论）。各 Activity 暂用简化多选实现
-/// //   （长按进入多选 + 单击切换），缺少拖拽批量选择和增量反选功能。
-///
 /// // ============================================================================
-/// // 评估结论（2026-07-05，txt_toc_rule_activity 试点集成）
+/// // 方案 A 已实施（2026-07-05）：DragSelectReorderableListView 完整对齐
 /// // ============================================================================
-/// // 状态：DragSelectListView 当前实现存在严重架构问题，无法集成到使用 ReorderableListView
-/// //       的 Activity（如 txt_toc_rule_activity）。属于 Flutter 平台限制（规范第 6 条）。
+/// // ✅ 方案 B（P3-P6 修复）：
+/// //   - P3: 添加 controller 参数支持外部传入 ScrollController
+/// //   - P4: _getIndexFromPosition 遍历 RenderSliverList 子项链表
+/// //   - P5: 子项 GestureDetector 使用 HitTestBehavior.translucent
+/// //   - P6: _findAllSliverLists 递归遍历所有 RenderSliverList
 /// //
-/// // 关键问题（按严重程度排序）：
-/// // 1. [致命] GestureDetector 包裹整个 ListView（build() Line 479）会拦截所有垂直拖拽事件，
-/// //    与 ReorderableListView 的拖拽排序手势直接冲突。Flutter 没有像 Android
-/// //    OnItemTouchListener 那样的协作机制（原项目 DragSelectTouchHelper 仅在已激活选择状态时
-/// //    才拦截 ACTION_MOVE，让 ItemTouchHelper 在其他情况下处理拖拽排序）。
-/// // 2. [致命] 不支持 onReorder。DragSelectListView 内部使用 ListView.builder，无法替代
-/// //    ReorderableListView。原项目通过 RecyclerView + ItemTouchHelper 二者独立组合实现，
-/// //    Flutter 中 ReorderableListView 是封装好的整体 Widget，无法简单合并。
-/// // 3. [中] ScrollController 内部创建（initState Line 250），外部无法传入，无法与
-/// //    PullToRefresh 等集成。
-/// // 4. [中] _getIndexFromPosition（Line 276-293）假设所有项高度相同，仅取 firstChild.height。
-/// //    对可变高度列表会出错。txt_toc_rule 列表项高度一致，此问题不致命。
-/// // 5. [低] GestureDetector 包裹子项（Line 506-516）与外部 GestureDetector 嵌套，
-/// //    事件路由不确定，可能影响子项 onTap。
-/// // 6. [低] _SliverListFinder 只找第一个 RenderSliverList，CustomScrollView 多 SliverList
-/// //    场景会找错。当前单一 ListView 场景不是问题。
+/// // ✅ 方案 A（DragSelectReorderableListView）：
+/// //   - 使用 Listener 监听原始 PointerEvent（不参与手势竞技场）
+/// //   - 使用 SliverReorderableList + ReorderableDelayedDragStartListener 提供排序
+/// //   - 4 态状态机：normal/slide/dragFromNormal/dragFromSlide（对齐原项目 Line 67-72）
+/// //   - 增量反选算法 notifySelectRangeChange（对齐原项目 Line 326-380）
+/// //   - 自动滚动 + 滑动区域判断
+/// //   - DragSelectConfig.mode 字段（对齐原项目 AdvanceCallback.Mode）
+/// //   - DragSelectCallback.onMultiSelectChange 回调
 /// //
-/// // 原项目协作机制（无法在 Flutter 直接复现）：
-/// // - DragSelectTouchHelper.attachToRecyclerView() 添加 OnItemTouchListener
-/// // - ItemTouchHelper.attachToRecyclerView() 独立添加，通过 isLongPressDragEnabled 控制
-/// // - DragSelectTouchHelper 仅在 SELECT_STATE_DRAG_FROM_NORMAL/SLIDE 状态下拦截 ACTION_MOVE
-/// // - 关键顺序：activeSlideSelect() 先于 ItemTouchHelper 添加（"need judge selection first"）
+/// // 协作机制（对齐原项目 Line 96-101 + Line 233-238）：
+/// //   - 默认处于 SelectMode.slide（对应原项目 activeSlideSelect()）
+/// //   - Listener 始终监听原始 PointerEvent（不阻止 ReorderableDelayedDragStartListener）
+/// //   - 长按 item（延迟 500ms）→ ReorderableDelayedDragStartListener 触发排序
+/// //   - 快速拖动（不等长按延迟）+ 在滑动区域内 + item 已选中 → 触发区间多选
+/// //   - 这是 Flutter 平台下最接近原项目的实现（Flutter 无 OnItemTouchListener
+/// //     协作机制，改用 Listener + ReorderableDragStartListener 共存方案）
 /// //
-/// // 试点集成结论：不修改 txt_toc_rule_activity.dart，保留其 ReorderableListView 简化多选实现。
-/// //
-/// // 推广评估：在不需要 ReorderableListView 拖拽排序的 Activity（如纯列表浏览）中，
-/// //   DragSelectListView 可用，但需先修复问题 3、4、5。在需要拖拽排序的 Activity
-/// //   （txt_toc_rule/rss_source/replace_rule/dict_rule/bookshelf_manage）中无法集成。
-/// //
-/// // 修复建议（未来集成到非拖拽排序场景时）：
-/// // - 问题 3：添加 controller 参数支持外部传入 ScrollController
-/// // - 问题 4：遍历 RenderSliverList 子项累加高度，或要求使用方提供 itemExtent
-/// // - 问题 5：使用 InkWell 替代子项 GestureDetector，或 Listener 仅监听 onPointerDown
-/// // - 问题 1、2：需要自定义 RenderObject 实现 ItemTouchHelper 等效功能，
-/// //   工作量大，可作为 P3 后期单独任务
+/// // 试点集成：txt_toc_rule_activity.dart 已完成（2026-07-05）
+/// // 后续推广：book_source/rss_source/bookshelf_manage/replace_rule/dict_rule
 /// // ============================================================================
 library;
 
@@ -94,6 +75,9 @@ abstract class DragSelectCallback {
 
   /// 多选开始回调
   void onMultiSelectStart() {}
+
+  /// 多选范围变化回调（对应原项目 onMultiSelectChange）
+  void onMultiSelectChange(int start, int end) {}
 
   /// 多选结束回调
   void onMultiSelectEnd() {}
@@ -230,6 +214,11 @@ class DragSelectConfig {
   /// 边缘类型
   final EdgeType edgeType;
 
+  /// 拖拽选择模式（对齐原项目 AdvanceCallback.Mode）
+  ///
+  /// 默认 `DragSelectMode.toggleAndReverse`，对应原项目 6 个 Adapter 的默认配置。
+  final DragSelectMode mode;
+
   const DragSelectConfig({
     this.autoChangeMode = false,
     // 对齐原项目 setAllowDragInSlideState(false) 默认值
@@ -242,6 +231,8 @@ class DragSelectConfig {
     this.maxScrollVelocity = 10,
     // 对齐原项目 DEFAULT_EDGE_TYPE = EdgeType.INSIDE_EXTEND
     this.edgeType = EdgeType.insideExtend,
+    // 对齐原项目 6 个 Adapter 的默认 Mode.ToggleAndReverse
+    this.mode = DragSelectMode.toggleAndReverse,
   });
 }
 
@@ -249,6 +240,10 @@ class DragSelectConfig {
 ///
 /// 使用 flutter_multi_select_items 实现多选功能
 /// 支持长按激活、滑动选择、自动滚动等高级功能
+///
+/// **方案 B 状态**：P3-P6 已修复，组件可用于纯浏览场景。
+/// P1（外层 GestureDetector 与 ReorderableListView 冲突）、P2（不支持 onReorder）
+/// 待方案 A 修复（使用 Listener + SliverReorderableList + ReorderableDragStartListener.enabled）。
 class DragSelectListView extends StatefulWidget {
   /// 子项列表
   final List<Widget> children;
@@ -262,12 +257,19 @@ class DragSelectListView extends StatefulWidget {
   /// 已选择的索引集合
   final Set<int> selectedIndices;
 
+  /// 外部传入的 ScrollController（可选）
+  ///
+  /// 不传时内部创建。传入时由外部管理生命周期，用于与 PullToRefresh 等组件集成。
+  /// 对应原项目 RecyclerView 外部传入 LayoutManager 的模式。
+  final ScrollController? controller;
+
   const DragSelectListView({
     super.key,
     required this.children,
     required this.callback,
     required this.config,
     required this.selectedIndices,
+    this.controller,
   });
 
   @override
@@ -276,6 +278,8 @@ class DragSelectListView extends StatefulWidget {
 
 class _DragSelectListViewState extends State<DragSelectListView> {
   late ScrollController _controller;
+  // 是否由本类持有 _controller（外部传入时为 false，不负责 dispose）
+  bool _ownsController = false;
   bool _isSelecting = false;
   // 对齐原项目 mStart/mEnd/mLastRealStart/mLastRealEnd（Line 191-194）
   // 用于增量反选算法 notifySelectRangeChange
@@ -290,13 +294,39 @@ class _DragSelectListViewState extends State<DragSelectListView> {
   @override
   void initState() {
     super.initState();
-    _controller = ScrollController();
+    _initController();
+  }
+
+  /// 初始化 ScrollController（外部传入则引用，否则内部创建）
+  void _initController() {
+    if (widget.controller != null) {
+      _controller = widget.controller!;
+      _ownsController = false;
+    } else {
+      _controller = ScrollController();
+      _ownsController = true;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant DragSelectListView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 处理 controller 切换（外部动态传入或移除）
+    if (widget.controller != oldWidget.controller) {
+      if (_ownsController) {
+        _controller.dispose();
+      }
+      _initController();
+    }
   }
 
   @override
   void dispose() {
     _autoScrollTimer?.cancel(); // 取消自动滚动定时器
-    _controller.dispose();
+    // 仅释放本类创建的 controller，外部传入的由外部管理
+    if (_ownsController) {
+      _controller.dispose();
+    }
     super.dispose();
   }
 
@@ -316,49 +346,65 @@ class _DragSelectListViewState extends State<DragSelectListView> {
   }
 
   /// 根据位置计算索引（对应原项目 Line 342-380）
-  int? _getIndexFromPosition(Offset globalPosition) {
-    final renderBox = context.findRenderObject() as RenderBox?;
-    if (renderBox == null) return null;
-
-    final localPosition = renderBox.globalToLocal(globalPosition);
-    final scrollOffset = _controller.offset;
-    final itemHeight = _getItemHeight();
-
-    if (itemHeight <= 0) return null;
-
-    // 计算索引：(滚动偏移 + 本地 Y 坐标) / 项高度
-    final index = ((scrollOffset + localPosition.dy) / itemHeight).floor();
-
-    // 确保索引在有效范围内
-    if (index < 0 || index >= widget.children.length) return null;
-
-    return index;
-  }
-
-  /// 获取项高度（对应原项目 RecyclerView LayoutManager.getChildAt(0).height）
   ///
-  /// 通过 RenderSliverList 获取第一个可见子项的实际高度，
-  /// 回退到默认 ListTile 高度 56.0
-  double _getItemHeight() {
-    if (!_controller.hasClients) return 56.0;
-    try {
-      final scrollableRenderObject = context.findRenderObject();
-      if (scrollableRenderObject != null) {
-        // 遍历 render object 树查找 RenderSliverList
-        final visitor = _SliverListFinder();
-        scrollableRenderObject.visitChildren(visitor.visit);
-        final sliverList = visitor.result;
-        if (sliverList != null) {
-          final firstChild = sliverList.firstChild;
-          if (firstChild != null && firstChild.hasSize) {
-            return firstChild.size.height;
+  /// **P4+P6 修复**：遍历所有 RenderSliverList 的可见子项，使用 `localToGlobal`
+  /// 判断触摸点是否在子项 Rect 内。支持可变高度列表和多个 SliverList 场景，
+  /// 替代原"假设所有项高度相同（取 firstChild.height）+ 只找第一个 SliverList"的实现。
+  int? _getIndexFromPosition(Offset globalPosition) {
+    final scrollableRenderObject = context.findRenderObject();
+    if (scrollableRenderObject == null) return null;
+
+    // 查找所有 RenderSliverList（P6 修复：遍历所有，非只找第一个）
+    final sliverLists = <RenderSliverList>[];
+    _findAllSliverLists(scrollableRenderObject, sliverLists);
+
+    for (final sliverList in sliverLists) {
+      // 遍历可见子项（RenderSliverList.firstChild -> childAfter 链表）
+      RenderBox? child = sliverList.firstChild;
+      while (child != null) {
+        if (!child.hasSize) {
+          child = sliverList.childAfter(child);
+          continue;
+        }
+        // 获取子项在屏幕上的实际位置（包含滚动偏移的影响）
+        final childTopLeft = child.localToGlobal(Offset.zero);
+        final childRect = Rect.fromLTWH(
+          childTopLeft.dx,
+          childTopLeft.dy,
+          child.size.width,
+          child.size.height,
+        );
+
+        if (childRect.contains(globalPosition)) {
+          // 从 parentData 获取索引（SliverMultiBoxAdaptorParentData 由
+          // SliverList/ListView/GridView 的 RenderSliverList 共用）
+          final parentData = child.parentData;
+          if (parentData is SliverMultiBoxAdaptorParentData) {
+            final index = parentData.index;
+            if (index != null && index >= 0 && index < widget.children.length) {
+              return index;
+            }
           }
         }
+        child = sliverList.childAfter(child);
       }
-    } catch (_) {
-      // 回退到默认高度
     }
-    return 56.0; // 默认 ListTile 高度
+
+    return null;
+  }
+
+  /// 递归查找所有 RenderSliverList（P6 修复：替代 _SliverListFinder 只找第一个的问题）
+  ///
+  /// CustomScrollView 多 SliverList 场景下，触摸点可能命中其中任意一个，
+  /// 需遍历所有 SliverList 才能正确定位。
+  void _findAllSliverLists(RenderObject parent, List<RenderSliverList> result) {
+    if (parent is RenderSliverList) {
+      result.add(parent);
+      return;
+    }
+    parent.visitChildren((child) {
+      _findAllSliverLists(child, result);
+    });
   }
 
   /// 处理自动滚动（对应原项目 Line 452-550）
@@ -546,7 +592,11 @@ class _DragSelectListViewState extends State<DragSelectListView> {
         itemCount: widget.children.length,
         itemBuilder: (context, index) {
           final isSelected = widget.selectedIndices.contains(index);
+          // P5 修复：使用 translucent 让事件穿透到子项
+          // 当子项有 onTap/onLongPress 时由子项处理（InkWell 等会在手势竞技场胜出），
+          // 否则由本 GestureDetector 处理（触发选择切换/激活拖拽）
           return GestureDetector(
+            behavior: HitTestBehavior.translucent,
             onTap: () {
               if (widget.callback.isIndexSelectable(index)) {
                 widget.callback.onSelectChange(index, !isSelected);
@@ -563,16 +613,527 @@ class _DragSelectListViewState extends State<DragSelectListView> {
   }
 }
 
-/// 遍历 render object 树查找第一个 RenderSliverList（用于 _getItemHeight）
-class _SliverListFinder {
-  RenderSliverList? result;
+// ============================================================================
+// 方案 A 实现：DragSelectReorderableListView
+// ============================================================================
+// 对齐原项目 RecyclerView + DragSelectTouchHelper + ItemTouchHelper 三组件协作：
+//   1. SliverReorderableList（对应 RecyclerView + ItemTouchHelper 排序）
+//   2. Listener（对应 DragSelectTouchHelper 拖拽多选）
+//   3. 外部 State（对应 DragSelectTouchHelper.mSelectState 状态机）
+//
+// 协作机制（对齐原项目 Line 96-101 + Line 233-238）：
+//   - 默认处于 SelectMode.slide（对应原项目 activeSlideSelect()）
+//   - Listener 始终监听原始 PointerEvent（不参与手势竞技场，不阻止
+//     ReorderableDelayedDragStartListener）
+//   - 长按 item（延迟 500ms）→ ReorderableDelayedDragStartListener 触发排序
+//   - 快速拖动（不等长按延迟）+ 在滑动区域内 + item 已选中 → 触发区间多选
+//   - 这是 Flutter 平台下最接近原项目的实现（Flutter 无 OnItemTouchListener
+//     协作机制，改用 Listener + ReorderableDragStartListener 共存方案）
+// ============================================================================
 
-  void visit(RenderObject child) {
-    if (result != null) return;
-    if (child is RenderSliverList) {
-      result = child;
+/// 拖拽选择 + 可排序列表视图（方案 A 实现）
+///
+/// 同时支持拖拽多选和拖拽排序，对应原项目 RecyclerView + DragSelectTouchHelper
+/// + ItemTouchHelper 三组件协作。
+///
+/// **使用方式**：
+/// ```dart
+/// DragSelectReorderableListView(
+///   itemCount: items.length,
+///   itemBuilder: (context, index) => YourItemWidget(...),
+///   onReorder: (oldIndex, newIndex) => ...,
+///   callback: dragSelectCallback,
+///   selectedIndices: selectedSet,
+///   slideSelect: true,  // 页面打开即处于 SLIDE 选择模式（对齐原项目）
+/// )
+/// ```
+class DragSelectReorderableListView extends StatefulWidget {
+  /// 子项总数
+  final int itemCount;
+
+  /// 子项构造器（对应 ReorderableListView.builder 的 itemBuilder）
+  final IndexedWidgetBuilder itemBuilder;
+
+  /// 排序回调（对应 ReorderableListView 的 onReorderItem）
+  final ReorderCallback onReorder;
+
+  /// 拖拽选择回调
+  final DragSelectCallback callback;
+
+  /// 拖拽选择配置
+  final DragSelectConfig config;
+
+  /// 已选择的索引集合
+  final Set<int> selectedIndices;
+
+  /// 外部传入的 ScrollController（可选）
+  final ScrollController? controller;
+
+  /// 是否启用滑动选择模式（对应原项目 activeSlideSelect()）
+  ///
+  /// 默认 true，对齐原项目 TxtTocRuleActivity Line 97。
+  /// 启用后，在已选中项的滑动区域内拖动会触发区间多选。
+  final bool slideSelect;
+
+  /// 是否启用拖拽排序（对应原项目 ItemTouchCallback.isCanDrag）
+  ///
+  /// 默认 true。设为 false 时，长按 item 不会触发拖拽排序，
+  /// 仅保留拖拽多选能力。对齐原项目 `itemTouchCallback.isCanDrag` 字段：
+  /// 仅在 `sort == Default` 且 `!groupSourcesByDomain` 时为 true。
+  final bool reorderEnabled;
+
+  /// 子项 Key 提取器（可选，用于 ReorderableListView 的 key）
+  final Key Function(int index)? keyBuilder;
+
+  const DragSelectReorderableListView({
+    super.key,
+    required this.itemCount,
+    required this.itemBuilder,
+    required this.onReorder,
+    required this.callback,
+    required this.selectedIndices,
+    this.config = const DragSelectConfig(),
+    this.controller,
+    this.slideSelect = true,
+    this.reorderEnabled = true,
+    this.keyBuilder,
+  });
+
+  @override
+  State<DragSelectReorderableListView> createState() =>
+      _DragSelectReorderableListViewState();
+}
+
+class _DragSelectReorderableListViewState
+    extends State<DragSelectReorderableListView> {
+  late ScrollController _controller;
+  bool _ownsController = false;
+
+  // 对齐原项目 mSelectState（Line 67-72）
+  // normal: 正常模式，长按触发排序
+  // slide: 滑动选择模式（页面打开默认），在已选中项上拖动触发区间多选
+  // dragFromNormal: 从 normal 拖拽选择（长按未选中项触发）
+  // dragFromSlide: 从 slide 拖拽选择（在已选中项上拖动触发）
+  _SelectMode _selectMode = _SelectMode.normal;
+
+  // 对齐原项目 mStart/mEnd（Line 191-194）
+  // 用于增量反选算法 notifySelectRangeChange
+  // 注：原项目 mLastRealStart/mLastRealEnd 用于 autoChangeMode 场景，
+  // Flutter 暂未实现 autoChangeMode，故省略
+  static const int _noPosition = -1;
+  int _start = _noPosition;
+  int _end = _noPosition;
+
+  bool _isDragSelecting = false; // 是否正在拖拽多选
+  Timer? _autoScrollTimer;
+  double _scrollVelocity = 0.0;
+
+  // 缓存 RenderSliverList 引用，避免 onPointerMove 每次都递归遍历 render tree
+  // 在 _activeDragSelect 时缓存，在 _inactiveSelect 时清空
+  List<RenderSliverList>? _cachedSliverLists;
+
+  // 拖拽多选潜在起始状态（对应原项目按下时记录，移动时激活）
+  // 避免在 onPointerDown 立即激活 _activeDragSelect，
+  // 否则会与 ReorderableDelayedDragStartListener 的 500ms 长按延迟冲突：
+  //   - 用户按下即激活拖拽多选 → 500ms 后长按也触发排序 → 两者同时运行 → 卡死
+  // 正确行为（对齐原项目）：
+  //   - 用户按下：仅记录潜在起始位置，不激活
+  //   - 用户移动超过阈值：激活拖拽多选（手势竞技场随后拒绝长按）
+  //   - 用户保持不动 500ms：长按触发排序（Listener 不激活拖拽多选）
+  bool _isPotentialDragSelect = false; // 是否处于潜在拖拽多选状态
+  Offset? _potentialDragStartPosition; // 潜在起始的全局位置
+
+  @override
+  void initState() {
+    super.initState();
+    _initController();
+    if (widget.slideSelect) {
+      _selectMode = _SelectMode.slide;
+    }
+  }
+
+  void _initController() {
+    if (widget.controller != null) {
+      _controller = widget.controller!;
+      _ownsController = false;
+    } else {
+      _controller = ScrollController();
+      _ownsController = true;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant DragSelectReorderableListView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.controller != oldWidget.controller) {
+      if (_ownsController) {
+        _controller.dispose();
+      }
+      _initController();
+    }
+    if (widget.slideSelect != oldWidget.slideSelect) {
+      _selectMode = widget.slideSelect ? _SelectMode.slide : _SelectMode.normal;
+    }
+  }
+
+  @override
+  void dispose() {
+    _autoScrollTimer?.cancel();
+    if (_ownsController) {
+      _controller.dispose();
+    }
+    super.dispose();
+  }
+
+  /// 激活拖拽选择（对应原项目 Line 254-263 activeDragSelect）
+  void _activeDragSelect(int position) {
+    if (_selectMode == _SelectMode.dragFromNormal ||
+        _selectMode == _SelectMode.dragFromSlide) {
       return;
     }
-    child.visitChildren(visit);
+    _start = position;
+    _end = position;
+    _isDragSelecting = true;
+    if (_selectMode == _SelectMode.normal) {
+      _selectMode = _SelectMode.dragFromNormal;
+    } else {
+      _selectMode = _SelectMode.dragFromSlide;
+    }
+    _selectFirstItem(position);
   }
+
+  /// 选中起始项（对应原项目 selectFirstItem）
+  void _selectFirstItem(int position) {
+    if (widget.callback.isIndexSelectable(position)) {
+      final isSelected = widget.selectedIndices.contains(position);
+      switch (widget.config.mode) {
+        case DragSelectMode.selectAndKeep:
+        case DragSelectMode.selectAndReverse:
+        case DragSelectMode.selectAndUndo:
+          // select 类：选中第一项
+          widget.callback.onSelectChange(position, true);
+          break;
+        case DragSelectMode.toggleAndKeep:
+        case DragSelectMode.toggleAndReverse:
+        case DragSelectMode.toggleAndUndo:
+          // toggle 类：切换第一项
+          widget.callback.onSelectChange(position, !isSelected);
+          break;
+      }
+    }
+  }
+
+  /// 更新选择范围（对应原项目 Line 274-324 updateSelectRange）
+  void _updateSelectionRange(int endIndex) {
+    if (_start == _noPosition) return;
+    if (_end == endIndex) return;
+    final newEnd = endIndex;
+    widget.callback.onMultiSelectChange(_start, newEnd);
+    _notifySelectRangeChange(_start, _end, newEnd);
+    _end = newEnd;
+  }
+
+  /// 增量反选算法（对应原项目 Line 326-380 notifySelectRangeChange）
+  void _notifySelectRangeChange(int start, int oldEnd, int newEnd) {
+    // simple 模式（对应原项目 Mode.Simple）：仅选中范围内的项
+    // 对齐原项目：selectAndKeep/selectAndReverse/selectAndUndo 在拖拽时都选中，
+    // toggleAndKeep/toggleAndReverse/toggleAndUndo 在拖拽时都切换
+    final isSelectMode = widget.config.mode == DragSelectMode.selectAndKeep ||
+        widget.config.mode == DragSelectMode.selectAndReverse ||
+        widget.config.mode == DragSelectMode.selectAndUndo;
+    if (isSelectMode) {
+      final minVal = start < newEnd ? start : newEnd;
+      final maxVal = start < newEnd ? newEnd : start;
+      for (int i = minVal; i <= maxVal; i++) {
+        if (widget.callback.isIndexSelectable(i)) {
+          widget.callback.onSelectChange(i, true);
+        }
+      }
+      return;
+    }
+
+    final realStart = start < oldEnd ? start : oldEnd;
+    final realEnd = start < oldEnd ? oldEnd : start;
+    final newRealStart = start < newEnd ? start : newEnd;
+    final newRealEnd = start < newEnd ? newEnd : start;
+
+    final unSelectRange = <int>[];
+    final selectRange = <int>[];
+
+    if (newRealStart > realStart) {
+      for (int i = realStart; i < newRealStart; i++) {
+        unSelectRange.add(i);
+      }
+    } else if (newRealStart < realStart) {
+      for (int i = newRealStart; i < realStart; i++) {
+        selectRange.add(i);
+      }
+    }
+
+    if (newRealEnd < realEnd) {
+      for (int i = newRealEnd + 1; i <= realEnd; i++) {
+        unSelectRange.add(i);
+      }
+    } else if (newRealEnd > realEnd) {
+      for (int i = realEnd + 1; i <= newRealEnd; i++) {
+        selectRange.add(i);
+      }
+    }
+
+    for (final i in unSelectRange) {
+      if (widget.callback.isIndexSelectable(i)) {
+        widget.callback.onSelectChange(i, false);
+      }
+    }
+    for (final i in selectRange) {
+      if (widget.callback.isIndexSelectable(i)) {
+        widget.callback.onSelectChange(i, true);
+      }
+    }
+  }
+
+  /// 结束拖拽选择（对应原项目 Line 265-272 inactiveSelect）
+  void _inactiveSelect() {
+    if (!_isDragSelecting) return;
+    _isDragSelecting = false;
+    _start = _noPosition;
+    _end = _noPosition;
+    if (_selectMode == _SelectMode.dragFromNormal) {
+      _selectMode = _SelectMode.normal;
+    } else if (_selectMode == _SelectMode.dragFromSlide) {
+      _selectMode = _SelectMode.slide;
+    }
+    _stopAutoScroll();
+    // 清空 RenderSliverList 缓存，避免持有已失效的 render tree 引用
+    _cachedSliverLists = null;
+    widget.callback.onMultiSelectEnd();
+  }
+
+  /// 根据位置计算索引（复用方案 B 的实现）
+  int? _getIndexFromPosition(Offset globalPosition) {
+    final sliverLists = _cachedSliverLists;
+    if (sliverLists == null || sliverLists.isEmpty) {
+      final scrollableRenderObject = context.findRenderObject();
+      if (scrollableRenderObject == null) return null;
+
+      final lists = <RenderSliverList>[];
+      _findAllSliverLists(scrollableRenderObject, lists);
+      if (lists.isEmpty) return null;
+
+      // 缓存引用，后续 onPointerMove 直接复用，避免递归遍历 render tree
+      _cachedSliverLists = lists;
+      return _findIndexInSliverLists(lists, globalPosition);
+    }
+    return _findIndexInSliverLists(sliverLists, globalPosition);
+  }
+
+  /// 在 sliverLists 中查找包含 globalPosition 的 item index
+  int? _findIndexInSliverLists(
+    List<RenderSliverList> sliverLists,
+    Offset globalPosition,
+  ) {
+    for (final sliverList in sliverLists) {
+      RenderBox? child = sliverList.firstChild;
+      while (child != null) {
+        if (!child.hasSize) {
+          child = sliverList.childAfter(child);
+          continue;
+        }
+        final childTopLeft = child.localToGlobal(Offset.zero);
+        final childRect = Rect.fromLTWH(
+          childTopLeft.dx,
+          childTopLeft.dy,
+          child.size.width,
+          child.size.height,
+        );
+        if (childRect.contains(globalPosition)) {
+          final parentData = child.parentData;
+          if (parentData is SliverMultiBoxAdaptorParentData) {
+            final index = parentData.index;
+            if (index != null && index >= 0 && index < widget.itemCount) {
+              return index;
+            }
+          }
+        }
+        child = sliverList.childAfter(child);
+      }
+    }
+    return null;
+  }
+
+  void _findAllSliverLists(RenderObject parent, List<RenderSliverList> result) {
+    if (parent is RenderSliverList) {
+      result.add(parent);
+      return;
+    }
+    parent.visitChildren((child) {
+      _findAllSliverLists(child, result);
+    });
+  }
+
+  /// 判断触摸点是否在滑动区域内（对应原项目 setSlideArea + isInSlideArea）
+  bool _isInSlideArea(Offset globalPosition) {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    if (renderBox == null) return false;
+    final localPosition = renderBox.globalToLocal(globalPosition);
+    final width = renderBox.size.width;
+    // 对齐原项目 setSlideArea(16, 50)：滑动区域左侧 16dp 到右侧 50%
+    final slideAreaLeft = widget.config.slideAreaLeft;
+    final slideAreaRight = widget.config.slideAreaRight;
+    // 如果 slideAreaRight > 0，使用绝对像素；否则按比例 0.5
+    final startX = slideAreaLeft > 0 ? slideAreaLeft : 0;
+    final endX = slideAreaRight > 0
+        ? slideAreaRight
+        : width * 0.5; // 默认前 50% 为滑动区域
+    return localPosition.dx >= startX && localPosition.dx <= endX;
+  }
+
+  /// 自动滚动（复用方案 B 的实现）
+  ///
+  /// 使用 jumpTo 而非 animateTo，避免 Timer.periodic(16ms) + animateTo(16ms)
+  /// 造成动画帧回调积压导致 UI 卡死
+  void _handleAutoScroll(Offset globalPosition) {
+    final renderBox = context.findRenderObject() as RenderBox?;
+    if (renderBox == null || !_controller.hasClients) return;
+
+    final localPosition = renderBox.globalToLocal(globalPosition);
+    final height = renderBox.size.height;
+    final hotZone = 80.0;
+
+    if (localPosition.dy < hotZone) {
+      _scrollVelocity = -1.0 * (1 - localPosition.dy / hotZone);
+      _startAutoScroll();
+    } else if (localPosition.dy > height - hotZone) {
+      _scrollVelocity = (localPosition.dy - (height - hotZone)) / hotZone;
+      _startAutoScroll();
+    } else {
+      _stopAutoScroll();
+    }
+  }
+
+  void _startAutoScroll() {
+    if (_autoScrollTimer != null && _autoScrollTimer!.isActive) return;
+    _autoScrollTimer = Timer.periodic(
+      const Duration(milliseconds: 16),
+      (_) {
+        if (!_controller.hasClients || _scrollVelocity == 0.0) return;
+        // 使用 jumpTo 而非 animateTo，避免动画帧回调积压
+        // 对应原项目 scrollBy + invalidate 的同步滚动行为
+        final offset = _controller.offset + _scrollVelocity * 15;
+        _controller.jumpTo(
+          offset.clamp(0.0, _controller.position.maxScrollExtent),
+        );
+      },
+    );
+  }
+
+  void _stopAutoScroll() {
+    _autoScrollTimer?.cancel();
+    _autoScrollTimer = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Listener 监听原始 PointerEvent，不参与手势竞技场
+    // ReorderableDelayedDragStartListener 仍可正常工作（长按触发排序）
+    return Listener(
+      onPointerDown: (event) {
+        // 优化：无选中项时跳过所有处理（避免 _getIndexFromPosition 的 render tree 遍历）
+        // 对应原项目 DragSelectTouchHelper 在无选中项时不拦截事件
+        if (widget.selectedIndices.isEmpty) return;
+        // 仅在 slide/normal 模式下记录潜在拖拽多选起始
+        if (_selectMode == _SelectMode.normal ||
+            _selectMode == _SelectMode.slide) {
+          // 先检查滑动区域（O(1)），再调用 _getIndexFromPosition（O(N) render tree 遍历）
+          if (!_isInSlideArea(event.position)) return;
+          final index = _getIndexFromPosition(event.position);
+          if (index != null &&
+              widget.callback.isIndexSelectable(index)) {
+            final isSelected = widget.selectedIndices.contains(index);
+            if (_selectMode == _SelectMode.slide && isSelected) {
+              // 在已选中项的滑动区域内按下 → 记录潜在拖拽多选起始
+              // 不立即激活 _activeDragSelect，避免与 ReorderableDelayedDragStartListener
+              // 的 500ms 长按延迟冲突（按下即激活会导致排序与多选同时运行 → 卡死）
+              // 改为在 onPointerMove 中超过移动阈值时才激活
+              _isPotentialDragSelect = true;
+              _potentialDragStartPosition = event.position;
+            }
+          }
+        }
+      },
+      onPointerMove: (event) {
+        // 已在拖拽多选中：更新选择范围 + 自动滚动
+        if (_isDragSelecting) {
+          final index = _getIndexFromPosition(event.position);
+          if (index != null) {
+            _updateSelectionRange(index);
+          }
+          _handleAutoScroll(event.position);
+          return;
+        }
+
+        // 潜在拖拽多选：检查移动距离是否超过阈值
+        if (_isPotentialDragSelect && _potentialDragStartPosition != null) {
+          final distance = (event.position - _potentialDragStartPosition!).distance;
+          // 移动阈值 8px（对齐原项目 touchSlop）
+          // 超过阈值时激活拖拽多选，此时手势竞技场会拒绝 ReorderableDelayedDragStartListener
+          // 的长按识别，避免两者冲突
+          if (distance > 8) {
+            final index = _getIndexFromPosition(event.position);
+            if (index != null) {
+              _isPotentialDragSelect = false;
+              _potentialDragStartPosition = null;
+              _activeDragSelect(index);
+            }
+          }
+        }
+      },
+      onPointerUp: (_) {
+        _isPotentialDragSelect = false;
+        _potentialDragStartPosition = null;
+        _inactiveSelect();
+      },
+      onPointerCancel: (_) {
+        _isPotentialDragSelect = false;
+        _potentialDragStartPosition = null;
+        _inactiveSelect();
+      },
+      child: CustomScrollView(
+        controller: _controller,
+        slivers: [
+          SliverReorderableList(
+            itemBuilder: (context, index) {
+              final child = widget.itemBuilder(context, index);
+              final key = widget.keyBuilder?.call(index) ?? ValueKey(index);
+              return ReorderableDelayedDragStartListener(
+                key: key,
+                index: index,
+                // 通过 reorderEnabled 控制是否启用长按拖拽排序
+                // 对齐原项目 ItemTouchCallback.isCanDrag 字段
+                enabled: widget.reorderEnabled,
+                child: child,
+              );
+            },
+            itemCount: widget.itemCount,
+            onReorderItem: widget.onReorder,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 选择模式（对应原项目 SelectState，DragSelectTouchHelper.kt Line 67-72）
+enum _SelectMode {
+  /// 正常模式：长按触发排序
+  normal,
+
+  /// 滑动选择模式：在已选中项上拖动触发区间多选
+  slide,
+
+  /// 从 normal 拖拽选择中
+  dragFromNormal,
+
+  /// 从 slide 拖拽选择中
+  dragFromSlide,
 }

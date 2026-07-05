@@ -10,6 +10,7 @@ library;
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:legado_flutter/helpers/http/http_helper.dart';
 
 /// 下载任务状态
 enum DownloadStatus {
@@ -139,7 +140,7 @@ class Download {
       }
 
       // 执行下载（使用 Dio）
-      final dio = Dio();
+      final dio = HttpHelper().dio;
 
       // 创建 CancelToken
       task.cancelToken = CancelToken();
@@ -254,7 +255,7 @@ class Download {
       }
 
       // 执行下载（使用 Dio，支持断点续传）
-      final dio = Dio();
+      final dio = HttpHelper().dio;
 
       await dio.download(
         task.url,

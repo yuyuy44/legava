@@ -126,7 +126,10 @@ class HttpHelper {
     );
 
     // 配置 SSL（允许不安全连接，用于开发）
-    (_dio.httpClientAdapter as dynamic).onHttpClientCreate = (client) {
+    // 对齐原项目 unsafeTrustManager：badCertificateCallback = (cert, host, port) => true
+    // 使用 createHttpClient（dio 5.x 推荐API）替代已废弃的 onHttpClientCreate
+    (_dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient = () {
+      final client = HttpClient();
       client.badCertificateCallback = (cert, host, port) => true;
       return client;
     };
@@ -227,8 +230,9 @@ class HttpHelper {
       ),
     );
 
-    // 配置 SSL
-    (_dioManga!.httpClientAdapter as dynamic).onHttpClientCreate = (client) {
+    // 配置 SSL（同主 Dio，使用 createHttpClient 替代已废弃的 onHttpClientCreate）
+    (_dioManga!.httpClientAdapter as IOHttpClientAdapter).createHttpClient = () {
+      final client = HttpClient();
       client.badCertificateCallback = (cert, host, port) => true;
       return client;
     };

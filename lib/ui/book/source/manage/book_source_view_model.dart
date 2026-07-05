@@ -480,6 +480,28 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
     state = state.copyWith(selectedSources: selectedSources);
   }
 
+  /// 设置书源选择状态（设置语义，非 toggle）
+  ///
+  /// 用于 DragSelectReorderableListView 的区间多选回调：
+  /// `_notifySelectRangeChange` 的增量算法依赖"设置为指定状态"的契约，
+  /// 而非"切换"。使用 toggle 语义会导致已选项被错误取消，进而触发
+  /// 更多次的 onSelectChange 调用，加剧 setState 风暴。
+  ///
+  /// 对齐 txt_toc_rule_view_model.dart 的 `selectRule(rule, selected)` 实现。
+  void setSourceSelection(BookSourcePart source, bool selected) {
+    final selectedSources = List<BookSourcePart>.from(state.selectedSources);
+    final contains = selectedSources.contains(source);
+    if (selected) {
+      if (!contains) selectedSources.add(source);
+    } else {
+      if (contains) selectedSources.remove(source);
+    }
+    // 仅在实际变化时才更新 state，避免无意义的 setState 重建
+    if (contains != selected || selectedSources.length != state.selectedSources.length) {
+      state = state.copyWith(selectedSources: selectedSources);
+    }
+  }
+
   /// 全选/取消全选
   void selectAllSources() {
     if (state.selectedSources.length == state.sources.length) {
@@ -604,21 +626,12 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
     try {
       // 对应原项目 BookSourceAdapter.onClearView 的逻辑
       // 拖拽后更新所有项的 customOrder
-      final updatedItems = <BookSource>[];
+      // 优化：直接使用 bookSourcePartsList 批量更新 customOrder 字段
+      // （单事务 + 仅 UPDATE customOrder 列，避免 N 次顺序查询加载完整 BookSource 实体）
       for (int i = 0; i < items.length; i++) {
         items[i].customOrder = state.sortAscending ? i : -i;
-        // 获取完整 BookSource 以更新
-        final fullSource = await _bookSourceDao.getBookSource(
-          items[i].bookSourceUrl,
-        );
-        if (fullSource != null) {
-          fullSource.customOrder = items[i].customOrder;
-          updatedItems.add(fullSource);
-        }
       }
-      if (updatedItems.isNotEmpty) {
-        await _bookSourceDao.upOrder(bookSourcesList: updatedItems);
-      }
+      await _bookSourceDao.upOrder(bookSourcePartsList: items);
     } catch (e) {
       AppLog().put('BookSourceManage: 更新排序失败', error: e);
     }

@@ -196,6 +196,21 @@ class TxtTocRuleViewModel extends StateNotifier<TxtTocRuleState> {
     state = state.copyWith(selectedRules: selectedRules);
   }
 
+  /// 选择/取消选择规则（基于 bool 参数，对应原项目 DragSelectTouchHelper.AdvanceCallback.updateSelectState）
+  ///
+  /// 用于 DragSelectReorderableListView 的拖拽区间多选
+  void selectRule(TxtTocRule rule, bool selected) {
+    final selectedRules = List<TxtTocRule>.from(state.selectedRules);
+    if (selected) {
+      if (!selectedRules.contains(rule)) {
+        selectedRules.add(rule);
+      }
+    } else {
+      selectedRules.remove(rule);
+    }
+    state = state.copyWith(selectedRules: selectedRules);
+  }
+
   /// 全选（对应原项目 adapter.selectAll）
   void selectAll() {
     state = state.copyWith(selectedRules: List.from(state.rules));

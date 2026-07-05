@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:dio/dio.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +21,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
 import 'package:legado_flutter/helpers/intent_help.dart';
 import 'package:legado_flutter/helpers/screen_off_time_helper.dart';
+import 'package:legado_flutter/helpers/http/http_helper.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
 import 'package:legado_flutter/models/read_aloud.dart';
 import 'package:legado_flutter/models/read_book.dart';
@@ -2127,7 +2127,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
       final filePath = '$saveDir${Platform.pathSeparator}$fileName';
 
       if (src.startsWith('http')) {
-        await Dio().download(src, filePath);
+        await HttpHelper().dio.download(src, filePath);
       } else if (src.startsWith('data:')) {
         final bytes = _decodeBase64Image(src);
         final file = File(filePath);

@@ -14,6 +14,7 @@ import 'package:legado_flutter/ui/association/import_txt_toc_rule_dialog.dart';
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
 import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
+import 'package:legado_flutter/ui/widget/recycler/drag_select_touch_helper.dart';
 
 import 'txt_toc_rule_adapter.dart';
 import 'txt_toc_rule_edit_dialog.dart';
@@ -34,6 +35,12 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
   Widget build(BuildContext context) {
     final notifier = ref.watch(txtTocRuleViewModelProvider.notifier);
     final state = ref.watch(txtTocRuleViewModelProvider);
+
+    // 当选择列表为空时，自动退出选择模式（避免选择栏一直显示）
+    // 对应原项目：当 selectedRules 为空时，SelectActionBar 自动隐藏
+    if (_isSelectionMode && state.selectedRules.isEmpty) {
+      _isSelectionMode = false;
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -187,14 +194,31 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       return const SizedBox.shrink();
     }
 
-    return ReorderableListView.builder(
+    // 使用 DragSelectReorderableListView（方案 A 实现）
+    // 对应原项目 RecyclerView + DragSelectTouchHelper + ItemTouchHelper 三组件协作
+    // 页面打开即处于 SLIDE 选择模式（对齐原项目 activeSlideSelect()）
+    return DragSelectReorderableListView(
       itemCount: state.rules.length,
-      onReorderItem: (oldIndex, newIndex) async {
+      slideSelect: true, // 对齐原项目 Line 97 activeSlideSelect()
+      callback: _DragSelectCallbackImpl(
+        state: state,
+        notifier: notifier,
+        onSelectionStart: () {
+          if (!_isSelectionMode) {
+            setState(() {
+              _isSelectionMode = true;
+            });
+          }
+        },
+      ),
+      selectedIndices: _getSelectedIndices(state),
+      onReorder: (oldIndex, newIndex) async {
         // 实现拖拽排序（对应原项目 ItemTouchHelper + upOrder）
         final rule = state.rules.removeAt(oldIndex);
         state.rules.insert(newIndex, rule);
         await notifier.reorder();
       },
+      keyBuilder: (index) => ValueKey(state.rules[index].id),
       itemBuilder: (context, index) {
         final rule = state.rules[index];
         final isSelected = state.selectedRules.contains(rule);
@@ -220,9 +244,9 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           },
           onLongPress: () {
             // 长按进入选择模式并选中当前项
-            // 平台差异：[DragSelectTouchHelper] 原项目使用 DragSelectTouchHelper 实现区间选择
-            // 长按后滑动可选择区间内的所有项（checkSelectedInterval）
-            // Flutter 中 ReorderableListView 不支持区间滑动选择，需自定义实现
+            // 对应原项目 DragSelectTouchHelper.activeDragSelect(position)
+            // DragSelectReorderableListView 内部 Listener 会在滑动区域内
+            // + 已选中项上拖动时自动触发区间多选
             if (!_isSelectionMode) {
               setState(() {
                 _isSelectionMode = true;
@@ -236,6 +260,17 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
         );
       },
     );
+  }
+
+  /// 获取已选中项的索引集合（将 `Set<TxtTocRule>` 转换为 `Set<int>`）
+  Set<int> _getSelectedIndices(TxtTocRuleState state) {
+    final indices = <int>{};
+    for (var i = 0; i < state.rules.length; i++) {
+      if (state.selectedRules.contains(state.rules[i])) {
+        indices.add(i);
+      }
+    }
+    return indices;
   }
 
   /// 处理菜单操作（对应原项目 onCompatOptionsItemSelected Line 126-141）
@@ -562,5 +597,38 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
         context,
       ).showSnackBar(SnackBar(content: Text('导出失败: $e')));
     }
+  }
+}
+
+/// DragSelectReorderableListView 的回调实现
+///
+/// 对应原项目 `TxtTocRuleAdapter.dragSelectCallback`（`AdvanceCallback<TxtTocRule>`）
+/// 将基于索引的拖拽多选操作转换为基于 TxtTocRule 的操作。
+class _DragSelectCallbackImpl extends DragSelectCallback {
+  final TxtTocRuleState state;
+  final TxtTocRuleViewModel notifier;
+  final VoidCallback onSelectionStart;
+
+  _DragSelectCallbackImpl({
+    required this.state,
+    required this.notifier,
+    required this.onSelectionStart,
+  });
+
+  @override
+  bool isIndexSelectable(int index) =>
+      index >= 0 && index < state.rules.length;
+
+  @override
+  void onSelectChange(int index, bool selected) {
+    if (index < 0 || index >= state.rules.length) return;
+    final rule = state.rules[index];
+    notifier.selectRule(rule, selected);
+  }
+
+  @override
+  void onMultiSelectStart() {
+    // 拖拽多选开始时，通知 Activity 进入选择模式（显示 SelectActionBar）
+    onSelectionStart();
   }
 }

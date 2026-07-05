@@ -13,6 +13,7 @@ import 'package:legado_flutter/exceptions/no_stack_trace_exception.dart';
 import 'package:legado_flutter/helpers/config/source_config.dart';
 import 'package:legado_flutter/helpers/crash_handler.dart';
 import 'package:legado_flutter/helpers/http/cookie_store.dart';
+import 'package:legado_flutter/helpers/http/http_helper.dart';
 import 'package:legado_flutter/helpers/rule_complete.dart';
 import 'package:legado_flutter/helpers/source/book_source_extensions.dart';
 import 'package:legado_flutter/helpers/source/source_help.dart';
@@ -841,7 +842,7 @@ class BookSourceEditViewModel extends StateNotifier<BookSourceEditState> {
   /// 从 URL 下载内容（对应原项目 okHttpClient.newCallStrResponse）
   static Future<String?> _downloadFromUrl(String url) async {
     try {
-      final dio = Dio();
+      final dio = HttpHelper().dio;
       final response = await dio.get<String>(
         url,
         options: Options(responseType: ResponseType.plain),

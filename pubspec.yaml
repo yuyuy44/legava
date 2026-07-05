@@ -126,7 +126,7 @@ dependencies:
   talker_riverpod_logger: ^5.1.17 # Riverpod 状态管理日志
 
   # ==================== 应用图标管理 ====================
-  dynamic_app_icon_flutter_plus: ^1.0.0 # 动态更换应用图标（Android/iOS，现代API，自动发现图标）
+  dynamic_app_icon_flutter_plus: ^2.1.0 # 动态更换应用图标（Android/iOS，现代API，自动发现图标）
   flutter_launcher_icons: ^0.14.4 # 静态图标生成（构建时使用，生成默认图标）
 
   # ==================== 瀑布流布局 ====================

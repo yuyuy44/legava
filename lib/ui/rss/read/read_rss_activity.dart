@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +15,7 @@ import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/helpers/http/cookie_store.dart';
+import 'package:legado_flutter/helpers/http/http_helper.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
 import 'package:legado_flutter/services/download_service.dart';
 import 'package:legado_flutter/ui/association/on_line_import_activity.dart';
@@ -356,7 +356,17 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
               ),
           ],
         ),
-        // 原项目无 FAB，全屏退出通过系统返回键处理
+        // 增强功能（原项目不存在）：右下角悬浮关闭按钮
+        // 原项目仅通过系统返回键退出，Flutter 在桌面端无系统返回键，故添加此按钮
+        // 使用默认 endFloat 位置（右下角悬浮），避免与 AppBar actions 区域重叠
+        floatingActionButton: FloatingActionButton.small(
+          heroTag: 'rss_read_close',
+          onPressed: () {
+            Navigator.of(context).pop();
+          },
+          tooltip: '关闭',
+          child: const Icon(Icons.close),
+        ),
       ),
     );
   }
@@ -534,7 +544,7 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       // 判断是 URL 还是 Base64 数据（对应原项目 webData2bitmap Line 190-198）
       if (webPic.startsWith('http')) {
         // URL 图片，使用 Dio 下载
-        await Dio().download(webPic, filePath);
+        await HttpHelper().dio.download(webPic, filePath);
       } else if (webPic.startsWith('data:')) {
         // Base64 图片
         final base64Data = webPic.split(',').last;

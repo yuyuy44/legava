@@ -5,8 +5,8 @@ library;
 
 import 'dart:io';
 
-import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
+import '../http/http_helper.dart';
 
 /// Windows 更新助手
 class WindowsUpdateHelper {
@@ -43,7 +43,7 @@ class WindowsUpdateHelper {
       final filePath = '${dir.path}\\$fileName';
 
       // 使用 Dio 下载文件
-      final dio = Dio();
+      final dio = HttpHelper().dio;
       await dio.download(
         url,
         filePath,

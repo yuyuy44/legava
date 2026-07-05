@@ -17,6 +17,7 @@ import 'package:legado_flutter/ui/rss/source/manage/rss_source_adapter.dart';
 import 'package:legado_flutter/ui/rss/source/manage/rss_source_view_model.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart';
+import 'package:legado_flutter/ui/widget/recycler/drag_select_touch_helper.dart';
 import 'package:legado_flutter/ui/widget/select_action_bar.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -238,17 +239,27 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
   ///   - ItemTouchHelper.isCanDrag = true 支持长按拖拽排序
   /// 列表项布局对应原项目 item_rss_source.xml：
   ///   cb_source(CheckBox+名称+分组) + swt_enabled(开关) + iv_edit(编辑) + iv_menu_more(更多菜单)
+  ///
+  /// 使用 DragSelectReorderableListView（方案 A）实现拖拽多选 + 拖拽排序协作：
+  /// - 长按 item（延迟 500ms）→ ReorderableDelayedDragStartListener 触发排序
+  /// - 在已选中项的滑动区域内拖动 → 触发区间多选
   Widget _buildSelectionListView() {
-    return ReorderableListView.builder(
-      buildDefaultDragHandles: false,
+    return DragSelectReorderableListView(
       itemCount: _sources.length,
-      onReorderItem: _onReorderItem,
+      // 对齐原项目 activeSlideSelect()：页面打开即处于 SLIDE 选择模式
+      slideSelect: true,
+      callback: _RssSourceDragSelectCallback(
+        sources: _sources,
+        onSelectChange: _handleSelectChange,
+      ),
+      selectedIndices: _getSelectedIndices(),
+      onReorder: _onReorderItem,
+      keyBuilder: (index) => ValueKey(_sources[index].sourceUrl),
       itemBuilder: (context, index) {
         final source = _sources[index];
         final isSelected = _selectedSourceUrls.contains(source.sourceUrl);
 
         return ListTile(
-          key: ValueKey(source.sourceUrl),
           selected: isSelected,
           title: Text(source.getDisplayNameGroup()),
           leading: Row(
@@ -258,14 +269,12 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
               Checkbox(
                 value: isSelected,
                 onChanged: (value) {
-                  _toggleSelection(source.sourceUrl);
+                  _handleSelectChange(index, value ?? false);
                 },
               ),
-              // 拖拽手柄（对应原项目 ItemTouchHelper 长按拖拽）
-              ReorderableDragStartListener(
-                index: index,
-                child: const Icon(Icons.drag_handle),
-              ),
+              // 拖拽手柄占位（DragSelectReorderableListView 内部
+              // 已通过 SliverReorderableList + ReorderableDelayedDragStartListener
+              // 统一管理长按拖拽排序，无需显式 ReorderableDragStartListener）
             ],
           ),
           trailing: Row(
@@ -313,6 +322,31 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
         );
       },
     );
+  }
+
+  /// 获取已选中项的索引集合（将 `Set<String>` 转换为 `Set<int>`）
+  Set<int> _getSelectedIndices() {
+    final indices = <int>{};
+    for (var i = 0; i < _sources.length; i++) {
+      if (_selectedSourceUrls.contains(_sources[i].sourceUrl)) {
+        indices.add(i);
+      }
+    }
+    return indices;
+  }
+
+  /// 处理拖拽选择变化（由 DragSelectReorderableListView 调用）
+  /// 对齐原项目 RssSourceAdapter.updateSelectState
+  void _handleSelectChange(int index, bool selected) {
+    if (index < 0 || index >= _sources.length) return;
+    final sourceUrl = _sources[index].sourceUrl;
+    setState(() {
+      if (selected) {
+        _selectedSourceUrls.add(sourceUrl);
+      } else {
+        _selectedSourceUrls.remove(sourceUrl);
+      }
+    });
   }
 
   /// 构建选择操作栏（对应原项目 activity_rss_source.xml SelectActionBar）
@@ -1016,4 +1050,25 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
       ).showSnackBar(SnackBar(content: Text('导入默认源失败: $e')));
     }
   }
+}
+
+/// 订阅源拖拽选择回调（对齐原项目 RssSourceAdapter.dragSelectCallback）
+///
+/// 使用 DragSelectMode.toggleAndReverse 模式（DragSelectConfig 默认值），
+/// 对应原项目 `Mode.ToggleAndReverse`。选中状态由 _RssSourceActivityState 维护。
+class _RssSourceDragSelectCallback extends DragSelectCallback {
+  final List<RssSource> sources;
+  final void Function(int index, bool selected) _onSelectChange;
+
+  _RssSourceDragSelectCallback({
+    required this.sources,
+    required this._onSelectChange,
+  });
+
+  @override
+  bool isIndexSelectable(int index) => index >= 0 && index < sources.length;
+
+  @override
+  void onSelectChange(int index, bool selected) =>
+      _onSelectChange(index, selected);
 }

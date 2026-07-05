@@ -25,10 +25,11 @@ class TxtTocRuleAdapter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: isSelected ? Theme.of(context).colorScheme.primaryContainer : null,
-      child: ListTile(
-        leading: isSelectionMode
+    // 使用 ListTile.tileColor 而非 Container(color:) 避免 ColoredBox 遮挡 ink splashes
+    // （Flutter 警告：ListTile background color or ink splashes may be invisible）
+    return ListTile(
+      tileColor: isSelected ? Theme.of(context).colorScheme.primaryContainer : null,
+      leading: isSelectionMode
             ? Checkbox(
                 value: isSelected,
                 onChanged: (_) => onTap?.call(),
@@ -68,7 +69,6 @@ class TxtTocRuleAdapter extends StatelessWidget {
         ),
         onTap: onTap,
         onLongPress: onLongPress,
-      ),
     );
   }
 }

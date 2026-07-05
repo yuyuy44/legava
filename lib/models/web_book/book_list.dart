@@ -50,6 +50,23 @@ class BookListParser {
     try {
       final books = <SearchBook>[];
 
+      // 对齐原项目 BookList.kt Line 46-51:
+      //   body ?: throw NoStackTraceException(
+      //       appCtx.getString(R.string.error_get_web_content, analyzeUrl.ruleUrl)
+      //   )
+      // 在解析前显式检查 html 是否为空，避免后续 getElementsAsync 静默返回空列表
+      // 导致误判为详情页解析（_parseAsDetailPage → BookInfoParser 抛 "HTML内容为空"）
+      if (html.isEmpty) {
+        throw Exception('获取网页内容失败: ${baseUrl ?? ''}');
+      }
+
+      // 对齐原项目 BookList.kt Line 53-54:
+      //   Debug.log(bookSource.bookSourceUrl, "≡获取成功:${analyzeUrl.ruleUrl}")
+      //   Debug.log(bookSource.bookSourceUrl, body, state = 10)
+      // 输出 HTML 内容到 sourceDebug，便于调试解析失败问题
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: '≡获取成功:$baseUrl');
+      Debug.log(sourceUrl: source.bookSourceUrl, msg: html, state: 10);
+
       // 创建 AnalyzeRule 实例（对应原项目 Line 55-58）
       final analyzeRule = AnalyzeRule(source: source);
       analyzeRule.setContent(html);

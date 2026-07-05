@@ -182,8 +182,13 @@ class _MainActivityState extends ConsumerState<MainActivity>
       if (text == null || text.isEmpty) return;
 
       // 避免对同一内容重复弹窗
+      // 注意：此处只做"是否同一内容"的判断，不在此处记录 _lastCheckedClipboard。
+      // 修复之前的 bug：之前在此处立即设置 _lastCheckedClipboard = text，
+      // 导致如果后续 determineType 失败（如 SSL 握手失败）或用户取消对话框，
+      // 相同 URL 永远不会再触发（被同一内容短路）。
+      // 现在改为：仅在用户主动取消对话框或导入成功后才记录 _lastCheckedClipboard，
+      // 让失败场景可以被重试。
       if (text == _lastCheckedClipboard) return;
-      _lastCheckedClipboard = text;
 
       // 提取 URL（匹配以 .json 结尾的 http/https URL）
       final url = _extractImportUrl(text);
@@ -210,7 +215,11 @@ class _MainActivityState extends ConsumerState<MainActivity>
         ),
       );
 
-      if (confirmed != true) return;
+      if (confirmed != true) {
+        // 用户主动取消：记录已检查内容，避免相同 URL 再次弹窗打扰
+        _lastCheckedClipboard = text;
+        return;
+      }
       if (!mounted) return;
 
       // 2. 显示 loading 对话框（正在读取网址）
@@ -237,7 +246,8 @@ class _MainActivityState extends ConsumerState<MainActivity>
         final notifier = ref.read(onLineImportProvider.notifier);
         importType = await notifier.determineType(url);
       } catch (e) {
-        // 读取失败
+        // 读取失败（如网络错误、SSL 握手失败等）
+        // 不记录 _lastCheckedClipboard，让用户可以重试相同 URL
         if (!mounted) return;
         Navigator.of(context).pop(); // 关闭 loading
         _showClipboardImportMessage('读取失败: $e');
@@ -249,11 +259,15 @@ class _MainActivityState extends ConsumerState<MainActivity>
 
       // 4. 根据类型弹出导入弹窗或错误提示
       if (importType == null) {
+        // 网址不是有效导入地址：记录已检查内容，避免重复弹窗
+        _lastCheckedClipboard = text;
         _showClipboardImportMessage('该网址不是有效导入地址');
         return;
       }
 
       await _showImportDialogByType(importType, url);
+      // 导入流程完成（用户操作或关闭对话框）：记录已检查内容
+      _lastCheckedClipboard = text;
     } catch (e) {
       debugPrint('剪贴板检查失败: $e');
     } finally {

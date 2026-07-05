@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/helpers/http/http_helper.dart';
 import 'package:legado_flutter/helpers/default_data.dart';
 import 'package:legado_flutter/utils/color_utils.dart';
 import 'package:legado_flutter/utils/md5_utils.dart';
@@ -1012,7 +1013,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
 
     try {
       // 下载 ZIP 文件（对应原项目 okHttpClient.newCallResponseBody）
-      final response = await Dio().get<List<int>>(
+      final response = await HttpHelper().dio.get<List<int>>(
         url,
         options: Options(responseType:ResponseType.bytes),
       );

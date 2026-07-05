@@ -345,7 +345,8 @@ class PageViewState extends ConsumerState<PageView> {
   @override
   Widget build(BuildContext context) {
     // 对应原项目 upTipStyle 中 headerMode/footerMode 逻辑
-    final config = ReadBookConfig.durConfig;
+    // 使用 instance.config 尊重 shareLayout 配置（与 read_view.dart / delegate 保持一致）
+    final config = ReadBookConfig.instance.config;
     final hideStatusBar = ReadBookConfig.instance.hideStatusBar;
     final hideNavigationBar = ReadBookConfig.instance.hideNavigationBar;
 
@@ -391,7 +392,7 @@ class PageViewState extends ConsumerState<PageView> {
 
     // 背景信息（对应原项目 PageView.upBg 的 LayerDrawable）
     // 底层为 bgMeanColor（纯色或图片主色），上层为背景图片 drawable
-    final bgDrawable = ReadBookConfig.durConfig.curBgDrawable();
+    final bgDrawable = ReadBookConfig.instance.config.curBgDrawable();
     final bgColor = _getBackgroundColor();
     // 背景图按屏幕宽度降采样（对应原项目 Glide 自动降采样到 View 尺寸）
     final bgTargetWidth =
@@ -423,7 +424,10 @@ class PageViewState extends ConsumerState<PageView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // 状态栏占位（对应原项目 vwStatusBar）
-            if (!hideStatusBar) SizedBox(height: headerHeight),
+            // 仅占用状态栏高度，header 区域由下方 Padding+TipRow+Divider 自行布局
+            // 此前误用 headerHeight 导致内容起始 Y 比 delegate 的 pageContentOffsetY
+            // 多出约 20px（row+padding+divider），翻页动画移交瞬间产生抖动
+            if (!hideStatusBar) SizedBox(height: statusBarHeight),
 
             // Header 区域（对应原项目 llHeader）
             if (showHeader)
@@ -724,7 +728,7 @@ class _PageViewCallBack implements CallBack {
         ? 0.0
         : MediaQuery.paddingOf(pageViewState.context).bottom;
 
-    final config = ReadBookConfig.durConfig;
+    final config = ReadBookConfig.instance.config;
     final footerMode = ReadTipConfig.footerMode;
     final showFooter = footerMode != 1;
     final footerRowHeight = showFooter ? 20.0 : 0.0;

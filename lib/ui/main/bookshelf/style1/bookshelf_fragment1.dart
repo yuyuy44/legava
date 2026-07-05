@@ -27,7 +27,7 @@ import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/ui/book/import/remote/remote_book_activity.dart';
 import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
 import 'package:legado_flutter/ui/book/import/local/import_local_activity.dart';
-import 'package:legado_flutter/ui/book/manage/bookshelf_activity.dart';
+import 'package:legado_flutter/ui/book/manage/bookshelf_manage_activity.dart';
 import 'package:legado_flutter/ui/book/cache/cache_activity.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart';
@@ -240,7 +240,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 case 'manage':
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const BookshelfActivity(),
+                      builder: (_) => const BookshelfManageActivity(),
                     ),
                   );
                   break;

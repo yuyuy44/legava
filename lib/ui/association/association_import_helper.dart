@@ -12,10 +12,11 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
+import '../../helpers/http/http_helper.dart';
 
 /// 关联导入辅助类
 class AssociationImportHelper {
-  static final Dio _dio = Dio();
+  static final Dio _dio = HttpHelper().dio;
 
   // Android SAF MethodChannel
   static const MethodChannel _safChannel = MethodChannel('com.legado.app/saf');

@@ -8,6 +8,7 @@ import 'package:wakelock_plus/wakelock_plus.dart'; // 保持亮屏
 import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart'; // 导入URL对话框
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart'; // TextDialog
 import 'package:legado_flutter/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
+import 'package:legado_flutter/ui/widget/recycler/drag_select_touch_helper.dart'; // DragSelectReorderableListView
 import 'package:legado_flutter/helpers/config/local_config.dart'; // LocalConfig
 import 'book_source_view_model.dart';
 import 'book_source_sort.dart';
@@ -335,79 +336,47 @@ class _BookSourceManageScreenState
       return const SizedBox.shrink();
     }
 
-    // 手动排序模式下使用 ReorderableListView（对应原项目 ItemTouchHelper 拖拽排序）
-    if (state.isDragEnabled && !state.isMultiSelectMode) {
-      return ReorderableListView.builder(
-        itemCount: state.sources.length,
-        onReorderItem: (oldIndex, newIndex) {
-          _handleReorder(oldIndex, newIndex, notifier, state);
-        },
-        itemBuilder: (context, index) {
-          final source = state.sources[index];
-
-          bool isHeader = false;
-          if (state.showSourceHost) {
-            if (index == 0) {
-              isHeader = true;
-            } else {
-              final lastHost = _getSourceHost(
-                state.sources[index - 1].bookSourceUrl,
-              );
-              final curHost = _getSourceHost(source.bookSourceUrl);
-              isHeader = lastHost != curHost;
-            }
-          }
-
-          return BookSourceItem(
-            key: ValueKey(source.bookSourceUrl),
-            source: source,
-            isSelected: false,
-            showSourceHost: state.showSourceHost,
-            isHeader: isHeader,
-            isDragEnabled: true,
-            onEnabledChanged: (value) {
-              notifier.enableSources(value, [source]);
-            },
-            onTap: () {
-              // 正常模式下，跳转到书源编辑页面
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => BookSourceEditActivity(
-                    bookSourceUrl: source.bookSourceUrl,
-                  ),
-                ),
-              );
-            },
-            onLongPress: () {
-              // 长按进入多选模式（对应原项目 DragSelectTouchHelper）
-              notifier.enterMultiSelectMode(source);
-            },
-            onEdit: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => BookSourceEditActivity(
-                    bookSourceUrl: source.bookSourceUrl,
-                  ),
-                ),
-              );
-            },
-            onMoreActions: () {
-              _showSourceActions(context, source, notifier, state);
-            },
-          );
-        },
-      );
-    }
-
-    // 非手动排序模式或多选模式下使用普通 ListView
-    return ListView.builder(
+    // 使用 DragSelectReorderableListView（方案 A）实现拖拽多选 + 拖拽排序协作
+    // 对应原项目 RecyclerView + DragSelectTouchHelper + ItemTouchHelper 三组件协作
+    // - DragSelectMode.toggleAndReverse 对齐原项目 Mode.ToggleAndReverse（DragSelectConfig 默认值）
+    // - slideSelect=true 对齐原项目 activeSlideSelect()：页面打开即处于 SLIDE 选择模式
+    // - reorderEnabled 对齐原项目 itemTouchCallback.isCanDrag：
+    //   仅在 sort == Default 且 !groupSourcesByDomain 时为 true
+    final isManualSort =
+        state.isDragEnabled && !state.showSourceHost;
+    return DragSelectReorderableListView(
       itemCount: state.sources.length,
+      slideSelect: true,
+      reorderEnabled: isManualSort,
+      // 对齐 project_memory: slideAreaLeft=16，缩小滑动选择区域
+      // 默认 0 会导致整个左半屏都成为 slideArea，过大范围容易误触发卡死路径
+      config: const DragSelectConfig(slideAreaLeft: 16),
+      callback: _BookSourceDragSelectCallback(
+        sources: state.sources,
+        onSelectChange: (index, selected) {
+          if (index < 0 || index >= state.sources.length) return;
+          final source = state.sources[index];
+          // 使用"设置语义"而非"切换语义"：DragSelectReorderableListView 的
+          // _notifySelectRangeChange 增量算法依赖"设置为指定状态"的契约，
+          // toggle 语义会导致已选项被错误取消，触发更多 onSelectChange 调用，
+          // 加剧 setState 风暴。对齐 txt_toc_rule_activity.dart 的 selectRule 实现。
+          if (selected && !state.isMultiSelectMode) {
+            notifier.enterMultiSelectMode(source);
+          } else {
+            notifier.setSourceSelection(source, selected);
+          }
+        },
+      ),
+      selectedIndices: _getSelectedIndices(state),
+      onReorder: (oldIndex, newIndex) {
+        if (isManualSort) {
+          _handleReorder(oldIndex, newIndex, notifier, state);
+        }
+      },
+      keyBuilder: (index) => ValueKey(state.sources[index].bookSourceUrl),
       itemBuilder: (context, index) {
         final source = state.sources[index];
 
-        // 实现 isItemHeader 逻辑（对应原项目 Line 300-305）
         bool isHeader = false;
         if (state.showSourceHost) {
           if (index == 0) {
@@ -427,7 +396,7 @@ class _BookSourceManageScreenState
           isSelected: state.selectedSources.contains(source),
           showSourceHost: state.showSourceHost,
           isHeader: isHeader,
-          isDragEnabled: false,
+          isDragEnabled: isManualSort,
           onEnabledChanged: (value) {
             notifier.enableSources(value, [source]);
           },
@@ -449,17 +418,20 @@ class _BookSourceManageScreenState
           },
           onLongPress: () {
             // 长按进入多选模式（对应原项目 DragSelectTouchHelper）
+            // 注：当 reorderEnabled=true 时，长按会先被
+            // ReorderableDelayedDragStartListener 拦截触发排序；
+            // 当 reorderEnabled=false 时，长按才会触发 onLongPress 进入多选模式
             if (!state.isMultiSelectMode) {
               notifier.enterMultiSelectMode(source);
             }
           },
           onEdit: () {
-            // 跳转到书源编辑页面
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) =>
-                    BookSourceEditActivity(bookSourceUrl: source.bookSourceUrl),
+                builder: (context) => BookSourceEditActivity(
+                  bookSourceUrl: source.bookSourceUrl,
+                ),
               ),
             );
           },
@@ -469,6 +441,17 @@ class _BookSourceManageScreenState
         );
       },
     );
+  }
+
+  /// 获取已选中项的索引集合（将 `Set<BookSourcePart>` 转换为 `Set<int>`）
+  Set<int> _getSelectedIndices(BookSourceManageState state) {
+    final indices = <int>{};
+    for (var i = 0; i < state.sources.length; i++) {
+      if (state.selectedSources.contains(state.sources[i])) {
+        indices.add(i);
+      }
+    }
+    return indices;
   }
 
   /// 处理拖拽排序（对应原项目 BookSourceAdapter.swap + onClearView）
@@ -1434,4 +1417,25 @@ class _BookSourceManageScreenState
       ).showSnackBar(SnackBar(content: Text('加载帮助文件失败: $e')));
     }
   }
+}
+
+/// 书源拖拽选择回调（对齐原项目 BookSourceAdapter.dragSelectCallback）
+///
+/// 使用 DragSelectMode.toggleAndReverse 模式（DragSelectConfig 默认值），
+/// 对应原项目 `Mode.ToggleAndReverse`。选中状态由 BookSourceManageNotifier 维护。
+class _BookSourceDragSelectCallback extends DragSelectCallback {
+  final List<BookSourcePart> sources;
+  final void Function(int index, bool selected) _onSelectChange;
+
+  _BookSourceDragSelectCallback({
+    required this.sources,
+    required this._onSelectChange,
+  });
+
+  @override
+  bool isIndexSelectable(int index) => index >= 0 && index < sources.length;
+
+  @override
+  void onSelectChange(int index, bool selected) =>
+      _onSelectChange(index, selected);
 }

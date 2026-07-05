@@ -25,6 +25,7 @@ import 'dart:async';
 import 'package:code_forge/code_forge.dart';
 import 'package:flutter/material.dart';
 import 'package:re_highlight/languages/dart.dart';
+import 'package:re_highlight/styles/atom-one-light.dart';
 import 'package:re_highlight/styles/vs2015.dart';
 
 /// 代码视图组件
@@ -64,6 +65,12 @@ class CodeView extends StatefulWidget {
   /// 控制器（可选，用于外部控制）
   final CodeForgeController? controller;
 
+  /// 滚动条装饰配置（可选）
+  ///
+  /// 传入 `ScrollbarDecoration(thumbVisibility: false)` 可隐藏始终显示的滚动条，
+  /// 仅在滚动时显示。默认为 null（CodeForge 使用其默认配置）。
+  final ScrollbarDecoration? scrollbarDecoration;
+
   const CodeView({
     super.key,
     this.text,
@@ -77,6 +84,7 @@ class CodeView extends StatefulWidget {
     this.disableEdit = false,
     this.onChanged,
     this.controller,
+    this.scrollbarDecoration,
   });
 
   @override
@@ -373,14 +381,22 @@ class _CodeViewState extends State<CodeView> {
 
   @override
   Widget build(BuildContext context) {
+    // 根据应用亮暗主题动态切换编辑器主题（对齐原项目 CodeView 背景来自 @color/background 的行为）
+    // - 浅色主题：atomOneLightTheme（背景 #fafafa）
+    // - 暗色主题：vs2015Theme（背景 #1e1e1e）
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return CodeForge(
       controller: _controller,
       language: langDart, // 使用 Dart 语言（支持 JS/JSON 语法）
-      editorTheme: vs2015Theme, // 使用 VS2015 主题
+      editorTheme: isDark ? vs2015Theme : atomOneLightTheme,
       readOnly: widget.disableEdit,
-      textStyle: const TextStyle(
+      scrollbarDecoration: widget.scrollbarDecoration,
+      textStyle: TextStyle(
         fontFamily: 'monospace', // 等宽字体
         fontSize: 14,
+        color: isDark
+            ? const Color(0xFFD4D4D4)
+            : const Color(0xFF383A42),
       ),
     );
   }

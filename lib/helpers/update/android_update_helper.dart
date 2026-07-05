@@ -20,6 +20,7 @@ import '../../constants/app_const.dart';
 import '../../constants/app_log.dart';
 import '../../constants/notification_id.dart';
 import '../../utils/app_i18n.dart';
+import '../http/http_helper.dart';
 
 /// Android 更新助手
 ///
@@ -157,7 +158,7 @@ class AndroidUpdateHelper {
       );
 
       // 使用 Dio 下载文件（对应原项目 downloadManager.enqueue）
-      final dio = Dio();
+      final dio = HttpHelper().dio;
       await dio.download(
         url,
         filePath,

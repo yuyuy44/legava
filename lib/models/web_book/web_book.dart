@@ -323,26 +323,32 @@ class WebBook {
     _checkRedirect(bookSource, res);
 
     // 调用 BookListParser.analyzeBookList 解析结果（对应原项目 Line 127-134）
-    final exploreRule = bookSource.ruleExplore;
-    if (exploreRule == null) {
-      throw Exception('发现规则不能为空');
-    }
-
-    // 使用 BookListRule 接口访问 lastChapter
-    final ruleAsInterface = exploreRule as BookListRule;
+    // 对齐原项目 BookList.kt Line 84-88:
+    //   val bookListRule: BookListRule = when {
+    //       isSearch -> bookSource.getSearchRule()
+    //       bookSource.getExploreRule().bookList.isNullOrBlank() -> bookSource.getSearchRule()
+    //       else -> bookSource.getExploreRule()
+    //   }
+    // 即：发现页场景下，若发现规则的 bookList 为空，则 fallback 到搜索规则
+    final exploreRule = bookSource.getExploreRule();
+    final searchRule = bookSource.getSearchRule();
+    final bool isExploreListEmpty = exploreRule.bookList == null ||
+        exploreRule.bookList!.trim().isEmpty;
+    final BookListRule rule =
+        isExploreListEmpty ? searchRule : exploreRule;
 
     return await BookListParser.parseBookList(
       source: bookSource,
       html: res.body ?? '',
-      ruleList: exploreRule.bookList!,
-      ruleName: exploreRule.name!,
-      ruleAuthor: exploreRule.author!,
-      ruleCoverUrl: exploreRule.coverUrl!,
-      ruleBookUrl: exploreRule.bookUrl!,
-      ruleIntro: exploreRule.intro ?? '',
-      ruleKind: exploreRule.kind ?? '',
-      ruleWordCount: exploreRule.wordCount ?? '',
-      ruleLastChapter: ruleAsInterface.lastChapter ?? '',
+      ruleList: rule.bookList ?? '',
+      ruleName: rule.name ?? '',
+      ruleAuthor: rule.author ?? '',
+      ruleCoverUrl: rule.coverUrl ?? '',
+      ruleBookUrl: rule.bookUrl ?? '',
+      ruleIntro: rule.intro ?? '',
+      ruleKind: rule.kind ?? '',
+      ruleWordCount: rule.wordCount ?? '',
+      ruleLastChapter: rule.lastChapter ?? '',
       baseUrl: res.url,
       isSearch: false,
       variable: ruleData.getAllVariablesAsJson(), // 传递变量 JSON 字符串

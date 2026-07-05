@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:code_forge/code_forge.dart' show RustLib; // RustLib（code_forge 的 FFI 初始化）
 import 'package:legado_flutter/constants/app_const.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
@@ -43,6 +44,11 @@ import 'utils/system_utils.dart'; // SystemUtils（Android SDK 版本检测等�
 void main() async {
   // 确保Flutter绑定初始化
   WidgetsFlutterBinding.ensureInitialized();
+
+  // 初始化 code_forge 的 Rust 后端（flutter_rust_bridge）
+  // 必须在创建 CodeForgeController / 渲染 CodeForge widget 之前完成
+  // 对应 code_forge README 要求：await RustLib.init();
+  await RustLib.init();
 
   // 初始化 Android SDK 版本号（对应原项目 Build.VERSION.SDK_INT）
   // 用于 Android 8.x 特殊处理等平台判断

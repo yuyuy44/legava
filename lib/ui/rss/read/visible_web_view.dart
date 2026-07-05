@@ -9,11 +9,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/data/entities/rss_source.dart';
 import 'package:legado_flutter/helpers/http/cookie_store.dart';
+import 'package:legado_flutter/helpers/http/http_helper.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/utils/network_utils.dart';
 import 'package:legado_flutter/ui/association/on_line_import_activity.dart';
@@ -225,7 +225,7 @@ class _VisibleWebViewState extends State<VisibleWebView> {
       final filePath = '${directory.path}${Platform.pathSeparator}$fileName';
 
       if (webPic.startsWith('http')) {
-        await Dio().download(webPic, filePath);
+        await HttpHelper().dio.download(webPic, filePath);
       } else if (webPic.startsWith('data:')) {
         final base64Data = webPic.split(',').last;
         final bytes = base64Decode(base64Data);

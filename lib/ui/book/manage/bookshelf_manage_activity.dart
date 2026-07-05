@@ -25,6 +25,7 @@ import 'package:legado_flutter/ui/book/manage/bookshelf_manage_view_model.dart';
 import 'package:legado_flutter/ui/book/manage/source_picker_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart';
 import 'package:legado_flutter/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
+import 'package:legado_flutter/ui/widget/recycler/drag_select_touch_helper.dart'; // DragSelectReorderableListView
 import 'package:legado_flutter/ui/widget/select_action_bar.dart';
 import 'package:legado_flutter/utils/string_extensions.dart';
 
@@ -288,19 +289,35 @@ class _BookshelfManageActivityState
       body: Column(
         children: [
           Expanded(
-            child: _canDrag
-                ? ReorderableListView.builder(
-                    itemCount: displayBooks.length,
-                    onReorderItem: _onReorderItem,
-                    itemBuilder: (context, index) =>
-                        _buildBookItem(displayBooks[index], index),
-                  )
-                : ListView.separated(
-                    itemCount: displayBooks.length,
-                    separatorBuilder: (context, index) => const Divider(height: 1),
-                    itemBuilder: (context, index) =>
-                        _buildBookItem(displayBooks[index], index),
-                  ),
+            // 使用 DragSelectReorderableListView（方案 A）实现拖拽多选 + 拖拽排序协作
+            // 对应原项目 RecyclerView + DragSelectTouchHelper + ItemTouchHelper 三组件协作
+            // - slideSelect=true 对齐原项目 activeSlideSelect()：页面打开即处于 SLIDE 选择模式
+            // - DragSelectConfig(slideAreaLeft: 16, slideAreaRight: 0.5) 对齐原项目 setSlideArea(16, 50)
+            // - reorderEnabled 对齐原项目 itemTouchCallback.isCanDrag = (bookSort == 3)
+            // - DragSelectMode.toggleAndReverse 对齐原项目 Mode.ToggleAndReverse
+            child: DragSelectReorderableListView(
+              itemCount: displayBooks.length,
+              slideSelect: true,
+              reorderEnabled: _canDrag,
+              config: const DragSelectConfig(
+                // 对齐原项目 setSlideArea(16, 50)：
+                // slideAreaLeft=16 为绝对像素，slideAreaRight=0 走默认比例 0.5（前 50%）
+                slideAreaLeft: 16,
+                slideAreaRight: 0,
+              ),
+              callback: _BookshelfDragSelectCallback(
+                books: displayBooks,
+                onSelectChange: (index, selected) {
+                  if (index < 0 || index >= displayBooks.length) return;
+                  _vm.toggleBookSelection(displayBooks[index]);
+                },
+              ),
+              selectedIndices: _getSelectedIndices(displayBooks),
+              onReorder: _canDrag ? (oldIndex, newIndex) => _onReorderItem(oldIndex, newIndex) : (_, _) {},
+              keyBuilder: (index) => ValueKey(displayBooks[index].bookUrl),
+              itemBuilder: (context, index) =>
+                  _buildBookItem(displayBooks[index], index),
+            ),
           ),
           SelectActionBar(
             selectCount: _selectedBooks.length,
@@ -344,6 +361,18 @@ class _BookshelfManageActivityState
       },
       onOpenBook: () => _openBook(book),
     );
+  }
+
+  /// 获取已选中项的索引集合（将 `List<Book>` 转换为 `Set<int>`）
+  /// 对应原项目 BookAdapter.dragSelectCallback.currentSelectedId 的反向查询
+  Set<int> _getSelectedIndices(List<Book> books) {
+    final indices = <int>{};
+    for (var i = 0; i < books.length; i++) {
+      if (_selectedBooks.contains(books[i])) {
+        indices.add(i);
+      }
+    }
+    return indices;
   }
 
   Future<void> _onReorderItem(int oldIndex, int newIndex) async {
@@ -619,4 +648,25 @@ class _BookshelfManageActivityState
       _vm.toggleBookSelection(book);
     }
   }
+}
+
+/// 书架拖拽选择回调（对齐原项目 BookAdapter.dragSelectCallback）
+///
+/// 使用 DragSelectMode.toggleAndReverse 模式（DragSelectConfig 默认值），
+/// 对应原项目 `Mode.ToggleAndReverse`。选中状态由 BookshelfManageViewModel 维护。
+class _BookshelfDragSelectCallback extends DragSelectCallback {
+  final List<Book> books;
+  final void Function(int index, bool selected) _onSelectChange;
+
+  _BookshelfDragSelectCallback({
+    required this.books,
+    required this._onSelectChange,
+  });
+
+  @override
+  bool isIndexSelectable(int index) => index >= 0 && index < books.length;
+
+  @override
+  void onSelectChange(int index, bool selected) =>
+      _onSelectChange(index, selected);
 }

@@ -1070,7 +1070,8 @@ class _ReadViewState extends ConsumerState<ReadView>
         final statusBarHeight = hideStatusBar ? 0.0 : padding.top;
         final navBarHeight = hideNavigationBar ? 0.0 : padding.bottom;
         // Header/Footer 区域高度 = Padding + SizedBox(20.0) + Divider(0.5)
-        final shareConfig = ReadBookConfig.shareConfig;
+        // 使用 instance.config 尊重 shareLayout 配置（与 PageView / delegate 保持一致）
+        final config = ReadBookConfig.instance.config;
         final headerMode = ReadTipConfig.headerMode;
         final showHeader = headerMode == 1
             ? true
@@ -1079,17 +1080,21 @@ class _ReadViewState extends ConsumerState<ReadView>
             : hideStatusBar;
         final footerMode = ReadTipConfig.footerMode;
         final showFooter = footerMode != 1;
+        // divider 高度仅在 showHeaderLine/showFooterLine 时为 0.5（与 PageView.build 一致）
+        // 此前始终包含 0.5 导致 showHeader && !showHeaderLine 时内容 Y 偏差 0.5px
+        final headerDividerHeight = (showHeader && config.showHeaderLine) ? 0.5 : 0.0;
+        final footerDividerHeight = (showFooter && config.showFooterLine) ? 0.5 : 0.0;
         final headerHeight = showHeader
-            ? (shareConfig?.headerPaddingTop ?? 0) +
+            ? config.headerPaddingTop.toDouble() +
                   20.0 +
-                  0.5 +
-                  (shareConfig?.headerPaddingBottom ?? 0)
+                  headerDividerHeight +
+                  config.headerPaddingBottom.toDouble()
             : 0.0;
         final footerHeight = showFooter
-            ? (shareConfig?.footerPaddingTop ?? 6) +
+            ? config.footerPaddingTop.toDouble() +
                   20.0 +
-                  0.5 +
-                  (shareConfig?.footerPaddingBottom ?? 6)
+                  footerDividerHeight +
+                  config.footerPaddingBottom.toDouble()
             : 0.0;
         final contentHeight =
             (constraints.maxHeight -

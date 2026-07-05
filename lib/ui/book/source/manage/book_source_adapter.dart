@@ -67,17 +67,17 @@ class BookSourceItem extends StatelessWidget {
             ),
             child: Row(
               children: [
-                // 拖拽手柄（对应原项目 ItemTouchHelper 拖拽，仅在手动排序模式下显示）
+                // 拖拽手柄图标（对应原项目 ItemTouchHelper 长按拖拽）
+                // 仅在手动排序模式下显示，提示用户可长按拖拽
+                // 实际拖拽手势由 DragSelectReorderableListView 内部的
+                // SliverReorderableList + ReorderableDelayedDragStartListener 统一管理
                 if (isDragEnabled)
-                  ReorderableDragStartListener(
-                    index: 0, // index 由 ReorderableListView 管理
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: Icon(
-                        Icons.drag_handle,
-                        size: 20,
-                        color: theme.colorScheme.outline,
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: Icon(
+                      Icons.drag_handle,
+                      size: 20,
+                      color: theme.colorScheme.outline,
                     ),
                   ),
                 // 书源名称和分组（对应原项目 cb_book_source）
