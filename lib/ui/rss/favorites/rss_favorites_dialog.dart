@@ -129,7 +129,7 @@ class _RssFavoritesDialogState extends State<RssFavoritesDialog> {
                           }
                           Navigator.of(context).pop();
                         },
-                        child: const Text('确定'),
+                        child: const Text('确认'),
                       ),
                     ],
                   ),

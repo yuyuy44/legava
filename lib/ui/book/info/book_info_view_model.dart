@@ -24,6 +24,7 @@ import 'package:legado_flutter/models/read_book.dart';
 import 'package:legado_flutter/models/web_book/web_book.dart';
 import 'package:legado_flutter/ui/book/manga/read_manga_view_model.dart'
     as manga_vm;
+import 'package:legado_flutter/utils/archive_utils.dart';
 import 'package:legado_flutter/utils/url_utils.dart';
 
 /// 书籍详情状态
@@ -749,6 +750,72 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
         final newFiles = List<WebFile>.from(state.webFiles)..remove(webFile);
         state = state.copyWith(webFiles: newFiles);
       }
+    } finally {
+      state = state.copyWith(isWaiting: false);
+    }
+  }
+
+  /// 获取压缩包内受支持的书籍文件名列表（对应原项目 getArchiveFilesName Line 330-341）
+  ///
+  /// [archiveFilePath] 压缩文件本地路径
+  ///
+  /// 使用 [ArchiveUtils.getZipFileList] 读取压缩包内文件名，过滤出
+  /// 受支持的书籍文件（[AppPattern.bookFileRegex]：txt/epub/umd/pdf/mobi/azw3/azw）。
+  ///
+  /// 注意：原项目通过 LibArchiveUtils 支持 zip/rar/7z 全部格式；
+  /// Flutter 端 [ArchiveUtils] 当前仅支持 zip/tar/tar.gz，rar/7z 会返回空列表。
+  Future<List<String>> getArchiveFilesName(String archiveFilePath) async {
+    try {
+      final allNames = await ArchiveUtils.getZipFileList(archiveFilePath);
+      // 对应原项目: filter { AppPattern.bookFileRegex.matches(it) }
+      return allNames
+          .where((name) => AppPattern.bookFileRegex.hasMatch(name))
+          .toList();
+    } catch (e) {
+      AppLog().put('getArchiveFilesName Error:\n$e', error: e);
+      return [];
+    }
+  }
+
+  /// 从压缩包导入指定文件名的书籍（对应原项目 importArchiveBook Line 343-363）
+  ///
+  /// [archiveFilePath] 压缩文件本地路径
+  /// [archiveEntryName] 压缩包内目标条目名（含后缀）
+  /// [success] 成功回调（参数为合并后的 [Book]）
+  ///
+  /// 原项目逻辑：
+  /// 1. 计算 suffix = archiveEntryName.substringAfterLast(".")
+  /// 2. LocalBook.importArchiveFile(archiveFileUri, getExportFileName(suffix)) { it.contains(archiveEntryName) }.first()
+  /// 3. changeToLocalBook(it) -> success?.invoke(book)
+  Future<void> importArchiveBook(
+    String archiveFilePath,
+    String archiveEntryName, {
+    void Function(Book)? success,
+  }) async {
+    final book = state.book;
+    if (book == null) return;
+
+    state = state.copyWith(isWaiting: true);
+    try {
+      // 对应原项目: val suffix = archiveEntryName.substringAfterLast(".")
+      final suffix = archiveEntryName.split('.').last;
+      // 对应原项目: LocalBook.importArchiveFile(...) { it.contains(archiveEntryName) }.first()
+      final books = await LocalBookUtils.importArchiveFile(
+        archiveFilePath,
+        book.getExportFileName(suffix),
+        (name) => name.contains(archiveEntryName),
+      );
+      if (books.isEmpty) {
+        throw Exception('压缩包内未找到条目: $archiveEntryName');
+      }
+      // 对应原项目: changeToLocalBook(it)
+      final merged = await _changeToLocalBook(books.first);
+      if (success != null) {
+        success.call(merged);
+      }
+    } catch (e) {
+      AppLog().put('importArchiveBook Error:\n$e', error: e);
+      state = state.copyWith(error: 'importArchiveBook Error:\n$e');
     } finally {
       state = state.copyWith(isWaiting: false);
     }

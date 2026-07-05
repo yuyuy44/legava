@@ -9,6 +9,7 @@ import 'package:legado_flutter/helpers/config/source_config.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart';
 import 'package:legado_flutter/ui/widget/popup_action.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 
 import '../info/book_info_view_model.dart';
 import 'change_source_adapter.dart';
@@ -135,7 +136,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     Navigator.pop(context);
                     notifier.changeToAllGroup();
                   },
-                  child: const Text('确定'),
+                  child: const Text('确认'),
                 ),
               ],
             ),
@@ -173,7 +174,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),
@@ -384,8 +385,6 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                                   : '(${state.selectedGroup})',
                               style: TextStyle(
                                 fontSize: 12,
-                                // TODO: 需确认原项目颜色源（原项目分组菜单文本无显式颜色设置）
-                                color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
                           ],
@@ -496,8 +495,9 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                   child: Text(
                     '当前: ${widget.currentBook.originName}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      // TODO: 需确认原项目颜色源（原项目 tv_dur 使用 @color/primaryText）
-                      color: Theme.of(context).colorScheme.primary,
+                      color: ColorUtils.getPrimaryTextColor(
+                        Theme.of(context).brightness == Brightness.light,
+                      ),
                     ),
                   ),
                 ),

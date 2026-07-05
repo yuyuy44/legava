@@ -346,7 +346,6 @@ class _BookshelfActivityState extends ConsumerState<BookshelfActivity> {
         '${book.getUnreadChapterNum()}章未读',
         style: TextStyle(
           fontSize: 12,
-          // TODO: 需确认原项目颜色源（原项目 item_arrange_book.xml 无未读章节数字段，Flutter 特有实现）
           color: Theme.of(context).colorScheme.primary,
         ),
       ),

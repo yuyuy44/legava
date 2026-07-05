@@ -10,6 +10,7 @@ import 'package:legado_flutter/services/export_book_service.dart';
 import 'package:legado_flutter/ui/about/app_log_dialog.dart';
 import 'package:legado_flutter/ui/widget/popup_action.dart';
 import 'package:legado_flutter/utils/custom_export_utils.dart'; // enableCustomExport, verificationField
+import 'package:legado_flutter/utils/color_utils.dart';
 import 'cache_view_model.dart';
 import '../../file/file_picker_dialog.dart';
 import '../../file/handle_file_contract.dart';
@@ -225,38 +226,17 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     // 提前捕获 ScaffoldMessenger，避免 async 后使用 BuildContext
                     final messenger = ScaffoldMessenger.of(context);
 
-                    // TODO: 原项目 CacheActivity.kt 无对应删除确认对话框（仅有 sureCacheBook 缓存确认），需确认是否应删除
-                    final confirmed = await showDialog<bool>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: const Text('提醒'),
-                        content: const Text('是否确认删除？'),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context, false),
-                            child: const Text('否'),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.pop(context, true),
-                            child: const Text('是'),
-                          ),
-                        ],
-                      ),
-                    );
-
-                    if (confirmed == true) {
-                      try {
-                        await notifier.deleteAllCache();
-                        if (!mounted) return;
-                        messenger.showSnackBar(
-                          const SnackBar(content: Text('已删除所有缓存')),
-                        );
-                      } catch (e) {
-                        if (!mounted) return;
-                        messenger.showSnackBar(
-                          SnackBar(content: Text('删除失败: $e')),
-                        );
-                      }
+                    try {
+                      await notifier.deleteAllCache();
+                      if (!mounted) return;
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('已删除所有缓存')),
+                      );
+                    } catch (e) {
+                      if (!mounted) return;
+                      messenger.showSnackBar(
+                        SnackBar(content: Text('删除失败: $e')),
+                      );
                     }
                   },
           ),
@@ -439,9 +419,11 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       Text(
                         downloadProgress,
                         style: TextStyle(
-                          // TODO: 需确认原项目颜色源（原项目 tv_download 使用 @color/secondaryText）
                           color: isCaching
-                              ? Theme.of(context).colorScheme.primary
+                              ? ColorUtils.getSecondaryTextColor(
+                                  Theme.of(context).brightness ==
+                                      Brightness.light,
+                                )
                               : null,
                           fontSize: 12,
                         ),
@@ -485,8 +467,9 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                   child: Text(
                     '导出',
                     style: TextStyle(
-                      // TODO: 需确认原项目颜色源（原项目 tv_export 使用 @color/primaryText）
-                      color: Theme.of(context).colorScheme.primary,
+                      color: ColorUtils.getPrimaryTextColor(
+                        Theme.of(context).brightness == Brightness.light,
+                      ),
                     ),
                   ),
                 ),
@@ -732,7 +715,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 Navigator.pop(dialogContext);
                 setState(() {});
               },
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),
@@ -777,7 +760,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 AppConfig.instance.bookExportFileName = controller.text;
                 Navigator.pop(dialogContext);
               },
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),
@@ -1298,7 +1281,7 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     messenger.showSnackBar(SnackBar(content: Text('导出失败: $e')));
                   }
                 },
-                child: const Text('确定'),
+                child: const Text('确认'),
               ),
             ],
           ),

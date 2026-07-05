@@ -255,7 +255,7 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, _titleController.text),
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),

@@ -66,7 +66,7 @@ class _TimerSliderDialogState extends State<_TimerSliderDialog> {
             notifier.setTimer(_minutes.toInt());
             Navigator.pop(context);
           },
-          child: const Text('确定'),
+          child: const Text('确认'),
         ),
       ],
     );

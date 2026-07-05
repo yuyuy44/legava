@@ -92,6 +92,10 @@ class _FastScrollerViewState extends State<FastScrollerView> {
   bool _isDragging = false;
   String? _currentSectionText; // 当前显示的 section 文本
   OverlayEntry? _bubbleOverlay; // 气泡 Overlay
+  // handle 的 Y 坐标（屏幕坐标），对应原项目 setViewPositions 中的 handle 位置
+  double _handleY = 0.0;
+  // 用于获取滚动视图在屏幕中的位置，将视口内坐标转换为屏幕坐标
+  final GlobalKey _scrollableKey = GlobalKey();
 
   @override
   void initState() {
@@ -143,10 +147,38 @@ class _FastScrollerViewState extends State<FastScrollerView> {
     return _controller.offset / maxScroll;
   }
 
+  /// 更新 handle 的 Y 坐标（对应原项目 Line 381-395 setViewPositions）
+  ///
+  /// 原项目通过触摸事件计算 y 坐标，Flutter 中 Scrollbar 内部管理 handle，
+  /// 因此基于滚动比例推算 handle 在视口中的中心位置，再转换为屏幕坐标。
+  void _updateHandleY() {
+    if (!_controller.hasClients) return;
+
+    final viewHeight = _controller.position.viewportDimension;
+    if (viewHeight <= 0) return;
+
+    // 计算滚动比例（对应原项目 getScrollProportion）
+    final scrollProportion = getScrollProportion();
+
+    // handle 在视口中的 Y 坐标（中心点）
+    final handleYInViewport = scrollProportion * viewHeight;
+
+    // 转换为屏幕坐标（Overlay 使用屏幕坐标系）
+    final renderBox =
+        _scrollableKey.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox == null || !renderBox.hasSize) return;
+    final viewportTop = renderBox.localToGlobal(Offset.zero).dy;
+
+    _handleY = viewportTop + handleYInViewport;
+  }
+
   /// 更新气泡显示（对应原项目 Line 64-67, 222-240）
   void _updateBubble() {
     if (!widget.config.showBubble || widget.sectionIndexer == null) return;
     if (!_controller.hasClients) return;
+
+    // 更新 handle Y 坐标，使气泡位置跟随 handle（对应原项目 setViewPositions）
+    _updateHandleY();
 
     // 计算当前可见的第一个 item 索引
     final scrollProportion = getScrollProportion();
@@ -163,6 +195,9 @@ class _FastScrollerViewState extends State<FastScrollerView> {
     if (sectionText != _currentSectionText) {
       _currentSectionText = sectionText;
       _showBubble(sectionText);
+    } else if (_bubbleOverlay != null) {
+      // 文本未变但 handle 位置已更新，触发重建以更新气泡位置
+      _bubbleOverlay!.markNeedsBuild();
     }
   }
 
@@ -184,8 +219,9 @@ class _FastScrollerViewState extends State<FastScrollerView> {
     _bubbleOverlay = OverlayEntry(
       builder: (context) => Positioned(
         right: 20,
-        // TODO: 气泡位置应跟随 handle 的 Y 坐标，对齐原项目 mBubbleView.y = bubbleY
-        top: MediaQuery.of(context).size.height / 2 - 30,
+        // 气泡位置跟随 handle 的 Y 坐标，对齐原项目 mBubbleView.y = bubbleY
+        // offset -30 约为气泡高度的一半，使气泡垂直居中于 handle
+        top: _handleY - 30,
         child: Material(
           color: Colors.transparent,
           child: Container(
@@ -228,6 +264,7 @@ class _FastScrollerViewState extends State<FastScrollerView> {
   @override
   Widget build(BuildContext context) {
     return Scrollbar(
+      key: _scrollableKey,
       controller: _controller,
       thumbVisibility: !widget.config.fadeScrollbar,
       trackVisibility: widget.config.trackColor != null,

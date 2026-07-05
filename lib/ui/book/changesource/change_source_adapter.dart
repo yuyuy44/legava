@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 
 /// 换源列表项 - 对应原 Android 项目的 item_change_source.xml
 ///
@@ -138,8 +139,9 @@ class ChangeSourceAdapter extends StatelessWidget {
               Icon(
                 Icons.check,
                 size: 20,
-                // TODO: 需确认原项目颜色源（原项目 item_change_source.xml 使用 @color/primaryText tint）
-                color: Theme.of(context).primaryColor,
+                color: ColorUtils.getPrimaryTextColor(
+                  Theme.of(context).brightness == Brightness.light,
+                ),
               ),
           ],
         ),

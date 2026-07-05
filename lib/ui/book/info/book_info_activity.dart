@@ -1,10 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:open_file/open_file.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book.dart';
@@ -674,7 +680,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(true),
-                  child: const Text('确定'),
+                  child: const Text('确认'),
                 ),
               ],
             ),
@@ -849,9 +855,109 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   void _shareBook(Book book) {
     final bookJson = jsonEncode(book.toJson());
     final shareStr = '${book.bookUrl}#$bookJson';
-    // TODO: H-11 二维码图片生成需要引入 qr_flutter 或类似依赖
-    // 原项目 shareWithQr 同时分享文本和二维码图片, 当前仅分享文本
-    SharePlus.instance.share(ShareParams(text: shareStr, title: book.name));
+    _showShareQrDialog(shareStr, book.name);
+  }
+
+  /// 显示分享二维码对话框（对应原项目 ContextExtensions.shareWithQr）
+  ///
+  /// 原项目逻辑:
+  ///   使用 QRCodeUtils.createQRCode 生成二维码 bitmap
+  ///   保存为 qr.png 到 externalCacheDir
+  ///   通过 FileProvider 分享图片, 弹出 chooser
+  /// Flutter 实现:
+  ///   使用 PrettyQrView.data 渲染二维码
+  ///   通过 RenderRepaintBoundary 转换为 PNG 图片
+  ///   保存到临时目录后通过 share_plus 分享
+  void _showShareQrDialog(String data, String title) {
+    final qrKey = GlobalKey();
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('分享'),
+        content: SizedBox(
+          width: 200,
+          height: 200,
+          child: RepaintBoundary(
+            key: qrKey,
+            child: PrettyQrView.data(
+              data: data,
+              decoration: const PrettyQrDecoration(
+                shape: PrettyQrSmoothSymbol(roundFactor: 0),
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('关闭'),
+          ),
+          TextButton(
+            onPressed: () async {
+              final navigator = Navigator.of(dialogContext);
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                await SharePlus.instance.share(
+                  ShareParams(text: data, title: title),
+                );
+                if (!mounted) return;
+                navigator.pop();
+              } catch (e) {
+                if (!mounted) return;
+                messenger.showSnackBar(SnackBar(content: Text('分享失败: $e')));
+              }
+            },
+            child: const Text('分享文本'),
+          ),
+          TextButton(
+            onPressed: () async {
+              final navigator = Navigator.of(dialogContext);
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                final boundary =
+                    qrKey.currentContext?.findRenderObject()
+                        as RenderRepaintBoundary?;
+                if (boundary == null) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    const SnackBar(content: Text('无法生成二维码图片')),
+                  );
+                  return;
+                }
+                final image = await boundary.toImage(pixelRatio: 3.0);
+                final byteData = await image.toByteData(
+                  format: ui.ImageByteFormat.png,
+                );
+                final pngBytes = byteData?.buffer.asUint8List();
+                if (pngBytes == null || pngBytes.isEmpty) {
+                  if (!mounted) return;
+                  messenger.showSnackBar(
+                    const SnackBar(content: Text('文本太长，无法生成二维码')),
+                  );
+                  return;
+                }
+                final tempDir = await getTemporaryDirectory();
+                final file = File('${tempDir.path}/qr.png');
+                await file.writeAsBytes(pngBytes);
+                await SharePlus.instance.share(
+                  ShareParams(
+                    files: [XFile(file.path)],
+                    text: data,
+                    subject: title,
+                  ),
+                );
+                if (!mounted) return;
+                navigator.pop();
+              } catch (e) {
+                if (!mounted) return;
+                messenger.showSnackBar(SnackBar(content: Text('分享失败: $e')));
+              }
+            },
+            child: const Text('分享二维码'),
+          ),
+        ],
+      ),
+    );
   }
 
   /// 设置源变量（对应原项目 menu_set_source_variable）
@@ -902,10 +1008,7 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       _confirmDelete(book);
     } else if (book.isWebFile) {
       // WebFile 类型：弹出下载选择弹窗（对应原项目 if (book.isWebFile) { showWebFileDownloadAlert() }）
-      // TODO: H-12 实现 showWebFileDownloadAlert 弹窗完整逻辑
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('WebFile 暂不支持，请等待后续实现')),
-      );
+      _showWebFileDownloadAlert();
     } else {
       // 加入书架
       await ref.read(bookInfoProvider.notifier).addToBookshelf();
@@ -915,6 +1018,187 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
         ).showSnackBar(const SnackBar(content: Text('已加入书架')));
       }
     }
+  }
+
+  /// WebFile 下载选择弹窗（对应原项目 showWebFileDownloadAlert Line 626-671）
+  ///
+  /// 展示可下载的 WebFile 列表，由用户选择后按文件类型分支处理：
+  /// - 受支持文件（txt/epub/umd/pdf 等）：直接导入为本地书籍
+  /// - 压缩包（zip/rar/7z）：解压后选择条目导入
+  /// - 其他：弹窗提示并允许通过"打开方式"调用系统打开
+  ///
+  /// [onClick] 导入成功后的回调（对应原项目 onClick: ((Book) -> Unit)?）
+  void _showWebFileDownloadAlert({void Function(Book)? onClick}) {
+    final state = ref.read(bookInfoProvider);
+    final webFiles = state.webFiles;
+    if (webFiles.isEmpty) {
+      // 对应原项目: toastOnUi("Unexpected webFileData")
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unexpected webFileData')),
+      );
+      return;
+    }
+
+    // 对应原项目: selector(R.string.download_and_import_file, webFiles) { ... }
+    showModalBottomSheet(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                '下载并导入文件',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            const Divider(height: 1),
+            ...webFiles.map(
+              (webFile) => ListTile(
+                title: Text(webFile.name),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _handleWebFileSelect(webFile, onClick: onClick);
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 处理 WebFile 选择（对应原项目 showWebFileDownloadAlert 内 if/else if/else 分支）
+  ///
+  /// 根据 [webFile] 类型分流：受支持直接导入；压缩包解压后选择；其他弹窗提示。
+  Future<void> _handleWebFileSelect(
+    WebFile webFile, {
+    void Function(Book)? onClick,
+  }) async {
+    if (webFile.isSupported) {
+      // 受支持文件：直接导入（对应原项目 importOrDownloadWebFile<Book>(webFile) { onClick?.invoke(it) }）
+      await ref.read(bookInfoProvider.notifier).importOrDownloadWebFile<Book>(
+        webFile,
+        success: (book) {
+          onClick?.call(book);
+        },
+      );
+    } else if (webFile.isSupportDecompress) {
+      // 压缩文件：先下载再解压选择（对应原项目 importOrDownloadWebFile<Uri>(webFile) { ... }）
+      await ref.read(bookInfoProvider.notifier).importOrDownloadWebFile<String>(
+        webFile,
+        success: (archivePath) async {
+          // 获取压缩包内文件名列表（对应原项目 viewModel.getArchiveFilesName(uri) { fileNames -> ... }）
+          final fileNames = await ref
+              .read(bookInfoProvider.notifier)
+              .getArchiveFilesName(archivePath);
+          if (!mounted) return;
+          if (fileNames.length == 1) {
+            // 仅一个条目：直接导入（对应原项目 viewModel.importArchiveBook(uri, fileNames[0]) { onClick?.invoke(it) }）
+            await ref.read(bookInfoProvider.notifier).importArchiveBook(
+              archivePath,
+              fileNames[0],
+              success: (book) => onClick?.call(book),
+            );
+          } else {
+            // 多个条目：弹出选择对话框（对应原项目 showDecompressFileImportAlert(uri, fileNames, onClick)）
+            _showDecompressFileImportAlert(archivePath, fileNames, onClick);
+          }
+        },
+      );
+    } else {
+      // 不支持的文件类型（对应原项目 alert(title=draw, message=file_not_supported) { neutralButton(open_fun) ... noButton() }）
+      await showDialog(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('提醒'),
+          content: Text('不支持的文件类型: ${webFile.name}'),
+          actions: [
+            // 对应原项目 noButton()
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('否'),
+            ),
+            // 对应原项目 neutralButton(R.string.open_fun) { importOrDownloadWebFile<Uri>(webFile) { openFileUri(it, "*/*") } }
+            TextButton(
+              onPressed: () async {
+                Navigator.of(dialogContext).pop();
+                await ref
+                    .read(bookInfoProvider.notifier)
+                    .importOrDownloadWebFile<String>(
+                  webFile,
+                  success: (filePath) async {
+                    // 对应原项目 openFileUri(it, "*/*")
+                    final result = await OpenFile.open(filePath);
+                    if (!mounted) return;
+                    if (result.type != ResultType.done) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('打开失败: ${result.message}')),
+                      );
+                    }
+                  },
+                );
+              },
+              child: const Text('打开方式'),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  /// 解压后选择书籍弹窗（对应原项目 showDecompressFileImportAlert Line 673-690）
+  ///
+  /// [archiveFilePath] 已下载到本地的压缩包路径
+  /// [fileNames] 压缩包内受支持的书籍文件名列表
+  /// [onSuccess] 选择并导入成功后的回调
+  void _showDecompressFileImportAlert(
+    String archiveFilePath,
+    List<String> fileNames,
+    void Function(Book)? onSuccess,
+  ) {
+    if (fileNames.isEmpty) {
+      // 对应原项目: toastOnUi(R.string.unsupport_archivefile_entry)
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('压缩包内无可支持条目')),
+      );
+      return;
+    }
+
+    // 对应原项目: selector(R.string.import_select_book, fileNames) { ... }
+    showModalBottomSheet(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                '导入选择书籍',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            const Divider(height: 1),
+            ...fileNames.map(
+              (name) => ListTile(
+                title: Text(name),
+                onTap: () async {
+                  Navigator.of(sheetContext).pop();
+                  // 对应原项目: viewModel.importArchiveBook(archiveFileUri, name) { success?.invoke(it) }
+                  await ref.read(bookInfoProvider.notifier).importArchiveBook(
+                    archiveFilePath,
+                    name,
+                    success: (book) => onSuccess?.call(book),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// 分组选择（对应原项目 tvChangeGroup.setOnClickListener）
@@ -1143,12 +1427,10 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
 
     // WebFile 类型书籍：弹出下载选择弹窗（对应原项目 if (book.isWebFile) { showWebFileDownloadAlert { readBook(it) } }）
     if (book.isWebFile) {
-      // TODO: H-12 实现 showWebFileDownloadAlert 弹窗 + ViewModel.importOrDownloadWebFile 完整逻辑
-      // 涉及: showDecompressFileImportAlert / getArchiveFilesName / importArchiveBook
-      // 当前先标记 TODO，等依赖模块完整实现后再补齐
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('WebFile 暂不支持，请等待后续实现')),
-      );
+      _showWebFileDownloadAlert(onClick: (importedBook) async {
+        if (!mounted) return;
+        await openReadBook(context, book: importedBook, inBookshelf: true);
+      });
       return;
     }
 

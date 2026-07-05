@@ -1072,7 +1072,7 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
                 AppConfig.instance.bookImportFileName = controller.text;
                 Navigator.pop(context);
               },
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),

@@ -2827,7 +2827,7 @@ class _ReadBookActivityState extends BaseReadBookActivityState<ReadBookActivity>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),

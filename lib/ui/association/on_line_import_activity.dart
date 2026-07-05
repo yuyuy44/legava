@@ -1,4 +1,4 @@
-/// 在线导入 Screen - 对应原项目 OnLineImportActivity.kt (115行)
+/// 网络导入 Screen - 对应原项目 OnLineImportActivity.kt (115行)
 ///
 /// 功能：
 /// - 网络一键导入
@@ -18,7 +18,7 @@ import 'import_replace_rule_dialog.dart';
 import 'import_rss_source_dialog.dart';
 import 'import_txt_toc_rule_dialog.dart';
 
-/// 在线导入 Screen
+/// 网络导入 Screen
 class OnLineImportActivity extends ConsumerStatefulWidget {
   /// URL
   final String url;
@@ -43,7 +43,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('在线导入')),
+      appBar: AppBar(title: const Text('网络导入')),
       body: const Center(child: CircularProgressIndicator()),
     );
   }
@@ -117,7 +117,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
     }
   }
 
-  /// 处理在线导入
+  /// 处理网络导入
   Future<void> _handleImportOnline(String host, String url) async {
     switch (host) {
       case 'booksource':
@@ -228,7 +228,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
               Navigator.of(context).pop();
               Navigator.of(context).pop();
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -248,7 +248,7 @@ class _OnLineImportActivityState extends ConsumerState<OnLineImportActivity> {
               Navigator.of(context).pop();
               Navigator.of(context).pop();
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),

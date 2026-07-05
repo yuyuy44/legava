@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/entities/book_chapter.dart';
 import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 
 /// 章节换源目录列表项 - 对应原 Android 项目的 ChangeChapterTocAdapter
 class ChangeChapterTocAdapter extends StatelessWidget {
@@ -79,8 +80,9 @@ class ChangeChapterTocAdapter extends StatelessWidget {
             if (isCurrentChapter)
               Icon(
                 Icons.check,
-                // TODO: 需确认原项目颜色源（原项目 item_chapter_list.xml 使用 @color/secondaryText）
-                color: Theme.of(context).colorScheme.primary,
+                color: ColorUtils.getSecondaryTextColor(
+                  Theme.of(context).brightness == Brightness.light,
+                ),
                 size: 20,
               ),
           ],

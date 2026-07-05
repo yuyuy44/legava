@@ -471,9 +471,8 @@ class _AudioPlayActivityState extends ConsumerState<AudioPlayActivity> {
                                         padding: const EdgeInsets.only(right: 8),
                                         child: Text(
                                           '${timeMinute}m',
-                                          // TODO: 需确认原项目颜色源（原项目音频界面时间文本使用 @color/md_white_1000）
-                                          style: TextStyle(
-                                            color: Theme.of(context).primaryColor,
+                                          style: const TextStyle(
+                                            color: Colors.white,
                                           ),
                                         ),
                                       ),

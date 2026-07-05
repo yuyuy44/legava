@@ -105,7 +105,7 @@ class _RuleSubActivityState extends State<RuleSubActivity>
                   'url': urlController.text,
                 });
               },
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),

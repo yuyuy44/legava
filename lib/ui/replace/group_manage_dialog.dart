@@ -104,7 +104,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(controller.text),
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),
@@ -138,7 +138,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(controller.text),
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),
@@ -155,28 +155,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
   }
 
   /// 删除分组
-  // TODO: 原项目 GroupManageDialog.kt 删除分组无确认对话框，需确认是否应删除
   Future<void> _deleteGroup(String group) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: Text('是否确认删除？\n$group'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('否'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('是'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      await ref.read(replaceRuleViewModelProvider.notifier).delGroup(group);
-    }
+    await ref.read(replaceRuleViewModelProvider.notifier).delGroup(group);
   }
 }

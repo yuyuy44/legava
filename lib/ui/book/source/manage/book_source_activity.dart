@@ -302,7 +302,7 @@ class _BookSourceManageScreenState
               _handleMenuAction(context, value, ref);
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(value: 'add_source', child: Text('添加书源')),
+              const PopupMenuItem(value: 'add_source', child: Text('新建书源')),
               const PopupMenuItem(value: 'importLocal', child: Text('本地导入')),
               const PopupMenuItem(value: 'import', child: Text('网络导入')),
               const PopupMenuItem(value: 'importQr', child: Text('二维码导入')),
@@ -1312,7 +1312,7 @@ class _BookSourceManageScreenState
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, controller.text),
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),
@@ -1392,7 +1392,7 @@ class _BookSourceManageScreenState
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, controller.text),
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),

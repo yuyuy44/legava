@@ -561,7 +561,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
                     );
                   }
                 },
-                child: const Text('确定'),
+                child: const Text('确认'),
               ),
             ],
           ),
@@ -608,7 +608,7 @@ class _RssSourceActivityState extends ConsumerState<RssSourceActivity>
                     );
                   }
                 },
-                child: const Text('确定'),
+                child: const Text('确认'),
               ),
             ],
           ),

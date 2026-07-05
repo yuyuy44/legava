@@ -6,6 +6,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/source_config.dart';
 import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
 import 'package:legado_flutter/ui/widget/popup_action.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 import '../info/book_info_view_model.dart';
 import 'change_chapter_source_view_model.dart';
 import 'change_chapter_toc_adapter.dart';
@@ -85,7 +86,7 @@ class _ChangeChapterSourceDialogState
                       Navigator.pop(context);
                       notifier.changeToAllGroup();
                     },
-                    child: const Text('确定'),
+                    child: const Text('确认'),
                   ),
                 ],
               ),
@@ -416,8 +417,6 @@ class _ChangeChapterSourceDialogState
                           : '(${state.selectedGroup})',
                       style: TextStyle(
                         fontSize: 12,
-                        // TODO: 需确认原项目颜色源（原项目分组菜单文本无显式颜色设置）
-                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                   ],
@@ -499,8 +498,9 @@ class _ChangeChapterSourceDialogState
                 state.currentSourceName,
                 style: TextStyle(
                   fontSize: 12,
-                  // TODO: 需确认原项目颜色源（原项目 tv_dur 使用 @color/primaryText）
-                  color: Theme.of(context).colorScheme.primary,
+                  color: ColorUtils.getPrimaryTextColor(
+                    Theme.of(context).brightness == Brightness.light,
+                  ),
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -723,28 +723,7 @@ class _ChangeChapterSourceDialogState
                 final navigator = Navigator.of(context);
                 final messenger = ScaffoldMessenger.of(context);
                 Navigator.pop(context);
-                // 确认删除
-                // TODO: 原项目 ChangeChapterSourceAdapter.kt 删除源无确认对话框（直接调用 deleteSource），需确认是否应删除
-                final confirmed = await showDialog<bool>(
-                  context: this.context,
-                  builder: (context) => AlertDialog(
-                    title: const Text('提醒'),
-                    content: Text(
-                      '是否确认删除？\n${searchBook.originName}',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: const Text('否'),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: const Text('是'),
-                      ),
-                    ],
-                  ),
-                );
-                if (confirmed != true || !mounted) return;
+                if (!mounted) return;
                 // 对应原项目 ChangeChapterSourceDialog.deleteSource Line 346-353:
                 // viewModel.del(searchBook)
                 // if (oldBookUrl == searchBook.bookUrl) {

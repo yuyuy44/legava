@@ -130,7 +130,7 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
               navigator.pop();
               // 数据变化由 flowAll 流式监听自动更新 UI，无需手动刷新
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),

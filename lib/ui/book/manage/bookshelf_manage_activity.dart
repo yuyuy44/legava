@@ -535,7 +535,7 @@ class _BookshelfManageActivityState
                 }
                 Navigator.pop(dialogContext, true);
               },
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),
@@ -592,7 +592,7 @@ class _BookshelfManageActivityState
                 }
                 Navigator.pop(dialogContext, true);
               },
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),

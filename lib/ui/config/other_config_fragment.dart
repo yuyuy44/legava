@@ -664,7 +664,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               }
               Navigator.pop(context);
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -701,7 +701,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               Navigator.pop(context);
               setState(() {});
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -735,7 +735,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               Navigator.pop(context);
               setState(() {});
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -803,7 +803,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               onSave(selectedValue);
               Navigator.pop(context);
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -827,7 +827,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               Navigator.pop(context);
               viewModel.clearCache();
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -851,7 +851,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               Navigator.pop(context);
               viewModel.clearWebViewData();
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -875,7 +875,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               Navigator.pop(context);
               viewModel.shrinkDatabase();
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -1039,7 +1039,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
                   context,
                 ).showSnackBar(const SnackBar(content: Text('直链上传规则已保存')));
               },
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),
@@ -1158,7 +1158,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),

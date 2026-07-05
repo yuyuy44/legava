@@ -165,7 +165,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -286,7 +286,7 @@ class _HttpTtsEditDialogState extends ConsumerState<HttpTtsEditDialog> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('确定'),
+                child: const Text('确认'),
               ),
             ],
           ),

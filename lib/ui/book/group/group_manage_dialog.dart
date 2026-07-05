@@ -110,7 +110,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('确定'),
+          child: const Text('确认'),
         ),
       ],
     );

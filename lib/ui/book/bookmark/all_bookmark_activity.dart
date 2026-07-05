@@ -125,32 +125,6 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
     }
   }
 
-  /// 显示删除确认对话框
-  // TODO: 原项目 AllBookmarkActivity.kt 无对应删除确认对话框（点击仅打开 BookmarkDialog），需确认是否应删除
-  Future<void> _showDeleteConfirmDialog(Bookmark bookmark, int index) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: const Text('是否确认删除？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('否'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('是'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && mounted) {
-      await ref.read(allBookmarkProvider.notifier).deleteBookmark(bookmark);
-    }
-  }
-
   /// 显示书签编辑对话框（对应原项目 Line 78-80）
   Future<void> _showBookmarkDialog(Bookmark bookmark, int position) async {
     await showDialog(
@@ -164,7 +138,7 @@ class _AllBookmarkActivityState extends ConsumerState<AllBookmarkActivity> {
         },
         onDelete: () async {
           Navigator.of(context).pop();
-          await _showDeleteConfirmDialog(bookmark, position);
+          await ref.read(allBookmarkProvider.notifier).deleteBookmark(bookmark);
         },
         onUpdate: (updatedBookmark) async {
           await ref

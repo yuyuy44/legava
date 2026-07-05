@@ -222,7 +222,7 @@ class _ImportReplaceRuleDialogState
                 context,
               ).pop({'groupName': selectedGroup, 'isAddGroup': isAddGroup});
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -468,7 +468,7 @@ class _ImportReplaceRuleDialogState
                         navigator.pop();
                       }
                     : null,
-                child: const Text('确定'),
+                child: const Text('确认'),
               ),
             ],
           ),

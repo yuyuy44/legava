@@ -12,6 +12,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:io';
 import 'dart:async';
@@ -82,10 +83,24 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   final List<Function()> _eventUnsubscribes = [];
 
   /// 列表滚动控制器（对应原项目 binding.rvBookshelf）
-  /// TODO: registerAdapterDataObserver 列表视图在顶部插入项时保持视觉位置
-  /// （原项目 Line 95-111: onItemRangeInserted/onItemRangeMoved 时 scrollToPosition 维持位置）
-  /// Flutter 无 AdapterDataObserver 等价物,需手动检测顶部插入并调整 scroll offset
+  ///
+  /// 顶部插入项时保持视觉位置（对应原项目 BookshelfFragment2.kt Line 95-111
+  /// registerAdapterDataObserver 的 onItemRangeInserted/onItemRangeMoved）：
+  /// 原项目通过 RecyclerView.AdapterDataObserver 监听 positionStart==0 的插入事件,
+  /// 调用 scrollToPosition(firstVisible - itemCount) 维持视觉位置。
+  /// Flutter 无 AdapterDataObserver 等价物, 通过 [_previousBooksLength] /
+  /// [_previousBookUrls] / [_previousGroupId] 手动检测顶部插入,
+  /// 在 [_handleTopInsertion] 中通过 [_scrollController.jumpTo] 调整 offset。
   final ScrollController _scrollController = ScrollController();
+
+  /// 上一次构建时的书籍数量（用于检测顶部插入并保持视觉位置）
+  int _previousBooksLength = 0;
+
+  /// 上一次构建时的书籍 bookUrl 列表（用于检测顶部插入：新列表前 N 项是否为新书）
+  List<String> _previousBookUrls = [];
+
+  /// 上一次构建时的 groupId（用于检测分组切换并重置状态，避免误触发滚动调整）
+  int _previousGroupId = BookGroup.idRoot;
 
   /// 保存 BookshelfNotifier 引用，避免在 dispose 中使用 ref（Riverpod 规范）
   BookshelfViewModel? _bookshelfNotifier;
@@ -386,6 +401,94 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
     return legado_time.TimeUtils.formatRelativeTime(timestamp);
   }
 
+  /// 检测并调整顶部插入时的滚动位置（对应原项目 BookshelfFragment2.kt Line 95-111
+  /// registerAdapterDataObserver 的 onItemRangeInserted / onItemRangeMoved）。
+  ///
+  /// 原项目通过 RecyclerView.AdapterDataObserver 监听 positionStart==0 的插入事件,
+  /// 调用 scrollToPosition(firstVisible - itemCount) 维持视觉位置; 仅 LinearLayoutManager
+  /// (列表布局) 触发此调整, GridLayoutManager (网格布局) 不触发。
+  ///
+  /// Flutter 无 AdapterDataObserver 等价物, 此处通过比较 [_previousBooksLength] /
+  /// [_previousBookUrls] / [_previousGroupId] 与当前 [_currentBooks] / [_currentGroupId]
+  /// 手动检测顶部插入, 并在下一帧通过 [_scrollController.jumpTo] 调整 offset。
+  ///
+  /// 检测条件:
+  /// 1. 跳过初始化 ([_previousBooksLength] == 0)
+  /// 2. 跳过分组切换 ([_previousGroupId] != [_currentGroupId]), 仅重置状态
+  /// 3. 仅列表布局 (bookshelfLayout == 0) 触发, 与原项目 LinearLayoutManager 一致
+  /// 4. 新列表前 insertedCount 项 bookUrl 不在旧列表中, 判定为顶部插入
+  void _handleTopInsertion(List<BookItem> newBooks) {
+    // 跳过初始化: _previousBooksLength == 0 时不调整, 仅记录状态
+    if (_previousBooksLength == 0) {
+      _previousBooksLength = newBooks.length;
+      _previousBookUrls = newBooks.map((b) => b.bookUrl).toList(growable: false);
+      _previousGroupId = _currentGroupId;
+      return;
+    }
+
+    // 分组切换: 重置状态, 避免跨分组误判为顶部插入
+    if (_previousGroupId != _currentGroupId) {
+      _previousBooksLength = newBooks.length;
+      _previousBookUrls = newBooks.map((b) => b.bookUrl).toList(growable: false);
+      _previousGroupId = _currentGroupId;
+      return;
+    }
+
+    // 仅列表布局且新增书籍时检测顶部插入
+    // (对应原项目仅 LinearLayoutManager 启用此逻辑, GridLayoutManager 不触发)
+    final isListLayout = AppConfig.instance.bookshelfLayout == 0;
+    if (isListLayout && newBooks.length > _previousBooksLength) {
+      final insertedCount = newBooks.length - _previousBooksLength;
+      // 检测顶部插入: 新列表前 insertedCount 项 bookUrl 不在旧列表中
+      final oldUrlsSet = Set<String>.from(_previousBookUrls);
+      final newTopItems = newBooks.sublist(0, insertedCount);
+      final isTopInsert =
+          newTopItems.every((b) => !oldUrlsSet.contains(b.bookUrl));
+
+      if (isTopInsert) {
+        // 使用 addPostFrameCallback 确保 scrollController 已 attached 且布局已完成
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (!_scrollController.hasClients) return;
+          final itemHeight = _estimateListItemHeight();
+          // 对应原项目 scrollToPosition(firstVisible - itemCount):
+          // 将 scroll offset 增加 insertedCount * itemHeight, 维持视觉位置
+          _scrollController.jumpTo(
+            _scrollController.offset + insertedCount * itemHeight,
+          );
+        });
+      }
+    }
+
+    _previousBooksLength = newBooks.length;
+    _previousBookUrls = newBooks.map((b) => b.bookUrl).toList(growable: false);
+  }
+
+  /// 估算列表项高度（参考 drag_select_touch_helper.dart 中的 _SliverListFinder 模式）
+  ///
+  /// 通过遍历 render object 树查找 RenderSliverList, 取第一个可见子项的实际高度;
+  /// 失败时回退到默认列表项高度估算值 88.0 (列表项: 封面 70 + padding 12 + 间距 6)。
+  double _estimateListItemHeight() {
+    if (!_scrollController.hasClients) return 88.0;
+    try {
+      final scrollableRenderObject = context.findRenderObject();
+      if (scrollableRenderObject != null) {
+        final visitor = _SliverListFinder();
+        scrollableRenderObject.visitChildren(visitor.visit);
+        final sliverList = visitor.result;
+        if (sliverList != null) {
+          final firstChild = sliverList.firstChild;
+          if (firstChild != null && firstChild.hasSize) {
+            return firstChild.size.height;
+          }
+        }
+      }
+    } catch (_) {
+      // 回退到默认高度
+    }
+    return 88.0;
+  }
+
   /// 获取当前标题（对应原项目 initBooksData 中的标题设置）
   String _getTitle() {
     if (_currentGroupId == BookGroup.idRoot) {
@@ -405,6 +508,9 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
 
     // 更新当前书籍列表
     _updateBooksFromState(bookshelfState);
+
+    // 检测顶部插入并调整滚动位置（对应原项目 registerAdapterDataObserver）
+    _handleTopInsertion(_currentBooks);
 
     final items = _getItems();
     final layout = AppConfig.instance.bookshelfLayout;
@@ -1233,5 +1339,23 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   void upSort() {
     // 对应原项目 Line 123-125: initBooksData()
     _loadBooksForGroup();
+  }
+}
+
+/// 遍历 render object 树查找第一个 RenderSliverList
+/// （参考 drag_select_touch_helper.dart 中的 _SliverListFinder 实现）
+///
+/// 用于 [_estimateListItemHeight] 获取列表项实际高度,
+/// 在调整 scroll offset 维持顶部插入项时视觉位置不变时使用。
+class _SliverListFinder {
+  RenderSliverList? result;
+
+  void visit(RenderObject child) {
+    if (result != null) return;
+    if (child is RenderSliverList) {
+      result = child;
+      return;
+    }
+    child.visitChildren(visit);
   }
 }

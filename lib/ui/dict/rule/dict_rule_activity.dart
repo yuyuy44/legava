@@ -76,7 +76,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
               // 对应原项目 menu_import_onLine
               const PopupMenuItem(
                 value: 'import_online',
-                child: Text('在线导入'),
+                child: Text('网络导入'),
               ),
               // 对应原项目 menu_import_qr
               const PopupMenuItem(
@@ -278,12 +278,12 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
     }
   }
 
-  /// 在线导入（对应原项目 Line 134, 210-240）
+  /// 网络导入（对应原项目 Line 134, 210-240）
   Future<void> _importOnline() async {
     final url = await showDialog<String>(
       context: context,
       builder: (dialogContext) => const ImportUrlDialog(
-        title: '在线导入',
+        title: '网络导入',
         hintText: '输入 URL',
         cacheKey: 'dictRuleUrls',
       ),
@@ -421,34 +421,13 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
   Future<void> _deleteSelection() async {
     if (_selectedRules.isEmpty) return;
 
-    // TODO: 原项目 DictRuleActivity.kt 的 onClickSelectBarMainAction 无确认对话框，需确认是否应删除
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: const Text('是否确认删除？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('否'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('是'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      await ref
-          .read(dictRuleViewModelProvider.notifier)
-          .deleteAll(_selectedRules.toList());
-      setState(() {
-        _selectedRules.clear();
-        _isSelectionMode = false;
-      });
-    }
+    await ref
+        .read(dictRuleViewModelProvider.notifier)
+        .deleteAll(_selectedRules.toList());
+    setState(() {
+      _selectedRules.clear();
+      _isSelectionMode = false;
+    });
   }
 
   // ==================== DictRuleAdapterCallback 实现 ====================

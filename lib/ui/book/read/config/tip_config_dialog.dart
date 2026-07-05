@@ -765,7 +765,7 @@ class _TipConfigDialogState extends State<TipConfigDialog> {
                 Navigator.pop(ctx);
                 onChanged(selectedColor.toARGB32());
               },
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),

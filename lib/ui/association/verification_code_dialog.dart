@@ -91,7 +91,7 @@ class _VerificationCodeDialogState
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem<String>(value: 'ok', child: Text('确定')),
+              const PopupMenuItem<String>(value: 'ok', child: Text('确认')),
               const PopupMenuItem<String>(value: 'disable', child: Text('禁用书源')),
               const PopupMenuItem<String>(value: 'delete', child: Text('删除书源')),
             ],
@@ -170,7 +170,7 @@ class _VerificationCodeDialogState
           onPressed: () async {
             await _submitCode(notifier);
           },
-          child: const Text('确定'),
+          child: const Text('确认'),
         ),
       ],
     );
@@ -257,7 +257,7 @@ class _VerificationCodeDialogState
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),

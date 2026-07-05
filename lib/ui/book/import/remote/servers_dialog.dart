@@ -84,7 +84,7 @@ class _ServersDialogState extends ConsumerState<ServersDialog> {
                           AppConfig().remoteServerId = _selectedServerId;
                           Navigator.of(context).pop();
                         },
-                        child: const Text('确定'),
+                        child: const Text('确认'),
                       ),
                     ],
                   ),

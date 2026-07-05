@@ -317,7 +317,7 @@ class _ImportDictRuleDialogState extends ConsumerState<ImportDictRuleDialog> {
                         navigator.pop();
                       }
                     : null,
-                child: const Text('确定'),
+                child: const Text('确认'),
               ),
             ],
           ),

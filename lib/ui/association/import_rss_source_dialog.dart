@@ -256,7 +256,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                 context,
               ).pop({'groupName': selectedGroup, 'isAddGroup': isAddGroup});
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -498,7 +498,7 @@ class _ImportRssSourceDialogState extends ConsumerState<ImportRssSourceDialog> {
                         navigator.pop();
                       }
                     : null,
-                child: const Text('确定'),
+                child: const Text('确认'),
               ),
             ],
           ),

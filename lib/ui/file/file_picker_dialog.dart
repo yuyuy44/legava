@@ -5,7 +5,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-// AppStrings
+import 'package:legado_flutter/helpers/config/theme_config.dart';
+
 import 'file_picker_view_model.dart';
 import 'handle_file_contract.dart';
 import 'utils/file_picker_icon.dart';
@@ -282,8 +283,7 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
         style: TextStyle(color: _getTextColor(isDirectory, file, notifier)),
       ),
       tileColor: isSelected
-          // TODO: 需确认原项目颜色源（原项目 FilePickerDialog 无对应选中态背景，Flutter 特有实现）
-          ? Theme.of(context).primaryColor.withValues(alpha: 0.1)
+          ? Color(ThemeConfig.getAccentColor()).withValues(alpha: 0.1)
           : null,
       onTap: () {
         if (isLastDir) {

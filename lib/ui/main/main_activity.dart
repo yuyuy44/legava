@@ -204,7 +204,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),
@@ -285,7 +285,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -344,7 +344,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('确定'),
+                child: const Text('确认'),
               ),
             ],
           ),
@@ -617,7 +617,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
                 LocalConfig.password = passwordController.text;
                 Navigator.of(context).pop();
               },
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),
@@ -771,7 +771,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
                       .read(mainViewModelProvider.notifier)
                       .restoreWebDav(name);
                 },
-                child: const Text('确定'),
+                child: const Text('确认'),
               ),
             ],
           ),

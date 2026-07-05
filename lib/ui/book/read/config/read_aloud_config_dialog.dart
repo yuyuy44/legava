@@ -196,7 +196,7 @@ class _ReadAloudConfigDialogState extends State<ReadAloudConfigDialog> {
             if (!mounted) return;
             navigator.pop();
           },
-          child: const Text('确定'),
+          child: const Text('确认'),
         ),
       ],
     );

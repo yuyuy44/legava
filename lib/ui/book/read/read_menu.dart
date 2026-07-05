@@ -1253,7 +1253,7 @@ class _ReadMenuState extends State<ReadMenu> with TickerProviderStateMixin {
               _confirmSkipToChapter = true;
               widget.onSkipToChapter?.call(progress);
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),

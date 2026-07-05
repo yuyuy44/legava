@@ -1001,7 +1001,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, urlController.text.trim()),
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -1388,7 +1388,7 @@ class _BgTextConfigDialogState extends State<BgTextConfigDialog> {
                 Navigator.pop(ctx);
                 onColorSelected(selectedColor);
               },
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),

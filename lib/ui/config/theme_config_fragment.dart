@@ -406,7 +406,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               onPressed: () => Navigator.of(context).pop(),
             ),
             TextButton(
-              child: const Text('确定'),
+              child: const Text('确认'),
               onPressed: () {
                 // 颜色校验（对应原项目 ThemeConfigFragment Line 83-101）
                 if (!isPrimary && isBackground) {
@@ -600,7 +600,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               _upTheme(isNight);
               Navigator.pop(context);
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -726,7 +726,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               }
               Navigator.pop(context);
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -802,7 +802,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               postEvent('RECREATE', '');
               Navigator.pop(context);
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -1013,7 +1013,7 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
               postEvent('RECREATE', '');
               Navigator.pop(context);
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),

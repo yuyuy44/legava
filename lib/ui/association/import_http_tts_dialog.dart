@@ -328,7 +328,7 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
                         }
                       }
                     : null,
-                child: const Text('确定'),
+                child: const Text('确认'),
               ),
             ],
           ),

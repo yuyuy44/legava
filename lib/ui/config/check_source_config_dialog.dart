@@ -137,7 +137,7 @@ class _CheckSourceConfigDialogState
           onPressed: () => Navigator.pop(context),
           child: const Text('取消'),
         ),
-        TextButton(onPressed: _saveConfig, child: const Text('确定')),
+        TextButton(onPressed: _saveConfig, child: const Text('确认')),
       ],
     );
   }

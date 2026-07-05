@@ -109,7 +109,7 @@ class _CoverRuleConfigDialogState extends ConsumerState<CoverRuleConfigDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('取消'),
         ),
-        TextButton(onPressed: _saveCoverRule, child: const Text('确定')),
+        TextButton(onPressed: _saveCoverRule, child: const Text('确认')),
       ],
     );
   }

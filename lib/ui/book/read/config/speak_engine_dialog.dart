@@ -37,7 +37,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
   /// flowAll 的 StreamSubscription（对应原项目 flowAll().collect）
   StreamSubscription<List<HttpTTS>>? _ttsSubscription;
 
-  /// 在线导入URL历史缓存key（对应原项目 ttsUrlKey）
+  /// 网络导入URL历史缓存key（对应原项目 ttsUrlKey）
   static const String _ttsUrlKey = 'ttsUrlKey';
 
   @override
@@ -141,7 +141,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
         const PopupMenuItem(value: 'add', child: Text('添加TTS')),
         const PopupMenuItem(value: 'default', child: Text('导入默认')),
         const PopupMenuItem(value: 'import_local', child: Text('本地导入')),
-        const PopupMenuItem(value: 'import_online', child: Text('在线导入')),
+        const PopupMenuItem(value: 'import_online', child: Text('网络导入')),
         const PopupMenuItem(value: 'export', child: Text('导出全部')),
       ],
     ).then((value) {
@@ -248,7 +248,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
     }
   }
 
-  /// 在线导入（对应原项目 R.id.menu_import_onLine + importAlert）
+  /// 网络导入（对应原项目 R.id.menu_import_onLine + importAlert）
   /// 支持URL历史记录（对应原项目 ACache 缓存URL列表）
   void _importOnline() {
     final controller = TextEditingController();
@@ -260,7 +260,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('在线导入'),
+        title: const Text('网络导入'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -323,7 +323,7 @@ class _SpeakEngineDialogState extends ConsumerState<SpeakEngineDialog> {
                 }
               }
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),

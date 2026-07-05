@@ -97,7 +97,7 @@ class _GroupSelectDialogState extends ConsumerState<GroupSelectDialog> {
             // 返回选中的分组 ID
             Navigator.pop(context, _selectedGroupId);
           },
-          child: const Text('确定'),
+          child: const Text('确认'),
         ),
       ],
     );

@@ -220,7 +220,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),

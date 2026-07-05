@@ -11,6 +11,49 @@
 /// //   + setSlideArea(16, 50)。当前各 Activity 为简化多选实现（长按进入多选 + 单击切换），
 /// //   缺少拖拽批量选择和增量反选功能。需替换为 DragSelectListView 或直接使用
 /// //   AdvanceDragSelectCallback 接入现有 ListView。
+///
+/// // ============================================================================
+/// // 评估结论（2026-07-05，txt_toc_rule_activity 试点集成）
+/// // ============================================================================
+/// // 状态：DragSelectListView 当前实现存在严重架构问题，无法集成到使用 ReorderableListView
+/// //       的 Activity（如 txt_toc_rule_activity）。属于 Flutter 平台限制（规范第 6 条）。
+/// //
+/// // 关键问题（按严重程度排序）：
+/// // 1. [致命] GestureDetector 包裹整个 ListView（build() Line 479）会拦截所有垂直拖拽事件，
+/// //    与 ReorderableListView 的拖拽排序手势直接冲突。Flutter 没有像 Android
+/// //    OnItemTouchListener 那样的协作机制（原项目 DragSelectTouchHelper 仅在已激活选择状态时
+/// //    才拦截 ACTION_MOVE，让 ItemTouchHelper 在其他情况下处理拖拽排序）。
+/// // 2. [致命] 不支持 onReorder。DragSelectListView 内部使用 ListView.builder，无法替代
+/// //    ReorderableListView。原项目通过 RecyclerView + ItemTouchHelper 二者独立组合实现，
+/// //    Flutter 中 ReorderableListView 是封装好的整体 Widget，无法简单合并。
+/// // 3. [中] ScrollController 内部创建（initState Line 250），外部无法传入，无法与
+/// //    PullToRefresh 等集成。
+/// // 4. [中] _getIndexFromPosition（Line 276-293）假设所有项高度相同，仅取 firstChild.height。
+/// //    对可变高度列表会出错。txt_toc_rule 列表项高度一致，此问题不致命。
+/// // 5. [低] GestureDetector 包裹子项（Line 506-516）与外部 GestureDetector 嵌套，
+/// //    事件路由不确定，可能影响子项 onTap。
+/// // 6. [低] _SliverListFinder 只找第一个 RenderSliverList，CustomScrollView 多 SliverList
+/// //    场景会找错。当前单一 ListView 场景不是问题。
+/// //
+/// // 原项目协作机制（无法在 Flutter 直接复现）：
+/// // - DragSelectTouchHelper.attachToRecyclerView() 添加 OnItemTouchListener
+/// // - ItemTouchHelper.attachToRecyclerView() 独立添加，通过 isLongPressDragEnabled 控制
+/// // - DragSelectTouchHelper 仅在 SELECT_STATE_DRAG_FROM_NORMAL/SLIDE 状态下拦截 ACTION_MOVE
+/// // - 关键顺序：activeSlideSelect() 先于 ItemTouchHelper 添加（"need judge selection first"）
+/// //
+/// // 试点集成结论：不修改 txt_toc_rule_activity.dart，保留其 ReorderableListView 简化多选实现。
+/// //
+/// // 推广评估：在不需要 ReorderableListView 拖拽排序的 Activity（如纯列表浏览）中，
+/// //   DragSelectListView 可用，但需先修复问题 3、4、5。在需要拖拽排序的 Activity
+/// //   （txt_toc_rule/rss_source/replace_rule/dict_rule/bookshelf_manage）中无法集成。
+/// //
+/// // 修复建议（未来集成到非拖拽排序场景时）：
+/// // - 问题 3：添加 controller 参数支持外部传入 ScrollController
+/// // - 问题 4：遍历 RenderSliverList 子项累加高度，或要求使用方提供 itemExtent
+/// // - 问题 5：使用 InkWell 替代子项 GestureDetector，或 Listener 仅监听 onPointerDown
+/// // - 问题 1、2：需要自定义 RenderObject 实现 ItemTouchHelper 等效功能，
+/// //   工作量大，可作为 P3 后期单独任务
+/// // ============================================================================
 library;
 
 import 'dart:async'; // Timer

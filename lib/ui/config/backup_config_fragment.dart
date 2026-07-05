@@ -69,7 +69,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),
@@ -358,7 +358,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -426,7 +426,7 @@ class _BackupConfigFragmentState extends ConsumerState<BackupConfigFragment> {
                 BackupConfig.saveIgnoreConfig();
                 Navigator.pop(context);
               },
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),

@@ -308,7 +308,7 @@ class _FileAssociationActivityState
               Navigator.of(context).pop();
               Navigator.of(context).pop();
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -369,7 +369,7 @@ class _FileAssociationActivityState
               Navigator.of(context).pop();
               Navigator.of(context).pop();
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),

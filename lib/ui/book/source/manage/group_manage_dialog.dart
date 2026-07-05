@@ -123,7 +123,7 @@ class _GroupManageDialogState extends State<GroupManageDialog> {
                         IconButton(
                           icon: const Icon(Icons.delete),
                           onPressed: () {
-                            _showDeleteConfirmDialog(context, group);
+                            widget.onDeleteGroup(group);
                           },
                         ),
                       ],
@@ -173,7 +173,7 @@ class _GroupManageDialogState extends State<GroupManageDialog> {
                 }
                 Navigator.pop(context);
               },
-              child: const Text('确定'),
+              child: const Text('确认'),
             ),
           ],
         ),
@@ -181,30 +181,5 @@ class _GroupManageDialogState extends State<GroupManageDialog> {
     } finally {
       controller.dispose();
     }
-  }
-
-  /// 显示删除确认对话框
-  // TODO: 原项目 GroupManageDialog.kt 删除分组无确认对话框，需确认是否应删除
-  void _showDeleteConfirmDialog(BuildContext context, String groupName) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('提醒'),
-        content: Text('是否确认删除？\n$groupName'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('否'),
-          ),
-          TextButton(
-            onPressed: () {
-              widget.onDeleteGroup(groupName);
-              Navigator.pop(context);
-            },
-            child: const Text('是'),
-          ),
-        ],
-      ),
-    );
   }
 }

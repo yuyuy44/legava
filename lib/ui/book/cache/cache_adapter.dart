@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 
 /// 缓存列表项 - 对应原 Android 项目的 item_download.xml
 class CacheAdapter extends StatelessWidget {
@@ -83,8 +84,9 @@ class CacheAdapter extends StatelessWidget {
                         : Icons.download,
                     color: cachedChapters > 0
                         ? Colors.orange
-                        // TODO: 需确认原项目颜色源（原项目 iv_download 使用 @color/primaryText tint）
-                        : Theme.of(context).primaryColor,
+                        : ColorUtils.getPrimaryTextColor(
+                            Theme.of(context).brightness == Brightness.light,
+                          ),
                   ),
                   tooltip: cachedChapters > 0 ? '暂停缓存' : '开始缓存',
                   onPressed: onToggleCache,

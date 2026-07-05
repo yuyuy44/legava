@@ -484,7 +484,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
               Navigator.pop(ctx);
               _addToBookshelf();
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -1551,7 +1551,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -1731,7 +1731,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
             onPressed: () {
               Navigator.pop(context, currentValue);
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -1829,7 +1829,7 @@ class _ReadMangaActivityState extends ConsumerState<ReadMangaActivity>
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, tempValue),
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),

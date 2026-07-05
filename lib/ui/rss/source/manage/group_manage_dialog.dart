@@ -93,7 +93,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
                 }
               }
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -135,7 +135,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
                 }
               }
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -266,7 +266,7 @@ class _GroupManageDialogState extends ConsumerState<GroupManageDialog> {
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
               child: Text(
-                '确定',
+                '确认',
                 style: TextStyle(color: accentColor),
               ),
             ),

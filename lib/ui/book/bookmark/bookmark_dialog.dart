@@ -78,31 +78,9 @@ class _BookmarkDialogState extends State<BookmarkDialog> {
             child: const Text('跳转'),
           ),
         // 删除按钮（仅在编辑模式下显示）
-        // TODO: 原项目 BookmarkDialog.kt 删除书签无确认对话框（tvFooterLeft 直接删除），需确认是否应删除
         if (widget.position >= 0)
           TextButton(
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('提醒'),
-                  content: const Text('是否确认删除？'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('否'),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.pop(context); // 关闭确认对话框
-                        widget.onDelete(); // 调用删除回调
-                      },
-                      child: const Text('是'),
-                    ),
-                  ],
-                ),
-              );
-            },
+            onPressed: widget.onDelete,
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text('删除'),
           ),

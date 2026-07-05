@@ -193,7 +193,7 @@ class _SearchScopeDialogState extends State<SearchScopeDialog> {
             }
             Navigator.pop(context);
           },
-          child: const Text('确定'),
+          child: const Text('确认'),
         ),
       ],
     );

@@ -422,7 +422,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),
@@ -543,7 +543,7 @@ class _RemoteBookActivityState extends ConsumerState<RemoteBookActivity> {
               // 下载完成后递归调用 startRead
               _startRead(remoteBook);
             },
-            child: const Text('确定'),
+            child: const Text('确认'),
           ),
         ],
       ),

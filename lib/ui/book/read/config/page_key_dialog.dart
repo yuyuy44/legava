@@ -251,7 +251,7 @@ class _PageKeyDialogState extends State<PageKeyDialog> {
                                     _nextKeysController.text;
                                 Navigator.pop(context);
                               },
-                              child: const Text('确定'),
+                              child: const Text('确认'),
                             ),
                           ],
                         ),

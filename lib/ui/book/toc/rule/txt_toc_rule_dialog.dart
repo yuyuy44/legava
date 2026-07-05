@@ -129,7 +129,7 @@ class _TxtTocRuleDialogState extends ConsumerState<TxtTocRuleDialog> {
               Navigator.pop(context, _selectedName);
             }
           },
-          child: const Text('确定'),
+          child: const Text('确认'),
         ),
       ],
     );
