@@ -133,11 +133,6 @@ class Backup {
     }
   }
 
-  /// 兼容旧调用方的别名（已弃用，请使用 [autoBack]）
-  ///
-  /// @deprecated 请使用 [autoBack] 以对齐原项目方法名。
-  static Future<void> autoBackup() => autoBack();
-
   /// 检查是否应该备份（对应原项目的 shouldBackup）
   ///
   /// 返回 true 如果距离上次备份超过1天

@@ -50,6 +50,14 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
         Navigator.pop(context);
       }
     });
+
+    // 显示选择菜单（对应原项目 onPostCreate 中的 showSelectMenu）
+    // 移到 initState 避免在 build() 中使用 addPostFrameCallback（项目规范）
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        _showSelectMenu();
+      }
+    });
   }
 
   /// 获取操作选项列表
@@ -408,13 +416,6 @@ class _HandleFileActivityState extends ConsumerState<HandleFileActivity> {
 
   @override
   Widget build(BuildContext context) {
-    // 显示选择菜单
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (ModalRoute.of(context)?.isCurrent == true) {
-        _showSelectMenu();
-      }
-    });
-
     return Scaffold(
       appBar: AppBar(title: Text(_dialogTitle)),
       body: const Center(child: CircularProgressIndicator()),

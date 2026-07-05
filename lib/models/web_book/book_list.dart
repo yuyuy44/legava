@@ -16,10 +16,7 @@ import '../../utils/string_utils.dart';
 import '../../utils/json_extensions.dart'; // JsonExtensions
 import '../../helpers/book/book_help.dart'; // BookHelp
 import 'book_info.dart'; // BookInfoParser
-import '../../helpers/source/book_source_extensions.dart'; // BookSourceExtensions
 import '../debug.dart'; // Debug
-
-/// BookSource扩展 - 添加getBookType方法（已移除，使用 BookSource.getBookType()）
 
 /// SearchBook扩展 - 实现RuleDataInterface
 extension SearchBookRuleDataExtension on SearchBook {
@@ -390,31 +387,6 @@ class BookListParser {
       Debug.log(sourceUrl: source.bookSourceUrl, msg: '解析搜索项失败: $e');
       return null;
     }
-  }
-
-  /// 解析发现页分类（已废弃，请使用 source.exploreKinds()）
-  ///
-  /// @deprecated 使用 [BookSourceExtensions.exploreKinds] 代替
-  @Deprecated('Use source.exploreKinds() instead')
-  static Future<Map<String, List<String>>> parseExploreKinds(
-    BookSource source,
-    String ruleExploreUrl,
-  ) async {
-    // 委托给 BookSource 扩展方法
-    final kinds = await source.exploreKinds();
-
-    // 转换为 Map 格式（保持向后兼容）
-    final kindsMap = <String, List<String>>{};
-    for (final kind in kinds) {
-      if (kind.title.isNotEmpty) {
-        final urlList = kind.url != null && kind.url!.isNotEmpty
-            ? [kind.url!]
-            : <String>[];
-        kindsMap[kind.title] = urlList;
-      }
-    }
-
-    return kindsMap;
   }
 
   /// 验证发现页 JSON 格式（对应原项目 checkExploreJson）

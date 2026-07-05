@@ -56,7 +56,6 @@ export 'web_book/web_book.dart';
 export 'local_book/local_book.dart';
 export 'rss/rss.dart';
 export 'rss/rss_parsers.dart';  // RSS解析器
-export 'remote/remote.dart';
 
 // AnalyzeRule模块（规则解析引擎）
 export 'analyze_rule/analyze_rule.dart';

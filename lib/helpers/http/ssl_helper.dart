@@ -202,10 +202,4 @@ class SSLHelper {
     
     return base64Decode(base64);
   }
-
-  /// 创建忽略SSL错误的HTTP客户端（仅用于调试）
-  @Deprecated('Only for debugging, not for production')
-  static HttpClient createUnsafeClient() {
-    return badSslClient();
-  }
 }

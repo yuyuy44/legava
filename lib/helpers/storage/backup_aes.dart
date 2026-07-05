@@ -83,11 +83,6 @@ class BackupAES {
     return utf8.decode(decrypted);
   }
 
-  /// 解密 Base64 字符串（旧接口，保留以向后兼容）
-  ///
-  /// @deprecated 请使用 [decryptStr] 以对齐原项目命名。
-  String decryptBase64(String encryptedData) => decryptStr(encryptedData);
-
   /// 加密数据
   ///
   /// 对应原项目: class BackupAES : AES(...)

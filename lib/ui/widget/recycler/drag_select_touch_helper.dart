@@ -6,11 +6,11 @@
 /// - 支持自动滚动
 /// - 支持网格和列表布局
 ///
-/// // TODO: [P3阶段] 集成到各 Activity（book_source/txt_toc_rule/rss_source/replace_rule/
-/// //   dict_rule/bookshelf_manage），原项目 6 个 Adapter 均使用 Mode.ToggleAndReverse 模式
-/// //   + setSlideArea(16, 50)。当前各 Activity 为简化多选实现（长按进入多选 + 单击切换），
-/// //   缺少拖拽批量选择和增量反选功能。需替换为 DragSelectListView 或直接使用
-/// //   AdvanceDragSelectCallback 接入现有 ListView。
+/// // TODO: [平台限制] 原项目 6 个 Adapter（book_source/txt_toc_rule/rss_source/
+/// //   replace_rule/dict_rule/bookshelf_manage）使用 Mode.ToggleAndReverse + setSlideArea(16,50)
+/// //   实现拖拽多选。Flutter 平台限制：GestureDetector 与 ReorderableListView 拖拽排序手势冲突，
+/// //   无法同时实现拖拽排序+拖拽多选（详见下方评估结论）。各 Activity 暂用简化多选实现
+/// //   （长按进入多选 + 单击切换），缺少拖拽批量选择和增量反选功能。
 ///
 /// // ============================================================================
 /// // 评估结论（2026-07-05，txt_toc_rule_activity 试点集成）

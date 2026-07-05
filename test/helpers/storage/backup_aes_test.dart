@@ -67,22 +67,22 @@ void main() {
       });
     });
 
-    // ==================== encryptBase64/decryptBase64 round-trip ====================
+    // ==================== encryptBase64/decryptStr round-trip ====================
 
-    group('encryptBase64/decryptBase64 round-trip', () {
-      test('encryptBase64 then decryptBase64 returns original string', () {
+    group('encryptBase64/decryptStr round-trip', () {
+      test('encryptBase64 then decryptStr returns original string', () {
         final aes = BackupAES(password: 'testPassword');
         const original = 'Hello, World!';
         final encrypted = aes.encryptBase64(original);
-        final decrypted = aes.decryptBase64(encrypted);
+        final decrypted = aes.decryptStr(encrypted);
         expect(decrypted, equals(original));
       });
 
-      test('encryptBase64 then decryptBase64 with empty password', () {
+      test('encryptBase64 then decryptStr with empty password', () {
         final aes = BackupAES();
         const original = 'Hello, World!';
         final encrypted = aes.encryptBase64(original);
-        final decrypted = aes.decryptBase64(encrypted);
+        final decrypted = aes.decryptStr(encrypted);
         expect(decrypted, equals(original));
       });
 
@@ -109,7 +109,7 @@ void main() {
         final aes = BackupAES(password: 'testPassword');
         const original = '';
         final encrypted = aes.encryptBase64(original);
-        final decrypted = aes.decryptBase64(encrypted);
+        final decrypted = aes.decryptStr(encrypted);
         expect(decrypted, equals(original));
       });
 
@@ -117,7 +117,7 @@ void main() {
         final aes = BackupAES(password: 'testPassword');
         final original = 'A' * 10000;
         final encrypted = aes.encryptBase64(original);
-        final decrypted = aes.decryptBase64(encrypted);
+        final decrypted = aes.decryptStr(encrypted);
         expect(decrypted, equals(original));
       });
 
@@ -125,7 +125,7 @@ void main() {
         final aes = BackupAES(password: 'testPassword');
         const original = '!@#\$%^&*()_+-=[]{}|;:",.<>?/~`\\\n\t\r';
         final encrypted = aes.encryptBase64(original);
-        final decrypted = aes.decryptBase64(encrypted);
+        final decrypted = aes.decryptStr(encrypted);
         expect(decrypted, equals(original));
       });
 
@@ -133,7 +133,7 @@ void main() {
         final aes = BackupAES(password: 'testPassword');
         const original = '你好，世界！阅读是一款开源的安卓阅读软件';
         final encrypted = aes.encryptBase64(original);
-        final decrypted = aes.decryptBase64(encrypted);
+        final decrypted = aes.decryptStr(encrypted);
         expect(decrypted, equals(original));
       });
 
@@ -141,7 +141,7 @@ void main() {
         final aes = BackupAES(password: 'testPassword');
         const original = 'Hello 世界 🌍 こんにちは 안녕하세요 مرحبا';
         final encrypted = aes.encryptBase64(original);
-        final decrypted = aes.decryptBase64(encrypted);
+        final decrypted = aes.decryptStr(encrypted);
         expect(decrypted, equals(original));
       });
 
@@ -149,7 +149,7 @@ void main() {
         final aes = BackupAES(password: 'testPassword');
         const original = '{"key": "value", "number": 42, "nested": {"a": 1}}';
         final encrypted = aes.encryptBase64(original);
-        final decrypted = aes.decryptBase64(encrypted);
+        final decrypted = aes.decryptStr(encrypted);
         expect(decrypted, equals(original));
       });
 
@@ -203,17 +203,12 @@ void main() {
         final decryptAes = BackupAES(password: 'wrongPassword');
         const original = 'Hello, World!';
         final encrypted = encryptAes.encryptBase64(original);
-        // Decrypting with wrong password should either throw or return garbage
-        // The decryptBase64 catches exceptions and returns the input, so we test
-        // that the result is NOT the original plaintext
-        try {
-          final decrypted = decryptAes.decryptBase64(encrypted);
-          // If it doesn't throw, the result should not match the original
-          expect(decrypted, isNot(equals(original)));
-        } catch (e) {
-          // If it throws, that's also acceptable behavior
-          expect(e, isNotNull);
-        }
+        // 对齐原项目 Hutool AES.decryptStr：解密失败抛出异常（由调用方决定回退）
+        // 用错误密码解密应抛出异常（PKCS7 填充验证失败或 Base64 解码失败）
+        expect(
+          () => decryptAes.decryptStr(encrypted),
+          throwsA(anything),
+        );
       });
 
       test('wrong password on raw encrypt/decrypt produces different data', () {
@@ -313,7 +308,7 @@ void main() {
         // Should not throw and should produce valid encryption
         const original = 'test data';
         final encrypted = aes.encryptBase64(original);
-        final decrypted = aes.decryptBase64(encrypted);
+        final decrypted = aes.decryptStr(encrypted);
         expect(decrypted, equals(original));
       });
     });
@@ -327,15 +322,6 @@ void main() {
         const invalidBase64 = 'not-valid-base64!!!';
         expect(
           () => aes.decryptStr(invalidBase64),
-          throwsA(anything),
-        );
-      });
-
-      test('decryptBase64 别名与 decryptStr 行为一致', () {
-        final aes = BackupAES(password: 'testPassword');
-        const invalidBase64 = 'not-valid-base64!!!';
-        expect(
-          () => aes.decryptBase64(invalidBase64),
           throwsA(anything),
         );
       });
