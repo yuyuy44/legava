@@ -65,32 +65,22 @@ class JsonUtils {
   /// 使 Flutter 代码能兼容原项目的标准 JSON 格式。
   ///
   /// 例如: {"sourceUrl": "..."} -> {"source_url": "..."}
+  ///
+  /// 注意：仅处理顶层键，不递归处理嵌套 Map。
+  /// 原因：嵌套规则对象（SearchRule、ExploreRule 等）的字段使用 camelCase
+  /// （如 bookList、name、author），它们的 fromJson 方法期望 camelCase 键名。
+  /// 递归处理会将 bookList 错误转为 book_list，导致解析失败返回 null。
   static Map<String, dynamic> camelToSnakeKeys(Map<String, dynamic> json) {
     final result = <String, dynamic>{};
     for (final entry in json.entries) {
       final snakeKey = _camelToSnake(entry.key);
       final value = entry.value;
 
-      // 递归处理嵌套 Map
-      dynamic convertedValue;
-      if (value is Map<String, dynamic>) {
-        convertedValue = camelToSnakeKeys(value);
-      } else if (value is List) {
-        convertedValue = value.map((item) {
-          if (item is Map<String, dynamic>) {
-            return camelToSnakeKeys(item);
-          }
-          return item;
-        }).toList();
-      } else {
-        convertedValue = value;
-      }
-
       // 如果 snake_case 键已存在，优先保留已有的（避免覆盖数据库格式数据）
       if (!json.containsKey(snakeKey) || snakeKey == entry.key) {
-        result[snakeKey] = convertedValue;
+        result[snakeKey] = value;
       } else {
-        result[entry.key] = convertedValue;
+        result[entry.key] = value;
       }
     }
     return result;

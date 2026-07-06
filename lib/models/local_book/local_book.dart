@@ -466,7 +466,10 @@ class LocalBookUtils {
           originName: fileName,
           latestChapterTime: updateTime,
           order: await _getMinOrder() - 1,
-          tocUrl: filePath,
+          // tocUrl 不设置：对应原项目默认为空字符串，
+          // 由 TextFile._getChapterList 在首次加载时自动检测 TOC 规则并赋值。
+          // 之前错误地设置为 filePath，导致文件路径被当作正则规则，
+          // 章节解析失败（RegExp 路径含特殊字符如 \ 和 : 会报错或匹配失败）。
           origin: BookType.localTag,
           durChapterIndex: 0,
           durChapterPos: 0,
@@ -505,8 +508,12 @@ class LocalBookUtils {
 
   /// 分析文件名提取书名和作者（对应原项目 Line 337-375: analyzeNameAuthor）
   static Future<(String, String)> _analyzeNameAuthor(String fileName) async {
-    // 去除扩展名（对应原项目 Line 338）
-    final tempFileName = fileName.split('.').first;
+    // 去除扩展名（对应原项目 Line 338: fileName.substringBeforeLast(".")）
+    // 注意：必须只移除最后一个 "." 后的部分（扩展名），
+    // 不能用 split('.').first，否则文件名 "my.book.name.txt" 会变成 "my"
+    final lastDotIndex = fileName.lastIndexOf('.');
+    final tempFileName =
+        lastDotIndex > 0 ? fileName.substring(0, lastDotIndex) : fileName;
 
     var name = '';
     var author = '';
@@ -580,10 +587,12 @@ class LocalBookUtils {
 
       // 如果没有匹配到模式，使用默认格式化（对应原项目 Line 370-372）
       name = _formatBookName(tempFileName);
-      final remainingText = tempFileName.replaceFirst(name, '');
+      // 对齐原项目: tempFileName.replace(name, "") 替换所有出现
+      final remainingText = tempFileName.replaceAll(name, '');
       author = _formatBookAuthor(remainingText);
 
       // 如果作者长度等于原文长度，说明没有提取到有效作者
+      // 对齐原项目: takeIf { it.length != tempFileName.length } ?: ""
       if (author.length == tempFileName.length) {
         author = '';
       }
@@ -1122,7 +1131,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
 
     return Book(
       bookUrl: filePath,
-      tocUrl: filePath,
+      tocUrl: '',
       origin: BookType.localTag,
       originName: fileName,
       name: fileName,
@@ -1154,7 +1163,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
 
     return Book(
       bookUrl: filePath,
-      tocUrl: filePath,
+      tocUrl: '',
       origin: BookType.localTag,
       originName: fileName,
       name: tempBook.name.isNotEmpty ? tempBook.name : fileName,
@@ -1185,7 +1194,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
 
     return Book(
       bookUrl: filePath,
-      tocUrl: filePath,
+      tocUrl: '',
       origin: BookType.localTag,
       originName: fileName,
       name: tempBook.name.isNotEmpty ? tempBook.name : fileName,
@@ -1217,7 +1226,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
 
     return Book(
       bookUrl: filePath,
-      tocUrl: filePath,
+      tocUrl: '',
       origin: BookType.localTag,
       originName: fileName,
       name: tempBook.name.isNotEmpty ? tempBook.name : fileName,
@@ -1249,7 +1258,7 @@ class LocalBookNotifier extends StateNotifier<LocalBookState> {
 
     return Book(
       bookUrl: filePath,
-      tocUrl: filePath,
+      tocUrl: '',
       origin: BookType.localTag,
       originName: fileName,
       name: tempBook.name.isNotEmpty ? tempBook.name : fileName,

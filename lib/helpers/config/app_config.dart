@@ -1358,6 +1358,16 @@ class AppConfig {
   /// 无需重启应用即可应用新语言（对应原项目 appCtx.restart() 的替代方案）
   final ValueNotifier<Locale> localeNotifier = ValueNotifier(Locale('zh'));
 
+  /// 主题变更通知器（用于 MaterialApp 重建以应用新主题）
+  ///
+  /// Flutter 中无 Activity.recreate() 等价物，原项目通过 postEvent(RECREATE)
+  /// 触发 Activity 重建以应用新主题。Flutter 端通过此 ValueNotifier 通知
+  /// LegadoApp 重建 MaterialApp，使 ThemeAdapter.lightTheme/darkTheme/themeMode
+  /// 重新求值，从而应用新的主题色和主题模式。
+  ///
+  /// 触发点：ThemeConfig.applyTheme 末尾递增此值（覆盖 applyDayNight 与 _upTheme 路径）
+  final ValueNotifier<int> themeNotifier = ValueNotifier(0);
+
   /// 从语言设置值获取 Locale
   ///
   /// 对齐原项目 res/values-* 目录支持的语言：

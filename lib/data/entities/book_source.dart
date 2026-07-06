@@ -184,22 +184,75 @@ class BookSource with JsExtensions, BaseSource {
   });
 
   /// 从 JSON 反序列化，兼容 camelCase（原项目格式）和 snake_case（数据库格式）
+  ///
+  /// 顶层键使用 `camelToSnakeKeys` 转 snake_case（对齐数据库字段名）。
+  /// 嵌套规则对象（rule_search、rule_explore 等）的 fromJson 方法期望
+  /// camelCase 键名（如 `bookList`），但部分导入 JSON 文件使用 snake_case
+  /// （如 `book_list`），会导致解析失败返回 null。
+  /// 此处对嵌套规则 Map 调用 `snakeToCamelKeys` 转换为 camelCase，
+  /// 确保无论输入使用哪种格式，嵌套规则对象的 fromJson 都能正确解析。
   factory BookSource.fromJson(Map<String, dynamic> json) {
     // loginUi 可能是 List（原项目兼容处理：List→JSON字符串）
     if (json['loginUi'] is List) {
       json = Map<String, dynamic>.from(json);
       json['loginUi'] = jsonEncode(json['loginUi']);
     }
-    return _$BookSourceFromJson(JsonUtils.camelToSnakeKeys(json));
+    final snakeJson = JsonUtils.camelToSnakeKeys(json);
+    // 转换嵌套规则对象的键为 camelCase（rule_search、rule_explore 等）
+    const ruleKeys = [
+      'rule_explore',
+      'rule_search',
+      'rule_book_info',
+      'rule_toc',
+      'rule_content',
+      'rule_review',
+    ];
+    for (final ruleKey in ruleKeys) {
+      final rule = snakeJson[ruleKey];
+      if (rule is Map<String, dynamic>) {
+        snakeJson[ruleKey] = JsonUtils.snakeToCamelKeys(rule);
+      } else if (rule is Map) {
+        // 兼容 _Map<dynamic, dynamic> 类型（来自 isolate 解码）
+        snakeJson[ruleKey] = JsonUtils.snakeToCamelKeys(
+          Map<String, dynamic>.from(rule),
+        );
+      }
+    }
+    return _$BookSourceFromJson(snakeJson);
   }
 
   /// 序列化为 JSON，排除 JsExtensions.source 字段
   ///
   /// source 字段来自 JsExtensions mixin，是运行时 JS 执行上下文属性，
   /// 不是数据字段，原项目 GSON 不会序列化它。
+  ///
+  /// 修复：json_serializable 生成的 _$BookSourceToJson 不会递归调用嵌套规则对象的
+  /// toJson（直接放 ExploreRule/SearchRule/... 实例），导致 BookSource.fromJson(toJson())
+  /// 在 cast `json['rule_explore'] as Map<String, dynamic>` 时失败
+  /// （type 'ExploreRule' is not a subtype of type 'Map<String, dynamic>'）。
+  /// 此处手动递归调用嵌套对象的 toJson，确保所有字段为 Map<String, dynamic>。
   Map<String, dynamic> toJson() {
     final json = _$BookSourceToJson(this);
     json.remove('source'); // 排除 JsExtensions.source 字段
+    // 手动递归序列化嵌套规则对象（json_serializable 生成器问题）
+    if (ruleExplore != null) {
+      json['rule_explore'] = ruleExplore!.toJson();
+    }
+    if (ruleSearch != null) {
+      json['rule_search'] = ruleSearch!.toJson();
+    }
+    if (ruleBookInfo != null) {
+      json['rule_book_info'] = ruleBookInfo!.toJson();
+    }
+    if (ruleToc != null) {
+      json['rule_toc'] = ruleToc!.toJson();
+    }
+    if (ruleContent != null) {
+      json['rule_content'] = ruleContent!.toJson();
+    }
+    if (ruleReview != null) {
+      json['rule_review'] = ruleReview!.toJson();
+    }
     return json;
   }
 

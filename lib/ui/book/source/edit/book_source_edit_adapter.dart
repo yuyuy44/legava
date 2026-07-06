@@ -29,9 +29,6 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
   /// 单行字段对应的 TextEditingController（轻量，无需语法高亮）
   final Map<String, TextEditingController> _textControllers = {};
 
-  /// 每个字段的当前行数（用于动态高度计算）
-  final Map<String, int> _lineCounts = {};
-
   /// 行高（对齐 CodeForge 默认 fontSize=14 + 行间距）
   static const double _lineHeight = 20.0;
 
@@ -55,24 +52,6 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
     }
     _textControllers.clear();
     super.dispose();
-  }
-
-  /// 计算文本的行数（对齐原项目 EditText 的自适应行数行为）
-  int _calculateLineCount(String text) {
-    if (text.isEmpty) return _minDisplayLines;
-    final lines = text.split('\n');
-    return lines.length;
-  }
-
-  /// 计算编辑框的动态高度
-  ///
-  /// 高度 = min(实际行数, maxLines) * 行高 + 内边距
-  /// 当内容行数少于 maxLines 时，编辑框自动缩小到实际行数
-  /// 当内容行数超过 maxLines 时，编辑框固定为 maxLines 行高并出现滚动条
-  double _calculateHeight(String key, int maxLines) {
-    final lineCount = _lineCounts[key] ?? _minDisplayLines;
-    final displayLines = lineCount.clamp(_minDisplayLines, maxLines);
-    return displayLines * _lineHeight + _verticalPadding;
   }
 
   @override
@@ -205,11 +184,7 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
         controller.text = editEntity.value!;
       }
       _controllers[editEntity.key] = controller;
-      // 初始化行数计数
-      _lineCounts[editEntity.key] = _calculateLineCount(editEntity.value ?? '');
     }
-
-    final height = _calculateHeight(editEntity.key, editEntity.maxLines);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -247,15 +222,13 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
               controller: _controllers[editEntity.key]!,
               hintText: editEntity.hint,
               maxLines: editEntity.maxLines,
-              height: height,
+              lineHeight: _lineHeight,
+              verticalPadding: _verticalPadding,
+              minDisplayLines: _minDisplayLines,
               onChanged: (value) {
                 widget.onValueChanged(editEntity.key, value);
-                // 更新行数计数并重建以调整高度
-                final newLineCount = _calculateLineCount(value);
-                if (newLineCount != _lineCounts[editEntity.key]) {
-                  _lineCounts[editEntity.key] = newLineCount;
-                  setState(() {});
-                }
+                // 触发重建以重新计算高度（TextPainter 会测量实际行数）
+                setState(() {});
               },
               onFocusChanged: () {
                 widget.onFocusChanged?.call(editEntity.key);
@@ -269,11 +242,16 @@ class BookSourceEditAdapterState extends State<BookSourceEditAdapter> {
 }
 
 /// CodeView 包装器 - 自动添加语法高亮模式
+///
+/// 使用 LayoutBuilder + TextPainter 动态计算文本实际高度（包含换行符和自动换行），
+/// 对齐原项目 EditText 的自适应行数行为。
 class _CodeViewWithSyntaxHighlight extends StatefulWidget {
   final CodeForgeController controller;
   final String? hintText;
   final int maxLines;
-  final double height;
+  final double lineHeight;
+  final double verticalPadding;
+  final int minDisplayLines;
   final ValueChanged<String> onChanged;
   final VoidCallback? onFocusChanged;
 
@@ -282,7 +260,9 @@ class _CodeViewWithSyntaxHighlight extends StatefulWidget {
     required this.controller,
     this.hintText,
     required this.maxLines,
-    required this.height,
+    required this.lineHeight,
+    required this.verticalPadding,
+    required this.minDisplayLines,
     required this.onChanged,
     this.onFocusChanged,
   });
@@ -296,15 +276,17 @@ class _CodeViewWithSyntaxHighlightState
     extends State<_CodeViewWithSyntaxHighlight> {
   late FocusNode _focusNode;
 
+  /// 高度缓存：(text, width) → 计算结果
+  /// 对齐 project_memory 规范：LayoutBuilder 内 TextPainter 测量需按 (text, style, maxWidth, maxLines) 键缓存
+  String? _cachedText;
+  double? _cachedWidth;
+  double? _cachedHeight;
+
   @override
   void initState() {
     super.initState();
     _focusNode = FocusNode();
     _focusNode.addListener(_onFocusChange);
-    // 注：原 _CodeViewState.initState() 已经调用 _addLegadoPatterns()，
-    // 此处无需再次通过 dynamic 调用 addLegadoPattern/addJsonPattern/addJsPattern
-    // （这些方法在 _CodeViewState 中并不存在，之前的调用会抛出 NoSuchMethodError
-    // 被 catch 静默吞掉，白白增加主线程负担，65 个实例 = 195 次异常构造与捕获）
   }
 
   void _onFocusChange() {
@@ -320,32 +302,94 @@ class _CodeViewWithSyntaxHighlightState
     super.dispose();
   }
 
+  /// 使用 TextPainter 测量文本实际高度（包含自动换行）
+  ///
+  /// 算法：
+  /// 1. 用 TextPainter 布局文本（给 maxWidth 约束）
+  /// 2. 取其高度并除以行高得到实际行数
+  /// 3. clamp 到 [minDisplayLines, maxLines]
+  /// 4. 返回 最终高度 = displayLines * lineHeight + verticalPadding
+  double _calculateHeight(String text, double maxWidth) {
+    // 缓存命中检查
+    if (_cachedText == text && _cachedWidth == maxWidth && _cachedHeight != null) {
+      return _cachedHeight!;
+    }
+
+    // 空文本使用最小高度
+    if (text.isEmpty) {
+      final h = widget.minDisplayLines * widget.lineHeight + widget.verticalPadding;
+      _cachedText = text;
+      _cachedWidth = maxWidth;
+      _cachedHeight = h;
+      return h;
+    }
+
+    // 用 TextPainter 测量文本实际高度
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontFamily: 'monospace',
+          fontSize: 14,
+        ),
+      ),
+      textAlign: TextAlign.left,
+      textDirection: TextDirection.ltr,
+      maxLines: widget.maxLines,
+    );
+    painter.layout(maxWidth: maxWidth);
+    final measuredHeight = painter.height;
+    painter.dispose();
+
+    // 转换为行数并 clamp
+    final actualLines = (measuredHeight / widget.lineHeight).ceil();
+    final displayLines = actualLines.clamp(widget.minDisplayLines, widget.maxLines);
+    final h = displayLines * widget.lineHeight + widget.verticalPadding;
+
+    // 更新缓存
+    _cachedText = text;
+    _cachedWidth = maxWidth;
+    _cachedHeight = h;
+    return h;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Focus(
       focusNode: _focusNode,
-      child: SizedBox(
-        height: widget.height,
-        // OverflowBox 用于避免父容器裁剪长按选择菜单（对应原项目 EditText 的长按菜单可超出边界）
-        // 修正：maxHeight 不能为 double.infinity，否则 CodeForge 拿到无限高度约束，
-        // 需要为整段文本布局所有行（无法走滚动裁剪路径），大文本场景会卡死。
-        // 改为有限值（widget.height + 60）给长按菜单预留余量即可。
-        child: OverflowBox(
-          maxHeight: widget.height + 60,
-          alignment: Alignment.topLeft,
-          child: CodeView(
-            controller: widget.controller,
-            hintText: widget.hintText,
-            enableSyntaxHighlight: true,
-            onChanged: widget.onChanged,
-            // 滚动条自动隐藏（仅在滚动时显示，不始终占用空间）
-            scrollbarDecoration: ScrollbarDecoration(
-              thumbVisibility: false,
-              thickness: 6,
-              showLineNumberIndicator: false,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // LayoutBuilder 提供的 maxWidth 即编辑器可用宽度
+          // 用于 TextPainter 测量换行后的实际行数
+          final availableWidth = constraints.maxWidth.isFinite
+              ? constraints.maxWidth
+              : double.infinity;
+          final text = widget.controller.text;
+          final height = _calculateHeight(text, availableWidth);
+
+          return SizedBox(
+            height: height,
+            // OverflowBox 用于避免父容器裁剪长按选择菜单
+            // （对应原项目 EditText 的长按菜单可超出边界）
+            // maxHeight 为有限值，避免 CodeForge 拿到无限高度约束导致大文本卡死
+            child: OverflowBox(
+              maxHeight: height + 60,
+              alignment: Alignment.topLeft,
+              child: CodeView(
+                controller: widget.controller,
+                hintText: widget.hintText,
+                enableSyntaxHighlight: true,
+                onChanged: widget.onChanged,
+                // 滚动条自动隐藏（仅在滚动时显示，不始终占用空间）
+                scrollbarDecoration: ScrollbarDecoration(
+                  thumbVisibility: false,
+                  thickness: 6,
+                  showLineNumberIndicator: false,
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

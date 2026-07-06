@@ -3,20 +3,23 @@
 /// 对应原项目的 BookSourceDao.kt
 library;
 
-import 'package:drift/drift.dart';
 import 'dart:convert'; // JSON 序列化/反序列化
+
+import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart'; // debugPrint
+
+import '../../constants/app_pattern.dart'; // AppPattern
 import '../app_database_schema.dart';
 import '../entities/book_source.dart' as bs;
 import '../entities/book_source_part.dart'; // BookSourcePart
-import 'search_book_dao.dart'; // SearchBookDao（级联删除用）
+import '../entities/rule/book_info_rule.dart';
+import '../entities/rule/content_rule.dart';
 // 导入 Rule 类用于解析
 import '../entities/rule/explore_rule.dart';
-import '../entities/rule/search_rule.dart';
-import '../entities/rule/book_info_rule.dart';
-import '../entities/rule/toc_rule.dart';
-import '../entities/rule/content_rule.dart';
 import '../entities/rule/review_rule.dart';
-import '../../constants/app_pattern.dart'; // AppPattern
+import '../entities/rule/search_rule.dart';
+import '../entities/rule/toc_rule.dart';
+import 'search_book_dao.dart'; // SearchBookDao（级联删除用）
 
 part 'book_source_dao.g.dart';
 
@@ -268,12 +271,12 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     // @Delete
     await transaction(() async {
       // 级联删除搜索结果（drift 未定义外键约束，需手动级联）
-      await SearchBookDao(attachedDatabase).deleteByOrigin(
-        bookSource.bookSourceUrl,
-      );
+      await SearchBookDao(
+        attachedDatabase,
+      ).deleteByOrigin(bookSource.bookSourceUrl);
       await (delete(
-        bookSources,
-      )..where((tbl) => tbl.bookSourceUrl.equals(bookSource.bookSourceUrl)))
+            bookSources,
+          )..where((tbl) => tbl.bookSourceUrl.equals(bookSource.bookSourceUrl)))
           .go();
     });
   }
@@ -307,18 +310,16 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
       if (bookSourcesList != null && bookSourcesList.isNotEmpty) {
         // 级联删除搜索结果（drift 未定义外键约束，需手动级联）
         for (final item in bookSourcesList) {
-          await SearchBookDao(attachedDatabase).deleteByOrigin(
-            item.bookSourceUrl,
-          );
+          await SearchBookDao(
+            attachedDatabase,
+          ).deleteByOrigin(item.bookSourceUrl);
         }
         // 对应原项目 BookSourceDao.kt Line 270-275
         await batch((b) {
           for (final item in bookSourcesList) {
             b.delete(
               bookSources,
-              BookSourcesCompanion(
-                bookSourceUrl: Value(item.bookSourceUrl),
-              ),
+              BookSourcesCompanion(bookSourceUrl: Value(item.bookSourceUrl)),
             );
           }
         });
@@ -335,18 +336,16 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     await transaction(() async {
       // 级联删除搜索结果（drift 未定义外键约束，需手动级联）
       for (final source in sources) {
-        await SearchBookDao(attachedDatabase).deleteByOrigin(
-          source.bookSourceUrl,
-        );
+        await SearchBookDao(
+          attachedDatabase,
+        ).deleteByOrigin(source.bookSourceUrl);
       }
       await batch((b) {
         for (final source in sources) {
           // 对应原项目 Line 273: delete(bs.bookSourceUrl)
           b.delete(
             bookSources,
-            BookSourcesCompanion(
-              bookSourceUrl: Value(source.bookSourceUrl),
-            ),
+            BookSourcesCompanion(bookSourceUrl: Value(source.bookSourceUrl)),
           );
         }
       });
@@ -1268,8 +1267,10 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     if (jsonStr == null || jsonStr.isEmpty) return null;
     try {
       final json = jsonDecode(jsonStr) as Map<String, dynamic>;
+      debugPrint('_parseSearchRule: rawJson=$jsonStr');
       return SearchRule.fromJson(json);
     } catch (e) {
+      debugPrint('_parseSearchRule: parse error=$e, jsonStr=$jsonStr');
       return null;
     }
   }

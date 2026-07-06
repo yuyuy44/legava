@@ -182,17 +182,26 @@ class _MainActivityState extends ConsumerState<MainActivity>
       if (text == null || text.isEmpty) return;
 
       // 避免对同一内容重复弹窗
-      // 注意：此处只做"是否同一内容"的判断，不在此处记录 _lastCheckedClipboard。
-      // 修复之前的 bug：之前在此处立即设置 _lastCheckedClipboard = text，
-      // 导致如果后续 determineType 失败（如 SSL 握手失败）或用户取消对话框，
-      // 相同 URL 永远不会再触发（被同一内容短路）。
-      // 现在改为：仅在用户主动取消对话框或导入成功后才记录 _lastCheckedClipboard，
-      // 让失败场景可以被重试。
+      // 关键修复：在检测到剪贴板变化时立即记录 _lastCheckedClipboard，
+      // 而不是在处理完成后才记录。这样可避免以下场景的 bug：
+      // 场景：用户在弹窗显示期间复制新内容 Y，此时 _isCheckingClipboard=true，
+      // Y 不会被处理。弹窗关闭后 _lastCheckedClipboard=X，下次定时器触发时
+      // text=Y 会正常处理。但如果用户在弹窗关闭后又复制 X（而非 Y），
+      // 由于 _lastCheckedClipboard=X，text=X 会被短路 → "第二次复制无反应"。
+      // 立即更新后：_lastCheckedClipboard 始终反映"最后检测到的剪贴板内容"，
+      // 无论后续流程是否成功。导入失败时回滚以允许重试。
       if (text == _lastCheckedClipboard) return;
 
       // 提取 URL（匹配以 .json 结尾的 http/https URL）
       final url = _extractImportUrl(text);
-      if (url == null) return;
+
+      // 立即记录已检测到的剪贴板内容，避免定时器重复触发相同内容
+      _lastCheckedClipboard = text;
+
+      if (url == null) {
+        // 非导入 URL：已记录，直接返回
+        return;
+      }
 
       if (!mounted) return;
 
@@ -216,8 +225,7 @@ class _MainActivityState extends ConsumerState<MainActivity>
       );
 
       if (confirmed != true) {
-        // 用户主动取消：记录已检查内容，避免相同 URL 再次弹窗打扰
-        _lastCheckedClipboard = text;
+        // 用户主动取消：_lastCheckedClipboard 已在检测到变化时设置，直接返回
         return;
       }
       if (!mounted) return;
@@ -247,7 +255,13 @@ class _MainActivityState extends ConsumerState<MainActivity>
         importType = await notifier.determineType(url);
       } catch (e) {
         // 读取失败（如网络错误、SSL 握手失败等）
-        // 不记录 _lastCheckedClipboard，让用户可以重试相同 URL
+        // 不回滚 _lastCheckedClipboard：
+        // - 回滚会导致定时器下次触发时 text(Y) != _lastCheckedClipboard(X)，
+        //   重复处理 Y，同时出现错误弹窗和新的请求弹窗
+        // - 回滚后用户再次复制 X，X == _lastCheckedClipboard(X) 会被短路，
+        //   导致"同一链接第二次失效"
+        // - 不回滚时 _lastCheckedClipboard = Y（当前剪贴板内容），
+        //   定时器不会重复处理 Y，用户可通过"导入"按钮手动重试
         if (!mounted) return;
         Navigator.of(context).pop(); // 关闭 loading
         _showClipboardImportMessage('读取失败: $e');
@@ -259,15 +273,13 @@ class _MainActivityState extends ConsumerState<MainActivity>
 
       // 4. 根据类型弹出导入弹窗或错误提示
       if (importType == null) {
-        // 网址不是有效导入地址：记录已检查内容，避免重复弹窗
-        _lastCheckedClipboard = text;
+        // 网址不是有效导入地址：_lastCheckedClipboard 已设置，直接提示
         _showClipboardImportMessage('该网址不是有效导入地址');
         return;
       }
 
       await _showImportDialogByType(importType, url);
-      // 导入流程完成（用户操作或关闭对话框）：记录已检查内容
-      _lastCheckedClipboard = text;
+      // 导入流程完成：_lastCheckedClipboard 已在检测到变化时设置，无需重复赋值
     } catch (e) {
       debugPrint('剪贴板检查失败: $e');
     } finally {

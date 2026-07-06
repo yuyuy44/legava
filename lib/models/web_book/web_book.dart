@@ -12,6 +12,7 @@ library;
 
 import 'dart:async'; // Completer
 
+import 'package:flutter/foundation.dart'; // debugPrint
 import 'package:flutter_riverpod/legacy.dart';
 
 import '../../constants/app_log.dart'; // AppLog
@@ -296,6 +297,7 @@ class WebBook {
     String url, {
     int page = 1,
   }) async {
+    debugPrint('exploreBookAwait: url=$url, page=$page, bookSourceUrl=${bookSource.bookSourceUrl}');
     // 创建 RuleData（对应原项目 Line 110）
     final ruleData = RuleData('', null);
 
@@ -307,9 +309,11 @@ class WebBook {
       source: bookSource,
       ruleData: ruleData,
     );
+    debugPrint('exploreBookAwait: analyzeUrl.url=${analyzeUrl.url}, analyzeUrl.ruleUrl=${analyzeUrl.ruleUrl}');
 
     // 发送 HTTP 请求（对应原项目 Line 119）
     var res = await analyzeUrl.getStrResponseAwait();
+    debugPrint('exploreBookAwait: res.url=${res.url}, res.code=${res.code}, body.length=${res.body?.length ?? 0}, errorBody=${res.errorBody}');
 
     // 检测书源是否已登录（对应原项目 Line 121-125）
     final loginCheckJs = bookSource.loginCheckJs;
@@ -336,6 +340,8 @@ class WebBook {
         exploreRule.bookList!.trim().isEmpty;
     final BookListRule rule =
         isExploreListEmpty ? searchRule : exploreRule;
+    debugPrint('exploreBookAwait: isExploreListEmpty=$isExploreListEmpty, exploreRule.bookList=${exploreRule.bookList}, searchRule.bookList=${searchRule.bookList}, using=${isExploreListEmpty ? "searchRule" : "exploreRule"}');
+    debugPrint('exploreBookAwait: rule.bookList=${rule.bookList}, rule.name=${rule.name}, rule.bookUrl=${rule.bookUrl}');
 
     return await BookListParser.parseBookList(
       source: bookSource,

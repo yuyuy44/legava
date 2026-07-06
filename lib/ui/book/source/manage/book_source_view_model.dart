@@ -88,6 +88,10 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
   /// 域名缓存（对应原项目 BookSourceActivity.hostMap）
   final Map<String, String> _hostMap = {};
 
+  /// 是否正在执行拖拽排序（用于抑制 DB 流触发的全量重载）
+  /// 拖拽排序后直接更新 state，避免 DB 流触发的全量重建导致 UI 卡死
+  bool _isReordering = false;
+
   BookSourceManageNotifier() : super(const BookSourceManageState()) {
     _subscribeToSources();
     _subscribeToGroups();
@@ -126,6 +130,13 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
     }).listen(
       (sortedData) {
         if (!mounted) return;
+        // 拖拽排序期间跳过 DB 流触发的全量重载，避免 UI 卡死
+        // upOrder 已直接更新 state.sources，无需 DB 流再次刷新
+        if (_isReordering) return;
+        // 跳过与当前 state.sources 顺序一致的冗余更新
+        // upOrder 完成后 DB 流会触发，但 sortedData 与 state.sources 顺序一致，
+        // 此时 state.copyWith 会触发 UI 重建导致拖拽动画中断卡死
+        if (_sourcesEqualByOrder(sortedData, state.sources)) return;
         state = state.copyWith(sources: sortedData, isLoading: false);
       },
       onError: (e) {
@@ -134,6 +145,22 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
         AppLog().put('BookSourceManage: 加载书源失败', error: e);
       },
     );
+  }
+
+  /// 比较两个 BookSourcePart 列表的顺序是否一致（按 bookSourceUrl 比较）
+  ///
+  /// 用于跳过 upOrder 后 DB 流触发的冗余重建：
+  /// upOrder 已直接更新 state.sources，DB 流返回的 sortedData 顺序一致时无需再触发 UI 重建
+  static bool _sourcesEqualByOrder(
+    List<BookSourcePart> a,
+    List<BookSourcePart> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i].bookSourceUrl != b[i].bookSourceUrl) return false;
+    }
+    return true;
   }
 
   /// 根据搜索关键字获取对应的流（对应原项目 upBookSource Line 293-332）
@@ -628,10 +655,28 @@ class BookSourceManageNotifier extends StateNotifier<BookSourceManageState> {
       // 拖拽后更新所有项的 customOrder
       // 优化：直接使用 bookSourcePartsList 批量更新 customOrder 字段
       // （单事务 + 仅 UPDATE customOrder 列，避免 N 次顺序查询加载完整 BookSource 实体）
-      for (int i = 0; i < items.length; i++) {
-        items[i].customOrder = state.sortAscending ? i : -i;
+
+      // 抑制 DB 流触发的全量重载，避免大量书源时 UI 卡死
+      // upOrder 已直接更新 state.sources，DB 流刷新是冗余的
+      _isReordering = true;
+      try {
+        // 更新 customOrder（创建新对象避免原地修改 state 中的对象引用）
+        final orderedItems = <BookSourcePart>[];
+        for (int i = 0; i < items.length; i++) {
+          final order = state.sortAscending ? i : -i;
+          // 创建新 BookSourcePart 副本，避免修改 state.sources 中的原始对象
+          orderedItems.add(items[i].copyWith(customOrder: order));
+        }
+
+        // 直接更新 state，使 UI 立即反映新顺序（无需等待 DB 流刷新）
+        state = state.copyWith(sources: orderedItems);
+
+        // 批量写入 DB（单事务 + 仅 UPDATE customOrder 列）
+        await _bookSourceDao.upOrder(bookSourcePartsList: orderedItems);
+      } finally {
+        // 重置标志，允许后续 DB 流更新
+        _isReordering = false;
       }
-      await _bookSourceDao.upOrder(bookSourcePartsList: items);
     } catch (e) {
       AppLog().put('BookSourceManage: 更新排序失败', error: e);
     }

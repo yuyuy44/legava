@@ -469,7 +469,9 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               AppConfig.instance.recordLog = value;
             });
             // 对应原项目 MyFragment.onSharedPreferenceChanged "recordLog" -> LogUtils.upLevel()
-            LogUtils.setEnabled(value);
+            // 注意：原项目 recordLog 仅控制文件日志的 level（INFO/OFF），不影响控制台日志
+            // 控制台日志由 BuildConfig.DEBUG 决定（Flutter 对应 kDebugMode）
+            // 不能调用 LogUtils.setEnabled(value)，否则会错误地禁用/启用所有控制台日志
             LogUtils.upLevel();
           },
         ),

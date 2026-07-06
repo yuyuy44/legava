@@ -348,6 +348,14 @@ class _BookSourceManageScreenState
       itemCount: state.sources.length,
       slideSelect: true,
       reorderEnabled: isManualSort,
+      // 启用外部拖拽手柄模式：item 自行在 dragHandle 区域嵌入
+      // ReorderableDelayedDragStartListener，实现长按 item 主体进入多选模式、
+      // 长按 dragHandle 触发排序的区域分离设计。
+      // 对齐原项目 ItemTouchHelper + DragSelectTouchHelper 协作：
+      //   - 原项目 ItemTouchHelper 通过 isLongPressDragEnabled() 控制是否启用长按拖拽
+      //   - 选择通过 checkbox（Flutter 改用长按 item 主体替代，因无 checkbox UI）
+      //   - 排序通过长按 dragHandle（Flutter 改用 listener 局部包裹）
+      useExternalDragHandle: true,
       // 对齐 project_memory: slideAreaLeft=16，缩小滑动选择区域
       // 默认 0 会导致整个左半屏都成为 slideArea，过大范围容易误触发卡死路径
       config: const DragSelectConfig(slideAreaLeft: 16),
@@ -390,22 +398,47 @@ class _BookSourceManageScreenState
           }
         }
 
-        return BookSourceItem(
-          key: ValueKey(source.bookSourceUrl),
-          source: source,
-          isSelected: state.selectedSources.contains(source),
-          showSourceHost: state.showSourceHost,
-          isHeader: isHeader,
-          isDragEnabled: isManualSort,
-          onEnabledChanged: (value) {
-            notifier.enableSources(value, [source]);
-          },
-          onTap: () {
-            if (state.isMultiSelectMode) {
-              // 多选模式下，点击切换选择状态
-              notifier.toggleSourceSelection(source);
-            } else {
-              // 正常模式下，跳转到书源编辑页面
+        // 使用 RepaintBoundary 隔离每个 item 的绘制层
+        // 拖拽时仅重绘被拖拽项，避免整个列表重绘导致卡顿
+        return RepaintBoundary(
+          child: BookSourceItem(
+            key: ValueKey(source.bookSourceUrl),
+            source: source,
+            isSelected: state.selectedSources.contains(source),
+            showSourceHost: state.showSourceHost,
+            isHeader: isHeader,
+            isDragEnabled: isManualSort,
+            // 传入 item 在 SliverReorderableList 中的索引，
+            // 供 dragHandle 区域的 ReorderableDelayedDragStartListener 使用
+            index: index,
+            onEnabledChanged: (value) {
+              notifier.enableSources(value, [source]);
+            },
+            onTap: () {
+              if (state.isMultiSelectMode) {
+                // 多选模式下，点击切换选择状态
+                notifier.toggleSourceSelection(source);
+              } else {
+                // 正常模式下，跳转到书源编辑页面
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => BookSourceEditActivity(
+                      bookSourceUrl: source.bookSourceUrl,
+                    ),
+                  ),
+                );
+              }
+            },
+            onLongPress: () {
+              // 长按 item 主体进入多选模式（对应原项目 checkbox 选择）
+              // useExternalDragHandle=true 时，长按 item 主体不会被排序拦截器消费，
+              // 可直接触发 onLongPress。长按 dragHandle 区域才会触发排序。
+              if (!state.isMultiSelectMode) {
+                notifier.enterMultiSelectMode(source);
+              }
+            },
+            onEdit: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -414,30 +447,11 @@ class _BookSourceManageScreenState
                   ),
                 ),
               );
-            }
-          },
-          onLongPress: () {
-            // 长按进入多选模式（对应原项目 DragSelectTouchHelper）
-            // 注：当 reorderEnabled=true 时，长按会先被
-            // ReorderableDelayedDragStartListener 拦截触发排序；
-            // 当 reorderEnabled=false 时，长按才会触发 onLongPress 进入多选模式
-            if (!state.isMultiSelectMode) {
-              notifier.enterMultiSelectMode(source);
-            }
-          },
-          onEdit: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => BookSourceEditActivity(
-                  bookSourceUrl: source.bookSourceUrl,
-                ),
-              ),
-            );
-          },
-          onMoreActions: () {
-            _showSourceActions(context, source, notifier, state);
-          },
+            },
+            onMoreActions: () {
+              _showSourceActions(context, source, notifier, state);
+            },
+          ),
         );
       },
     );
@@ -461,10 +475,14 @@ class _BookSourceManageScreenState
     BookSourceManageNotifier notifier,
     BookSourceManageState state,
   ) {
+    // Flutter SliverReorderableList 约定：当 oldIndex < newIndex 时，newIndex 需减 1
+    // 因为 removeAt(oldIndex) 后，后续索引会前移
+    final adjustedNewIndex = oldIndex < newIndex ? newIndex - 1 : newIndex;
+
     // 创建新的排序列表
     final newSources = List<BookSourcePart>.from(state.sources);
     final item = newSources.removeAt(oldIndex);
-    newSources.insert(newIndex, item);
+    newSources.insert(adjustedNewIndex, item);
 
     // 更新 customOrder（对应原项目 onClearView）
     notifier.upOrder(newSources);
@@ -664,7 +682,13 @@ class _BookSourceManageScreenState
 
     showModalBottomSheet(
       context: context,
-      builder: (context) => SafeArea(
+      // 修复：将 builder 参数命名为 sheetContext，避免遮蔽外层 context
+      // 外层 context 是 _showSourceActions 的 BuildContext 参数（State 的 context），
+      // 在 Navigator.pop(sheetContext) 关闭底部菜单后，仍需使用外层 context
+      // 调用 showDialog / Navigator.push / context.mounted 等。
+      // 若使用 builder: (context) => 会遮蔽外层 context，pop 后 sheet context
+      // 已销毁，导致后续 showDialog / Navigator.push 失败（书源无法删除/登录/搜索/调试）。
+      builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -674,7 +698,7 @@ class _BookSourceManageScreenState
                 leading: const Icon(Icons.vertical_align_top),
                 title: const Text('置顶'),
                 onTap: () {
-                  Navigator.pop(context);
+                  Navigator.pop(sheetContext);
                   if (state.sortAscending) {
                     notifier.topSource([source]);
                   } else {
@@ -688,7 +712,7 @@ class _BookSourceManageScreenState
                 leading: const Icon(Icons.vertical_align_bottom),
                 title: const Text('置底'),
                 onTap: () {
-                  Navigator.pop(context);
+                  Navigator.pop(sheetContext);
                   if (state.sortAscending) {
                     notifier.bottomSource([source]);
                   } else {
@@ -702,7 +726,7 @@ class _BookSourceManageScreenState
                 leading: const Icon(Icons.login),
                 title: const Text('登录'),
                 onTap: () {
-                  Navigator.pop(context);
+                  Navigator.pop(sheetContext);
                   // 跳转到书源登录页面（对应原项目 SourceLoginActivity）
                   Navigator.push(
                     context,
@@ -720,7 +744,7 @@ class _BookSourceManageScreenState
               leading: const Icon(Icons.search),
               title: const Text('搜索'),
               onTap: () {
-                Navigator.pop(context);
+                Navigator.pop(sheetContext);
                 // 跳转到搜索页面（对应原项目 SearchActivity + SearchScope）
                 Navigator.push(
                   context,
@@ -739,7 +763,7 @@ class _BookSourceManageScreenState
               leading: const Icon(Icons.bug_report),
               title: const Text('调试'),
               onTap: () {
-                Navigator.pop(context);
+                Navigator.pop(sheetContext);
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -758,7 +782,7 @@ class _BookSourceManageScreenState
                 ),
                 title: Text(source.enabledExplore ? '禁用发现' : '启用发现'),
                 onTap: () {
-                  Navigator.pop(context);
+                  Navigator.pop(sheetContext);
                   notifier.enableExploreSources(!source.enabledExplore, [
                     source,
                   ]);
@@ -769,7 +793,7 @@ class _BookSourceManageScreenState
               leading: const Icon(Icons.delete),
               title: const Text('删除'),
               onTap: () async {
-                Navigator.pop(context);
+                Navigator.pop(sheetContext);
                 // 对应原项目 BookSourceActivity.del Line 709-716
                 // alert(R.string.draw) { setMessage(R.string.sure_del + "\n" + bookSource.bookSourceName) ... }
                 final confirmed = await showDialog<bool>(

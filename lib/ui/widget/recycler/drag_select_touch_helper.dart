@@ -685,6 +685,16 @@ class DragSelectReorderableListView extends StatefulWidget {
   /// 子项 Key 提取器（可选，用于 ReorderableListView 的 key）
   final Key Function(int index)? keyBuilder;
 
+  /// 是否使用外部拖拽手柄（对应原项目 ItemTouchHelper 仅在 dragHandle 区域响应）
+  ///
+  /// 默认 false（向后兼容）：
+  /// - false: 用 ReorderableDelayedDragStartListener 包裹整个 item（长按任意位置触发排序）
+  ///   此模式会拦截 onLongPress，导致无法通过长按进入多选模式
+  /// - true: 不包裹 ReorderableDelayedDragStartListener，由 item 自行在 dragHandle 区域
+  ///   嵌入 ReorderableDelayedDragStartListener。这样长按 item 主体可进入多选模式，
+  ///   长按 dragHandle 区域触发拖拽排序，对齐原项目的区域分离设计
+  final bool useExternalDragHandle;
+
   const DragSelectReorderableListView({
     super.key,
     required this.itemCount,
@@ -697,6 +707,7 @@ class DragSelectReorderableListView extends StatefulWidget {
     this.slideSelect = true,
     this.reorderEnabled = true,
     this.keyBuilder,
+    this.useExternalDragHandle = false,
   });
 
   @override
@@ -1105,6 +1116,20 @@ class _DragSelectReorderableListViewState
             itemBuilder: (context, index) {
               final child = widget.itemBuilder(context, index);
               final key = widget.keyBuilder?.call(index) ?? ValueKey(index);
+              if (widget.useExternalDragHandle) {
+                // 使用外部拖拽手柄：item 自行在 dragHandle 区域嵌入
+                // ReorderableDelayedDragStartListener（传入相同 index）。
+                // 长按 item 主体可触发 onLongPress（进入多选模式），
+                // 长按 dragHandle 区域触发拖拽排序。
+                // 对齐原项目 ItemTouchHelper + DragSelectTouchHelper 区域分离设计：
+                //   - 原项目 ItemTouchHelper.isLongPressDragEnabled() 控制是否启用长按拖拽
+                //   - 选择通过 checkbox（Flutter 改用长按 item 主体替代，因无 checkbox UI）
+                //   - 排序通过长按 dragHandle（Flutter 改用 listener 局部包裹）
+                return KeyedSubtree(
+                  key: key,
+                  child: child,
+                );
+              }
               return ReorderableDelayedDragStartListener(
                 key: key,
                 index: index,

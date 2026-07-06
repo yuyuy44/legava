@@ -31,11 +31,17 @@ class _LegadoAppState extends State<LegadoApp> {
     // 监听 AppConfig.localeNotifier 变化，动态切换语言
     // 替代原项目的 appCtx.restart()，无需重启应用
     AppConfig.instance.localeNotifier.addListener(_onLocaleChanged);
+
+    // 监听主题变更（对应原项目 postEvent(RECREATE) 触发 Activity.recreate()）
+    // 主题色/主题模式变更时 ThemeConfig.applyTheme 会递增 themeNotifier，
+    // 此监听器触发 MaterialApp 重建，使 ThemeAdapter.lightTheme/darkTheme/themeMode 重新求值
+    AppConfig.instance.themeNotifier.addListener(_onThemeChanged);
   }
 
   @override
   void dispose() {
     AppConfig.instance.localeNotifier.removeListener(_onLocaleChanged);
+    AppConfig.instance.themeNotifier.removeListener(_onThemeChanged);
     super.dispose();
   }
 
@@ -57,6 +63,14 @@ class _LegadoAppState extends State<LegadoApp> {
     AppI18n.changeLocale(locale);
   }
 
+  /// AppConfig.themeNotifier 变化回调
+  ///
+  /// 主题色或主题模式变更时，ThemeConfig.applyTheme 递增 themeNotifier，
+  /// 此回调触发 setState 重建 MaterialApp，使 ThemeAdapter 重新求值
+  void _onThemeChanged() {
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     // 使用 ValueListenableBuilder 监听 localeNotifier 变化
@@ -64,18 +78,25 @@ class _LegadoAppState extends State<LegadoApp> {
     return ValueListenableBuilder<Locale>(
       valueListenable: AppConfig.instance.localeNotifier,
       builder: (context, locale, _) {
-        return MaterialApp.router(
-          title: '开源阅读',
-          debugShowCheckedModeBanner: false,
-          routerConfig: appRouter,
-          theme: ThemeAdapter.lightTheme,
-          darkTheme: ThemeAdapter.darkTheme,
-          themeMode: ThemeAdapter.themeMode,
-          // 国际化配置（使用 flutter_localization 提供的配置）
-          localizationsDelegates:
-              FlutterLocalization.instance.localizationsDelegates,
-          supportedLocales: FlutterLocalization.instance.supportedLocales,
-          locale: locale,
+        // 监听 themeNotifier 变化（主题色/主题模式切换时重建 MaterialApp）
+        // 对应原项目 Activity.recreate()：使 ThemeAdapter.lightTheme/darkTheme/themeMode 重新求值
+        return ValueListenableBuilder<int>(
+          valueListenable: AppConfig.instance.themeNotifier,
+          builder: (context, _, __) {
+            return MaterialApp.router(
+              title: '开源阅读',
+              debugShowCheckedModeBanner: false,
+              routerConfig: appRouter,
+              theme: ThemeAdapter.lightTheme,
+              darkTheme: ThemeAdapter.darkTheme,
+              themeMode: ThemeAdapter.themeMode,
+              // 国际化配置（使用 flutter_localization 提供的配置）
+              localizationsDelegates:
+                  FlutterLocalization.instance.localizationsDelegates,
+              supportedLocales: FlutterLocalization.instance.supportedLocales,
+              locale: locale,
+            );
+          },
         );
       },
     );

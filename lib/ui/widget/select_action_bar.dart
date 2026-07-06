@@ -117,20 +117,20 @@ class SelectActionBar extends StatelessWidget {
           // 全选复选框（对齐原项目 Line 44-49, 82-102）
           //   cbSelectedAll.setTextColor(primaryTextColor)
           //   TintHelper.setTint(cbSelectedAll, accentColor, !bgIsLight)
+          // 使用 Row + Checkbox + Text 而非 CheckboxListTile
+          // 避免 ListTile 被 DecoratedBox 背景色遮挡 ink splashes 的警告
+          Checkbox(
+            value: isAllSelected,
+            onChanged: (value) {
+              callback.onSelectAll(value ?? false);
+            },
+            activeColor: accentColor,
+            checkColor: bgIsLight ? Colors.black : Colors.white,
+          ),
           Expanded(
-            child: CheckboxListTile(
-              title: Text(
-                selectAllText,
-                style: TextStyle(color: primaryTextColor),
-              ),
-              value: isAllSelected,
-              onChanged: (value) {
-                callback.onSelectAll(value ?? false);
-              },
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
-              activeColor: accentColor,
-              checkColor: bgIsLight ? Colors.black : Colors.white,
+            child: Text(
+              selectAllText,
+              style: TextStyle(color: primaryTextColor),
             ),
           ),
 

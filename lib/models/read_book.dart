@@ -322,17 +322,21 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   Future<void> loadChapterList(String bookUrl) async {
     try {
       var chapters = await _chapterDao.getChapterList(bookUrl);
+      debugPrint('loadChapterList: bookUrl=$bookUrl, chapters from DB=${chapters.length}');
 
       // 对应原项目：if (ReadBook.chapterSize == 0) loadChapterListAwait(book)
       if (chapters.isEmpty) {
         final book = state.book;
         if (book != null && book.isLocal) {
           try {
+            debugPrint('loadChapterList: local book, parsing chapters via LocalBookUtils.getChapterList...');
             final parsedChapters = await LocalBookUtils.getChapterList(book);
+            debugPrint('loadChapterList: parsed chapters=${parsedChapters.length}');
             await _chapterDao.deleteByBook(book.bookUrl);
             await _chapterDao.insertChapter(chaptersList: parsedChapters);
             await appDb.bookDao.updateBookDirect(book);
             chapters = await _chapterDao.getChapterList(bookUrl);
+            debugPrint('loadChapterList: chapters after insert=${chapters.length}');
           } catch (e) {
             debugPrint('LoadTocError: $e');
           }
@@ -1753,8 +1757,9 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
       // 获取章节信息（对应原项目 Line 74）
       final chapters = await _chapterDao.getChapterList(book.bookUrl);
+      debugPrint('loadContentAwait: index=$index, chapters=${chapters.length}, isLocal=${BookType.hasType(book.type, BookType.local)}');
       if (index < 0 || index >= chapters.length) {
-        throw Exception('章节索引超出范围');
+        throw Exception('章节索引超出范围 index=$index chaptersLen=${chapters.length}');
       }
       final chapter = chapters[index];
 
@@ -1764,6 +1769,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       if (BookType.hasType(book.type, BookType.local)) {
         // 本地书籍
         content = await _getLocalBookContent(book, chapter);
+        debugPrint('loadContentAwait: local content length=${content.length}');
       } else {
         // 网络书籍（对应原项目 BookHelp.getContent Line 400-421）
         content = await _getNetworkBookContent(book, chapter);

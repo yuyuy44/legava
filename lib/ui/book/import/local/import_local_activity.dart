@@ -4,9 +4,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:path/path.dart' as path;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:legado_flutter/data/entities/book.dart';
 import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/models/local_book/epub_file.dart';
 import 'package:legado_flutter/models/local_book/local_book.dart';
 import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart';
 import 'package:legado_flutter/constants/constants.dart';
@@ -1083,11 +1081,15 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
   }
 
   /// 导入单个文件
+  ///
+  /// 对齐原项目 LocalBook.importFile：先复制到内部存储，再调用统一导入入口
+  /// 书名/作者解析、Book 字段填充、DB 插入、upBookInfo（封面/简介/字数）等
+  /// 全部委托给 LocalBookUtils.importFile，避免重复实现导致逻辑分叉。
   Future<void> _importFile(String filePath) async {
     final fileName = path.basenameWithoutExtension(filePath);
     final extension = path.extension(filePath).toLowerCase();
 
-    // 0. 将文件复制到应用内部存储（应用只操作内部数据，不依赖外部路径）
+    // 1. 将文件复制到应用内部存储（应用只操作内部数据，不依赖外部路径）
     final internalDir = await _getInternalBooksDir();
     final internalPath = path.join(internalDir.path, '$fileName$extension');
     int index = 1;
@@ -1101,59 +1103,13 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
     }
     await File(filePath).copy(finalInternalPath);
 
-    // 1. 解析书名和作者（对应原项目 LocalBook.analyzeNameAuthor）
-    final nameAuthor = _analyzeNameAuthor(fileName);
-    String author = nameAuthor.$2;
-
-    // 2. 尝试解析文件元数据获取作者（epub 格式）
-    try {
-      if (extension == '.epub') {
-        final tempBook = Book(
-          bookUrl: finalInternalPath,
-          name: nameAuthor.$1,
-          origin: BookType.localTag,
-          originName: fileName,
-        );
-        await EpubFile.parseUpBookInfo(tempBook);
-        if (tempBook.author.isNotEmpty && tempBook.author != '未知作者') {
-          author = tempBook.author;
-        }
-      }
-    } catch (e) {
-      // 元数据解析失败不阻塞导入
-    }
-
-    // 3. 创建 Book 对象并保存到数据库
-    //    对应原项目 LocalBook.importFile：导入时不解析章节，章节在阅读时按需获取
-    final book = Book(
-      bookUrl: finalInternalPath,
-      name: nameAuthor.$1,
-      author: author,
-      origin: BookType.localTag,
-      originName: fileName,
-      type: _getBookType(extension) | BookType.local,
-      coverUrl: null,
-      intro: null,
-      totalChapterNum: 0,
-      durChapterIndex: 0,
-      durChapterPos: 0,
-      durChapterTime: DateTime.now().millisecondsSinceEpoch,
-      canUpdate: false,
-    );
-
-    // 4. 保存书籍到数据库（对应原项目 appDb.bookDao.insert(book)）
-    await appDb.bookDao.insertBookDirect(book);
-  }
-
-  /// 解析文件名获取书名和作者（对应原项目 LocalBook.analyzeNameAuthor）
-  (String, String) _analyzeNameAuthor(String fileName) {
-    // 尝试匹配 "书名-作者" 或 "书名 作者" 格式
-    final regex = RegExp(r'^(.+?)\s*[-\s]\s*(.+)$');
-    final match = regex.firstMatch(fileName);
-    if (match != null) {
-      return (match.group(1)!.trim(), match.group(2)!.trim());
-    }
-    return (fileName, '未知作者');
+    // 2. 委托 LocalBookUtils.importFile 完成解析与入库
+    //    对应原项目 LocalBook.importFile(uri)：分析书名作者、创建 Book、
+    //    upBookInfo、insertBook
+    //    注意：禁止在此处重复实现 _analyzeNameAuthor，所有解析逻辑应统一
+    //    走 LocalBookUtils._analyzeNameAuthor（对齐原项目 nameAuthorPatterns
+    //    + AppPattern.nameRegex/authorRegex + 用户脚本）
+    await LocalBookUtils.importFile(finalInternalPath);
   }
 
   /// 获取内部存储的书籍存放目录
@@ -1177,25 +1133,5 @@ class _ImportBookScreenState extends ConsumerState<ImportBookScreen> {
       await booksDir.create(recursive: true);
     }
     return booksDir;
-  }
-
-  /// 根据扩展名获取书籍类型
-  int _getBookType(String extension) {
-    switch (extension.toLowerCase()) {
-      case '.txt':
-        return BookType.text;
-      case '.epub':
-        return BookType.text;
-      case '.pdf':
-        return BookType.image;
-      case '.mobi':
-      case '.azw':
-      case '.azw3':
-        return BookType.text;
-      case '.umd':
-        return BookType.text;
-      default:
-        return BookType.text;
-    }
   }
 }

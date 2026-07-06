@@ -29,8 +29,10 @@ class DictRuleActivity extends ConsumerStatefulWidget {
 class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
     implements DictRuleAdapterCallback {
   final Set<DictRule> _selectedRules = {};
-  // 对应原项目 dragSelectTouchHelper.activeSlideSelect()，默认进入选择模式
-  bool _isSelectionMode = true;
+  // 是否处于选择模式（控制 item 视觉）
+  // 对齐原项目：页面打开不显示多选 UI，SelectActionBar 始终可见
+  // activeSlideSelect() 仅设置 DragSelectTouchHelper 内部状态，不改变 item 视觉
+  bool _isSelectionMode = false;
 
   @override
   void initState() {
@@ -96,61 +98,60 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
       ),
       body: Column(
         children: [
-          // 选择操作栏（对应原项目 SelectActionBar + dict_rule_sel.xml）
-          if (_isSelectionMode)
-            SelectActionBar(
-              selectCount: _selectedRules.length,
-              allCount: state.rules.length,
-              mainActionText: '删除',
-              callback: SelectActionBarCallback(
-                onSelectAll: (selectAll) {
-                  if (selectAll) {
-                    _selectAll();
-                  } else {
-                    _revertSelection();
-                  }
-                },
-                onRevertSelection: _revertSelection,
-                onClickSelectBarMainAction: _deleteSelection,
-              ),
-              // 对应原项目 dict_rule_sel.xml 菜单项
-              actions: [
-                // 对应原项目 menu_enable_selection
-                const PopupMenuItem(
-                  value: 'enable_selection',
-                  child: Row(
-                    children: [
-                      Icon(Icons.check_circle),
-                      SizedBox(width: 8),
-                      Text('启用选中'),
-                    ],
-                  ),
-                ),
-                // 对应原项目 menu_disable_selection
-                const PopupMenuItem(
-                  value: 'disable_selection',
-                  child: Row(
-                    children: [
-                      Icon(Icons.block),
-                      SizedBox(width: 8),
-                      Text('禁用选中'),
-                    ],
-                  ),
-                ),
-                // 对应原项目 menu_export_selection
-                const PopupMenuItem(
-                  value: 'export_selection',
-                  child: Row(
-                    children: [
-                      Icon(Icons.file_upload),
-                      SizedBox(width: 8),
-                      Text('导出选中'),
-                    ],
-                  ),
-                ),
-              ],
-              onActionSelected: _onSelectionMenuSelected,
+          // 选择操作栏（对齐原项目 SelectActionBar 始终可见）
+          SelectActionBar(
+            selectCount: _selectedRules.length,
+            allCount: state.rules.length,
+            mainActionText: '删除',
+            callback: SelectActionBarCallback(
+              onSelectAll: (selectAll) {
+                if (selectAll) {
+                  _selectAll();
+                } else {
+                  _revertSelection();
+                }
+              },
+              onRevertSelection: _revertSelection,
+              onClickSelectBarMainAction: _deleteSelection,
             ),
+            // 对应原项目 dict_rule_sel.xml 菜单项
+            actions: [
+              // 对应原项目 menu_enable_selection
+              const PopupMenuItem(
+                value: 'enable_selection',
+                child: Row(
+                  children: [
+                    Icon(Icons.check_circle),
+                    SizedBox(width: 8),
+                    Text('启用选中'),
+                  ],
+                ),
+              ),
+              // 对应原项目 menu_disable_selection
+              const PopupMenuItem(
+                value: 'disable_selection',
+                child: Row(
+                  children: [
+                    Icon(Icons.block),
+                    SizedBox(width: 8),
+                    Text('禁用选中'),
+                  ],
+                ),
+              ),
+              // 对应原项目 menu_export_selection
+              const PopupMenuItem(
+                value: 'export_selection',
+                child: Row(
+                  children: [
+                    Icon(Icons.file_upload),
+                    SizedBox(width: 8),
+                    Text('导出选中'),
+                  ],
+                ),
+              ),
+            ],
+            onActionSelected: _onSelectionMenuSelected,
+          ),
 
           // 规则列表
           Expanded(
@@ -185,7 +186,6 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
           _selectedRules.add(rule);
         }
       }
-      _isSelectionMode = _selectedRules.isNotEmpty;
     });
   }
 
@@ -201,7 +201,6 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
             .enableSelection(_selectedRules.toList());
         setState(() {
           _selectedRules.clear();
-          _isSelectionMode = false;
         });
         break;
 
@@ -212,7 +211,6 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
             .disableSelection(_selectedRules.toList());
         setState(() {
           _selectedRules.clear();
-          _isSelectionMode = false;
         });
         break;
 
@@ -426,7 +424,6 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
         .deleteAll(_selectedRules.toList());
     setState(() {
       _selectedRules.clear();
-      _isSelectionMode = false;
     });
   }
 
@@ -479,8 +476,7 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
   @override
   void upCountView(int selectedCount, int totalCount) {
     // 更新计数视图（对应原项目 upCountView 更新 SelectActionBar）
-    setState(() {
-      _isSelectionMode = selectedCount > 0 || _isSelectionMode;
-    });
+    // SelectActionBar 始终可见，仅需触发重建以更新按钮禁用状态
+    setState(() {});
   }
 }

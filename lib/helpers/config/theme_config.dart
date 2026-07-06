@@ -264,6 +264,10 @@ class ThemeConfig {
   /// **Flutter 适配说明**：原项目通过 `ThemeStore.editTheme(this).primaryColor(...).apply()`
   /// 将主题色写入 ThemeStore（运行时主题存储）。Flutter 中由 `AppConfig` 担任此角色，
   /// 因此通过 `AppConfig.instance.colorXxx = ...` 写入对应字段。
+  ///
+  /// **MaterialApp 重建**：方法末尾递增 `AppConfig.themeNotifier`，
+  /// 通知 `LegadoApp` 重建 `MaterialApp`，使 `ThemeAdapter.lightTheme/darkTheme/themeMode`
+  /// 重新求值。覆盖 `applyDayNight` 与 `theme_config_fragment._upTheme` 两条调用路径。
   static void applyTheme(BuildContext context) {
     if (AppConfig.instance.isEInkMode) {
       // EInk 模式：白色背景，黑色强调色（对应原项目 Line 244-251）
@@ -292,6 +296,9 @@ class ThemeConfig {
       // primary/accent/bBackground 直接读取（对应原项目 getPrefInt 部分）
       // Flutter 中 AppConfig.instance.colorXxx 已经从 prefs 读取，无需额外操作
     }
+    // 通知 MaterialApp 重建以应用新主题色与主题模式
+    // 对应原项目 postEvent(RECREATE) 触发 Activity.recreate() 的 Flutter 替代方案
+    AppConfig.instance.themeNotifier.value++;
   }
 
   /// 获取背景图片并应用模糊处理（对应原项目 ThemeConfig.getBgImage Line 79-100）

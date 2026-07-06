@@ -520,8 +520,29 @@ class _ReadViewState extends ConsumerState<ReadView>
       // 方向为无时不执行翻页（对应原项目 mDirection==NONE 时不翻页）
       return false;
     } else if (direction == PageDirection.prev) {
+      // 跨章节时先同步显示 prevPage，避免动画移交瞬间显示旧页面
+      // moveToPrevChapter 是异步的，.then 回调才更新 curPageWidget，
+      // 若不先同步，移交瞬间 curPageWidget 仍显示旧页面（当前章第一页）导致抖动
+      if (pageFactory.dataSource.pageIndex <= 0) {
+        curPageKey.currentState?.setContent(
+          pageFactory.prevPage,
+          resetPageOffset: false,
+        );
+      }
       return pageFactory.moveToPrev(upContent: true);
     } else {
+      // 跨章节时先同步显示 nextPage，避免动画移交瞬间显示旧页面
+      // moveToNextChapter 是异步的，.then 回调才更新 curPageWidget，
+      // 若不先同步，移交瞬间 curPageWidget 仍显示旧页面（当前章最后一页）导致抖动
+      final currentChapter = pageFactory.dataSource.currentChapter;
+      final isChapterEnd = currentChapter == null ||
+          currentChapter.isLastIndex(pageFactory.dataSource.pageIndex);
+      if (isChapterEnd) {
+        curPageKey.currentState?.setContent(
+          pageFactory.nextPage,
+          resetPageOffset: false,
+        );
+      }
       return pageFactory.moveToNext(upContent: true);
     }
   }

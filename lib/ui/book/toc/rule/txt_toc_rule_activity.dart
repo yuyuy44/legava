@@ -28,7 +28,14 @@ class TxtTocRuleActivity extends ConsumerStatefulWidget {
 }
 
 class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
-  /// 是否处于选择模式（对应原项目 SelectActionBar 可见性）
+  /// 是否处于选择模式（控制 item 视觉：Checkbox vs CircleAvatar）
+  ///
+  /// 对齐原项目 TxtTocRuleActivity：
+  /// - 页面打开时不显示多选 UI（原项目 activeSlideSelect() 仅设置 DragSelectTouchHelper
+  ///   内部状态，不改变 item 视觉外观）
+  /// - SelectActionBar 始终可见（对齐原项目 XML 中始终存在的 selectActionBar）
+  ///   按钮通过 hasSelection 禁用（对齐原项目 setMenuClickable(selectCount > 0)）
+  /// - 用户长按 item 进入多选模式（显示 Checkbox）
   bool _isSelectionMode = false;
 
   @override
@@ -36,11 +43,10 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
     final notifier = ref.watch(txtTocRuleViewModelProvider.notifier);
     final state = ref.watch(txtTocRuleViewModelProvider);
 
-    // 当选择列表为空时，自动退出选择模式（避免选择栏一直显示）
-    // 对应原项目：当 selectedRules 为空时，SelectActionBar 自动隐藏
-    if (_isSelectionMode && state.selectedRules.isEmpty) {
-      _isSelectionMode = false;
-    }
+    // 对齐原项目 TxtTocRuleActivity：
+    // - SelectActionBar 始终可见（XML 中始终存在），按钮根据选择数禁用
+    // - activeSlideSelect() 仅设置 DragSelectTouchHelper 内部状态，不改变 item 视觉
+    // - 用户长按 item 才进入视觉上的多选模式（显示 Checkbox）
 
     return Scaffold(
       appBar: AppBar(
@@ -88,8 +94,8 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
       ),
       body: Column(
         children: [
-          // 选择操作栏（对应原项目 SelectActionBar）
-          if (_isSelectionMode) _buildSelectActionBar(state, notifier),
+          // 选择操作栏（对齐原项目 SelectActionBar 始终可见）
+          _buildSelectActionBar(state, notifier),
           // 规则列表
           Expanded(child: _buildBody(context, state, notifier)),
         ],
@@ -98,10 +104,15 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
   }
 
   /// 构建选择操作栏（对应原项目 SelectActionBar + txt_toc_rule_sel.xml）
+  ///
+  /// 对齐原项目 upCountView + setMenuClickable：
+  /// - 选择数为 0 时，反选/删除/更多操作按钮禁用（对应 setMenuClickable(false)）
+  /// - 全选按钮始终可用（原项目 cbSelectedAll 不受 setMenuClickable 控制）
   Widget _buildSelectActionBar(
     TxtTocRuleState state,
     TxtTocRuleViewModel notifier,
   ) {
+    final hasSelection = state.selectedRules.isNotEmpty;
     return Container(
       padding: const EdgeInsets.all(8),
       color: Color(ThemeConfig.getAccentColor()).withValues(alpha: 0.1),
@@ -110,7 +121,7 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           // 已选数量显示（对应原项目 upCountView）
           Text('已选 ${state.selectedRules.length}/${state.rules.length}'),
           const Spacer(),
-          // 全选（对应原项目 selectAll）
+          // 全选（对应原项目 selectAll）- 始终可用
           IconButton(
             icon: const Icon(Icons.select_all),
             tooltip: '全选',
@@ -118,18 +129,21 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
               notifier.selectAll();
             },
           ),
-          // 反选（对应原项目 revertSelection）
+          // 反选（对应原项目 revertSelection）- 选择数为 0 时禁用
           IconButton(
             icon: const Icon(Icons.deselect),
             tooltip: '反选',
-            onPressed: () {
-              notifier.revertSelection();
-            },
+            onPressed: hasSelection
+                ? () {
+                    notifier.revertSelection();
+                  }
+                : null,
           ),
-          // 更多选择操作菜单（对应原项目 txt_toc_rule_sel.xml）
+          // 更多选择操作菜单（对应原项目 txt_toc_rule_sel.xml）- 选择数为 0 时禁用
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
             tooltip: '选择操作',
+            enabled: hasSelection,
             onSelected: (value) =>
                 _onSelectionMenuSelected(value, state, notifier),
             itemBuilder: (context) => [
@@ -169,10 +183,13 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
             ],
           ),
           // 删除选中（对应原项目 selectActionBar.setMainActionText(R.string.delete)）
+          // 选择数为 0 时禁用（对应 setMenuClickable(false)）
           IconButton(
             icon: const Icon(Icons.delete),
             tooltip: '删除选中',
-            onPressed: () => _deleteSelection(state, notifier),
+            onPressed: hasSelection
+                ? () => _deleteSelection(state, notifier)
+                : null,
           ),
         ],
       ),
@@ -539,11 +556,9 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
 
     if (confirmed == true) {
       await notifier.delete(selectedRules.toList());
-      if (mounted) {
-        setState(() {
-          _isSelectionMode = false;
-        });
-      }
+      // 不退出选择模式：对齐原项目行为
+      // 原项目 SelectActionBar 始终可见，删除后仅 selection 被清空，
+      // 按钮通过 setMenuClickable(selectCount > 0) 自动禁用
     }
   }
 

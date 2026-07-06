@@ -14,7 +14,7 @@ import 'dart:convert'; // base64 编码
 import 'dart:io'; // HttpClient
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart'; // IOHttpClientAdapter
-import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:flutter/foundation.dart'; // debugPrint
 import 'package:talker_dio_logger/talker_dio_logger.dart'; // Talker Dio 日志拦截器
 import 'package:socks5_proxy/socks_client.dart'; // SOCKS5 代理客户端
 import '../crash_handler.dart'; // CrashHandler（获取 Talker 实例）
@@ -85,9 +85,12 @@ class HttpHelper {
       ),
     );
 
-    // 添加 Cookie 管理拦截器
-    _dio.interceptors.add(CookieManager(_cookieJar.cookieJar));
     // 域级 Cookie（NetworkUtils.getSubDomain，对齐原项目 CookieManager）
+    // 使用自定义拦截器替代 dio_cookie_manager 的 CookieManager：
+    // dio_cookie_manager 在 onResponse 中调用 cookieJar.saveFromResponse，
+    // 当服务器返回无效的 Set-Cookie 日期（如 Expires=session）时，
+    // cookie_jar 包抛出 HttpException，导致整个响应处理链中断。
+    // 自定义拦截器使用 try-catch 包裹解析逻辑，对无效日期宽容处理。
     _dio.interceptors.add(createHttpCookieInterceptor());
     // HTTP 响应解压拦截器（对应原项目 DecompressInterceptor）
     _dio.interceptors.add(decompressInterceptor);
@@ -118,7 +121,33 @@ class HttpHelper {
           }
           return handler.next(options);
         },
-        onError: (error, handler) {
+        onError: (error, handler) async {
+          // 对齐原项目 retryOnConnectionFailure(true)
+          // 在 SSL 握手失败（HandshakeException）或连接被拒绝时自动重试
+          // Windows 上 SChannel SSL 实现与 Android BoringSSL 行为不同，
+          // 某些服务器首次握手会被主动断开，重试可成功
+          final isRetryableError = error.error is HandshakeException ||
+              error.error is SocketException ||
+              error.type == DioExceptionType.connectionError;
+
+          final retryCount = (error.requestOptions.extra['retryCount'] as int?) ?? 0;
+
+          if (isRetryableError && retryCount < 3) {
+            error.requestOptions.extra['retryCount'] = retryCount + 1;
+            // 短暂等待后重试
+            await Future.delayed(Duration(milliseconds: 500 * (retryCount + 1)));
+            try {
+              final response = await _dio.fetch(error.requestOptions);
+              return handler.resolve(response);
+            } catch (e) {
+              return handler.next(DioException(
+                requestOptions: error.requestOptions,
+                error: e,
+                type: DioExceptionType.connectionError,
+              ));
+            }
+          }
+
           // HTTP 错误已由 Talker 日志拦截器记录（原项目无额外日志）
           return handler.next(error);
         },
@@ -158,8 +187,7 @@ class HttpHelper {
     // 基于默认 Dio 创建漫画专用实例
     _dioManga = Dio(_dio.options);
 
-    // 添加 Cookie 管理拦截器
-    _dioManga!.interceptors.add(CookieManager(_cookieJar.cookieJar));
+    // 域级 Cookie（对齐原项目 CookieManager，使用自定义拦截器替代 dio_cookie_manager）
     _dioManga!.interceptors.add(createHttpCookieInterceptor());
 
     // 速率限制拦截器（对应原项目 ReadManga.rateLimiter.withLimitBlocking）
@@ -326,6 +354,12 @@ class HttpHelper {
           options: Options(
             headers: headers,
             followRedirects: followRedirects,
+            // 对齐原项目 OkHttp 行为：不根据 Content-Type 自动解析响应体
+            // 使用 ResponseType.bytes 返回 Uint8List，由 StrResponse.fromDioResponse
+            // 负责 UTF-8 解码（allowMalformed: true）
+            // 注意：ResponseType.plain 会导致 dio 内部 utf8.decode（不带 allowMalformed）
+            // 遇到非法 UTF-8 字节时抛出 DioException [unknown]: null
+            responseType: ResponseType.bytes,
             receiveTimeout: timeout != null
                 ? Duration(milliseconds: timeout)
                 : null,
@@ -336,7 +370,9 @@ class HttpHelper {
       } finally {
         ctt?.timer.cancel();
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('HttpHelper.get error: url=$url, type=${e.runtimeType}, error=$e');
+      debugPrint('HttpHelper.get stackTrace: $stackTrace');
       return _createErrorResponse(url, e.toString());
     }
   }
@@ -367,6 +403,8 @@ class HttpHelper {
           options: Options(
             headers: headers,
             followRedirects: followRedirects,
+            // 对齐原项目 OkHttp 行为：不根据 Content-Type 自动解析响应体
+            responseType: ResponseType.bytes,
             receiveTimeout: timeout != null
                 ? Duration(milliseconds: timeout)
                 : null,
@@ -439,6 +477,8 @@ class HttpHelper {
           cancelToken: ctt?.token,
           options: Options(
             headers: headers,
+            // 对齐原项目 OkHttp 行为：不根据 Content-Type 自动解析响应体
+            responseType: ResponseType.bytes,
             receiveTimeout: timeout != null
                 ? Duration(milliseconds: timeout)
                 : null,
@@ -472,6 +512,8 @@ class HttpHelper {
           cancelToken: ctt?.token,
           options: Options(
             headers: headers,
+            // 对齐原项目 OkHttp 行为：不根据 Content-Type 自动解析响应体
+            responseType: ResponseType.bytes,
             receiveTimeout: timeout != null
                 ? Duration(milliseconds: timeout)
                 : null,
@@ -588,8 +630,7 @@ class HttpHelper {
     // 创建新的 Dio 实例，基于默认配置
     final proxyDio = Dio(_dio.options);
 
-    // 添加 Cookie 管理拦截器
-    proxyDio.interceptors.add(CookieManager(_cookieJar.cookieJar));
+    // 域级 Cookie（对齐原项目 CookieManager，使用自定义拦截器替代 dio_cookie_manager）
     proxyDio.interceptors.add(createHttpCookieInterceptor());
 
     // 添加 Talker HTTP 日志拦截器（跨平台彩色日志）
