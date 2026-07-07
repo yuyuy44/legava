@@ -91,8 +91,8 @@ class _ImportTxtTocRuleDialogState
           Expanded(
             child: Text(
               '导入 TXT 目录规则',
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: Theme.of(context).appBarTheme.foregroundColor,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),

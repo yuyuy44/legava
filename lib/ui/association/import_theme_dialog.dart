@@ -89,8 +89,8 @@ class _ImportThemeDialogState extends ConsumerState<ImportThemeDialog> {
           Expanded(
             child: Text(
               '导入主题',
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: Theme.of(context).appBarTheme.foregroundColor,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),

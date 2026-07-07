@@ -184,11 +184,13 @@ class _SourcePickerDialogState extends ConsumerState<SourcePickerDialog> {
                       '选择书源',
                       style: Theme.of(
                         context,
-                      ).textTheme.titleLarge?.copyWith(color: Colors.white),
+                      ).textTheme.titleLarge?.copyWith(
+                        color: Theme.of(context).appBarTheme.foregroundColor,
+                      ),
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.settings, color: Colors.white),
+                    icon: Icon(Icons.settings, color: Theme.of(context).appBarTheme.foregroundColor),
                     tooltip: '换源延迟设置',
                     onPressed: _showChangeSourceDelayDialog,
                   ),

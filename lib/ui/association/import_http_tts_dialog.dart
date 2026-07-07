@@ -88,8 +88,8 @@ class _ImportHttpTtsDialogState extends ConsumerState<ImportHttpTtsDialog> {
           Expanded(
             child: Text(
               '导入 HTTP TTS',
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: Theme.of(context).appBarTheme.foregroundColor,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),

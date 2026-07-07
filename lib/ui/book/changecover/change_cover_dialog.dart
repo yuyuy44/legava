@@ -59,12 +59,14 @@ class _ChangeCoverDialogState extends ConsumerState<ChangeCoverDialog> {
                     '更换封面',
                     style: Theme.of(
                       context,
-                    ).textTheme.titleLarge?.copyWith(color: Colors.white),
+                    ).textTheme.titleLarge?.copyWith(
+                      color: Theme.of(context).appBarTheme.foregroundColor,
+                    ),
                   ),
                   IconButton(
                     icon: Icon(
                       state.isSearching ? Icons.stop : Icons.refresh,
-                      color: Colors.white,
+                      color: Theme.of(context).appBarTheme.foregroundColor,
                     ),
                     tooltip: state.isSearching ? '停止搜索' : '重新搜索',
                     onPressed: () => notifier.toggleSearch(),

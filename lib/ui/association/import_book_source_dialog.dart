@@ -115,7 +115,7 @@ class _ImportBookSourceDialogState
             child: Text(
               '导入书源',
               style: TextStyle(
-                color: Colors.white,
+                color: Theme.of(context).appBarTheme.foregroundColor,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
@@ -124,7 +124,7 @@ class _ImportBookSourceDialogState
 
           // 菜单按钮
           PopupMenuButton<String>(
-            icon: Icon(Icons.more_vert, color: Colors.white),
+            icon: Icon(Icons.more_vert, color: Theme.of(context).appBarTheme.foregroundColor),
             onSelected: (value) => _handleMenuSelect(value),
             itemBuilder: (context) => <PopupMenuEntry<String>>[
               PopupMenuItem<String>(

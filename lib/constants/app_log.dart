@@ -4,9 +4,10 @@
 /// - 记录应用日志
 /// - 保存最近的100条日志
 /// - 支持Toast提示（使用toastification，全平台支持）
-/// - Debug模式下输出到控制台
+/// - Debug模式下输出到控制台（对应原项目 BuildConfig.DEBUG 下的 `Log.e`）
 library;
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/material.dart'; // Text, Alignment
 import 'package:toastification/toastification.dart'; // Toast提示（全平台）
 import '../helpers/config/app_config.dart'; // AppConfig配置
@@ -41,6 +42,11 @@ class AppLog {
   /// 记录日志
   ///
   /// 对应原项目: AppLog.put() L17-35
+  ///
+  /// 原项目行为：
+  /// 1. 调用 `LogUtils.d` 持久化到磁盘文件（Flutter 端未实现文件持久化，仅保留内存列表）
+  /// 2. 在 `BuildConfig.DEBUG` 模式下调用 `Log.e` 输出到控制台（仅 DEBUG 模式）
+  /// 3. 不输出堆栈信息（堆栈信息只在 `putNotSave` 中通过 `Log.e` 输出）
   ///
   /// [message] 日志消息
   /// [error] 错误对象（可选）
@@ -78,18 +84,14 @@ class AppLog {
     );
     _logs.insert(0, entry);
 
-    // 输出到控制台（对应原项目 LogUtils.d L26-29）
-    if (error == null) {
-      debugPrint('[AppLog] $message');
-    } else {
-      debugPrint('[AppLog] $message\n$error');
-    }
-
-    // Debug模式下输出更详细的堆栈信息（对应原项目 L31-34）
-    if (const bool.fromEnvironment('dart.vm.product') == false) {
-      // 非生产模式（即Debug模式）
-      final stackTrace = StackTrace.current;
-      debugPrint('[AppLog-Debug] $stackTrace');
+    // 对应原项目 BuildConfig.DEBUG 下的 Log.e 输出
+    // 仅在 DEBUG 模式下输出到控制台，避免 release 模式下产生噪声
+    if (kDebugMode) {
+      if (error == null) {
+        debugPrint('[AppLog] $message');
+      } else {
+        debugPrint('[AppLog] $message\n$error');
+      }
     }
   }
 
@@ -137,13 +139,14 @@ class AppLog {
     );
     _logs.insert(0, entry);
 
-    // 注意：此处不对齐原项目 L26-29 的 LogUtils.d 调用（即不持久化到磁盘），
-    // 但在 Debug 模式下输出堆栈信息以便调试（对应原项目 L47-50: BuildConfig.DEBUG）
-    if (const bool.fromEnvironment('dart.vm.product') == false) {
-      final stackTrace = StackTrace.current;
-      // DEBUG 模式下输出到控制台（仅用于开发调试，不视为持久化）
-      debugPrint('[AppLog-NotSave] $message');
-      debugPrint('[AppLog-Debug] $stackTrace');
+    // 对应原项目 BuildConfig.DEBUG 下的 Log.e 输出
+    // 仅在 DEBUG 模式下输出到控制台，避免 release 模式下产生噪声
+    if (kDebugMode) {
+      if (error == null) {
+        debugPrint('[AppLog-NotSave] $message');
+      } else {
+        debugPrint('[AppLog-NotSave] $message\n$error');
+      }
     }
   }
 

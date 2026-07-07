@@ -194,6 +194,7 @@ class _RssPageState extends ConsumerState<RssPage> {
           PopupMenuButton<String>(
             icon: const Icon(Icons.group),
             tooltip: '分组',
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
             onSelected: (value) {
               _searchController.text = value;
               _searchKey = value;

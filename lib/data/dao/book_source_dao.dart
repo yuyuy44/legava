@@ -6,7 +6,6 @@ library;
 import 'dart:convert'; // JSON 序列化/反序列化
 
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart'; // debugPrint
 
 import '../../constants/app_pattern.dart'; // AppPattern
 import '../app_database_schema.dart';
@@ -1267,10 +1266,8 @@ class BookSourceDao extends DatabaseAccessor<AppDatabase>
     if (jsonStr == null || jsonStr.isEmpty) return null;
     try {
       final json = jsonDecode(jsonStr) as Map<String, dynamic>;
-      debugPrint('_parseSearchRule: rawJson=$jsonStr');
       return SearchRule.fromJson(json);
     } catch (e) {
-      debugPrint('_parseSearchRule: parse error=$e, jsonStr=$jsonStr');
       return null;
     }
   }

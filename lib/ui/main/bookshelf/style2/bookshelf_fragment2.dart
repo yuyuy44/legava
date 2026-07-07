@@ -538,6 +538,8 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
             },
           ),
           PopupMenuButton<String>(
+            tooltip: '更多选项',
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
             onSelected: (value) async {
               switch (value) {
                 case 'remote':
@@ -644,31 +646,31 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               PopupMenuItem(
                 value: 'add_local',
                 child: Row(
-                  children: [Icon(Icons.add, color: _menuIconColor), const SizedBox(width: 8), const Text('本地导入')],
+                  children: [Icon(Icons.add, color: _menuIconColor), const SizedBox(width: 8), const Text('添加本地')],
                 ),
               ),
               PopupMenuItem(
                 value: 'remote',
                 child: Row(
-                  children: [Icon(Icons.cloud_download, color: _menuIconColor), const SizedBox(width: 8), const Text('远程书籍')],
+                  children: [Icon(Icons.add, color: _menuIconColor), const SizedBox(width: 8), const Text('远程书籍')],
                 ),
               ),
               PopupMenuItem(
                 value: 'add_url',
                 child: Row(
-                  children: [Icon(Icons.link, color: _menuIconColor), const SizedBox(width: 8), const Text('网址导入')],
+                  children: [Icon(Icons.add_link, color: _menuIconColor), const SizedBox(width: 8), const Text('添加网址')],
                 ),
               ),
               PopupMenuItem(
                 value: 'manage',
                 child: Row(
-                  children: [Icon(Icons.manage_search, color: _menuIconColor), const SizedBox(width: 8), const Text('书架管理')],
+                  children: [Icon(Icons.sort, color: _menuIconColor), const SizedBox(width: 8), const Text('书架管理')],
                 ),
               ),
               PopupMenuItem(
                 value: 'download',
                 child: Row(
-                  children: [Icon(Icons.download, color: _menuIconColor), const SizedBox(width: 8), const Text('缓存导出')],
+                  children: [Icon(Icons.download, color: _menuIconColor), const SizedBox(width: 8), const Text('缓存/导出')],
                 ),
               ),
               PopupMenuItem(
@@ -686,19 +688,19 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
               PopupMenuItem(
                 value: 'export',
                 child: Row(
-                  children: [Icon(Icons.upload, color: _menuIconColor), const SizedBox(width: 8), const Text('导出书架')],
+                  children: [Icon(Icons.upload, color: _menuIconColor), const SizedBox(width: 8), const Text('导出书单')],
                 ),
               ),
               PopupMenuItem(
                 value: 'import',
                 child: Row(
-                  children: [Icon(Icons.download_for_offline, color: _menuIconColor), const SizedBox(width: 8), const Text('导入书架')],
+                  children: [Icon(Icons.file_download, color: _menuIconColor), const SizedBox(width: 8), const Text('导入书单')],
                 ),
               ),
               PopupMenuItem(
                 value: 'log',
                 child: Row(
-                  children: [Icon(Icons.info, color: _menuIconColor), const SizedBox(width: 8), const Text('日志')],
+                  children: [Icon(Icons.info_outline, color: _menuIconColor), const SizedBox(width: 8), const Text('日志')],
                 ),
               ),
             ],

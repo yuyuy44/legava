@@ -58,12 +58,12 @@ class _RssFavoritesDialogState extends State<RssFavoritesDialog> {
               color: Theme.of(context).primaryColor,
               child: Row(
                 children: [
-                  const Text(
+                  Text(
                     '收藏配置',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: Theme.of(context).appBarTheme.foregroundColor,
                     ),
                   ),
                 ],

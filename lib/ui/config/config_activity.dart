@@ -133,6 +133,8 @@ class _ConfigActivityState extends ConsumerState<ConfigActivity> {
           // 溢出菜单（对应原项目 backup_restore.xml showAsAction="never" 项）
           // menu_log 无图标，仅在溢出菜单显示
           PopupMenuButton<String>(
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
+            tooltip: '更多选项',
             itemBuilder: (context) => const [
               // 日志（对应原项目 menu_log）
               PopupMenuItem(value: 'log', child: Text('日志')),

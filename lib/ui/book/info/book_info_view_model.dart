@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -25,6 +26,7 @@ import 'package:legado_flutter/models/web_book/web_book.dart';
 import 'package:legado_flutter/ui/book/manga/read_manga_view_model.dart'
     as manga_vm;
 import 'package:legado_flutter/utils/archive_utils.dart';
+import 'package:legado_flutter/utils/convert_extensions.dart';
 import 'package:legado_flutter/utils/url_utils.dart';
 
 /// 书籍详情状态
@@ -39,6 +41,8 @@ class BookInfoState {
   final List<WebFile> webFiles; // 可下载的在线文件列表（对应原项目 webFiles）
   final bool isWaiting; // 等待对话框显示状态（对应原项目 waitDialogData）
   final String? action; // 动作事件（对应原项目 actionLive，如 "selectBooksDir"）
+  // kind 标签列表（对应原项目 upKinds，字数+类型，本地书籍额外包含文件大小）
+  final List<String> kinds;
 
   const BookInfoState({
     this.book,
@@ -51,6 +55,7 @@ class BookInfoState {
     this.webFiles = const [],
     this.isWaiting = false,
     this.action,
+    this.kinds = const [],
   });
 
   BookInfoState copyWith({
@@ -64,6 +69,7 @@ class BookInfoState {
     List<WebFile>? webFiles,
     bool? isWaiting,
     String? action,
+    List<String>? kinds,
     bool clearAction = false,
   }) {
     return BookInfoState(
@@ -77,6 +83,7 @@ class BookInfoState {
       webFiles: webFiles ?? this.webFiles,
       isWaiting: isWaiting ?? this.isWaiting,
       action: clearAction ? null : (action ?? this.action),
+      kinds: kinds ?? this.kinds,
     );
   }
 }
@@ -175,8 +182,13 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
         await loadBookInfo(book, runPreUpdateJs: inBookshelf);
         chapterList = state.chapterList;
       } else {
-        // 已有目录 URL 或本地书籍，直接加载章节
+        // 已有目录 URL 或本地书籍，先从数据库加载章节
         chapterList = await _chapterDao.getChapterList(book.bookUrl);
+        if (chapterList.isEmpty) {
+          // 数据库无章节记录（新添加未打开的书籍），调用 loadChapter 解析获取
+          await loadChapter(book);
+          chapterList = state.chapterList;
+        }
       }
 
       // 一次性设置 state（book + chapterList + isLoading:false），避免多次 state 变化触发多次 build
@@ -188,11 +200,39 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
         chapterList: chapterList,
       );
 
+      // 加载 kind 标签（含本地书籍文件大小，对应原项目 upKinds）
+      await _upKinds(book);
+
       // 加载封面（如果需要）— 放在章节列表加载之后，避免 drift 查询资源争用
       await _upCoverByRule(book);
     } catch (e, s) {
       state = state.copyWith(isLoading: false, error: '加载书籍信息失败: $e');
       AppLog().put('BookInfo: _loadBook 异常\n$s', error: e);
+    }
+  }
+
+  /// 更新 kind 标签列表（对应原项目 upKinds）
+  ///
+  /// 获取字数+类型列表，对本地书籍额外添加文件大小。
+  /// 原项目使用 FileDoc.fromFile(book.bookUrl).size 获取大小，
+  /// Flutter 端使用 dart:io File.length() 直接获取本地文件大小。
+  Future<void> _upKinds(Book book) async {
+    try {
+      var kinds = book.getKindList();
+      if (book.isLocal) {
+        final file = File(book.bookUrl);
+        if (await file.exists()) {
+          final size = await file.length();
+          if (size > 0) {
+            kinds = List.of(kinds);
+            kinds.add(ConvertUtils.formatFileSize(size));
+          }
+        }
+      }
+      state = state.copyWith(kinds: kinds);
+    } catch (e) {
+      // 文件大小获取失败时回退到基础 kind 列表
+      state = state.copyWith(kinds: book.getKindList());
     }
   }
 
@@ -372,6 +412,8 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 
         state = state.copyWith(book: book, chapterList: chapterList);
       }
+      // 章节加载完成后更新 kind 标签（书籍信息可能已变化）
+      await _upKinds(book);
     } catch (e) {
       state = state.copyWith(chapterList: [], error: '获取目录失败: $e');
       AppLog().put('BookInfo: 获取目录异常', error: e);
@@ -449,6 +491,8 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
           chapterList: chapterList,
         );
       }
+      // 刷新目录后更新 kind 标签（书籍信息可能已变化）
+      await _upKinds(book);
     } catch (e) {
       state = state.copyWith(
         isLoading: false,

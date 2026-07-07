@@ -80,17 +80,17 @@ class _ReadRecordDialogState extends ConsumerState<ReadRecordDialog> {
               color: Theme.of(context).primaryColor,
               child: Row(
                 children: [
-                  const Text(
+                  Text(
                     '阅读记录',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: Theme.of(context).appBarTheme.foregroundColor,
                     ),
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.delete, color: Colors.white),
+                    icon: Icon(Icons.delete, color: Theme.of(context).appBarTheme.foregroundColor),
                     onPressed: _clearAllRecords,
                     // 对齐原项目 R.menu.rss_read_record menu_clear: R.string.clear = "清除"
                     tooltip: '清除',

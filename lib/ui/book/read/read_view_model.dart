@@ -278,10 +278,6 @@ class ReadViewModel extends StateNotifier<ReadState> {
 
       // 更新状态中的书籍对象
       state = state.copyWith(book: updatedBook);
-
-      debugPrint(
-        '阅读进度已保存: ${state.book!.name} - 第${state.currentChapterIndex + 1}章',
-      );
     } catch (e) {
       debugPrint('保存阅读进度失败: $e');
     }

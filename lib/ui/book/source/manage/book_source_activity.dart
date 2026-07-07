@@ -141,6 +141,8 @@ class _BookSourceManageScreenState
           ),
           // 批量操作菜单（对应原项目 book_source_sel.xml）
           PopupMenuButton<String>(
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
+            tooltip: '更多选项',
             onSelected: (value) {
               _handleBatchAction(context, value, notifier, state);
             },
@@ -221,6 +223,7 @@ class _BookSourceManageScreenState
           // 排序按钮（对应原项目 ic_sort showAsAction="always"）
           PopupMenuButton<String>(
             icon: const Icon(Icons.sort),
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
             tooltip: '排序',
             onSelected: (value) {
               _handleSortAction(value, ref);
@@ -263,6 +266,7 @@ class _BookSourceManageScreenState
           // 分组按钮（对应原项目 ic_groups showAsAction="always"）
           PopupMenuButton<String>(
             icon: const Icon(Icons.group),
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
             tooltip: '分组',
             onSelected: (value) {
               _handleGroupAction(context, value, ref);
@@ -299,6 +303,8 @@ class _BookSourceManageScreenState
           ),
           // 更多操作菜单（对应原项目 book_source.xml showAsAction="never"）
           PopupMenuButton<String>(
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
+            tooltip: '更多选项',
             onSelected: (value) {
               _handleMenuAction(context, value, ref);
             },

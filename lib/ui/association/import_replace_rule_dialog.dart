@@ -93,8 +93,8 @@ class _ImportReplaceRuleDialogState
           Expanded(
             child: Text(
               '导入替换规则',
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: Theme.of(context).appBarTheme.foregroundColor,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
@@ -102,7 +102,7 @@ class _ImportReplaceRuleDialogState
           ),
           // 菜单按钮
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, color: Colors.white),
+            icon: Icon(Icons.more_vert, color: Theme.of(context).appBarTheme.foregroundColor),
             onSelected: (value) => _handleMenuSelect(value),
             itemBuilder: (context) => <PopupMenuEntry<String>>[
               PopupMenuItem<String>(

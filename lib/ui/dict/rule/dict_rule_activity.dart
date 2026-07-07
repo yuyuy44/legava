@@ -68,6 +68,8 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
           ),
           // 更多菜单（对应原项目 dict_rule.xml）
           PopupMenuButton<String>(
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
+            tooltip: '更多选项',
             onSelected: _handleMenuAction,
             itemBuilder: (context) => [
               // 对应原项目 menu_import_local

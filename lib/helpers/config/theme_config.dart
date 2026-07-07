@@ -17,6 +17,7 @@ import 'package:legado_flutter/constants/event_bus.dart';
 import 'package:legado_flutter/constants/prefer_key.dart';
 import 'package:legado_flutter/constants/theme.dart' as theme_const;
 import 'package:legado_flutter/models/book_cover.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 import 'app_config.dart';
 
 /// 主题配置管理器（单例）
@@ -279,7 +280,8 @@ class ThemeConfig {
       // 夜间模式（对应原项目 Line 253-272）
       var background = AppConfig.instance.colorBackgroundNight;
       // 对应原项目: if (ColorUtils.isColorLight(background)) { background = default; putPrefInt }
-      if (_isColorLight(background)) {
+      // 使用 ColorUtils.isColorLight 对齐原项目 ColorUtils.calculateLuminance(color) >= 0.5
+      if (ColorUtils.isColorLight(Color(background))) {
         background = 0xFF212121; // md_grey_900
         AppConfig.instance.colorBackgroundNight = background;
       }
@@ -289,7 +291,8 @@ class ThemeConfig {
       // 日间模式（对应原项目 Line 274-293）
       var background = AppConfig.instance.colorBackground;
       // 对应原项目: if (!ColorUtils.isColorLight(background)) { background = default; putPrefInt }
-      if (!_isColorLight(background)) {
+      // 使用 ColorUtils.isColorLight 对齐原项目 ColorUtils.calculateLuminance(color) >= 0.5
+      if (!ColorUtils.isColorLight(Color(background))) {
         background = 0xFFF5F5F5; // md_grey_100
         AppConfig.instance.colorBackground = background;
       }
@@ -406,16 +409,6 @@ class ThemeConfig {
       bottomBackground: _intToHex(bBackground),
     );
     addConfig(config);
-  }
-
-  /// 判断颜色是否为浅色（对应原项目 ColorUtils.isColorLight）
-  static bool _isColorLight(int color) {
-    final r = (color >> 16) & 0xFF;
-    final g = (color >> 8) & 0xFF;
-    final b = color & 0xFF;
-    // 使用相对亮度公式（与 Android ColorUtils 一致）
-    final luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    return luminance > 0.5;
   }
 
   /// 将整数颜色转换为十六进制字符串（对应原项目 Int.hexString）

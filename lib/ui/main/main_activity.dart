@@ -15,7 +15,9 @@ import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/helpers/app_webdav.dart';
 import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/helpers/config/local_config.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 import 'package:legado_flutter/helpers/default_data.dart';
 import 'package:legado_flutter/helpers/storage/backup.dart';
 import 'package:legado_flutter/services/http_read_aloud_service.dart';
@@ -147,7 +149,6 @@ class _MainActivityState extends ConsumerState<MainActivity>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // 对应原项目 moveTaskToBack / finish 的 Flutter 实现
     // 当 app 进入后台时，Flutter 通过 AppLifecycleState 感知
-    debugPrint('AppLifecycleState: $state');
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.inactive) {
@@ -960,56 +961,92 @@ class _MainActivityState extends ConsumerState<MainActivity>
           physics: const NeverScrollableScrollPhysics(),
           children: pages.map((page) => _KeepAliveWrapper(child: page)).toList(),
         ),
-        bottomNavigationBar: AppConfig.instance.isEInkMode
-            ? Container(
-                // 对应原项目 EInk 模式: bg_eink_border_top (白色背景 + 1dp 顶部边框)
-                // 边框颜色 @color/divider = #66666666
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(
-                    top: BorderSide(color: Color(0x66666666), width: 1),
-                  ),
-                ),
-                child: NavigationBar(
-                  labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-                  selectedIndex: _currentIndex,
-                  onDestinationSelected: _onTabSelected,
-                  elevation: 0,
-                  backgroundColor: Colors.white,
-                  destinations: _buildNavDestinations(tabs, state),
-                ),
-              )
-            : NavigationBar(
-                labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-                selectedIndex: _currentIndex,
-                onDestinationSelected: _onTabSelected,
-                destinations: _buildNavDestinations(tabs, state),
-              ),
+        // 对应原项目 ThemeBottomNavigationVIew（继承 BottomNavigationView, Material 2）
+        // 原项目特性：
+        //   - itemIconTintList: 默认=secondaryTextColor(bg), 选中=accentColor
+        //   - itemActiveIndicatorStyle = transparent（无圆角矩形指示器）
+        //   - labelVisibilityMode = unlabeled（隐藏标签）
+        //   - itemBackground: 默认矩形 ripple 覆盖整个 item 区域（非圆角矩形）
+        // Flutter 适配: 自定义实现（不使用 NavigationBar/M3）
+        //   - InkWell 确保覆盖整个 item 区域（矩形，非圆角矩形）
+        //   - hoverColor/splashColor 对应原项目 selector_image.xml
+        //   - 选中图标=accentColor, 默认图标=secondaryTextColor
+        bottomNavigationBar: _buildBottomNav(tabs, state),
       ),
     );
   }
 
-  /// 构建导航栏目标项（对应原项目 BadgeView 角标逻辑）
-  List<NavigationDestination> _buildNavDestinations(
-      List<MainTab> tabs, MainState state) {
-    return tabs.map((tab) {
-      // 书架 Tab 显示更新数量角标（对应原项目 BadgeView）
-      if (tab == MainTab.bookshelf && state.upBooksCount > 0) {
-        return NavigationDestination(
-          icon: Badge(
-            label: Text('${state.upBooksCount}'),
-            child: Icon(tab.icon),
+  /// 构建底部导航栏（对应原项目 ThemeBottomNavigationVIew）
+  ///
+  /// 原项目使用 BottomNavigationView (Material 2)：
+  /// - itemIconTintList: 默认=secondaryTextColor(bg), 选中=accentColor
+  /// - itemActiveIndicatorStyle = transparent（无圆角矩形指示器）
+  /// - labelVisibilityMode = unlabeled（隐藏标签）
+  /// - itemBackground: 默认矩形 ripple 覆盖整个 item 区域（非圆角矩形）
+  ///
+  /// Flutter 适配：自定义实现，使用 InkWell 确保覆盖整个区域
+  /// 不使用 NavigationBar (M3) 因为其 overlayColor 为圆角矩形
+  Widget _buildBottomNav(List<MainTab> tabs, MainState state) {
+    final theme = Theme.of(context);
+    final bottomBg = theme.bottomNavigationBarTheme.backgroundColor ??
+        theme.colorScheme.surface;
+    final accentColor = Color(ThemeConfig.getAccentColor());
+    final isBottomBgLight = ColorUtils.isColorLight(bottomBg);
+    final secondaryTextColor =
+        ColorUtils.getSecondaryTextColor(isBottomBgLight);
+
+    // EInk 模式：白色背景 + 顶部边框（对应原项目 bg_eink_border_top）
+    final bgColor = AppConfig.instance.isEInkMode ? Colors.white : bottomBg;
+    final showTopBorder = AppConfig.instance.isEInkMode;
+
+    return Material(
+      color: bgColor,
+      child: Container(
+        decoration: showTopBorder
+            ? const BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: Color(0x66666666), width: 1),
+                ),
+              )
+            : null,
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 56,
+            child: Row(
+              children: List.generate(tabs.length, (index) {
+                final tab = tabs[index];
+                final isSelected = index == _currentIndex;
+                final iconColor =
+                    isSelected ? accentColor : secondaryTextColor;
+
+                Widget iconWidget = Icon(tab.icon, color: iconColor);
+                // 书架 Tab 显示更新数量角标（对应原项目 BadgeView）
+                if (tab == MainTab.bookshelf && state.upBooksCount > 0) {
+                  iconWidget = Badge(
+                    label: Text('${state.upBooksCount}'),
+                    child: Icon(tab.icon, color: iconColor),
+                  );
+                }
+
+                return Expanded(
+                  child: InkWell(
+                    onTap: () => _onTabSelected(index),
+                    // 对应原项目 selector_image.xml:
+                    //   pressed=#63ACACAC, focused=#63858585
+                    // 覆盖整个 item 区域（矩形，非圆角矩形）
+                    hoverColor: const Color(0x63858585),
+                    splashColor: const Color(0x63ACACAC),
+                    highlightColor: const Color(0x63ACACAC),
+                    child: Center(child: iconWidget),
+                  ),
+                );
+              }),
+            ),
           ),
-          label: tab.label,
-        );
-      }
-      // 发现 Tab 在当前选中时显示选中图标
-      return NavigationDestination(
-        icon: Icon(tab.icon),
-        selectedIcon: Icon(tab.icon),
-        label: tab.label,
-      );
-    }).toList();
+        ),
+      ),
+    );
   }
 }
 

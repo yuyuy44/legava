@@ -9,6 +9,7 @@ library;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 
 /// 斜角标签模式枚举（对齐原项目 Line 26-33）
 enum BevelLabelMode {
@@ -78,6 +79,13 @@ class BevelLabelView extends StatefulWidget {
 class _BevelLabelViewState extends State<BevelLabelView> {
   @override
   Widget build(BuildContext context) {
+    // 对齐原项目: backgroundColor 默认为 accentColor
+    final bgColor = widget.backgroundColor ?? Color(ThemeConfig.getAccentColor());
+    // 对齐原项目 Line 128-134: isColorLight(badgeColor) ? BLACK : WHITE
+    // 斜角标签文字颜色需根据背景亮度自动选择，避免亮色主题下白字看不清
+    final txtColor = widget.textColor ??
+        (ColorUtils.isColorLight(bgColor) ? Colors.black : Colors.white);
+
     return LayoutBuilder(
       builder: (context, constraints) {
         // 确保宽高相等（正方形）
@@ -90,9 +98,8 @@ class _BevelLabelViewState extends State<BevelLabelView> {
             painter: _BevelLabelPainter(
               label: widget.label,
               mode: widget.mode,
-              backgroundColor:
-                  widget.backgroundColor ?? Color(ThemeConfig.getAccentColor()),
-              textColor: widget.textColor ?? Colors.white,
+              backgroundColor: bgColor,
+              textColor: txtColor,
               textSize: widget.textSize,
               length: widget.length,
               corner: widget.corner,

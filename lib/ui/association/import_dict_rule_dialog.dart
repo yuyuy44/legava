@@ -88,8 +88,8 @@ class _ImportDictRuleDialogState extends ConsumerState<ImportDictRuleDialog> {
           Expanded(
             child: Text(
               '导入字典规则',
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: Theme.of(context).appBarTheme.foregroundColor,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),

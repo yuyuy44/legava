@@ -62,6 +62,8 @@ class _TxtTocRuleActivityState extends ConsumerState<TxtTocRuleActivity> {
           ),
           // 更多操作菜单（对应原项目 txt_toc_rule.xml）
           PopupMenuButton<String>(
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
+            tooltip: '更多选项',
             onSelected: (value) {
               _handleMenuAction(value, notifier, state);
             },

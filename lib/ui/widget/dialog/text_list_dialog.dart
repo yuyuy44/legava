@@ -39,8 +39,8 @@ class TextListDialog extends StatelessWidget {
                   Expanded(
                     child: Text(
                       title,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: Theme.of(context).appBarTheme.foregroundColor,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),

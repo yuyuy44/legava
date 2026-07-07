@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/data/entities/rule_sub.dart';
+import 'package:legado_flutter/ui/widget/text/accent_bg_text_view.dart';
 
 /// 规则订阅适配器回调接口
 abstract class RuleSubCallback {
@@ -55,63 +56,104 @@ class _RuleSubAdapterState extends State<RuleSubAdapter> {
     );
   }
 
-  /// 构建列表项
+  /// 构建列表项（对齐原项目 item_rule_sub.xml ConstraintLayout）
+  /// 布局:
+  ///   tv_name (16sp, primaryText) - 顶部
+  ///   tv_type (AccentBgTextView, 12sp, padding 3dp, radius 2dp) - tv_name 下方左侧
+  ///   tv_url (12sp, secondaryText, ellipsize=middle, singleLine) - tv_type 右侧
+  ///   iv_edit (36dp, ic_edit, tint=primaryText) - 右侧
+  ///   iv_menu_more (36dp, ic_more_vert, tint=primaryText) - 最右
   Widget _buildItem(RuleSub ruleSub, int index) {
+    final theme = Theme.of(context);
     return Card(
       key: ValueKey(ruleSub.id),
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: _getTypeColor(ruleSub.type),
-          child: Text(
-            typeArray[ruleSub.type],
-            style: const TextStyle(color: Colors.white, fontSize: 12),
+      child: InkWell(
+        onTap: () => widget.callback.openSubscription(ruleSub),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // tv_name
+              Text(
+                ruleSub.name,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontSize: 16,
+                  color: theme.textTheme.bodyLarge?.color,
+                ),
+              ),
+              const SizedBox(height: 3),
+              // tv_type + tv_url
+              Row(
+                children: [
+                  // tv_type: AccentBgTextView (padding 3dp, textSize 12sp, radius 2dp)
+                  AccentBgTextView(
+                    text: typeArray[ruleSub.type],
+                    radius: 2,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 3,
+                      vertical: 3,
+                    ),
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  const SizedBox(width: 3),
+                  // tv_url (12sp, secondaryText, ellipsize=middle, singleLine)
+                  Expanded(
+                    child: Text(
+                      ruleSub.url,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  // iv_edit + iv_menu_more + drag handle
+                  // 拖拽手柄（对应原项目 ItemTouchHelper 拖拽排序）
+                  ReorderableDelayedDragStartListener(
+                    index: index,
+                    child: const Icon(Icons.drag_handle),
+                  ),
+                  IconButton(
+                    iconSize: 20,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
+                    icon: const Icon(Icons.edit),
+                    onPressed: () =>
+                        widget.callback.editSubscription(ruleSub),
+                    tooltip: '编辑',
+                  ),
+                  PopupMenuButton<String>(
+                    iconSize: 20,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: 'del',
+                        child: Text('删除'),
+                      ),
+                    ],
+                    onSelected: (value) {
+                      if (value == 'del') {
+                        widget.callback.delSubscription(ruleSub);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
-        title: Text(ruleSub.name),
-        subtitle: Text(ruleSub.url),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 拖拽手柄（对应原项目 ItemTouchHelper 拖拽排序）
-            ReorderableDelayedDragStartListener(
-              index: index,
-              child: const Icon(Icons.drag_handle, color: Colors.grey),
-            ),
-            IconButton(
-              icon: const Icon(Icons.edit),
-              onPressed: () => widget.callback.editSubscription(ruleSub),
-              tooltip: '编辑',
-            ),
-            PopupMenuButton<String>(
-              itemBuilder: (context) => [
-                const PopupMenuItem(value: 'del', child: Text('删除')),
-              ],
-              onSelected: (value) {
-                if (value == 'del') {
-                  widget.callback.delSubscription(ruleSub);
-                }
-              },
-            ),
-          ],
-        ),
-        onTap: () => widget.callback.openSubscription(ruleSub),
       ),
     );
-  }
-
-  /// 获取类型颜色
-  Color _getTypeColor(int type) {
-    switch (type) {
-      case 0:
-        return Colors.blue;
-      case 1:
-        return Colors.green;
-      case 2:
-        return Colors.orange;
-      default:
-        return Colors.grey;
-    }
   }
 
   /// 处理拖拽排序（对应原项目 Line 138-146）

@@ -258,19 +258,15 @@ class AnalyzeUrl {
   /// 处理 URL（同步初始化）
   void _initUrl() {
     ruleUrl = mUrl;
-    debugPrint('AnalyzeUrl._initUrl: mUrl=$mUrl, baseUrl=$baseUrl, page=$page');
 
     // 1. 执行 @js{}, <js></js>
     _analyzeJs();
-    debugPrint('AnalyzeUrl._initUrl: after _analyzeJs, ruleUrl=$ruleUrl');
 
     // 2. 替换关键字、页数、JS
     _replaceKeyPageJs();
-    debugPrint('AnalyzeUrl._initUrl: after _replaceKeyPageJs, ruleUrl=$ruleUrl');
 
     // 3. 解析 URL
     _analyzeUrl();
-    debugPrint('AnalyzeUrl._initUrl: after _analyzeUrl, url=$url, urlNoQuery=$urlNoQuery');
   }
 
   /// 执行 @js{}, < js >< /js >
@@ -323,13 +319,11 @@ class AnalyzeUrl {
         endStep: 2, // 跳过 "}}"
         fr: (content) {
           final trimmedContent = content.trim();
-          debugPrint('AnalyzeUrl._replaceKeyPageJs: processing {{...}} content=$trimmedContent');
 
           // 跳过页数模式 {{1,2,3}}，由后续 pagePattern 处理
           // 对应原项目: pagePattern 使用 <(.*?)> 格式，不会与 {{...}} 冲突
           // Flutter 兼容: {{1,2,3}} 格式由 pagePattern 处理，此处跳过
           if (_pageNumbersRegex.hasMatch(trimmedContent)) {
-            debugPrint('AnalyzeUrl._replaceKeyPageJs: skipping page numbers pattern');
             return null; // 返回 null，innerRule 会保留原内容
           }
 
@@ -337,14 +331,12 @@ class AnalyzeUrl {
           // 对应原项目 evalJS(it)，当 JS 引擎不可用时作为降级方案
           final simpleResult = _trySimpleVarReplace(trimmedContent);
           if (simpleResult != null) {
-            debugPrint('AnalyzeUrl._replaceKeyPageJs: simple var replace result=$simpleResult');
             return simpleResult;
           }
 
           // 将所有内容都作为 JS 代码执行（对应原项目的 evalJS(it)）
           // 这样 {{key}}、{{page}}、{{js:code}} 都能正确处理
           final jsResult = _evalJsSync(trimmedContent);
-          debugPrint('AnalyzeUrl._replaceKeyPageJs: JS eval result=$jsResult (type=${jsResult.runtimeType})');
 
           if (jsResult is String) {
             return jsResult;
@@ -416,11 +408,9 @@ class AnalyzeUrl {
     } else {
       urlNoOption = ruleUrl;
     }
-    debugPrint('AnalyzeUrl._analyzeUrl: ruleUrl=$ruleUrl, urlNoOption=$urlNoOption, baseUrl=$baseUrl');
 
     // 构建绝对 URL
     url = _getAbsoluteUrl(baseUrl, urlNoOption);
-    debugPrint('AnalyzeUrl._analyzeUrl: after _getAbsoluteUrl, url=$url');
 
     // 更新 baseUrl
     final newBaseUrl = _getBaseUrl(url);
@@ -1643,14 +1633,11 @@ class AnalyzeUrl {
 
   /// 获取绝对 URL
   String _getAbsoluteUrl(String base, String relative) {
-    debugPrint('AnalyzeUrl._getAbsoluteUrl: base=$base, relative=$relative');
     if (relative.startsWith('http://') || relative.startsWith('https://')) {
-      debugPrint('AnalyzeUrl._getAbsoluteUrl: relative is absolute, returning directly');
       return relative;
     }
 
     if (base.isEmpty) {
-      debugPrint('AnalyzeUrl._getAbsoluteUrl: base is empty, returning relative');
       return relative;
     }
 
@@ -1658,10 +1645,8 @@ class AnalyzeUrl {
       final baseUri = Uri.parse(base);
       final relativeUri = Uri.parse(relative);
       final result = baseUri.resolveUri(relativeUri).toString();
-      debugPrint('AnalyzeUrl._getAbsoluteUrl: resolved result=$result');
       return result;
     } catch (e) {
-      debugPrint('AnalyzeUrl._getAbsoluteUrl: Uri.parse failed, $e');
       // 手动拼接
       if (base.endsWith('/') && relative.startsWith('/')) {
         return base + relative.substring(1);

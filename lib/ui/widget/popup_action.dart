@@ -16,6 +16,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 
 /// 选择项模型（对齐原项目 `io/legado/app/lib/dialogs/SelectItem.kt`）
 @immutable
@@ -246,6 +247,11 @@ class AccentCheckedPopupMenuItem<T> extends PopupMenuItem<T> {
           child: Builder(
             builder: (context) {
               final accentColor = Color(ThemeConfig.getAccentColor());
+              // 对齐原项目: isColorLight(accentColor) ? BLACK : WHITE
+              // 浅色 accentColor 时使用黑色勾选符号，避免白字看不清
+              final checkColor = ColorUtils.isColorLight(accentColor)
+                  ? Colors.black
+                  : Colors.white;
               return Row(
                 children: [
                   Expanded(child: Text(label)),
@@ -256,7 +262,7 @@ class AccentCheckedPopupMenuItem<T> extends PopupMenuItem<T> {
                       value: checked,
                       onChanged: null,
                       activeColor: accentColor,
-                      checkColor: Colors.white,
+                      checkColor: checkColor,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       visualDensity: VisualDensity.compact,
                     ),

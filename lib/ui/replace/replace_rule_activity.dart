@@ -84,9 +84,13 @@ class _ReplaceRuleActivityState extends ConsumerState<ReplaceRuleActivity>
             // 对应原项目 R.string.replace_purify_search = "替换净化-搜索"
             hintText: '替换净化-搜索',
             border: InputBorder.none,
-            hintStyle: const TextStyle(color: Colors.white70),
+            hintStyle: TextStyle(
+              color: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
+            ),
           ),
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(
+            color: Theme.of(context).appBarTheme.foregroundColor,
+          ),
           onChanged: (value) {
             // 实时搜索（对应原项目 onQueryTextChange）
             _searchKeyword = value.trim();

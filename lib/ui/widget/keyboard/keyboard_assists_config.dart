@@ -183,18 +183,18 @@ class _KeyboardAssistsConfigState extends State<KeyboardAssistsConfig> {
               color: Theme.of(context).primaryColor,
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       '辅助按键配置',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: Theme.of(context).appBarTheme.foregroundColor,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.add, color: Colors.white),
+                    icon: Icon(Icons.add, color: Theme.of(context).appBarTheme.foregroundColor),
                     onPressed: () => _editKey(null),
                     tooltip: '添加',
                   ),

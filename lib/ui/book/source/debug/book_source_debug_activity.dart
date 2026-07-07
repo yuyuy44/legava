@@ -290,6 +290,8 @@ class _BookSourceDebugScreenState extends ConsumerState<BookSourceDebugScreen> {
           ),
           // 更多菜单（对应原项目 onCompatCreateOptionsMenu）
           PopupMenuButton<String>(
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
+            tooltip: '更多选项',
             onSelected: (value) => _onMenuItemSelected(value, state, notifier),
             itemBuilder: (context) => [
               PopupMenuItem(

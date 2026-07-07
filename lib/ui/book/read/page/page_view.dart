@@ -121,12 +121,6 @@ class PageViewState extends ConsumerState<PageView> {
   void setProgress(TextPage page) {
     // 触发 UI 更新，_buildFooter 中的 Consumer 会重新获取最新数据
     setState(() {});
-
-    debugPrint(
-      'PageView.setProgress - '
-      '章节: ${page.title}, '
-      '进度: ${page.readProgress}',
-    );
   }
 
   /// 更新时间信息（对应原项目 Line 288-291）
@@ -831,9 +825,9 @@ class _PageViewCallBack implements CallBack {
           );
         }
       } else if (value == 'share') {
-        debugPrint('分享文本');
+        // TODO: 实现分享选中文本功能
       } else if (value == 'search') {
-        debugPrint('搜索文本');
+        // TODO: 实现搜索选中文本功能
       }
     });
   }

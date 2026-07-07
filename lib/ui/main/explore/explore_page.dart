@@ -160,6 +160,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           PopupMenuButton<String>(
             icon: const Icon(Icons.group),
             tooltip: '分组',
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
             onSelected: (group) {
               _searchController.text = 'group:$group';
               viewModel.search('group:$group');

@@ -104,6 +104,8 @@ class _BookSourceEditActivityState extends ConsumerState<BookSourceEditActivity>
             ),
             // 更多菜单（对应原项目 onCreateOptionsMenu）
             PopupMenuButton<String>(
+              iconColor: Theme.of(context).appBarTheme.foregroundColor,
+              tooltip: '更多选项',
               onSelected: (value) => _handleMenuAction(value, notifier),
               itemBuilder: (context) => [
                 // 登录（仅 loginUrl 非空时显示，对应原项目 onMenuOpened）

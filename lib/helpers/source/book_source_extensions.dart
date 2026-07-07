@@ -6,7 +6,6 @@ library;
 import 'dart:async'; // Completer
 import 'dart:convert';
 import 'package:crypto/crypto.dart'; // MD5
-import 'package:flutter/foundation.dart'; // debugPrint
 import '../../data/entities/book_source.dart';
 import '../../data/entities/book_source_part.dart';
 import '../../data/entities/rule/explore_kind.dart';
@@ -115,15 +114,12 @@ extension BookSourceExtensions on BookSource {
         if (_isJsonArray(ruleStr)) {
           // JSON 数组格式
           // 对应原项目: GSON.fromJsonArray<ExploreKind>(ruleStr).getOrThrow()
-          debugPrint('exploreKinds: parsing JSON array format, ruleStr=$ruleStr');
           final List<dynamic> jsonList = jsonDecode(ruleStr);
           for (final item in jsonList) {
             if (item is Map<String, dynamic>) {
               final kind = ExploreKind.fromJson(item);
-              debugPrint('exploreKinds: parsed JSON kind - title=${kind.title}, url=${kind.url}');
               kinds.add(kind);
             } else if (item is String) {
-              debugPrint('exploreKinds: parsed string kind - title=$item');
               kinds.add(ExploreKind(title: item));
             }
           }
@@ -136,7 +132,6 @@ extension BookSourceExtensions on BookSource {
             final kindCfg = kindStr.split('::');
             final title = kindCfg.first;
             final url = kindCfg.length > 1 ? kindCfg[1] : null;
-            debugPrint('exploreKinds: parsed kind - title=$title, url=$url, kindCfg.length=${kindCfg.length}');
             kinds.add(ExploreKind(title: title, url: url));
           }
         }

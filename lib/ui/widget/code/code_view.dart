@@ -154,7 +154,6 @@ class _CodeViewState extends State<CodeView> {
     _updateTimer = Timer(Duration(milliseconds: widget.updateDelayTime), () {
       if (_mounted) {
         // code_forge 自动处理语法高亮，无需手动触发
-        debugPrint('延迟更新完成');
       }
     });
   }
@@ -168,7 +167,6 @@ class _CodeViewState extends State<CodeView> {
     // code_forge 默认使用 Dart 语言，已包含大部分 JS/JSON 语法
     // Legado 特有的规则（@js:, @css:, @XPath: 等）通过注释或字符串显示
     // 未来可以通过自定义 Language 实现更精确的高亮
-    debugPrint('Legado 规则高亮已启用（基于 Dart 语言）');
   }
 
   /// 获取当前文本内容
@@ -235,7 +233,6 @@ class _CodeViewState extends State<CodeView> {
     setState(() {
       // code_forge 通过 Controller 配置 Tab 宽度
       // 需要在创建 Controller 时设置
-      debugPrint('设置 Tab 宽度为 $characters 字符');
     });
   }
 
@@ -247,7 +244,6 @@ class _CodeViewState extends State<CodeView> {
   /// 重新高亮语法 - 对应原项目 reHighlightSyntax
   void reHighlightSyntax() {
     // code_forge 自动处理语法高亮，无需手动触发
-    debugPrint('重新高亮语法（code_forge 自动处理）');
   }
 
   /// 重新高亮错误 - 对应原项目 reHighlightErrors (Line 363-365)
@@ -255,13 +251,11 @@ class _CodeViewState extends State<CodeView> {
     // 注意：code_forge 基于 RenderBox 渲染，不支持直接操作 Span
     // 当前实现：刷新错误行状态，供外部调试使用
     // 未来扩展：可通过 LSP 诊断功能实现可视化错误标记
-    debugPrint('重新高亮错误，当前错误行数: ${_errorHashSet.length}');
   }
 
   /// 重置语法模式列表 - 对应原项目 resetSyntaxPatternList
   void resetSyntaxPatternList() {
     // code_forge 使用预定义的语言定义，不支持动态添加正则模式
-    debugPrint('重置语法模式（code_forge 使用固定语言定义）');
   }
 
   /// 获取语法模式数量 - 对应原项目 getSyntaxPatternsSize
@@ -273,30 +267,26 @@ class _CodeViewState extends State<CodeView> {
   /// 设置语法模式 Map - 对应原项目 setSyntaxPatternsMap
   void setSyntaxPatternsMap(Map<RegExp, Color> syntaxPatterns) {
     // code_forge 不支持动态语法模式
-    debugPrint('设置语法模式（code_forge 不支持动态模式，请使用自定义 Language）');
   }
 
   /// 添加语法高亮模式 - 对应原项目 addSyntaxPattern
   void addSyntaxPattern(RegExp pattern, Color color) {
     // code_forge 不支持动态添加正则模式
-    debugPrint('添加语法模式（code_forge 不支持动态模式，请使用自定义 Language）');
   }
 
   /// 移除语法高亮模式 - 对应原项目 removeSyntaxPattern
   void removeSyntaxPattern(RegExp pattern) {
     // code_forge 不支持动态移除正则模式
-    debugPrint('移除语法模式（code_forge 不支持动态模式）');
   }
 
   /// 设置自动缩进字符列表 - 对应原项目 setAutoIndentCharacterList
   void setAutoIndentCharacterList(List<String> characterList) {
     // code_forge 内置智能缩进，不支持自定义缩进字符
-    debugPrint('设置自动缩进字符（code_forge 使用内置智能缩进）');
   }
 
   /// 清空自动缩进字符列表 - 对应原项目 clearAutoIndentCharacterList
   void clearAutoIndentCharacterList() {
-    debugPrint('清空自动缩进字符（code_forge 使用内置智能缩进）');
+    // code_forge 内置智能缩进，不支持自定义缩进字符
   }
 
   /// 获取自动缩进字符列表 - 对应原项目 getAutoIndentCharacterList
@@ -334,7 +324,6 @@ class _CodeViewState extends State<CodeView> {
   /// 设置自动完成分词器 - 对应原项目 setAutoCompleteTokenizer
   void setAutoCompleteTokenizer(dynamic tokenizer) {
     // code_forge 通过 LSP 提供智能补全，不使用 Tokenizer
-    debugPrint('设置自动完成分词器（code_forge 使用 LSP 智能补全）');
   }
 
   bool get _mounted => mounted;

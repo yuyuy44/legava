@@ -31,11 +31,24 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
     final layout = AppConfig.instance.bookshelfLayout;
     final crossAxisCount = layout + 2;
 
+    // 对应原项目 item_bookshelf_grid.xml:
+    // - CoverImageView: layout_width=match_parent, height 由 onMeasure 强制为 width * 7/5
+    // - TextView: 2行 12sp, marginTop=6dp
+    // - LinearLayout: height=wrap_content（cell 高度 = cover + text）
+    // Flutter 适配：动态计算 childAspectRatio 使 cell 高度 = cover(5:7) + text
+    final gridWidth = MediaQuery.sizeOf(context).width;
+    final cellWidth = (gridWidth - 4 * (crossAxisCount - 1)) / crossAxisCount;
+    final coverHeight = cellWidth * 7 / 5; // 5:7 比例
+    // 文本高度：2行 * 12sp * 1.2 行高 + 8 (vertical padding) ≈ 37
+    const textHeight = 37.0;
+    final cellHeight = coverHeight + textHeight;
+    final childAspectRatio = cellWidth / cellHeight;
+
     return GridView.builder(
       controller: widget.scrollController,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
-        childAspectRatio: 0.65, // 宽高比，对齐原项目
+        childAspectRatio: childAspectRatio,
         crossAxisSpacing: 4,
         mainAxisSpacing: 4,
       ),
@@ -60,7 +73,10 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 封面图片 + Badge
-          Expanded(
+          // 对应原项目 CoverImageView.onMeasure: 强制 height = width * 7/5 (EXACTLY)
+          // 使用 AspectRatio 强制 5:7 比例，而非 Expanded 填充剩余空间
+          AspectRatio(
+            aspectRatio: 5 / 7,
             child: Stack(
               children: [
                 // 封面（对应原项目 ivCover.load(item.getDisplayCover(), item.name, item.author, false, item.origin)）

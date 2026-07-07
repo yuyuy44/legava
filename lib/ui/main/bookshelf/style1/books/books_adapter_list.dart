@@ -99,10 +99,11 @@ class _BooksAdapterListState extends State<BooksAdapterList> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 封面图片（对应原项目 iv_cover: 66dp x 90dp，无 BadgeView）
+            // 封面图片（对应原项目 iv_cover: 66dp x 92.4dp）
+            // 原项目 XML 为 66dp x 90dp，但 CoverImageView.onMeasure 强制 height = width * 7/5 = 92.4dp
             SizedBox(
               width: 66,
-              height: 90,
+              height: 66 * 7 / 5, // 92.4，对齐原项目 onMeasure 强制 5:7 比例
               child: Stack(
                 children: [
                   // 封面（对应原项目 ivCover.load(item.getDisplayCover(), item.name, item.author, false, item.origin)）

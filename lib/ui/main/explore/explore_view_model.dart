@@ -2,8 +2,8 @@
 library;
 
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legado_flutter/constants/app_log.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/book_source_part.dart';
 import 'package:legado_flutter/helpers/source/source_help.dart';
@@ -140,6 +140,10 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
   /// 置顶书源
   ///
   /// 对应原项目 ExploreViewModel.topSource()
+  ///
+  /// 原项目使用 `execute {}` 自动捕获异常并调用 `printOnDebug()`，
+  /// **不**调用 `AppLog.put`。Flutter 端通过 try/catch 静默处理，仅 DEBUG
+  /// 模式下输出调试信息，对齐原项目行为。
   Future<void> topSource(BookSourcePart bookSourcePart) async {
     try {
       final minXh = await appDb.bookSourceDao.minOrder;
@@ -147,19 +151,29 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
         bookSourceUrl: bookSourcePart.bookSourceUrl,
         customOrder: minXh - 1,
       );
-    } catch (e) {
-      AppLog().put('置顶书源失败', error: e);
+    } catch (e, stackTrace) {
+      // 对应原项目 Coroutine.executeInternal catch { e.printOnDebug() }
+      if (kDebugMode) {
+        debugPrint('置顶书源失败: $e\n$stackTrace');
+      }
     }
   }
 
   /// 删除书源
   ///
   /// 对应原项目 ExploreViewModel.deleteSource()
+  ///
+  /// 原项目使用 `execute {}` 自动捕获异常并调用 `printOnDebug()`，
+  /// **不**调用 `AppLog.put`。Flutter 端通过 try/catch 静默处理，仅 DEBUG
+  /// 模式下输出调试信息，对齐原项目行为。
   Future<void> deleteSource(BookSourcePart source) async {
     try {
       await SourceHelp.deleteBookSource(source.bookSourceUrl);
-    } catch (e) {
-      AppLog().put('删除书源失败', error: e);
+    } catch (e, stackTrace) {
+      // 对应原项目 Coroutine.executeInternal catch { e.printOnDebug() }
+      if (kDebugMode) {
+        debugPrint('删除书源失败: $e\n$stackTrace');
+      }
     }
   }
 

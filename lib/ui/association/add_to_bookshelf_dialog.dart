@@ -238,8 +238,8 @@ class _AddToBookshelfDialogState extends ConsumerState<AddToBookshelfDialog> {
           Expanded(
             child: Text(
               '添加到书架',
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: Theme.of(context).appBarTheme.foregroundColor,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-// debugPrint
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // ConsumerState, ConsumerStatefulWidget, ref
 import 'package:legado_flutter/data/app_database.dart'; // appDb
 import 'package:legado_flutter/data/entities/book.dart'; // Book
@@ -455,12 +454,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         title: TextField(
           controller: _searchController,
           focusNode: _searchFocusNode,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             hintText: '搜索书籍、作者',
             border: InputBorder.none,
-            hintStyle: TextStyle(color: Colors.white70),
+            hintStyle: TextStyle(
+              color: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
+            ),
           ),
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(
+            color: Theme.of(context).appBarTheme.foregroundColor,
+          ),
           onChanged: (value) {
             // 输入变化时实时过滤搜索历史和书架（对应原项目 upHistory Line 374-390）
             final keyword = value.trim();
@@ -1016,9 +1019,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
             child: Text(
               '$sourceCount',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10,
-                color: Colors.white,
+                // 对齐原项目 BadgeView: isColorLight(bgColor) ? BLACK : WHITE
+                // 浅色 accentColor 时使用黑色文字，避免白字看不清
+                color: ColorUtils.isColorLight(Color(ThemeConfig.getAccentColor()))
+                    ? Colors.black
+                    : Colors.white,
                 fontWeight: FontWeight.bold,
               ),
             ),

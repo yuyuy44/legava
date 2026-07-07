@@ -163,6 +163,7 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
           // 排序按钮（对应原项目 menu_sort: ic_baseline_sort_24, showAsAction="always"）
           PopupMenuButton<int>(
             icon: const Icon(Icons.sort),
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
             tooltip: '排序',
             onSelected: (value) {
               // 对应原项目 sortMode = value + LocalConfig.putInt("readRecordSort", value)
@@ -193,6 +194,8 @@ class _ReadRecordActivityState extends State<ReadRecordActivity> {
           ),
           // 启用阅读记录（对应原项目 menu_enable_record: checkable, showAsAction="never"）
           PopupMenuButton<int>(
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
+            tooltip: '更多选项',
             onSelected: (value) {
               if (value == 0) {
                 setState(() {

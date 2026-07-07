@@ -12,6 +12,7 @@ import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/theme_config.dart'
     as theme_config_helper;
 import 'package:legado_flutter/helpers/launcher_icon_help.dart';
+import 'package:legado_flutter/utils/color_utils.dart';
 import 'package:legado_flutter/utils/md5_utils.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -888,31 +889,38 @@ class _ThemeConfigFragmentState extends ConsumerState<ThemeConfigFragment> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       // 图标预览
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          color: iconInfo.key == 'ic_launcher'
-                              ? const Color(0xFF4D4D4D)
-                              : iconInfo.key == 'Launcher1'
-                                  ? const Color(0xFFFDD835)
-                              : iconInfo.key == 'Launcher2'
-                                  ? const Color(0xFFFAFAFA)
-                              : iconInfo.key == 'Launcher3'
-                                  ? const Color(0xFFFFFFFF)
-                              : iconInfo.key == 'Launcher4'
-                                  ? const Color(0xFF495867)
-                              : iconInfo.key == 'Launcher5'
-                                  ? const Color(0xFFFAFAFA)
-                                  : const Color(0xFFEFEFEF),
-                        ),
-                        child: const Icon(
-                          Icons.menu_book_rounded,
-                          color: Colors.white,
-                          size: 24,
-                        ),
-                      ),
+                      Builder(builder: (context) {
+                        // 根据背景颜色亮度选择图标颜色，避免浅色背景上白色图标不可见
+                        final iconBgColor = iconInfo.key == 'ic_launcher'
+                            ? const Color(0xFF4D4D4D)
+                            : iconInfo.key == 'Launcher1'
+                                ? const Color(0xFFFDD835)
+                                : iconInfo.key == 'Launcher2'
+                                    ? const Color(0xFFFAFAFA)
+                                : iconInfo.key == 'Launcher3'
+                                    ? const Color(0xFFFFFFFF)
+                                : iconInfo.key == 'Launcher4'
+                                    ? const Color(0xFF495867)
+                                : iconInfo.key == 'Launcher5'
+                                    ? const Color(0xFFFAFAFA)
+                                    : const Color(0xFFEFEFEF);
+                        final iconColor = ColorUtils.isColorLight(iconBgColor)
+                            ? Colors.black
+                            : Colors.white;
+                        return Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            color: iconBgColor,
+                          ),
+                          child: Icon(
+                            Icons.menu_book_rounded,
+                            color: iconColor,
+                            size: 24,
+                          ),
+                        );
+                      }),
                       const SizedBox(height: 4),
                       Text(
                         iconInfo.name,

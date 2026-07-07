@@ -185,9 +185,21 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
     // 通过 ref.watch 监听书架数据变化
     final bookshelfState = ref.watch(bookshelfProvider);
 
+    // 对齐原项目 TitleBar 布局：
+    // TitleBar 继承 AppBarLayout（垂直 LinearLayout）：
+    //   Row 1: Toolbar（标题"书架" + 搜索按钮 + 更多选项菜单）
+    //   Row 2: TabLayout（分组标签，通过 app:contentLayout 注入）
+    // Flutter 适配：title="书架"，bottom=TabBar（分组标签）
+    final primaryTextColor = ColorUtils.getPrimaryTextColor(
+      ColorUtils.isColorLight(Theme.of(context).primaryColor),
+    );
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('书架'),
+        // 对应原项目 app:title="@string/bookshelf"
+        // 当无分组时显示"书架"文字标题；有分组时由 TabBar 占据 title 区域
+        // 用户要求: 分组标签放在 AppBar 中，靠左，与搜索/更多选项横向对齐
+        // Flutter 适配: 将 TabBar 作为 AppBar 的 title，搜索/更多选项作为 actions
         actions: [
           // 搜索按钮（对应原项目 BaseBookshelfFragment: menu_search -> startActivity<SearchActivity>()）
           // 原项目 BookshelfFragment1 虽实现 SearchView.OnQueryTextListener 但从未注册,为死代码
@@ -200,8 +212,10 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
               );
             },
           ),
-          // 更多菜单
+          // 更多菜单（对应原项目 Toolbar overflow 按钮，tooltip 为"更多选项"）
           PopupMenuButton<String>(
+            tooltip: '更多选项',
+            iconColor: primaryTextColor,
             onSelected: (value) async {
               switch (value) {
                 case 'remote':
@@ -315,7 +329,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.add, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('本地导入'),
+                    const Text('添加本地'),
                   ],
                 ),
               ),
@@ -323,7 +337,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'remote',
                 child: Row(
                   children: [
-                    Icon(Icons.cloud_download, color: _menuIconColor),
+                    Icon(Icons.add, color: _menuIconColor),
                     const SizedBox(width: 8),
                     const Text('远程书籍'),
                   ],
@@ -333,9 +347,9 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'add_url',
                 child: Row(
                   children: [
-                    Icon(Icons.link, color: _menuIconColor),
+                    Icon(Icons.add_link, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('网址导入'),
+                    const Text('添加网址'),
                   ],
                 ),
               ),
@@ -343,7 +357,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'manage',
                 child: Row(
                   children: [
-                    Icon(Icons.manage_search, color: _menuIconColor),
+                    Icon(Icons.sort, color: _menuIconColor),
                     const SizedBox(width: 8),
                     const Text('书架管理'),
                   ],
@@ -355,7 +369,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.download, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('缓存导出'),
+                    const Text('缓存/导出'),
                   ],
                 ),
               ),
@@ -385,7 +399,7 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                   children: [
                     Icon(Icons.upload, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('导出书架'),
+                    const Text('导出书单'),
                   ],
                 ),
               ),
@@ -393,9 +407,9 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'import',
                 child: Row(
                   children: [
-                    Icon(Icons.download_for_offline, color: _menuIconColor),
+                    Icon(Icons.file_download, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('导入书架'),
+                    const Text('导入书单'),
                   ],
                 ),
               ),
@@ -403,37 +417,35 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
                 value: 'log',
                 child: Row(
                   children: [
-                    Icon(Icons.info, color: _menuIconColor),
+                    Icon(Icons.info_outline, color: _menuIconColor),
                     const SizedBox(width: 8),
-                    const Text('日志查看'),
+                    const Text('日志'),
                   ],
                 ),
               ),
             ],
           ),
         ],
-        // 对应原项目 TabLayout：在 AppBar bottom 添加 TabBar
-        // 原项目 view_tab_layout_min.xml 通过 android:theme="?attr/actionBarStyle" 继承 ActionBar 主题
-        // (亮色: ThemeOverlay.AppCompat.Light 深色文字; 暗色: ThemeOverlay.AppCompat.Dark 浅色文字)
-        // 对齐原项目 isDarkTheme = isColorLight(primaryColor) 语义:
-        // 根据 primaryColor 亮度动态选择深/浅色文字(对应 primaryTextColor)
-        // 指示器颜色对齐原项目 setSelectedTabIndicatorColor(accentColor)
-        bottom: _bookGroups.isNotEmpty
+        // 对应原项目 TitleBar 通过 app:contentLayout="@layout/view_tab_layout_min" 注入 TabLayout
+        // view_tab_layout_min.xml: tabMode=scrollable, tabMaxWidth=100dp, tabMinWidth=10dp,
+        //   tabBackground=transparent, tabRippleColor=transparent
+        // 用户要求: 分组标签放在 AppBar title 区域，靠左，与搜索/更多选项横向对齐
+        // Flutter 适配: 当有分组时，title 区域显示 TabBar（scrollable, 左对齐, 替换"书架"文字）
+        //   布局: [TabBar(左对齐, scrollable)] [搜索按钮] [更多选项按钮] 同一横行
+        title: _bookGroups.isNotEmpty
             ? TabBar(
                 controller: _tabController,
                 isScrollable: true, // 对应原项目 TabLayout.MODE_SCROLLABLE
                 tabAlignment: TabAlignment.start,
-                indicatorSize: TabBarIndicatorSize.label, // 对应原项目 isTabIndicatorFullWidth = false
+                indicatorSize:
+                    TabBarIndicatorSize.label, // 对应原项目 isTabIndicatorFullWidth = false
+                dividerHeight: 0, // 无分割线（对应原项目 tabBackground = transparent）
                 indicatorColor: Color(ThemeConfig.getAccentColor()),
-                labelColor: ColorUtils.getPrimaryTextColor(
-                  ColorUtils.isColorLight(Theme.of(context).primaryColor),
-                ),
-                unselectedLabelColor: ColorUtils.getPrimaryTextColor(
-                  ColorUtils.isColorLight(Theme.of(context).primaryColor),
-                ).withValues(alpha: 0.7),
+                labelColor: primaryTextColor,
+                unselectedLabelColor: primaryTextColor.withValues(alpha: 0.7),
                 tabs: _buildTabs(),
               )
-            : null,
+            : const Text('书架'),
       ),
       // 对应原项目 ViewPager：使用 TabBarView
       body: _bookGroups.isNotEmpty

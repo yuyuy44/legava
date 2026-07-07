@@ -42,7 +42,6 @@ class _EffectiveReplacesDialogState
       final book = readState.book;
 
       if (book == null) {
-        debugPrint('EffectiveReplacesDialog - 没有打开书籍');
         setState(() {
           _isLoading = false;
         });
@@ -56,7 +55,6 @@ class _EffectiveReplacesDialogState
       );
 
       if (chapter == null) {
-        debugPrint('EffectiveReplacesDialog - 章节不存在');
         if (!mounted) return;
         setState(() {
           _isLoading = false;
@@ -102,7 +100,6 @@ class _EffectiveReplacesDialogState
     final book = readState.book;
 
     if (book == null) {
-      debugPrint('EffectiveReplacesDialog - 没有打开书籍');
       return;
     }
 
@@ -114,8 +111,6 @@ class _EffectiveReplacesDialogState
       // 重新加载内容
       final readNotifier = ref.read(readBookProvider.notifier);
       await readNotifier.loadContent(false, () {});
-
-      debugPrint('EffectiveReplacesDialog - 替换规则已更新，内容已重新加载');
     } catch (e) {
       debugPrint('EffectiveReplacesDialog - 更新替换规则失败: $e');
     }

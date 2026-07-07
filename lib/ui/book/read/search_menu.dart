@@ -65,13 +65,11 @@ class _SearchMenuState extends State<SearchMenu> {
       );
 
       final allResults = <SearchResult>[];
-      var resultCount = 0;
 
       // 2. 遍历所有章节进行搜索
       for (final chapter in chapters) {
         final chapterResults = await _searchChapter(query, chapter);
         allResults.addAll(chapterResults);
-        resultCount += chapterResults.length;
       }
 
       if (mounted) {
@@ -80,8 +78,6 @@ class _SearchMenuState extends State<SearchMenu> {
           _isSearching = false;
         });
       }
-
-      debugPrint('搜索完成: 找到 $resultCount 个结果');
     } catch (e) {
       if (mounted) {
         setState(() {

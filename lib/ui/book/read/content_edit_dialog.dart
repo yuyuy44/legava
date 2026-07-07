@@ -53,7 +53,6 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
       final readState = ref.read(readBookProvider);
       final book = readState.book;
       if (book == null) {
-        debugPrint('ContentEditDialog - 没有打开书籍');
         return;
       }
 
@@ -64,7 +63,6 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
       );
 
       if (chapter == null) {
-        debugPrint('ContentEditDialog - 章节不存在');
         return;
       }
 
@@ -87,18 +85,12 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
 
             if (bookSource != null) {
               // 使用 WebBook.getContentAwait 从网络重新下载内容
-              debugPrint('ContentEditDialog - 从网络重新下载章节内容');
-              final webContent = await WebBook.getContentAwait(
+              await WebBook.getContentAwait(
                 bookSource,
                 book,
                 chapter,
                 needSave: true, // 自动保存
               );
-              debugPrint(
-                'ContentEditDialog - 从网络下载成功，内容长度: ${webContent.length}',
-              );
-            } else {
-              debugPrint('ContentEditDialog - 未找到书源，无法从网络下载');
             }
           } catch (e) {
             debugPrint('ContentEditDialog - 从网络下载失败: $e');
@@ -188,10 +180,6 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOut,
     );
-
-    debugPrint(
-      'ContentEditDialog - 滚动到字符位置 $charIndex，精确偏移: $targetOffset',
-    );
   }
 
   /// 保存内容（对应原项目 save Line 123-133）
@@ -202,13 +190,11 @@ class _ContentEditDialogState extends ConsumerState<ContentEditDialog> {
     final readState = ref.read(readBookProvider);
     final book = readState.book;
     if (book == null) {
-      debugPrint('ContentEditDialog - 没有打开书籍');
       return;
     }
 
     final chapter = _currentChapter;
     if (chapter == null) {
-      debugPrint('ContentEditDialog - 章节不存在');
       return;
     }
 

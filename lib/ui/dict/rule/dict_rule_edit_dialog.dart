@@ -178,10 +178,10 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
             color: Theme.of(context).primaryColor,
             child: Row(
               children: [
-                const Text(
+                Text(
                   '字典规则',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: Theme.of(context).appBarTheme.foregroundColor,
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                   ),
@@ -189,19 +189,19 @@ class _DictRuleEditDialogState extends ConsumerState<DictRuleEditDialog> {
                 const Spacer(),
                 // 保存按钮
                 IconButton(
-                  icon: const Icon(Icons.save, color: Colors.white),
+                  icon: Icon(Icons.save, color: Theme.of(context).appBarTheme.foregroundColor),
                   tooltip: '保存',
                   onPressed: _saveRule,
                 ),
                 // 复制按钮
                 IconButton(
-                  icon: const Icon(Icons.copy, color: Colors.white),
+                  icon: Icon(Icons.copy, color: Theme.of(context).appBarTheme.foregroundColor),
                   tooltip: '复制',
                   onPressed: _copyRule,
                 ),
                 // 粘贴按钮
                 IconButton(
-                  icon: const Icon(Icons.paste, color: Colors.white),
+                  icon: Icon(Icons.paste, color: Theme.of(context).appBarTheme.foregroundColor),
                   tooltip: '粘贴',
                   onPressed: _pasteRule,
                 ),

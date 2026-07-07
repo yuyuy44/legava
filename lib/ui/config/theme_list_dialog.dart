@@ -140,17 +140,17 @@ class _ThemeListDialogState extends ConsumerState<ThemeListDialog> {
             color: Theme.of(context).primaryColor,
             child: Row(
               children: [
-                const Text(
+                Text(
                   '主题列表',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: Theme.of(context).appBarTheme.foregroundColor,
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.add, color: Colors.white),
+                  icon: Icon(Icons.add, color: Theme.of(context).appBarTheme.foregroundColor),
                   tooltip: '导入主题',
                   onPressed: _importTheme,
                 ),

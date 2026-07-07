@@ -59,8 +59,8 @@ class _CodeDialogState extends State<CodeDialog> {
                 children: [
                   Text(
                     widget.disableEdit ? 'code view' : 'code edit',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: Theme.of(context).appBarTheme.foregroundColor,
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
@@ -69,7 +69,7 @@ class _CodeDialogState extends State<CodeDialog> {
                   // 如果不是只读模式，显示保存按钮
                   if (!widget.disableEdit)
                     IconButton(
-                      icon: const Icon(Icons.save, color: Colors.white),
+                      icon: Icon(Icons.save, color: Theme.of(context).appBarTheme.foregroundColor),
                       onPressed: _saveCode,
                       tooltip: '保存',
                     ),

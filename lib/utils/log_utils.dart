@@ -394,11 +394,4 @@ class LogUtils {
       d(message, tag: tag);
     }
   }
-
-  /// 只在调试模式打印
-  static void debugPrint(String message) {
-    if (kDebugMode) {
-      print(message);
-    }
-  }
 }

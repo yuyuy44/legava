@@ -131,6 +131,8 @@ class _WebViewVerificationPageState extends State<WebViewVerificationPage> {
                 IconButton(icon: const Icon(Icons.check), onPressed: _onOkPressed),
                 // 更多菜单（对应原项目 web_view.xml）
                 PopupMenuButton<String>(
+                  iconColor: Theme.of(context).appBarTheme.foregroundColor,
+                  tooltip: '更多选项',
                   onSelected: _onMenuSelected,
                   itemBuilder: (context) => [
                     // 在浏览器中打开（对应原项目 menu_open_in_browser）

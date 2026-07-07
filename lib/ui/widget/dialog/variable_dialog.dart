@@ -79,15 +79,15 @@ class _VariableDialogState extends State<VariableDialog> {
                   Expanded(
                     child: Text(
                       widget.title,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: Theme.of(context).appBarTheme.foregroundColor,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.save, color: Colors.white),
+                    icon: Icon(Icons.save, color: Theme.of(context).appBarTheme.foregroundColor),
                     onPressed: _saveVariable,
                     tooltip: '保存',
                   ),

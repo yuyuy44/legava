@@ -88,6 +88,17 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
   }
 
   /// 使用 Stream 监听书架数据变化（对应原项目 init 中的 flowAll + mapLatest + collect）
+  ///
+  /// 对齐原项目 ExploreShowViewModel.kt Line 35-56:
+  /// ```kotlin
+  /// execute {
+  ///     appDb.bookDao.flowAll().mapLatest { ... }.catch {
+  ///         AppLog.put("发现列表界面获取书籍数据失败\n${it.localizedMessage}", it)
+  ///     }.collect { ... }
+  /// }.onError {
+  ///     AppLog.put("加载书架数据失败", it)
+  /// }
+  /// ```
   void _initBookshelfStream() {
     _bookshelfSubscription?.cancel();
     _bookshelfSubscription = _bookDao.flowAll().listen((books) {
@@ -110,6 +121,10 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
         bookshelf: bookshelf,
         bookshelfVersion: state.bookshelfVersion + 1,
       );
+    }, onError: (e) {
+      // 对应原项目 Line 46-47: .catch { AppLog.put("发现列表界面获取书籍数据失败\n${it.localizedMessage}", it) }
+      if (!mounted) return;
+      AppLog().put('发现列表界面获取书籍数据失败\n${e.toString()}', error: e);
     });
   }
 
@@ -194,11 +209,11 @@ class ExploreViewModel extends StateNotifier<ExploreState> {
     } catch (e, stackTrace) {
       // 对齐原项目 ExploreShowViewModel.kt Line 80-83:
       //   onError { it.printOnDebug(); errorLiveData.postValue(it.stackTraceStr) }
-      // 保留完整错误信息，便于 UI 展示和调试
-      AppLog().put(
-        '发现页加载失败 书源:${_bookSource?.bookSourceName}\n$stackTrace',
-        error: e,
-      );
+      // 原项目 onError 使用 `printOnDebug()` (DEBUG 模式下输出)，**不**调用 `AppLog.put`
+      // Flutter 端通过 debugPrint 仅在 DEBUG 模式下输出，对齐原项目行为
+      if (kDebugMode) {
+        debugPrint('发现页加载失败 书源:${_bookSource?.bookSourceName}\n$stackTrace');
+      }
       state = state.copyWith(
         isLoading: false,
         error: e.toString(),

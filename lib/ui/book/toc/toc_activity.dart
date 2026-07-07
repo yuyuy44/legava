@@ -62,9 +62,13 @@ class _TocScreenState extends ConsumerState<TocScreen>
                   // 默认使用 menu item title = R.string.search = "搜索"
                   hintText: 'search'.getString(context),
                   border: InputBorder.none,
-                  hintStyle: const TextStyle(color: Colors.white70),
+                  hintStyle: TextStyle(
+                    color: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
+                  ),
                 ),
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(
+                  color: Theme.of(context).appBarTheme.foregroundColor,
+                ),
                 onChanged: (value) {
                   // 实时搜索（对应原项目 onQueryTextChange）
                   final tabIndex = _tabController.index;
@@ -123,6 +127,8 @@ class _TocScreenState extends ConsumerState<TocScreen>
               tooltip: 'search'.getString(context),
             ),
           PopupMenuButton<String>(
+            iconColor: Theme.of(context).appBarTheme.foregroundColor,
+            tooltip: '更多选项',
             onSelected: (value) {
               _onMenuSelected(value, notifier);
             },

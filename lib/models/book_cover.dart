@@ -8,6 +8,7 @@ library;
 
 import 'dart:io';
 import 'dart:convert'; // jsonDecode
+import 'dart:ui' as ui; // ImageFilter
 import 'package:flutter/services.dart'; // rootBundle, Uint8List
 import '../utils/json_extensions.dart';
 import 'package:flutter/material.dart';
@@ -407,6 +408,10 @@ class BookCover {
   /// 因为 Flutter 的模糊效果在 Widget 层通过 ImageFiltered 实现，
   /// 无法直接在 ImageProvider 层应用模糊。
   ///
+  /// 返回 [BlurCoverView]（StatefulWidget），可通过 GlobalKey 调用
+  /// `BlurCoverViewState.reload()` 强制刷新模糊背景，用于详情页刷新按钮
+  /// 同时刷新封面与模糊大背景（对应原项目 showCover 回调中重新加载 bg_book）。
+  ///
   /// [url] 图片路径/URL
   /// [loadOnlyWifi] 是否仅在 WiFi 下加载
   /// [sourceOrigin] 来源 URL，用作 Referer 请求头
@@ -419,75 +424,67 @@ class BookCover {
     double? width,
     double? height,
   }) {
-    // 如果使用默认封面或 URL 为空，使用默认封面的模糊效果
-    // （对应原项目 if (AppConfig.useDefaultCover) return loadBlur）
-    if (AppConfig.instance.useDefaultCover || url == null || url.isEmpty) {
-      return _buildBlurWidget(
-        _getDefaultImageProvider(),
-        width: width,
-        height: height,
-      );
-    }
-
-    // 仅 WiFi 加载限制（对应原项目 OkHttpStreamFetcher Line 61-64:
-    // loadOnlyWifi 且非 WiFi 时加载失败，回退到默认封面模糊效果）
-    // loadBlur 为同步方法，使用 NetworkUtils.isWifiConnectSync 同步缓存判断
-    if (loadOnlyWifi && !NetworkUtils.isWifiConnectSync) {
-      return _buildBlurWidget(
-        _getDefaultImageProvider(),
-        width: width,
-        height: height,
-      );
-    }
-
-    // 构建请求头（对应原项目 sourceOriginOption -> Referer）
-    Map<String, String>? headers;
-    if (sourceOrigin != null) {
-      headers = {'Referer': sourceOrigin};
-    }
-
-    // 根据路径类型选择 ImageProvider（对应原项目 ImageLoader.load(context, path)）
-    ImageProvider imageProvider;
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      imageProvider = CachedNetworkImageProvider(url, headers: headers);
-    } else if (url.startsWith('/')) {
-      imageProvider = FileImage(File(url));
-    } else {
-      imageProvider = AssetImage(url);
-    }
-
-    return _buildBlurWidget(imageProvider, width: width, height: height);
+    return BlurCoverView(
+      url: url,
+      loadOnlyWifi: loadOnlyWifi,
+      sourceOrigin: sourceOrigin,
+      width: width,
+      height: height,
+    );
   }
 
   /// 构建模糊封面 Widget（对应原项目 BlurTransformation(25) + CenterCrop）
   ///
-  /// 使用极小尺寸解码 + GPU 双线性插值放大实现模糊效果。
-  /// BoxFit.cover 对应原项目的 CenterCrop。
+  /// 使用 dart:ui ImageFilter.blur(sigma=25) 实现高斯模糊，
+  /// 对齐原项目 BlurTransformation(25) + CenterCrop 的效果。
   ///
-  /// **Flutter 优化历程**：
-  /// 1. BackdropFilter(sigma=25) — 每帧捕获并模糊背景层，多次重建导致卡死
-  /// 2. ImageFiltered(ImageFilter.blur(sigma=25)) — paint 时 CPU 计算高斯模糊，
-  ///    在软件渲染模式下会阻塞主线程导致永久卡死
-  /// 3. 当前方案：ResizeImage(width: 15) 极小解码 + GPU 放大，无 ImageFilter.blur
-  ///    利用 GPU 双线性插值实现自然模糊，零 CPU 开销
+  /// **不使用 ResizeImage 降采样**：
+  /// 原项目对完整位图应用 BlurTransformation(25)，模糊后颜色平滑过渡。
+  /// ResizeImage(width:100) 会先将图片降采样到 100px 宽，再放大并模糊，
+  /// 导致严重的像素化（马赛克感），与原项目平滑模糊效果不一致。
+  /// ImageFilter.blur 是 GPU 着色器实现，全分辨率下性能依然良好，
+  /// 故直接使用全分辨率图片 + ImageFilter.blur(sigma=25)。
+  ///
+  /// - RepaintBoundary 隔离重绘范围，避免父级 rebuild 时重复计算
+  /// - ImageFilter.blur 在硬件加速模式下通过 GPU 着色器执行，性能良好
   static Widget _buildBlurWidget(
     ImageProvider imageProvider, {
     double? width,
     double? height,
   }) {
-    return RepaintBoundary(
-      child: SizedBox(
-        width: width,
-        height: height,
-        child: ClipRect(
-          child: Image(
-            image: ResizeImage(imageProvider, width: 15),
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
-          ),
-        ),
-      ),
+    // 全分辨率图片（不降采样），对齐原项目对完整位图应用模糊
+    final image = Image(
+      image: imageProvider,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      errorBuilder: (context, error, stackTrace) {
+        // 加载失败时回退到默认封面的模糊效果
+        return Image(
+          image: _getDefaultImageProvider(),
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+        );
+      },
     );
+
+    // ImageFiltered + ImageFilter.blur(sigma=25) 实现高斯模糊
+    // 对齐原项目 BlurTransformation(radius=25) 的 stackBlur 效果
+    final blurred = ImageFiltered(
+      imageFilter: ui.ImageFilter.blur(sigmaX: 25, sigmaY: 25),
+      child: image,
+    );
+
+    if (width != null || height != null) {
+      return RepaintBoundary(
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: ClipRect(child: blurred),
+        ),
+      );
+    }
+    // 无显式尺寸时：填充父容器（用于 Stack with StackFit.expand 场景）
+    return RepaintBoundary(child: ClipRect(child: blurred));
   }
 
   /// 获取默认 ImageProvider
@@ -641,5 +638,130 @@ class BookCover {
   static Future<void> delCoverRule() async {
     // 从 CacheManager 删除（对应原项目 CacheManager.delete(coverRuleConfigKey)）
     await cacheDelete(coverRuleConfigKey);
+  }
+}
+
+/// 模糊封面视图 - 对应原项目 BookCover.loadBlur 返回的模糊背景 Widget
+///
+/// 功能：
+/// - 显示模糊处理后的封面图片（BlurTransformation(25) + CenterCrop 效果）
+/// - 支持通过 GlobalKey 调用 [BlurCoverViewState.reload] 强制刷新
+///   （清除图片缓存并重建 Widget，重新加载图片）
+///
+/// 用途：书籍详情页点击刷新按钮时，同时刷新封面（CoverImageView）和
+/// 模糊大背景（BlurCoverView），对应原项目 showCover 回调中重新加载 bg_book。
+///
+/// 内部通过 [BookCover._buildBlurWidget] 构建模糊效果，
+/// 通过 [BookCover._getDefaultImageProvider] 获取默认封面回退。
+class BlurCoverView extends StatefulWidget {
+  /// 图片路径/URL
+  final String? url;
+
+  /// 是否仅在 WiFi 下加载
+  final bool loadOnlyWifi;
+
+  /// 来源 URL，用作 Referer 请求头
+  final String? sourceOrigin;
+
+  /// 宽度
+  final double? width;
+
+  /// 高度
+  final double? height;
+
+  const BlurCoverView({
+    super.key,
+    this.url,
+    this.loadOnlyWifi = false,
+    this.sourceOrigin,
+    this.width,
+    this.height,
+  });
+
+  @override
+  State<BlurCoverView> createState() => BlurCoverViewState();
+}
+
+/// 模糊封面视图 State
+///
+/// 提供 [reload] 方法供外部通过 GlobalKey 调用，强制刷新模糊背景。
+class BlurCoverViewState extends State<BlurCoverView> {
+  /// 解析当前 url 对应的 ImageProvider（对应原项目 ImageLoader.load(context, path)）
+  ///
+  /// 逻辑与原 BookCover.loadBlur 一致：
+  /// - useDefaultCover 或 url 为空：返回默认封面
+  /// - loadOnlyWifi 且非 WiFi：返回默认封面
+  /// - http(s)://：CachedNetworkImageProvider（带 Referer header）
+  /// - /开头：FileImage
+  /// - 其他：AssetImage
+  ImageProvider _resolveProvider() {
+    // 如果使用默认封面或 URL 为空，使用默认封面的模糊效果
+    // （对应原项目 if (AppConfig.useDefaultCover) return loadBlur）
+    if (AppConfig.instance.useDefaultCover ||
+        widget.url == null ||
+        widget.url!.isEmpty) {
+      return BookCover._getDefaultImageProvider();
+    }
+
+    // 仅 WiFi 加载限制（对应原项目 OkHttpStreamFetcher Line 61-64:
+    // loadOnlyWifi 且非 WiFi 时加载失败，回退到默认封面模糊效果）
+    if (widget.loadOnlyWifi && !NetworkUtils.isWifiConnectSync) {
+      return BookCover._getDefaultImageProvider();
+    }
+
+    // 构建请求头（对应原项目 sourceOriginOption -> Referer）
+    final url = widget.url!;
+    Map<String, String>? headers;
+    if (widget.sourceOrigin != null) {
+      headers = {'Referer': widget.sourceOrigin!};
+    }
+
+    // 根据路径类型选择 ImageProvider
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return CachedNetworkImageProvider(url, headers: headers);
+    } else if (url.startsWith('/')) {
+      return FileImage(File(url));
+    } else {
+      return AssetImage(url);
+    }
+  }
+
+  /// 强制刷新模糊背景（功能增强：供外部通过 GlobalKey 调用）
+  ///
+  /// 用途：书籍详情页点击刷新按钮时，与 CoverImageView.reload() 同时调用，
+  /// 刷新封面与模糊大背景，对应原项目 showCover 中重新加载 bg_book。
+  ///
+  /// - 清除图片缓存（网络图片重新下载，本地图片重新读取）
+  /// - setState 触发重建，重新解析图片
+  Future<void> reload() async {
+    final url = widget.url;
+    // useDefaultCover 时无网络图片缓存可清，直接重建
+    if (url != null &&
+        url.isNotEmpty &&
+        !AppConfig.instance.useDefaultCover) {
+      try {
+        if (url.startsWith('http://') || url.startsWith('https://')) {
+          final headers = widget.sourceOrigin != null
+              ? {'Referer': widget.sourceOrigin!}
+              : null;
+          await CachedNetworkImageProvider(url, headers: headers).evict();
+        } else if (url.startsWith('/')) {
+          await FileImage(File(url)).evict();
+        }
+      } catch (e) {
+        // 缓存清除失败不阻塞重建
+      }
+    }
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BookCover._buildBlurWidget(
+      _resolveProvider(),
+      width: widget.width,
+      height: widget.height,
+    );
   }
 }

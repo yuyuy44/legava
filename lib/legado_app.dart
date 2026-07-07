@@ -82,7 +82,7 @@ class _LegadoAppState extends State<LegadoApp> {
         // 对应原项目 Activity.recreate()：使 ThemeAdapter.lightTheme/darkTheme/themeMode 重新求值
         return ValueListenableBuilder<int>(
           valueListenable: AppConfig.instance.themeNotifier,
-          builder: (context, _, __) {
+          builder: (context, _, _) {
             return MaterialApp.router(
               title: '开源阅读',
               debugShowCheckedModeBanner: false,
