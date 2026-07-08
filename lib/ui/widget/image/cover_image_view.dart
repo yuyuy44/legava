@@ -473,17 +473,17 @@ class _NameAuthorPainter extends CustomPainter {
 
   /// 绘制书名（对应原项目 drawNameAuthor 前半部分）
   ///
-  /// 原项目逻辑：
-  /// - `namePaint.textAlign = Paint.Align.CENTER` → X 居中
-  /// - `canvas.drawText(char, startX, startY, paint)` → startY 为基线 Y
+  /// **严格对齐原项目逻辑**（CoverImageView.kt Line 115-136）：
   /// - `namePaint.textSize = viewWidth / 6`（初始）
-  /// - `namePaint.strokeWidth = namePaint.textSize / 5`（仅设置一次，使用初始 textSize）
-  /// - 行间距 = namePaint.textHeight = descent - ascent + leading（字体自然行高）
-  /// - 超过 80% 高度换列，新列 textSize = viewWidth/10（strokeWidth 不更新）
+  /// - `namePaint.strokeWidth = namePaint.textSize / 5`（仅设置一次）
+  /// - `startX = width * 0.2f`, `startY = viewHeight * 0.2f`
+  /// - 每个字符：`startY += namePaint.textHeight`（字体自然行高）
+  /// - 超过 80% 高度换列：`startX += textSize`, `textSize = viewWidth/10`,
+  ///   `startY = (viewHeight - (name.size - index - 1) * textHeight) / 2`（剩余居中）
   ///
-  /// **垂直居中增强**：
-  /// 当所有字符可容纳在第一列时（末字符基线 ≤ 80% 高度），
-  /// 按行框整体垂直居中（块高度 = n * lineHeight），而非从 20% 开始。
+  /// 不做任何垂直居中增强，完全还原原项目行为。
+  /// 行间距使用 `tp.height`（字体自然行高 = descent - ascent + leading），
+  /// 对应原项目 `PaintExtensions.textHeight`。跨平台字体差异由 tp.height 自动适配。
   void _drawName(
     Canvas canvas,
     TextPainter tpLarge,
@@ -507,45 +507,17 @@ class _NameAuthorPainter extends CustomPainter {
     // 缓存 fill Paint（对应原项目 namePaint.style = FILL）
     final fillPaint = Paint()..color = accentColor;
 
-    // 测量大字体的实际行高和 ascent（不使用 StrutStyle，使用字体自然度量）
-    // 对应原项目 namePaint.textHeight = descent - ascent + leading = tp.height
+    // 测量大字体行高（对应原项目 namePaint.textHeight）
     tpLarge.text = TextSpan(
       text: chars[0],
       style: TextStyle(fontSize: textSize, fontWeight: FontWeight.bold),
     );
     tpLarge.layout();
-    final largeLineHeight = tpLarge.height;
-    final largeAscent = _getAscent(tpLarge);
+    var currentTextHeight = tpLarge.height;
 
-    // 垂直居中增强：判断是否所有字符可容纳在第一列
-    // 单列条件：起始 0.2，末字符基线 = 0.2 + (n-1)*lineHeight ≤ 0.8
-    // （对齐原项目 if (startY > viewHeight * 0.8) 换列判断）
-    final isSingleColumn =
-        viewHeight * 0.2 + (chars.length - 1) * largeLineHeight <=
-            viewHeight * 0.8;
-
+    // 起始位置（对应原项目 startX = width*0.2f, startY = viewHeight*0.2f）
     var centerX = viewWidth * 0.2;
-    double baselineY;
-
-    if (isSingleColumn) {
-      // 所有字符可容纳在第一列：按行框整体垂直居中
-      // 块高度 = n * lineHeight（n 个行框紧密堆叠，无间隙无重叠）
-      // 块顶部 = (viewHeight - 块高度) / 2
-      // 首字符基线 = 块顶部 + ascent（ascent = 行框顶部到基线的距离）
-      final blockHeight = chars.length * largeLineHeight;
-      final topY = (viewHeight - blockHeight) / 2;
-      baselineY = topY + largeAscent;
-      // 边界保护：确保首字符顶部不超出封面顶部
-      if (baselineY < largeAscent) {
-        baselineY = largeAscent;
-      }
-    } else {
-      // 多列情况：使用原项目逻辑，起始 20%
-      baselineY = viewHeight * 0.2;
-    }
-
-    // 当前行高（随字体大小变化更新）
-    var currentLineHeight = largeLineHeight;
+    var baselineY = viewHeight * 0.2;
 
     for (var i = 0; i < chars.length; i++) {
       final char = chars[i];
@@ -553,13 +525,12 @@ class _NameAuthorPainter extends CustomPainter {
         fontSize: textSize,
         fontWeight: FontWeight.bold,
       );
-      // 根据当前 textSize 选择对应的 TextPainter
       final tp = isLarge ? tpLarge : tpSmall;
 
       _drawChar(canvas, tp, char, centerX, baselineY, baseStyle, strokePaint, fillPaint);
 
       // 行间距 = 当前行高（对应原项目 startY += namePaint.textHeight）
-      baselineY += currentLineHeight;
+      baselineY += currentTextHeight;
 
       // 超过 80% 高度时换列（对应原项目 if (startY > viewHeight * 0.8)）
       if (baselineY > viewHeight * 0.8 && i < chars.length - 1) {
@@ -570,25 +541,15 @@ class _NameAuthorPainter extends CustomPainter {
         isLarge = false;
         // 注意：原项目不更新 strokeWidth，保持初始值（viewWidth/30）
         final remaining = chars.length - i - 1;
-        // 测量小字体行高和 ascent
+        // 测量小字体行高
         tpSmall.text = TextSpan(
           text: chars[i + 1],
           style: TextStyle(fontSize: textSize, fontWeight: FontWeight.bold),
         );
         tpSmall.layout();
-        final smallLineHeight = tpSmall.height;
-        final smallAscent = _getAscent(tpSmall);
-        currentLineHeight = smallLineHeight;
+        currentTextHeight = tpSmall.height;
         // 剩余字符居中（对应原项目 startY = (viewHeight - remaining * textHeight) / 2）
-        // 块顶部 = (viewHeight - remaining * lineHeight) / 2
-        // 首字符基线 = 块顶部 + ascent
-        final remainingBlockHeight = remaining * smallLineHeight;
-        final topY = (viewHeight - remainingBlockHeight) / 2;
-        baselineY = topY + smallAscent;
-        // 边界保护
-        if (baselineY < smallAscent) {
-          baselineY = smallAscent;
-        }
+        baselineY = (viewHeight - remaining * currentTextHeight) / 2;
       }
     }
   }

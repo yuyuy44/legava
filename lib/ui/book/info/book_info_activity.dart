@@ -573,6 +573,12 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                       name: book.name,
                       author: book.author,
                       sourceOrigin: book.origin,
+                      // 显式指定封面尺寸 110x154（对应原项目 iv_cover 110x160dp +
+                      // CoverImageView.onMeasure 强制 height=width*7/5=154dp）
+                      // 避免无尺寸时 AspectRatio 与父容器 160 高度不匹配，
+                      // 导致 CustomPaint 绘制区域与封面可见区域不一致
+                      width: 110,
+                      height: 154,
                       radius: 5,
                     ),
                   ),
@@ -580,8 +586,9 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
               ),
               // 功能增强：刷新封面按钮
               // 使用半透明黑色圆形背景 + 白色图标，确保在任何背景上都可见
-              // 点击同时刷新封面（CoverImageView）和模糊大背景（BlurCoverView），
-              // 对应原项目 showCover 回调中同时加载 ivCover 和 bg_book
+              // 点击逻辑与【更多选项 - 刷新】一致：调用 notifier.refreshBook(book)，
+              // 通过 state.book 更新触发 CoverImageView.didUpdateWidget 重新加载封面、
+              // BlurCoverView 重建重新加载模糊背景（对应原项目 showCover 回调）。
               Container(
                 margin: const EdgeInsets.only(left: 4),
                 decoration: BoxDecoration(
@@ -591,15 +598,8 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                 child: IconButton(
                   icon: const Icon(Icons.refresh),
                   tooltip: '刷新封面',
-                  onPressed: () async {
-                    // 同时刷新封面与模糊大背景
-                    await Future.wait([
-                      _coverKey.currentState?.reload() ??
-                          Future<void>.value(),
-                      _blurKey.currentState?.reload() ??
-                          Future<void>.value(),
-                    ]);
-                  },
+                  onPressed: () =>
+                      ref.read(bookInfoProvider.notifier).refreshBook(book),
                   iconSize: 18,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
