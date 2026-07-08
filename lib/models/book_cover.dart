@@ -438,11 +438,10 @@ class BookCover {
   /// 使用 dart:ui ImageFilter.blur 实现高斯模糊。
   ///
   /// **sigma 值选择**：
-  /// 原项目 `BlurTransformation(radius=25)` 使用 `Toolkit.blur(bitmap, 25)`（stack blur 算法，
-  /// radius 范围 0..25）。stack blur 与 Flutter `ImageFilter.blur` 的高斯模糊算法不同：
-  /// - stack blur radius=25 的模糊强度大致相当于高斯模糊 sigma≈12
-  /// - 直接使用 sigma=25 会过度模糊，与原项目视觉效果不一致
-  /// 故使用 sigma=12 对齐原项目 radius=25 的视觉强度。
+  /// 原项目 `BlurTransformation(radius=25)` 使用 `Toolkit.blur(bitmap, 25)`，
+  /// 底层为 RenderScript `ScriptIntrinsicBlur.setRadius(radius)`。
+  /// RenderScript 的 radius 即高斯模糊的 sigma（范围 0..25），
+  /// 故 Flutter `ImageFilter.blur(sigma=25)` 与原项目完全一致。
   ///
   /// **不使用 ResizeImage 降采样**：
   /// 原项目对完整位图应用 BlurTransformation，模糊后颜色平滑过渡。
@@ -450,60 +449,46 @@ class BookCover {
   /// 导致严重的像素化（马赛克感），与原项目平滑模糊效果不一致。
   /// ImageFilter.blur 是 GPU 着色器实现，全分辨率下性能依然良好。
   ///
-  /// **结构说明**（Stack 双层，对应原项目 `.thumbnail(loadBlur)` 缩略图占位）：
-  /// - 底层：默认封面的模糊版本（thumbnail，对应原项目 loadBlur 缩略图占位）
-  /// - 上层：实际封面图片的模糊版本（加载完成后覆盖底层）
-  /// - 外层 SizedBox.expand 强制子节点填满父容器约束（对应原项目 bg_book match_parent）
-  /// - Image(fit: BoxFit.cover) 对应原项目 CenterCrop
-  /// - ImageFiltered 应用 ImageFilter.blur(sigma=12) 高斯模糊
+  /// **结构说明**（严格对齐原项目 BookCover.loadBlur Line 183-203）：
+  /// 原项目通过 `.thumbnail(loadBlur)` 使用默认封面模糊版本作为占位图，
+  /// 实际图片加载完成后通过 `.transition(crossFade 1500)` 交叉淡入替换。
+  /// Flutter 端使用 `FadeInImage` 实现相同行为：
+  /// - `placeholder`: 默认封面（对应原项目 thumbnail = loadBlur）
+  /// - `image`: 实际封面图片
+  /// - `fadeInDuration: 1500ms`（对应原项目 crossFade 1500）
+  /// - `ImageFiltered` 应用 `ImageFilter.blur(sigma=25)` 高斯模糊
   ///   （对应原项目 BlurTransformation(25)）
-  /// - RepaintBoundary 隔离重绘范围，避免父级 rebuild 时重复计算
+  /// - `RepaintBoundary` 隔离重绘范围，避免父级 rebuild 时重复计算
   static Widget _buildBlurWidget(
     ImageProvider imageProvider, {
     double? width,
     double? height,
   }) {
-    // 默认封面的模糊版本（对应原项目 .thumbnail(loadBlur) 缩略图占位）
     final defaultProvider = _getDefaultImageProvider();
 
-    // 全分辨率图片（不降采样），对齐原项目对完整位图应用模糊
-    // ImageFiltered 内的 Image 必须有明确尺寸才能正确应用模糊，
-    // 故用 SizedBox.expand 强制填满父容器约束
-    Widget buildBlurredLayer(ImageProvider provider) {
-      return SizedBox.expand(
-        child: Image(
-          image: provider,
+    // 单层图片 + 缩略图占位，对应原项目：
+    // .thumbnail(loadBlur) + .transition(crossFade 1500) + .transform(BlurTransformation(25), CenterCrop())
+    final imageWidget = FadeInImage(
+      placeholder: defaultProvider,
+      image: imageProvider,
+      fit: BoxFit.cover,
+      fadeInDuration: const Duration(milliseconds: 1500),
+      imageErrorBuilder: (context, error, stackTrace) {
+        return Image(
+          image: defaultProvider,
           fit: BoxFit.cover,
           gaplessPlayback: true,
-          errorBuilder: (context, error, stackTrace) {
-            // 加载失败时回退到默认封面的模糊效果
-            return Image(
-              image: defaultProvider,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-            );
-          },
-        ),
-      );
-    }
-
-    // 底层默认封面模糊 + 上层实际封面模糊（对应原项目 .thumbnail(loadBlur)）
-    // gaplessPlayback: true 使实际图片加载完成后无缝替换占位图
-    final imageStack = Stack(
-      fit: StackFit.expand,
-      children: [
-        // 底层：默认封面模糊版本（缩略图占位）
-        buildBlurredLayer(defaultProvider),
-        // 上层：实际封面图片模糊版本
-        buildBlurredLayer(imageProvider),
-      ],
+        );
+      },
     );
 
-    // ImageFiltered + ImageFilter.blur(sigma=12) 实现高斯模糊
-    // sigma=12 对齐原项目 BlurTransformation(radius=25) 的 stack blur 视觉强度
+    // 应用模糊效果（对应原项目 BlurTransformation(25) + CenterCrop）
+    // 原项目使用 RenderScript Toolkit.blur(bitmap, radius=25)
+    // RenderScript ScriptIntrinsicBlur.setRadius(radius) 的 radius 即高斯模糊 sigma
+    // 范围 0..25, 故 sigma=25 与原项目一致
     final blurred = ImageFiltered(
-      imageFilter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-      child: imageStack,
+      imageFilter: ui.ImageFilter.blur(sigmaX: 25, sigmaY: 25),
+      child: imageWidget,
     );
 
     if (width != null || height != null) {

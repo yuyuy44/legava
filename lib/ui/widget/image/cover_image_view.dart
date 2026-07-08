@@ -90,7 +90,13 @@ class CoverImageViewState extends State<CoverImageView> {
   void initState() {
     super.initState();
     _applyWidgetData();
-    _resolveImage();
+    // 延迟到首帧回调中解析图片：_resolveImage 内调用
+    // createLocalImageConfiguration(context) 会访问 MediaQuery（inherited widget），
+    // initState 中 context 尚未与 InheritedWidget 关联，直接调用会抛
+    // "dependOnInheritedWidgetOfExactType<MediaQuery>() called before initState completed"
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _resolveImage();
+    });
   }
 
   @override
@@ -430,6 +436,11 @@ class _NameAuthorPainter extends CustomPainter {
   /// canvas.drawText(char, centerX, baselineY, namePaint)
   /// ```
   ///
+  /// **关键对齐点**：原项目 Android `Paint.Align.CENTER` 使 stroke 和 fill
+  /// 都以同一个 `centerX` 为中心绘制，两者完美对齐。Flutter 端使用 `topLeft` 偏移，
+  /// stroke 版本因描边宽度会导致字符总宽度（`tp.width`）与 fill 版本不同，
+  /// 故必须分别计算各自的 `xOffset`，确保两版本都以 `centerX` 为中心。
+  ///
   /// **使用实际字体 ascent 定位**：
   /// 通过 `computeLineMetrics()` 获取当前字体的实际 ascent，
   /// 使基线准确位于 `baselineY`，跨平台（Segoe UI / Roboto）一致。
@@ -443,24 +454,16 @@ class _NameAuthorPainter extends CustomPainter {
     Paint strokePaint,
     Paint fillPaint,
   ) {
-    // 先布局填充版本获取 ascent 和宽度（填充版本宽度更准确，不含描边扩展）
-    tp.text = TextSpan(
-      text: char,
-      style: baseStyle.copyWith(foreground: fillPaint),
-    );
-    tp.layout();
-    final ascent = _getAscent(tp);
-    // 使用填充版本的宽度居中（对应 Android Paint.Align.CENTER 的行为）
-    final xOffset = centerX - tp.width / 2;
-    final yOffset = baselineY - ascent;
-
     // 白色描边（对应原项目 namePaint.style = STROKE + color = WHITE）
     tp.text = TextSpan(
       text: char,
       style: baseStyle.copyWith(foreground: strokePaint),
     );
     tp.layout();
-    tp.paint(canvas, Offset(xOffset, yOffset));
+    final strokeAscent = _getAscent(tp);
+    final strokeXOffset = centerX - tp.width / 2;
+    final strokeYOffset = baselineY - strokeAscent;
+    tp.paint(canvas, Offset(strokeXOffset, strokeYOffset));
 
     // 强调色填充（对应原项目 namePaint.style = FILL + color = accentColor）
     tp.text = TextSpan(
@@ -468,7 +471,10 @@ class _NameAuthorPainter extends CustomPainter {
       style: baseStyle.copyWith(foreground: fillPaint),
     );
     tp.layout();
-    tp.paint(canvas, Offset(xOffset, yOffset));
+    final fillAscent = _getAscent(tp);
+    final fillXOffset = centerX - tp.width / 2;
+    final fillYOffset = baselineY - fillAscent;
+    tp.paint(canvas, Offset(fillXOffset, fillYOffset));
   }
 
   /// 绘制书名（对应原项目 drawNameAuthor 前半部分）

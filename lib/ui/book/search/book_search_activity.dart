@@ -28,7 +28,8 @@ class SearchScreen extends ConsumerStatefulWidget {
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends ConsumerState<SearchScreen> {
+class _SearchScreenState extends ConsumerState<SearchScreen>
+    with WidgetsBindingObserver {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
@@ -52,6 +53,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   void initState() {
     super.initState();
+    // 注册生命周期观察者（对应原项目 lifecycle.repeatOnLifecycle(RESUMED)）
+    WidgetsBinding.instance.addObserver(this);
     // 初始化搜索范围（对应原项目 SearchActivity.receiptIntent Line 329-331）
     _searchScope = SearchScope(AppConfig().searchScope);
     if (widget.searchScope != null && widget.searchScope!.isNotEmpty) {
@@ -92,6 +95,26 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent) {
       _scrollToBottom();
+    }
+  }
+
+  /// 应用生命周期变化（对应原项目 SearchActivity.initData Line 313-322:
+  /// lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { viewModel.resume() })
+  ///
+  /// 原项目在 Activity RESUMED 时调用 resume()，在 paused 时调用 pause()
+  /// Flutter 通过 WidgetsBindingObserver 监听应用级生命周期：
+  /// - 应用进入后台（paused/inactive/hidden）→ 暂停搜索，节省资源
+  /// - 应用回到前台（resumed）→ 恢复搜索
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final searchModel = ref.read(searchModelProvider.notifier);
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      // 应用进入后台或失去焦点，暂停搜索
+      searchModel.pause();
+    } else if (state == AppLifecycleState.resumed) {
+      // 应用回到前台，恢复搜索
+      searchModel.resume();
     }
   }
 
@@ -190,6 +213,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final isNewSearch = keyword.isNotEmpty;
 
     if (isNewSearch) {
+      // 保存搜索历史（对应原项目 SearchActivity.kt Line 193:
+      //   viewModel.saveSearchKey(searchKey)
+      //   viewModel.searchKey = ""
+      //   viewModel.search(searchKey)
+      // 在搜索开始前保存，避免搜索过程中页面关闭导致历史丢失）
+      _saveSearchHistory(searchKey);
+
       setState(() {
         _isSearching = true;
         _showHistory = false;
@@ -224,6 +254,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       final searchModel = ref.read(searchModelProvider.notifier);
 
       // 3. 设置搜索回调（对应原项目 SearchModel.CallBack）
+      // 搜索取消回调（对应原项目 SearchModel.CallBack.onSearchCancel Line 55-60:
+      //   override fun onSearchCancel(exception: Throwable?) {
+      //     isSearchLiveData.postValue(false)
+      //     exception?.let { context.toastOnUi(it.localizedMessage) }
+      //   })
+      searchModel.onSearchCancel = (exception) {
+        if (!context.mounted) return;
+        setState(() {
+          _isSearching = false;
+        });
+        if (exception != null) {
+          // 显示错误提示（对应原项目 context.toastOnUi）
+          messenger.showSnackBar(
+            SnackBar(content: Text(exception.toString())),
+          );
+        }
+      };
+
       searchModel.onSearchSuccess = (results) {
         if (!context.mounted) return;
         final previousLength = _searchResults.length;
@@ -294,11 +342,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           _isSearching = false;
         });
       }
-
-      // 6. 保存搜索历史（仅新搜索时保存）
-      if (isNewSearch) {
-        _saveSearchHistory(searchKey);
-      }
+      // 注意：搜索历史已在搜索开始前保存（对应原项目 SearchActivity.kt Line 193）
     } catch (e) {
       debugPrint('搜索失败: $e');
       if (!context.mounted) return;
@@ -340,8 +384,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
       if (existingKeyword != null) {
         // 如果已存在，增加使用次数并更新最后使用时间
+        // 对应原项目 SearchViewModel.saveSearchKey: it.usage += 1; it.lastUseTime = ...; appDb.searchKeywordDao.update(it)
         existingKeyword.incrementUsage();
-        await appDb.searchKeywordDao.insertKeyword(keyword: existingKeyword);
+        await appDb.searchKeywordDao.updateKeyword(keyword: existingKeyword);
       } else {
         // 如果不存在，创建新的搜索关键词
         final newKeyword = SearchKeyword(
@@ -449,13 +494,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 对齐原项目 searchView.applyTint(primaryTextColor) + menu.applyTint(primaryTextColor)
+    // 工具栏图标统一使用 primaryTextColor
+    final primaryTextColor = ColorUtils.getPrimaryTextColor(
+      ColorUtils.isColorLight(Theme.of(context).primaryColor),
+    );
     return Scaffold(
       appBar: AppBar(
         title: TextField(
           controller: _searchController,
           focusNode: _searchFocusNode,
           decoration: InputDecoration(
-            hintText: '搜索书籍、作者',
+            // 对应原项目 R.string.search_book_key = "搜索书名、作者"
+            hintText: '搜索书名、作者',
             border: InputBorder.none,
             hintStyle: TextStyle(
               color: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
@@ -499,27 +550,26 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             },
           ),
           // 菜单（对应原项目 book_search.xml 菜单项 + onMenuOpened 动态分组）
+          // 对齐原项目 menu.applyTint(primaryTextColor): 图标颜色使用 primaryTextColor
           PopupMenuButton<String>(
+            iconColor: primaryTextColor,
             onSelected: (value) => _handleMenuAction(value),
             itemBuilder: (context) => [
-              // 精确搜索开关（对应原项目 menu_precision_search）
+              // 精准搜索开关（对应原项目 menu_precision_search, R.string.precision_search="精准搜索"）
               AccentCheckedPopupMenuItem<String>(
                 value: 'precision_search',
                 checked: AppConfig().precisionSearch,
-                label: '精确搜索',
+                label: '精准搜索',
               ),
-              // 书源管理（对应原项目 menu_source_manage）
+              // 书源管理（对应原项目 menu_source_manage, R.string.book_source_manage="书源管理"）
               const PopupMenuItem(
                 value: 'source_manage',
                 child: Text('书源管理'),
               ),
-              // 搜索范围（对应原项目 menu_search_scope）
-              PopupMenuItem(
+              // 多分组/书源（对应原项目 menu_search_scope, R.string.groups_or_source="多分组/书源"）
+              const PopupMenuItem(
                 value: 'search_scope',
-                child: Text(
-                  // 对应原项目 searchScope.display
-                  '搜索范围: ${_searchScope.display}',
-                ),
+                child: Text('多分组/书源'),
               ),
               // 动态分组选项（对应原项目 onMenuOpened Line 116-154）
               ..._buildGroupMenuItems(),
@@ -1047,6 +1097,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   void dispose() {
+    // 移除生命周期观察者
+    WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     _searchFocusNode.dispose();
     _scrollController.dispose();

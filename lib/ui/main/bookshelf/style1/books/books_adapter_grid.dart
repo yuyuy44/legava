@@ -31,34 +31,41 @@ class _BooksAdapterGridState extends State<BooksAdapterGrid> {
     final layout = AppConfig.instance.bookshelfLayout;
     final crossAxisCount = layout + 2;
 
-    // 对应原项目 item_bookshelf_grid.xml:
-    // - CoverImageView: layout_width=match_parent, height 由 onMeasure 强制为 width * 7/5
-    // - TextView: 2行 12sp, marginTop=6dp
-    // - LinearLayout: height=wrap_content（cell 高度 = cover + text）
-    // Flutter 适配：动态计算 childAspectRatio 使 cell 高度 = cover(5:7) + text
-    final gridWidth = MediaQuery.sizeOf(context).width;
-    final cellWidth = (gridWidth - 4 * (crossAxisCount - 1)) / crossAxisCount;
-    final coverHeight = cellWidth * 7 / 5; // 5:7 比例
-    // 文本高度：2行 * 12sp * 1.2 行高 + 8 (vertical padding) ≈ 37
-    const textHeight = 37.0;
-    final cellHeight = coverHeight + textHeight;
-    final childAspectRatio = cellWidth / cellHeight;
+    // 使用 LayoutBuilder 获取 GridView 实际可用宽度（对齐原项目 RecyclerView 宽度）
+    // 避免 MediaQuery.sizeOf(context).width 与实际可用宽度不一致
+    // （如存在 SafeArea、父级 padding 或分屏等场景）
+    return LayoutBuilder(builder: (context, constraints) {
+      // 对应原项目 item_bookshelf_grid.xml:
+      // - CoverImageView: layout_width=match_parent, height 由 onMeasure 强制为 width * 7/5
+      // - TextView: 2行 12sp, marginTop=6dp
+      // - LinearLayout: height=wrap_content（cell 高度 = cover + text）
+      // Flutter 适配：动态计算 childAspectRatio 使 cell 高度 = cover(5:7) + text
+      final gridWidth = constraints.maxWidth;
+      final cellWidth = (gridWidth - 4 * (crossAxisCount - 1)) / crossAxisCount;
+      final coverHeight = cellWidth * 7 / 5; // 5:7 比例
+      // 文本高度：2行 * 12sp * 1.2 行高 + 8 (vertical padding) = 36.8
+      // 增加 buffer 至 42.0 以容纳 Flutter 文字渲染的 ascent/descent 度量差异
+      // （Flutter Text 实际高度通常略大于 fontSize * height * lines）
+      const textHeight = 42.0;
+      final cellHeight = coverHeight + textHeight;
+      final childAspectRatio = cellWidth / cellHeight;
 
-    return GridView.builder(
-      controller: widget.scrollController,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: crossAxisCount,
-        childAspectRatio: childAspectRatio,
-        crossAxisSpacing: 4,
-        mainAxisSpacing: 4,
-      ),
-      itemCount: widget.books.length,
-      itemBuilder: (context, index) {
-        final book = widget.books[index];
-        // RepaintBoundary 隔离 item 渲染，对齐原项目 RecyclerView ViewHolder
-        return RepaintBoundary(child: _buildBookGridItem(book));
-      },
-    );
+      return GridView.builder(
+        controller: widget.scrollController,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: crossAxisCount,
+          childAspectRatio: childAspectRatio,
+          crossAxisSpacing: 4,
+          mainAxisSpacing: 4,
+        ),
+        itemCount: widget.books.length,
+        itemBuilder: (context, index) {
+          final book = widget.books[index];
+          // RepaintBoundary 隔离 item 渲染，对齐原项目 RecyclerView ViewHolder
+          return RepaintBoundary(child: _buildBookGridItem(book));
+        },
+      );
+    });
   }
 
   /// 构建网格书籍项（对齐原项目：书名2行居中，不显示作者，Badge显示未读数）

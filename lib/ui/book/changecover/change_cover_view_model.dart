@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:legado_flutter/constants/app_const.dart';
 import 'package:legado_flutter/data/app_database.dart';
 import 'package:legado_flutter/data/entities/search_book.dart';
+import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/models/web_book/web_book.dart';
-import 'package:collection/collection.dart'; // firstWhereOrNull
+import 'package:collection/collection.dart'; // firstOrNull
 
 /// 封面更换状态
 class ChangeCoverState {
+  /// 封面列表（包含默认封面作为第一项，对应原项目 defaultCover + searchBooks）
   final List<SearchBook> searchBooks;
   final bool isSearching;
   final String? error;
@@ -31,7 +34,7 @@ class ChangeCoverState {
     return ChangeCoverState(
       searchBooks: searchBooks ?? this.searchBooks,
       isSearching: isSearching ?? this.isSearching,
-      error: error ?? this.error,
+      error: error,
       bookName: bookName ?? this.bookName,
       bookAuthor: bookAuthor ?? this.bookAuthor,
     );
@@ -39,32 +42,65 @@ class ChangeCoverState {
 }
 
 /// 封面更换 Notifier（对应原项目 ChangeCoverViewModel）
+///
+/// 原项目关键逻辑:
+///   - dataFlow = callbackFlow, 先从 DB 加载 searchBookDao.getEnableHasCover(name, author)
+///   - defaultCover = listOf(SearchBook(originName="默认封面", coverUrl="use_default_cover"))
+///   - 发送数据: defaultCover + searchBooks.sortedBy { it.originOrder }
+///   - searchSuccess 回调: 检查 !contains 后 add + trySend
+///   - startSearch: stopSearch -> searchBooks.clear -> upAdapter -> allEnabledPart -> search
+///   - search(source): coverUrl 规则检查 -> searchBookAwait(shouldBreak={it>0}).firstOrNull()
+///                     -> name/author 匹配 + coverUrl 非空 -> insert + searchSuccess
+///   - threadCount = min(AppConfig.threadCount, MAX_THREAD)
 class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
   final _searchBookDao = appDb.searchBookDao;
   final _bookSourceDao = appDb.bookSourceDao;
 
-  /// 当前搜索任务
+  /// 当前搜索任务（用于支持取消）
   Completer<void>? _searchCompleter;
+
+  /// 实际搜索结果（不含默认封面，对应原项目 searchBooks: MutableList<SearchBook>）
+  final List<SearchBook> _searchBooks = [];
 
   ChangeCoverViewModel() : super(const ChangeCoverState());
 
-  /// 初始化 - 设置书籍信息并加载已有封面
+  /// 并发线程数（对应原项目 threadCount = min(AppConfig.threadCount, MAX_THREAD)）
+  int get _threadCount => AppConfig.instance.threadCount.clamp(1, AppConst.maxThread);
+
+  /// 默认封面项（对应原项目 defaultCover by lazy）
+  SearchBook get _defaultCover => SearchBook(
+        originName: '默认封面',
+        name: state.bookName,
+        author: state.bookAuthor,
+        coverUrl: 'use_default_cover',
+      );
+
+  /// 合并默认封面与搜索结果（对应原项目 defaultCover + searchBooks.sortedBy { it.originOrder }）
+  List<SearchBook> _mergeWithDefault() {
+    final sorted = List<SearchBook>.from(_searchBooks)
+      ..sort((a, b) => a.originOrder.compareTo(b.originOrder));
+    return [_defaultCover, ...sorted];
+  }
+
+  /// 初始化（对应原项目 initData + dataFlow 初始化块）
+  ///
+  /// 原项目 dataFlow:
+  ///   searchBookDao.getEnableHasCover(name, author) -> searchBooks.addAll(it)
+  ///   trySend(defaultCover + searchBooks.toList())
+  ///   if (searchBooks.size <= 1) startSearch()
   Future<void> init(String name, String author) async {
     state = state.copyWith(bookName: name, bookAuthor: author);
 
     try {
       // 从数据库获取已有的搜索结果（有封面的）
-      final existingResults = await _searchBookDao.getEnableHasCover(
-        name,
-        author,
-      );
+      final existingResults =
+          await _searchBookDao.getEnableHasCover(name, author);
+      _searchBooks.addAll(existingResults);
+      state = state.copyWith(searchBooks: _mergeWithDefault());
 
-      if (existingResults.isNotEmpty) {
-        state = state.copyWith(searchBooks: existingResults);
-      }
-
-      // 如果结果少于等于1个，开始搜索
-      if (existingResults.length <= 1) {
+      // 对应原项目 if (searchBooks.size <= 1) startSearch()
+      // 注意: 原项目 searchBooks 不含 defaultCover，size 检查的是 DB 结果数
+      if (_searchBooks.length <= 1) {
         await startSearch();
       }
     } catch (e) {
@@ -72,18 +108,26 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
     }
   }
 
-  /// 开始搜索封面（对应原项目 startSearch）
+  /// 开始搜索（对应原项目 startSearch）
+  ///
+  /// 原项目:
+  ///   stopSearch()
+  ///   searchBooks.clear()
+  ///   upAdapter?.invoke()  // 发送 [defaultCover]
+  ///   bookSourceParts.clear() + addAll(allEnabledPart)
+  ///   initSearchPool()
+  ///   search()
   Future<void> startSearch() async {
     if (state.isSearching) return;
 
     state = state.copyWith(isSearching: true, error: null);
 
-    try {
-      // 清空之前的搜索结果
-      final newResults = <SearchBook>[];
-      state = state.copyWith(searchBooks: newResults);
+    // 对应原项目 searchBooks.clear() + upAdapter()
+    _searchBooks.clear();
+    state = state.copyWith(searchBooks: _mergeWithDefault());
 
-      // 获取所有启用的书源
+    try {
+      // 获取所有启用的书源（对应原项目 bookSourceDao.allEnabledPart -> getBookSource()）
       final sources = await _bookSourceDao.allEnabled;
 
       if (sources.isEmpty) {
@@ -91,16 +135,12 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
         return;
       }
 
-      // 创建 Completer 用于支持取消
       _searchCompleter = Completer<void>();
 
       try {
-        // 并发搜索所有书源
-        await _parallelSearch(sources, newResults);
+        await _parallelSearch(sources);
       } catch (e) {
-        if (e is Exception && e.toString().contains('Cancelled')) {
-          // 搜索已取消
-        } else {
+        if (!e.toString().contains('Cancelled')) {
           rethrow;
         }
       } finally {
@@ -115,7 +155,6 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
   /// 停止或开始搜索（对应原项目 startOrStopSearch）
   Future<void> toggleSearch() async {
     if (state.isSearching) {
-      // 取消搜索
       await stopSearch();
     } else {
       await startSearch();
@@ -130,13 +169,9 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
     state = state.copyWith(isSearching: false);
   }
 
-  /// 并发搜索（对应原项目 mapParallelSafe）
-  Future<void> _parallelSearch(
-    List sources,
-    List<SearchBook> newResults,
-  ) async {
-    // 限制并发数（默认 3 个并发）
-    const concurrency = 3;
+  /// 并发搜索（对应原项目 flow{}.mapParallelSafe(threadCount){ withTimeout(60000){ search(it) } }）
+  Future<void> _parallelSearch(List sources) async {
+    final concurrency = _threadCount;
     final futures = <Future<void>>[];
 
     for (int i = 0; i < sources.length; i++) {
@@ -147,7 +182,7 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
 
       final source = sources[i];
 
-      // 检查书源是否有封面规则
+      // 对应原项目 search(source) 中: source.getSearchRule().coverUrl.isNullOrBlank() return
       final searchRule = source.ruleSearch;
       if (searchRule == null ||
           searchRule.coverUrl == null ||
@@ -155,9 +190,7 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
         continue;
       }
 
-      // 添加搜索任务
-      final future = _searchSingleSource(source, newResults);
-      futures.add(future);
+      futures.add(_searchSingleSource(source));
 
       // 控制并发数
       if (futures.length >= concurrency) {
@@ -166,78 +199,65 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
       }
     }
 
-    // 等待剩余的任务完成
     if (futures.isNotEmpty) {
       await Future.wait(futures);
     }
   }
 
-  /// 搜索单个书源
-  Future<void> _searchSingleSource(
-    dynamic source,
-    List<SearchBook> newResults,
-  ) async {
+  /// 搜索单个书源（对应原项目 suspend fun search(source: BookSource)）
+  ///
+  /// 原项目:
+  ///   val searchBook = WebBook.searchBookAwait(source, name, shouldBreak = { it > 0 }).firstOrNull() ?: return
+  ///   if (searchBook.name == name && searchBook.author == author && !searchBook.coverUrl.isNullOrEmpty()) {
+  ///       appDb.searchBookDao.insert(searchBook)
+  ///       searchSuccess?.invoke(searchBook)
+  ///   }
+  Future<void> _searchSingleSource(dynamic source) async {
     try {
       // 检查是否已取消
       if (_searchCompleter?.isCompleted ?? false) {
         throw Exception('Cancelled');
       }
 
-      // 调用 WebBook 搜索（带超时）
+      // 调用 WebBook 搜索（带超时，对应原项目 withTimeout(60000L)）
       final results = await WebBook.searchBookAwait(
         source,
         state.bookName,
-        shouldBreak: (size) => size > 0, // 找到第一个结果就停止
+        shouldBreak: (size) => size > 0,
       ).timeout(const Duration(seconds: 60));
 
-      // 过滤出匹配的书名和作者，且有封面的结果
-      final matchedResult = results.firstWhereOrNull((r) {
-        return r.name == state.bookName &&
-            r.author == state.bookAuthor &&
-            r.coverUrl != null &&
-            r.coverUrl!.isNotEmpty;
-      });
+      // 对应原项目 .firstOrNull() ?: return
+      final searchBook = results.firstOrNull;
+      if (searchBook == null) return;
 
-      if (matchedResult != null) {
-        // 保存到数据库
-        await _searchBookDao.insertSearchBook(searchBook: matchedResult);
+      // 对应原项目 name/author 匹配 + coverUrl 非空判断
+      if (searchBook.name == state.bookName &&
+          searchBook.author == state.bookAuthor &&
+          searchBook.coverUrl != null &&
+          searchBook.coverUrl!.isNotEmpty) {
+        // 对应原项目 appDb.searchBookDao.insert(searchBook)
+        await _searchBookDao.insertSearchBook(searchBook: searchBook);
 
-        // 添加到结果列表
-        newResults.add(matchedResult);
-
-        // 更新状态（按 originOrder 排序）
-        state = state.copyWith(
-          searchBooks: List.from(newResults)
-            ..sort((a, b) => a.originOrder.compareTo(b.originOrder)),
-        );
+        // 对应原项目 searchSuccess 回调: if (!searchBooks.contains(searchBook)) { add + trySend }
+        if (!_searchBooks.contains(searchBook)) {
+          _searchBooks.add(searchBook);
+          state = state.copyWith(searchBooks: _mergeWithDefault());
+        }
       }
     } catch (e) {
       if (e.toString().contains('Cancelled')) {
-        rethrow; // 重新抛出取消异常
+        rethrow;
       }
-      // 搜索书源失败
+      // 对应原项目 mapParallelSafe 吞掉单个书源异常
     }
   }
 
-  /// 选择封面（对应原项目 changeTo）
-  void selectCover(String coverUrl) {
-    // 这里不直接更新书籍，而是通过回调通知父组件
-    // 父组件会负责更新书籍的 customCoverUrl
-  }
-
-  /// 获取默认封面选项
-  SearchBook getDefaultCover() {
-    return SearchBook(
-      originName: '默认封面',
-      name: state.bookName,
-      author: state.bookAuthor,
-      coverUrl: 'use_default_cover',
-    );
-  }
+  /// 获取默认封面项（对应原项目 defaultCover）
+  SearchBook getDefaultCover() => _defaultCover;
 }
 
 /// ChangeCover ViewModel Provider
 final changeCoverViewModelProvider =
     StateNotifierProvider<ChangeCoverViewModel, ChangeCoverState>(
-      (ref) => ChangeCoverViewModel(),
-    );
+  (ref) => ChangeCoverViewModel(),
+);

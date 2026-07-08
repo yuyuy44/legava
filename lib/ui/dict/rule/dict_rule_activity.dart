@@ -1,22 +1,24 @@
 /// 词典规则管理页面 - 对应原 Android 项目的 DictRuleActivity.kt
 library;
 
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:file_selector/file_selector.dart';
-import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:legado_flutter/constants/app_log.dart'; // AppLog
 import 'package:legado_flutter/data/entities/dict_rule.dart';
 import 'package:legado_flutter/ui/association/import_dict_rule_dialog.dart';
 import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
-import 'package:legado_flutter/ui/widget/select_action_bar.dart';
 import 'package:legado_flutter/ui/widget/dialog/import_url_dialog.dart';
 import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
-import 'package:legado_flutter/constants/app_log.dart'; // AppLog
+import 'package:legado_flutter/ui/widget/select_action_bar.dart';
+
 import 'dict_rule_adapter.dart';
-import 'dict_rule_view_model.dart';
 import 'dict_rule_edit_dialog.dart';
+import 'dict_rule_view_model.dart';
 
 /// 词典规则管理页面
 class DictRuleActivity extends ConsumerStatefulWidget {
@@ -29,10 +31,6 @@ class DictRuleActivity extends ConsumerStatefulWidget {
 class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
     implements DictRuleAdapterCallback {
   final Set<DictRule> _selectedRules = {};
-  // 是否处于选择模式（控制 item 视觉）
-  // 对齐原项目：页面打开不显示多选 UI，SelectActionBar 始终可见
-  // activeSlideSelect() 仅设置 DragSelectTouchHelper 内部状态，不改变 item 视觉
-  bool _isSelectionMode = false;
 
   @override
   void initState() {
@@ -73,20 +71,11 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
             onSelected: _handleMenuAction,
             itemBuilder: (context) => [
               // 对应原项目 menu_import_local
-              const PopupMenuItem(
-                value: 'import_local',
-                child: Text('导入本地文件'),
-              ),
+              const PopupMenuItem(value: 'import_local', child: Text('导入本地文件')),
               // 对应原项目 menu_import_onLine
-              const PopupMenuItem(
-                value: 'import_online',
-                child: Text('网络导入'),
-              ),
+              const PopupMenuItem(value: 'import_online', child: Text('网络导入')),
               // 对应原项目 menu_import_qr
-              const PopupMenuItem(
-                value: 'import_qr',
-                child: Text('二维码导入'),
-              ),
+              const PopupMenuItem(value: 'import_qr', child: Text('二维码导入')),
               // 对应原项目 menu_import_default
               const PopupMenuItem(
                 value: 'import_default',
@@ -173,7 +162,6 @@ class _DictRuleActivityState extends ConsumerState<DictRuleActivity>
     setState(() {
       _selectedRules.clear();
       _selectedRules.addAll(ref.read(dictRuleViewModelProvider).rules);
-      _isSelectionMode = true;
     });
   }
 

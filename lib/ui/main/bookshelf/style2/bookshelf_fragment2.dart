@@ -819,13 +819,14 @@ class BookshelfFragment2State extends ConsumerState<BookshelfFragment2>
   /// - cellWidth = (screenWidth - (crossAxisCount - 1) * spacing) / crossAxisCount
   /// - imageHeight = cellWidth * 7 / 5 (5:7 宽高比)
   /// - textHeight = 12sp * 2行 * 1.2行高 + 4*2垂直padding ≈ 36.8
+  ///   增加 buffer 至 42.0 以容纳 Flutter 文字渲染的 ascent/descent 度量差异
   /// - childAspectRatio = cellWidth / (imageHeight + textHeight)
   double _calcGridChildAspectRatio(int crossAxisCount) {
     final screenWidth = MediaQuery.sizeOf(context).width;
     const crossAxisSpacing = 4.0;
     final cellWidth =
         (screenWidth - (crossAxisCount - 1) * crossAxisSpacing) / crossAxisCount;
-    const textHeight = 36.8; // 12 * 2 * 1.2 + 4 * 2
+    const textHeight = 42.0; // 12 * 2 * 1.2 + 4 * 2 = 36.8, 增加 buffer 至 42
     final imageHeight = cellWidth * 7 / 5;
     return cellWidth / (imageHeight + textHeight);
   }

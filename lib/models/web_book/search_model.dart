@@ -114,6 +114,13 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
   /// 对应原项目 searchJob: Job?
   Completer<void>? _searchCompleter;
 
+  /// 当前搜索的并发控制器（信号量）
+  /// 对应原项目 searchPool: ExecutorCoroutineDispatcher
+  /// 用于：
+  /// 1. 控制并发数（min(threadCount, MAX_THREAD)）
+  /// 2. 取消搜索时唤醒所有等待中的任务
+  _Semaphore? _semaphore;
+
   /// 搜索完成回调（对应原项目 SearchModel.CallBack.onSearchFinish）
   Function(bool isEmpty, bool hasMore)? onSearchFinish;
 
@@ -185,164 +192,79 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
     await _startSearch(keyword, sources, precision);
   }
 
-  /// 开始搜索（对应原项目 Line 77-114）
-  /// 支持从指定索引开始搜索（用于暂停/恢复）
+  /// 开始搜索（对应原项目 SearchModel.kt Line 77-114）
+  ///
+  /// 并发模型说明：
+  /// - 原项目使用 Flow + `mapParallelSafe(threadCount)` 实现流式并发
+  ///   每完成一个任务立即触发下一个，吞吐量高
+  /// - Flutter 使用 `_Semaphore` + `Future.wait` 实现等效的流式并发
+  ///   所有任务一次性提交，由信号量控制并发数
+  ///   暂停时阻塞 `acquire` 后的代码（对应原项目 `workingState.first { it }`）
   Future<void> _startSearch(
     String keyword,
     List<BookSourcePart> sources,
-    bool precision, {
-    int startIndex = 0,
-  }) async {
+    bool precision,
+  ) async {
     // 创建搜索任务完成器（对应原项目 searchJob = scope.launch）
     _searchCompleter = Completer<void>();
 
     try {
       var hasMore = false;
 
-      // 通知搜索开始（对应原项目 onSearchStart）
+      // 通知搜索开始（对应原项目 onStart { callBack.onSearchStart() }）
       onSearchStart?.call();
       state = state.copyWith(status: SearchStatus.searching);
 
-      // 获取线程池大小（对应原项目 Line 36, 50）
+      // 获取线程池大小（对应原项目 Line 36, 50: min(threadCount, MAX_THREAD)）
       final threadCount = AppConfig.instance.threadCount;
-      final maxThreads = threadCount.clamp(1, 16); // 限制最大16线程
+      final maxThreads = threadCount.clamp(1, 16);
 
-      // 从 startIndex 开始分批（对应原项目 for (bs in bookSourceParts)）
-      final remainingSources = sources.sublist(startIndex);
+      // 创建并发控制器（对应原项目 Executors.newFixedThreadPool）
+      // 每次搜索创建新的实例，避免上一次搜索的 abort 状态影响
+      _semaphore = _Semaphore(maxThreads);
 
-      // 并发搜索（对应原项目 Line 80-113）
-      // 使用 Future.wait 实现并发，分批处理以控制并发数
-      final batches = <List<BookSourcePart>>[];
-      for (var i = 0; i < remainingSources.length; i += maxThreads) {
-        batches.add(
-          remainingSources.sublist(
-            i,
-            i + maxThreads > remainingSources.length
-                ? remainingSources.length
-                : i + maxThreads,
-          ),
-        );
-      }
-
-      for (var batchIndex = 0; batchIndex < batches.length; batchIndex++) {
-        // 检查是否已取消（对应原项目 coroutineContext.ensureActive()）
-        if (_isCancelled) return;
-
-        // 检查工作状态（对应原项目 workingState.first { it }）
-        if (!_isWorking) {
-          // 暂停：记录当前索引位置，等待恢复
-          // 等待 _isWorking 变为 true
+      // 流式并发：所有任务一次性提交，由信号量控制并发数
+      // 对应原项目 flow{}.mapParallelSafe(threadCount){}.onEach{}.collect()
+      final futures = sources.map((sourcePart) async {
+        // 获取信号量（控制并发数，对应原项目 fixed thread pool 槽位）
+        // 返回 false 表示被 abort（搜索已取消），应立即退出
+        final acquired = await _semaphore!.acquire();
+        if (!acquired || _isCancelled) return <SearchBook>[];
+        try {
+          // 暂停时阻塞（对应原项目 workingState.first { it }）
+          // 暂停期间不获取新书源，与原项目行为一致
           while (!_isWorking) {
-            await Future.delayed(const Duration(milliseconds: 100));
-            // 如果搜索已取消或关键词已变更，退出
-            if (_isCancelled || _currentKeyword.isEmpty) return;
-          }
-        }
-
-        final batch = batches[batchIndex];
-        // 并发执行当前批次的搜索任务
-        final futures = batch.map((sourcePart) async {
-          // 检查取消状态（对应原项目 ensureActive）
-          if (_isCancelled) {
-            return <SearchBook>[];
-          }
-          // 检查工作状态
-          if (!_isWorking) {
-            return <SearchBook>[];
-          }
-
-          try {
-            // 获取完整的 BookSource（对应原项目 Line 83）
-            final bookSource = await appDb.bookSourceDao.getBookSource(
-              sourcePart.bookSourceUrl,
-            );
-            if (bookSource == null) {
-              return <SearchBook>[];
-            }
-
-            // 调用 WebBook.searchBookAwait（对应原项目 Line 91-98）
-            // 添加 30 秒超时控制（对应原项目 withTimeout(30000L)）
-            final books = await WebBook.searchBookAwait(
-              bookSource,
-              keyword,
-              page: state.page,
-              filter: (name, author) {
-                return !precision ||
-                    name.contains(keyword) ||
-                    author.contains(keyword);
-              },
-              shouldBreak: (size) => !_isWorking || _isCancelled, // 支持中断
-            ).timeout(
-              const Duration(seconds: 30),
-              onTimeout: () {
-                Debug.log(msg: '书源 ${bookSource.bookSourceName} 搜索超时');
-                return <SearchBook>[];
-              },
-            );
-
-            // 检查取消状态（对应原项目 ensureActive）
             if (_isCancelled) return <SearchBook>[];
-
-            // 释放 HTML 数据（对应原项目 Line 101）
-            for (final book in books) {
-              book.releaseHtmlData();
-            }
-
-            // 插入数据库（对应原项目 Line 104）
-            if (books.isNotEmpty) {
-              await appDb.searchBookDao.insertSearchBook(searchBookList: books);
-            }
-
-            // 合并结果（对应原项目 Line 105）
-            await _mergeItems(books, precision);
-
-            // 更新进度（对应原项目 Line 107）
-            state = state.copyWith(
-              searchedSourceCount: state.searchedSourceCount + 1,
-            );
-
-            // 每完成一个书源搜索，立即通知UI更新（对应原项目 onSearchSuccess）
-            onSearchSuccess?.call(state.results);
-
-            return books;
-          } on TimeoutException {
-            Debug.log(msg: '书源搜索超时');
-            // 即使超时也更新进度
-            state = state.copyWith(
-              searchedSourceCount: state.searchedSourceCount + 1,
-            );
-            return <SearchBook>[];
-          } catch (e) {
-            Debug.log(msg: '书源搜索出错\n$e');
-            // 即使出错也更新进度
-            state = state.copyWith(
-              searchedSourceCount: state.searchedSourceCount + 1,
-            );
-            return <SearchBook>[];
+            await Future.delayed(const Duration(milliseconds: 100));
           }
-        }).toList();
+          // 检查取消状态（对应原项目 coroutineContext.ensureActive()）
+          if (_isCancelled) return <SearchBook>[];
 
-        // 等待当前批次完成
-        final results = await Future.wait(futures);
+          // 执行单个书源的搜索（对应原项目 mapParallelSafe 块）
+          return await _searchOneSource(sourcePart, keyword, precision);
+        } finally {
+          // 释放信号量，让下一个任务进入
+          _semaphore!.release();
+        }
+      }).toList();
 
-        // 检查取消状态（对应原项目 currentCoroutineContext().ensureActive()）
-        if (_isCancelled) return;
-
-        // 检查是否有更多结果（对应原项目 Line 103）
-        hasMore = hasMore || results.any((books) => books.isNotEmpty);
-      }
+      // 等待所有任务完成（对应原项目 .collect()）
+      final results = await Future.wait(futures);
 
       // 检查取消状态（对应原项目 ensureActive）
       if (_isCancelled) return;
 
-      // 搜索完成（对应原项目 Line 109 onSearchFinish）
+      // 检查是否有更多结果（对应原项目 Line 103: hasMore = hasMore || items.isNotEmpty）
+      hasMore = results.any((books) => books.isNotEmpty);
+
+      // 搜索完成（对应原项目 onCompletion { if (it == null) callBack.onSearchFinish(...) }）
       state = state.copyWith(
         status: SearchStatus.completed,
         hasMore: hasMore,
       );
       onSearchFinish?.call(state.results.isEmpty, hasMore);
     } catch (e) {
-      // 搜索错误（对应原项目 Line 111）
+      // 搜索错误（对应原项目 .catch { AppLog.put("书源搜索出错\n${it.localizedMessage}", it) }）
       Debug.log(msg: '书源搜索出错\n$e');
       state = state.copyWith(
         status: SearchStatus.error,
@@ -354,6 +276,87 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
       if (_searchCompleter != null && !_searchCompleter!.isCompleted) {
         _searchCompleter!.complete();
       }
+    }
+  }
+
+  /// 搜索单个书源（对应原项目 mapParallelSafe 块内的代码，Line 90-107）
+  ///
+  /// 提取为独立方法以便：
+  /// 1. 复用代码，简化 _startSearch
+  /// 2. 清晰地对应原项目 flow.mapParallelSafe { withTimeout(30000L) { WebBook.searchBookAwait(...) } }
+  Future<List<SearchBook>> _searchOneSource(
+    BookSourcePart sourcePart,
+    String keyword,
+    bool precision,
+  ) async {
+    try {
+      // 获取完整的 BookSource（对应原项目 Line 83: bs.getBookSource()?.let { emit(it) }）
+      final bookSource = await appDb.bookSourceDao.getBookSource(
+        sourcePart.bookSourceUrl,
+      );
+      if (bookSource == null) {
+        return <SearchBook>[];
+      }
+
+      // 调用 WebBook.searchBookAwait（对应原项目 Line 91-98）
+      // 添加 30 秒超时控制（对应原项目 withTimeout(30000L)）
+      final books = await WebBook.searchBookAwait(
+        bookSource,
+        keyword,
+        page: state.page,
+        filter: (name, author) {
+          return !precision ||
+              name.contains(keyword) ||
+              author.contains(keyword);
+        },
+        shouldBreak: (size) => !_isWorking || _isCancelled, // 支持中断
+      ).timeout(
+        const Duration(seconds: 30),
+        onTimeout: () {
+          Debug.log(msg: '书源 ${bookSource.bookSourceName} 搜索超时');
+          return <SearchBook>[];
+        },
+      );
+
+      // 检查取消状态（对应原项目 ensureActive）
+      if (_isCancelled) return <SearchBook>[];
+
+      // 释放 HTML 数据（对应原项目 Line 101: book.releaseHtmlData()）
+      for (final book in books) {
+        book.releaseHtmlData();
+      }
+
+      // 插入数据库（对应原项目 Line 104: appDb.searchBookDao.insert(*items.toTypedArray())）
+      if (books.isNotEmpty) {
+        await appDb.searchBookDao.insertSearchBook(searchBookList: books);
+      }
+
+      // 合并结果（对应原项目 Line 105: mergeItems(items, precision)）
+      await _mergeItems(books, precision);
+
+      // 更新进度
+      state = state.copyWith(
+        searchedSourceCount: state.searchedSourceCount + 1,
+      );
+
+      // 每完成一个书源搜索，立即通知UI更新（对应原项目 onEach { ... callBack.onSearchSuccess(searchBooks) }）
+      onSearchSuccess?.call(state.results);
+
+      return books;
+    } on TimeoutException {
+      Debug.log(msg: '书源搜索超时');
+      // 即使超时也更新进度
+      state = state.copyWith(
+        searchedSourceCount: state.searchedSourceCount + 1,
+      );
+      return <SearchBook>[];
+    } catch (e) {
+      Debug.log(msg: '书源搜索出错\n$e');
+      // 即使出错也更新进度
+      state = state.copyWith(
+        searchedSourceCount: state.searchedSourceCount + 1,
+      );
+      return <SearchBook>[];
     }
   }
 
@@ -478,6 +481,11 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
     _isManualStop = true;
     _isWorking = false;
 
+    // 中止信号量，唤醒所有等待中的任务
+    // 对应原项目协程 Job.cancel() 立即中断所有协程，包括等待中的协程
+    // 这让等待信号量的任务立即被唤醒，检查 _isCancelled 后退出
+    _semaphore?.abort();
+
     // 完成搜索任务（解除可能的等待阻塞）
     if (_searchCompleter != null && !_searchCompleter!.isCompleted) {
       _searchCompleter!.complete();
@@ -512,6 +520,10 @@ class SearchModelNotifier extends StateNotifier<SearchModelState> {
   void close() {
     // 设置取消标志（对应原项目 searchJob?.cancel()）
     _isCancelled = true;
+
+    // 中止信号量，唤醒所有等待中的任务
+    // 对应原项目 searchPool?.close()
+    _semaphore?.abort();
 
     // 完成搜索任务（解除可能的等待阻塞）
     if (_searchCompleter != null && !_searchCompleter!.isCompleted) {
@@ -548,3 +560,102 @@ final searchModelProvider =
     StateNotifierProvider<SearchModelNotifier, SearchModelState>((ref) {
       return SearchModelNotifier();
     });
+
+/// 异步信号量（控制并发数）
+///
+/// 对应原项目 Java `ExecutorService` 的固定线程池语义：
+/// - 限制同时执行的任务数量（`maxConcurrency`）
+/// - 任务完成后释放槽位，让等待中的任务进入
+///
+/// 与原项目 `mapParallelSafe(threadCount)` 的对应关系：
+/// - `acquire()` 对应获取线程池槽位
+/// - `release()` 对应释放线程池槽位
+/// - `abort()` 对应 `searchPool?.close()` + `searchJob?.cancel()`
+///   唤醒所有等待中的任务并让它们立即退出
+///
+/// 使用示例：
+/// ```dart
+/// final sem = _Semaphore(3);
+/// await Future.wait(tasks.map((t) async {
+///   final acquired = await sem.acquire();
+///   if (!acquired) return; // 被中止
+///   try {
+///     await doWork(t);
+///   } finally {
+///     sem.release();
+///   }
+/// }));
+/// ```
+class _Semaphore {
+  /// 最大并发数
+  final int maxConcurrency;
+
+  /// 当前已占用的槽位数
+  int _current = 0;
+
+  /// 等待中的任务队列（FIFO）
+  final List<Completer<bool>> _waiters = [];
+
+  /// 是否已中止
+  /// 中止后所有新的 acquire 都会立即返回 false
+  bool _aborted = false;
+
+  _Semaphore(this.maxConcurrency);
+
+  /// 获取一个许可
+  ///
+  /// 返回值：
+  /// - `true`：成功获得许可，调用者必须在完成后调用 `release()`
+  /// - `false`：信号量已被中止，调用者应立即退出，不要调用 `release()`
+  Future<bool> acquire() async {
+    // 已中止，直接返回 false
+    if (_aborted) return false;
+
+    // 有空闲槽位，直接获取
+    if (_current < maxConcurrency) {
+      _current++;
+      return true;
+    }
+
+    // 无空闲槽位，加入等待队列
+    final completer = Completer<bool>();
+    _waiters.add(completer);
+    return await completer.future;
+  }
+
+  /// 释放一个许可
+  ///
+  /// 如果有等待者，唤醒第一个并移交槽位（`_current` 不变）；
+  /// 否则减少 `_current`。
+  void release() {
+    if (_aborted) return; // 已中止，不需要释放
+
+    if (_waiters.isNotEmpty) {
+      // 唤醒下一个等待者，移交槽位（_current 不变）
+      final waiter = _waiters.removeAt(0);
+      waiter.complete(true);
+    } else {
+      // 没有等待者，释放槽位
+      _current--;
+    }
+  }
+
+  /// 中止信号量
+  ///
+  /// 唤醒所有等待中的任务并让它们立即退出（`acquire()` 返回 `false`）。
+  /// 中止后新的 `acquire()` 也会立即返回 `false`。
+  ///
+  /// 对应原项目：
+  /// - `searchPool?.close()`：关闭线程池，不再接受新任务
+  /// - `searchJob?.cancel()`：取消协程，中断等待中的协程
+  void abort() {
+    _aborted = true;
+
+    // 唤醒所有等待者，让它们检查 _isCancelled 后退出
+    final waiters = List<Completer<bool>>.from(_waiters);
+    _waiters.clear();
+    for (final waiter in waiters) {
+      waiter.complete(false); // 返回 false 表示被中止
+    }
+  }
+}

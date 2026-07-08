@@ -176,274 +176,283 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
       ColorUtils.isColorLight(bottomBackground),
     );
     return Scaffold(
-      body: Listener(
-        // 对应原项目 dispatchTouchEvent Line 295-304
-        // 当用户点击屏幕时，如果简介有焦点且有选中文本，清除焦点
-        onPointerDown: (_) {
-          if (_introFocusNode.hasFocus && _introHasSelection) {
-            _introFocusNode.unfocus();
-          }
-        },
-        child: RefreshIndicator(
-          onRefresh: () =>
-              ref.read(bookInfoProvider.notifier).refreshBook(book),
-          // 对应原项目 BookInfoActivity.kt:159
-          // refreshLayout.setColorSchemeColors(accentColor)
-          color: accentColor,
-          child: CustomScrollView(
-            slivers: [
-              // 对应原项目 activity_book_info.xml:
-              // - bg_book (模糊背景) + vw_bg (#50000000 半透明遮罩)
-              // - RelativeLayout: ArcView(78dp, marginTop 90dp, arcDirectionTop, arcHeight 36dp) +
-              //   CardView(居中, 110x160dp, cardCornerRadius 5dp, cardElevation 8dp) 包含 ivCover
-              SliverAppBar(
-                // 原项目 TitleBar themeMode=dark, 标题=book_info
-                backgroundColor: Colors.transparent,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                pinned: false,
-                expandedHeight:
-                    258, // 90dp marginTop + 160dp cover + 8dp padding
-                flexibleSpace: FlexibleSpaceBar(
-                  background: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // 背景模糊图（对应原项目 bg_book + BookCover.loadBlur Line 372）
-                      blurWidget,
-                      // vw_bg: #50000000 半透明遮罩（对应原项目 LinearLayout android:background="#50000000"）
-                      Container(color: const Color(0x50000000)),
-                      // ArcView + 居中封面（对应原项目 RelativeLayout）
-                      // ArcView: 78dp height, marginTop 90dp, arcDirectionTop=true, arcHeight=36dp
-                      // CardView: 居中, 110x160dp, cardCornerRadius=5dp, cardElevation=8dp
-                      _buildArcHeader(book, backgroundColor),
+      extendBodyBehindAppBar: true,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // 背景模糊图（占满整个屏幕，对应原项目 bg_book + BookCover.loadBlur Line 372）
+          // 原项目 bg_book 为 match_parent x match_parent，固定不随滚动变化
+          blurWidget,
+          // vw_bg: #50000000 半透明遮罩（占满整个屏幕，对应原项目 LinearLayout android:background="#50000000"）
+          Container(color: const Color(0x50000000)),
+          // 内容层
+          Listener(
+            // 对应原项目 dispatchTouchEvent Line 295-304
+            // 当用户点击屏幕时，如果简介有焦点且有选中文本，清除焦点
+            onPointerDown: (_) {
+              if (_introFocusNode.hasFocus && _introHasSelection) {
+                _introFocusNode.unfocus();
+              }
+            },
+            child: RefreshIndicator(
+              onRefresh: () =>
+                  ref.read(bookInfoProvider.notifier).refreshBook(book),
+              // 对应原项目 BookInfoActivity.kt:159
+              // refreshLayout.setColorSchemeColors(accentColor)
+              color: accentColor,
+              child: CustomScrollView(
+                slivers: [
+                  // 对应原项目 TitleBar (固定, themeMode=dark, 标题=book_info)
+                  // 原项目 TitleBar 在 vw_bg 内部，背景透明，覆盖在模糊背景+遮罩之上
+                  SliverAppBar(
+                    backgroundColor: Colors.transparent,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    pinned: true,
+                    title: Text(AppI18n.t('book_info')),
+                    actions: [
+                      // 编辑按钮（对应原项目 menu_edit，仅书架内可见）
+                      if (state.inBookshelf)
+                        IconButton(
+                          icon: const Icon(Icons.edit),
+                          onPressed: () => _editBookInfo(),
+                        ),
+                      // 分享按钮（对应原项目 menu_share_it）
+                      IconButton(
+                        icon: const Icon(Icons.share),
+                        onPressed: () => _shareBook(book),
+                      ),
+                      // 更多选项
+                      PopupMenuButton<String>(
+                        icon: const Icon(Icons.more_vert),
+                        tooltip: '更多选项',
+                        iconColor: Colors.white,
+                        onSelected: (value) => _handleMenuAction(value, book),
+                        itemBuilder: (context) => [
+                          // 上传到远程（对应原项目 menu_upload，仅本地书籍可见）
+                          if (book.isLocal)
+                            const PopupMenuItem(
+                              value: 'upload',
+                              child: Text('上传到远程'),
+                            ),
+                          const PopupMenuItem(
+                            value: 'refresh',
+                            child: Text('刷新'),
+                          ),
+                          if (state.bookSource?.loginUrl != null &&
+                              state.bookSource!.loginUrl!.isNotEmpty)
+                            const PopupMenuItem(
+                              value: 'login',
+                              child: Text('登录'),
+                            ),
+                          const PopupMenuItem(value: 'top', child: Text('置顶')),
+                          if (state.bookSource != null)
+                            const PopupMenuItem(
+                              value: 'set_source_variable',
+                              child: Text('设置源变量'),
+                            ),
+                          if (state.bookSource != null)
+                            const PopupMenuItem(
+                              value: 'set_book_variable',
+                              child: Text('设置书籍变量'),
+                            ),
+                          const PopupMenuItem(
+                            value: 'copy_book_url',
+                            child: Text('复制书籍URL'),
+                          ),
+                          const PopupMenuItem(
+                            value: 'copy_toc_url',
+                            child: Text('复制目录URL'),
+                          ),
+                          if (state.bookSource != null)
+                            AccentCheckedPopupMenuItem<String>(
+                              value: 'can_update',
+                              checked: book.canUpdate,
+                              label: '允许更新',
+                            ),
+                          // 分割长章节（对应原项目 menu_split_long_chapter，仅本地TXT显示）
+                          if (book.isLocalTxt)
+                            AccentCheckedPopupMenuItem<String>(
+                              value: 'split_long_chapter',
+                              checked: book.getSplitLongChapter(),
+                              label: '分割长章节',
+                            ),
+                          // 删除提醒（对应原项目 menu_delete_alert，checkable）
+                          AccentCheckedPopupMenuItem<String>(
+                            value: 'delete_alert',
+                            checked: LocalConfig.bookInfoDeleteAlert,
+                            label: '删除提醒',
+                          ),
+                          const PopupMenuItem(
+                            value: 'clear_cache',
+                            child: Text('清除缓存'),
+                          ),
+                          // 日志（对应原项目 menu_log）
+                          const PopupMenuItem(value: 'log', child: Text('日志')),
+                        ],
+                      ),
                     ],
                   ),
-                ),
-                actions: [
-                  // 编辑按钮（对应原项目 menu_edit，仅书架内可见）
-                  if (state.inBookshelf)
-                    IconButton(
-                      icon: const Icon(Icons.edit),
-                      onPressed: () => _editBookInfo(),
-                    ),
-                  // 分享按钮（对应原项目 menu_share_it）
-                  IconButton(
-                    icon: const Icon(Icons.share),
-                    onPressed: () => _shareBook(book),
+                  // ArcView + 居中封面（对应原项目 RelativeLayout）
+                  // 原项目 RelativeLayout 在 ScrollView 内部，随滚动平移（非视差）
+                  // ArcView: 78dp height, marginTop 90dp, arcDirectionTop=true, arcHeight=36dp
+                  // CardView: 居中, 110x160dp, cardCornerRadius=5dp, cardElevation=8dp
+                  SliverToBoxAdapter(
+                    child: _buildArcHeader(book, backgroundColor),
                   ),
-                  // 更多选项
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert),
-                    tooltip: '更多选项',
-                    iconColor: Colors.white,
-                    onSelected: (value) => _handleMenuAction(value, book),
-                    itemBuilder: (context) => [
-                      // 上传到远程（对应原项目 menu_upload，仅本地书籍可见）
-                      if (book.isLocal)
-                        const PopupMenuItem(
-                          value: 'upload',
-                          child: Text('上传到远程'),
-                        ),
-                      const PopupMenuItem(value: 'refresh', child: Text('刷新')),
-                      if (state.bookSource?.loginUrl != null &&
-                          state.bookSource!.loginUrl!.isNotEmpty)
-                        const PopupMenuItem(value: 'login', child: Text('登录')),
-                      const PopupMenuItem(value: 'top', child: Text('置顶')),
-                      if (state.bookSource != null)
-                        const PopupMenuItem(
-                          value: 'set_source_variable',
-                          child: Text('设置源变量'),
-                        ),
-                      if (state.bookSource != null)
-                        const PopupMenuItem(
-                          value: 'set_book_variable',
-                          child: Text('设置书籍变量'),
-                        ),
-                      const PopupMenuItem(
-                        value: 'copy_book_url',
-                        child: Text('复制书籍URL'),
-                      ),
-                      const PopupMenuItem(
-                        value: 'copy_toc_url',
-                        child: Text('复制目录URL'),
-                      ),
-                      if (state.bookSource != null)
-                        AccentCheckedPopupMenuItem<String>(
-                          value: 'can_update',
-                          checked: book.canUpdate,
-                          label: '允许更新',
-                        ),
-                      // 分割长章节（对应原项目 menu_split_long_chapter，仅本地TXT显示）
-                      if (book.isLocalTxt)
-                        AccentCheckedPopupMenuItem<String>(
-                          value: 'split_long_chapter',
-                          checked: book.getSplitLongChapter(),
-                          label: '分割长章节',
-                        ),
-                      // 删除提醒（对应原项目 menu_delete_alert，checkable）
-                      AccentCheckedPopupMenuItem<String>(
-                        value: 'delete_alert',
-                        checked: LocalConfig.bookInfoDeleteAlert,
-                        label: '删除提醒',
-                      ),
-                      const PopupMenuItem(
-                        value: 'clear_cache',
-                        child: Text('清除缓存'),
-                      ),
-                      // 日志（对应原项目 menu_log）
-                      const PopupMenuItem(value: 'log', child: Text('日志')),
-                    ],
-                  ),
-                ],
-              ),
 
-              // 书籍详细信息（对应原项目 ll_info，背景色 = backgroundColor, padding 8dp bottom）
-              SliverToBoxAdapter(
-                child: Container(
-                  color: backgroundColor,
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // 书名（对应原项目 tv_name，居中, 18sp, primaryText）
-                      // HorizontalScrollView + center gravity 实现居中可滚动
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 8, 10, 3),
-                        child: Center(
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: GestureDetector(
-                              onTap: () {
-                                // 点击书名搜索（对应原项目 tvName.setOnClickListener）
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        SearchScreen(searchScope: book.name),
+                  // 书籍详细信息（对应原项目 ll_info，背景色 = backgroundColor, padding 8dp bottom）
+                  SliverToBoxAdapter(
+                    child: Container(
+                      color: backgroundColor,
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // 书名（对应原项目 tv_name，居中, 18sp, primaryText）
+                          // HorizontalScrollView + center gravity 实现居中可滚动
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(10, 8, 10, 3),
+                            child: Center(
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: GestureDetector(
+                                  onTap: () {
+                                    // 点击书名搜索（对应原项目 tvName.setOnClickListener）
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (context) => SearchScreen(
+                                          searchScope: book.name,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  child: Text(
+                                    book.name,
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      color: primaryTextColor,
+                                    ),
                                   ),
-                                );
-                              },
-                              child: Text(
-                                book.name,
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  color: primaryTextColor,
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                      // kind 标签（对应原项目 lb_kind LabelsBar，居中, 可水平滚动）
-                      // 原项目: HorizontalScrollView(layout_gravity=center) > LabelsBar
-                      // 调用 upKinds(book) 获取 kindList（字数+类型，本地书籍含文件大小）
-                      if (state.kinds.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
-                          child: Center(
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: LabelsBar(labels: state.kinds),
-                            ),
-                          ),
-                        ),
-                      // 信息行列表（对应原项目 LinearLayout padding 8/8/8）
-                      Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Column(
-                          children: [
-                            // 作者行（对应原项目 tv_author，图标 ic_author 18sp，格式"作者：xxx"）
-                            _buildInfoRow(
-                              AppI18n.tFormat('author_show', [book.author]),
-                              Icons.person_outline,
-                              summaryColor,
-                            ),
-                            const SizedBox(height: 3),
-                            // 书源名称 + 换源按钮（对应原项目 tvOrigin + tvChangeSource）
-                            // 原项目 origin_show = "来源：%s"，图标 ic_web_outline
-                            InkWell(
-                              onTap: () => _editSource(book, state.bookSource),
-                              child: _buildInfoRowWithAction(
-                                AppI18n.tFormat('origin_show', [
-                                  book.originName,
-                                ]),
-                                'change_origin'.getString(context),
-                                onTap: () => _changeSource(book),
-                                icon: Icons.language,
-                                summaryColor: summaryColor,
-                                accentColor: accentColor,
-                                onAccentColor: onAccentColor,
+                          // kind 标签（对应原项目 lb_kind LabelsBar，居中, 可水平滚动）
+                          // 原项目: HorizontalScrollView(layout_gravity=center) > LabelsBar
+                          // 调用 upKinds(book) 获取 kindList（字数+类型，本地书籍含文件大小）
+                          if (state.kinds.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+                              child: Center(
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: LabelsBar(labels: state.kinds),
+                                ),
                               ),
                             ),
-                            const SizedBox(height: 3),
-                            // 最新章节（对应原项目 tvLasted，格式"最新：xxx"，图标 ic_book_last）
-                            _buildInfoRow(
-                              AppI18n.tFormat('lasted_show', [
-                                book.latestChapterTitle ?? '',
-                              ]),
-                              Icons.bookmark,
-                              summaryColor,
+                          // 信息行列表（对应原项目 LinearLayout padding 8/8/8）
+                          Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Column(
+                              children: [
+                                // 作者行（对应原项目 tv_author，图标 ic_author 18sp，格式"作者：xxx"）
+                                _buildInfoRow(
+                                  AppI18n.tFormat('author_show', [book.author]),
+                                  Icons.person_outline,
+                                  summaryColor,
+                                ),
+                                const SizedBox(height: 3),
+                                // 书源名称 + 换源按钮（对应原项目 tvOrigin + tvChangeSource）
+                                // 原项目 origin_show = "来源：%s"，图标 ic_web_outline
+                                InkWell(
+                                  onTap: () =>
+                                      _editSource(book, state.bookSource),
+                                  child: _buildInfoRowWithAction(
+                                    AppI18n.tFormat('origin_show', [
+                                      book.originName,
+                                    ]),
+                                    'change_origin'.getString(context),
+                                    onTap: () => _changeSource(book),
+                                    icon: Icons.language,
+                                    summaryColor: summaryColor,
+                                    accentColor: accentColor,
+                                    onAccentColor: onAccentColor,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                // 最新章节（对应原项目 tvLasted，格式"最新：xxx"，图标 ic_book_last）
+                                _buildInfoRow(
+                                  AppI18n.tFormat('lasted_show', [
+                                    book.latestChapterTitle ?? '',
+                                  ]),
+                                  Icons.bookmark,
+                                  summaryColor,
+                                ),
+                                const SizedBox(height: 3),
+                                // 分组 + 换组按钮（对应原项目 tvGroup + tvChangeGroup，图标 ic_groups）
+                                _buildInfoRowWithAction(
+                                  AppI18n.tFormat('group_s', [
+                                    _getGroupLabel(state),
+                                  ]),
+                                  'change_group'.getString(context),
+                                  onTap: () => _changeGroup(book),
+                                  icon: Icons.group,
+                                  summaryColor: summaryColor,
+                                  accentColor: accentColor,
+                                  onAccentColor: onAccentColor,
+                                ),
+                                const SizedBox(height: 3),
+                                // 目录 + 查看目录按钮（对应原项目 tvToc + tvTocView，图标 ic_folder_open）
+                                // 原项目 toc_s = "目录：%s"，显示当前阅读章节标题（非总章节数）
+                                // llToc?.visible(!book.isWebFile) - webFile 时隐藏目录行
+                                if (!book.isWebFile)
+                                  _buildInfoRowWithAction(
+                                    AppI18n.tFormat('toc_s', [
+                                      (book.durChapterTitle?.isNotEmpty ??
+                                              false)
+                                          ? book.durChapterTitle!
+                                          : 'loading'.getString(context),
+                                    ]),
+                                    'view_toc'.getString(context),
+                                    onTap: () => _viewToc(),
+                                    icon: Icons.folder_open,
+                                    summaryColor: summaryColor,
+                                    accentColor: accentColor,
+                                    onAccentColor: onAccentColor,
+                                  ),
+                              ],
                             ),
-                            const SizedBox(height: 3),
-                            // 分组 + 换组按钮（对应原项目 tvGroup + tvChangeGroup，图标 ic_groups）
-                            _buildInfoRowWithAction(
-                              AppI18n.tFormat('group_s', [
-                                _getGroupLabel(state),
-                              ]),
-                              'change_group'.getString(context),
-                              onTap: () => _changeGroup(book),
-                              icon: Icons.group,
-                              summaryColor: summaryColor,
-                              accentColor: accentColor,
-                              onAccentColor: onAccentColor,
-                            ),
-                            const SizedBox(height: 3),
-                            // 目录 + 查看目录按钮（对应原项目 tvToc + tvTocView，图标 ic_folder_open）
-                            // 原项目 toc_s = "目录：%s"，显示当前阅读章节标题（非总章节数）
-                            // llToc?.visible(!book.isWebFile) - webFile 时隐藏目录行
-                            if (!book.isWebFile)
-                              _buildInfoRowWithAction(
-                                AppI18n.tFormat('toc_s', [
-                                  (book.durChapterTitle?.isNotEmpty ?? false)
-                                      ? book.durChapterTitle!
-                                      : 'loading'.getString(context),
-                                ]),
-                                'view_toc'.getString(context),
-                                onTap: () => _viewToc(),
-                                icon: Icons.folder_open,
-                                summaryColor: summaryColor,
-                                accentColor: accentColor,
-                                onAccentColor: onAccentColor,
-                              ),
-                          ],
-                        ),
-                      ),
-                      // 简介（对应原项目 tv_intro ScrollTextView）
-                      // 原项目: marginTop 8dp, paddingLeft 8dp, paddingBottom 8dp, 14sp, secondaryText, textIsSelectable
-                      // 无"简介"标题，直接显示简介内容
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-                        child: SelectableText(
-                          book.getDisplayIntro() ?? '',
-                          focusNode: _introFocusNode,
-                          // 对应原项目 binding.tvIntro.hasSelection()
-                          // 用于 dispatchTouchEvent 中判断是否有选中文本
-                          onSelectionChanged: (selection, cause) {
-                            _introHasSelection = !selection.isCollapsed;
-                          },
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: secondaryTextColor,
-                            height: 1.6,
                           ),
-                        ),
+                          // 简介（对应原项目 tv_intro ScrollTextView）
+                          // 原项目: marginTop 8dp, paddingLeft 8dp, paddingBottom 8dp, 14sp, secondaryText, textIsSelectable
+                          // 无"简介"标题，直接显示简介内容
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                            child: SelectableText(
+                              book.getDisplayIntro() ?? '',
+                              focusNode: _introFocusNode,
+                              // 对应原项目 binding.tvIntro.hasSelection()
+                              // 用于 dispatchTouchEvent 中判断是否有选中文本
+                              onSelectionChanged: (selection, cause) {
+                                _introHasSelection = !selection.isCollapsed;
+                              },
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: secondaryTextColor,
+                                height: 1.6,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
       // 底部操作栏（对应原项目 fl_action，包含 tvShelf + tvRead）
       bottomNavigationBar: BottomAppBar(
@@ -508,108 +517,140 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   /// 构建 ArcView + 居中封面头部（对应原项目 activity_book_info.xml RelativeLayout）
   ///
   /// 原项目布局:
-  /// - ArcView: 78dp height, marginTop 90dp, arcDirectionTop=true, arcHeight=36dp, bgColor=background
-  /// - CardView: 居中, 110x160dp, cardCornerRadius=5dp, cardElevation=8dp
-  ///   - CoverImageView ivCover: 110x160dp, scaleType=centerCrop
+  /// - RelativeLayout: marginTop=8dp, wrap_content
+  ///   - ArcView: match_parent x 78dp, marginTop=90dp, arcDirectionTop=true,
+  ///     arcHeight=36dp, bgColor=background
+  ///   - CardView: centerHorizontal, margin=3dp, wrap_content,
+  ///     cardCornerRadius=5dp, cardElevation=8dp
+  ///     - CoverImageView: 110x160dp(XML), onMeasure 强制 110x154dp
+  ///
+  /// RelativeLayout 高度 = max(ArcView 底部 90+78=168, CardView 底部 3+154=157) = 168dp
   Widget _buildArcHeader(Book book, Color backgroundColor) {
-    return Stack(
-      children: [
-        // ArcView（对应原项目 activity_book_info.xml Line 60-67）
-        // marginTop 90dp, height 78dp, arcHeight 36dp, direction=top
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 90,
-          height: 78,
-          child: ArcView(
-            arcHeight: 36,
-            bgColor: backgroundColor,
-            direction: ArcDirection.top,
-          ),
-        ),
-        // 封面 CardView（对应原项目 activity_book_info.xml Line 69-85）
-        // 居中, 110x160dp, cardCornerRadius=5dp, cardElevation=8dp
-        //   - CoverImageView ivCover: 110x160dp, scaleType=centerCrop
-        // 功能增强：封面右侧添加刷新按钮，点击刷新封面
-        //   - 本地书籍：重新绘制封面文字（name/author 变化时）
-        //   - 网络书籍：重新下载封面图片
-        Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GestureDetector(
-                onTap: () => _changeCover(book),
-                onLongPress: () {
-                  // 长按封面查看大图（对应原项目 ivCover.setOnLongClickListener → PhotoDialog）
-                  final coverUrl = book.getDisplayCover();
-                  if (coverUrl != null && coverUrl.isNotEmpty) {
-                    showDialog(
-                      context: context,
-                      builder: (context) =>
-                          PhotoDialog(src: coverUrl, sourceOrigin: book.origin),
-                    );
-                  }
-                },
-                child: Container(
+    // 对应原项目 RelativeLayout marginTop=8dp
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      // SizedBox 高度 = ArcView 底部 = 90 + 78 = 168dp
+      child: SizedBox(
+        height: 168,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            // ArcView（对应原项目 activity_book_info.xml Line 60-67）
+            // marginTop 90dp, height 78dp, arcHeight 36dp, direction=top
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 90,
+              height: 78,
+              child: ArcView(
+                arcHeight: 36,
+                bgColor: backgroundColor,
+                direction: ArcDirection.top,
+              ),
+            ),
+            // 封面 CardView（对应原项目 activity_book_info.xml Line 69-85）
+            // centerHorizontal, margin=3dp, 110x154dp(CoverImageView onMeasure 强制)
+            // cardCornerRadius=5dp, cardElevation=8dp
+            //   - CoverImageView ivCover: 110x154dp, scaleType=centerCrop
+            // 原项目 CardView 在 RelativeLayout 中默认顶部对齐, margin=3dp
+            Positioned(
+              top: 3,
+              left: 0,
+              right: 0,
+              height: 154,
+              child: Center(
+                child: SizedBox(
                   width: 110,
-                  height: 160,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(5),
-                    boxShadow: [
-                      // 对应原项目 cardElevation=8dp
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.3),
-                        blurRadius: 8,
-                        spreadRadius: 1,
-                        offset: const Offset(0, 4),
+                  height: 154,
+                  // 功能增强: 刷新按钮叠加在封面右上角(clipBehavior: Clip.none 允许溢出)
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      // 封面
+                      GestureDetector(
+                        onTap: () => _changeCover(book),
+                        onLongPress: () {
+                          // 长按封面查看大图（对应原项目 ivCover.setOnLongClickListener → PhotoDialog）
+                          final coverUrl = book.getDisplayCover();
+                          if (coverUrl != null && coverUrl.isNotEmpty) {
+                            showDialog(
+                              context: context,
+                              builder: (context) => PhotoDialog(
+                                src: coverUrl,
+                                sourceOrigin: book.origin,
+                              ),
+                            );
+                          }
+                        },
+                        child: Container(
+                          width: 110,
+                          height: 154,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(5),
+                            boxShadow: [
+                              // 对应原项目 cardElevation=8dp
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.3),
+                                blurRadius: 8,
+                                spreadRadius: 1,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(5),
+                            child: CoverImageView(
+                              key: _coverKey,
+                              imageUrl: book.getDisplayCover(),
+                              name: book.name,
+                              author: book.author,
+                              sourceOrigin: book.origin,
+                              // 显式指定封面尺寸 110x154（对应原项目 iv_cover 110x160dp +
+                              // CoverImageView.onMeasure 强制 height=width*7/5=154dp）
+                              width: 110,
+                              height: 154,
+                              radius: 5,
+                            ),
+                          ),
+                        ),
+                      ),
+                      // 功能增强：刷新封面按钮（叠加在封面右上角）
+                      // 使用半透明黑色圆形背景 + 白色图标，确保在任何背景上都可见
+                      // 点击逻辑与【更多选项 - 刷新】一致：调用 notifier.refreshBook(book)，
+                      // 通过 state.book 更新触发 CoverImageView.didUpdateWidget 重新加载封面、
+                      // BlurCoverView 重建重新加载模糊背景（对应原项目 showCover 回调）。
+                      Positioned(
+                        right: -8,
+                        top: -8,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.4),
+                            shape: BoxShape.circle,
+                          ),
+                          child: IconButton(
+                            icon: const Icon(Icons.refresh),
+                            tooltip: '刷新',
+                            onPressed: () => ref
+                                .read(bookInfoProvider.notifier)
+                                .refreshBook(book),
+                            iconSize: 18,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 28,
+                              minHeight: 28,
+                            ),
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(5),
-                    child: CoverImageView(
-                      key: _coverKey,
-                      imageUrl: book.getDisplayCover(),
-                      name: book.name,
-                      author: book.author,
-                      sourceOrigin: book.origin,
-                      // 显式指定封面尺寸 110x154（对应原项目 iv_cover 110x160dp +
-                      // CoverImageView.onMeasure 强制 height=width*7/5=154dp）
-                      // 避免无尺寸时 AspectRatio 与父容器 160 高度不匹配，
-                      // 导致 CustomPaint 绘制区域与封面可见区域不一致
-                      width: 110,
-                      height: 154,
-                      radius: 5,
-                    ),
-                  ),
                 ),
               ),
-              // 功能增强：刷新封面按钮
-              // 使用半透明黑色圆形背景 + 白色图标，确保在任何背景上都可见
-              // 点击逻辑与【更多选项 - 刷新】一致：调用 notifier.refreshBook(book)，
-              // 通过 state.book 更新触发 CoverImageView.didUpdateWidget 重新加载封面、
-              // BlurCoverView 重建重新加载模糊背景（对应原项目 showCover 回调）。
-              Container(
-                margin: const EdgeInsets.only(left: 4),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.4),
-                  shape: BoxShape.circle,
-                ),
-                child: IconButton(
-                  icon: const Icon(Icons.refresh),
-                  tooltip: '刷新封面',
-                  onPressed: () =>
-                      ref.read(bookInfoProvider.notifier).refreshBook(book),
-                  iconSize: 18,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -897,17 +938,34 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
     }
   }
 
-  /// 换封面（对应原项目 ivCover.setOnClickListener Line 423-428）
+  /// 换封面（对应原项目 ivCover.setOnClickListener Line 423-428 + coverChangeTo Line 735-743）
+  ///
+  /// 原项目逻辑:
+  ///   ivCover.setOnClickListener -> showDialogFragment(ChangeCoverDialog(name, author))
+  ///   coverChangeTo(coverUrl) -> book.customCoverUrl = coverUrl; showCover(book);
+  ///                             if (inBookshelf) saveBook(book)
+  ///   showCover(book) -> ivCover.load(getDisplayCover()) + bgBook.loadBlur(getDisplayCover())
+  ///
+  /// Flutter 端在选中封面后:
+  ///   1. updateCover 设置 customCoverUrl + 触发 state 刷新 + 条件落库
+  ///   2. 调用 CoverImageView.reload() 和 BlurCoverViewState.reload()
+  ///      清除图片缓存并强制重新加载，对应原项目 showCover(book) 重新加载封面与模糊大背景
   void _changeCover(Book book) {
     showDialog(
       context: context,
       builder: (context) => ChangeCoverDialog(
         bookName: book.name,
         bookAuthor: book.author,
-        onCoverSelected: (coverUrl) {
-          if (mounted) {
-            ref.read(bookInfoProvider.notifier).updateCover(coverUrl);
-          }
+        onCoverSelected: (coverUrl) async {
+          // 对应原项目 coverChangeTo: customCoverUrl + showCover + saveBook
+          if (!mounted) return;
+          await ref.read(bookInfoProvider.notifier).updateCover(coverUrl);
+          if (!mounted) return;
+          // 对应原项目 showCover(book): 重新加载封面图片和模糊大背景
+          await Future.wait([
+            _coverKey.currentState?.reload() ?? Future<void>.value(),
+            _blurKey.currentState?.reload() ?? Future<void>.value(),
+          ]);
         },
       ),
     );

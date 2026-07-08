@@ -229,62 +229,65 @@ class _RssPageState extends ConsumerState<RssPage> {
 
   /// 构建网格视图（对应原项目 fragment_rss.xml: GridLayoutManager + spanCount=4）
   Widget _buildGridView(RssViewModel notifier) {
-    // 动态计算 childAspectRatio，对应原项目 item_rss.xml: height=wrap_content
-    // 原项目 item 高度固定为: padding(16) + icon(50) + marginTop(16) + text(2行13sp≈34) + padding(16) = 132dp
-    // Flutter GridView 需要固定比例，根据屏幕宽度动态计算
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final availableWidth = screenWidth - 16 - 24; // sliver padding(8*2) + cross spacing(8*3)
-    final cellWidth = availableWidth / 4;
-    const itemHeight = 132.0; // padding(32) + icon(50) + spacing(16) + text(34)
-    final childAspectRatio = cellWidth / itemHeight;
+    // 使用 LayoutBuilder 获取实际可用宽度，避免 MediaQuery.sizeOf 与实际不一致
+    return LayoutBuilder(builder: (context, constraints) {
+      // 动态计算 childAspectRatio，对应原项目 item_rss.xml: height=wrap_content
+      // 原项目 item 高度: padding(16) + icon(50) + marginTop(16) + text(2行13sp≈34) + padding(16) = 132dp
+      // Flutter 文字渲染含 ascent/descent 度量, 实际高度略大于 13*行高*2,
+      // 增加 buffer 至 142.0 以避免 overflow
+      final availableWidth = constraints.maxWidth - 16 - 24; // sliver padding(8*2) + cross spacing(8*3)
+      final cellWidth = availableWidth / 4;
+      const itemHeight = 142.0; // padding(32) + icon(50) + spacing(16) + text(34) + buffer(10)
+      final childAspectRatio = cellWidth / itemHeight;
 
-    return CustomScrollView(
-      slivers: [
-        // 规则订阅入口（对应原项目 addHeaderView）
-        SliverToBoxAdapter(child: _buildRuleSubEntry()),
-        const SliverPadding(padding: EdgeInsets.only(top: 4)),
-        // 空状态提示（对应原项目 tv_empty_msg: R.string.rss_source_empty）
-        // 原项目 visibility=gone, 仅在数据为空时显示
-        if (_sources.isEmpty)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Center(
-                child: Text(
-                  'RSS 源目前为空！',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.54),
+      return CustomScrollView(
+        slivers: [
+          // 规则订阅入口（对应原项目 addHeaderView）
+          SliverToBoxAdapter(child: _buildRuleSubEntry()),
+          const SliverPadding(padding: EdgeInsets.only(top: 4)),
+          // 空状态提示（对应原项目 tv_empty_msg: R.string.rss_source_empty）
+          // 原项目 visibility=gone, 仅在数据为空时显示
+          if (_sources.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Center(
+                  child: Text(
+                    'RSS 源目前为空！',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.54),
+                    ),
                   ),
                 ),
               ),
-            ),
-          )
-        else
-          // 订阅源网格（对应原项目 GridLayoutManager spanCount=4）
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            sliver: SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4, // 对应原项目 spanCount=4
-                childAspectRatio: childAspectRatio,
-                crossAxisSpacing: 8,
-                mainAxisSpacing: 8,
+            )
+          else
+            // 订阅源网格（对应原项目 GridLayoutManager spanCount=4）
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              sliver: SliverGrid(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4, // 对应原项目 spanCount=4
+                  childAspectRatio: childAspectRatio,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final source = _sources[index];
+                    return RepaintBoundary(
+                      child: _buildRssSourceGridItem(source, notifier),
+                    );
+                  },
+                  childCount: _sources.length,
+                ),
               ),
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final source = _sources[index];
-                  return RepaintBoundary(
-                    child: _buildRssSourceGridItem(source, notifier),
-                  );
-                },
-                childCount: _sources.length,
-              ),
             ),
-          ),
-      ],
-    );
+        ],
+      );
+    });
   }
 
   /// 构建订阅源网格项（对应原项目 item_rss.xml）
