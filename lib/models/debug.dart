@@ -58,7 +58,7 @@ class Debug {
   /// [print] 是否打印到控制台
   /// [isHtml] 是否是 HTML 格式
   /// [showTime] 是否显示时间
-  /// [state] 状态码（1=正常，-1=错误，1000=完成）
+  /// [state] 状态码（1=正常，-1=错误，1000=完成，10=HTML内容）
   static void log({
     String? sourceUrl,
     String msg = '',
@@ -67,9 +67,18 @@ class Debug {
     bool showTime = true,
     int state = 1,
   }) {
-    // 调试模式下始终输出到控制台
+    // 调试模式下输出到控制台（对齐原项目 Log.d("sourceDebug", msg)）
+    // 优化：对大段内容（如 HTML，state == 10）截断输出，避免编辑器卡顿
     if (kDebugMode) {
-      debugPrint('sourceDebug: $msg');
+      if (state == 10 && msg.length > 200) {
+        // HTML 内容只输出前 200 字符 + 长度信息
+        debugPrint('sourceDebug: ${msg.substring(0, 200)}... (${msg.length} chars)');
+      } else if (msg.length > 500) {
+        // 其他大段内容截断到 500 字符
+        debugPrint('sourceDebug: ${msg.substring(0, 500)}... (${msg.length} chars)');
+      } else {
+        debugPrint('sourceDebug: $msg');
+      }
     }
 
     // 调用回调

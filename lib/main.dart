@@ -7,6 +7,7 @@ import 'package:legado_flutter/helpers/book/book_help.dart';
 import 'package:legado_flutter/helpers/config/app_config.dart';
 import 'package:legado_flutter/helpers/config/local_config.dart'; // 本地配置
 import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legado_flutter/helpers/config/source_config.dart'; // SourceConfig
 import 'package:legado_flutter/helpers/config/theme_config.dart';
 import 'package:legado_flutter/helpers/crash_handler.dart';
 import 'package:legado_flutter/helpers/default_data.dart';
@@ -84,6 +85,10 @@ void main() async {
 
   // 初始化配置管理
   await AppConfig.instance.init();
+
+  // 初始化书源配置（对应原项目 SourceConfig 的 SharedPreferences 初始化）
+  // 必须在换源功能使用前完成，否则 SourceConfig.prefs 会抛出未初始化异常
+  await SourceConfig.init();
 
   // 初始化全局国际化访问器（对应原项目 appCtx 持有配置好 locale 的 Context）
   // 预加载当前语言的 JSON 资源到内存，使 Service/ViewModel/Model 层可无 BuildContext 访问字符串

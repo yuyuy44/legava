@@ -640,7 +640,10 @@ class _BookshelfFragment1State extends ConsumerState<BookshelfFragment1>
           }
         },
         onDelete: () async {
+          // 对应原项目 GroupViewModel.delGroup:
+          // 先删除分组，再清理书籍中该分组引用
           await appDb.bookGroupDao.deleteBookGroup(bookGroup: group);
+          await appDb.bookDao.removeGroup(group.groupId);
           if (dialogContext.mounted) {
             Navigator.of(dialogContext).pop();
           }

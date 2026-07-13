@@ -811,16 +811,40 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   /// 删除不在书架的书籍（对应原项目 deleteNotShelfBook）
+  ///
+  /// 原项目依赖 Room ForeignKey CASCADE（BookChapter → Book）自动删除章节，
+  /// Flutter drift 未定义外键约束，需手动级联删除章节（同 deleteBook 的处理方式）。
+  /// 在事务内执行，确保章节和书籍删除的原子性。
   Future<void> deleteNotShelfBook() async {
-    // 对应原项目 BookDao.kt Line 169-170
-    // delete from books where type & ${BookType.notShelf} > 0
-    // 使用 Drift 原生 API: bitwiseAnd()
-    await (delete(books)..where(
-          (t) => t.type
-              .bitwiseAnd(Constant(BookType.notShelf))
-              .isBiggerThanValue(0),
-        ))
-        .go();
+    await transaction(() async {
+      // 对应原项目 BookDao.kt Line 169-170
+      // delete from books where type & ${BookType.notShelf} > 0
+      final notShelfQuery = selectOnly(books)
+        ..addColumns([books.bookUrl])
+        ..where(books.type
+            .bitwiseAnd(Constant(BookType.notShelf))
+            .isBiggerThanValue(0));
+      final notShelfBookUrls = await notShelfQuery.map((row) {
+        final val = row.read(books.bookUrl);
+        return val is String ? val : '';
+      }).get();
+
+      // 级联删除章节（drift 未定义外键约束，需手动级联）
+      final chapterDao = BookChapterDao(attachedDatabase);
+      for (final bookUrl in notShelfBookUrls) {
+        if (bookUrl.isNotEmpty) {
+          await chapterDao.deleteByBook(bookUrl);
+        }
+      }
+
+      // 删除书籍
+      await (delete(books)..where(
+            (t) => t.type
+                .bitwiseAnd(Constant(BookType.notShelf))
+                .isBiggerThanValue(0),
+          ))
+          .go();
+    });
   }
 
   // ==================== 私有方法 ====================

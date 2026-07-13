@@ -322,6 +322,8 @@ class SearchBook with RuleDataInterface {
   }
 
   /// 获取分类列表（对应原项目 BaseBook.getKindList）
+  ///
+  /// 对齐原项目逻辑：kind 字段按逗号和换行符分割，过滤空白项
   List<String> getKindList() {
     final kindList = <String>[];
 
@@ -330,9 +332,13 @@ class SearchBook with RuleDataInterface {
       kindList.add(wordCount!);
     }
 
-    // 添加分类
+    // 分割 kind（支持逗号和换行符分隔，对应原项目 splitNotBlank(",", "\n")）
     if (kind != null && kind!.isNotEmpty) {
-      kindList.add(kind!);
+      final kinds = kind!
+          .split(AppPattern.kindSplitRegex)
+          .where((s) => s.trim().isNotEmpty)
+          .toList();
+      kindList.addAll(kinds);
     }
 
     return kindList;

@@ -338,6 +338,37 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
             if (kDebugMode) {
               debugPrint('LoadTocError: $e');
             }
+            // 对齐原项目 loadChapterListAwait 失败时 upMsg + return false
+            // 抛出异常，让调用方（resetData/upData/openBook）的 catch 捕获并设置错误状态，
+            // 避免继续执行 loadChapterContent 导致 UI 卡在"数据加载中"
+            throw Exception('加载目录失败: $e');
+          }
+        } else if (book != null && !book.isLocal) {
+          // 对齐原项目：在线书籍数据库无章节时从网络获取
+          // 场景：从搜索结果打开书籍时，章节列表可能未保存到数据库
+          final bookSource = state.bookSource ??
+              await appDb.bookSourceDao.getBookSource(book.origin);
+          if (bookSource != null) {
+            try {
+              final parsedChapters = await WebBook.getChapterListAwait(
+                bookSource,
+                book,
+              );
+              await _chapterDao.deleteByBook(book.bookUrl);
+              await _chapterDao.insertChapter(chaptersList: parsedChapters);
+              chapters = parsedChapters;
+            } catch (e) {
+              if (kDebugMode) {
+                debugPrint('LoadTocError: $e');
+              }
+              // 对齐原项目 loadChapterListAwait 失败时 upMsg + return false
+              // 抛出异常，让调用方（resetData/upData/openBook）的 catch 捕获并设置错误状态，
+              // 避免继续执行 loadChapterContent 导致 UI 卡在"数据加载中"
+              throw Exception('加载目录失败: $e');
+            }
+          } else {
+            // 没有书源，无法获取章节（对应原项目 bookSource 为 null 的情况）
+            throw Exception('加载目录失败: 没有书源');
           }
         }
       }
@@ -347,6 +378,8 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     } catch (e) {
       if (!mounted) rethrow;
       state = state.copyWith(error: '加载章节列表失败: $e');
+      // 重新抛出异常，让调用方的 catch 捕获并设置正确的错误状态
+      throw Exception('加载章节列表失败: $e');
     }
   }
 

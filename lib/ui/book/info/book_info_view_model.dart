@@ -102,6 +102,10 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
   }
 
   /// 初始化数据（根据 bookUrl、name、author 加载书籍）
+  ///
+  /// 对齐原项目 BookInfoViewModel.initData:
+  /// - 仅当书籍来自 bookDao 时设置 inBookshelf = !book.isNotShelf
+  /// - 来自 searchBookDao 的书籍不设置 inBookshelf（保持默认 false）
   Future<void> initData({String? bookUrl, String? name, String? author}) async {
     state = state.copyWith(isLoading: true, error: null);
 
@@ -113,7 +117,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
           author.isNotEmpty) {
         final book = await _bookDao.getBookByNameAuthor(name, author);
         if (book != null) {
-          await _loadBook(book);
+          await _loadBook(book, inBookshelf: !book.isNotShelf);
           return;
         }
       }
@@ -122,20 +126,22 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       if (bookUrl != null && bookUrl.isNotEmpty) {
         final book = await _bookDao.getBook(bookUrl);
         if (book != null) {
-          await _loadBook(book);
+          await _loadBook(book, inBookshelf: !book.isNotShelf);
           return;
         }
 
         // 从 SearchBookDao 查找并转换为 Book（对应原项目 Line 69-73）
+        // 注意：来自 searchBookDao 的书籍不设置 inBookshelf，保持 false
         final searchBook = await appDb.searchBookDao.getSearchBook(bookUrl);
         if (searchBook != null) {
-          await _loadBook(searchBook.toBook());
+          await _loadBook(searchBook.toBook(), inBookshelf: false);
           return;
         }
       }
 
       // 3. fallback: 通过 name + author 从搜索记录中查找（对应原项目 Line 78-82）
       // 当 bookUrl/name/author 任一非空但前述查询均未命中时，按名称作者模糊匹配搜索记录
+      // 注意：来自 searchBookDao 的书籍不设置 inBookshelf，保持 false
       if ((bookUrl != null && bookUrl.isNotEmpty) ||
           (name != null && name.isNotEmpty) ||
           (author != null && author.isNotEmpty)) {
@@ -144,7 +150,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
           author ?? '',
         );
         if (searchBook != null) {
-          await _loadBook(searchBook.toBook());
+          await _loadBook(searchBook.toBook(), inBookshelf: false);
           return;
         }
       }
@@ -164,11 +170,12 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
   ///
   /// 注意：章节列表加载在封面搜索之前执行，避免 searchCover + saveBook 的 drift
   /// 查询与 getChapterList 产生资源争用导致主线程永久阻塞。
-  Future<void> _loadBook(Book book) async {
+  ///
+  /// [inBookshelf] 是否在书架中，由调用方根据书籍来源决定:
+  /// - 来自 bookDao: inBookshelf = !book.isNotShelf
+  /// - 来自 searchBookDao: inBookshelf = false（对应原项目逻辑）
+  Future<void> _loadBook(Book book, {required bool inBookshelf}) async {
     try {
-      // 检查是否在书架上
-      final inBookshelf = !book.isNotShelf;
-
       // 获取书源
       BookSource? bookSource;
       if (!book.isLocal) {
@@ -550,7 +557,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       await appDb.bookChapterDao.deleteByBook(book.bookUrl);
       if (book.isLocal) {
         await BookHelp.clearCacheByBook(book);
-        await LocalBookUtils.deleteBook(book, deleteFile: true);
+        await LocalBookUtils.deleteBook(book, deleteFile: deleteOriginal);
       }
       postEvent(EventBus.upBookShelf, book.bookUrl);
       state = state.copyWith(book: null, chapterList: [], inBookshelf: false);
@@ -654,28 +661,30 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       final book = state.book;
       if (book == null) return;
 
-      // 迁移数据
+      // 迁移数据（对应原项目 bookData.value?.migrateTo(book, toc)）
+      // book 是旧书籍，newBook 是新书籍，migrateTo 将旧书籍数据迁移到 newBook
       await book.migrateTo(newBook, newToc);
 
       if (state.inBookshelf) {
-        // 移除更新错误标记
-        book.removeType([BookType.updateError]);
+        // 移除更新错误标记（对应原项目 book.removeType(BookType.updateError)）
+        // 注意：原项目中 book 是新书籍参数，对应 Flutter 的 newBook
+        newBook.removeType([BookType.updateError]);
 
-        // 删除旧书籍，插入新书籍
+        // 删除旧书籍，插入新书籍（对应原项目 bookData.value?.delete(); appDb.bookDao.insert(book)）
         await book.delete();
-        await _bookDao.insertBook(book: book);
+        await _bookDao.insertBook(book: newBook);
         // 使用批量插入方法
         await _chapterDao.insertChapter(chaptersList: newToc);
       }
 
       state = state.copyWith(
-        book: book,
+        book: newBook,
         bookSource: newSource,
         chapterList: newToc,
       );
 
       // 发送事件总线通知（对应原项目 Line 563）
-      postEvent(EventBus.sourceChanged, book.bookUrl);
+      postEvent(EventBus.sourceChanged, newBook.bookUrl);
     } catch (e) {
       state = state.copyWith(error: '换源失败: $e');
       AppLog().put('BookInfo: 换源异常', error: e);

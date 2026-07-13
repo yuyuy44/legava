@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert'; // jsonEncode
 import 'dart:collection';
 
 import 'package:flutter_js/flutter_js.dart'; // JavascriptRuntime, QuickJsRuntime2
@@ -1323,6 +1324,12 @@ class AnalyzeRule {
       if (jsResult.isError) {
         return null;
       }
+      // 对齐原项目 Rhino 行为：JS 返回 null/undefined 时应返回 Dart null
+      // flutter_js 的 stringResult 对 null/undefined 返回字面字符串 "null"，
+      // 需通过 rawResult 判断真实 null，避免搜索解析出现 "null" 字面条目
+      if (jsResult.rawResult == null) {
+        return null;
+      }
       return jsResult.stringResult;
     } catch (e) {
       return null;
@@ -1371,6 +1378,8 @@ class AnalyzeRule {
         });
 
         // 包装异步脚本：执行完成后通过 sendMessage 返回结果
+        // 对齐原项目 Rhino 行为：JS 返回 null/undefined 时需返回 Dart null，
+        // 避免 JSON.stringify(null) 产生字面字符串 "null" 导致搜索解析出现 "null" 条目
         final asyncWrappedScript =
             '''
           (async function() {
@@ -1378,7 +1387,11 @@ class AnalyzeRule {
               var __asyncResult = await (async function() {
                 $wrappedScript
               })();
-              sendMessage('$resultHandler', JSON.stringify(__asyncResult));
+              if (__asyncResult === null || __asyncResult === undefined) {
+                sendMessage('$resultHandler', '\\u0000__NULL__\\u0000');
+              } else {
+                sendMessage('$resultHandler', JSON.stringify(__asyncResult));
+              }
             } catch (e) {
               sendMessage('$resultHandler', JSON.stringify('ERROR: ' + e));
             }
@@ -1392,10 +1405,27 @@ class AnalyzeRule {
           const Duration(seconds: 30),
           onTimeout: () => null,
         );
+        // 处理 null 标记：JS 端 null/undefined 通过特殊标记传递，避免与
+        // JSON.stringify(null) 产生的 "null" 字符串混淆
+        if (asyncResult == null || asyncResult == '\u0000__NULL__\u0000') {
+          return null;
+        }
         return asyncResult;
       } else {
         // 同步脚本：直接执行
         final jsResult = _jsRuntime!.evaluate(wrappedScript);
+        // 对齐原项目 Rhino 行为：JS 执行错误时返回 null
+        // flutter_js 的 evaluate 不会抛出异常，而是通过 isError 标记错误，
+        // 需检查 isError 避免错误消息字符串（如 "SyntaxError:..."）进入搜索结果
+        if (jsResult.isError) {
+          return null;
+        }
+        // 对齐原项目 Rhino 行为：JS 返回 null/undefined 时应返回 Dart null
+        // flutter_js 的 stringResult 对 null/undefined 返回字面字符串 "null"，
+        // 需通过 rawResult 判断真实 null
+        if (jsResult.rawResult == null) {
+          return null;
+        }
         return jsResult.stringResult;
       }
     } catch (e) {
@@ -1873,12 +1903,16 @@ class AnalyzeRule {
   }
 
   /// 转换为JSON字符串
+  ///
+  /// 使用 jsonEncode 正确转义所有特殊字符（反斜杠、双引号、换行符、制表符等），
+  /// 避免注入到 JS 中时导致 SyntaxError: unexpected end of string。
+  /// 对齐原项目 Rhino 的 ScriptableObject.putProperty 行为（自动处理转义）。
   String _toJsonString(dynamic value) {
     if (value == null) return 'null';
-    if (value is String) return '"${value.replaceAll('"', '\\"')}"';
+    if (value is String) return jsonEncode(value);
     if (value is num) return value.toString();
     if (value is bool) return value.toString();
-    return value.toString();
+    return jsonEncode(value.toString());
   }
 
   /// 清除缓存

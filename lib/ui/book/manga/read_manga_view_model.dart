@@ -288,10 +288,11 @@ class ReadMangaViewModel extends StateNotifier<ReadMangaState> {
   /// 换源（对应原项目 changeTo Line 238-254）
   Future<void> changeTo(Book book, List<BookChapter> toc) async {
     try {
-      // 1. 迁移书籍数据（对应原项目 Line 239）
+      // 1. 迁移书籍数据（对应原项目 Line 239: ReadManga.book?.migrateTo(book, toc)）
+      // 注意：migrateTo 语义为「将 this 的数据迁移到 newBook」，所以是 oldBook.migrateTo(book, toc)
       final oldBook = state.book;
       if (oldBook != null) {
-        await book.migrateTo(oldBook, toc);
+        await oldBook.migrateTo(book, toc);
       }
 
       // 2. 移除更新错误标记（对应原项目 Line 240）
