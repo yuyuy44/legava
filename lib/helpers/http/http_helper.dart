@@ -14,10 +14,7 @@ import 'dart:convert'; // base64 编码
 import 'dart:io'; // HttpClient
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart'; // IOHttpClientAdapter
-import 'package:flutter/foundation.dart'; // debugPrint
-import 'package:talker_dio_logger/talker_dio_logger.dart'; // Talker Dio 日志拦截器
 import 'package:socks5_proxy/socks_client.dart'; // SOCKS5 代理客户端
-import '../crash_handler.dart'; // CrashHandler（获取 Talker 实例）
 import '../concurrent_rate_limiter.dart'; // ConcurrentRateLimiter
 import 'cookie_jar_wrapper.dart'; // Cookie 管理封装
 import 'decompress_interceptor.dart'; // HTTP 响应解压拦截器
@@ -95,17 +92,10 @@ class HttpHelper {
     // HTTP 响应解压拦截器（对应原项目 DecompressInterceptor）
     _dio.interceptors.add(decompressInterceptor);
 
-    // 添加 Talker HTTP 日志拦截器（跨平台彩色日志）
-    _dio.interceptors.add(
-      TalkerDioLogger(
-        talker: CrashHandler().talker,
-        settings: const TalkerDioLoggerSettings(
-          printRequestHeaders: true, // 打印请求头
-          printResponseHeaders: true, // 打印响应头
-          printResponseMessage: true, // 打印响应消息
-        ),
-      ),
-    );
+    // HTTP 日志：TalkerDioLogger 已移除。
+    // 原因：Talker 的 useConsoleLogs=true 会导致 TalkerDioLogger 在每次 HTTP 请求时
+    // 向控制台输出请求/响应摘要，换源等并行场景下（64并发）产生大量日志导致 IDE 严重卡顿。
+    // 调试时的 HTTP 详情已由 Debug.log 系统在调试面板打开时输出，无需 TalkerDioLogger。
 
     // 添加请求拦截器
     _dio.interceptors.add(
@@ -230,17 +220,7 @@ class HttpHelper {
     // HTTP 响应解压拦截器
     _dioManga!.interceptors.add(decompressInterceptor);
 
-    // 添加 Talker HTTP 日志拦截器
-    _dioManga!.interceptors.add(
-      TalkerDioLogger(
-        talker: CrashHandler().talker,
-        settings: const TalkerDioLoggerSettings(
-          printRequestHeaders: true,
-          printResponseHeaders: true,
-          printResponseMessage: true,
-        ),
-      ),
-    );
+    // TalkerDioLogger 已移除（原因见 _dio 初始化处注释）
 
     // 添加请求拦截器
     _dioManga!.interceptors.add(
@@ -370,9 +350,9 @@ class HttpHelper {
       } finally {
         ctt?.timer.cancel();
       }
-    } catch (e, stackTrace) {
-      debugPrint('HttpHelper.get error: url=$url, type=${e.runtimeType}, error=$e');
-      debugPrint('HttpHelper.get stackTrace: $stackTrace');
+    } catch (e) {
+      // 不输出完整堆栈到控制台，避免换源等并行场景下大量错误输出导致 IDE 卡顿
+      // 错误信息已通过 _createErrorResponse 返回给调用方处理
       return _createErrorResponse(url, e.toString());
     }
   }
@@ -633,17 +613,7 @@ class HttpHelper {
     // 域级 Cookie（对齐原项目 CookieManager，使用自定义拦截器替代 dio_cookie_manager）
     proxyDio.interceptors.add(createHttpCookieInterceptor());
 
-    // 添加 Talker HTTP 日志拦截器（跨平台彩色日志）
-    proxyDio.interceptors.add(
-      TalkerDioLogger(
-        talker: CrashHandler().talker,
-        settings: const TalkerDioLoggerSettings(
-          printRequestHeaders: true, // 打印请求头
-          printResponseHeaders: true, // 打印响应头
-          printResponseMessage: true, // 打印响应消息
-        ),
-      ),
-    );
+    // TalkerDioLogger 已移除（原因见 _dio 初始化处注释）
 
     // 添加代理认证拦截器（如果需要）
     if (config.username != null && config.password != null) {

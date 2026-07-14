@@ -12,6 +12,7 @@ import 'dart:collection';
 import 'package:flutter_js/flutter_js.dart'; // JavascriptRuntime, QuickJsRuntime2
 
 import 'package:html/dom.dart' as html;
+import 'package:html/parser.dart' as parser;
 
 import '../../data/entities/book_chapter.dart'; // BookChapter
 import '../../data/entities/book.dart'; // Book
@@ -252,7 +253,7 @@ class AnalyzeRule {
               result = result
                   .map((item) => _replaceRegex(item.toString(), sourceRule))
                   .toList();
-            } else {
+            } else if (result != null) {
               result = _replaceRegex(result.toString(), sourceRule);
             }
           }
@@ -356,7 +357,7 @@ class AnalyzeRule {
           }
 
           // 处理替换
-          if (sourceRule.replaceRegex.isNotEmpty) {
+          if (result != null && sourceRule.replaceRegex.isNotEmpty) {
             result = _replaceRegex(result.toString(), sourceRule);
           }
         }
@@ -401,7 +402,7 @@ class AnalyzeRule {
         result = await _executeRuleForElementsAsync(sourceRule, rule, result);
 
         // 替换正则
-        if (sourceRule.replaceRegex.isNotEmpty) {
+        if (result != null && sourceRule.replaceRegex.isNotEmpty) {
           result = _replaceRegex(result.toString(), sourceRule);
         }
       }
@@ -508,7 +509,7 @@ class AnalyzeRule {
               result = result
                   .map((item) => _replaceRegex(item.toString(), sourceRule))
                   .toList();
-            } else {
+            } else if (result != null) {
               result = _replaceRegex(result.toString(), sourceRule);
             }
           }
@@ -621,7 +622,7 @@ class AnalyzeRule {
           }
 
           // 处理替换
-          if (sourceRule.replaceRegex.isNotEmpty) {
+          if (result != null && sourceRule.replaceRegex.isNotEmpty) {
             result = _replaceRegex(result.toString(), sourceRule);
           }
         }
@@ -1000,7 +1001,7 @@ class AnalyzeRule {
         result = _executeRuleForElements(sourceRule, rule, result);
 
         // 替换正则
-        if (sourceRule.replaceRegex.isNotEmpty) {
+        if (result != null && sourceRule.replaceRegex.isNotEmpty) {
           result = _replaceRegex(result.toString(), sourceRule);
         }
       }
@@ -1161,10 +1162,13 @@ class AnalyzeRule {
         return _getAnalyzeByRegex(content.toString(), rule);
       default: // AnalyzeMode.defaultMode
         // 对齐原项目：isUrl 时使用 getString0 只取第一个结果
+        // 注意: 不传 cssMode: true, 由 AnalyzeByJSoup.SourceRule.isCss 决定是否使用 CSS 模式
+        // 原项目仅当规则以 @CSS: 开头时才使用 CSS 模式, 其余使用 getResultList (非CSS模式)
+        // 非CSS模式支持 class.xxx / tag.xxx / id.xxx 等自定义选择器
         if (isUrl) {
-          return _getAnalyzeByJSoup(content).getString0(rule, cssMode: true);
+          return _getAnalyzeByJSoup(content).getString0(rule);
         }
-        return _getAnalyzeByJSoup(content).getString(rule, cssMode: true);
+        return _getAnalyzeByJSoup(content).getString(rule);
     }
   }
 
@@ -1186,7 +1190,7 @@ class AnalyzeRule {
         // JS模式不返回元素列表
         return _evalJS(rule, content);
       default: // AnalyzeMode.defaultMode
-        return _getAnalyzeByJSoup(content).getElements(rule, cssMode: true);
+        return _getAnalyzeByJSoup(content).getElements(rule);
     }
   }
 
@@ -1208,10 +1212,11 @@ class AnalyzeRule {
         return _getAnalyzeByRegex(content.toString(), rule);
       default: // AnalyzeMode.defaultMode
         // 对齐原项目：isUrl 时使用 getString0 只取第一个结果
+        // 不传 cssMode: true, 由 sourceRule.isCss 决定 (仅 @CSS: 前缀使用 CSS 模式)
         if (isUrl) {
-          return _getAnalyzeByJSoup(content).getString0(rule, cssMode: true);
+          return _getAnalyzeByJSoup(content).getString0(rule);
         }
-        return _getAnalyzeByJSoup(content).getString(rule, cssMode: true);
+        return _getAnalyzeByJSoup(content).getString(rule);
     }
   }
 
@@ -1233,7 +1238,7 @@ class AnalyzeRule {
         // JS模式不返回元素列表
         return await evalJSAsync(rule, result: content);
       default: // AnalyzeMode.defaultMode
-        return _getAnalyzeByJSoup(content).getElements(rule, cssMode: true);
+        return _getAnalyzeByJSoup(content).getElements(rule);
     }
   }
 
@@ -1378,8 +1383,18 @@ class AnalyzeRule {
         });
 
         // 包装异步脚本：执行完成后通过 sendMessage 返回结果
-        // 对齐原项目 Rhino 行为：JS 返回 null/undefined 时需返回 Dart null，
-        // 避免 JSON.stringify(null) 产生字面字符串 "null" 导致搜索解析出现 "null" 条目
+        //
+        // 关键：flutter_js 的 sendMessage 会对 message 调用 jsonDecode，
+        // 所以必须发送有效 JSON 字符串。
+        // - JSON.stringify(null) 返回 "null"，jsonDecode("null") 返回 Dart null
+        // - JSON.stringify("hello") 返回 '"hello"'，jsonDecode 返回 Dart "hello"
+        // 因此无需特殊 null 标记，直接 stringify 所有值即可。
+        // 错误时也发送 null，对齐同步分支 isError 返回 null 的行为。
+        //
+        // 对齐原项目：原项目 evalJS 返回后调用 result.toString()，
+        // 当 JS 返回 JSoup Element/Elements 对象时，toString() 返回 outer HTML。
+        // Flutter 中 JS 返回 _wrapElement/_wrapElements 包装对象时，
+        // 需调用 toString() 转为 HTML 字符串后再 JSON.stringify。
         final asyncWrappedScript =
             '''
           (async function() {
@@ -1387,13 +1402,13 @@ class AnalyzeRule {
               var __asyncResult = await (async function() {
                 $wrappedScript
               })();
-              if (__asyncResult === null || __asyncResult === undefined) {
-                sendMessage('$resultHandler', '\\u0000__NULL__\\u0000');
-              } else {
-                sendMessage('$resultHandler', JSON.stringify(__asyncResult));
+              // 转换 Element/Elements 包装对象为字符串（对齐原项目 result.toString()）
+              if (__asyncResult && typeof __asyncResult === 'object' && typeof __asyncResult.outerHtml === 'function') {
+                __asyncResult = __asyncResult.outerHtml();
               }
+              sendMessage('$resultHandler', JSON.stringify(__asyncResult));
             } catch (e) {
-              sendMessage('$resultHandler', JSON.stringify('ERROR: ' + e));
+              sendMessage('$resultHandler', JSON.stringify(null));
             }
           })();
         ''';
@@ -1405,9 +1420,8 @@ class AnalyzeRule {
           const Duration(seconds: 30),
           onTimeout: () => null,
         );
-        // 处理 null 标记：JS 端 null/undefined 通过特殊标记传递，避免与
-        // JSON.stringify(null) 产生的 "null" 字符串混淆
-        if (asyncResult == null || asyncResult == '\u0000__NULL__\u0000') {
+        // JSON.stringify(null) 经 sendMessage 的 jsonDecode 后为 Dart null
+        if (asyncResult == null) {
           return null;
         }
         return asyncResult;
@@ -1562,6 +1576,50 @@ class AnalyzeRule {
       await refreshTocUrl();
       return null;
     });
+
+    // 注册 result 元素桥接方法（对齐原项目 JS 中 result 为 JSoup Element/Elements 对象）
+    //
+    // 原项目中 bindings["result"] = result 直接将 JSoup Element/Elements Java 对象传入 JS，
+    // JS 代码可调用 result.text()、result.select()、result.attr() 等方法。
+    // Flutter 的 QuickJS 无法直接暴露 Dart 对象，因此通过桥接方法提供等效能力。
+    _jsBridge!.register('_resultText', (args) {
+      if (args is List && args.isNotEmpty) {
+        return _bridgeElementText(args[0].toString());
+      }
+      return '';
+    });
+
+    _jsBridge!.register('_resultOwnText', (args) {
+      if (args is List && args.isNotEmpty) {
+        return _bridgeElementOwnText(args[0].toString());
+      }
+      return '';
+    });
+
+    _jsBridge!.register('_resultSelect', (args) {
+      if (args is List && args.length >= 2) {
+        final htmlStr = args[0].toString();
+        final cssSelector = args[1].toString();
+        return _bridgeElementSelect(htmlStr, cssSelector);
+      }
+      return <String>[];
+    });
+
+    _jsBridge!.register('_resultAttr', (args) {
+      if (args is List && args.length >= 2) {
+        final htmlStr = args[0].toString();
+        final attrName = args[1].toString();
+        return _bridgeElementAttr(htmlStr, attrName);
+      }
+      return '';
+    });
+
+    _jsBridge!.register('_resultHtml', (args) {
+      if (args is List && args.isNotEmpty) {
+        return _bridgeElementHtml(args[0].toString());
+      }
+      return '';
+    });
   }
 
   /// 触发异步缓存读取（fire-and-forget，结果写入内存供下次同步读取）
@@ -1578,6 +1636,114 @@ class AnalyzeRule {
   /// 触发异步缓存删除（fire-and-forget）
   void _triggerAsyncCacheDelete(String key) {
     cacheDelete(key).catchError((_) {});
+  }
+
+  // ==================== result 元素桥接方法 ====================
+  //
+  // 对齐原项目 JS 中 result 为 JSoup Element/Elements 对象的行为。
+  // 原项目 bindings["result"] = result 直接将 Java 对象传入 JS，
+  // JS 可调用 .text()、.select()、.attr() 等 JSoup 方法。
+  // Flutter 通过桥接方法在 Dart 侧解析 HTML，提供等效能力。
+
+  /// 解析 HTML 字符串，返回文本内容（对齐 JSoup Element.text()）
+  String _bridgeElementText(String htmlStr) {
+    try {
+      final doc = parser.parse(htmlStr);
+      final body = doc.body;
+      if (body == null) return '';
+      // 移除 script 和 style 标签内容（对齐 JSoup Element.text() 行为）
+      body.querySelectorAll('script').forEach((el) => el.remove());
+      body.querySelectorAll('style').forEach((el) => el.remove());
+      final text = body.text.trim();
+      return text;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /// 解析 HTML 字符串，返回直接文本内容（对齐 JSoup Element.ownText()）
+  String _bridgeElementOwnText(String htmlStr) {
+    try {
+      final doc = parser.parse(htmlStr);
+      final body = doc.body;
+      if (body == null) return '';
+      // ownText 返回元素直接文本节点（不含子元素的文本）
+      // body 的直接子节点中，第一个元素是原始元素，需从该元素获取 ownText
+      final rootElement = body.children.isNotEmpty ? body.children.first : null;
+      if (rootElement != null) {
+        final directTexts = rootElement.nodes
+            .whereType<html.Text>()
+            .map((n) => n.text.trim())
+            .where((t) => t.isNotEmpty);
+        return directTexts.join(' ');
+      }
+      // 没有子元素，返回 body 的直接文本
+      final directTexts = body.nodes
+          .whereType<html.Text>()
+          .map((n) => n.text.trim())
+          .where((t) => t.isNotEmpty);
+      return directTexts.join(' ');
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /// 解析 HTML 字符串，应用 CSS 选择器，返回匹配元素的外部 HTML 列表
+  /// （对齐 JSoup Element.select() 返回 Elements 对象）
+  ///
+  /// JSoup 的 Element.select() 搜索元素的后代（不含元素自身），
+  /// 因此从根元素的第一个子元素开始搜索，而非从 body 开始。
+  List<String> _bridgeElementSelect(String htmlStr, String cssSelector) {
+    try {
+      final doc = parser.parse(htmlStr);
+      final body = doc.body;
+      if (body == null) return <String>[];
+      // 从根元素（body 的第一个元素子节点）搜索后代，对齐 JSoup Element.select()
+      final rootElement = body.children.isNotEmpty ? body.children.first : null;
+      if (rootElement != null) {
+        final elements = rootElement.querySelectorAll(cssSelector);
+        return elements.map((e) => e.outerHtml).toList();
+      }
+      // 没有根元素（纯文本内容），返回空
+      return <String>[];
+    } catch (e) {
+      return <String>[];
+    }
+  }
+
+  /// 解析 HTML 字符串，返回第一个元素的属性值
+  /// （对齐 JSoup Element.attr()）
+  String _bridgeElementAttr(String htmlStr, String attrName) {
+    try {
+      final doc = parser.parse(htmlStr);
+      final body = doc.body;
+      if (body == null) return '';
+      // 从根元素获取属性
+      final rootElement = body.children.isNotEmpty ? body.children.first : null;
+      if (rootElement != null) {
+        return rootElement.attributes[attrName] ?? '';
+      }
+      return '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /// 解析 HTML 字符串，返回内部 HTML（对齐 JSoup Element.html()）
+  String _bridgeElementHtml(String htmlStr) {
+    try {
+      final doc = parser.parse(htmlStr);
+      final body = doc.body;
+      if (body == null) return '';
+      // 返回根元素的内部 HTML
+      final rootElement = body.children.isNotEmpty ? body.children.first : null;
+      if (rootElement != null) {
+        return rootElement.innerHtml;
+      }
+      return body.innerHtml;
+    } catch (e) {
+      return '';
+    }
   }
 
   /// 构建 bindings 脚本（对齐原项目 buildScriptBindings）
@@ -1682,7 +1848,136 @@ class AnalyzeRule {
     }
 
     // bindings["result"] = result
-    bindingsScript.writeln('var result = ${_toJsonString(result)};');
+    //
+    // 对齐原项目：原项目 bindings["result"] = result 直接将 JSoup Element/Elements Java 对象传入 JS，
+    // JS 代码可调用 result.text()、result.select()、result.attr() 等方法。
+    // Flutter 的 QuickJS 无法直接暴露 Dart 对象，因此：
+    // - 当 result 是 html.Element 时，创建 JS 包装对象提供 JSoup Element 接口
+    // - 当 result 是 List<html.Element> 时，创建 JS 包装数组提供 JSoup Elements 接口
+    // - 其他类型直接序列化（对齐原项目行为）
+    bindingsScript.writeln('''
+      // JSoup Element 包装函数（对齐 JSoup org.jsoup.nodes.Element）
+      function _wrapElement(htmlStr) {
+        var _h = htmlStr;
+        var obj = {
+          text: function() { return _resultText([_h]); },
+          ownText: function() { return _resultOwnText([_h]); },
+          select: function(cssSelector) { return _wrapElements(_resultSelect([_h, cssSelector])); },
+          attr: function(name) { return _resultAttr([_h, name]); },
+          html: function() { return _resultHtml([_h]); },
+          outerHtml: function() { return _h; },
+          toString: function() { return _h; },
+          valueOf: function() { return _h; }
+        };
+        return obj;
+      }
+      // JSoup Elements 包装函数（对齐 JSoup org.jsoup.select.Elements，继承 ArrayList<Element>）
+      function _wrapElements(htmlStrs) {
+        var arr = htmlStrs || [];
+        var elements = arr.map(function(h) { return _wrapElement(h); });
+        // 添加 JSoup Elements 方法
+        elements.text = function() {
+          return this.map(function(e) { return e.text(); }).filter(function(t) { return t.length > 0; }).join('');
+        };
+        elements.eachText = function() {
+          return this.map(function(e) { return e.text(); }).filter(function(t) { return t.length > 0; });
+        };
+        elements.select = function(cssSelector) {
+          var results = [];
+          for (var i = 0; i < this.length; i++) {
+            var subs = this[i].select(cssSelector);
+            for (var j = 0; j < subs.length; j++) {
+              results.push(subs[j]);
+            }
+          }
+          return _wrapElementsFromWrappers(results);
+        };
+        elements.attr = function(name) {
+          if (this.length === 0) return '';
+          return this[0].attr(name);
+        };
+        elements.html = function() {
+          return this.map(function(e) { return e.html(); }).join('');
+        };
+        elements.outerHtml = function() {
+          return this.map(function(e) { return e.outerHtml(); }).join('');
+        };
+        elements.first = function() {
+          return this.length > 0 ? this[0] : null;
+        };
+        elements.size = function() {
+          return this.length;
+        };
+        elements.isEmpty = function() {
+          return this.length === 0;
+        };
+        elements.toString = function() {
+          return this.map(function(e) { return e.outerHtml(); }).join('');
+        };
+        elements.valueOf = function() {
+          return this.toString();
+        };
+        return elements;
+      }
+      // 从已包装的 Element 数组创建 Elements（内部使用）
+      function _wrapElementsFromWrappers(wrappers) {
+        var elements = wrappers || [];
+        elements.text = function() {
+          return this.map(function(e) { return e.text(); }).filter(function(t) { return t.length > 0; }).join('');
+        };
+        elements.eachText = function() {
+          return this.map(function(e) { return e.text(); }).filter(function(t) { return t.length > 0; });
+        };
+        elements.select = function(cssSelector) {
+          var results = [];
+          for (var i = 0; i < this.length; i++) {
+            var subs = this[i].select(cssSelector);
+            for (var j = 0; j < subs.length; j++) {
+              results.push(subs[j]);
+            }
+          }
+          return _wrapElementsFromWrappers(results);
+        };
+        elements.attr = function(name) {
+          if (this.length === 0) return '';
+          return this[0].attr(name);
+        };
+        elements.html = function() {
+          return this.map(function(e) { return e.html(); }).join('');
+        };
+        elements.outerHtml = function() {
+          return this.map(function(e) { return e.outerHtml(); }).join('');
+        };
+        elements.first = function() {
+          return this.length > 0 ? this[0] : null;
+        };
+        elements.size = function() {
+          return this.length;
+        };
+        elements.isEmpty = function() {
+          return this.length === 0;
+        };
+        elements.toString = function() {
+          return this.map(function(e) { return e.outerHtml(); }).join('');
+        };
+        elements.valueOf = function() {
+          return this.toString();
+        };
+        return elements;
+      }
+    ''');
+
+    if (result is html.Element) {
+      // 单个 html.Element：创建 JSoup Element 包装
+      final htmlStr = jsonEncode(result.outerHtml);
+      bindingsScript.writeln('var result = _wrapElement($htmlStr);');
+    } else if (result is List && result.isNotEmpty && result.every((e) => e is html.Element)) {
+      // List<html.Element>：创建 JSoup Elements 包装
+      final htmlStrs = jsonEncode(result.map((e) => (e as html.Element).outerHtml).toList());
+      bindingsScript.writeln('var result = _wrapElements($htmlStrs);');
+    } else {
+      bindingsScript.writeln('var result = ${_toJsonString(result)};');
+    }
 
     // bindings["chapter"] = chapter
     if (_chapter != null) {

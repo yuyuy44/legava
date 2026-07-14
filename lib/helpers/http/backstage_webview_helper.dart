@@ -90,7 +90,7 @@ class BackstageWebViewHelper {
       // 插入到 Overlay（使用 rootOverlay 确保在最顶层）
       Overlay.of(context, rootOverlay: true).insert(overlayEntry);
 
-      debugPrint('BackstageWebViewHelper: WebView 已启动');
+      // 调试日志已移除：换源并行场景下产生大量控制台输出，导致 IDE 卡顿
     } catch (e) {
       // 如果插入失败，立即返回错误
       if (!isCompleted) {

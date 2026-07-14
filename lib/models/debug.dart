@@ -68,8 +68,12 @@ class Debug {
     int state = 1,
   }) {
     // 调试模式下输出到控制台（对齐原项目 Log.d("sourceDebug", msg)）
-    // 优化：对大段内容（如 HTML，state == 10）截断输出，避免编辑器卡顿
-    if (kDebugMode) {
+    //
+    // Flutter 优化：原项目 Android Log.d 高效且可过滤，Flutter debugPrint 输出量大时
+    // 会造成 IDE 严重卡顿（尤其换源并行搜索多书源时）。因此仅在调试面板打开
+    // （callback != null 或 debugSource != null）时才输出到控制台，
+    // 避免正常搜索/换源操作产生大量控制台输出。
+    if (kDebugMode && (callback != null || debugSource != null)) {
       if (state == 10 && msg.length > 200) {
         // HTML 内容只输出前 200 字符 + 长度信息
         debugPrint('sourceDebug: ${msg.substring(0, 200)}... (${msg.length} chars)');

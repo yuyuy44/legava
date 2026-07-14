@@ -199,10 +199,13 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       }
 
       // 一次性设置 state（book + chapterList + isLoading:false），避免多次 state 变化触发多次 build
+      // 注意: inBookshelf 不能直接用参数值覆盖, loadBookInfo 可能已将 state.inBookshelf
+      // 设为 true（当搜索结果加载详情后发现书名更新且书架存在同名同源书籍时）。
+      // 对齐原项目 BookInfoViewModel.upBook: 不覆盖 inBookshelf, 保留 loadBookInfo 的检测结果。
       state = state.copyWith(
         book: book,
         bookSource: bookSource,
-        inBookshelf: inBookshelf,
+        inBookshelf: state.inBookshelf || inBookshelf,
         isLoading: false,
         chapterList: chapterList,
       );

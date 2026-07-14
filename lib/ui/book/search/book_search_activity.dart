@@ -14,13 +14,15 @@ import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInf
 import 'package:legado_flutter/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
 import 'package:legado_flutter/ui/widget/popup_action.dart';
 import 'package:legado_flutter/utils/color_utils.dart';
+
 import 'search_scope.dart'; // SearchScope
 import 'search_scope_dialog.dart'; // SearchScopeDialog
 
 /// 书籍搜索界面 - 对应原 Android 项目的 SearchActivity
 class SearchScreen extends ConsumerStatefulWidget {
   final String? searchScope; // 搜索范围（对应原项目 Line 329-331）
-  final String? query; // 搜索关键字（对应原项目 SearchActivity.start(context, key) 的 intent extra "key"）
+  final String?
+  query; // 搜索关键字（对应原项目 SearchActivity.start(context, key) 的 intent extra "key"）
 
   const SearchScreen({super.key, this.searchScope, this.query});
 
@@ -36,7 +38,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
 
   StreamSubscription? _historySubscription;
   StreamSubscription? _bookshelfSubscription;
-  StreamSubscription? _bookshelfKeysSubscription; // 书架全量标识监听（对应原项目 SearchViewModel.init flowAll）
+  StreamSubscription?
+  _bookshelfKeysSubscription; // 书架全量标识监听（对应原项目 SearchViewModel.init flowAll）
   StreamSubscription? _groupsSubscription;
 
   List<SearchBook> _searchResults = [];
@@ -47,7 +50,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   bool _showHistory = true;
   late SearchScope _searchScope; // 搜索范围（对应原项目 SearchScope）
   Set<String> _bookshelfKeys = {}; // 已在书架的书籍标识（对应原项目 SearchViewModel.bookshelf）
-  bool _isManualStopSearch = false; // 是否手动停止搜索（对应原项目 SearchActivity.isManualStopSearch）
+  bool _isManualStopSearch =
+      false; // 是否手动停止搜索（对应原项目 SearchActivity.isManualStopSearch）
   bool _hasMore = true; // 是否有更多结果（对应原项目 SearchViewModel.hasMore）
 
   @override
@@ -64,7 +68,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     upHistory(null);
 
     // 订阅启用的分组列表（对应原项目 SearchActivity.initData Line 308-312）
-    _groupsSubscription = appDb.bookSourceDao.flowEnabledGroups().listen((groups) {
+    _groupsSubscription = appDb.bookSourceDao.flowEnabledGroups().listen((
+      groups,
+    ) {
       if (mounted) {
         setState(() {
           _groups = groups;
@@ -123,9 +129,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     if (_isManualStopSearch) {
       return;
     }
-    if (!_isSearching &&
-        _searchController.text.trim().isNotEmpty &&
-        _hasMore) {
+    if (!_isSearching && _searchController.text.trim().isNotEmpty && _hasMore) {
       _performSearch('');
     }
   }
@@ -136,31 +140,37 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   /// 原项目通过 flowAll().mapLatest 监听书架变化，Flutter 使用 Stream.listen 实现。
   void _subscribeBookshelfKeys() {
     _bookshelfKeysSubscription?.cancel();
-    _bookshelfKeysSubscription = appDb.bookDao.flowAll().map((books) {
-      final keys = <String>{};
-      for (final book in books) {
-        if (!book.isNotShelf) {
-          final name = book.name;
-          final author = book.author;
-          if (author.isNotEmpty) {
-            keys.add('$name-$author');
+    _bookshelfKeysSubscription = appDb.bookDao
+        .flowAll()
+        .map((books) {
+          final keys = <String>{};
+          for (final book in books) {
+            if (!book.isNotShelf) {
+              final name = book.name;
+              final author = book.author;
+              if (author.isNotEmpty) {
+                keys.add('$name-$author');
+              }
+              keys.add(name);
+              keys.add(book.bookUrl); // 对应原项目 keys.add(it.bookUrl)
+            }
           }
-          keys.add(name);
-          keys.add(book.bookUrl); // 对应原项目 keys.add(it.bookUrl)
-        }
-      }
-      return keys;
-    }).listen((keys) {
-      // 对应原项目 collect { bookshelf.clear(); bookshelf.addAll(it); upAdapterLiveData.postValue("isInBookshelf") }
-      if (mounted) {
-        setState(() {
-          _bookshelfKeys = keys;
-        });
-      }
-    }, onError: (e) {
-      // 对应原项目 .catch { AppLog.put("搜索界面获取书籍列表失败\n${it.localizedMessage}", it) }
-      debugPrint('搜索界面获取书籍列表失败: $e');
-    });
+          return keys;
+        })
+        .listen(
+          (keys) {
+            // 对应原项目 collect { bookshelf.clear(); bookshelf.addAll(it); upAdapterLiveData.postValue("isInBookshelf") }
+            if (mounted) {
+              setState(() {
+                _bookshelfKeys = keys;
+              });
+            }
+          },
+          onError: (e) {
+            // 对应原项目 .catch { AppLog.put("搜索界面获取书籍列表失败\n${it.localizedMessage}", it) }
+            debugPrint('搜索界面获取书籍列表失败: $e');
+          },
+        );
   }
 
   /// 统一更新搜索历史和书架搜索结果（对应原项目 upHistory Line 374-390）
@@ -173,7 +183,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
 
     if (key == null || key.isEmpty) {
       // 无搜索关键字：订阅全部搜索历史，隐藏书架结果
-      _historySubscription = appDb.searchKeywordDao.flowByTime().listen((keywords) {
+      _historySubscription = appDb.searchKeywordDao.flowByTime().listen((
+        keywords,
+      ) {
         if (mounted) {
           setState(() {
             _searchHistory = keywords.map((k) => k.word).toList();
@@ -187,7 +199,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       }
     } else {
       // 有关键字：订阅过滤后的搜索历史，订阅书架搜索结果
-      _historySubscription = appDb.searchKeywordDao.flowSearch(key).listen((keywords) {
+      _historySubscription = appDb.searchKeywordDao.flowSearch(key).listen((
+        keywords,
+      ) {
         if (mounted) {
           setState(() {
             _searchHistory = keywords.map((k) => k.word).toList();
@@ -242,7 +256,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       final sources = await _searchScope.getBookSourceParts();
 
       if (sources.isEmpty) {
-        if (!context.mounted) return;
+        if (!mounted) return;
         messenger.showSnackBar(const SnackBar(content: Text('没有启用的书源')));
         setState(() {
           _isSearching = false;
@@ -260,20 +274,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       //     exception?.let { context.toastOnUi(it.localizedMessage) }
       //   })
       searchModel.onSearchCancel = (exception) {
-        if (!context.mounted) return;
+        if (!mounted) return;
         setState(() {
           _isSearching = false;
         });
         if (exception != null) {
           // 显示错误提示（对应原项目 context.toastOnUi）
-          messenger.showSnackBar(
-            SnackBar(content: Text(exception.toString())),
-          );
+          messenger.showSnackBar(SnackBar(content: Text(exception.toString())));
         }
       };
 
       searchModel.onSearchSuccess = (results) {
-        if (!context.mounted) return;
+        if (!mounted) return;
         final previousLength = _searchResults.length;
         setState(() {
           _searchResults = results;
@@ -289,7 +301,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       };
 
       searchModel.onSearchFinish = (isEmpty, hasMore) {
-        if (!context.mounted) return;
+        if (!mounted) return;
         setState(() {
           _isSearching = false;
           _hasMore = hasMore;
@@ -334,7 +346,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
         precision: AppConfig().precisionSearch, // 精确搜索模式
       );
 
-      if (!context.mounted) return;
+      if (!mounted) return;
 
       // 5. 搜索完成（如果 onSearchFinish 没有被触发时的兜底）
       if (_isSearching) {
@@ -345,7 +357,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       // 注意：搜索历史已在搜索开始前保存（对应原项目 SearchActivity.kt Line 193）
     } catch (e) {
       debugPrint('搜索失败: $e');
-      if (!context.mounted) return;
+      if (!mounted) return;
       setState(() {
         _isSearching = false;
       });
@@ -354,7 +366,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
   }
 
   /// 搜索结束空结果提示对话框（对应原项目 searchFinishLiveData.observe Line 437-457）
-  void _showEmptyResultDialog(String message, {required VoidCallback onConfirm}) {
+  void _showEmptyResultDialog(
+    String message, {
+    required VoidCallback onConfirm,
+  }) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -509,7 +524,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
             hintText: '搜索书名、作者',
             border: InputBorder.none,
             hintStyle: TextStyle(
-              color: Theme.of(context).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
+              color: Theme.of(
+                context,
+              ).appBarTheme.foregroundColor?.withValues(alpha: 0.7),
             ),
           ),
           style: TextStyle(
@@ -562,22 +579,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                 label: '精准搜索',
               ),
               // 书源管理（对应原项目 menu_source_manage, R.string.book_source_manage="书源管理"）
-              const PopupMenuItem(
-                value: 'source_manage',
-                child: Text('书源管理'),
-              ),
+              const PopupMenuItem(value: 'source_manage', child: Text('书源管理')),
               // 多分组/书源（对应原项目 menu_search_scope, R.string.groups_or_source="多分组/书源"）
-              const PopupMenuItem(
-                value: 'search_scope',
-                child: Text('多分组/书源'),
-              ),
+              const PopupMenuItem(value: 'search_scope', child: Text('多分组/书源')),
               // 动态分组选项（对应原项目 onMenuOpened Line 116-154）
               ..._buildGroupMenuItems(),
               // 日志（对应原项目 menu_log，orderInCategory=9999）
-              const PopupMenuItem(
-                value: 'log',
-                child: Text('日志'),
-              ),
+              const PopupMenuItem(value: 'log', child: Text('日志')),
             ],
           ),
         ],
@@ -608,28 +616,30 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
               backgroundColor: Color(ThemeConfig.getAccentColor()),
               child: const Icon(Icons.stop),
             )
-          : (_searchResults.isNotEmpty && !_showHistory && _searchController.text.trim().isNotEmpty)
-              ? FloatingActionButton.small(
-                  onPressed: () {
-                    // 继续搜索（对应原项目 SearchViewModel.resume / viewModel.search("")）
-                    _isManualStopSearch = false;
-                    final searchModel = ref.read(searchModelProvider.notifier);
-                    if (searchModel.isManualStop) {
-                      // 暂停后恢复：从暂停位置继续搜索
-                      searchModel.resume();
-                      setState(() {
-                        _isSearching = true;
-                      });
-                    } else if (_hasMore) {
-                      // 搜索完成后继续下一页（对应原项目 viewModel.search("")）
-                      _performSearch('');
-                    }
-                  },
-                  // 对应原项目 activity_book_search.xml: fabSize=mini, backgroundTintList=accentColor
-                  backgroundColor: Color(ThemeConfig.getAccentColor()),
-                  child: const Icon(Icons.play_arrow),
-                )
-              : null,
+          : (_searchResults.isNotEmpty &&
+                !_showHistory &&
+                _searchController.text.trim().isNotEmpty)
+          ? FloatingActionButton.small(
+              onPressed: () {
+                // 继续搜索（对应原项目 SearchViewModel.resume / viewModel.search("")）
+                _isManualStopSearch = false;
+                final searchModel = ref.read(searchModelProvider.notifier);
+                if (searchModel.isManualStop) {
+                  // 暂停后恢复：从暂停位置继续搜索
+                  searchModel.resume();
+                  setState(() {
+                    _isSearching = true;
+                  });
+                } else if (_hasMore) {
+                  // 搜索完成后继续下一页（对应原项目 viewModel.search("")）
+                  _performSearch('');
+                }
+              },
+              // 对应原项目 activity_book_search.xml: fabSize=mini, backgroundTintList=accentColor
+              backgroundColor: Color(ThemeConfig.getAccentColor()),
+              child: const Icon(Icons.play_arrow),
+            )
+          : null,
     );
   }
 
@@ -648,9 +658,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       case 'source_manage':
         Navigator.push(
           context,
-          MaterialPageRoute(
-            builder: (_) => const BookSourceManageScreen(),
-          ),
+          MaterialPageRoute(builder: (_) => const BookSourceManageScreen()),
         );
         break;
       case 'search_scope':
@@ -696,37 +704,45 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
     // menu_group_1：已选中的分组（对应原项目 onMenuOpened Line 122-127）
     // 如果 searchScope 是书源类型，添加书源名称到已选中列表
     if (_searchScope.isSource()) {
-      items.add(AccentCheckedPopupMenuItem<String>(
-        value: 'group_remove:${searchScopeNames.first}',
-        checked: true,
-        label: searchScopeNames.first,
-      ));
+      items.add(
+        AccentCheckedPopupMenuItem<String>(
+          value: 'group_remove:${searchScopeNames.first}',
+          checked: true,
+          label: searchScopeNames.first,
+        ),
+      );
     }
 
     // menu_group_2："全部书源" + 未选中的分组（对应原项目 onMenuOpened Line 128-145）
     // "全部书源"（对应原项目 R.id.menu_1）
-    items.add(AccentCheckedPopupMenuItem<String>(
-      value: 'all_source',
-      checked: searchScopeNames.isEmpty,
-      label: '全部书源',
-    ));
+    items.add(
+      AccentCheckedPopupMenuItem<String>(
+        value: 'all_source',
+        checked: searchScopeNames.isEmpty,
+        label: '全部书源',
+      ),
+    );
 
     // 遍历所有分组，添加到对应菜单组
     for (final group in _groups) {
       if (searchScopeNames.contains(group)) {
         // 已选中的分组 → menu_group_1（点击可移除）
-        items.add(AccentCheckedPopupMenuItem<String>(
-          value: 'group_remove:$group',
-          checked: true,
-          label: group,
-        ));
+        items.add(
+          AccentCheckedPopupMenuItem<String>(
+            value: 'group_remove:$group',
+            checked: true,
+            label: group,
+          ),
+        );
       } else {
         // 未选中的分组 → menu_group_2（点击可选中，替换当前范围）
-        items.add(AccentCheckedPopupMenuItem<String>(
-          value: 'group_add:$group',
-          checked: false,
-          label: group,
-        ));
+        items.add(
+          AccentCheckedPopupMenuItem<String>(
+            value: 'group_add:$group',
+            checked: false,
+            label: group,
+          ),
+        );
       }
     }
 
@@ -896,23 +912,36 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       child: Stack(
         children: [
           Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 封面（对应原项目 CoverImageView 80x110dp）
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: SizedBox(
-                width: 80,
-                height: 110,
-                child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                    ? Image.network(
-                        book.coverUrl!,
-                        cacheWidth: 160,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 封面（对应原项目 CoverImageView 80x110dp）
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: SizedBox(
+                    width: 80,
+                    height: 110,
+                    child: book.coverUrl != null && book.coverUrl!.isNotEmpty
+                        ? Image.network(
+                            book.coverUrl!,
+                            cacheWidth: 160,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Container(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerHighest,
+                                child: Icon(
+                                  Icons.book,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                              );
+                            },
+                          )
+                        : Container(
                             color: Theme.of(
                               context,
                             ).colorScheme.surfaceContainerHighest,
@@ -922,165 +951,160 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
                                 context,
                               ).colorScheme.onSurfaceVariant,
                             ),
-                          );
-                        },
-                      )
-                    : Container(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceContainerHighest,
-                        child: Icon(
-                          Icons.book,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                  ),
+                ),
+
+                const SizedBox(width: 12),
+
+                // 信息（对应原项目 SearchAdapter bind 中的文字区域）
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 书名 + 书架标记（对应原项目 tv_name + CircleImageView 绿色小圆点）
+                      Row(
+                        children: [
+                          // 书架标记（对应原项目 8x8dp 小圆点，在书名左侧）
+                          // 对齐 accent 色系（规范铁律）
+                          if (isInBookshelf) ...[
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: Color(ThemeConfig.getAccentColor()),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Expanded(
+                            child: Text(
+                              book.name,
+                              style: const TextStyle(fontSize: 16),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 4),
+
+                      // 作者（对应原项目 tv_author，格式化字符串 R.string.author_show）
+                      Text(
+                        '作者:${book.author}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.7),
                         ),
                       ),
-              ),
-            ),
 
-            const SizedBox(width: 12),
-
-            // 信息（对应原项目 SearchAdapter bind 中的文字区域）
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 书名 + 书架标记（对应原项目 tv_name + CircleImageView 绿色小圆点）
-                  Row(
-                    children: [
-                      // 书架标记（对应原项目 8x8dp 小圆点，在书名左侧）
-                      // 对齐 accent 色系（规范铁律）
-                      if (isInBookshelf) ...[
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: Color(ThemeConfig.getAccentColor()),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
+                      // 分类标签栏（对应原项目 LabelsBar ll_kind，使用 getKindList() 多标签）
+                      // LabelsBar 子项为 AccentBgTextView, 背景用 accentColor（规范铁律）
+                      if (kindList.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Wrap(
+                          spacing: 4,
+                          runSpacing: 2,
+                          children: kindList.map((kind) {
+                            final accentColor = Color(
+                              ThemeConfig.getAccentColor(),
+                            );
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: accentColor,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                kind,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  // 对应 AccentBgTextView 文字色: 根据 accentColor 亮度计算
+                                  color: ColorUtils.getSecondaryTextColor(
+                                    ColorUtils.isColorLight(accentColor),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
                         ),
-                        const SizedBox(width: 4),
                       ],
-                      Expanded(
-                        child: Text(
-                          book.name,
-                          style: const TextStyle(
-                            fontSize: 16,
+
+                      const SizedBox(height: 2),
+
+                      // 最新章节（对应原项目 tv_lasted，格式化字符串 R.string.lasted_show）
+                      if (book.latestChapterTitle != null)
+                        Text(
+                          '最新:${book.latestChapterTitle}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.6),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                      ),
+
+                      const SizedBox(height: 2),
+
+                      // 简介（对应原项目 tv_introduce，SearchAdapter.kt:89 trimIntro(context) 处理）
+                      if (book.intro != null && book.intro!.isNotEmpty)
+                        Text(
+                          // 对应原项目 SearchAdapter.kt:89 tvIntroduce.text = searchBook.trimIntro(context)
+                          book.trimIntro(),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.6),
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                     ],
                   ),
-
-                  const SizedBox(height: 4),
-
-                  // 作者（对应原项目 tv_author，格式化字符串 R.string.author_show）
-                  Text(
-                    '作者:${book.author}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: 0.7),
-                    ),
-                  ),
-
-                  // 分类标签栏（对应原项目 LabelsBar ll_kind，使用 getKindList() 多标签）
-                  // LabelsBar 子项为 AccentBgTextView, 背景用 accentColor（规范铁律）
-                  if (kindList.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 2,
-                      children: kindList.map((kind) {
-                        final accentColor = Color(ThemeConfig.getAccentColor());
-                        return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: accentColor,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          kind,
-                          style: TextStyle(
-                            fontSize: 11,
-                            // 对应 AccentBgTextView 文字色: 根据 accentColor 亮度计算
-                            color: ColorUtils.getSecondaryTextColor(
-                              ColorUtils.isColorLight(accentColor),
-                            ),
-                          ),
-                        ),
-                      );
-                      }).toList(),
-                    ),
-                  ],
-
-                  const SizedBox(height: 2),
-
-                  // 最新章节（对应原项目 tv_lasted，格式化字符串 R.string.lasted_show）
-                  if (book.latestChapterTitle != null)
-                    Text(
-                      '最新:${book.latestChapterTitle}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.6),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-
-                  const SizedBox(height: 2),
-
-                  // 简介（对应原项目 tv_introduce，SearchAdapter.kt:89 trimIntro(context) 处理）
-                  if (book.intro != null && book.intro!.isNotEmpty)
-                    Text(
-                      // 对应原项目 SearchAdapter.kt:89 tvIntroduce.text = searchBook.trimIntro(context)
-                      book.trimIntro(),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.6),
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      // 源数量徽章（对应原项目 BadgeView bv_originCount，在整个 item 右上角）
-      // item_search.xml:36-43 constraintRight_toRightOf=parent + constraintTop_toTopOf=parent
-      if (sourceCount > 1)
-        Positioned(
-          top: 8,
-          right: 8,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-            decoration: BoxDecoration(
-              // BadgeView 默认背景为 accentColor（规范铁律）
-              color: Color(ThemeConfig.getAccentColor()),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              '$sourceCount',
-              style: TextStyle(
-                fontSize: 10,
-                // 对齐原项目 BadgeView: isColorLight(bgColor) ? BLACK : WHITE
-                // 浅色 accentColor 时使用黑色文字，避免白字看不清
-                color: ColorUtils.isColorLight(Color(ThemeConfig.getAccentColor()))
-                    ? Colors.black
-                    : Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
+                ),
+              ],
             ),
           ),
-        ),
+          // 源数量徽章（对应原项目 BadgeView bv_originCount，在整个 item 右上角）
+          // item_search.xml:36-43 constraintRight_toRightOf=parent + constraintTop_toTopOf=parent
+          if (sourceCount > 1)
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(
+                  // BadgeView 默认背景为 accentColor（规范铁律）
+                  color: Color(ThemeConfig.getAccentColor()),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '$sourceCount',
+                  style: TextStyle(
+                    fontSize: 10,
+                    // 对齐原项目 BadgeView: isColorLight(bgColor) ? BLACK : WHITE
+                    // 浅色 accentColor 时使用黑色文字，避免白字看不清
+                    color:
+                        ColorUtils.isColorLight(
+                          Color(ThemeConfig.getAccentColor()),
+                        )
+                        ? Colors.black
+                        : Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

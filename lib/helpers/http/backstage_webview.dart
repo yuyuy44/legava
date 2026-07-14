@@ -146,7 +146,7 @@ class BackstageWebView {
       // 插入到 Overlay（使用 rootOverlay 确保在最顶层）
       Overlay.of(context, rootOverlay: true).insert(overlayEntry);
 
-      debugPrint('BackstageWebView: WebView 已启动');
+      // 调试日志已移除：WebView 启动信息在换源并行场景下产生大量控制台输出，导致 IDE 卡顿
     } catch (e) {
       // 如果插入失败，立即返回错误
       if (!isCompleted) {
@@ -273,9 +273,9 @@ class BackstageWebView {
           );
         }
       }
-      debugPrint('BackstageWebView: Cookie已注入 - url=$baseUrl');
+      // 调试日志已移除：Cookie 注入信息在换源并行场景下产生大量控制台输出
     } catch (e) {
-      debugPrint('BackstageWebView: 注入 Cookie 失败 - $e');
+      // Cookie 注入失败不中断流程
     }
   }
 
@@ -301,12 +301,10 @@ class BackstageWebView {
       // 对应原项目: Coroutine.async(executeContext = IO) { CookieStore.setCookie(it, cookie) }
       if (cookieBuilder.isNotEmpty) {
         cookieStore.setCookie(tag!, cookieBuilder.toString());
-        debugPrint(
-          'BackstageWebView: Cookie已保存 - tag=$tag, cookie=${cookieBuilder.toString()}',
-        );
+        // 调试日志已移除：Cookie 内容可能很长，换源并行场景下产生大量控制台输出
       }
     } catch (e) {
-      debugPrint('BackstageWebView: 保存Cookie失败 - $e');
+      // Cookie 保存失败不中断流程
     }
   }
 
@@ -522,7 +520,7 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
     InAppWebViewController controller,
     WebUri? uri,
   ) async {
-    debugPrint('BackstageWebView: 页面加载完成（普通模式） - $uri');
+    // 调试日志已移除：页面加载完成信息在换源并行场景下产生大量控制台输出
 
     // 保存Cookie - 对应原项目: setCookie(url)
     if (widget.webView.tag != null && uri != null) {
@@ -540,7 +538,7 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
     InAppWebViewController controller,
     WebUri? uri,
   ) async {
-    debugPrint('BackstageWebView: 页面加载完成（嗅探模式） - $uri');
+    // 调试日志已移除：页面加载完成信息在换源并行场景下产生大量控制台输出
 
     // 保存Cookie - 对应原项目: setCookie(url)
     if (widget.webView.tag != null && uri != null) {
@@ -643,7 +641,7 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
     final overrideUrlRegex = widget.webView.overrideUrlRegex;
     if (overrideUrlRegex != null &&
         _matchesRegex(requestUrl, overrideUrlRegex)) {
-      debugPrint('BackstageWebView: 拦截URL - $requestUrl');
+      // 调试日志已移除：URL 拦截信息在换源并行场景下产生大量控制台输出
       try {
         // 对应原项目: val response = StrResponse(url!!, requestUrl)
         final response = StrResponse(
@@ -678,7 +676,7 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
     // 对应原项目: if (resUrl.matches(it.toRegex())) { ... }
     if (widget.webView.sourceRegex != null &&
         _matchesRegex(resourceUrl, widget.webView.sourceRegex!)) {
-      debugPrint('BackstageWebView: 捕获资源 - $resourceUrl');
+      // 调试日志已移除：资源捕获信息在换源并行场景下产生大量控制台输出
       try {
         // 对应原项目: val response = StrResponse(url!!, resUrl)
         final response = StrResponse(
@@ -712,7 +710,7 @@ class _BackstageWebViewWidgetState extends State<_BackstageWebViewWidget> {
       final regex = RegExp(pattern);
       return regex.hasMatch(text);
     } catch (e) {
-      debugPrint('BackstageWebView: 正则表达式错误 - $e');
+      // 正则表达式错误不中断流程
       return false;
     }
   }

@@ -1040,45 +1040,38 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     }
   }
 
-  /// 重置书籍数据（对应原项目 ReadBook.resetData Line 98）
+  /// 重置书籍数据（对应原项目 ReadBook.resetData Line 98-126）
+  ///
+  /// 对齐原项目逻辑：只设置数据（book、chapterSize、contentProcessor 等），
+  /// 调用 upWebBook，不加载章节列表和章节内容。
+  /// 章节列表加载由 initBookForRead 在 loadBookInfo 之后调用 loadChapterList 完成。
   ///
   /// [book] 要重置的书籍
   Future<void> resetData(Book book) async {
-    try {
-      // 1. 清空当前状态
-      state = state.copyWith(
-        book: book,
-        durChapterIndex: book.durChapterIndex,
-        durPageIndex: 0,
-        durChapterPos: book.durChapterPos,
-        chapterContent: null,
-        chapterList: [],
-        status: ReadStatus.loading,
-        error: null,
-        clearTextChapters: true,
-        clearMsg: true,
-        isInitFinish: false,
-      );
+    // 1. 取消所有加载任务（对应原项目 Line 99: releaseAndCancel()）
+    releaseAndCancel();
 
-      // 2. 更新书源配置（对应原项目 Line 117: upWebBook(book)）
-      await upWebBook(book);
+    // 2. 从数据库加载章节列表（对应原项目 Line 103: chapterSize = appDb.bookChapterDao.getChapterCount(book.bookUrl)）
+    //    仅从数据库加载，不从网络获取（网络获取由 initBookForRead 在 loadBookInfo 后处理）
+    final chapters = await _chapterDao.getChapterList(book.bookUrl);
 
-      // 3. 重新加载章节列表
-      await loadChapterList(book.bookUrl);
+    // 3. 设置状态（对应原项目 Line 100-112）
+    state = state.copyWith(
+      book: book,
+      durChapterIndex: book.durChapterIndex,
+      durPageIndex: 0,
+      durChapterPos: book.durChapterPos,
+      chapterContent: null,
+      chapterList: chapters,
+      status: ReadStatus.loading,
+      error: null,
+      clearTextChapters: true,
+      clearMsg: true,
+      isInitFinish: false,
+    );
 
-      // 4. 加载当前章节内容
-      final chapterIndex = book.durChapterIndex;
-      await loadChapterContent(chapterIndex);
-
-      // 5. 更新状态为阅读中，并标记初始化完成
-      state = state.copyWith(status: ReadStatus.reading, isInitFinish: true);
-    } catch (e) {
-      state = state.copyWith(
-        status: ReadStatus.error,
-        error: '重置书籍数据失败: $e',
-        isInitFinish: true,
-      );
-    }
+    // 4. 更新书源配置（对应原项目 Line 117: upWebBook(book)）
+    await upWebBook(book);
   }
 
   /// 根据书籍类型设置 imageStyle 和 pageAnim（对应原项目 ReadBook.upWebBook Line 160-183）
@@ -1119,20 +1112,20 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
   /// 同一本书重新打开时保留已加载的 TextChapter（对应原项目 ReadBook.upData Line 128-158）
   ///
-  /// 与 resetData 不同，upData 在同一本书重新打开时保留已加载的章节内容，
-  /// 仅更新 book 引用和章节列表，不清空 TextChapter
+  /// 对齐原项目逻辑：仅更新 book 引用和从数据库加载章节列表，
+  /// 不从网络获取章节。调用 upWebBook。
+  /// 章节列表的网络获取由 initBookForRead 在需要时调用 loadChapterList 完成。
   Future<void> upData(Book book) async {
-    // 取消所有加载任务
+    // 取消所有加载任务（对应原项目 Line 129: releaseAndCancel()）
     releaseAndCancel();
 
-    // 更新 book 引用
-    state = state.copyWith(book: book);
+    // 从数据库加载章节列表（对应原项目 Line 131: chapterSize = appDb.bookChapterDao.getChapterCount(book.bookUrl)）
+    final chapters = await _chapterDao.getChapterList(book.bookUrl);
 
-    // 重新加载章节列表
-    await loadChapterList(book.bookUrl);
-    if (!mounted) return;
+    // 更新 book 引用和章节列表（对应原项目 Line 130-131）
+    state = state.copyWith(book: book, chapterList: chapters);
 
-    // 如果章节索引变化，需要更新进度并清空 TextChapter
+    // 如果章节索引变化，需要更新进度并清空 TextChapter（对应原项目 Line 137-141）
     if (state.durChapterIndex != book.durChapterIndex) {
       state = state.copyWith(
         durChapterIndex: book.durChapterIndex,
@@ -1438,7 +1431,13 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     }
   }
 
-  /// 初始化阅读（对应原项目 ReadBookViewModel.initBook）
+  /// 初始化阅读（对应原项目 ReadBookViewModel.initBook Line 111-148）
+  ///
+  /// 对齐原项目流程：
+  /// 1. 根据 isSameBook 调用 upData 或 resetData（仅设置数据，不加载章节）
+  /// 2. 如果非本地书籍且 tocUrl 为空，调用 loadBookInfo 获取详情页设置 tocUrl
+  /// 3. 如果章节列表为空，调用 loadChapterList 从网络/本地加载
+  /// 4. 调用 loadOrUpContent 加载章节内容
   Future<void> initBookForRead(
     Book book, {
     bool inBookshelf = true,
@@ -1456,37 +1455,143 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     final isSameBook = state.book?.bookUrl == book.bookUrl;
     if (isSameBook) {
       // 同一本书重新打开，使用 upData 保留已加载的 TextChapter
-      // （对应原项目 ReadBookViewModel.initBook 中 isSameBook 逻辑）
+      // （对应原项目 ReadBookViewModel.initBook Line 113-114）
       await upData(book);
       if (bookSource != null) {
         state = state.copyWith(bookSource: bookSource);
       }
     } else {
+      // 不同书籍，重置数据（对应原项目 Line 115-116）
       await resetData(book);
       if (bookSource != null) {
         state = state.copyWith(bookSource: bookSource);
       }
     }
 
-    // 检查本地书籍文件是否存在（对应原项目 ReadBookViewModel.initBook Line 122-124）
-    // 在 upData/resetData 之后、加载内容之前检查
-    if (book.isLocal && !await checkLocalBookFileExist(book)) {
-      state = state.copyWith(isInitFinish: true, localFileError: true);
+    // 标记初始化完成（对应原项目 Line 118: isInitFinish = true）
+    state = state.copyWith(isInitFinish: true);
+
+    // 如果非本地书籍且 tocUrl 为空，加载详情页获取 tocUrl
+    // （对应原项目 Line 119: if (!book.isLocal && book.tocUrl.isEmpty() && !loadBookInfo(book)) return）
+    if (!book.isLocal && book.tocUrl.isEmpty && !await loadBookInfo(book)) {
       return;
     }
 
-    if (!chapterChanged) {
-      // 使用 loadOrUpContent 判断是否需要重新加载（对应原项目 loadOrUpContent）
-      await loadOrUpContent();
+    // 检查本地书籍文件是否存在（对应原项目 Line 122-124）
+    if (book.isLocal && !await checkLocalBookFileExist(book)) {
+      state = state.copyWith(localFileError: true);
+      return;
     }
 
-    // 设置初始化完成（对应原项目 ReadBookViewModel.initBook）
-    state = state.copyWith(isInitFinish: true);
+    // 如果章节列表为空，加载章节列表
+    // （对应原项目 Line 125: if ((ReadBook.chapterSize == 0 || book.isLocalModified()) && !loadChapterListAwait(book)) return）
+    if (state.chapterList.isEmpty && !await loadChapterListAwait(book)) {
+      return;
+    }
+
+    // 清除错误消息（对应原项目 Line 128: ReadBook.upMsg(null)）
+    upMsg(null);
+
+    // 加载章节内容（对应原项目 Line 129-133）
+    if (!chapterChanged) {
+      if (!isSameBook) {
+        // 不同书籍，重置页面偏移并加载内容（对应原项目 Line 130: ReadBook.loadContent(resetPageOffset = true)）
+        await loadContentAwait(book.durChapterIndex, upContent: true);
+      } else {
+        // 同一本书，判断是否需要重新加载（对应原项目 Line 132: ReadBook.loadOrUpContent()）
+        await loadOrUpContent();
+      }
+    }
 
     // 自动换源 - 对应原项目 ReadBookViewModel.autoChangeSource Line 144-147, 291-335
     // 当非本地书籍且没有书源时，自动搜索可用书源并切换
     if (!book.isLocal && bookSource == null) {
       unawaited(_autoChangeSource(book.name, book.author));
+    }
+  }
+
+  /// 加载详情页（对应原项目 ReadBookViewModel.loadBookInfo Line 166-176）
+  ///
+  /// 当 tocUrl 为空时调用 WebBook.getBookInfoAwait 获取详情页，
+  /// 详情页解析会设置 book.tocUrl（对应原项目 BookInfo.kt Line 150-155）
+  ///
+  /// 返回 true 表示成功，false 表示失败
+  Future<bool> loadBookInfo(Book book) async {
+    final source = state.bookSource;
+    if (source == null) return true; // 无书源，跳过（对应原项目 ?: return true）
+    try {
+      await WebBook.getBookInfoAwait(source, book, canReName: false);
+      // 更新 state 中的 book 引用（tocUrl 等字段已被 getBookInfoAwait 修改）
+      state = state.copyWith(book: book);
+      return true;
+    } catch (e) {
+      upMsg('详情页出错: $e');
+      return false;
+    }
+  }
+
+  /// 加载章节列表（对应原项目 ReadBookViewModel.loadChapterListAwait Line 189-235）
+  ///
+  /// 从网络或本地加载章节列表并保存到数据库。
+  /// 返回 true 表示成功，false 表示失败
+  Future<bool> loadChapterListAwait(Book book) async {
+    try {
+      if (book.isLocal) {
+        // 本地书籍：从本地文件解析章节列表
+        try {
+          final parsedChapters = await LocalBookUtils.getChapterList(book);
+          await _chapterDao.deleteByBook(book.bookUrl);
+          await _chapterDao.insertChapter(chaptersList: parsedChapters);
+          await appDb.bookDao.updateBookDirect(book);
+          state = state.copyWith(chapterList: parsedChapters);
+          return true;
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('LoadTocError: $e');
+          }
+          upMsg('LoadTocError:$e');
+          return false;
+        }
+      } else {
+        // 网络书籍：从书源获取章节列表
+        final source = state.bookSource;
+        if (source == null) {
+          upMsg('没有书源');
+          return false;
+        }
+        try {
+          // 保存旧书籍副本（getChapterListAwait 可能修改 book 的 bookUrl 等字段）
+          // 对应原项目 ReadBookViewModel.loadChapterListAwait Line 214: val oldBook = book.copy()
+          final oldBook = book.copyWith();
+          final parsedChapters = await WebBook.getChapterListAwait(
+            source,
+            book,
+          );
+          // 保存书籍到数据库（对应原项目 Line 217-221）
+          // getChapterListAwait 会调用 removeAllBookType + addType 修改 book.type,
+          // notShelf 标记会被保留（allBookType 不含 notShelf）
+          if (oldBook.bookUrl == book.bookUrl) {
+            await appDb.bookDao.updateBookDirect(book);
+          } else {
+            // bookUrl 变化时替换书籍记录（对应原项目 appDb.bookDao.replace(oldBook, book)）
+            await appDb.bookDao.replaceBook(oldBook, book);
+            await BookHelp.updateCacheFolder(oldBook, book);
+          }
+          await _chapterDao.deleteByBook(oldBook.bookUrl);
+          await _chapterDao.insertChapter(chaptersList: parsedChapters);
+          state = state.copyWith(chapterList: parsedChapters);
+          return true;
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('LoadTocError: $e');
+          }
+          upMsg('加载目录失败: $e');
+          return false;
+        }
+      }
+    } catch (e) {
+      upMsg('加载目录失败: $e');
+      return false;
     }
   }
 
@@ -1822,6 +1927,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       if (!mounted) rethrow;
       AppLog().put('加载正文出错', error: e);
       state = state.copyWith(
+        status: ReadStatus.error,
         error: '加载正文出错\n$e',
         isInitFinish: true, // 即使失败也要设置，避免卡住
         isLoadingChapter: false,
