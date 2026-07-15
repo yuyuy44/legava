@@ -513,6 +513,26 @@ class NetworkUtils {
       return '';
     }
 
+    // 如果是 @js: 开头（JS 规则未被正确执行），返回空字符串
+    // 对齐原项目对非法 URL 的宽容处理：
+    // 当 JS 规则（@js:...）作为 relativeUrl 传入时，Dart Uri.resolve 会抛出
+    // FormatException（Scheme not starting with alphabetic character），
+    // 而原项目 Java URL 类不会抛异常。此处提前返回避免错误日志噪音。
+    if (relativeUrlTrim.startsWith('@js:') ||
+        relativeUrlTrim.startsWith('@js ')) {
+      return '';
+    }
+
+    // 如果是 HTML 内容（以 < 开头），返回空字符串
+    // 对齐原项目 Java URL 类的宽容行为：
+    // 当书源规则错误提取 HTML 内容（如 <!DOCTYPE html>...）作为 URL 传入时，
+    // Java URL(URL, String) 不会抛异常而是生成畸形 URL，
+    // Dart Uri.resolve 会抛 FormatException（Scheme not starting with alphabetic character）。
+    // 此处提前返回避免错误日志噪音，这类情况属于书源规则问题而非 URL 拼接 bug。
+    if (relativeUrlTrim.startsWith('<')) {
+      return '';
+    }
+
     // 处理协议相对URL
     if (relativeUrlTrim.startsWith('//')) {
       try {
@@ -539,6 +559,22 @@ class NetworkUtils {
       final resolved = baseUri.resolve(relativeUrlTrim);
       return resolved.toString();
     } catch (e) {
+      // 对齐原项目 Java URL 类的宽容行为：
+      // Java URL(URL, String) 对包含非法字符（如 { } ）的相对路径不会抛异常，
+      // 而是保留原样解析。Dart 的 Uri.resolve 更严格，会抛 FormatException。
+      // 当 relativeUrl 包含 URL 选项部分（如 search.html,{"method":"POST"}）时，
+      // 去除逗号及之后内容（URL 选项部分）后重试，对齐原项目行为。
+      final commaIndex = relativeUrlTrim.indexOf(',');
+      if (commaIndex > 0) {
+        try {
+          final cleanRelativeUrl = relativeUrlTrim.substring(0, commaIndex);
+          final baseUri = Uri.parse(effectiveBaseUrl);
+          final resolved = baseUri.resolve(cleanRelativeUrl);
+          return resolved.toString();
+        } catch (_) {
+          // 去除选项部分后仍然失败，继续走下面的 fallback
+        }
+      }
       // 对应原项目 Line 186: AppLog.put("网址拼接出错\n${e.localizedMessage}", e)
       AppLog().put('网址拼接出错\n$e');
       return relativeUrlTrim;

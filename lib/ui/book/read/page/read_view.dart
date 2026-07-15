@@ -1145,14 +1145,12 @@ class _ReadViewState extends ConsumerState<ReadView>
         if (!readState.isInitFinish) {
           return const Center(child: CircularProgressIndicator());
         }
-        if (readState.msg != null && readState.msg!.isNotEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(readState.msg!, textAlign: TextAlign.center),
-            ),
-          );
-        }
+        // 注意: 不在此处对 msg 做早返回处理。
+        // msg（对应原项目 ReadBook.msg）通过 TextPageFactory.curPage 渲染为 TextPage，
+        // 由 PageView 正常显示（含手势检测、翻页动画、菜单点击等）。
+        // 早返回会导致非交互式 Text 替换整个 ReadView，用户无法执行任何操作。
+        // ref.listen 监听 msg 变化时会调用 upContent -> setContent(pageFactory.curPage)，
+        // pageFactory.curPage 在 msg 非空时返回 TextPage(text: msg)。
 
         // 设置九宫格区域（对应原项目 ReadView.setRect9x 使用 ReadView 完整尺寸）
         _setRect9x(width.toDouble(), constraints.maxHeight);

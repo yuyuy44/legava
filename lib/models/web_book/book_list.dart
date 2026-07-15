@@ -255,13 +255,17 @@ class BookListParser {
       analyzeRule.setRuleData(book);
 
       // 解析书籍信息（直接修改 book 对象）
+      // 对齐原项目 BookList.kt Line 175-183: canReName = false
+      // getInfoItem 中按详情页解析时不允许重命名（canReName=false），
+      // 仅当 ruleBookInfo.canReName 规则存在时才允许（mCanReName = false && canReName规则 = false）
+      // 由于 book 是新建对象（name/author 为空），mCanReName || book.name.isEmpty 仍为 true，会正常更新字段
       await BookInfoParser.parseBookInfo(
         source: source,
         book: book,
         html: body,
         baseUrl: baseUrl,
         redirectUrl: baseUrl,
-        canReName: true,
+        canReName: false,
       );
 
       // 过滤器检查（对应原项目 Line 184-186）

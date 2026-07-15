@@ -18,6 +18,7 @@ import '../data/dao/book_dao.dart';
 import '../data/dao/read_record_dao.dart';
 import '../data/entities/book.dart';
 import '../data/entities/book_chapter.dart';
+import '../utils/app_i18n.dart';
 import '../helpers/book/book_help.dart';
 import '../data/entities/book_progress.dart'; // BookProgress
 import '../data/entities/book_source.dart';
@@ -316,70 +317,15 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
     }
   }
 
-  /// 加载章节列表（对应原项目 ReadBook.onChapterListUpdated + loadChapterListAwait）
+  /// 加载章节列表（对应原项目 ReadBookViewModel.loadChapterList Line 181-187）
   ///
-  /// 对齐原项目逻辑：如果数据库中没有章节，则重新解析并保存
+  /// 对齐原项目: 调用 loadChapterListAwait，成功时清除 msg。
+  /// 失败时 loadChapterListAwait 内部已调用 upMsg 显示错误消息，无需额外处理。
   Future<void> loadChapterList(String bookUrl) async {
-    try {
-      var chapters = await _chapterDao.getChapterList(bookUrl);
-
-      // 对应原项目：if (ReadBook.chapterSize == 0) loadChapterListAwait(book)
-      if (chapters.isEmpty) {
-        final book = state.book;
-        if (book != null && book.isLocal) {
-          try {
-            final parsedChapters = await LocalBookUtils.getChapterList(book);
-            await _chapterDao.deleteByBook(book.bookUrl);
-            await _chapterDao.insertChapter(chaptersList: parsedChapters);
-            await appDb.bookDao.updateBookDirect(book);
-            chapters = await _chapterDao.getChapterList(bookUrl);
-          } catch (e) {
-            // 对应原项目 Throwable.printOnDebug()
-            if (kDebugMode) {
-              debugPrint('LoadTocError: $e');
-            }
-            // 对齐原项目 loadChapterListAwait 失败时 upMsg + return false
-            // 抛出异常，让调用方（resetData/upData/openBook）的 catch 捕获并设置错误状态，
-            // 避免继续执行 loadChapterContent 导致 UI 卡在"数据加载中"
-            throw Exception('加载目录失败: $e');
-          }
-        } else if (book != null && !book.isLocal) {
-          // 对齐原项目：在线书籍数据库无章节时从网络获取
-          // 场景：从搜索结果打开书籍时，章节列表可能未保存到数据库
-          final bookSource = state.bookSource ??
-              await appDb.bookSourceDao.getBookSource(book.origin);
-          if (bookSource != null) {
-            try {
-              final parsedChapters = await WebBook.getChapterListAwait(
-                bookSource,
-                book,
-              );
-              await _chapterDao.deleteByBook(book.bookUrl);
-              await _chapterDao.insertChapter(chaptersList: parsedChapters);
-              chapters = parsedChapters;
-            } catch (e) {
-              if (kDebugMode) {
-                debugPrint('LoadTocError: $e');
-              }
-              // 对齐原项目 loadChapterListAwait 失败时 upMsg + return false
-              // 抛出异常，让调用方（resetData/upData/openBook）的 catch 捕获并设置错误状态，
-              // 避免继续执行 loadChapterContent 导致 UI 卡在"数据加载中"
-              throw Exception('加载目录失败: $e');
-            }
-          } else {
-            // 没有书源，无法获取章节（对应原项目 bookSource 为 null 的情况）
-            throw Exception('加载目录失败: 没有书源');
-          }
-        }
-      }
-
-      if (!mounted) return;
-      state = state.copyWith(chapterList: chapters);
-    } catch (e) {
-      if (!mounted) rethrow;
-      state = state.copyWith(error: '加载章节列表失败: $e');
-      // 重新抛出异常，让调用方的 catch 捕获并设置正确的错误状态
-      throw Exception('加载章节列表失败: $e');
+    final book = state.book;
+    if (book == null) return;
+    if (await loadChapterListAwait(book)) {
+      upMsg(null);
     }
   }
 
@@ -561,8 +507,9 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
 
   /// 跳转到指定章节
   Future<void> jumpToChapter(int chapterIndex) async {
+    // 对齐原项目 ReadBook.openChapter: if (index < chapterSize) { ... }
+    // 章节索引超出范围时静默返回，不设置 error 状态
     if (chapterIndex < 0 || chapterIndex >= state.chapterList.length) {
-      state = state.copyWith(error: '章节索引超出范围');
       return;
     }
 
@@ -1549,7 +1496,10 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
           if (kDebugMode) {
             debugPrint('LoadTocError: $e');
           }
-          upMsg('LoadTocError:$e');
+          // 对齐原项目: ReadBook.upMsg(context.getString(R.string.error_load_toc))
+          // 显示人性化提示，原始异常仅记录到 AppLog
+          AppLog().put('LoadTocError:$e', error: e);
+          upMsg(AppI18n.t('error_load_toc'));
           return false;
         }
       } else {
@@ -1585,12 +1535,17 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
           if (kDebugMode) {
             debugPrint('LoadTocError: $e');
           }
-          upMsg('加载目录失败: $e');
+          // 对齐原项目: ReadBook.upMsg(context.getString(R.string.error_load_toc))
+          // 显示人性化提示，原始异常仅记录到 AppLog
+          AppLog().put('加载目录失败\n$e', error: e);
+          upMsg(AppI18n.t('error_load_toc'));
           return false;
         }
       }
     } catch (e) {
-      upMsg('加载目录失败: $e');
+      // 对齐原项目: 显示人性化提示，原始异常仅记录到 AppLog
+      AppLog().put('加载目录失败\n$e', error: e);
+      upMsg(AppI18n.t('error_load_toc'));
       return false;
     }
   }
@@ -1857,8 +1812,9 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       // 执行回调
       callback();
     } catch (e) {
-      AppLog().put('加载正文出错', error: e);
-      state = state.copyWith(error: '加载章节内容失败: $e');
+      // 对齐原项目 loadContent onError: AppLog.put("加载正文出错\n${it.localizedMessage}")
+      // 原项目不设置 error 状态，仅记录 AppLog
+      AppLog().put('加载正文出错\n$e', error: e);
       callback();
     }
   }
@@ -1893,11 +1849,15 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       final book = state.book!;
 
       // 获取章节信息（对应原项目 Line 74）
-      final chapters = await _chapterDao.getChapterList(book.bookUrl);
-      if (index < 0 || index >= chapters.length) {
-        throw Exception('章节索引超出范围 index=$index chaptersLen=${chapters.length}');
+      // 对齐原项目: appDb.bookChapterDao.getChapter(book.bookUrl, index) ?: return@async
+      // 章节不存在时静默返回，不设置 error 状态，不记录 AppLog
+      // 原项目使用 getChapter(bookUrl, index) 返回 null 时 return@async，无任何日志
+      // 注意: 不要使用 getChapterList + 索引范围检查，那样会在 DB 为空时
+      // 产生误导性的"章节索引超出范围"日志，实际是章节未加载而非索引错误
+      final chapter = await _chapterDao.getChapterByIndex(book.bookUrl, index);
+      if (chapter == null) {
+        return;
       }
-      final chapter = chapters[index];
 
       // 获取内容（对应原项目 Line 75）
       // 优先从缓存获取，如果不存在则下载
@@ -1925,13 +1885,10 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
       success?.call();
     } catch (e) {
       if (!mounted) rethrow;
-      AppLog().put('加载正文出错', error: e);
-      state = state.copyWith(
-        status: ReadStatus.error,
-        error: '加载正文出错\n$e',
-        isInitFinish: true, // 即使失败也要设置，避免卡住
-        isLoadingChapter: false,
-      );
+      // 对齐原项目 loadContentAwait catch:
+      //   AppLog.put("加载正文出错\n${e.localizedMessage}")
+      // 原项目不设置 error 状态，仅记录 AppLog。原始异常不显示给用户。
+      AppLog().put('加载正文出错\n$e', error: e);
     } finally {
       // 移除加载标记（对应原项目 removeLoading Line 152-154）
       _loadingChapters.remove(index);

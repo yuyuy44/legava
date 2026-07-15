@@ -1040,12 +1040,11 @@ class AnalyzeRule {
   // ==================== 规则分割 ====================
 
   /// JS嵌入规则正则（对应原项目 AppPattern.JS_PATTERN）
-  /// 匹配三种嵌入JS的格式：
+  /// 匹配两种嵌入JS的格式：
   /// 1. `<js>...</js>` - 标签式嵌入（对应原项目 JS_PATTERN group(1)）
   /// 2. `@js:...` - 冒号式嵌入（对应原项目 JS_PATTERN group(2)）
-  /// 3. `@js(...)` - 括号式嵌入（Flutter扩展，与 `<js>...</js>` 等效）
   static final RegExp _jsPattern = RegExp(
-    r'<js>([\w\W]*?)</js>|@js:([\w\W]*)|@js\(([\w\W]*?)\)',
+    r'<js>([\w\W]*?)</js>|@js:([\w\W]*)',
     caseSensitive: false,
   );
 
@@ -1101,8 +1100,7 @@ class AnalyzeRule {
       // JS代码作为独立规则（对应原项目: SourceRule(jsMatcher.group(2) ?: jsMatcher.group(1), Mode.Js)）
       // group(1): <js>...</js> 中的内容
       // group(2): @js:... 中的内容
-      // group(3): @js(...) 中的内容
-      final jsCode = match.group(2) ?? match.group(1) ?? match.group(3) ?? '';
+      final jsCode = match.group(2) ?? match.group(1) ?? '';
       ruleList.add(
         SourceRule(this, jsCode, mode: AnalyzeMode.js, isJSON: _isJSON),
       );
@@ -2137,14 +2135,74 @@ class AnalyzeRule {
     // 检查缓存（对齐原项目 compileRegexCache，使用 getOrPutLimit 限制大小为 16）
     final regex = _compileRegexCache(sourceRule.replaceRegex);
     if (regex == null) {
+      // 对齐原项目: regex 编译失败时, replaceFirst 返回 replacement, 非 first 返回原文本
+      // 但原项目 replaceFirst 分支中 regex==null 时走不到, 因为前面已 return text
+      // 这里保持与原项目一致: regex 为 null 时返回原文本
       return text;
     }
 
     if (sourceRule.replaceFirst) {
-      return text.replaceFirst(regex, sourceRule.replacement);
+      // 对齐原项目: ##match##replace### 获取第一个匹配到的结果并进行替换
+      // 原项目: matcher.find() ? matcher.group(0)!!.replaceFirst(regex, replacement) : ""
+      // 即: 找到第一个匹配, 返回 replacement (展开 $1,$2 回引); 未找到返回空串
+      try {
+        final match = regex.firstMatch(text);
+        if (match == null) {
+          return '';
+        }
+        // matcher.group(0)!!.replaceFirst(regex, replacement) 相当于:
+        // 对整个匹配文本应用替换, 结果就是 replacement 展开 $1,$2 回引
+        return _expandReplacement(sourceRule.replacement, match);
+      } catch (e) {
+        // 对齐原项目 runCatching 失败时返回 replacement
+        return sourceRule.replacement;
+      }
     } else {
-      return text.replaceAll(regex, sourceRule.replacement);
+      // 对齐原项目: ##match##replace 替换所有匹配
+      // 原项目: result.replace(regex, replacement)
+      // 注意: Java/Kotlin 的 replace 会展开 $1,$2 回引, Dart 的 replaceAll 不会
+      // 需要使用 replaceAllMapped 手动展开回引
+      try {
+        return text.replaceAllMapped(
+          regex,
+          (match) => _expandReplacement(sourceRule.replacement, match),
+        );
+      } catch (e) {
+        // 对齐原项目 runCatching 失败时使用字符串替换 (不展开回引)
+        return text.replaceAll(sourceRule.replaceRegex, sourceRule.replacement);
+      }
     }
+  }
+
+  /// 展开替换字符串中的 $1, $2 等回引
+  /// 对齐 Java/Kotlin 的 Matcher.appendReplacement 行为
+  /// 支持: $0 (完整匹配), $1-$9 (捕获组), $$ (字面$)
+  String _expandReplacement(String replacement, Match match) {
+    if (!replacement.contains('\$')) {
+      return replacement;
+    }
+    // 处理 $$ (字面$) 和 $0-$9 (回引)
+    final result = StringBuffer();
+    final backrefRegex = RegExp(r'\$(\$|\d+)');
+    var lastEnd = 0;
+    for (final m in backrefRegex.allMatches(replacement)) {
+      result.write(replacement.substring(lastEnd, m.start));
+      final token = m.group(1)!;
+      if (token == '\$') {
+        result.write('\$');
+      } else {
+        final groupIndex = int.parse(token);
+        if (groupIndex <= match.groupCount) {
+          result.write(match.group(groupIndex) ?? '');
+        } else {
+          // 回引超出范围, 保留原样
+          result.write(m.group(0));
+        }
+      }
+      lastEnd = m.end;
+    }
+    result.write(replacement.substring(lastEnd));
+    return result.toString();
   }
 
   /// 编译正则并缓存（对应原项目 compileRegexCache）

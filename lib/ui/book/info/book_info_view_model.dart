@@ -35,6 +35,7 @@ class BookInfoState {
   final List<BookChapter> chapterList;
   final BookSource? bookSource;
   final bool isLoading;
+  final bool isTocLoading; // 目录是否正在加载（对应原项目 chapterListData 加载状态）
   final bool inBookshelf;
   final String? error;
   final String? groupName; // 当前分组名称（对应原项目 upGroup 中的 groupNames）
@@ -49,6 +50,7 @@ class BookInfoState {
     this.chapterList = const [],
     this.bookSource,
     this.isLoading = false,
+    this.isTocLoading = false,
     this.inBookshelf = false,
     this.error,
     this.groupName,
@@ -63,6 +65,7 @@ class BookInfoState {
     List<BookChapter>? chapterList,
     BookSource? bookSource,
     bool? isLoading,
+    bool? isTocLoading,
     bool? inBookshelf,
     String? error,
     String? groupName,
@@ -77,6 +80,7 @@ class BookInfoState {
       chapterList: chapterList ?? this.chapterList,
       bookSource: bookSource ?? this.bookSource,
       isLoading: isLoading ?? this.isLoading,
+      isTocLoading: isTocLoading ?? this.isTocLoading,
       inBookshelf: inBookshelf ?? this.inBookshelf,
       error: error,
       groupName: groupName ?? this.groupName,
@@ -107,7 +111,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
   /// - 仅当书籍来自 bookDao 时设置 inBookshelf = !book.isNotShelf
   /// - 来自 searchBookDao 的书籍不设置 inBookshelf（保持默认 false）
   Future<void> initData({String? bookUrl, String? name, String? author}) async {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true, isTocLoading: true, error: null);
 
     try {
       // 1. 尝试通过 name + author 查找
@@ -207,6 +211,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
         bookSource: bookSource,
         inBookshelf: state.inBookshelf || inBookshelf,
         isLoading: false,
+        isTocLoading: false,
         chapterList: chapterList,
       );
 
@@ -268,6 +273,13 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
   }
 
   /// 刷新书籍（重新获取书籍信息和目录）
+  ///
+  /// 对齐原项目 BookInfoViewModel.refreshBook:
+  /// - executeLazy 中处理 WebDAV/originName 逻辑
+  /// - onFinally 中调用 loadBookInfo(book, false)
+  /// - 原项目不管理 isLoading（由 Activity 的 upLoading 控制）
+  /// Flutter 中通过 finally 确保 isLoading 被重置，避免 loadBookInfo 成功但
+  /// loadChapter 内部失败时 isLoading 残留为 true。
   Future<void> refreshBook(Book book) async {
     state = state.copyWith(isLoading: true);
 
@@ -292,11 +304,18 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
         }
       }
 
-      // 重新加载书籍信息
+      // 重新加载书籍信息（loadBookInfo 内部 catch 所有异常，不会抛出到此处）
       await loadBookInfo(book, canReName: false);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: '刷新书籍失败: $e');
       AppLog().put('BookInfo: 刷新书籍异常', error: e);
+    } finally {
+      // 确保 isLoading 被重置
+      // loadBookInfo 成功返回后（即使 loadChapter 内部失败），isLoading 仍为 true
+      // 使用条件检查避免覆盖 catch 块已设置的 isLoading: false
+      if (state.isLoading) {
+        state = state.copyWith(isLoading: false);
+      }
     }
   }
 
@@ -368,6 +387,7 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
 
   /// 加载章节列表
   Future<void> loadChapter(Book book, {bool runPreUpdateJs = true}) async {
+    state = state.copyWith(isTocLoading: true);
     try {
       if (book.isLocal) {
         // 本地书籍：解析文件获取章节
@@ -385,12 +405,20 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
         // }
         // 当前跳过：ReadBook 集成需要在 UI 层实现
 
-        state = state.copyWith(book: book, chapterList: chapterList);
+        state = state.copyWith(
+          book: book,
+          chapterList: chapterList,
+          isTocLoading: false,
+        );
       } else {
         // 在线书籍：从书源获取章节
         final bookSource = state.bookSource;
         if (bookSource == null) {
-          state = state.copyWith(chapterList: [], error: '没有书源');
+          state = state.copyWith(
+            chapterList: [],
+            isTocLoading: false,
+            error: '没有书源',
+          );
           return;
         }
 
@@ -420,13 +448,27 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
           // 当前跳过：ReadBook 集成需要在 UI 层实现
         }
 
-        state = state.copyWith(book: book, chapterList: chapterList);
+        state = state.copyWith(
+          book: book,
+          chapterList: chapterList,
+          isTocLoading: false,
+        );
       }
       // 章节加载完成后更新 kind 标签（书籍信息可能已变化）
       await _upKinds(book);
     } catch (e) {
-      state = state.copyWith(chapterList: [], error: '获取目录失败: $e');
-      AppLog().put('BookInfo: 获取目录异常', error: e);
+      // 对齐原项目 BookInfoViewModel.loadChapter onError:
+      //   chapterListData.postValue(emptyList())
+      //   AppLog.put("获取目录失败\n${it.localizedMessage}", it)
+      //   context.toastOnUi(R.string.error_get_chapter_list)
+      // 原项目不设置 error 状态（error 仅用于书籍加载失败的致命错误），
+      // 仅 postValue 空列表 + toast 提示。UI 通过 chapterList.isEmpty 显示"目录加载失败"。
+      // Flutter 中不设置 state.error，避免 error 残留导致页面状态异常。
+      state = state.copyWith(
+        chapterList: [],
+        isTocLoading: false,
+      );
+      AppLog().put('获取目录失败\n$e', error: e);
     }
   }
 
@@ -504,12 +546,12 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
       // 刷新目录后更新 kind 标签（书籍信息可能已变化）
       await _upKinds(book);
     } catch (e) {
+      // 对齐原项目 loadChapter onError: 不设置 error 状态，仅记录日志 + 空列表
       state = state.copyWith(
         isLoading: false,
         chapterList: [],
-        error: '刷新目录失败: $e',
       );
-      AppLog().put('BookInfo: 刷新目录异常', error: e);
+      AppLog().put('刷新目录失败\n$e', error: e);
     }
   }
 
@@ -563,7 +605,10 @@ class BookInfoViewModel extends StateNotifier<BookInfoState> {
         await LocalBookUtils.deleteBook(book, deleteFile: deleteOriginal);
       }
       postEvent(EventBus.upBookShelf, book.bookUrl);
-      state = state.copyWith(book: null, chapterList: [], inBookshelf: false);
+      // 对齐原项目 delBook: 只设置 inBookshelf = false, 不清空 book
+      // 原项目 delBook 调用 it.delete() 删除数据库记录, 但不清空 bookData
+      // 这样在 _viewToc 取消选择后, 详情页仍能正常显示书籍信息
+      state = state.copyWith(chapterList: [], inBookshelf: false);
     } catch (e) {
       state = state.copyWith(error: '删除书籍失败: $e');
       AppLog().put('BookInfo: 删除书籍异常', error: e);

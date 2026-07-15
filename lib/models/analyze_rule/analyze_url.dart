@@ -63,8 +63,12 @@ class AnalyzeUrl {
   /// baseUrl 中 ? 或 # 起始的查询参数分隔符
   static final RegExp _queryParamSeparatorRegex = RegExp(r'[?#]');
 
-  /// 嵌入 JS 代码：`<js>...</js>` 或 `@js(...)`
-  static final RegExp _jsEmbedPattern = RegExp(r'<js>([\s\S]*?)</js>|@js\(([\s\S]*?)\)');
+  /// 嵌入 JS 代码：`<js>...</js>` 或 `@js:...`
+  /// 对齐原项目 AppPattern.JS_PATTERN: <js>([\w\W]*?)</js>|@js:([\w\W]*)
+  /// 注意: 原项目使用 @js: (冒号), 不是 @js() (括号)
+  /// @js: 后面跟 JS 代码, 会替换整个 ruleUrl
+  static final RegExp _jsEmbedPattern =
+      RegExp(r'<js>([\s\S]*?)</js>|@js:([\s\S]*)', caseSensitive: false);
 
   /// 页数模式判断：{{1,2,3}} 格式
   static final RegExp _pageNumbersRegex = RegExp(r'^\d+(?:,\d+)*$');

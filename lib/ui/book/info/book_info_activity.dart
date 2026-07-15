@@ -406,13 +406,23 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
                                 // 目录 + 查看目录按钮（对应原项目 tvToc + tvTocView，图标 ic_folder_open）
                                 // 原项目 toc_s = "目录：%s"，显示当前阅读章节标题（非总章节数）
                                 // llToc?.visible(!book.isWebFile) - webFile 时隐藏目录行
+                                // 对齐原项目 upLoading 三态逻辑:
+                                //   isTocLoading -> "加载中..."
+                                //   chapterList 空 -> "目录加载失败"
+                                //   chapterList 非空 -> durChapterTitle (可能为空)
                                 if (!book.isWebFile)
                                   _buildInfoRowWithAction(
                                     AppI18n.tFormat('toc_s', [
-                                      (book.durChapterTitle?.isNotEmpty ??
-                                              false)
-                                          ? book.durChapterTitle!
-                                          : 'loading'.getString(context),
+                                      state.isTocLoading
+                                          ? 'loading'.getString(context)
+                                          : state.chapterList.isEmpty
+                                              ? 'error_load_toc'.getString(
+                                                  context)
+                                              : (book.durChapterTitle
+                                                          ?.isNotEmpty ??
+                                                      false)
+                                                  ? book.durChapterTitle!
+                                                  : '',
                                     ]),
                                     'view_toc'.getString(context),
                                     onTap: () => _viewToc(),
@@ -1535,25 +1545,39 @@ class _BookInfoActivityState extends ConsumerState<BookInfoActivity> {
   }
 
   /// 跳转到指定章节阅读（对应原项目目录选择后跳转阅读）
+  ///
+  /// 对齐原项目 BookInfoActivity.tocActivityResult 回调:
+  /// - 选择章节后 update(book) 更新进度, 然后 startReadActivity(book)
+  /// - readBookResult 回调中调用 viewModel.upBook(intent) 刷新书籍, 并在 RESULT_OK 时
+  ///   设置 inBookshelf = true (阅读后书籍已保存到书架)
   Future<void> _openReaderAtChapter(int chapterIndex, int chapterPos) async {
     final state = ref.read(bookInfoProvider);
     final book = state.book;
     if (book == null) return;
 
-    // 更新阅读进度
+    // 更新阅读进度（对应原项目 tocActivityResult 中 book.durChapterIndex = it.first）
     book.durChapterIndex = chapterIndex;
     book.durChapterPos = chapterPos;
     if (chapterIndex < state.chapterList.length) {
       book.durChapterTitle = state.chapterList[chapterIndex].title;
     }
 
-    // 如果在书架，保存进度
+    // 如果在书架，保存进度（对应原项目 appDb.bookDao.update(book)）
     if (state.inBookshelf) {
       await ref.read(bookInfoProvider.notifier).saveBook(book);
     }
 
     if (mounted) {
-      openReadBook(context, book: book, inBookshelf: state.inBookshelf);
+      await openReadBook(context, book: book, inBookshelf: state.inBookshelf);
+      // 阅读返回后刷新书籍信息（对应原项目 readBookResult 回调中 viewModel.upBook(intent)）
+      // 注意: 从目录进入阅读时, _viewToc 已调用 saveBook 保存书籍到数据库,
+      // 阅读返回后需要调用 upBook 刷新 inBookshelf 状态, 否则按钮仍显示"加入书架"
+      // 但书籍已在书架中, 导致状态不一致
+      if (mounted) {
+        await ref
+            .read(bookInfoProvider.notifier)
+            .upBook(name: book.name, author: book.author);
+      }
     }
   }
 
