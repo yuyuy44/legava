@@ -24,6 +24,7 @@ import '../../helpers/js_bridge.dart';
 import '../../helpers/js_extensions.dart';
 import '../../utils/json_extensions.dart';
 import '../../utils/map_extensions.dart';
+import '../../utils/network_utils.dart'; // NetworkUtils
 import '../../utils/string_extensions.dart';
 import '../web_book/web_book.dart'; // WebBook
 import 'analyze_by_jsonpath.dart';
@@ -2235,24 +2236,12 @@ class AnalyzeRule {
   }
 
   /// 获取绝对URL
+  ///
+  /// 对齐原项目 AnalyzeRule.kt Line 234/323: 直接调用 NetworkUtils.getAbsoluteURL
+  /// 复用 NetworkUtils.getAbsoluteURL 中已有的 HTML 内容、@js:、javascript: 等特殊情况处理，
+  /// 避免 Dart Uri.parse/Uri.resolve 比 Java URL 类更严格而抛出 FormatException。
   String _getAbsoluteURL(String baseUrl, String url) {
-    if (url.isEmpty) return '';
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      return url;
-    }
-    if (url.startsWith('//')) {
-      return 'https:$url';
-    }
-    if (url.startsWith('/')) {
-      final uri = Uri.parse(baseUrl);
-      return '${uri.scheme}://${uri.host}$url';
-    }
-    // 相对路径
-    final lastSlash = baseUrl.lastIndexOf('/');
-    if (lastSlash > 0) {
-      return '${baseUrl.substring(0, lastSlash + 1)}$url';
-    }
-    return url;
+    return NetworkUtils.getAbsoluteURL(baseUrl, url);
   }
 
   /// 转换为JSON字符串

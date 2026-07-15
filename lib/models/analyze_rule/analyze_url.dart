@@ -1636,30 +1636,12 @@ class AnalyzeUrl {
   }
 
   /// 获取绝对 URL
+  ///
+  /// 对齐原项目 AnalyzeUrl.kt Line 218: 直接调用 NetworkUtils.getAbsoluteURL
+  /// 复用 NetworkUtils.getAbsoluteURL 中已有的 HTML 内容、@js:、javascript: 等特殊情况处理，
+  /// 避免 Dart Uri.parse/Uri.resolve 比 Java URL 类更严格而抛出 FormatException。
   String _getAbsoluteUrl(String base, String relative) {
-    if (relative.startsWith('http://') || relative.startsWith('https://')) {
-      return relative;
-    }
-
-    if (base.isEmpty) {
-      return relative;
-    }
-
-    try {
-      final baseUri = Uri.parse(base);
-      final relativeUri = Uri.parse(relative);
-      final result = baseUri.resolveUri(relativeUri).toString();
-      return result;
-    } catch (e) {
-      // 手动拼接
-      if (base.endsWith('/') && relative.startsWith('/')) {
-        return base + relative.substring(1);
-      } else if (!base.endsWith('/') && !relative.startsWith('/')) {
-        return '$base/$relative';
-      } else {
-        return base + relative;
-      }
-    }
+    return NetworkUtils.getAbsoluteURL(base, relative);
   }
 
   /// 获取基础 URL
