@@ -1107,6 +1107,10 @@ class ChapterProvider {
   }) {
     final indentLength = ReadBookConfig().paragraphIndent.length;
     var x = startX;
+    // 对应原项目 TextChapterLayout.addCharsToLineNatural Line 683
+    // fastDrawTextLine 使用 textLine.startX 定位整行文本，未设置时默认 0.0
+    // 会导致双页模式右页文本绘制在左页边缘，右侧页空白
+    textLine.startX = absStartX.toDouble() + startX;
 
     for (var index = 0; index < words.length; index++) {
       final char = words[index];
@@ -1177,6 +1181,10 @@ class ChapterProvider {
       x = x1;
       textLine.indentWidth = x;
     }
+    // 对应原项目 TextChapterLayout.addCharsToLineFirst Line 593
+    // fastDrawTextLine 使用 indentSize 跳过缩进字符，避免缩进字符被重复绘制
+    // 未设置时默认 0，会导致整段文本（含缩进）绘制在 startX 位置，与缩进列重叠
+    textLine.indentSize = bodyIndent.length;
 
     // 处理剩余文本（对应原项目 Line 670-677）
     if (words.length > bodyIndent.length) {
@@ -1223,10 +1231,18 @@ class ChapterProvider {
 
     final residualWidth = visibleWidth.toDouble() - desiredWidth;
     final spaceSize = words.where((w) => w == " ").length;
+    // 对应原项目 TextChapterLayout.addCharsToLineMiddle Line 629
+    // fastDrawTextLine 使用 textLine.startX 定位整行文本，未设置时默认 0.0
+    // 会导致双页模式右页文本绘制在左页边缘，右侧页空白
+    textLine.startX = absStartX.toDouble() + startX;
 
     if (spaceSize > 1) {
       // 有空格的情况：均匀分配剩余宽度到空格
       final d = residualWidth / spaceSize;
+      // 对应原项目 TextChapterLayout.addCharsToLineMiddle Line 632
+      // fastDrawTextLine 中通过 TextStyle.wordSpacing 应用到整行文本绘制
+      // 未设置时双页模式两端对齐文本的字间距会与列位置不匹配
+      textLine.wordSpacing = d;
       var x = startX;
 
       for (var index = 0; index < words.length; index++) {
@@ -1252,7 +1268,17 @@ class ChapterProvider {
     } else {
       // 无空格或只有一个空格：均匀分配到所有字符间隙
       final gapCount = words.length - 1;
-      final d = residualWidth / gapCount;
+      // 对应原项目 TextChapterLayout.addCharsToLineMiddle Line 650
+      // 防止除零：单字符行 gapCount 为 0
+      final d = gapCount > 0 ? residualWidth / gapCount : 0.0;
+      // 对应原项目 TextChapterLayout.addCharsToLineMiddle Line 651-652
+      // fastDrawTextLine 中 letterSpacing 会引入额外字间距，需通过 offsetX 补偿
+      // extraLetterSpacing 用于 fastDrawTextLine 的 TextStyle.letterSpacing
+      textLine.extraLetterSpacingOffsetX = -d / 2;
+      final textSize = textLine.isTitle
+          ? ChapterProvider.titlePaint?.text?.style?.fontSize ?? 16.0
+          : ChapterProvider.contentPaint?.text?.style?.fontSize ?? 16.0;
+      textLine.extraLetterSpacing = textSize > 0 ? d / textSize : 0.0;
       var x = startX;
 
       for (var index = 0; index < words.length; index++) {
@@ -1378,22 +1404,34 @@ class ChapterProvider {
     return results;
   }
 
-  /// 超出边界处理（对应原项目 Line 813-826）
+  /// 超出边界处理（对应原项目 TextChapterLayout.exceed Line 743-768）
   static void _exceed(int absStartX, TextLine textLine, List<String> words) {
+    var size = words.length;
+    // 对应原项目 Line 745: 少于 2 个字符无法压缩
+    if (size < 2) return;
     final visibleEnd = absStartX.toDouble() + visibleWidth.toDouble();
-    final endX = textLine.columns.lastOrNull?.end;
-
-    if (endX == null || endX <= visibleEnd) {
-      return;
-    }
-
-    final cc = (endX - visibleEnd) / words.length;
-
-    for (var i = 0; i <= words.length - 1; i++) {
-      final column = textLine.getColumnReverseAt(i);
-      final py = cc * (words.length - i);
-      column.start -= py;
-      column.end -= py;
+    final columns = textLine.columns;
+    var offset = 0;
+    // 对应原项目 Line 749-755: 末尾为空格时不参与压缩，使用倒数第二个列作为终点
+    final endColumn = words.last == ' '
+        ? (() {
+            size--;
+            offset++;
+            return columns[columns.length - 2];
+          })()
+        : columns.last;
+    final endX = endColumn.end.round();
+    if (endX > visibleEnd) {
+      // 对应原项目 Line 758: 设置 exceed 标志，checkFastDraw 据此禁用 fastDrawTextLine
+      // 未设置时 fastDrawTextLine 会使用未压缩的 startX 绘制，导致文本超出可见区域
+      textLine.exceed = true;
+      final cc = (endX - visibleEnd) / size;
+      for (var i = 0; i < size; i++) {
+        final column = textLine.getColumnReverseAt(i, offset: offset);
+        final py = cc * (size - i);
+        column.start -= py;
+        column.end -= py;
+      }
     }
   }
 }

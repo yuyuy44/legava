@@ -112,34 +112,19 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   }
 
   @override
-  void prevPageByAnim(int animationSpeed) {
-    // 对应原项目：自动翻页 PREV 始终使用右下角
-    // 覆盖基类的 prevPageByAnim，在 setDirection 之前手动设置角落为右下角
-    abortAnim();
-    if (!hasPrev()) return;
-    readView.setStartPoint(0.0, viewHeight.toDouble(), invalidate: false);
-    // 手动设置右下角，不走 setDirection 的左侧角逻辑
-    mCornerX = viewWidth;
-    mCornerY = viewHeight;
-    mIsRtOrLb = true;
-    mDirection = PageDirection.prev;
-    onAnimStart(animationSpeed);
-  }
-
-  @override
   void setDirection(PageDirection direction) {
     // 对应原项目 SimulationPageDelegate.setDirection Line 188-206
-    // 原项目 PREV 方向始终使用右侧角（"上一页滑动不出现对角"）
-    // Flutter 扩展支持左侧角，使触摸左侧时卷曲从左侧开始
+    // 原项目 PREV 方向始终使用右侧角（"上一页滑动不出现对角"），
+    // 确保 PREV 动画是 NEXT 动画的逆动画（curl 朝向角落收缩）。
     super.setDirection(direction);
     switch (direction) {
       case PageDirection.prev:
-        if (startX <= viewWidth / 2) {
-          // 左半边起始：使用左侧角（Flutter 扩展）
-          _calcCornerXY(startX.toDouble(), startY.toDouble());
-        } else {
-          // 右半边起始：使用右侧角（对齐原项目）
+        // 对齐原项目：PREV 始终使用右下角
+        // 无论 startX 在左半边还是右半边，两个分支都计算得到 mCornerX = viewWidth
+        if (startX > viewWidth / 2) {
           _calcCornerXY(startX.toDouble(), viewHeight.toDouble());
+        } else {
+          _calcCornerXY((viewWidth - startX).toDouble(), viewHeight.toDouble());
         }
         break;
       case PageDirection.next:
@@ -172,7 +157,7 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
     super.onTouch(event);
 
     // 取消锁定：一旦 isCancel=true，不允许在当前手势中翻转回 false
-    // 防止手指抖动导致意外完成翻页（左侧角 PREV 取消时尤其容易发生）
+    // 防止手指抖动导致意外完成翻页
     // 仅对 move 事件生效，up 事件需要使用最终的 isCancel 值
     if (action == 'move' && prevCancel && !isCancel) {
       isCancel = true;
@@ -191,25 +176,15 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       case 'move':
         // 对应原项目 ACTION_MOVE Line 172-184
         // 原项目 PREV 始终使用右下角，所以 mDirection==PREV 时强制 touchY=viewHeight 是正确的
-        // Flutter 扩展支持左侧角，需要根据区域决定 touchY 的强制方向：
-        // - 角落区域（上1/3或下1/3）：不强制 touchY，让对角线自然形成三角形翻卷
-        // - 中间区域（1/3到2/3）：强制 touchY 到 mCornerY，产生水平翻卷（垂直翻卷效果）
-        // - 右侧角 PREV：保持原项目行为，强制 touchY 到底部（不出现对角）
         if (startY > viewHeight / 3 && startY < viewHeight * 2 / 3) {
           // 中间区域滑动时，强制 touchY 到对应角落，产生水平翻卷
-          if (mCornerX == 0) {
-            // 左侧角中间区域：强制 touchY 到 mCornerY，使 touchY≈mCornerY 产生水平翻卷
-            readView.setTouchPoint(
-              readView.touchX,
-              mCornerY > 0 ? viewHeight.toDouble() : 1.0,
-            );
-          } else if (mCornerY > 0) {
+          if (mCornerY > 0) {
             readView.setTouchPoint(readView.touchX, viewHeight.toDouble());
           } else {
             readView.setTouchPoint(readView.touchX, 1.0);
           }
-        } else if (mDirection == PageDirection.prev && mCornerX > 0) {
-          // 右侧角 PREV：保持原项目行为，强制 touchY 到底部（不出现对角）
+        } else if (mDirection == PageDirection.prev) {
+          // PREV：保持原项目行为，强制 touchY 到底部（不出现对角）
           readView.setTouchPoint(readView.touchX, viewHeight.toDouble());
         }
         // 上1/3到1/2区域且NEXT方向，强制 touchY 到顶部
@@ -237,12 +212,9 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
 
   /// 计算滚动距离（对应原项目 Line 208-239）
   ///
-  /// 原项目 PREV 始终使用右侧角，dx 公式仅针对右侧角设计。
-  /// Flutter 扩展左侧角后，需要调整取消时的 dx 方向：
-  /// - 右侧角 PREV 取消：dx = -(viewWidth + touchX)（负值，触摸点向左移出屏幕，翻卷收回）
-  /// - 左侧角 PREV 取消：dx = -touchX（负值，触摸点向左回到左边缘，翻卷收回）
-  /// 完成翻页时，左侧角和右侧角 PREV 的 dx 相同：
-  /// - dx = viewWidth - touchX（正值，触摸点向右移动完成翻页）
+  /// PREV 始终使用右侧角，dx 公式针对右侧角设计：
+  /// - PREV 取消：dx = -(viewWidth + touchX)（负值，触摸点向左移出屏幕，翻卷收回）
+  /// - PREV 完成：dx = viewWidth - touchX（正值，触摸点向右移动完成翻页）
   (int, int) _calculateScrollDistance() {
     double dx;
     double dy;
@@ -254,14 +226,8 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
         dx = -touchX;
       }
       if (mDirection != PageDirection.next) {
-        // PREV 取消
-        if (mCornerX == 0) {
-          // 左侧角 PREV 取消：触摸点向左回到左边缘，翻卷收回
-          dx = -touchX;
-        } else {
-          // 右侧角 PREV 取消：触摸点向左移出屏幕，翻卷收回
-          dx = -(viewWidth + touchX);
-        }
+        // PREV 取消：触摸点向左移出屏幕，翻卷收回
+        dx = -(viewWidth + touchX);
       }
       dy = mCornerY > 0 ? (viewHeight - touchY) : -touchY;
     } else {
@@ -308,20 +274,14 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
         break;
 
       case PageDirection.prev:
-        if (mCornerX == 0) {
-          // 左侧角 PREV：卷曲从左侧开始，当前页在外侧（未卷曲区域），
-          // 前一页在内侧（卷曲区域），与右侧角 PREV 的页面分配相反
-          _drawCurrentPageArea(canvas, curTextPage);
-          _drawNextPageAreaAndShadow(canvas, prevTextPage);
-          _drawCurrentPageShadow(canvas);
-          _drawCurrentBackArea(canvas, curTextPage);
-        } else {
-          // 右侧角 PREV：与原项目逻辑一致
-          _drawCurrentPageArea(canvas, prevTextPage);
-          _drawNextPageAreaAndShadow(canvas, curTextPage);
-          _drawCurrentPageShadow(canvas);
-          _drawCurrentBackArea(canvas, prevTextPage);
-        }
+        // PREV 是 NEXT 的逆动画：页面分配与原项目一致
+        // - 平面区域（卷曲外）= prevTextPage（前一页）
+        // - 卷曲下区域 = curTextPage（当前页）
+        // - 卷曲背面 = prevTextPage（前一页，镜像）
+        _drawCurrentPageArea(canvas, prevTextPage);
+        _drawNextPageAreaAndShadow(canvas, curTextPage);
+        _drawCurrentPageShadow(canvas);
+        _drawCurrentBackArea(canvas, prevTextPage);
         break;
 
       default:
@@ -346,20 +306,9 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
   }
 
   /// 计算贝塞尔曲线控制点（对应原项目 Line 520-597）
-  ///
-  /// 使用镜像法支持左侧角：原项目的贝塞尔曲线算法仅针对右侧角设计，
-  /// 当 mCornerX=0 时，mCornerX - mMiddleX 接近0导致除零错误。
-  /// 解决方案：将左侧角坐标镜像到右侧进行计算，再将结果镜像回来。
   void _calcPoints() {
     _mTouchX = touchX;
     _mTouchY = touchY;
-
-    // 镜像法：左侧角时将X坐标镜像到右侧进行计算
-    final isLeftCorner = mCornerX == 0;
-    if (isLeftCorner) {
-      _mTouchX = viewWidth - _mTouchX;
-      mCornerX = viewWidth;
-    }
 
     mMiddleX = (_mTouchX + mCornerX) / 2;
     mMiddleY = (_mTouchY + mCornerY) / 2;
@@ -485,21 +434,6 @@ class SimulationPageDelegate extends HorizontalPageDelegate {
       (mBezierStart2.dx + 2 * mBezierControl2.dx + mBezierEnd2.dx) / 4,
       (2 * mBezierControl2.dy + mBezierStart2.dy + mBezierEnd2.dy) / 4,
     );
-
-    // 镜像法：将所有X坐标镜像回来
-    if (isLeftCorner) {
-      mCornerX = 0;
-      _mTouchX = viewWidth - _mTouchX;
-      mMiddleX = viewWidth - mMiddleX;
-      mBezierControl1 = Offset(viewWidth - mBezierControl1.dx, mBezierControl1.dy);
-      mBezierControl2 = Offset(viewWidth - mBezierControl2.dx, mBezierControl2.dy);
-      mBezierStart1 = Offset(viewWidth - mBezierStart1.dx, mBezierStart1.dy);
-      mBezierStart2 = Offset(viewWidth - mBezierStart2.dx, mBezierStart2.dy);
-      mBezierEnd1 = Offset(viewWidth - mBezierEnd1.dx, mBezierEnd1.dy);
-      mBezierEnd2 = Offset(viewWidth - mBezierEnd2.dx, mBezierEnd2.dy);
-      mBezierVertex1 = Offset(viewWidth - mBezierVertex1.dx, mBezierVertex1.dy);
-      mBezierVertex2 = Offset(viewWidth - mBezierVertex2.dx, mBezierVertex2.dy);
-    }
   }
 
   /// 将贝塞尔曲线点设为 NaN，使 onDraw 跳过绘制

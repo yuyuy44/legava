@@ -293,6 +293,9 @@ class TextLine {
           fontWeight: fontWeight,
           color: Color(textColor),
           letterSpacing: letterSpacing + extraLetterSpacing,
+          // 对应原项目 TextLine.fastDrawTextLine Line 201-202
+          // 当 wordSpacing != 0 时应用到 paint，使整行文本的字间距与列位置匹配
+          wordSpacing: wordSpacing != 0.0 ? wordSpacing : null,
         ),
       );
 

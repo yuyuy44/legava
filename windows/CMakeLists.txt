@@ -47,6 +47,10 @@ function(APPLY_STANDARD_SETTINGS TARGET)
   target_compile_features(${TARGET} PUBLIC cxx_std_17)
   target_compile_options(${TARGET} PRIVATE /W4 /WX /wd"4100")
   target_compile_options(${TARGET} PRIVATE /EHsc)
+  # 指定源文件编码为 UTF-8，避免 MSVC 在非 UTF-8 系统代码页（如中文 Windows 的 936/GBK）
+  # 下对包含非 ASCII 字符（如 em-dash —）的第三方插件 C++ 源码触发 C4819 警告，
+  # 该警告在 /WX 下会被视为错误导致构建失败。
+  target_compile_options(${TARGET} PRIVATE /utf-8)
   target_compile_definitions(${TARGET} PRIVATE "_HAS_EXCEPTIONS=0")
   target_compile_definitions(${TARGET} PRIVATE "$<$<CONFIG:Debug>:_DEBUG>")
 endfunction()
