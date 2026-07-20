@@ -59,7 +59,7 @@ class ChangeCoverViewModel extends StateNotifier<ChangeCoverState> {
   /// 当前搜索任务（用于支持取消）
   Completer<void>? _searchCompleter;
 
-  /// 实际搜索结果（不含默认封面，对应原项目 searchBooks: MutableList<SearchBook>）
+  /// 实际搜索结果（不含默认封面，对应原项目 searchBooks: MutableList< SearchBook >）
   final List<SearchBook> _searchBooks = [];
 
   ChangeCoverViewModel() : super(const ChangeCoverState());

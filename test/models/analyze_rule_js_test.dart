@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:legado_flutter/data/entities/book_source.dart';
 import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
 import '../helpers/test_setup.dart';
 
@@ -128,11 +129,31 @@ void main() {
     });
 
     test('JavaScript accessing source object', () {
-      // TODO: 测试访问source对象
-      // 需要创建带有source的AnalyzeRule实例
-      // final bookSource = BookSource(...);
-      // final analyzeRule = AnalyzeRule(source: bookSource);
-      // final result = analyzeRule.getString('@js:source.getKey()');
+      // 创建带有 source 的 AnalyzeRule 实例（对应原项目 JS 中可访问 source 全局变量）
+      // 原项目通过 bindings["source"] = source 传入 BookSource 对象，
+      // 在 JS 中可直接调用 source.getKey() 等方法。
+      //
+      // Flutter 实现（analyze_rule_tool.dart L1827-1836）将 source 序列化为
+      // JSON 字符串并赋值给 var source，因此 JS 中 source 是普通对象，
+      // 通过 source.book_source_url 等字段访问（对齐 BookSource 的 @JsonKey 命名）。
+      final bookSource = BookSource(
+        bookSourceUrl: 'https://test.example.com',
+        bookSourceName: '测试书源',
+      );
+      final analyzeRuleWithSource = AnalyzeRule(source: bookSource);
+      analyzeRuleWithSource.setContent('test');
+
+      // 访问 source.book_source_url（对应原项目 source.getKey() 返回 bookSourceUrl）
+      final result = analyzeRuleWithSource.getString(
+        '@js:source.book_source_url',
+      );
+      expect(result, equals('https://test.example.com'));
+
+      // 访问 source.book_source_name
+      final nameResult = analyzeRuleWithSource.getString(
+        '@js:source.book_source_name',
+      );
+      expect(nameResult, equals('测试书源'));
     });
   });
 }

@@ -107,4 +107,39 @@ class BookInfoRule {
   String toString() {
     return 'BookInfoRule(name: $name, author: $author, intro: $intro)';
   }
+
+  /// 结构相等性比较（对应原项目 Kotlin data class 自动生成的 equals）
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is BookInfoRule &&
+        other.init == init &&
+        other.name == name &&
+        other.author == author &&
+        other.intro == intro &&
+        other.kind == kind &&
+        other.lastChapter == lastChapter &&
+        other.updateTime == updateTime &&
+        other.coverUrl == coverUrl &&
+        other.tocUrl == tocUrl &&
+        other.wordCount == wordCount &&
+        other.canReName == canReName &&
+        other.downloadUrls == downloadUrls;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        init,
+        name,
+        author,
+        intro,
+        kind,
+        lastChapter,
+        updateTime,
+        coverUrl,
+        tocUrl,
+        wordCount,
+        canReName,
+        downloadUrls,
+      );
 }

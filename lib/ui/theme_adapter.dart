@@ -81,10 +81,11 @@ class ThemeAdapter {
     final isAccentLight = ColorUtils.isColorLight(accentColor);
     final onSecondaryColor = ColorUtils.getPrimaryTextColor(isAccentLight);
 
-    // outline: 边框色（对应原项目 divider = #66666666）
+    // outline: 边框色（对应原项目 Style.Text.Second.Normal = #676767）
+    // 暗色模式使用 ate_secondary_text_dark = #B3FFFFFF (alpha=B3, RGB=FFFFFF)
     final outlineColor = isLight
-        ? const Color(0xFF676767) // Style.Text.Second.Normal
-        : const Color(0xffb3ffffff); // ate_secondary_text_dark
+        ? const Color(0xFF676767) // md_grey_500 (#676767)
+        : const Color(0xB3FFFFFF); // ate_secondary_text_dark (#B3FFFFFF)
 
     // 直接构造 ColorScheme，所有 surface 变体统一使用 backgroundColor
     // 避免 fromSeed 生成的色调与显式 surface 不一致

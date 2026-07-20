@@ -64,23 +64,29 @@ class AnalyzeUrl {
   static final RegExp _queryParamSeparatorRegex = RegExp(r'[?#]');
 
   /// 嵌入 JS 代码：`<js>...</js>` 或 `@js:...`
-  /// 对齐原项目 AppPattern.JS_PATTERN: <js>([\w\W]*?)</js>|@js:([\w\W]*)
+  /// 对齐原项目 AppPattern.JS_PATTERN: < js >([\w\W]*?)< /js >|@js:([\w\W]*)
   /// 注意: 原项目使用 @js: (冒号), 不是 @js() (括号)
   /// @js: 后面跟 JS 代码, 会替换整个 ruleUrl
-  static final RegExp _jsEmbedPattern =
-      RegExp(r'<js>([\s\S]*?)</js>|@js:([\s\S]*)', caseSensitive: false);
+  static final RegExp _jsEmbedPattern = RegExp(
+    r'<js>([\s\S]*?)</js>|@js:([\s\S]*)',
+    caseSensitive: false,
+  );
 
   /// 页数模式判断：{{1,2,3}} 格式
   static final RegExp _pageNumbersRegex = RegExp(r'^\d+(?:,\d+)*$');
 
   /// 页码占位符：<1,2,3> 或 {{1,2,3}}
-  static final RegExp _pagePattern = RegExp(r'<(\d+(?:,\d+)*)>|\{\{(\d+(?:,\d+)*)\}\}');
+  static final RegExp _pagePattern = RegExp(
+    r'<(\d+(?:,\d+)*)>|\{\{(\d+(?:,\d+)*)\}\}',
+  );
 
   /// 中文字符检测
   static final RegExp _chineseCharRegex = RegExp(r'[\u4e00-\u9fff]');
 
   /// XML Content-Type 检测（application/xml 或 text/xml）
-  static final RegExp _xmlContentTypeRegex = RegExp(r'application/xml|text/xml');
+  static final RegExp _xmlContentTypeRegex = RegExp(
+    r'application/xml|text/xml',
+  );
 
   // ==================== 构造函数参数 ====================
 
@@ -529,7 +535,10 @@ class AnalyzeUrl {
           url = '$urlNoQuery?$encodedQuery';
         }
       }
-    } else if (method == 'POST' || method == 'PUT' || method == 'DELETE' || method == 'PATCH') {
+    } else if (method == 'POST' ||
+        method == 'PUT' ||
+        method == 'DELETE' ||
+        method == 'PATCH') {
       // POST/PUT/DELETE/PATCH 都支持 body（对应原项目 RequestMethod.POST 处理逻辑）
       if (body != null && body!.isNotEmpty) {
         // 自动设置 Content-Type（当未指定时）
@@ -1178,7 +1187,8 @@ class AnalyzeUrl {
         // 对齐 js_extensions.dart 的 webViewAsync：通过 navigatorKey.currentContext 获取
         // BuildContext，避免在 WebBook.exploreBookAwait 等顶层调用处强制传递 context
         // （原项目 BackstageWebView 是纯后台运行无 UI，不需要 BuildContext）
-        final BuildContext? effectiveContext = context ?? navigatorKey.currentContext;
+        final BuildContext? effectiveContext =
+            context ?? navigatorKey.currentContext;
         if (effectiveContext == null) {
           throw Exception(
             'WebView 模式需要 BuildContext。\n'
@@ -1189,8 +1199,20 @@ class AnalyzeUrl {
         // 调用 BackstageWebViewHelper
         strResponse = await BackstageWebViewHelper.execute(
           context: effectiveContext,
-          url: method == 'POST' || method == 'PUT' || method == 'DELETE' || method == 'PATCH' ? null : urlNoQuery,
-          html: method == 'POST' || method == 'PUT' || method == 'DELETE' || method == 'PATCH' ? (encodedForm ?? body) : null,
+          url:
+              method == 'POST' ||
+                  method == 'PUT' ||
+                  method == 'DELETE' ||
+                  method == 'PATCH'
+              ? null
+              : urlNoQuery,
+          html:
+              method == 'POST' ||
+                  method == 'PUT' ||
+                  method == 'DELETE' ||
+                  method == 'PATCH'
+              ? (encodedForm ?? body)
+              : null,
           javaScript: webJs ?? jsStr,
           sourceRegex: sourceRegex,
           headerMap: headerMap.isEmpty ? null : headerMap,
@@ -1251,8 +1273,7 @@ class AnalyzeUrl {
         // 检查是否是 XML 且缺少声明
         final contentType = strResponse.headers['content-type'];
         final isXml =
-            contentType != null &&
-            _xmlContentTypeRegex.hasMatch(contentType);
+            contentType != null && _xmlContentTypeRegex.hasMatch(contentType);
 
         if (isXml && strResponse.body?.trim().startsWith('<?xml') == false) {
           // 请求完成后保存 CookieJar 中的 Cookie
@@ -1327,14 +1348,11 @@ class AnalyzeUrl {
       Timer? callTimer;
       if (effectiveCallTimeout != null) {
         cancelToken = CancelToken();
-        callTimer = Timer(
-          Duration(milliseconds: effectiveCallTimeout),
-          () {
-            if (!cancelToken!.isCancelled) {
-              cancelToken.cancel('callTimeout: ${effectiveCallTimeout}ms');
-            }
-          },
-        );
+        callTimer = Timer(Duration(milliseconds: effectiveCallTimeout), () {
+          if (!cancelToken!.isCancelled) {
+            cancelToken.cancel('callTimeout: ${effectiveCallTimeout}ms');
+          }
+        });
       }
 
       try {
@@ -1551,14 +1569,11 @@ class AnalyzeUrl {
       Timer? callTimer;
       if (effectiveCallTimeout != null) {
         cancelToken = CancelToken();
-        callTimer = Timer(
-          Duration(milliseconds: effectiveCallTimeout),
-          () {
-            if (!cancelToken!.isCancelled) {
-              cancelToken.cancel('callTimeout: ${effectiveCallTimeout}ms');
-            }
-          },
-        );
+        callTimer = Timer(Duration(milliseconds: effectiveCallTimeout), () {
+          if (!cancelToken!.isCancelled) {
+            cancelToken.cancel('callTimeout: ${effectiveCallTimeout}ms');
+          }
+        });
       }
 
       try {

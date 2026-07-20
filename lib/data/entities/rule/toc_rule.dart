@@ -98,4 +98,35 @@ class TocRule {
   String toString() {
     return 'TocRule(chapterList: $chapterList, chapterName: $chapterName)';
   }
+
+  /// 结构相等性比较（对应原项目 Kotlin data class 自动生成的 equals）
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is TocRule &&
+        other.preUpdateJs == preUpdateJs &&
+        other.chapterList == chapterList &&
+        other.chapterName == chapterName &&
+        other.chapterUrl == chapterUrl &&
+        other.formatJs == formatJs &&
+        other.isVolume == isVolume &&
+        other.isVip == isVip &&
+        other.isPay == isPay &&
+        other.updateTime == updateTime &&
+        other.nextTocUrl == nextTocUrl;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        preUpdateJs,
+        chapterList,
+        chapterName,
+        chapterUrl,
+        formatJs,
+        isVolume,
+        isVip,
+        isPay,
+        updateTime,
+        nextTocUrl,
+      );
 }

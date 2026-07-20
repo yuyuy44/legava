@@ -98,4 +98,35 @@ class ReviewRule {
   String toString() {
     return 'ReviewRule(reviewUrl: $reviewUrl, contentRule: $contentRule)';
   }
+
+  /// 结构相等性比较（对应原项目 Kotlin data class 自动生成的 equals）
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is ReviewRule &&
+        other.reviewUrl == reviewUrl &&
+        other.avatarRule == avatarRule &&
+        other.contentRule == contentRule &&
+        other.postTimeRule == postTimeRule &&
+        other.reviewQuoteUrl == reviewQuoteUrl &&
+        other.voteUpUrl == voteUpUrl &&
+        other.voteDownUrl == voteDownUrl &&
+        other.postReviewUrl == postReviewUrl &&
+        other.postQuoteUrl == postQuoteUrl &&
+        other.deleteUrl == deleteUrl;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        reviewUrl,
+        avatarRule,
+        contentRule,
+        postTimeRule,
+        reviewQuoteUrl,
+        voteUpUrl,
+        voteDownUrl,
+        postReviewUrl,
+        postQuoteUrl,
+        deleteUrl,
+      );
 }

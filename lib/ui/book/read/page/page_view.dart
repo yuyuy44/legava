@@ -12,6 +12,8 @@ import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBoo
 import 'package:legado_flutter/helpers/config/read_tip_config.dart'; // ReadTipConfig
 import 'package:legado_flutter/models/read_book.dart'; // ReadBook
 import 'package:legado_flutter/ui/widget/battery_view.dart'; // BatteryView
+import 'package:share_plus/share_plus.dart'; // SharePlus
+import 'package:url_launcher/url_launcher.dart'; // launchUrl
 
 import 'api/data_source.dart'; // DataSource（统一接口）
 import 'delegate/page_delegate.dart';
@@ -810,12 +812,12 @@ class _PageViewCallBack implements CallBack {
         const PopupMenuItem(value: 'share', child: Text('分享')),
         const PopupMenuItem(value: 'search', child: Text('搜索')),
       ],
-    ).then((value) {
+    ).then((value) async {
       if (value == 'copy') {
-        // 复制选中的文本到剪贴板
+        // 复制选中的文本到剪贴板（对应原项目 menu_copy -> context.sendToClip）
         final selectedText = getSelectedText();
         if (selectedText.isNotEmpty) {
-          Clipboard.setData(ClipboardData(text: selectedText));
+          await Clipboard.setData(ClipboardData(text: selectedText));
           // 使用预先捕获的 scaffoldMessenger，避免跨 async gap 使用 BuildContext
           scaffoldMessenger.showSnackBar(
             const SnackBar(
@@ -825,11 +827,63 @@ class _PageViewCallBack implements CallBack {
           );
         }
       } else if (value == 'share') {
-        // TODO: 实现分享选中文本功能
+        // 分享选中文本（对应原项目 menu_share_str -> context.share）
+        // 原项目使用 Intent.ACTION_SEND + Intent.createChooser，
+        // Flutter 对应实现为 SharePlus.instance.share(ShareParams(text: ...))
+        final selectedText = getSelectedText();
+        if (selectedText.isNotEmpty) {
+          SharePlus.instance.share(ShareParams(text: selectedText));
+        }
       } else if (value == 'search') {
-        // TODO: 实现搜索选中文本功能
+        // 搜索选中文本（对应原项目 menu_browser）
+        // 原项目逻辑：
+        //   - 若 selectedText.isAbsUrl() 使用 Intent.ACTION_VIEW 打开 URL
+        //   - 否则使用 Intent.ACTION_WEB_SEARCH 调用系统搜索引擎
+        // Flutter 无法直接调用 ACTION_WEB_SEARCH，使用 url_launcher 打开外部浏览器搜索
+        final selectedText = getSelectedText().trim();
+        if (selectedText.isEmpty) return;
+        try {
+          final Uri url;
+          if (_isAbsUrl(selectedText)) {
+            // 对应原项目: Intent(Intent.ACTION_VIEW).apply { data = Uri.parse(callBack.selectedText) }
+            url = Uri.parse(selectedText);
+          } else {
+            // 对应原项目: Intent(Intent.ACTION_WEB_SEARCH).apply { putExtra(SearchManager.QUERY, ...) }
+            // Flutter 无 ACTION_WEB_SEARCH，使用搜索引擎 URL 替代
+            url = Uri.parse(
+              'https://www.google.com/search?q=${Uri.encodeComponent(selectedText)}',
+            );
+          }
+          if (await canLaunchUrl(url)) {
+            await launchUrl(url, mode: LaunchMode.externalApplication);
+          } else {
+            scaffoldMessenger.showSnackBar(
+              const SnackBar(
+                content: Text('无法打开搜索'),
+                duration: Duration(seconds: 1),
+              ),
+            );
+          }
+        } catch (e) {
+          // 对应原项目: it.printOnDebug(); context.toastOnUi(it.localizedMessage ?: "ERROR")
+          scaffoldMessenger.showSnackBar(
+            SnackBar(
+              content: Text(e.toString()),
+              duration: const Duration(seconds: 1),
+            ),
+          );
+        }
       }
     });
+  }
+
+  /// 检查是否为绝对 URL - 对应原项目 StringUtils.isAbsUrl
+  bool _isAbsUrl(String text) {
+    final urlPattern = RegExp(
+      r'^(https?|ftp)://[^\s/$.?#].[^\s]*$',
+      caseSensitive: false,
+    );
+    return urlPattern.hasMatch(text);
   }
 
   @override

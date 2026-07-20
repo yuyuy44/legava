@@ -101,4 +101,37 @@ class SearchRule implements BookListRule {
   String toString() {
     return 'SearchRule(checkKeyWord: $checkKeyWord, bookList: $bookList, name: $name)';
   }
+
+  /// 结构相等性比较（对应原项目 Kotlin data class 自动生成的 equals）
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is SearchRule &&
+        other.checkKeyWord == checkKeyWord &&
+        other.bookList == bookList &&
+        other.name == name &&
+        other.author == author &&
+        other.intro == intro &&
+        other.kind == kind &&
+        other.lastChapter == lastChapter &&
+        other.updateTime == updateTime &&
+        other.bookUrl == bookUrl &&
+        other.coverUrl == coverUrl &&
+        other.wordCount == wordCount;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        checkKeyWord,
+        bookList,
+        name,
+        author,
+        intro,
+        kind,
+        lastChapter,
+        updateTime,
+        bookUrl,
+        coverUrl,
+        wordCount,
+      );
 }

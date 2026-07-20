@@ -229,8 +229,8 @@ class BookSource with JsExtensions, BaseSource {
   /// 修复：json_serializable 生成的 _$BookSourceToJson 不会递归调用嵌套规则对象的
   /// toJson（直接放 ExploreRule/SearchRule/... 实例），导致 BookSource.fromJson(toJson())
   /// 在 cast `json['rule_explore'] as Map<String, dynamic>` 时失败
-  /// （type 'ExploreRule' is not a subtype of type 'Map<String, dynamic>'）。
-  /// 此处手动递归调用嵌套对象的 toJson，确保所有字段为 Map<String, dynamic>。
+  /// （type 'ExploreRule' is not a subtype of type 'Map< String, dynamic> '）。
+  /// 此处手动递归调用嵌套对象的 toJson，确保所有字段为 Map< String, dynamic >。
   Map<String, dynamic> toJson() {
     final json = _$BookSourceToJson(this);
     json.remove('source'); // 排除 JsExtensions.source 字段

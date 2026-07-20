@@ -269,9 +269,12 @@ void main() {
       expect(source1.equal(source2), true);
     });
 
-    test('equal method with different rule objects returns false', () {
-      // Rule objects don't override ==, so different instances are not equal
-      // TODO: Rule classes should implement == for structural equality (matching Kotlin data class behavior)
+    test('equal method with different rule object instances returns true', () {
+      // Rule classes implement == for structural equality (matching Kotlin
+      // data class behavior), so different instances with the same fields are
+      // considered equal. Combined with _equalStrings treating null/empty as
+      // equal, two BookSource instances with the same string fields and
+      // default (all-null) rule instances should be considered equal.
       final source1 = BookSource(
         bookSourceUrl: 'https://example.com',
         bookSourceName: '测试',
@@ -280,7 +283,7 @@ void main() {
         bookSourceUrl: 'https://example.com',
         bookSourceName: '测试',
       );
-      expect(source1.equal(source2), false);
+      expect(source1.equal(source2), true);
     });
 
     test('equal method detects differences', () {

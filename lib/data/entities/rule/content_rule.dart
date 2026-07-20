@@ -89,4 +89,33 @@ class ContentRule {
   String toString() {
     return 'ContentRule(content: $content, title: $title)';
   }
+
+  /// 结构相等性比较（对应原项目 Kotlin data class 自动生成的 equals）
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is ContentRule &&
+        other.content == content &&
+        other.title == title &&
+        other.nextContentUrl == nextContentUrl &&
+        other.webJs == webJs &&
+        other.sourceRegex == sourceRegex &&
+        other.replaceRegex == replaceRegex &&
+        other.imageStyle == imageStyle &&
+        other.imageDecode == imageDecode &&
+        other.payAction == payAction;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        content,
+        title,
+        nextContentUrl,
+        webJs,
+        sourceRegex,
+        replaceRegex,
+        imageStyle,
+        imageDecode,
+        payAction,
+      );
 }
