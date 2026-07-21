@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/constants/app_const.dart';
+import 'package:legava_flutter/constants/app_const.dart';
 import 'import_book.dart';
 
 /// 导入书籍列表项 - 对应原 Android 项目的 item_import_book.xml

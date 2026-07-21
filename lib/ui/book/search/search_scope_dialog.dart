@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legado_flutter/data/app_database.dart'; // appDb
-import 'package:legado_flutter/data/entities/book_source_part.dart'; // BookSourcePart
+import 'package:legava_flutter/data/app_database.dart'; // appDb
+import 'package:legava_flutter/data/entities/book_source_part.dart'; // BookSourcePart
 // AppStrings
 import 'search_scope.dart';
 

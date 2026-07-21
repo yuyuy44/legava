@@ -4,7 +4,7 @@
 ///
 /// 在 Flutter 中，此服务作为协调器：
 /// - 播放控制委托给 AudioPlayNotifier（models/audio_play.dart，使用 media_kit Player）
-/// - MediaSession/通知栏委托给 LegadoAudioHandler（services/audio_service_handler.dart）
+/// - MediaSession/通知栏委托给 LegavaAudioHandler（services/audio_service_handler.dart）
 /// - 音频焦点通过 audio_session 包管理
 /// - WakeLock 通过 wakelock_plus 包管理
 library;
@@ -15,13 +15,13 @@ import 'package:audio_session/audio_session.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import 'package:legado_flutter/constants/constants.dart';
-import 'package:legado_flutter/constants/event_bus.dart' as event_constants;
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/models/analyze_rule/analyze_url.dart';
-import 'package:legado_flutter/models/audio_play.dart';
-import 'package:legado_flutter/services/audio_service_handler.dart';
-import 'package:legado_flutter/utils/event_bus_extensions.dart';
+import 'package:legava_flutter/constants/constants.dart';
+import 'package:legava_flutter/constants/event_bus.dart' as event_constants;
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/models/analyze_rule/analyze_url.dart';
+import 'package:legava_flutter/models/audio_play.dart';
+import 'package:legava_flutter/services/audio_service_handler.dart';
+import 'package:legava_flutter/utils/event_bus_extensions.dart';
 
 /// 音频播放服务
 ///
@@ -100,8 +100,8 @@ class AudioPlayService {
 
   // ==================== MediaSession / 通知栏 ====================
 
-  /// LegadoAudioHandler 引用（用于 MediaSession/通知栏，对应原项目 mediaSessionCompat）
-  LegadoAudioHandler? _audioHandler;
+  /// LegavaAudioHandler 引用（用于 MediaSession/通知栏，对应原项目 mediaSessionCompat）
+  LegavaAudioHandler? _audioHandler;
 
   // ==================== 静态 getter ====================
 
@@ -127,10 +127,10 @@ class AudioPlayService {
     }
   }
 
-  /// 设置 LegadoAudioHandler（在 main.dart 初始化后调用）
+  /// 设置 LegavaAudioHandler（在 main.dart 初始化后调用）
   ///
   /// 对应原项目 AudioPlay.registerService(this)
-  void setAudioHandler(LegadoAudioHandler handler) {
+  void setAudioHandler(LegavaAudioHandler handler) {
     _audioHandler = handler;
   }
 
@@ -144,7 +144,7 @@ class AudioPlayService {
     // 初始化音频会话（AudioFocus + becomingNoisy 监听）
     await _initAudioSession();
 
-    // 初始化 MediaSession（Flutter 中由 LegadoAudioHandler 管理）
+    // 初始化 MediaSession（Flutter 中由 LegavaAudioHandler 管理）
     _initMediaSession();
 
     // 更新媒体会话播放状态
@@ -594,13 +594,13 @@ class AudioPlayService {
 
   /// 初始化 MediaSession（对应原项目 initMediaSession()）
   ///
-  /// Flutter 中 MediaSession 由 LegadoAudioHandler (audio_service) 管理
-  /// 媒体按钮事件回调在 LegadoAudioHandler 中处理（play/pause/skipToNext/skipToPrevious）
+  /// Flutter 中 MediaSession 由 LegavaAudioHandler (audio_service) 管理
+  /// 媒体按钮事件回调在 LegavaAudioHandler 中处理（play/pause/skipToNext/skipToPrevious）
   void _initMediaSession() {
-    // LegadoAudioHandler 已通过 AudioService.init() 初始化 MediaSession
+    // LegavaAudioHandler 已通过 AudioService.init() 初始化 MediaSession
     // 此处仅确保 audioHandler 引用已设置
     if (_audioHandler == null) {
-      AppLog().put('LegadoAudioHandler 未设置，MediaSession 功能不可用');
+      AppLog().put('LegavaAudioHandler 未设置，MediaSession 功能不可用');
     }
   }
 

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/helpers/cache_manager.dart' show LruCache;
-import 'package:legado_flutter/utils/string_extensions.dart';
+import 'package:legava_flutter/helpers/cache_manager.dart' show LruCache;
+import 'package:legava_flutter/utils/string_extensions.dart';
 
 /// LruCache 单元测试 - 不依赖数据库，可独立运行
 ///

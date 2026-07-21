@@ -8,8 +8,8 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/entities/search_book.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/data/entities/search_book.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
 
 /// 章节换源适配器回调接口
 abstract class ChangeChapterSourceCallback {

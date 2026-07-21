@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/app_database.dart';
 
 /// 分组管理对话框 - 对应原 Android 项目的 GroupManageDialog.kt
 ///

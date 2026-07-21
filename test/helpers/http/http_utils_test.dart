@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/helpers/http/http_utils.dart';
+import 'package:legava_flutter/helpers/http/http_utils.dart';
 
 void main() {
   group('HttpUtils - Content Type Constants', () {

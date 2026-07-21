@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legado_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/app_database.dart';
 import 'import_book.dart';
 
 /// 导入书籍状态

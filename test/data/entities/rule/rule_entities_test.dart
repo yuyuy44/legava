@@ -1,14 +1,14 @@
 import 'package:test/test.dart';
-import 'package:legado_flutter/data/entities/rule/search_rule.dart';
-import 'package:legado_flutter/data/entities/rule/explore_rule.dart';
-import 'package:legado_flutter/data/entities/rule/explore_kind.dart';
-import 'package:legado_flutter/data/entities/rule/book_info_rule.dart';
-import 'package:legado_flutter/data/entities/rule/toc_rule.dart';
-import 'package:legado_flutter/data/entities/rule/content_rule.dart';
-import 'package:legado_flutter/data/entities/rule/review_rule.dart';
-import 'package:legado_flutter/data/entities/rule/flex_child_style.dart';
-import 'package:legado_flutter/data/entities/rule/book_list_rule.dart';
-import 'package:legado_flutter/data/entities/rule/row_ui.dart';
+import 'package:legava_flutter/data/entities/rule/search_rule.dart';
+import 'package:legava_flutter/data/entities/rule/explore_rule.dart';
+import 'package:legava_flutter/data/entities/rule/explore_kind.dart';
+import 'package:legava_flutter/data/entities/rule/book_info_rule.dart';
+import 'package:legava_flutter/data/entities/rule/toc_rule.dart';
+import 'package:legava_flutter/data/entities/rule/content_rule.dart';
+import 'package:legava_flutter/data/entities/rule/review_rule.dart';
+import 'package:legava_flutter/data/entities/rule/flex_child_style.dart';
+import 'package:legava_flutter/data/entities/rule/book_list_rule.dart';
+import 'package:legava_flutter/data/entities/rule/row_ui.dart';
 
 void main() {
   group('SearchRule', () {

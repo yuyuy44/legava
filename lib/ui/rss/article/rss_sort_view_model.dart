@@ -2,11 +2,11 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/rss_read_record.dart';
-import 'package:legado_flutter/data/entities/rss_source.dart';
-import 'package:legado_flutter/helpers/source/rss_source_extensions.dart';
-import 'package:legado_flutter/models/debug.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/rss_read_record.dart';
+import 'package:legava_flutter/data/entities/rss_source.dart';
+import 'package:legava_flutter/helpers/source/rss_source_extensions.dart';
+import 'package:legava_flutter/models/debug.dart';
 
 /// RSS 排序状态
 class RssSortState {

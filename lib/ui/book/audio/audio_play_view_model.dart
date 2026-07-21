@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legado_flutter/constants/app_log.dart';
-import 'package:legado_flutter/constants/book_type.dart';
-import 'package:legado_flutter/constants/event_bus.dart' as event_bus;
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/book.dart';
-import 'package:legado_flutter/data/entities/book_chapter.dart';
-import 'package:legado_flutter/data/entities/book_source.dart';
-import 'package:legado_flutter/models/web_book/web_book.dart';
-import 'package:legado_flutter/models/audio_play.dart';
+import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava_flutter/constants/book_type.dart';
+import 'package:legava_flutter/constants/event_bus.dart' as event_bus;
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/book.dart';
+import 'package:legava_flutter/data/entities/book_chapter.dart';
+import 'package:legava_flutter/data/entities/book_source.dart';
+import 'package:legava_flutter/models/web_book/web_book.dart';
+import 'package:legava_flutter/models/audio_play.dart';
 
 /// 音频播放状态
 class AudioPlayActivityState {

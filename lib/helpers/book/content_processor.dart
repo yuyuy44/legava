@@ -11,7 +11,7 @@ library;
 import 'dart:async';
 import 'dart:collection';
 
-import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legava_flutter/constants/app_log.dart';
 
 import '../../constants/app_pattern.dart';
 import '../../data/entities/book.dart';

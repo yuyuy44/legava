@@ -7,14 +7,14 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
-import 'package:legado_flutter/constants/event_bus.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/helpers/config/read_book_config.dart';
-import 'package:legado_flutter/helpers/http/http_helper.dart';
-import 'package:legado_flutter/helpers/default_data.dart';
-import 'package:legado_flutter/utils/color_utils.dart';
-import 'package:legado_flutter/utils/md5_utils.dart';
-import 'package:legado_flutter/utils/zip_utils.dart';
+import 'package:legava_flutter/constants/event_bus.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/helpers/config/read_book_config.dart';
+import 'package:legava_flutter/helpers/http/http_helper.dart';
+import 'package:legava_flutter/helpers/default_data.dart';
+import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava_flutter/utils/md5_utils.dart';
+import 'package:legava_flutter/utils/zip_utils.dart';
 import 'bg_adapter.dart';
 
 /// 背景文本配置对话框 - 对应原 Android 项目的 BgTextConfigDialog.kt

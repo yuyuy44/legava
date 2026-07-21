@@ -4,9 +4,9 @@ library;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
-import 'package:legado_flutter/ui/rss/favorites/rss_favorites_screen.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/ui/rss/favorites/rss_favorites_screen.dart';
 
 /// RSS 收藏夹主页面
 class RssFavoritesActivity extends ConsumerStatefulWidget {

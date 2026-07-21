@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
 
 /// 翻页按键配置对话框 - 对应原 Android 项目的 PageKeyDialog.kt
 class PageKeyDialog extends StatefulWidget {

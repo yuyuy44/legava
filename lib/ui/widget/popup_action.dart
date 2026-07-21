@@ -15,8 +15,8 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
-import 'package:legado_flutter/utils/color_utils.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/utils/color_utils.dart';
 
 /// 选择项模型（对齐原项目 `io/legado/app/lib/dialogs/SelectItem.kt`）
 @immutable

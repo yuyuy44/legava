@@ -192,7 +192,7 @@ class AudioPlayState {
 /// 音频播放Notifier
 class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   // 全局音频服务处理器引用（仅用于通知栏更新）
-  static LegadoAudioHandler? _audioHandler;
+  static LegavaAudioHandler? _audioHandler;
 
   // media_kit Player 实例，用于真正的音频播放
   final Player _player = Player();
@@ -250,7 +250,7 @@ class AudioPlayNotifier extends StateNotifier<AudioPlayState> {
   }
 
   /// 设置音频服务处理器（在 main.dart 初始化后调用）
-  static void setAudioHandler(LegadoAudioHandler handler) {
+  static void setAudioHandler(LegavaAudioHandler handler) {
     _audioHandler = handler;
   }
 

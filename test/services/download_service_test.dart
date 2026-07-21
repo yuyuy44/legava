@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/services/download_service.dart';
+import 'package:legava_flutter/services/download_service.dart';
 
 void main() {
   group('DownloadTask._formatBytes (via formattedTotalSize)', () {

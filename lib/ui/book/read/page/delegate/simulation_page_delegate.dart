@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/helpers/config/read_book_config.dart';
+import 'package:legava_flutter/helpers/config/read_book_config.dart';
 import 'horizontal_page_delegate.dart';
 import '../entities/page_direction.dart';
 import '../entities/text_page.dart';

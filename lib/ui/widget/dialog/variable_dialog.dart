@@ -7,7 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
 
 /// 变量对话框回调接口（对齐原项目 Line 90-94）
 abstract class VariableDialogCallback {

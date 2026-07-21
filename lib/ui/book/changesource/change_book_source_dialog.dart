@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/constants/app_log.dart';
-import 'package:legado_flutter/constants/event_bus.dart';
-import 'package:legado_flutter/data/entities/book.dart';
-import 'package:legado_flutter/data/entities/search_book.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/helpers/config/source_config.dart';
-import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
-import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart';
-import 'package:legado_flutter/ui/widget/popup_action.dart';
-import 'package:legado_flutter/utils/color_utils.dart';
+import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava_flutter/constants/event_bus.dart';
+import 'package:legava_flutter/data/entities/book.dart';
+import 'package:legava_flutter/data/entities/search_book.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/helpers/config/source_config.dart';
+import 'package:legava_flutter/ui/book/source/edit/book_source_edit_activity.dart';
+import 'package:legava_flutter/ui/widget/dialog/wait_dialog.dart';
+import 'package:legava_flutter/ui/widget/popup_action.dart';
+import 'package:legava_flutter/utils/color_utils.dart';
 
 import '../info/book_info_view_model.dart';
 import 'change_source_adapter.dart';

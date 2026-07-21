@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/models/read_book.dart'; // ReadBook, readBookProvider
-import 'package:legado_flutter/data/app_database.dart'; // appDb
-import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
-import 'package:legado_flutter/helpers/book/content_processor.dart'; // ContentProcessor
-import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/data/entities/replace_rule.dart'; // ReplaceRule
-import 'package:legado_flutter/ui/replace/edit/replace_edit_activity.dart'; // ReplaceEditActivity
+import 'package:legava_flutter/models/read_book.dart'; // ReadBook, readBookProvider
+import 'package:legava_flutter/data/app_database.dart'; // appDb
+import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
+import 'package:legava_flutter/helpers/book/content_processor.dart'; // ContentProcessor
+import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava_flutter/data/entities/replace_rule.dart'; // ReplaceRule
+import 'package:legava_flutter/ui/replace/edit/replace_edit_activity.dart'; // ReplaceEditActivity
 
 /// 生效替换规则对话框 - 对应原 Android 项目的 EffectiveReplacesDialog.kt
 ///

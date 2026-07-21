@@ -3,12 +3,12 @@ library;
 
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/rule_sub.dart';
-import 'package:legado_flutter/ui/association/import_book_source_dialog.dart';
-import 'package:legado_flutter/ui/association/import_replace_rule_dialog.dart';
-import 'package:legado_flutter/ui/association/import_rss_source_dialog.dart';
-import 'package:legado_flutter/ui/rss/subscription/rule_sub_adapter.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/rule_sub.dart';
+import 'package:legava_flutter/ui/association/import_book_source_dialog.dart';
+import 'package:legava_flutter/ui/association/import_replace_rule_dialog.dart';
+import 'package:legava_flutter/ui/association/import_rss_source_dialog.dart';
+import 'package:legava_flutter/ui/rss/subscription/rule_sub_adapter.dart';
 
 /// 规则订阅主页面
 class RuleSubActivity extends StatefulWidget {

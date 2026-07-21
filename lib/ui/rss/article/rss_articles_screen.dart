@@ -4,18 +4,18 @@ library;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/rss_article.dart';
-import 'package:legado_flutter/data/entities/rss_source.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
-import 'package:legado_flutter/ui/rss/article/base_rss_articles_adapter.dart';
-import 'package:legado_flutter/ui/rss/article/rss_articles_adapter.dart';
-import 'package:legado_flutter/ui/rss/article/rss_articles_adapter1.dart';
-import 'package:legado_flutter/ui/rss/article/rss_articles_adapter2.dart';
-import 'package:legado_flutter/ui/rss/article/rss_articles_view_model.dart';
-import 'package:legado_flutter/ui/rss/article/rss_sort_view_model.dart';
-import 'package:legado_flutter/ui/rss/read/read_rss_activity.dart';
-import 'package:legado_flutter/ui/widget/recycler/load_more_view.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/rss_article.dart';
+import 'package:legava_flutter/data/entities/rss_source.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/ui/rss/article/base_rss_articles_adapter.dart';
+import 'package:legava_flutter/ui/rss/article/rss_articles_adapter.dart';
+import 'package:legava_flutter/ui/rss/article/rss_articles_adapter1.dart';
+import 'package:legava_flutter/ui/rss/article/rss_articles_adapter2.dart';
+import 'package:legava_flutter/ui/rss/article/rss_articles_view_model.dart';
+import 'package:legava_flutter/ui/rss/article/rss_sort_view_model.dart';
+import 'package:legava_flutter/ui/rss/read/read_rss_activity.dart';
+import 'package:legava_flutter/ui/widget/recycler/load_more_view.dart';
 
 /// RSS 文章列表页面
 class RssArticlesScreen extends ConsumerStatefulWidget {

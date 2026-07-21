@@ -1,7 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
-import 'package:legado_flutter/data/entities/search_book.dart';
+import 'package:legava_flutter/data/entities/search_book.dart';
 
 /// 发现页列表项 - 对应原 Android 项目的 item_search.xml
 /// ExploreShowAdapter 使用 ItemSearchBinding（即 item_search.xml）

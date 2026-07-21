@@ -3,8 +3,8 @@ library;
 
 import 'dart:convert';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/replace_rule.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/replace_rule.dart';
 
 /// 编辑替换规则状态
 class ReplaceEditState {

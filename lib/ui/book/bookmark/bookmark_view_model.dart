@@ -3,10 +3,10 @@ import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/bookmark.dart';
-import 'package:legado_flutter/ui/file/file_picker_dialog.dart';
-import 'package:legado_flutter/ui/file/handle_file_contract.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/bookmark.dart';
+import 'package:legava_flutter/ui/file/file_picker_dialog.dart';
+import 'package:legava_flutter/ui/file/handle_file_contract.dart';
 
 /// 所有书签状态
 class BookmarkState {

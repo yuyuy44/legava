@@ -14,11 +14,11 @@ library;
 
 import 'dart:async';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:legado_flutter/constants/app_log.dart';
-import 'package:legado_flutter/constants/app_pattern.dart';
-import 'package:legado_flutter/constants/event_bus.dart' as event_bus;
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/utils/event_bus_extensions.dart';
+import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava_flutter/constants/app_pattern.dart';
+import 'package:legava_flutter/constants/event_bus.dart' as event_bus;
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/utils/event_bus_extensions.dart';
 import 'base_read_aloud_service.dart';
 
 /// TTS状态

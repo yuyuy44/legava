@@ -402,7 +402,7 @@ class CrashHandler {
           backupPath.startsWith('file://')) {
         // Android SAF 支持 - 使用 MethodChannel 调用原生代码
         if (Platform.isAndroid) {
-          const channel = MethodChannel('com.legado.app/saf');
+          const channel = MethodChannel('com.legava.app/saf');
           await channel.invokeMethod<void>('writeFile', {
             'uri': backupPath,
             'subdir': 'crash',
@@ -536,7 +536,7 @@ class CrashHandler {
       final heapDumpName = heapFile.path;
 
       // 通过 MethodChannel 调用 Android 原生 Debug.dumpHprofData()
-      const channel = MethodChannel('com.legado.app/crash_handler');
+      const channel = MethodChannel('com.legava.app/crash_handler');
       await channel.invokeMethod<void>('heapDump', {
         'path': heapDumpName,
       });

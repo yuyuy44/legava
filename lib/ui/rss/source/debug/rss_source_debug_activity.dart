@@ -3,8 +3,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
-import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart';
 import 'rss_source_debug_view_model.dart';
 
 /// 订阅源调试主页面

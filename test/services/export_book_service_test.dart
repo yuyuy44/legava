@@ -4,9 +4,9 @@ library;
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:charset/charset.dart';
-import 'package:legado_flutter/data/entities/book.dart';
-import 'package:legado_flutter/data/entities/book_chapter.dart';
-import 'package:legado_flutter/services/export_book_service.dart';
+import 'package:legava_flutter/data/entities/book.dart';
+import 'package:legava_flutter/data/entities/book_chapter.dart';
+import 'package:legava_flutter/services/export_book_service.dart';
 
 // ============================================================================
 // Pure-logic mirrors of private methods in ExportBookService.

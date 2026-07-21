@@ -2,19 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:code_forge/code_forge.dart' show RustLib; // RustLib（code_forge 的 FFI 初始化）
-import 'package:legado_flutter/constants/app_const.dart';
-import 'package:legado_flutter/helpers/book/book_help.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/helpers/config/local_config.dart'; // 本地配置
-import 'package:legado_flutter/helpers/config/read_book_config.dart';
-import 'package:legado_flutter/helpers/config/source_config.dart'; // SourceConfig
-import 'package:legado_flutter/helpers/config/theme_config.dart';
-import 'package:legado_flutter/helpers/crash_handler.dart';
-import 'package:legado_flutter/helpers/default_data.dart';
-import 'package:legado_flutter/helpers/rule_big_data_help.dart';
-import 'package:legado_flutter/helpers/source/source_help.dart';
-import 'package:legado_flutter/helpers/storage/backup.dart';
-import 'package:legado_flutter/legado_app.dart';
+import 'package:legava_flutter/constants/app_const.dart';
+import 'package:legava_flutter/helpers/book/book_help.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/helpers/config/local_config.dart'; // 本地配置
+import 'package:legava_flutter/helpers/config/read_book_config.dart';
+import 'package:legava_flutter/helpers/config/source_config.dart'; // SourceConfig
+import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/helpers/crash_handler.dart';
+import 'package:legava_flutter/helpers/default_data.dart';
+import 'package:legava_flutter/helpers/rule_big_data_help.dart';
+import 'package:legava_flutter/helpers/source/source_help.dart';
+import 'package:legava_flutter/helpers/storage/backup.dart';
+import 'package:legava_flutter/legava_app.dart';
 import 'package:video_player_media_kit/video_player_media_kit.dart';
 import 'package:talker_riverpod_logger/talker_riverpod_logger.dart'; // Talker Riverpod 日志
 import 'package:flutter_localization/flutter_localization.dart'; // flutter_localization
@@ -71,7 +71,7 @@ void main() async {
     AppLog().put('提示：请确保已安装 Microsoft Visual C++ Redistributable（https://aka.ms/vs/17/release/vc_redist.x64.exe），视频播放功能在 Windows 平台可能不可用，但不影响其他功能');
   }
 
-  // 注意：AppLocalizationsConfig.init() 已移至 _LegadoAppState.initState() 中调用
+  // 注意：AppLocalizationsConfig.init() 已移至 _LegavaAppState.initState() 中调用
   // 因为 localization.init() 需要在 StatefulWidget 的上下文中设置 onTranslatedLanguage 回调
 
   // 对应原项目 App.kt Line 82-84: LogUtils.init() + LogUtils.d("App", "onCreate")
@@ -164,7 +164,7 @@ void main() async {
           ),
         ),
       ],
-      child: const LegadoApp(),
+      child: const LegavaApp(),
     ),
   );
 }
@@ -282,9 +282,9 @@ void _initMediaButtonCallbacks() {
     return state.book != null;
   };
 
-  // 设置 ReadBookNotifier 引用到 LegadoAudioHandler（用于 seek() 跳转）
+  // 设置 ReadBookNotifier 引用到 LegavaAudioHandler（用于 seek() 跳转）
   final readBookNotifier = container.read(readBookProvider.notifier);
-  LegadoAudioHandler.setReadBookNotifier(readBookNotifier);
+  LegavaAudioHandler.setReadBookNotifier(readBookNotifier);
 
   // 设置 ReadBookNotifier 引用到 HttpReadAloudService（用于预下载和加载下一章）
   httpReadAloudService.readBookNotifier = readBookNotifier;
@@ -293,7 +293,7 @@ void _initMediaButtonCallbacks() {
   ReadBookNotifier.setInstance(readBookNotifier);
 
   AppLog().put('MediaButtonReceiver 回调注入完成');
-  AppLog().put('已将 ReadBookNotifier 注入到 LegadoAudioHandler');
+  AppLog().put('已将 ReadBookNotifier 注入到 LegavaAudioHandler');
   AppLog().put('已将 ReadBookNotifier 注入到 HttpReadAloudService');
 }
 
@@ -307,8 +307,8 @@ Future<void> _initAudioService() async {
   try {
     AppLog().put('正在初始化音频服务');
 
-    // 初始化 LegadoAudioHandler
-    final audioHandler = await LegadoAudioHandler.init();
+    // 初始化 LegavaAudioHandler
+    final audioHandler = await LegavaAudioHandler.init();
 
     AppLog().put('音频服务初始化成功');
 

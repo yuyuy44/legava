@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/helpers/crypto/rsa_key_parser.dart';
+import 'package:legava_flutter/helpers/crypto/rsa_key_parser.dart';
 
 void main() {
   group('RsaKeyParser.detectPemType', () {

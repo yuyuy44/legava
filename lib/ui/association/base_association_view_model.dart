@@ -7,7 +7,7 @@ library;
 
 import 'dart:io';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legado_flutter/constants/app_log.dart'; // AppLog
+import 'package:legava_flutter/constants/app_log.dart'; // AppLog
 import '../../utils/json_extensions.dart'; // JsonExtensions
 
 /// 基础关联 Notifier

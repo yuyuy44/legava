@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/entities/bookmark.dart';
+import 'package:legava_flutter/data/entities/bookmark.dart';
 
 /// 书签列表项 - 对应原 Android 项目的 item_bookmark.xml
 class BookmarkAdapter extends StatelessWidget {

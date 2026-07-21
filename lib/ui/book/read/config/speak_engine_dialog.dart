@@ -5,14 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:legado_flutter/data/app_database.dart'; // appDb
-import 'package:legado_flutter/data/entities/http_tts.dart'; // HttpTTS
-import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/helpers/default_data.dart'; // DefaultData
-import 'package:legado_flutter/models/read_aloud.dart'; // ReadAloudNotifier, readAloudProvider
-import 'package:legado_flutter/models/read_book.dart'; // readBookProvider
-import 'package:legado_flutter/ui/association/import_http_tts_dialog.dart'; // ImportHttpTtsDialog
-import 'package:legado_flutter/ui/login/source_login_dialog.dart'; // SourceLoginDialog
+import 'package:legava_flutter/data/app_database.dart'; // appDb
+import 'package:legava_flutter/data/entities/http_tts.dart'; // HttpTTS
+import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava_flutter/helpers/default_data.dart'; // DefaultData
+import 'package:legava_flutter/models/read_aloud.dart'; // ReadAloudNotifier, readAloudProvider
+import 'package:legava_flutter/models/read_book.dart'; // readBookProvider
+import 'package:legava_flutter/ui/association/import_http_tts_dialog.dart'; // ImportHttpTtsDialog
+import 'package:legava_flutter/ui/login/source_login_dialog.dart'; // SourceLoginDialog
 import 'http_tts_edit_dialog.dart'; // HttpTtsEditDialog
 
 /// 朗读引擎对话框 - 对应原 Android 项目的 SpeakEngineDialog.kt

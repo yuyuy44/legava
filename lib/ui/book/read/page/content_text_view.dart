@@ -12,14 +12,14 @@ import 'provider/text_page_factory.dart'; // TextPageFactory
 import 'provider/chapter_provider.dart'; // ChapterProvider
 import 'delegate/page_delegate.dart'; // PageDelegate
 import 'auto_pager.dart'; // AutoPager
-import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
-import 'package:legado_flutter/helpers/paint_pool.dart'; // PaintPool
-import 'package:legado_flutter/models/image_provider.dart'; // ImageProviderManager
-import 'package:legado_flutter/ui/widget/dialog/photo_dialog.dart'; // PhotoDialog
+import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
+import 'package:legava_flutter/helpers/paint_pool.dart'; // PaintPool
+import 'package:legava_flutter/models/image_provider.dart'; // ImageProviderManager
+import 'package:legava_flutter/ui/widget/dialog/photo_dialog.dart'; // PhotoDialog
 // ReadBook
-import 'package:legado_flutter/data/entities/bookmark.dart'; // Bookmark
-import 'package:legado_flutter/data/entities/book.dart'; // Book
+import 'package:legava_flutter/data/entities/bookmark.dart'; // Bookmark
+import 'package:legava_flutter/data/entities/book.dart'; // Book
 
 /// 选择手柄拖拽状态
 enum _DraggingHandle { none, start, end }

@@ -1,8 +1,8 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database_schema.dart' hide BookGroup;
-import 'package:legado_flutter/data/dao/book_group_dao.dart';
-import 'package:legado_flutter/data/entities/book_group.dart';
+import 'package:legava_flutter/data/app_database_schema.dart' hide BookGroup;
+import 'package:legava_flutter/data/dao/book_group_dao.dart';
+import 'package:legava_flutter/data/entities/book_group.dart';
 
 AppDatabase createTestDb() {
   return AppDatabase(NativeDatabase.memory());

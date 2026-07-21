@@ -6,13 +6,13 @@ library;
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data'; // Uint8List
-import 'package:legado_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/app_database.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:crypto/crypto.dart';
 import 'package:archive/archive_io.dart'; // ZIP解压支持
 import 'dart:convert';
-import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legava_flutter/constants/app_log.dart';
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';
 import '../../data/entities/book_source.dart';

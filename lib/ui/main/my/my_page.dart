@@ -5,21 +5,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // rootBundle, Clipboard
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:legado_flutter/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
-import 'package:legado_flutter/ui/book/toc/rule/txt_toc_rule_activity.dart'; // TxtTocRuleActivity
-import 'package:legado_flutter/ui/replace/replace_rule_activity.dart'; // ReplaceRuleActivity
-import 'package:legado_flutter/ui/dict/rule/dict_rule_activity.dart'; // DictRuleActivity
-import 'package:legado_flutter/ui/book/bookmark/all_bookmark_activity.dart'; // AllBookmarkActivity
-import 'package:legado_flutter/ui/config/config_activity.dart'; // ConfigActivity
-import 'package:legado_flutter/ui/config/config_tag.dart'; // ConfigTag
-import 'package:legado_flutter/ui/file/file_manage_activity.dart'; // FileManageActivity
-import 'package:legado_flutter/ui/about/read_record_activity.dart'; // ReadRecordActivity
-import 'package:legado_flutter/ui/about/about_activity.dart'; // AboutActivity
-import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart'; // TextDialog, TextDialogMode
-import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/helpers/config/theme_config.dart' as theme_config_helper; // ThemeConfig
-import 'package:legado_flutter/services/web_service.dart'; // WebService, webService
-import 'package:legado_flutter/constants/event_bus.dart'; // postEvent, EventBus
+import 'package:legava_flutter/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
+import 'package:legava_flutter/ui/book/toc/rule/txt_toc_rule_activity.dart'; // TxtTocRuleActivity
+import 'package:legava_flutter/ui/replace/replace_rule_activity.dart'; // ReplaceRuleActivity
+import 'package:legava_flutter/ui/dict/rule/dict_rule_activity.dart'; // DictRuleActivity
+import 'package:legava_flutter/ui/book/bookmark/all_bookmark_activity.dart'; // AllBookmarkActivity
+import 'package:legava_flutter/ui/config/config_activity.dart'; // ConfigActivity
+import 'package:legava_flutter/ui/config/config_tag.dart'; // ConfigTag
+import 'package:legava_flutter/ui/file/file_manage_activity.dart'; // FileManageActivity
+import 'package:legava_flutter/ui/about/read_record_activity.dart'; // ReadRecordActivity
+import 'package:legava_flutter/ui/about/about_activity.dart'; // AboutActivity
+import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart'; // TextDialog, TextDialogMode
+import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava_flutter/helpers/config/theme_config.dart' as theme_config_helper; // ThemeConfig
+import 'package:legava_flutter/services/web_service.dart'; // WebService, webService
+import 'package:legava_flutter/constants/event_bus.dart'; // postEvent, EventBus
 
 /// 我的页面
 class MyPage extends ConsumerStatefulWidget {

@@ -2,18 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // ConsumerState, ConsumerStatefulWidget, ref
-import 'package:legado_flutter/data/app_database.dart'; // appDb
-import 'package:legado_flutter/data/entities/book.dart'; // Book
-import 'package:legado_flutter/data/entities/search_book.dart';
-import 'package:legado_flutter/data/entities/search_keyword.dart'; // SearchKeyword
-import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/helpers/config/theme_config.dart';
-import 'package:legado_flutter/models/web_book/search_model.dart'; // SearchModelNotifier, searchModelProvider
-import 'package:legado_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
-import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
-import 'package:legado_flutter/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
-import 'package:legado_flutter/ui/widget/popup_action.dart';
-import 'package:legado_flutter/utils/color_utils.dart';
+import 'package:legava_flutter/data/app_database.dart'; // appDb
+import 'package:legava_flutter/data/entities/book.dart'; // Book
+import 'package:legava_flutter/data/entities/search_book.dart';
+import 'package:legava_flutter/data/entities/search_keyword.dart'; // SearchKeyword
+import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/models/web_book/search_model.dart'; // SearchModelNotifier, searchModelProvider
+import 'package:legava_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
+import 'package:legava_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
+import 'package:legava_flutter/ui/book/source/manage/book_source_activity.dart'; // BookSourceManageScreen
+import 'package:legava_flutter/ui/widget/popup_action.dart';
+import 'package:legava_flutter/utils/color_utils.dart';
 
 import 'search_scope.dart'; // SearchScope
 import 'search_scope_dialog.dart'; // SearchScopeDialog

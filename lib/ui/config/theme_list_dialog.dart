@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'package:share_plus/share_plus.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart'
+import 'package:legava_flutter/helpers/config/theme_config.dart'
     as theme_config_helper;
 
 /// 主题列表对话框

@@ -10,7 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/constants/app_log.dart'; // AppLog
+import 'package:legava_flutter/constants/app_log.dart'; // AppLog
 import '../models/read_book.dart'; // ReadBook Model
 import '../data/entities/book.dart'; // Book
 import 'book/toc/toc_activity.dart'; // TocScreen

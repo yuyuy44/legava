@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/entities/book_source_part.dart';
-import 'package:legado_flutter/models/debug.dart';
+import 'package:legava_flutter/data/entities/book_source_part.dart';
+import 'package:legava_flutter/models/debug.dart';
 
 /// 书源列表项 - 对应原 Android 项目的 BookSourceAdapter.kt
 class BookSourceItem extends StatelessWidget {

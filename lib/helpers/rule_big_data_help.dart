@@ -11,7 +11,7 @@
 library;
 
 import 'dart:io';
-import 'package:legado_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/app_database.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import '../utils/md5_utils.dart';

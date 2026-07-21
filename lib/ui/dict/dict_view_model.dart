@@ -2,9 +2,9 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/dict_rule.dart';
-import 'package:legado_flutter/models/debug.dart'; // Debug
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/dict_rule.dart';
+import 'package:legava_flutter/models/debug.dart'; // Debug
 
 /// 词典状态
 class DictState {

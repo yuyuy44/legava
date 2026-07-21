@@ -10,7 +10,7 @@ import 'package:flutter/widgets.dart';
 class SystemUtils {
   /// 平台通道名称（与 MainActivity.kt 中保持一致）
   static const MethodChannel _platformChannel =
-      MethodChannel('com.legado.flutter/platform');
+      MethodChannel('com.legava.flutter/platform');
 
   /// Android SDK 版本号缓存（对应原项目 Build.VERSION.SDK_INT）
   ///

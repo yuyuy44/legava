@@ -3,15 +3,15 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/entities/rss_source.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
-import 'package:legado_flutter/helpers/source/rss_source_extensions.dart';
-import 'package:legado_flutter/ui/login/source_login_activity.dart';
-import 'package:legado_flutter/ui/rss/article/rss_articles_screen.dart';
-import 'package:legado_flutter/ui/rss/article/rss_sort_view_model.dart';
-import 'package:legado_flutter/ui/rss/article/read_record_dialog.dart';
-import 'package:legado_flutter/ui/rss/source/edit/rss_source_edit_activity.dart';
-import 'package:legado_flutter/ui/widget/dialog/variable_dialog.dart';
+import 'package:legava_flutter/data/entities/rss_source.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/helpers/source/rss_source_extensions.dart';
+import 'package:legava_flutter/ui/login/source_login_activity.dart';
+import 'package:legava_flutter/ui/rss/article/rss_articles_screen.dart';
+import 'package:legava_flutter/ui/rss/article/rss_sort_view_model.dart';
+import 'package:legava_flutter/ui/rss/article/read_record_dialog.dart';
+import 'package:legava_flutter/ui/rss/source/edit/rss_source_edit_activity.dart';
+import 'package:legava_flutter/ui/widget/dialog/variable_dialog.dart';
 
 /// RSS 排序页面
 class RssSortActivity extends ConsumerStatefulWidget {

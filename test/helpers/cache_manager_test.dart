@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/helpers/cache_manager.dart';
+import 'package:legava_flutter/helpers/cache_manager.dart';
 
 /// Mock JS bridge that stores values in a map, simulating real bridge behavior.
 class _MockJsBridge {

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/constants/event_bus.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/helpers/config/read_book_config.dart';
-import 'package:legado_flutter/helpers/config/read_tip_config.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
-import 'package:legado_flutter/utils/color_utils.dart';
+import 'package:legava_flutter/constants/event_bus.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/helpers/config/read_book_config.dart';
+import 'package:legava_flutter/helpers/config/read_tip_config.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/utils/color_utils.dart';
 
 import 'draggable_sheet.dart';
 

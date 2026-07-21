@@ -10,9 +10,9 @@ library;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
-import 'package:legado_flutter/ui/rss/source/manage/rss_source_view_model.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/ui/rss/source/manage/rss_source_view_model.dart';
 
 /// 分组管理对话框
 /// 通过 showModalBottomSheet + DraggableScrollableSheet 实现

@@ -15,7 +15,7 @@
 /// 
 /// 使用方式：
 /// ```dart
-/// import 'package:legado_flutter/models/models.dart';
+/// import 'package:legava_flutter/models/models.dart';
 /// 
 /// // 使用阅读器
 /// final readBookState = ref.watch(readBookProvider);

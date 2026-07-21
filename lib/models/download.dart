@@ -10,7 +10,7 @@ library;
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:legado_flutter/helpers/http/http_helper.dart';
+import 'package:legava_flutter/helpers/http/http_helper.dart';
 
 /// 下载任务状态
 enum DownloadStatus {

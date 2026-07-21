@@ -6,7 +6,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
 
 /// 文本输入布局（对齐原项目 Line 9-18）
 class AppTextInputLayout extends StatelessWidget {

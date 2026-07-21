@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/entities/book_source.dart';
-import 'package:legado_flutter/helpers/concurrent_rate_limiter.dart';
+import 'package:legava_flutter/data/entities/book_source.dart';
+import 'package:legava_flutter/helpers/concurrent_rate_limiter.dart';
 
 void main() {
   // ===========================================================================

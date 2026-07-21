@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
-import 'package:legado_flutter/models/analyze_rule/source_rule.dart';
+import 'package:legava_flutter/models/analyze_rule/analyze_rule_tool.dart';
+import 'package:legava_flutter/models/analyze_rule/source_rule.dart';
 
 /// Mock AnalyzeRule for testing
 class MockAnalyzeRule {

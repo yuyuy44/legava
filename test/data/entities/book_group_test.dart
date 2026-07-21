@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legado_flutter/data/entities/book_group.dart';
+import 'package:legava_flutter/data/entities/book_group.dart';
 
 void main() {
   group('BookGroup', () {

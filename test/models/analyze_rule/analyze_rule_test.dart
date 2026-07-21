@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/models/analyze_rule/analyze_rule_tool.dart';
-import 'package:legado_flutter/models/analyze_rule/source_rule.dart';
-import 'package:legado_flutter/data/entities/book.dart';
-import 'package:legado_flutter/helpers/rule_big_data_help.dart';
+import 'package:legava_flutter/models/analyze_rule/analyze_rule_tool.dart';
+import 'package:legava_flutter/models/analyze_rule/source_rule.dart';
+import 'package:legava_flutter/data/entities/book.dart';
+import 'package:legava_flutter/helpers/rule_big_data_help.dart';
 
 void main() {
   // 初始化 Flutter binding（用于 path_provider 等平台插件）

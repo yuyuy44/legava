@@ -215,7 +215,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   }
 
   // 全局音频服务处理器引用
-  static LegadoAudioHandler? _audioHandler;
+  static LegavaAudioHandler? _audioHandler;
 
   // 全局 ReadBookNotifier 引用（用于在其他模块中调用）
   static ReadBookNotifier? _instance;
@@ -266,7 +266,7 @@ class ReadBookNotifier extends StateNotifier<ReadBookState> {
   }
 
   /// 设置音频服务处理器（在 main.dart 初始化后调用）
-  static void setAudioHandler(LegadoAudioHandler handler) {
+  static void setAudioHandler(LegavaAudioHandler handler) {
     _audioHandler = handler;
   }
 

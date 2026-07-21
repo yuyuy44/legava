@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/helpers/intent_help.dart'; // IntentHelp
+import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava_flutter/helpers/intent_help.dart'; // IntentHelp
 import 'speak_engine_dialog.dart'; // SpeakEngineDialog
 
 /// 朗读配置对话框 - 对应原 Android 项目的 ReadAloudConfigDialog.kt

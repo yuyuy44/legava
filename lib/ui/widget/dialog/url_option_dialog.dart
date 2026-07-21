@@ -9,7 +9,7 @@ library;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/constants/app_const.dart'; // AppConst
+import 'package:legava_flutter/constants/app_const.dart'; // AppConst
 
 /// URL 选项回调接口
 abstract class UrlOptionCallback {

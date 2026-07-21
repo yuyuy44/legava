@@ -12,12 +12,12 @@ import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
-import 'package:legado_flutter/constants/app_log.dart';
-import 'package:legado_flutter/constants/event_bus.dart';
-import 'package:legado_flutter/constants/prefer_key.dart';
-import 'package:legado_flutter/constants/theme.dart' as theme_const;
-import 'package:legado_flutter/models/book_cover.dart';
-import 'package:legado_flutter/utils/color_utils.dart';
+import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava_flutter/constants/event_bus.dart';
+import 'package:legava_flutter/constants/prefer_key.dart';
+import 'package:legava_flutter/constants/theme.dart' as theme_const;
+import 'package:legava_flutter/models/book_cover.dart';
+import 'package:legava_flutter/utils/color_utils.dart';
 import 'app_config.dart';
 
 /// 主题配置管理器（单例）
@@ -267,7 +267,7 @@ class ThemeConfig {
   /// 因此通过 `AppConfig.instance.colorXxx = ...` 写入对应字段。
   ///
   /// **MaterialApp 重建**：方法末尾递增 `AppConfig.themeNotifier`，
-  /// 通知 `LegadoApp` 重建 `MaterialApp`，使 `ThemeAdapter.lightTheme/darkTheme/themeMode`
+  /// 通知 `LegavaApp` 重建 `MaterialApp`，使 `ThemeAdapter.lightTheme/darkTheme/themeMode`
   /// 重新求值。覆盖 `applyDayNight` 与 `theme_config_fragment._upTheme` 两条调用路径。
   static void applyTheme(BuildContext context) {
     if (AppConfig.instance.isEInkMode) {

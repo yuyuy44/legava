@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legado_flutter/utils/time_utils.dart';
+import 'package:legava_flutter/utils/time_utils.dart';
 
 void main() {
   group('TimeUtils', () {

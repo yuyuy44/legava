@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart'; // flutter_localization
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/ui/app_router.dart';
-import 'package:legado_flutter/ui/theme_adapter.dart';
-import 'package:legado_flutter/ui/localization_config.dart';
-import 'package:legado_flutter/utils/app_i18n.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/ui/app_router.dart';
+import 'package:legava_flutter/ui/theme_adapter.dart';
+import 'package:legava_flutter/ui/localization_config.dart';
+import 'package:legava_flutter/utils/app_i18n.dart';
 
-/// Legado 应用主 Widget
-class LegadoApp extends StatefulWidget {
-  const LegadoApp({super.key});
+/// 新阅 应用主 Widget
+class LegavaApp extends StatefulWidget {
+  const LegavaApp({super.key});
 
   @override
-  State<LegadoApp> createState() => _LegadoAppState();
+  State<LegavaApp> createState() => _LegavaAppState();
 }
 
-class _LegadoAppState extends State<LegadoApp> {
+class _LegavaAppState extends State<LegavaApp> {
   @override
   void initState() {
     super.initState();
@@ -84,7 +84,7 @@ class _LegadoAppState extends State<LegadoApp> {
           valueListenable: AppConfig.instance.themeNotifier,
           builder: (context, _, _) {
             return MaterialApp.router(
-              title: '开源阅读',
+              title: '新阅',
               debugShowCheckedModeBanner: false,
               routerConfig: appRouter,
               theme: ThemeAdapter.lightTheme,

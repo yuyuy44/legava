@@ -8,7 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
 import 'view_switcher.dart';
 
 /// 动态帧布局组件

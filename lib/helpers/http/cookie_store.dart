@@ -6,10 +6,10 @@
 library;
 
 import 'dart:math';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/cookie.dart' as cookie_entity;
-import 'package:legado_flutter/constants/app_log.dart';
-import 'package:legado_flutter/utils/network_utils.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/cookie.dart' as cookie_entity;
+import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava_flutter/utils/network_utils.dart';
 import '../cache_manager.dart';
 import 'cookie_manager.dart';
 

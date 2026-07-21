@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/helpers/crypto/sign.dart';
+import 'package:legava_flutter/helpers/crypto/sign.dart';
 
 void main() {
   group('Sign', () {

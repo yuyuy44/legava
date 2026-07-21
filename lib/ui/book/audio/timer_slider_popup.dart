@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/models/audio_play.dart';
+import 'package:legava_flutter/models/audio_play.dart';
 
 /// 定时关闭弹出窗口 - 对应原 Android 项目的 TimerSliderPopup
 class TimerSliderPopup {

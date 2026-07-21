@@ -5,9 +5,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/entities/replace_rule.dart';
-import 'package:legado_flutter/ui/widget/dialog/text_dialog.dart';
-import 'package:legado_flutter/ui/widget/keyboard/keyboard_tool_pop.dart';
+import 'package:legava_flutter/data/entities/replace_rule.dart';
+import 'package:legava_flutter/ui/widget/dialog/text_dialog.dart';
+import 'package:legava_flutter/ui/widget/keyboard/keyboard_tool_pop.dart';
 import 'replace_edit_view_model.dart';
 
 /// 编辑替换规则页面

@@ -5,7 +5,7 @@
 /// 因此不需要单独的 Adapter widget。仅保留 CallBack 接口用于 Activity 实现。
 library;
 
-import 'package:legado_flutter/data/entities/rss_source.dart';
+import 'package:legava_flutter/data/entities/rss_source.dart';
 
 /// 订阅源适配器回调接口
 /// 对应原项目 RssSourceAdapter.CallBack（Line 238-246）

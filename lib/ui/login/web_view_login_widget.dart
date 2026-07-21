@@ -7,9 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart'; // url_launcher
 // AppStrings
-import 'package:legado_flutter/helpers/http/cookie_store.dart'; // cookieStore
-import 'package:legado_flutter/utils/network_utils.dart'; // NetworkUtils
-import 'package:legado_flutter/helpers/webview_env.dart';
+import 'package:legava_flutter/helpers/http/cookie_store.dart'; // cookieStore
+import 'package:legava_flutter/utils/network_utils.dart'; // NetworkUtils
+import 'package:legava_flutter/helpers/webview_env.dart';
 import 'source_login_view_model.dart';
 
 /// WebView 登录组件

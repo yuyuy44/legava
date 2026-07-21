@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:json_annotation/json_annotation.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/constants/app_log.dart';
 import '../../utils/network_utils.dart';
 import '../../utils/json_utils.dart';
 import 'replace_rule.dart';

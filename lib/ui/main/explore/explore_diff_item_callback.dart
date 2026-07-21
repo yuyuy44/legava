@@ -1,7 +1,7 @@
 /// 发现页差异项回调 - 对应原 Android 项目的 ExploreDiffItemCallBack.kt
 library;
 
-import 'package:legado_flutter/data/entities/book_source_part.dart';
+import 'package:legava_flutter/data/entities/book_source_part.dart';
 
 /// 发现页差异项回调
 ///

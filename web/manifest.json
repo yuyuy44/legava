@@ -1,11 +1,11 @@
 {
-    "name": "legado_flutter",
-    "short_name": "legado_flutter",
+    "name": "新阅",
+    "short_name": "新阅",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "新阅 - Flutter版",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:webdav_plus/webdav_plus.dart';
 
-import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legava_flutter/constants/app_log.dart';
 import '../../models/analyze_rule/analyze_url.dart';
 import 'authorization.dart';
 import 'web_dav_exception.dart';

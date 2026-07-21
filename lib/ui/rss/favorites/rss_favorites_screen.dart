@@ -4,10 +4,10 @@ library;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/rss_star.dart';
-import 'package:legado_flutter/ui/rss/favorites/rss_favorites_adapter.dart';
-import 'package:legado_flutter/ui/rss/read/read_rss_activity.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/rss_star.dart';
+import 'package:legava_flutter/ui/rss/favorites/rss_favorites_adapter.dart';
+import 'package:legava_flutter/ui/rss/read/read_rss_activity.dart';
 
 /// RSS 收藏列表页面
 class RssFavoritesScreen extends ConsumerStatefulWidget {

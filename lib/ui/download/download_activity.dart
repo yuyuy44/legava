@@ -5,8 +5,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/models/download_view_model.dart';
-import 'package:legado_flutter/services/download_service.dart';
+import 'package:legava_flutter/models/download_view_model.dart';
+import 'package:legava_flutter/services/download_service.dart';
 
 /// 下载管理页面
 class DownloadActivity extends ConsumerStatefulWidget {

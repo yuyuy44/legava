@@ -1,7 +1,7 @@
 import 'package:code_forge/code_forge.dart';
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/ui/widget/code/code_view.dart'; // CodeView
-import 'package:legado_flutter/ui/widget/text/edit_entity.dart';
+import 'package:legava_flutter/ui/widget/code/code_view.dart'; // CodeView
+import 'package:legava_flutter/ui/widget/text/edit_entity.dart';
 
 /// 书源编辑规则列表适配器 - 对应原 Android 项目的 BookSourceEditAdapter.kt
 class BookSourceEditAdapter extends StatefulWidget {

@@ -7,7 +7,7 @@ library;
 import 'dart:io';
 import 'dart:async';
 import 'package:epub_plus/epub_plus.dart';
-import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legava_flutter/constants/app_log.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:html/dom.dart' as dom;
 import 'package:image/image.dart' as img; // 图片处理库

@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/app_database.dart'; // appDb
-import 'package:legado_flutter/data/entities/http_tts.dart'; // HttpTTS
-import 'package:legado_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
-import 'package:legado_flutter/ui/login/source_login_dialog.dart'; // SourceLoginDialog
+import 'package:legava_flutter/data/app_database.dart'; // appDb
+import 'package:legava_flutter/data/entities/http_tts.dart'; // HttpTTS
+import 'package:legava_flutter/ui/about/app_log_dialog.dart'; // AppLogDialog
+import 'package:legava_flutter/ui/login/source_login_dialog.dart'; // SourceLoginDialog
 
 /// HTTP TTS 编辑对话框 - 对应原 Android 项目的 HttpTtsEditDialog.kt
 class HttpTtsEditDialog extends ConsumerStatefulWidget {

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/entities/rss_source.dart';
-import 'package:legado_flutter/helpers/rule_big_data_help.dart';
+import 'package:legava_flutter/data/entities/rss_source.dart';
+import 'package:legava_flutter/helpers/rule_big_data_help.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

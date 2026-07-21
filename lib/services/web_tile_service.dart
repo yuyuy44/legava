@@ -34,7 +34,7 @@ import 'web_service.dart'; // WebService
 /// WebTile Channel 常量
 class WebTileChannel {
   /// Channel 名称
-  static const String channelName = 'com.legado.app/tile';
+  static const String channelName = 'com.legava.app/tile';
 
   /// 更新Tile方法名
   static const String methodUpdateTile = 'updateTile';
@@ -106,7 +106,7 @@ class WebTileService {
       await HomeWidget.updateWidget(
         name: 'WebTileWidget',
         iOSName: 'WebTileWidget',
-        qualifiedAndroidName: 'com.legado.app.WebTileWidget',
+        qualifiedAndroidName: 'com.legava.app.WebTileWidget',
       );
     } catch (e) {
       // 小部件初始化失败，静默处理
@@ -187,7 +187,7 @@ class WebTileService {
       await HomeWidget.updateWidget(
         name: 'WebTileWidget',
         iOSName: 'WebTileWidget',
-        qualifiedAndroidName: 'com.legado.app.WebTileWidget',
+        qualifiedAndroidName: 'com.legava.app.WebTileWidget',
       );
     } catch (e) {
       // 更新小部件失败，静默处理

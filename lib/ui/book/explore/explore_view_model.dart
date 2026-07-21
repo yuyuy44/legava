@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legado_flutter/constants/app_log.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/search_book.dart';
-import 'package:legado_flutter/models/web_book/web_book.dart';
+import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/search_book.dart';
+import 'package:legava_flutter/models/web_book/web_book.dart';
 
 /// 加载更多状态（对应原项目 LoadMoreView 状态）
 enum LoadMoreStatus { loading, noMore, error, hasMore }

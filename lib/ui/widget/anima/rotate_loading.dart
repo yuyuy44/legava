@@ -5,7 +5,7 @@ library;
 
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
 
 /// 旋转加载动画
 class RotateLoading extends StatefulWidget {

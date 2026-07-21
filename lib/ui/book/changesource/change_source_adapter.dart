@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/entities/search_book.dart';
-import 'package:legado_flutter/utils/color_utils.dart';
+import 'package:legava_flutter/data/entities/search_book.dart';
+import 'package:legava_flutter/utils/color_utils.dart';
 
 /// 换源列表项 - 对应原 Android 项目的 item_change_source.xml
 ///

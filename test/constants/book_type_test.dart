@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legado_flutter/constants/book_type.dart';
+import 'package:legava_flutter/constants/book_type.dart';
 
 void main() {
   group('BookType', () {

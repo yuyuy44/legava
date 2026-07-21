@@ -3,9 +3,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/models/check_source.dart';
-import 'package:legado_flutter/constants/prefer_key.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/models/check_source.dart';
+import 'package:legava_flutter/constants/prefer_key.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
 
 /// 书源检测配置对话框
 class CheckSourceConfigDialog extends ConsumerStatefulWidget {

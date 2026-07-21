@@ -2,10 +2,10 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/entities/rss_source.dart';
-import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
-import 'package:legado_flutter/ui/association/add_to_bookshelf_dialog.dart';
-import 'package:legado_flutter/ui/rss/read/read_rss_activity.dart';
+import 'package:legava_flutter/data/entities/rss_source.dart';
+import 'package:legava_flutter/ui/book/search/book_search_activity.dart';
+import 'package:legava_flutter/ui/association/add_to_bookshelf_dialog.dart';
+import 'package:legava_flutter/ui/rss/read/read_rss_activity.dart';
 
 /// RSS JS 扩展类
 class RssJsExtensions {

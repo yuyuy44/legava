@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:test/test.dart';
-import 'package:legado_flutter/helpers/executor_service.dart';
+import 'package:legava_flutter/helpers/executor_service.dart';
 
 void main() {
   group('GlobalExecutor', () {

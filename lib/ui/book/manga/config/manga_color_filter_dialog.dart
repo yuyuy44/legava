@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/helpers/config/theme_config.dart'; // ThemeConfig
-import 'package:legado_flutter/utils/color_utils.dart'; // ColorUtils
+import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava_flutter/helpers/config/theme_config.dart'; // ThemeConfig
+import 'package:legava_flutter/utils/color_utils.dart'; // ColorUtils
 import '../../read/config/draggable_sheet.dart'; // DraggableSheet
 import 'manga_color_filter_config.dart';
 

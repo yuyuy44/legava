@@ -7,12 +7,12 @@ import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:legado_flutter/constants/prefer_key.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
-import 'package:legado_flutter/ui/book/read/open_read_book.dart';
-import 'package:legado_flutter/ui/main/main_activity.dart';
+import 'package:legava_flutter/constants/prefer_key.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/ui/book/read/open_read_book.dart';
+import 'package:legava_flutter/ui/main/main_activity.dart';
 
 /// 欢迎页（启动页）
 class WelcomeActivity extends StatefulWidget {
@@ -46,7 +46,7 @@ class _WelcomeActivityState extends State<WelcomeActivity> {
     // 对应原项目 WelcomeActivity：从桌面重启时直接 finish，避免重复实例化入口类
     if (Platform.isAndroid) {
       try {
-        const platform = MethodChannel('com.legado.flutter/platform');
+        const platform = MethodChannel('com.legava.flutter/platform');
         final broughtToFront =
             await platform.invokeMethod<bool>('isBroughtToFront') ?? false;
         if (broughtToFront && mounted) {

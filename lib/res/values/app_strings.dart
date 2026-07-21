@@ -13,13 +13,13 @@ class AppStrings {
   // ==================== App ====================
 
   /// 对应原项目 R.string.app_name
-  static const String appName = 'Legado';
+  static const String appName = 'Legava';
   /// 对应原项目 R.string.app_name_a
-  static const String appNameA = 'Legado·A';
+  static const String appNameA = 'Legava·A';
   /// 对应原项目 R.string.receiving_shared_label
-  static const String receivingSharedLabel = 'Legado·search';
+  static const String receivingSharedLabel = 'Legava·search';
   /// 对应原项目 R.string.tip_perm_request_storage
-  static const String tipPermRequestStorage = 'Legado needs storage access to find and read books. please go "App Settings" to allow "Storage permission".';
+  static const String tipPermRequestStorage = 'Legava needs storage access to find and read books. please go "App Settings" to allow "Storage permission".';
 
   // ==================== Other ====================
 
@@ -28,11 +28,11 @@ class AppStrings {
   /// 对应原项目 R.string.menu_restore
   static const String menuRestore = 'Restore';
   /// 对应原项目 R.string.menu_import_old
-  static const String menuImportOld = 'Import Legado data';
+  static const String menuImportOld = 'Import Legava data';
   /// 对应原项目 R.string.webdav_cache_backup
   static const String webdavCacheBackup = 'Offline cache book backup';
   /// 对应原项目 R.string.webdav_cache_backup_s
-  static const String webdavCacheBackupS = 'Export to local and back up to the exports directory under the legado folder';
+  static const String webdavCacheBackupS = 'Export to local and back up to the exports directory under the legava folder';
   /// 对应原项目 R.string.backup_path
   static const String backupPath = 'Backup to';
   /// 对应原项目 R.string.select_backup_path
@@ -200,7 +200,7 @@ class AppStrings {
   /// 对应原项目 R.string.about_description
   static const String aboutDescription = '　　 This is an open source reading software newly developed by Kotlin, welcome to join us.';
   /// 对应原项目 R.string.app_share_description
-  static const String appShareDescription = 'Legado (YueDu 3.0) download link：\n https://github.com/gedoor/legado/releases';
+  static const String appShareDescription = 'Legava (YueDu 3.0) download link：';
   /// 对应原项目 R.string.version_name
   static const String versionName = 'Version %s';
   /// 对应原项目 R.string.pt_background_verification
@@ -1285,7 +1285,7 @@ class AppStrings {
   /// 对应原项目 R.string.a10_permission_toast
   static const String a10PermissionToast = 'Android 10+ unable to read and write file due to permission restrictions';
   /// 对应原项目 R.string.add_to_text_context_menu_s
-  static const String addToTextContextMenuS = 'Long tap to display Legado·Search in the operation menu';
+  static const String addToTextContextMenuS = 'Long tap to display Legava·Search in the operation menu';
   /// 对应原项目 R.string.add_to_text_context_menu_t
   static const String addToTextContextMenuT = 'Text operation display Search';
   /// 对应原项目 R.string.record_log
@@ -1371,7 +1371,7 @@ class AppStrings {
   /// 对应原项目 R.string.request_permission
   static const String requestPermission = 'Tap to grant permission';
   /// 对应原项目 R.string.tip_local_perm_request_storage
-  static const String tipLocalPermRequestStorage = 'Legado needs Storage permission, please tap the "Grant Permission" button below, or go to "Settings"-"Application Permissions"-to open the required permission. If the permission is still not work, please tap "Select Folder" in the upper right corner to use the system folder picker.';
+  static const String tipLocalPermRequestStorage = 'Legava needs Storage permission, please tap the "Grant Permission" button below, or go to "Settings"-"Application Permissions"-to open the required permission. If the permission is still not work, please tap "Select Folder" in the upper right corner to use the system folder picker.';
   /// 对应原项目 R.string.alouding_disable
   static const String aloudingDisable = 'The selected text cannot be spoken in full text speech';
   /// 对应原项目 R.string.read_body_to_lh
@@ -1391,7 +1391,7 @@ class AppStrings {
   /// 对应原项目 R.string.other
   static const String other = 'Other';
   /// 对应原项目 R.string.official_account
-  static const String officialAccount = '开源阅读';
+  static const String officialAccount = '';
   /// 对应原项目 R.string.follow_official_account
   static const String followOfficialAccount = 'Follow WeChat Official Accounts';
   /// 对应原项目 R.string.wechat
@@ -1399,7 +1399,7 @@ class AppStrings {
   /// 对应原项目 R.string.thanks
   static const String thanks = 'Supporting me will be appreciated';
   /// 对应原项目 R.string.about_official_account
-  static const String aboutOfficialAccount = 'Official Accounts[开源阅读]';
+  static const String aboutOfficialAccount = 'Official Accounts';
   /// 对应原项目 R.string.source_auto_changing
   static const String sourceAutoChanging = 'Changing source';
   /// 对应原项目 R.string.click_to_apply
@@ -1494,7 +1494,7 @@ class AppStrings {
   /// 对应原项目 R.string.qq_collection_qr_code
   static const String qqCollectionQrCode = 'QQ Collection QR code';
   /// 对应原项目 R.string.contributors_summary
-  static const String contributorsSummary = 'gedoor,Invinciblelee,Xwite etc. Checking in github for details';
+  static const String contributorsSummary = '';
   /// 对应原项目 R.string.clear_cache_summary
   static const String clearCacheSummary = 'Clear the cache of the downloaded books and fonts';
   /// 对应原项目 R.string.default_cover
@@ -2455,11 +2455,11 @@ class AppStrings {
   /// 对应原项目 R.string.pk_bookshelf_px (translatable="false")
   static const String pkBookshelfPx = 'bookshelf_px';
   /// 对应原项目 R.string.legado_gzh (translatable="false")
-  static const String legadoGzh = '开源阅读';
+  static const String legadoGzh = '';
   /// 对应原项目 R.string.email (translatable="false")
-  static const String email = 'gekunfei@live.com';
+  static const String email = '';
   /// 对应原项目 R.string.contributors_url (translatable="false")
-  static const String contributorsUrl = 'https://github.com/gedoor/legado/graphs/contributors';
+  static const String contributorsUrl = '';
   /// 对应原项目 R.string.http_ip (translatable="false")
   static const String httpIp = 'http://%1\$s:%2\$d';
   /// 对应原项目 R.string.git_hub (translatable="false")

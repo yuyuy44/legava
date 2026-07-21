@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/txt_toc_rule.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/txt_toc_rule.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
 
 /// TXT 目录规则对话框 - 对应原 Android 项目的 TxtTocRuleDialog
 class TxtTocRuleDialog extends ConsumerStatefulWidget {

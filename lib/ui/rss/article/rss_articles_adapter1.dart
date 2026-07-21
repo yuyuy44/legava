@@ -5,9 +5,9 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/entities/rss_article.dart';
-import 'package:legado_flutter/ui/rss/article/base_rss_articles_adapter.dart';
-import 'package:legado_flutter/ui/widget/recycler/load_more_view.dart';
+import 'package:legava_flutter/data/entities/rss_article.dart';
+import 'package:legava_flutter/ui/rss/article/base_rss_articles_adapter.dart';
+import 'package:legava_flutter/ui/widget/recycler/load_more_view.dart';
 
 /// RSS 文章适配器样式1（列表布局）
 class RssArticlesAdapter1 extends StatefulWidget {

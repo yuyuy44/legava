@@ -7,7 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
 
 /// 平滑复选框
 class SmoothCheckBox extends StatefulWidget {

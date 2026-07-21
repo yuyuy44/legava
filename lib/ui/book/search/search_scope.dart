@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart'; // ChangeNotifier
-import 'package:legado_flutter/data/app_database.dart'; // appDb
-import 'package:legado_flutter/data/entities/book_source_part.dart'; // BookSourcePart
-import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava_flutter/data/app_database.dart'; // appDb
+import 'package:legava_flutter/data/entities/book_source_part.dart'; // BookSourcePart
+import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
 
 /// 搜索范围 - 对应原 Android 项目的 SearchScope.kt
 class SearchScope extends ChangeNotifier {

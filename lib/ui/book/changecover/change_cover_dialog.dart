@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/ui/widget/image/cover_image_view.dart';
+import 'package:legava_flutter/ui/widget/image/cover_image_view.dart';
 import 'change_cover_view_model.dart';
 
 /// 封面更换对话框 - 对应原 Android 项目的 ChangeCoverDialog

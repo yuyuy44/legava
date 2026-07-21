@@ -180,7 +180,7 @@ class AppFreezeMonitor with WidgetsBindingObserver {
   /// 对应原项目: AppFreezeMonitor.init() 中注册 ScreenStatusReceiver
   /// 通过 EventChannel 接收 Android 端的 ACTION_SCREEN_ON/OFF 广播
   void _registerScreenEventChannel() {
-    const eventChannel = EventChannel('com.legado.flutter/screen_status');
+    const eventChannel = EventChannel('com.legava.flutter/screen_status');
     _screenReceiver = ScreenStatusReceiver();
     _screenEventSub = eventChannel.receiveBroadcastStream().listen(
       (event) {

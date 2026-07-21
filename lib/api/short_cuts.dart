@@ -45,7 +45,7 @@ import 'package:flutter/services.dart'; // MethodChannel
 /// - Flutter MethodChannel：待实现
 class ShortCuts {
   /// MethodChannel 名称
-  static const _channel = MethodChannel('com.legado.shortcuts');
+  static const _channel = MethodChannel('com.legava.shortcuts');
 
   /// 构建快捷方式（跨平台）
   ///

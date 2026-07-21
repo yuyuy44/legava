@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Clipboard
 import 'dart:convert'; // jsonDecode, jsonEncode
-import 'package:legado_flutter/data/entities/txt_toc_rule.dart';
+import 'package:legava_flutter/data/entities/txt_toc_rule.dart';
 
 /// TXT 目录规则编辑对话框 - 对应原 Android 项目的 TxtTocRuleEditDialog.kt
 class TxtTocRuleEditDialog extends StatefulWidget {

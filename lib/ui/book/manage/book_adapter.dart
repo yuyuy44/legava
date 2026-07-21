@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/entities/book.dart';
-import 'package:legado_flutter/data/entities/book_group.dart';
+import 'package:legava_flutter/data/entities/book.dart';
+import 'package:legava_flutter/data/entities/book_group.dart';
 
 /// 书籍列表项 - 对应原 Android 项目的 BookAdapter
 class BookAdapter extends StatelessWidget {

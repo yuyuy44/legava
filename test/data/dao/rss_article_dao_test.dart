@@ -1,10 +1,10 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database_schema.dart';
-import 'package:legado_flutter/data/dao/rss_article_dao.dart';
-import 'package:legado_flutter/data/dao/rss_read_record_dao.dart';
-import 'package:legado_flutter/data/entities/rss_article.dart' as ra;
-import 'package:legado_flutter/data/entities/rss_read_record.dart' as rrr;
+import 'package:legava_flutter/data/app_database_schema.dart';
+import 'package:legava_flutter/data/dao/rss_article_dao.dart';
+import 'package:legava_flutter/data/dao/rss_read_record_dao.dart';
+import 'package:legava_flutter/data/entities/rss_article.dart' as ra;
+import 'package:legava_flutter/data/entities/rss_read_record.dart' as rrr;
 
 AppDatabase createTestDb() {
   return AppDatabase(NativeDatabase.memory());

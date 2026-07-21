@@ -10,11 +10,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:charset/charset.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/txt_toc_rule.dart';
-import 'package:legado_flutter/helpers/default_data.dart';
-import 'package:legado_flutter/utils/encoding_detect.dart';
-import 'package:legado_flutter/utils/utf8_bom_utils.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/txt_toc_rule.dart';
+import 'package:legava_flutter/helpers/default_data.dart';
+import 'package:legava_flutter/utils/encoding_detect.dart';
+import 'package:legava_flutter/utils/utf8_bom_utils.dart';
 
 import '../../data/entities/book.dart';
 import '../../data/entities/book_chapter.dart';

@@ -13,8 +13,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
-import 'package:legado_flutter/utils/svg_utils.dart';
-import 'package:legado_flutter/utils/string_extensions.dart';
+import 'package:legava_flutter/utils/svg_utils.dart';
+import 'package:legava_flutter/utils/string_extensions.dart';
 
 /// 图片加载器
 class ImageLoader {

@@ -16,31 +16,31 @@ import 'dart:io'; // File
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'; // ProviderScope, BuildContextX
-import 'package:legado_flutter/constants/app_log.dart'; // AppLog
-import 'package:legado_flutter/constants/event_bus.dart'; // EventBus, postEvent
-import 'package:legado_flutter/data/app_database.dart'; // appDb
-import 'package:legado_flutter/data/entities/book.dart'; // Book
-import 'package:legado_flutter/data/entities/book_group.dart'; // BookGroup
-import 'package:legado_flutter/data/entities/book_source.dart'; // BookSource
-import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook
+import 'package:legava_flutter/constants/app_log.dart'; // AppLog
+import 'package:legava_flutter/constants/event_bus.dart'; // EventBus, postEvent
+import 'package:legava_flutter/data/app_database.dart'; // appDb
+import 'package:legava_flutter/data/entities/book.dart'; // Book
+import 'package:legava_flutter/data/entities/book_group.dart'; // BookGroup
+import 'package:legava_flutter/data/entities/book_source.dart'; // BookSource
+import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava_flutter/models/web_book/web_book.dart'; // WebBook
 // AppStrings
-import 'package:legado_flutter/res/values/app_arrays.dart'; // AppArrays
-import 'package:legado_flutter/res/values/app_arrays_localized.dart'; // LocalizedAppArrays
-import 'package:legado_flutter/ui/book/group/group_manage_dialog.dart'; // GroupManageDialog
-import 'package:legado_flutter/ui/book/import/local/import_local_activity.dart'; // ImportBookScreen
-import 'package:legado_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
-import 'package:legado_flutter/ui/book/read/open_read_book.dart';
-import 'package:legado_flutter/ui/book/search/book_search_activity.dart'; // SearchScreen
-import 'package:legado_flutter/ui/file/file_picker_dialog.dart'; // FilePickerDialog
-import 'package:legado_flutter/ui/file/handle_file_contract.dart'; // HandleFileContract
-import 'package:legado_flutter/ui/main/bookshelf/bookshelf_view_model.dart'; // bookshelfProvider
-import 'package:legado_flutter/ui/main/bookshelf/style2/bookshelf_fragment2.dart'; // BookshelfFragment2
-import 'package:legado_flutter/ui/main/bookshelf/style1/bookshelf_fragment1.dart'; // BookshelfFragment1
-import 'package:legado_flutter/ui/qrcode/qrcode_result.dart'; // QrCodeResult
-import 'package:legado_flutter/ui/widget/dialog/wait_dialog.dart'; // showWaitDialog, hideWaitDialog
-import 'package:legado_flutter/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
-import 'package:legado_flutter/utils/json_extensions.dart'; // JsonExtensions.decodeInIsolate
+import 'package:legava_flutter/res/values/app_arrays.dart'; // AppArrays
+import 'package:legava_flutter/res/values/app_arrays_localized.dart'; // LocalizedAppArrays
+import 'package:legava_flutter/ui/book/group/group_manage_dialog.dart'; // GroupManageDialog
+import 'package:legava_flutter/ui/book/import/local/import_local_activity.dart'; // ImportBookScreen
+import 'package:legava_flutter/ui/book/info/book_info_activity.dart'; // BookInfoActivity
+import 'package:legava_flutter/ui/book/read/open_read_book.dart';
+import 'package:legava_flutter/ui/book/search/book_search_activity.dart'; // SearchScreen
+import 'package:legava_flutter/ui/file/file_picker_dialog.dart'; // FilePickerDialog
+import 'package:legava_flutter/ui/file/handle_file_contract.dart'; // HandleFileContract
+import 'package:legava_flutter/ui/main/bookshelf/bookshelf_view_model.dart'; // bookshelfProvider
+import 'package:legava_flutter/ui/main/bookshelf/style2/bookshelf_fragment2.dart'; // BookshelfFragment2
+import 'package:legava_flutter/ui/main/bookshelf/style1/bookshelf_fragment1.dart'; // BookshelfFragment1
+import 'package:legava_flutter/ui/qrcode/qrcode_result.dart'; // QrCodeResult
+import 'package:legava_flutter/ui/widget/dialog/wait_dialog.dart'; // showWaitDialog, hideWaitDialog
+import 'package:legava_flutter/utils/network_utils.dart'; // NetworkUtils.getBaseUrl
+import 'package:legava_flutter/utils/json_extensions.dart'; // JsonExtensions.decodeInIsolate
 
 import 'style1/books/base_books_adapter.dart'; // BookItem
 import 'style1/books/books_fragment.dart'; // BooksFragment, BookshelfStyle

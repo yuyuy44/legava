@@ -10,9 +10,9 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/app_database.dart'; // appDb
-import 'package:legado_flutter/data/entities/keyboard_assist.dart'; // KeyboardAssist
-import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legava_flutter/data/app_database.dart'; // appDb
+import 'package:legava_flutter/data/entities/keyboard_assist.dart'; // KeyboardAssist
+import 'package:legava_flutter/constants/app_log.dart';
 
 /// 辅助按键配置对话框
 class KeyboardAssistsConfig extends StatefulWidget {

@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_tts/flutter_tts.dart'; // FlutterTts
-import 'package:legado_flutter/helpers/default_data.dart'; // DefaultData
+import 'package:legava_flutter/helpers/default_data.dart'; // DefaultData
 
 /// 朗读引擎 ViewModel - 对应原 Android 项目的 SpeakEngineViewModel.kt
 class SpeakEngineViewModel extends StateNotifier<void> {

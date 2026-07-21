@@ -3,8 +3,8 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/entities/rss_read_record.dart';
-import 'package:legado_flutter/ui/rss/article/rss_sort_view_model.dart';
+import 'package:legava_flutter/data/entities/rss_read_record.dart';
+import 'package:legava_flutter/ui/rss/article/rss_sort_view_model.dart';
 
 /// RSS 阅读记录对话框
 class ReadRecordDialog extends ConsumerStatefulWidget {

@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legado_flutter/utils/collection_extensions.dart';
+import 'package:legava_flutter/utils/collection_extensions.dart';
 
 void main() {
   group('ListExtensions', () {

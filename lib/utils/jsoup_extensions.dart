@@ -7,7 +7,7 @@
 library;
 
 import 'package:html/dom.dart' as dom;
-import 'package:legado_flutter/utils/string_extensions.dart';
+import 'package:legava_flutter/utils/string_extensions.dart';
 
 /// dom.Element 扩展 - Jsoup 风格的文本提取和命名空间查询
 extension JsoupElementExtensions on dom.Element {

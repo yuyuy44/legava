@@ -6,12 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart'; // Clipboard, ClipboardData
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/entities/book.dart'; // Book
-import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
-import 'package:legado_flutter/helpers/config/read_tip_config.dart'; // ReadTipConfig
-import 'package:legado_flutter/models/read_book.dart'; // ReadBook
-import 'package:legado_flutter/ui/widget/battery_view.dart'; // BatteryView
+import 'package:legava_flutter/data/entities/book.dart'; // Book
+import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legava_flutter/helpers/config/read_tip_config.dart'; // ReadTipConfig
+import 'package:legava_flutter/models/read_book.dart'; // ReadBook
+import 'package:legava_flutter/ui/widget/battery_view.dart'; // BatteryView
 import 'package:share_plus/share_plus.dart'; // SharePlus
 import 'package:url_launcher/url_launcher.dart'; // launchUrl
 

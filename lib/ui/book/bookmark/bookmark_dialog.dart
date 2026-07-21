@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/entities/bookmark.dart';
+import 'package:legava_flutter/data/entities/bookmark.dart';
 
 /// 书签编辑对话框 - 对应原 Android 项目的 BookmarkDialog
 class BookmarkDialog extends StatefulWidget {

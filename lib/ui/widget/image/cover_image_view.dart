@@ -13,11 +13,11 @@ import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/constants/app_pattern.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
-import 'package:legado_flutter/models/book_cover.dart';
-import 'package:legado_flutter/utils/network_utils.dart';
+import 'package:legava_flutter/constants/app_pattern.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/models/book_cover.dart';
+import 'package:legava_flutter/utils/network_utils.dart';
 
 /// 封面图片视图组件
 ///

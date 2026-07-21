@@ -33,7 +33,7 @@ class ScreenOffTimeHelper {
 
   /// 平台方法通道（与 MainActivity.kt 的 CHANNEL 一致）
   static const MethodChannel _channel =
-      MethodChannel('com.legado.flutter/platform');
+      MethodChannel('com.legava.flutter/platform');
 
   /// 缓存的系统息屏时间（毫秒）
   static int? _cachedValue;

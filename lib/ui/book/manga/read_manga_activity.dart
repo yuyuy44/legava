@@ -5,24 +5,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:io';
 import 'package:screen_brightness/screen_brightness.dart'; // ScreenBrightness
-import 'package:legado_flutter/data/entities/book.dart'; // Book
-import 'package:legado_flutter/data/entities/book_progress.dart'; // BookProgress
-import 'package:legado_flutter/models/read_manga.dart'; // ReadMangaNotifier, readMangaProvider
-import 'package:legado_flutter/constants/event_bus.dart'
+import 'package:legava_flutter/data/entities/book.dart'; // Book
+import 'package:legava_flutter/data/entities/book_progress.dart'; // BookProgress
+import 'package:legava_flutter/models/read_manga.dart'; // ReadMangaNotifier, readMangaProvider
+import 'package:legava_flutter/constants/event_bus.dart'
     as event_bus; // EventBus
-import 'package:legado_flutter/utils/event_bus_extensions.dart'; // eventBus
-import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/constants/book_type.dart'; // BookType
-import 'package:legado_flutter/helpers/book/book_extensions.dart'; // isImage, removeType
-import 'package:legado_flutter/receivers/network_changed_listener.dart'; // NetworkChangedListener
-import 'package:legado_flutter/helpers/storage/backup.dart'; // Backup
-import 'package:legado_flutter/utils/network_utils.dart'; // NetworkUtils
-import 'package:legado_flutter/constants/app_log.dart'; // AppLog
-import 'package:legado_flutter/res/values/app_colors.dart'; // AppColors
-import 'package:legado_flutter/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
-import 'package:legado_flutter/ui/widget/text/accent_bg_text_view.dart'; // AccentBgTextView
-import 'package:legado_flutter/ui/book/read/chapter_web_view_page.dart'; // ChapterWebViewPage
-import 'package:legado_flutter/utils/color_utils.dart'; // ColorUtils
+import 'package:legava_flutter/utils/event_bus_extensions.dart'; // eventBus
+import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava_flutter/constants/book_type.dart'; // BookType
+import 'package:legava_flutter/helpers/book/book_extensions.dart'; // isImage, removeType
+import 'package:legava_flutter/receivers/network_changed_listener.dart'; // NetworkChangedListener
+import 'package:legava_flutter/helpers/storage/backup.dart'; // Backup
+import 'package:legava_flutter/utils/network_utils.dart'; // NetworkUtils
+import 'package:legava_flutter/constants/app_log.dart'; // AppLog
+import 'package:legava_flutter/res/values/app_colors.dart'; // AppColors
+import 'package:legava_flutter/ui/widget/popup_action.dart'; // AccentCheckedPopupMenuItem
+import 'package:legava_flutter/ui/widget/text/accent_bg_text_view.dart'; // AccentBgTextView
+import 'package:legava_flutter/ui/book/read/chapter_web_view_page.dart'; // ChapterWebViewPage
+import 'package:legava_flutter/utils/color_utils.dart'; // ColorUtils
 import 'package:url_launcher/url_launcher.dart'; // url_launcher
 import 'config/manga_footer_setting_dialog.dart'; // MangaFooterSettingDialog
 import 'config/manga_footer_config.dart'; // MangaFooterConfig

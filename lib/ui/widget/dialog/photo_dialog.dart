@@ -10,9 +10,9 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:legado_flutter/models/read_book.dart'; // ReadBook
-import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
-import 'package:legado_flutter/data/app_database.dart'; // appDb
+import 'package:legava_flutter/models/read_book.dart'; // ReadBook
+import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
+import 'package:legava_flutter/data/app_database.dart'; // appDb
 
 /// 图片预览对话框
 class PhotoDialog extends ConsumerStatefulWidget {

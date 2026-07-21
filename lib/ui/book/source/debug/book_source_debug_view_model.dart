@@ -2,11 +2,11 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/book_source.dart';
-import 'package:legado_flutter/data/entities/rule/explore_kind.dart';
-import 'package:legado_flutter/models/debug.dart';
-import 'package:legado_flutter/helpers/source/book_source_extensions.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/book_source.dart';
+import 'package:legava_flutter/data/entities/rule/explore_kind.dart';
+import 'package:legava_flutter/models/debug.dart';
+import 'package:legava_flutter/helpers/source/book_source_extensions.dart';
 
 /// 调试日志项
 class DebugLogItem {

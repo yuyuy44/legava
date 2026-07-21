@@ -8,7 +8,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
 
 /// 自动完成文本视图（对齐原项目 AutoCompleteTextView.kt Line 23-79）
 class AppAutoCompleteTextView extends StatefulWidget {

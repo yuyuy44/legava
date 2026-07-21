@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/entities/book_chapter.dart';
-import 'package:legado_flutter/data/entities/replace_rule.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/data/entities/book_chapter.dart';
+import 'package:legava_flutter/data/entities/replace_rule.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
 
 /// 章节列表项 - 对应原 Android 项目的 item_chapter_list.xml
 class ChapterListAdapter extends StatelessWidget {

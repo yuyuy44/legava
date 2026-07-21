@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/utils/qrcode_utils.dart';
+import 'package:legava_flutter/utils/qrcode_utils.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

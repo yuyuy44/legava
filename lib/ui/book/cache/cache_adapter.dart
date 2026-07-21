@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/entities/book.dart';
-import 'package:legado_flutter/utils/color_utils.dart';
+import 'package:legava_flutter/data/entities/book.dart';
+import 'package:legava_flutter/utils/color_utils.dart';
 
 /// 缓存列表项 - 对应原 Android 项目的 item_download.xml
 class CacheAdapter extends StatelessWidget {

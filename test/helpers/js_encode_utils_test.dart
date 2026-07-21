@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:test/test.dart';
-import 'package:legado_flutter/helpers/js_encode_utils.dart';
+import 'package:legava_flutter/helpers/js_encode_utils.dart';
 
 void main() {
   // ==================== Known test vectors ====================

@@ -1,7 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:flutter/foundation.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/helpers/book/content_processor.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/helpers/book/content_processor.dart';
 import 'dart:convert';
 import '../../constants/constants.dart';
 import '../../helpers/book/book_help.dart';

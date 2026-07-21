@@ -1,9 +1,9 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database_schema.dart'
+import 'package:legava_flutter/data/app_database_schema.dart'
     hide SearchKeyword;
-import 'package:legado_flutter/data/dao/search_keyword_dao.dart';
-import 'package:legado_flutter/data/entities/search_keyword.dart';
+import 'package:legava_flutter/data/dao/search_keyword_dao.dart';
+import 'package:legava_flutter/data/entities/search_keyword.dart';
 
 AppDatabase createTestDb() {
   return AppDatabase(NativeDatabase.memory());

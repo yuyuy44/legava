@@ -3,7 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:legado_flutter/utils/qrcode_utils.dart'; // QRCodeUtils
+import 'package:legava_flutter/utils/qrcode_utils.dart'; // QRCodeUtils
 import 'qrcode_fragment.dart';
 import 'scan_result_callback.dart';
 

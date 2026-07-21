@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/entities/txt_toc_rule.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/data/entities/txt_toc_rule.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
 
 /// TXT 目录规则列表项 - 对应原 Android 项目的 TxtTocRuleAdapter.kt
 class TxtTocRuleAdapter extends StatelessWidget {

@@ -1,4 +1,4 @@
-package com.example.legado_flutter
+package io.legava.app
 
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
@@ -20,8 +20,8 @@ import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
 
-    private val CHANNEL = "com.legado.flutter/platform"
-    private val SCREEN_EVENT_CHANNEL = "com.legado.flutter/screen_status"
+    private val CHANNEL = "com.legava.flutter/platform"
+    private val SCREEN_EVENT_CHANNEL = "com.legava.flutter/screen_status"
 
     private var screenReceiver: BroadcastReceiver? = null
     private var screenEventSink: EventChannel.EventSink? = null

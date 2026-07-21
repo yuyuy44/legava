@@ -3,13 +3,13 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/models/book_cover.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/models/book_cover.dart';
 import 'package:file_selector/file_selector.dart';
 import 'dart:io';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
-import 'package:legado_flutter/utils/md5_utils.dart';
+import 'package:legava_flutter/utils/md5_utils.dart';
 import 'cover_rule_config_dialog.dart';
 
 /// 封面设置 Fragment

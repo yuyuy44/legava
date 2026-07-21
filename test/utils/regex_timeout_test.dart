@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/utils/regex_extensions.dart';
-import 'package:legado_flutter/exceptions/regex_timeout_exception.dart';
+import 'package:legava_flutter/utils/regex_extensions.dart';
+import 'package:legava_flutter/exceptions/regex_timeout_exception.dart';
 import '../helpers/test_setup.dart';
 
 void main() {

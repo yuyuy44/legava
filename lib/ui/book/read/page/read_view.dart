@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/entities/book.dart'; // Book
-import 'package:legado_flutter/helpers/config/app_config.dart'; // AppConfig
-import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ✅ 新增 - 读取配置
-import 'package:legado_flutter/helpers/config/read_tip_config.dart'; // ReadTipConfig
-import 'package:legado_flutter/helpers/config/theme_config.dart'; // ThemeConfig
-import 'package:legado_flutter/models/read_aloud.dart';
-import 'package:legado_flutter/models/read_book.dart';
-import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
+import 'package:legava_flutter/data/entities/book.dart'; // Book
+import 'package:legava_flutter/helpers/config/app_config.dart'; // AppConfig
+import 'package:legava_flutter/helpers/config/read_book_config.dart'; // ✅ 新增 - 读取配置
+import 'package:legava_flutter/helpers/config/read_tip_config.dart'; // ReadTipConfig
+import 'package:legava_flutter/helpers/config/theme_config.dart'; // ThemeConfig
+import 'package:legava_flutter/models/read_aloud.dart';
+import 'package:legava_flutter/models/read_book.dart';
+import 'package:legava_flutter/ui/book/read/page/provider/chapter_provider.dart';
 
 import 'auto_pager.dart';
 import 'delegate/cover_page_delegate.dart';

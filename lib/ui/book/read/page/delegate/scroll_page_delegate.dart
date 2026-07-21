@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/entities/book.dart';
-import 'package:legado_flutter/ui/book/read/page/provider/chapter_provider.dart';
+import 'package:legava_flutter/data/entities/book.dart';
+import 'package:legava_flutter/ui/book/read/page/provider/chapter_provider.dart';
 import 'horizontal_page_delegate.dart';
 
 /// 简单的速度追踪器 - 对应原 Android 项目的 VelocityTracker

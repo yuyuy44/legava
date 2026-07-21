@@ -5,7 +5,7 @@
 /// 提供 BookChapter 的字符串驻留优化方法
 library;
 
-import 'package:legado_flutter/data/entities/book_chapter.dart';
+import 'package:legava_flutter/data/entities/book_chapter.dart';
 
 /// BookChapter 扩展方法
 extension BookChapterExtensions on BookChapter {

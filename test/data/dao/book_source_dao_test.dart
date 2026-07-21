@@ -1,9 +1,9 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database_schema.dart';
-import 'package:legado_flutter/data/dao/book_source_dao.dart';
-import 'package:legado_flutter/data/entities/book_source.dart' as bs;
-import 'package:legado_flutter/data/entities/book_source_part.dart';
+import 'package:legava_flutter/data/app_database_schema.dart';
+import 'package:legava_flutter/data/dao/book_source_dao.dart';
+import 'package:legava_flutter/data/entities/book_source.dart' as bs;
+import 'package:legava_flutter/data/entities/book_source_part.dart';
 
 AppDatabase createTestDb() {
   return AppDatabase(NativeDatabase.memory());

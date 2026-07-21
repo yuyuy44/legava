@@ -10,7 +10,7 @@
 library;
 
 import 'package:audio_service/audio_service.dart';
-import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legava_flutter/constants/app_log.dart';
 
 import '../receivers/media_button_receiver.dart';
 // ReadAloudNotifier
@@ -18,7 +18,7 @@ import '../services/tts_read_aloud_service.dart'; // TtsReadAloudService
 // ReadBookNotifier
 
 /// 音频服务处理器
-class LegadoAudioHandler extends BaseAudioHandler {
+class LegavaAudioHandler extends BaseAudioHandler {
   /// ReadBookNotifier 引用（用于跳转功能）
   static dynamic _readBookNotifier;
 
@@ -31,11 +31,11 @@ class LegadoAudioHandler extends BaseAudioHandler {
   }
 
   /// 初始化音频服务
-  static Future<LegadoAudioHandler> init() async {
+  static Future<LegavaAudioHandler> init() async {
     return await AudioService.init(
-      builder: () => LegadoAudioHandler(),
+      builder: () => LegavaAudioHandler(),
       config: AudioServiceConfig(
-        androidNotificationChannelId: 'io.legado.app.channel.audio',
+        androidNotificationChannelId: 'io.legava.app.channel.audio',
         androidNotificationChannelName: '阅读朗读',
         // 修复断言失败：androidNotificationOngoing 和 androidStopForegroundOnPause 不能同时为 true/false
         // androidNotificationOngoing: true 要求通知始终存在，但会导致与 androidStopForegroundOnPause 冲突

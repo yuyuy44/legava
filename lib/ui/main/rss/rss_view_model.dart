@@ -2,9 +2,9 @@
 library;
 
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/rss_source.dart'; // RssSource
-import 'package:legado_flutter/helpers/source/source_help.dart'; // SourceHelp
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/rss_source.dart'; // RssSource
+import 'package:legava_flutter/helpers/source/source_help.dart'; // SourceHelp
 
 /// RSS 状态
 class RssState {

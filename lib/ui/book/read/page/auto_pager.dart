@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'entities/page_direction.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/helpers/config/read_book_config.dart';
-import 'package:legado_flutter/res/values/app_colors.dart';
-import 'package:legado_flutter/utils/canvasrecorder/canvas_recorder.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/helpers/config/read_book_config.dart';
+import 'package:legava_flutter/res/values/app_colors.dart';
+import 'package:legava_flutter/utils/canvasrecorder/canvas_recorder.dart';
 
 /// 自动翻页 - 对应原 Android 项目的 AutoPager.kt
 ///

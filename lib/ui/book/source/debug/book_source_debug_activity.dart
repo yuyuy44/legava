@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
-import 'package:legado_flutter/ui/qrcode/qrcode_result.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/ui/qrcode/qrcode_result.dart';
 import 'book_source_debug_view_model.dart';
 
 /// 书源调试页面 - 对应原 Android 项目的 BookSourceDebugActivity.kt

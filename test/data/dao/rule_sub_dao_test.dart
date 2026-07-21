@@ -1,8 +1,8 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database_schema.dart';
-import 'package:legado_flutter/data/dao/rule_sub_dao.dart';
-import 'package:legado_flutter/data/entities/rule_sub.dart' as rs;
+import 'package:legava_flutter/data/app_database_schema.dart';
+import 'package:legava_flutter/data/dao/rule_sub_dao.dart';
+import 'package:legava_flutter/data/entities/rule_sub.dart' as rs;
 
 AppDatabase createTestDb() {
   return AppDatabase(NativeDatabase.memory());

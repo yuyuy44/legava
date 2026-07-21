@@ -3,19 +3,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:legado_flutter/models/audio_play.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/constants/book_type.dart';
-import 'package:legado_flutter/constants/event_bus.dart' as event_constants;
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
-import 'package:legado_flutter/ui/about/app_log_dialog.dart';
-import 'package:legado_flutter/ui/login/source_login_dialog.dart';
-import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
-import 'package:legado_flutter/ui/book/toc/toc_activity.dart';
-import 'package:legado_flutter/ui/book/audio/audio_play_view_model.dart';
-import 'package:legado_flutter/ui/app_router.dart';
-import 'package:legado_flutter/utils/event_bus_extensions.dart';
+import 'package:legava_flutter/models/audio_play.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/constants/book_type.dart';
+import 'package:legava_flutter/constants/event_bus.dart' as event_constants;
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/ui/about/app_log_dialog.dart';
+import 'package:legava_flutter/ui/login/source_login_dialog.dart';
+import 'package:legava_flutter/ui/book/source/edit/book_source_edit_activity.dart';
+import 'package:legava_flutter/ui/book/toc/toc_activity.dart';
+import 'package:legava_flutter/ui/book/audio/audio_play_view_model.dart';
+import 'package:legava_flutter/ui/app_router.dart';
+import 'package:legava_flutter/utils/event_bus_extensions.dart';
 import '../changesource/change_book_source_dialog.dart'; // ChangeSourceDialog
 
 /// 音频播放界面 - 对应原 Android 项目的 AudioPlayActivity

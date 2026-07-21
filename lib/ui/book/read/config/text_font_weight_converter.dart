@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
+import 'package:legava_flutter/helpers/config/read_book_config.dart'; // ReadBookConfig
 
 /// 文本字重转换器 - 对应原 Android 项目的 TextFontWeightConverter.kt
 ///

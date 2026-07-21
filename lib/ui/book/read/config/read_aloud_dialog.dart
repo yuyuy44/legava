@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/constants/event_bus.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/models/read_aloud.dart';
-import 'package:legado_flutter/models/read_book.dart';
-import 'package:legado_flutter/utils/color_utils.dart';
+import 'package:legava_flutter/constants/event_bus.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/models/read_aloud.dart';
+import 'package:legava_flutter/models/read_book.dart';
+import 'package:legava_flutter/utils/color_utils.dart';
 import 'read_aloud_config_dialog.dart';
 
 /// 朗读对话框回调（对应原项目 ReadAloudDialog.CallBack）

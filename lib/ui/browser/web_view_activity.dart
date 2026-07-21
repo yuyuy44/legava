@@ -11,17 +11,17 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:legado_flutter/constants/app_log.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/helpers/http/cookie_store.dart';
-import 'package:legado_flutter/helpers/source/source_verification_help.dart';
-import 'package:legado_flutter/helpers/source/source_help.dart';
-import 'package:legado_flutter/models/analyze_rule/analyze_url.dart';
-import 'package:legado_flutter/models/download.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/ui/association/on_line_import_activity.dart';
-import 'package:legado_flutter/ui/browser/web_view_model.dart';
-import 'package:legado_flutter/helpers/webview_env.dart';
+import 'package:legava_flutter/constants/app_log.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/helpers/http/cookie_store.dart';
+import 'package:legava_flutter/helpers/source/source_verification_help.dart';
+import 'package:legava_flutter/helpers/source/source_help.dart';
+import 'package:legava_flutter/models/analyze_rule/analyze_url.dart';
+import 'package:legava_flutter/models/download.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/ui/association/on_line_import_activity.dart';
+import 'package:legava_flutter/ui/browser/web_view_model.dart';
+import 'package:legava_flutter/helpers/webview_env.dart';
 
 /// WebView 验证页面
 class WebViewVerificationPage extends StatefulWidget {

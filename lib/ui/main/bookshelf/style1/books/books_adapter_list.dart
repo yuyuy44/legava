@@ -2,10 +2,10 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart';
-import 'package:legado_flutter/ui/widget/image/cover_image_view.dart';
-import 'package:legado_flutter/utils/time_utils.dart' as legado_time;
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart';
+import 'package:legava_flutter/ui/widget/image/cover_image_view.dart';
+import 'package:legava_flutter/utils/time_utils.dart' as legado_time;
 import 'base_books_adapter.dart';
 
 /// 样式1列表书籍适配器

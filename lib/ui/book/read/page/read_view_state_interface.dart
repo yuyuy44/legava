@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/entities/book.dart';
+import 'package:legava_flutter/data/entities/book.dart';
 import 'entities/page_direction.dart';
 import 'entities/text_page.dart';
 import 'page_view.dart' as legado_page;

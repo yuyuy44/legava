@@ -16,7 +16,7 @@ import '../helpers/crash_handler.dart';
 import '../utils/zip_utils.dart';
 
 /// Android SAF MethodChannel（与 association_import_helper.dart 和 crash_logs_dialog.dart 共用）
-const MethodChannel _safChannel = MethodChannel('com.legado.app/saf');
+const MethodChannel _safChannel = MethodChannel('com.legava.app/saf');
 
 /// 日志保存工具类
 class LogSaveHelper {

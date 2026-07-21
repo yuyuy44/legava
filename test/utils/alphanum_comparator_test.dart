@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legado_flutter/utils/alphanum_comparator.dart';
+import 'package:legava_flutter/utils/alphanum_comparator.dart';
 
 void main() {
   group('AlphanumComparator', () {

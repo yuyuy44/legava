@@ -40,7 +40,7 @@ class _CrashLogsDialogState extends State<CrashLogsDialog> {
   bool _isLoading = true;
 
   // Android SAF MethodChannel
-  static const MethodChannel _safChannel = MethodChannel('com.legado.app/saf');
+  static const MethodChannel _safChannel = MethodChannel('com.legava.app/saf');
 
   @override
   void initState() {

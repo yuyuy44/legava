@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'toc_view_model.dart';
 import 'bookmark_adapter.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/bookmark.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/bookmark.dart';
 
 /// 书签片段 - 对应原 Android 项目的 BookmarkFragment.kt
 class BookmarkFragment extends ConsumerStatefulWidget {

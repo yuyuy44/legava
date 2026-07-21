@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/dict_rule.dart';
-import 'package:legado_flutter/constants/app_log.dart'; // AppLog
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/dict_rule.dart';
+import 'package:legava_flutter/constants/app_log.dart'; // AppLog
 
 /// 词典规则编辑对话框
 class DictRuleEditDialog extends ConsumerStatefulWidget {

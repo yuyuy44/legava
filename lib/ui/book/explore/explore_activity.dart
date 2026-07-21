@@ -2,7 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/entities/search_book.dart';
+import 'package:legava_flutter/data/entities/search_book.dart';
 import 'explore_view_model.dart';
 import '../info/book_info_activity.dart';
 

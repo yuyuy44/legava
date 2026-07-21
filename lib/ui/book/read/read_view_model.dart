@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter/foundation.dart'; // debugPrint
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/book.dart';
-import 'package:legado_flutter/data/entities/book_chapter.dart';
-import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
-import 'package:legado_flutter/helpers/book/content_processor.dart'; // ContentProcessor
-import 'package:legado_flutter/models/local_book/local_book.dart'; // LocalBookUtils
-import 'package:legado_flutter/models/web_book/web_book.dart'; // WebBook
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/book.dart';
+import 'package:legava_flutter/data/entities/book_chapter.dart';
+import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
+import 'package:legava_flutter/helpers/book/content_processor.dart'; // ContentProcessor
+import 'package:legava_flutter/models/local_book/local_book.dart'; // LocalBookUtils
+import 'package:legava_flutter/models/web_book/web_book.dart'; // WebBook
 
 /// 阅读状态
 class ReadState {

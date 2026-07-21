@@ -1362,7 +1362,7 @@ class AppConfig {
   ///
   /// Flutter 中无 Activity.recreate() 等价物，原项目通过 postEvent(RECREATE)
   /// 触发 Activity 重建以应用新主题。Flutter 端通过此 ValueNotifier 通知
-  /// LegadoApp 重建 MaterialApp，使 ThemeAdapter.lightTheme/darkTheme/themeMode
+  /// LegavaApp 重建 MaterialApp，使 ThemeAdapter.lightTheme/darkTheme/themeMode
   /// 重新求值，从而应用新的主题色和主题模式。
   ///
   /// 触发点：ThemeConfig.applyTheme 末尾递增此值（覆盖 applyDayNight 与 _upTheme 路径）

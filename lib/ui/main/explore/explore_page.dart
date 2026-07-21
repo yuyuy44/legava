@@ -3,18 +3,18 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/constants/event_bus.dart';
-import 'package:legado_flutter/data/entities/book_source_part.dart';
-import 'package:legado_flutter/data/entities/rule/explore_kind.dart';
-import 'package:legado_flutter/data/entities/rule/flex_child_style.dart';
-import 'package:legado_flutter/helpers/source/book_source_extensions.dart';
-import 'package:legado_flutter/ui/book/explore/explore_activity.dart';
-import 'package:legado_flutter/ui/book/search/book_search_activity.dart';
-import 'package:legado_flutter/ui/book/search/search_scope.dart';
-import 'package:legado_flutter/ui/book/source/edit/book_source_edit_activity.dart';
-import 'package:legado_flutter/ui/login/source_login_activity.dart';
-import 'package:legado_flutter/utils/color_utils.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/constants/event_bus.dart';
+import 'package:legava_flutter/data/entities/book_source_part.dart';
+import 'package:legava_flutter/data/entities/rule/explore_kind.dart';
+import 'package:legava_flutter/data/entities/rule/flex_child_style.dart';
+import 'package:legava_flutter/helpers/source/book_source_extensions.dart';
+import 'package:legava_flutter/ui/book/explore/explore_activity.dart';
+import 'package:legava_flutter/ui/book/search/book_search_activity.dart';
+import 'package:legava_flutter/ui/book/search/search_scope.dart';
+import 'package:legava_flutter/ui/book/source/edit/book_source_edit_activity.dart';
+import 'package:legava_flutter/ui/login/source_login_activity.dart';
+import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'explore_view_model.dart';
 
 /// 发现页面

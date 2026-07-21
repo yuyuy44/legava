@@ -1,8 +1,8 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legado_flutter/data/app_database_schema.dart' hide RssStar;
-import 'package:legado_flutter/data/dao/rss_star_dao.dart';
-import 'package:legado_flutter/data/entities/rss_star.dart';
+import 'package:legava_flutter/data/app_database_schema.dart' hide RssStar;
+import 'package:legava_flutter/data/dao/rss_star_dao.dart';
+import 'package:legava_flutter/data/entities/rss_star.dart';
 
 AppDatabase createTestDb() => AppDatabase(NativeDatabase.memory());
 

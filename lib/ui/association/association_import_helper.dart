@@ -19,7 +19,7 @@ class AssociationImportHelper {
   static final Dio _dio = HttpHelper().dio;
 
   // Android SAF MethodChannel
-  static const MethodChannel _safChannel = MethodChannel('com.legado.app/saf');
+  static const MethodChannel _safChannel = MethodChannel('com.legava.app/saf');
 
   /// 从 URL 导入 JSON 字符串
   ///

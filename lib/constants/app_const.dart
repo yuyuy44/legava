@@ -12,7 +12,7 @@ import '../helpers/update/app_release_info.dart';
 
 class AppConst {
   // 应用标签
-  static const String appTag = 'Legado';
+  static const String appTag = 'Legava';
 
   // 通知渠道ID
   static const String channelIdDownload = 'channel_download';
@@ -163,7 +163,7 @@ class AppConst {
         packageName.contains('debug') ||
         packageName.contains('test')) {
       return AppVariant.betaRelease;
-    } else if (packageName.contains('io.legado.app')) {
+    } else if (packageName.contains('io.legava.app')) {
       return AppVariant.official;
     } else {
       return AppVariant.unknown;

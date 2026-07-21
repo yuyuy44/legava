@@ -1,4 +1,4 @@
-import 'package:legado_flutter/data/entities/book_chapter.dart';
+import 'package:legava_flutter/data/entities/book_chapter.dart';
 import 'base_manga_page.dart';
 
 /// 漫画章节 - 对应原 Android 项目的 MangaChapter

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/entities/book_group.dart';
+import 'package:legava_flutter/data/entities/book_group.dart';
 import 'group_view_model.dart';
 import 'group_edit_dialog.dart';
 

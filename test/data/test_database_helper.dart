@@ -4,7 +4,7 @@
 library;
 
 import 'package:drift/native.dart';
-import 'package:legado_flutter/data/app_database_schema.dart';
+import 'package:legava_flutter/data/app_database_schema.dart';
 
 /// 创建内存数据库用于测试
 ///

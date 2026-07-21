@@ -4,7 +4,7 @@
 library;
 
 import 'package:http/http.dart' as http;
-import 'package:legado_flutter/constants/app_log.dart';
+import 'package:legava_flutter/constants/app_log.dart';
 
 /// URL 工具类
 class UrlUtils {

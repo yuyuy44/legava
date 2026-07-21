@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legado_flutter/constants/app_pattern.dart';
+import 'package:legava_flutter/constants/app_pattern.dart';
 
 void main() {
   group('AppPattern', () {

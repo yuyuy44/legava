@@ -3,7 +3,7 @@
 /// 此文件保留用于兼容性，实际展开/折叠逻辑已集成到 explore_page.dart 中
 library;
 
-import 'package:legado_flutter/data/entities/book_source_part.dart';
+import 'package:legava_flutter/data/entities/book_source_part.dart';
 
 /// 发现页适配器回调接口
 ///

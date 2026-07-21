@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/data/entities/bookmark.dart';
+import 'package:legava_flutter/data/entities/bookmark.dart';
 import 'bookmark_view_model.dart';
 import 'bookmark_dialog.dart';
 

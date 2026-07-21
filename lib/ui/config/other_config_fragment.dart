@@ -6,14 +6,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/constants/event_bus.dart';
-import 'package:legado_flutter/constants/prefer_key.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/helpers/direct_link_upload.dart';
-import 'package:legado_flutter/services/web_service.dart';
-import 'package:legado_flutter/ui/config/config_view_model.dart';
-import 'package:legado_flutter/ui/localization_config.dart';
-import 'package:legado_flutter/utils/log_utils.dart';
+import 'package:legava_flutter/constants/event_bus.dart';
+import 'package:legava_flutter/constants/prefer_key.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/helpers/direct_link_upload.dart';
+import 'package:legava_flutter/services/web_service.dart';
+import 'package:legava_flutter/ui/config/config_view_model.dart';
+import 'package:legava_flutter/ui/localization_config.dart';
+import 'package:legava_flutter/utils/log_utils.dart';
 
 import 'check_source_config_dialog.dart';
 
@@ -557,7 +557,7 @@ class _OtherConfigFragmentState extends ConsumerState<OtherConfigFragment> {
               if (changed) {
                 // 动态切换语言，无需重启应用
                 // AppConfig.language setter 会更新 localeNotifier，
-                // 触发 LegadoApp 重建 MaterialApp 应用新 locale
+                // 触发 LegavaApp 重建 MaterialApp 应用新 locale
                 final languageCode = item.$2 == 'auto' ? 'zh' : item.$2;
                 AppLocalizationsConfig.changeLanguage(languageCode);
                 AppConfig.instance.language = item.$2;

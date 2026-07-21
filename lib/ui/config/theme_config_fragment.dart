@@ -7,13 +7,13 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:legado_flutter/constants/event_bus.dart';
-import 'package:legado_flutter/helpers/config/app_config.dart';
-import 'package:legado_flutter/helpers/config/theme_config.dart'
+import 'package:legava_flutter/constants/event_bus.dart';
+import 'package:legava_flutter/helpers/config/app_config.dart';
+import 'package:legava_flutter/helpers/config/theme_config.dart'
     as theme_config_helper;
-import 'package:legado_flutter/helpers/launcher_icon_help.dart';
-import 'package:legado_flutter/utils/color_utils.dart';
-import 'package:legado_flutter/utils/md5_utils.dart';
+import 'package:legava_flutter/helpers/launcher_icon_help.dart';
+import 'package:legava_flutter/utils/color_utils.dart';
+import 'package:legava_flutter/utils/md5_utils.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 

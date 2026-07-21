@@ -1,6 +1,6 @@
-# Legado Flutter
+# 新阅 Legava
 
-开源阅读 Legado 的 Flutter 跨平台实现。
+新阅（Legava）的 Flutter 跨平台实现，参考原项目 [Legado](https://github.com/gedoor/legado) 的设计思路与功能。
 
 ## 📚 项目文档
 
@@ -36,7 +36,7 @@
 ```bash
 # 克隆项目
 git clone <repository-url>
-cd legado_flutter
+cd legava_flutter
 
 # 安装依赖
 flutter pub get
@@ -48,7 +48,7 @@ flutter run
 ## 📁 项目结构
 
 ```
-legado_flutter/
+legava_flutter/
 ├── docs/              # 📚 项目文档（所有说明文档）
 ├── lib/               # 💻 源代码
 │   ├── data/         # 数据层（Entities, DAOs, Database）
@@ -68,7 +68,7 @@ legado_flutter/
 
 ## 🔗 相关链接
 
-- [原项目 Legado](https://github.com/gedoor/legado) - Android版开源阅读
+- [原项目 Legado](https://github.com/gedoor/legado) - Android 版开源阅读（参考实现）
 - [Flutter官方文档](https://docs.flutter.dev/)
 - [Riverpod文档](https://riverpod.dev/)
 

@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/server.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/server.dart';
 
 /// 服务器列表 Notifier - 对应原 Android 项目的 ServersViewModel
 class ServersViewModel extends StateNotifier<List<Server>> {

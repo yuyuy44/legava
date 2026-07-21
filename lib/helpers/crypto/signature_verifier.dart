@@ -42,7 +42,7 @@ class SignatureVerifier {
 
   /// 平台方法通道（与 MainActivity.kt 的 CHANNEL 一致）
   static const MethodChannel _channel =
-      MethodChannel('com.legado.flutter/platform');
+      MethodChannel('com.legava.flutter/platform');
 
   /// 缓存的签名 SHA256（对齐原项目 lazy 语义，避免重复调用平台代码）
   static String? _cachedSha256;

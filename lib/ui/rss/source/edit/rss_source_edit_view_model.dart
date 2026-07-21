@@ -4,15 +4,15 @@ library;
 import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/rss_source.dart';
-import 'package:legado_flutter/helpers/cache_manager.dart';
-import 'package:legado_flutter/helpers/http/cookie_store.dart';
-import 'package:legado_flutter/helpers/http/http_helper.dart';
-import 'package:legado_flutter/helpers/rule_complete.dart';
-import 'package:legado_flutter/helpers/source/rss_source_extensions.dart';
-import 'package:legado_flutter/models/shared_js_scope.dart';
-import 'package:legado_flutter/utils/string_extensions.dart';
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/rss_source.dart';
+import 'package:legava_flutter/helpers/cache_manager.dart';
+import 'package:legava_flutter/helpers/http/cookie_store.dart';
+import 'package:legava_flutter/helpers/http/http_helper.dart';
+import 'package:legava_flutter/helpers/rule_complete.dart';
+import 'package:legava_flutter/helpers/source/rss_source_extensions.dart';
+import 'package:legava_flutter/models/shared_js_scope.dart';
+import 'package:legava_flutter/utils/string_extensions.dart';
 
 /// 订阅源编辑状态
 class RssSourceEditState {

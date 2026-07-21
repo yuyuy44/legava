@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:legado_flutter/utils/json_utils.dart';
+import 'package:legava_flutter/utils/json_utils.dart';
 
 void main() {
   group('JsonUtils', () {

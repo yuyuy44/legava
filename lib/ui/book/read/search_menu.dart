@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:legado_flutter/data/app_database.dart';
-import 'package:legado_flutter/data/entities/book.dart';
-import 'package:legado_flutter/data/entities/book_chapter.dart';
-import 'package:legado_flutter/helpers/book/book_help.dart'; // BookHelp
-import 'package:legado_flutter/helpers/book/content_processor.dart'; // ContentProcessor
-import 'package:legado_flutter/ui/book/searchContent/search_result.dart'; // SearchResult
+import 'package:legava_flutter/data/app_database.dart';
+import 'package:legava_flutter/data/entities/book.dart';
+import 'package:legava_flutter/data/entities/book_chapter.dart';
+import 'package:legava_flutter/helpers/book/book_help.dart'; // BookHelp
+import 'package:legava_flutter/helpers/book/content_processor.dart'; // ContentProcessor
+import 'package:legava_flutter/ui/book/searchContent/search_result.dart'; // SearchResult
 
 /// 搜索菜单 - 对应原 Android 项目的 SearchMenu.kt
 ///

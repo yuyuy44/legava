@@ -10,7 +10,7 @@
 /// **跨平台适配**：
 /// - 堆转储：仅支持 Android 平台（使用 CrashHandler.doHeapDump）
 /// - Logcat 日志：仅支持 Android 平台，其他平台写入提示信息
-/// - Android SAF 支持：通过 MethodChannel('com.legado.app/saf') 实现
+/// - Android SAF 支持：通过 MethodChannel('com.legava.app/saf') 实现
 library;
 
 import 'dart:io';
@@ -182,12 +182,12 @@ class _AboutActivityState extends State<AboutActivity> {
             ),
             // 关注公众号（对应原项目 gzGzh）
             // 对齐原项目 AboutActivity.kt: 使用 ForegroundColorSpan 精确高亮文本中"公众号"部分
-            // 副标题为 "公众号: LegadoReader"，仅高亮 "LegadoReader" 子串（即 gzh 名称）
+            // TODO: 原作者信息已清除，新项目所有者可在此配置自己的公众号名称
             _buildListAdapter(
               context,
               title: '关注公众号',
-              subtitle: '公众号: LegadoReader',
-              highlightSubstring: 'LegadoReader',
+              subtitle: '公众号: 暂未配置',
+              highlightSubstring: '暂未配置',
               onTap: () => _copyWeChatId(context),
             ),
           ]),
@@ -408,7 +408,14 @@ class _AboutActivityState extends State<AboutActivity> {
 
   /// 打开贡献者页面
   Future<void> _openContributorsUrl(BuildContext context) async {
-    const url = 'https://github.com/gedoor/legado/graphs/contributors';
+    // TODO: 原作者信息已清除，新项目所有者可在此填写自己的贡献者页面 URL
+    const url = '';
+    if (url.isEmpty) {
+      if (context.mounted) {
+        _showToast(context, '暂未配置贡献者链接');
+      }
+      return;
+    }
     final uri = Uri.parse(url);
 
     if (await canLaunchUrl(uri)) {
@@ -596,8 +603,15 @@ class _AboutActivityState extends State<AboutActivity> {
 
   /// 发送邮件
   Future<void> _sendEmail(BuildContext context) async {
-    const email = 'gedoor.legado@gmail.com';
-    const subject = '开源阅读反馈';
+    // TODO: 原作者信息已清除，新项目所有者可在此填写自己的反馈邮箱
+    const email = '';
+    if (email.isEmpty) {
+      if (context.mounted) {
+        _showToast(context, '暂未配置反馈邮箱');
+      }
+      return;
+    }
+    const subject = '新阅反馈';
     final body =
         '''
 设备信息:
@@ -631,7 +645,15 @@ class _AboutActivityState extends State<AboutActivity> {
 
   /// 复制微信号到剪贴板
   void _copyWeChatId(BuildContext context) {
-    const wechatId = 'LegadoReader';
+    // TODO: 原作者信息已清除，新项目所有者可在此填写自己的微信公众号 ID
+    const wechatId = '';
+
+    if (wechatId.isEmpty) {
+      if (context.mounted) {
+        _showToast(context, '暂未配置公众号');
+      }
+      return;
+    }
 
     // 使用 Flutter 的 Clipboard API
     Clipboard.setData(ClipboardData(text: wechatId));
@@ -651,7 +673,7 @@ class _AboutActivityState extends State<AboutActivity> {
       // 分享文本
       final params = ShareParams(
         text: '推荐你使用 $appName v$version - 一个自由定制的阅读软件',
-        subject: '开源阅读推荐',
+        subject: '新阅推荐',
       );
       await SharePlus.instance.share(params);
     } catch (e) {
@@ -888,7 +910,7 @@ class _AboutActivityState extends State<AboutActivity> {
   // ==================== Android SAF 支持 ====================
 
   /// Android SAF MethodChannel（与 LogSaveHelper、CrashLogsDialog 等共用）
-  static const MethodChannel _safChannel = MethodChannel('com.legado.app/saf');
+  static const MethodChannel _safChannel = MethodChannel('com.legava.app/saf');
 
   /// 通过 SAF 复制日志文件到备份目录
   ///
