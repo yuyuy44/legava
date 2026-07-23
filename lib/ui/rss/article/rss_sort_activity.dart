@@ -195,6 +195,8 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
         if (!mounted) return;
         final navigator = Navigator.of(context);
         final messenger = ScaffoldMessenger.of(context);
+        // 提前捕获本地化字符串，避免 async 后使用 BuildContext
+        final sourceUpdatedMsg = 'source_updated'.getString(context);
 
         final result = await navigator.push(
           MaterialPageRoute(
@@ -206,7 +208,7 @@ class _RssSortActivityState extends ConsumerState<RssSortActivity>
           // 重新初始化数据并更新分类列表
           await notifier.initData(widget.url);
           await _upFragments();
-          messenger.showSnackBar(SnackBar(content: Text('source_updated'.getString(context))));
+          messenger.showSnackBar(SnackBar(content: Text(sourceUpdatedMsg)));
         }
         break;
 

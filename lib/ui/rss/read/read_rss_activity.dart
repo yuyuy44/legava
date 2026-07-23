@@ -156,7 +156,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       child: Scaffold(
         appBar: AppBar(
           // 对应原项目 onPageFinished 中更新标题（修复6: 页面标题同步）
-          title: Text(_pageTitle ?? widget.title ?? 'rss_read'.getString(context)),
+          title: Text(
+            _pageTitle ?? widget.title ?? 'rss_read'.getString(context),
+          ),
           actions: [
             // 刷新按钮（对应原项目 menu_rss_refresh, showAsAction="always"）
             // 原项目逻辑：refresh { webView.reload() }，即使有内容也会 reload WebView
@@ -197,7 +199,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                       // tooltip 对齐原项目 ReadRssActivity.kt:323,326:
                       //   已收藏: R.string.in_favorites = "已收藏"
                       //   未收藏: R.string.out_favorites = "未收藏"
-                      tooltip: isStarred ? 'in_favorites'.getString(context) : 'out_favorites'.getString(context),
+                      tooltip: isStarred
+                          ? 'in_favorites'.getString(context)
+                          : 'out_favorites'.getString(context),
                     ),
                     // 朗读按钮（对应原项目 menu_aloud, showAsAction="ifRoom"）
                     IconButton(
@@ -207,7 +211,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                       // tooltip 对齐原项目 ReadRssActivity.kt:335,338:
                       //   播放中: R.string.aloud_stop = "朗读停止"
                       //   未播放: R.string.read_aloud = "朗读"
-                      tooltip: isTtsPlaying ? 'aloud_stop'.getString(context) : 'read_aloud'.getString(context),
+                      tooltip: isTtsPlaying
+                          ? 'aloud_stop'.getString(context)
+                          : 'read_aloud'.getString(context),
                     ),
                   ],
                 );
@@ -218,6 +224,10 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
             IconButton(
               icon: const Icon(Icons.share),
               onPressed: () async {
+                // 提前捕获本地化字符串，避免 async 后使用 BuildContext
+                final shareSubject =
+                    widget.title ?? 'rss_article'.getString(context);
+                final nullUrlMsg = 'null_url'.getString(context);
                 // 对应原项目 Line 168-174：优先取 WebView 当前 URL
                 String? shareUrl;
                 if (_webViewController != null) {
@@ -233,13 +243,13 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                   await SharePlus.instance.share(
                     ShareParams(
                       text: shareUrl,
-                      subject: widget.title ?? 'rss_article'.getString(context),
+                      subject: shareSubject,
                     ),
                   );
                 } else {
-                  ScaffoldMessenger.of(
-                    this.context,
-                  ).showSnackBar(SnackBar(content: Text('null_url'.getString(context))));
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    SnackBar(content: Text(nullUrlMsg)),
+                  );
                 }
               },
               tooltip: 'share'.getString(context),
@@ -255,7 +265,10 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
                 // 登录（对应原项目 Line 178-180）
                 if (getSource()?.loginUrl != null &&
                     getSource()!.loginUrl!.isNotEmpty)
-                  PopupMenuItem(value: 'login', child: Text('login'.getString(context))),
+                  PopupMenuItem(
+                    value: 'login',
+                    child: Text('login'.getString(context)),
+                  ),
               ],
               onSelected: (value) async {
                 switch (value) {
@@ -535,7 +548,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
       final directory = await getDownloadsDirectory();
       if (directory == null) {
         if (!mounted) return;
-        messenger.showSnackBar(SnackBar(content: Text('cannot_get_download_dir'.getString(context))));
+        messenger.showSnackBar(
+          SnackBar(content: Text('cannot_get_download_dir'.getString(context))),
+        );
         return;
       }
 
@@ -554,18 +569,38 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         await file.writeAsBytes(bytes);
       } else {
         if (!mounted) return;
-        messenger.showSnackBar(SnackBar(content: Text('unsupported_image_format'.getString(context))));
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('unsupported_image_format'.getString(context)),
+          ),
+        );
         return;
       }
 
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text('save_image_success_with_arg'.getString(context).replaceAll('%s', fileName))));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'save_image_success_with_arg'
+                .getString(context)
+                .replaceAll('%s', fileName),
+          ),
+        ),
+      );
     } catch (e) {
-      AppLog().put('save_image_failed_with_arg'.getString(context).replaceAll('%s', '$e'));
+      AppLog().put(
+        'save_image_failed_with_arg'.getString(context).replaceAll('%s', '$e'),
+      );
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('save_image_failed_with_arg'.getString(context).replaceAll('%s', '$e'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'save_image_failed_with_arg'
+                .getString(context)
+                .replaceAll('%s', '$e'),
+          ),
+        ),
+      );
     }
   }
 
@@ -615,19 +650,21 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
 
   /// 选择文件夹并保存图片（对应原项目 selectSaveFolder Line 274-284）
   Future<void> _selectFolderAndSave(String webPic) async {
+    // 提前捕获本地化字符串，避免 async 后使用 BuildContext
+    final selectFolderLabel = 'select_folder_to_save'.getString(context);
     try {
       // 使用下载目录作为默认保存位置
       final directory = await getDownloadsDirectory();
       if (directory == null) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('cannot_get_download_dir'.getString(context))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('cannot_get_download_dir'.getString(context))),
+        );
         return;
       }
       await _saveImage(webPic);
     } catch (e) {
-      AppLog().put('select_folder_to_save'.getString(context) + ': $e');
+      AppLog().put('$selectFolderLabel: $e');
     }
   }
 
@@ -818,7 +855,9 @@ class _ReadRssActivityState extends ConsumerState<ReadRssActivity>
         if (mounted) {
           messenger.showSnackBar(
             SnackBar(
-              content: Text('${'jump_to_another_app'.getString(context)}\n$uri'),
+              content: Text(
+                '${'jump_to_another_app'.getString(context)}\n$uri',
+              ),
               duration: const Duration(seconds: 10),
               action: SnackBarAction(
                 label: 'confirm'.getString(context),

@@ -766,6 +766,9 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                 if (!mounted) return;
                 // 删除的是当前正在使用的源时，自动换源
                 if (widget.currentBook.bookUrl == searchBook.bookUrl) {
+                  // 提前捕获本地化字符串，避免 async 后使用 BuildContext
+                  final noSourceMsg =
+                      'no_available_same_type_source'.getString(this.context);
                   final result = await notifier.autoChangeSource(
                     widget.currentBook.type,
                   );
@@ -785,7 +788,7 @@ class _ChangeSourceDialogState extends ConsumerState<ChangeSourceDialog> {
                     navigator.pop(true);
                   } else {
                     messenger.showSnackBar(
-                      SnackBar(content: Text('no_available_same_type_source'.getString(context))),
+                      SnackBar(content: Text(noSourceMsg)),
                     );
                   }
                 }

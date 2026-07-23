@@ -2,20 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localization/flutter_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:legava_flutter/constants/event_bus.dart';
-import 'package:legava_flutter/helpers/config/app_config.dart';
-import 'package:legava_flutter/helpers/book/book_extensions.dart'; // tryParesExportFileName, getExportFileName
 import 'package:legava_flutter/data/entities/book.dart';
 import 'package:legava_flutter/data/entities/book_chapter.dart';
+import 'package:legava_flutter/helpers/book/book_extensions.dart'; // tryParesExportFileName, getExportFileName
+import 'package:legava_flutter/helpers/config/app_config.dart';
 import 'package:legava_flutter/models/cache_book.dart';
 import 'package:legava_flutter/services/export_book_service.dart';
 import 'package:legava_flutter/ui/about/app_log_dialog.dart';
 import 'package:legava_flutter/ui/widget/popup_action.dart';
 import 'package:legava_flutter/utils/app_i18n.dart';
-import 'package:legava_flutter/utils/custom_export_utils.dart'; // enableCustomExport, verificationField
 import 'package:legava_flutter/utils/color_utils.dart';
-import 'cache_view_model.dart';
+import 'package:legava_flutter/utils/custom_export_utils.dart'; // enableCustomExport, verificationField
+
 import '../../file/file_picker_dialog.dart';
 import '../../file/handle_file_contract.dart';
+import 'cache_view_model.dart';
 
 /// 缓存管理界面 - 对应原 Android 项目的 CacheActivity
 class CacheActivity extends ConsumerStatefulWidget {
@@ -140,7 +141,9 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
           // 缓存下载/停止按钮（对应原项目 menu_download）
           IconButton(
             icon: Icon(isCacheBookRunning ? Icons.stop : Icons.play_arrow),
-            tooltip: isCacheBookRunning ? 'stop_cache'.getString(context) : 'start_cache'.getString(context),
+            tooltip: isCacheBookRunning
+                ? 'stop_cache'.getString(context)
+                : 'start_cache'.getString(context),
             onPressed: state.bookList.isEmpty
                 ? null
                 : () => _onDownloadPressed(notifier, isCacheBookRunning),
@@ -207,15 +210,24 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
               // menu_export_type - 导出类型选择
               PopupMenuItem<String>(
                 value: 'export_type',
-                child: Text(AppI18n.tFormat('export_type_arg', [_getTypeName()])),
+                child: Text(
+                  AppI18n.tFormat('export_type_arg', [_getTypeName()]),
+                ),
               ),
               // menu_export_charset - 字符集选择
               PopupMenuItem<String>(
                 value: 'export_charset',
-                child: Text(AppI18n.tFormat('charset_arg', [AppConfig.instance.exportCharset])),
+                child: Text(
+                  AppI18n.tFormat('charset_arg', [
+                    AppConfig.instance.exportCharset,
+                  ]),
+                ),
               ),
               // menu_log - 日志
-              PopupMenuItem<String>(value: 'log', child: Text('log'.getString(context))),
+              PopupMenuItem<String>(
+                value: 'log',
+                child: Text('log'.getString(context)),
+              ),
             ],
           ),
           // 删除所有缓存按钮
@@ -227,17 +239,25 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                 : () async {
                     // 提前捕获 ScaffoldMessenger，避免 async 后使用 BuildContext
                     final messenger = ScaffoldMessenger.of(context);
+                    // 提前捕获本地化字符串，避免 async 后使用 BuildContext
+                    final deletedAllCacheMsg = 'deleted_all_cache'.getString(
+                      context,
+                    );
 
                     try {
                       await notifier.deleteAllCache();
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        SnackBar(content: Text('deleted_all_cache'.getString(context))),
+                        SnackBar(content: Text(deletedAllCacheMsg)),
                       );
                     } catch (e) {
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        SnackBar(content: Text(AppI18n.tFormat('delete_failed_arg', [e]))),
+                        SnackBar(
+                          content: Text(
+                            AppI18n.tFormat('delete_failed_arg', [e]),
+                          ),
+                        ),
                       );
                     }
                   },
@@ -332,7 +352,10 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       final cacheTask = cacheBookMap[book.bookUrl];
                       final isCaching = cacheTask != null && cacheTask.isRun;
                       final downloadProgress = cacheTask != null
-                          ? AppI18n.tFormat('download_wait_arg', [cacheTask.onDownloadCount, cacheTask.waitCount])
+                          ? AppI18n.tFormat('download_wait_arg', [
+                              cacheTask.onDownloadCount,
+                              cacheTask.waitCount,
+                            ])
                           : null;
 
                       // 获取导出进度（对应原项目 exportProgress / exportMsg）
@@ -342,7 +365,10 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                           exportTask.book.bookUrl == book.bookUrl &&
                           exportTask.status == ExportStatus.exporting;
                       final exportMsg = isExporting
-                          ? AppI18n.tFormat('exporting_progress_arg', [exportTask.currentChapterIndex, exportTask.totalChapters])
+                          ? AppI18n.tFormat('exporting_progress_arg', [
+                              exportTask.currentChapterIndex,
+                              exportTask.totalChapters,
+                            ])
                           : null;
 
                       return _buildCacheItem(
@@ -410,7 +436,10 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     ),
                     // 缓存进度（对应原项目 tv_download）
                     Text(
-                      AppI18n.tFormat('cache_progress_arg', [cachedCount, totalCount]),
+                      AppI18n.tFormat('cache_progress_arg', [
+                        cachedCount,
+                        totalCount,
+                      ]),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -444,7 +473,9 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       size: 24,
                     ),
                     padding: EdgeInsets.zero,
-                    tooltip: isCaching ? 'stop_cache'.getString(context) : 'start_cache'.getString(context),
+                    tooltip: isCaching
+                        ? 'stop_cache'.getString(context)
+                        : 'start_cache'.getString(context),
                     onPressed: () {
                       if (isCaching) {
                         // 停止该书籍的缓存
@@ -788,7 +819,9 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text(AppI18n.tFormat('export_all_as_arg', [exportType.toUpperCase()])),
+          title: Text(
+            AppI18n.tFormat('export_all_as_arg', [exportType.toUpperCase()]),
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -865,16 +898,24 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       final notifier = ref.read(
                         cacheViewModelProvider.notifier,
                       );
+                      // 提前捕获本地化字符串，避免 async 后使用 BuildContext
+                      final exportCompleteMsg = 'export_complete'.getString(
+                        this.context,
+                      );
                       try {
                         await notifier.exportAll(result, exportType);
                         if (!mounted) return;
                         messenger.showSnackBar(
-                          SnackBar(content: Text('export_complete'.getString(context))),
+                          SnackBar(content: Text(exportCompleteMsg)),
                         );
                       } catch (e) {
                         if (!mounted) return;
                         messenger.showSnackBar(
-                          SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+                          SnackBar(
+                            content: Text(
+                              AppI18n.tFormat('export_failed_arg', [e]),
+                            ),
+                          ),
                         );
                       }
                     }
@@ -913,7 +954,11 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
     if (result != null && mounted) {
       // 保存导出路径（对应原项目 ACache.get().put(exportBookPathKey, path)）
       AppConfig.instance.exportBookPath = result;
-      messenger.showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_dir_set_arg', [result]))));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(AppI18n.tFormat('export_dir_set_arg', [result])),
+        ),
+      );
     }
   }
 
@@ -933,7 +978,12 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text(AppI18n.tFormat('export_book_as_arg', [book.name, exportType.toUpperCase()])),
+          title: Text(
+            AppI18n.tFormat('export_book_as_arg', [
+              book.name,
+              exportType.toUpperCase(),
+            ]),
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1026,6 +1076,10 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                         final notifier = ref.read(
                           cacheViewModelProvider.notifier,
                         );
+                        // 提前捕获本地化字符串，避免 async 后使用 BuildContext
+                        final exportFailedMsg = 'export_failed'.getString(
+                          this.context,
+                        );
                         final outputPath = await notifier.exportBook(
                           book,
                           result,
@@ -1035,11 +1089,17 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                         if (!mounted) return;
                         if (outputPath != null) {
                           messenger.showSnackBar(
-                            SnackBar(content: Text(AppI18n.tFormat('export_success_arg', [outputPath]))),
+                            SnackBar(
+                              content: Text(
+                                AppI18n.tFormat('export_success_arg', [
+                                  outputPath,
+                                ]),
+                              ),
+                            ),
                           );
                         } else {
                           messenger.showSnackBar(
-                            SnackBar(content: Text('export_failed'.getString(context))),
+                            SnackBar(content: Text(exportFailedMsg)),
                           );
                         }
                       }
@@ -1174,7 +1234,10 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                                     jsStr,
                                   );
                                   setDialogState(() {
-                                    fileNameHelper = AppI18n.tFormat('parse_result_arg', [preview]);
+                                    fileNameHelper = AppI18n.tFormat(
+                                      'parse_result_arg',
+                                      [preview],
+                                    );
                                   });
                                 } else {
                                   setDialogState(() {
@@ -1212,6 +1275,8 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     // 全部导出：直接开始导出（对应原项目 startExport(path, position)）
                     Navigator.pop(dialogContext);
                     final notifier = ref.read(cacheViewModelProvider.notifier);
+                    // 提前捕获本地化字符串，避免 async 后使用 BuildContext
+                    final exportFailedMsg = 'export_failed'.getString(context);
                     try {
                       final outputPath = await notifier.exportBook(
                         book,
@@ -1221,17 +1286,27 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                       if (!mounted) return;
                       if (outputPath != null) {
                         messenger.showSnackBar(
-                          SnackBar(content: Text(AppI18n.tFormat('export_success_arg', [outputPath]))),
+                          SnackBar(
+                            content: Text(
+                              AppI18n.tFormat('export_success_arg', [
+                                outputPath,
+                              ]),
+                            ),
+                          ),
                         );
                       } else {
                         messenger.showSnackBar(
-                          SnackBar(content: Text('export_failed'.getString(context))),
+                          SnackBar(content: Text(exportFailedMsg)),
                         );
                       }
                     } catch (e) {
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))),
+                        SnackBar(
+                          content: Text(
+                            AppI18n.tFormat('export_failed_arg', [e]),
+                          ),
+                        ),
                       );
                     }
                     return;
@@ -1260,6 +1335,8 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
 
                   // 开始自定义导出（对应原项目 startService<ExportBookService>）
                   final notifier = ref.read(cacheViewModelProvider.notifier);
+                  // 提前捕获本地化字符串，避免 async 后使用 BuildContext
+                  final exportFailedMsg = 'export_failed'.getString(context);
                   try {
                     final outputPath = await notifier.exportBook(
                       book,
@@ -1271,16 +1348,26 @@ class _CacheActivityState extends ConsumerState<CacheActivity> {
                     if (!mounted) return;
                     if (outputPath != null) {
                       messenger.showSnackBar(
-                        SnackBar(content: Text(AppI18n.tFormat('export_success_arg', [outputPath]))),
+                        SnackBar(
+                          content: Text(
+                            AppI18n.tFormat('export_success_arg', [outputPath]),
+                          ),
+                        ),
                       );
                     } else {
                       messenger.showSnackBar(
-                        SnackBar(content: Text('export_failed'.getString(context))),
+                        SnackBar(content: Text(exportFailedMsg)),
                       );
                     }
                   } catch (e) {
                     if (!mounted) return;
-                    messenger.showSnackBar(SnackBar(content: Text(AppI18n.tFormat('export_failed_arg', [e]))));
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          AppI18n.tFormat('export_failed_arg', [e]),
+                        ),
+                      ),
+                    );
                   }
                 },
                 child: Text('confirm'.getString(context)),
